@@ -449,6 +449,16 @@ starts on a degraded route asks on its first fix, since the network is usually b
   multiplier on the remaining time (`etaScale`, clamped 0.5 to 2.5, reset on every route swap).
   Without it the arrival time would carry the traffic measured at the last route fetch for the
   rest of the drive.
+- Same course, with live traffic: its congestion replaces the route's ahead of you, so a jam
+  that formed after the route was fetched turns the line red, on the car screen and in the
+  notification too, and one that cleared goes back to blue. The road behind you keeps what it
+  had. The route itself is not swapped: the same line, with fresher colors.
+- Another course, with live traffic: it most often goes round a jam on your road. Google's
+  reply also carries alternates, and the one that keeps to your road has your road's time and
+  traffic now. That time corrects the arrival time, its jams color your line, and an offer is
+  weighed against it, so both times come from one answer. Without such an alternate (a trip
+  with stops gets none), the candidate's traffic colors only the stretch you share with it, up
+  to where it turns off.
 - Same course, and the current route is degraded: the candidate replaces it silently when it is
   better in steps, street names or traffic and worse in none (`RouteHeal`). A degraded route is
   asked for again about every 20 seconds, six times, then on the normal interval. A route whose
@@ -469,7 +479,8 @@ starts on a degraded route asks on its first fix, since the network is usually b
   behind you. A recheck asks without a heading, so from a corner its route can begin on the
   cross street the other way; it is asked again 6 s later, up to four times.
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
-  steps, passes every remaining stop, takes between 40% and 90% of the time left, and does not
+  steps, passes every remaining stop, takes between 40% and 90% of the time left (your road's
+  time from Google's alternate, when there is one), and does not
   start against you or behind you. Accepted, such a route would have you off it at once. A
   candidate without traffic never counts, because free-flow time always looks faster. A
   dismissed candidate comes back only when it beats the dismissed saving by another minute.

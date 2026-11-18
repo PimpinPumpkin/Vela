@@ -7,6 +7,7 @@ import app.vela.core.feedback.Haptics
 import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
+import app.vela.core.model.TrafficSpan
 import app.vela.core.model.TravelMode
 import app.vela.core.model.distanceTo
 import app.vela.core.voice.VoiceGuide
@@ -263,22 +264,30 @@ class NavSession @Inject constructor(
      * reroute, a stops edit or the end of the drive got there first).
      */
     fun applyEnrichedRoute(base: Route, lit: Route) {
+        swapSameLine(base, lit)
+    }
+
+    /** Replace [base], the route being driven, with [next], a copy of it on the same line with
+     *  more on it (its lights, fresher traffic), with every reference to [base]; or not at all
+     *  when something else replaced [base] first. True when it was swapped. */
+    private fun swapSameLine(base: Route, next: Route): Boolean {
         // A reroute in flight was asked from [base] and compares against it when it lands; the
-        // route it brings gets its own lights.
-        if (rerouteJob?.isActive == true) return
+        // route it brings gets its own lights and traffic.
+        if (rerouteJob?.isActive == true) return false
         synchronized(stopLock) {
-            if (planRoute !== base) return
+            if (planRoute !== base) return false
             var swapped = false
             _state.update { s ->
                 swapped = s.navigating && s.route === base
-                if (swapped) s.copy(route = lit) else s
+                if (swapped) s.copy(route = next) else s
             }
-            if (!swapped) return
-            planRoute = lit
-            if (progressRoute === base) progressRoute = lit
-            if (skipHoldRoute === base) skipHoldRoute = lit
-            if (marksHeldOn === base) marksHeldOn = lit
+            if (!swapped) return false
+            planRoute = next
+            if (progressRoute === base) progressRoute = next
+            if (skipHoldRoute === base) skipHoldRoute = next
+            if (marksHeldOn === base) marksHeldOn = next
         }
+        return true
     }
 
     fun start(
@@ -1259,8 +1268,9 @@ class NavSession @Inject constructor(
         val remainingStops = synchronized(stopLock) { stops.drop(passedStops) }
         val gen = sessionGen
         recheckJob = scope.launch {
-            val candidate = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTolls, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
-                ?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
+            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTolls, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
+                .orEmpty()
+            val candidate = replies.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
                 ?: run { note("recheck: no usable candidate"); return@launch }
             if (gen != sessionGen) return@launch // session ended/restarted while fetching
             // The waypointed directions call falls back to a DIRECT origin→dest route when the via
@@ -1302,6 +1312,18 @@ class NavSession @Inject constructor(
             if (sameCourse && remaining > 120.0 && trafficAware) {
                 etaScale = (etaScale * candidateEta / remaining).coerceIn(0.5, 2.5)
             }
+            // A candidate that goes another way most often goes round a jam on the road being
+            // driven. Google's own alternate in the same reply that keeps to this road carries
+            // this road's time and traffic now, jam included: the arrival time follows it, and a
+            // faster route is measured against it, both times from one answer. Without it the
+            // arrival time stayed at the last same-course re-check and the stale, shorter time
+            // could hide a faster way round the jam.
+            val courseAlt = if (!sameCourse && trafficAware) onCourseAlternate(replies, current, car, dest) else null
+            val courseEta = courseAlt?.let { it.durationInTrafficSeconds ?: it.durationSeconds }?.takeIf { it > 0.0 }
+            if (courseEta != null && remaining > 120.0) {
+                etaScale = (etaScale * courseEta / remaining).coerceIn(0.5, 2.5)
+            }
+            val baseline = courseEta ?: remaining
             // ABBREVIATED-STEPS SELF-HEAL: an OSRM blip mid-drive makes a reroute fall back to
             // Google's abbreviated steps (complete polyline, a fraction of the turns - the banner
             // and voice disagree with the blue line, user real-drive report 2026-07-14), and an
@@ -1370,7 +1392,29 @@ class NavSession @Inject constructor(
                 }
                 RouteHeal.StandIn.NO -> Unit
             }
-            val saving = remaining - candidateEta
+            // The traffic on the road being driven (issue #973): the congestion spans live on the
+            // route and colored the line, the car's line, the notification and the road-ahead
+            // bar with the traffic of the last fetch for the whole drive, so a jam that formed
+            // after it never showed. A same-course candidate with live traffic carries the
+            // jams of now: they are carried onto the current line ahead of the car.
+            // A candidate that goes another way gives its traffic to the stretch the two share,
+            // up to where it turns off, unless Google's alternate on this road gave all of it.
+            if (trafficAware) {
+                val traveled = _state.value.nav.traveledM
+                val spans = when {
+                    sameCourse -> liveSpans(current, candidate, traveled)
+                    courseAlt != null -> liveSpans(current, courseAlt, traveled)
+                    else -> partsAtM(current, candidate, traveled)?.let { liveSpans(current, candidate, traveled, it) }
+                }
+                val from = when { sameCourse -> "the re-check"; courseAlt != null -> "Google's alternate on this road"; else -> "the shared stretch" }
+                spans?.let {
+                    if (swapSameLine(current, current.copy(trafficSpans = it))) {
+                        note("recheck: traffic ahead updated from $from, ${it.count { sp -> sp.startMeters + sp.lengthMeters > traveled }} congestion stretches " +
+                            "(was ${current.trafficSpans.count { sp -> sp.startMeters + sp.lengthMeters > traveled }})")
+                    }
+                }
+            }
+            val saving = baseline - candidateEta
             // The same roads are not a faster route: a lower time for them is fresher traffic, and
             // the arrival time above has already taken it. Offered, it was the road being driven.
             if (sameCourse && app.vela.core.data.RouteGeometry.sameRoad(current.polyline, candidate.polyline)) {
@@ -1390,7 +1434,7 @@ class NavSession @Inject constructor(
             // the same trip to a fraction of the time left is a bad route, not a real faster path. And only
             // when its ETA is traffic-aware and its steps are real (never trade a healthy route for an
             // abbreviated one on the strength of an incomparable ETA).
-            val plausible = candidateEta in (remaining * MIN_PLAUSIBLE_ETA_FRACTION)..(remaining * 0.9)
+            val plausible = candidateEta in (baseline * MIN_PLAUSIBLE_ETA_FRACTION)..(baseline * 0.9)
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
@@ -1993,6 +2037,71 @@ class NavSession @Inject constructor(
         /** May this fix start a recheck: the phone's own position, good enough ([RECHECK_MAX_ACC_M]),
          *  and not already counted as off the line. */
         fun recheckFrom(trustedFix: Boolean, offRouteHits: Int): Boolean = trustedFix && offRouteHits == 0
+
+        /**
+         * The congestion spans of [current] with the stretch from [traveledM] to [untilM] taken
+         * from [fresh], a route fetched from the car with live traffic, carried onto [current]'s
+         * line by where they lie (`RouteGeometry.transferSpans`). The driven part and the part
+         * past [untilM] keep their spans. Null when nothing in the stretch changed.
+         */
+        fun liveSpans(current: Route, fresh: Route, traveledM: Double, untilM: Double = Double.POSITIVE_INFINITY): List<TrafficSpan>? {
+            if (untilM <= traveledM) return null
+            val ahead = clip(app.vela.core.data.RouteGeometry.transferSpans(fresh, current), traveledM, untilM)
+            val oldAhead = clip(current.trafficSpans, traveledM, untilM)
+            val same = oldAhead.size == ahead.size && oldAhead.zip(ahead).all { (a, b) ->
+                a.level == b.level && kotlin.math.abs(a.startMeters - b.startMeters) < SPAN_SAME_M &&
+                    kotlin.math.abs((a.startMeters + a.lengthMeters) - (b.startMeters + b.lengthMeters)) < SPAN_SAME_M
+            }
+            if (same) return null
+            return clip(current.trafficSpans, Double.NEGATIVE_INFINITY, traveledM) + ahead +
+                clip(current.trafficSpans, untilM, Double.POSITIVE_INFINITY)
+        }
+
+        /** [spans] cut to the stretch from [fromM] to [toM]; what falls outside goes. */
+        private fun clip(spans: List<TrafficSpan>, fromM: Double, toM: Double): List<TrafficSpan> = spans.mapNotNull { sp ->
+            val s = maxOf(sp.startMeters, fromM)
+            val e = minOf(sp.startMeters + sp.lengthMeters, toM)
+            if (e - s < 1.0) null else if (s == sp.startMeters && e == sp.startMeters + sp.lengthMeters) sp else sp.copy(startMeters = s, lengthMeters = e - s)
+        }
+
+        /**
+         * Meters along [current] where [fresh], fetched from the car at [traveledM], leaves it:
+         * the last point read along [fresh] every [PART_STEP_M] that still lies within
+         * [PART_TOL_M] of [current]'s line. Null when it leaves at once.
+         */
+        fun partsAtM(current: Route, fresh: Route, traveledM: Double): Double? {
+            val cur = current.polyline
+            val fr = fresh.polyline
+            if (cur.size < 2 || fr.size < 2) return null
+            val grid = app.vela.core.data.RouteGeometry.SegmentGrid(cur, RouteProjection.cumulative(cur))
+            val cumFr = RouteProjection.cumulative(fr)
+            var last: Double? = null
+            var m = 0.0
+            while (m <= cumFr.last()) {
+                last = grid.along(RouteProjection.pointAt(fr, cumFr, m), PART_TOL_M) ?: break
+                m += PART_STEP_M
+            }
+            return last?.takeIf { it > traveledM + PART_STEP_M }
+        }
+
+        /**
+         * Google's own alternate among [replies] that keeps to [current]'s course from [car] to
+         * [dest], with live traffic: the road being driven, as Google times it now.
+         */
+        fun onCourseAlternate(replies: List<Route>, current: Route, car: LatLng, dest: LatLng): Route? = replies.firstOrNull { alt ->
+            alt.source == app.vela.core.model.RouteSource.GOOGLE_PROVISIONAL && alt.hasLiveTraffic &&
+                alt.polyline.size >= 2 && alt.polyline.last().distanceTo(dest) <= REACH_TOLERANCE_M &&
+                startsAtCar(alt.polyline, car) &&
+                !app.vela.core.data.RouteGeometry.divergent(current, alt, SAME_COURSE_M)
+        }
+
+        /** How finely, and how close, a fresh route is read against the current line for where
+         *  it parts from it ([partsAtM]); the same step and tolerance as `transferSpans`. */
+        private const val PART_STEP_M = 25.0
+        private const val PART_TOL_M = 35.0
+
+        /** Span ends this close (meters) are the same span: a fresh fetch moves them a little. */
+        private const val SPAN_SAME_M = 50.0
 
         /** The steps the car has to be in place for: a turn it slows down for, or a ramp, an exit
          *  or a fork it needs the right lane for. A slight bend needs neither. Without the ramps a

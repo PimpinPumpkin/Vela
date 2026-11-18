@@ -2777,6 +2777,28 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
 - Same course, with traffic: the shown arrival time is recalibrated. `etaScale` is multiplied by
   candidate ETA over time left, clamped 0.5 to 2.5, applied where the state is published, and
   reset to 1.0 on every route swap.
+- Same course, with traffic, nothing to heal: its congestion spans replace the current route's
+  ahead of the car (`NavSession.liveSpans`, issue #973), carried onto the current line by where
+  they lie (`RouteGeometry.transferSpans`); the driven part keeps its own, and a span the car is
+  in is cut at the car. Spans that moved less than 50 m at both ends are no change. The new
+  spans go out on a copy of the route on the same line, swapped in with every reference to the
+  old one (`swapSameLine`, as the traffic lights are), so it is not a route swap: no trip block,
+  no `etaScale` reset, no callout reset. The line, the car's line, the notification and the
+  road-ahead bar then show a jam that formed after the route was fetched. The trip notes
+  `recheck: traffic ahead updated from the re-check` with the count of stretches ahead, before
+  and after.
+- Different course, with traffic: the road being driven is read from Google's own alternate in
+  the same reply that keeps to it (`NavSession.onCourseAlternate`: `GOOGLE_PROVISIONAL`, live
+  traffic, ends within `REACH_TOLERANCE_M` of the destination, starts at the car, not
+  `divergent` from the current route at `SAME_COURSE_M`). Its time recalibrates `etaScale` as a
+  same-course candidate's does, its spans replace the current route's ahead of the car as above
+  (`from Google's alternate on this road`), and its time is the baseline the candidate is
+  measured against for an offer: saving and the 0.4 to 0.9 range both use it, so the two times
+  come from one answer. With no such alternate (a trip with stops gets none), the candidate's
+  spans replace the current route's only on the stretch the two share, from the car to where the
+  candidate leaves the line (`NavSession.partsAtM`: the last point read along the candidate
+  every 25 m that lies within 35 m of the current line); past it the current route keeps its
+  own (`from the shared stretch`).
 - Same course, better quality (`RouteHeal.gains`): the candidate replaces the current route
   silently. Full steps replace abbreviated ones, a named route replaces one short of names, and
   a traffic-carrying route replaces a trafficless one. None of the three is given up for
@@ -2814,7 +2836,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   up to `STAND_IN_TURN_WAITS` times per stand-in: a re-check asks without a heading, and from a
   corner its route can begin on the cross street the other way.
 - Different course: offered when it has traffic and real steps, covers every remaining stop,
-  saves more than `FASTER_THRESHOLD_S`, its ETA is between 0.4 and 0.9 of the time left, and in
+  saves more than `FASTER_THRESHOLD_S`, its ETA is between 0.4 and 0.9 of the time left (Google's
+  time for the current road when an alternate on it came back, above), and in
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
   it at once. Nor does a same-course gain take one. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears

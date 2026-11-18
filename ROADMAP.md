@@ -281,6 +281,11 @@ off the list when it has been.
 - Road widths matched to Google's (#862, SPEC 6.3), the rest of the check: the route line on a
   residential street, bridges and tunnels, and painted roads (`paintedRoads`) inside a minor
   street. The widths and the frame rate were seen on a Pixel 4a.
+- Traffic on the road being driven follows each re-check (#973, SPEC 4.6): a same-course
+  re-check's jams replace the line's ahead of the car; one that goes round reads the road being
+  driven from Google's alternate on it (arrival time, colors, and the baseline for an offer), or
+  colors only the stretch the two share. Session tests; a jam that forms mid-drive cannot be
+  staged on the rigs. Not yet seen on a drive.
 - A drive whose start would say nothing says its first step with the distance on the first fix
   (SPEC 4.6, `openingStepLine`): session tests and a Davis mock drive on the emulator (580 m to the
   first turn). Not yet heard on a rolling start onto a freeway ramp.
