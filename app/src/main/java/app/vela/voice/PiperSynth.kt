@@ -123,7 +123,7 @@ class PiperSynth @Inject constructor(
      *  louder, 2.2 loudest. [VoiceLevel] turns it into the gain for this voice. */
     private fun volume(): Float =
         context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
-            .getFloat("voice_volume", 1.0f).coerceIn(0.2f, 3.0f)
+            .getFloat("voice_volume", 1.0f).coerceIn(0.2f, 5.0f)
 
     // Each voice's average level, by voice and speaker ([VoiceLevel.Meter]), kept between sessions
     // so a voice plays at the same loudness from its first line.
@@ -285,7 +285,7 @@ class PiperSynth @Inject constructor(
             val level = levelFor(key)
             synchronized(level) { level.add(chunk) }
             if (gain.isNaN() && level.rms > 0f) gain = VoiceLevel.gain(level.rms, vol)
-            VoiceLevel.apply(chunk, if (gain.isNaN()) vol else gain)
+            VoiceLevel.apply(chunk, if (gain.isNaN()) vol else gain, rate)
             if (made == 0) sampleRate = rate
             made += chunk.size
             queue.put(chunk)
