@@ -4473,6 +4473,7 @@ private fun BoxScope.NavTurnBanner(
     ManeuverBanner(
         offRoute = state.nav.offRoute,
         backToRoute = state.nav.backToRoute,
+        showInstructionText = app.vela.ui.TurnInstructionText.show.value,
         text = cardText,
         distanceMeters = cardDistance,
         type = cardType,
