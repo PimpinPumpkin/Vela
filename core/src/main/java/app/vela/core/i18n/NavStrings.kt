@@ -2717,6 +2717,185 @@ object RoNavStrings : NavStrings {
     }
 }
 
+/** Slovenian guidance. Road and sign names are data and are passed through unchanged. */
+object SlNavStrings : NavStrings {
+    override fun toTrackStart() = "Pojdite na začetek poti"
+    override fun backToTrack() = "Vrnite se na pot"
+    override fun trackStarted() = "Pot se je začela"
+    override fun trackLeft() = "Zapustili ste pot"
+    override fun trackFollowing() = "Nadaljujete po poti"
+    override fun ferry() = "Vkrcajte se na trajekt"
+    override val locale: Locale = Locale("sl", "SI")
+
+    private fun modifier(mod: String?): String = when ((mod ?: "").trim().lowercase()) {
+        "left" -> "levo"
+        "right" -> "desno"
+        "slight left" -> "rahlo levo"
+        "slight right" -> "rahlo desno"
+        "sharp left" -> "ostro levo"
+        "sharp right" -> "ostro desno"
+        "straight" -> "naravnost"
+        "uturn" -> "nazaj"
+        else -> ""
+    }
+
+    override fun phrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
+        val onRoad = road?.let { " na $it" }.orEmpty()
+        val toward = when {
+            dest != null -> " proti $dest"
+            road != null -> " na $road"
+            else -> ""
+        }
+        val direction = modifier(mod)
+        return when (type) {
+            "depart" -> if (road != null) "Zapeljite na $road" else "Začnite vožnjo"
+            "arrive" -> "Prišli ste na cilj"
+            "turn", "end of road" -> if (direction.isNotBlank()) "Zavijte $direction$onRoad" else "Nadaljujte$onRoad"
+            "continue", "new name" -> when {
+                direction.isNotBlank() && direction != "naravnost" -> "Držite se $direction$onRoad"
+                road != null -> "Nadaljujte po cesti $road"
+                else -> "Nadaljujte naravnost"
+            }
+            "merge" -> "Vključite se v promet$toward"
+            "on ramp", "ramp" -> when {
+                mod?.contains("right") == true -> "Zapeljite na priključek desno$toward"
+                mod?.contains("left") == true -> "Zapeljite na priključek levo$toward"
+                else -> "Zapeljite na priključek$toward"
+            }
+            "off ramp" -> if (exitNo != null) "Zapustite avtocesto na izvozu $exitNo$toward" else "Zapustite avtocesto$toward"
+            "fork" -> if (direction.isNotBlank() && direction != "naravnost") "Na razcepu se držite $direction$toward" else "Na razcepu nadaljujte naravnost$toward"
+            "roundabout", "rotary", "exit roundabout", "exit rotary" -> if (rbExit != null) {
+                "Na krožišču izberite ${roundaboutOrdinal(rbExit)} izvoz$onRoad"
+            } else {
+                "Zapeljite v krožišče$onRoad"
+            }
+            "roundabout turn" -> if (direction.isNotBlank()) "Na krožišču zavijte $direction$onRoad" else "Na krožišču nadaljujte naravnost$onRoad"
+            "uturn" -> "Obrnite se$onRoad"
+            else -> if (direction.isNotBlank()) "Zavijte $direction$onRoad" else "Nadaljujte$onRoad"
+        }
+    }
+
+    override fun spokenDistance(meters: Double, imperial: Boolean): String = if (imperial) {
+        val feet = meters * 3.28084
+        if (feet < 800) {
+            val rounded = if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50
+            "$rounded ${slUnit(rounded, "čevelj", "čevlja", "čevlji", "čevljev")}"
+        } else {
+            val miles = (meters / 1609.34 * 10).roundToInt() / 10.0
+            if (miles % 1.0 == 0.0) {
+                val whole = miles.toInt()
+                "$whole ${slUnit(whole, "milja", "milji", "milje", "milj")}"
+            } else {
+                "${slNumber(miles)} milje"
+            }
+        }
+    } else if (meters < 950) {
+        val rounded = (meters / 10).roundToInt() * 10
+        "$rounded ${slUnit(rounded, "meter", "metra", "metri", "metrov")}"
+    } else {
+        val km = (meters / 100).roundToInt() / 10.0
+        if (km % 1.0 == 0.0) {
+            val whole = km.toInt()
+            "$whole ${slUnit(whole, "kilometer", "kilometra", "kilometri", "kilometrov")}"
+        } else {
+            "${slNumber(km)} kilometra"
+        }
+    }
+
+    override fun inThen(distancePhrase: String, instruction: String): String = "Čez $distancePhrase, $instruction"
+
+    override fun arrived(): String = "Prispeli ste na cilj"
+    override fun destinationSide(left: Boolean): String = if (left) "Cilj je na vaši levi" else "Cilj je na vaši desni"
+    override fun destinationWillBe(left: Boolean?): String = when (left) {
+        true -> "Cilj bo na vaši levi"
+        false -> "Cilj bo na vaši desni"
+        null -> destinationAhead()
+    }
+    override fun destinationAhead(): String = "Cilj bo pred vami"
+
+    override fun startNav(firstInstruction: String): String = "Začenjam navigacijo. $firstInstruction"
+    override fun reachedStop(label: String): String =
+        if (label.isNotBlank()) "Prispeli ste do postanka: $label" else "Prispeli ste do postanka"
+
+    private fun stopSide(left: Boolean?): String = when (left) {
+        true -> "na vaši levi"
+        false -> "na vaši desni"
+        null -> "pred vami"
+    }
+
+    override fun stopAhead(label: String, left: Boolean?): String =
+        "${label.ifBlank { "Postanek" }} bo ${stopSide(left)}"
+
+    override fun thenStop(instruction: String, label: String, left: Boolean?): String =
+        "$instruction, nato bo ${label.ifBlank { "postanek" }} ${stopSide(left)}"
+
+    override fun intoLot(turnLeft: Boolean): String =
+        "Zavijte ${if (turnLeft) "levo" else "desno"} na parkirišče"
+
+    override fun thenNext(instruction: String, next: String): String =
+        "$instruction, nato " + next.replaceFirstChar { it.lowercase() }
+
+    override fun intoLotThen(turnLeft: Boolean, label: String, left: Boolean?): String =
+        "Zavijte ${if (turnLeft) "levo" else "desno"} na parkirišče, nato bo ${label.ifBlank { "postanek" }} ${stopSide(left)}"
+
+    override fun fasterRoute(firstInstruction: String): String = "Preusmerjam na hitrejšo pot. $firstInstruction"
+    override fun rerouting(): String = "Preračunavam pot"
+    override fun fasterRouteAvailable(minutes: Int): String {
+        val time = when (minutes) {
+            1 -> "eno minuto"
+            2 -> "2 minuti"
+            in 3..4 -> "$minutes minute"
+            else -> "$minutes minut"
+        }
+        return "Na voljo je hitrejša pot, ki prihrani približno $time"
+    }
+    override fun stopsNotIncluded(): String = "Postankov ni bilo mogoče vključiti na pot. Še naprej iščem ustrezno pot."
+    override fun leftYourRoute(): String = "Zapuščate načrtovano pot. Nadaljevanje po najhitrejši poti."
+
+    override fun passLights(count: Int): String =
+        if (count <= 1) "Peljite mimo semaforja" else "Peljite mimo $count semaforjev"
+
+    override fun lightThen(lead: String, instruction: String): String =
+        "$lead, nato " + instruction.replaceFirstChar { it.lowercase() }
+
+    override fun voiceTest(): String = "Glasovno vodenje je vklopljeno. Čez 400 metrov zavijte desno."
+
+    override fun useLanes(side: LaneSide, count: Int): String {
+        val sideWord = when (side) {
+            LaneSide.LEFT -> "levi"
+            LaneSide.RIGHT -> "desni"
+            LaneSide.CENTER -> "srednji"
+        }
+        return if (count > 1) "Uporabite enega od $count pasov na $sideWord" else "Uporabite $sideWord pas"
+    }
+
+    private fun roundaboutOrdinal(n: Int): String = when (n) {
+        1 -> "prvi"
+        2 -> "drugi"
+        3 -> "tretji"
+        4 -> "četrti"
+        5 -> "peti"
+        6 -> "šesti"
+        7 -> "sedmi"
+        8 -> "osmi"
+        9 -> "deveti"
+        10 -> "deseti"
+        else -> "$n."
+    }
+
+    private fun slNumber(x: Double): String =
+        (if (x % 1.0 == 0.0) x.toInt().toString() else x.toString()).replace('.', ',')
+
+    /** Slovenian count forms: one, dual, few (3-4), many. Decimals use genitive singular. */
+    private fun slUnit(n: Int, one: String, dual: String, few: String, many: String): String = when (n % 100) {
+        1 -> one
+        2 -> dual
+        3, 4 -> few
+        else -> many
+    }
+}
+
+
 /**
  * Thai (ไทย). The register of Thai navigation apps ("เลี้ยวซ้ายเข้าสู่ <ถนน>", "อีก 300 เมตร
  * เลี้ยวขวา", "ชิดซ้ายที่ทางแยก"). Thai writes no spaces between words; a space marks a clause or
@@ -3015,6 +3194,7 @@ object NavStringsRegistry {
         "uk" -> UkNavStrings
         "hu" -> HuNavStrings
         "ro" -> RoNavStrings
+        "sl" -> SlNavStrings
         "zh" -> ZhNavStrings
         "zh-tw" -> ZhTwNavStrings
         "ja" -> JaNavStrings
