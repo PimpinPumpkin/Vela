@@ -26,7 +26,14 @@ data class NavState(
     val stopCuedAtM: Double = -1.0,    // the mark of the stop whose approach has been said ([StopAhead]),
                                        // so it is said once; a new route starts a fresh NavState
     val chainedStep: Int = -1,         // the step already said as the "then ..." of the turn before it
+    val chainedBands: Set<Int> = setOf(0, 1), // the approach bands of [chainedStep] that "then" said
+    val stillFixes: Int = 0,           // fixes in a row under the moving speed
                                        // (NavEngine.chainedNext): its own approach is not said again
+    val backToRoute: BackToRoute? = null, // off the route with no signal and no way back planned
+                                          // (NavSession): where the route is, for the banner
+    val toTrackM: Double = -1.0,       // a GPX track ride (TrackRide) away from its line: meters to it (its
+                                       // start until the rider has joined it); -1 otherwise
+    val continuedStep: Int = -1,       // the step whose approach began with "Continue on I 80 for 9 miles"
 )
 
 /**

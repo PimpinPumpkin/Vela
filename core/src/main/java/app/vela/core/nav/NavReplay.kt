@@ -46,12 +46,15 @@ object NavReplay {
         val firstAnnounceAheadM: Double?, // true along-route distance to the turn when first announced (null = never)
         val worstCardErrorM: Double,     // worst |card distance − real distance| while it was the target
         val nearestApproachM: Double,    // closest the track actually came to the turn (along-route)
+        val ringExit: Boolean = false,   // a roundabout's exit right after its entry (NavEngine.ringExit)
+        val quietCorner: Boolean = false, // a drive's turn, exit or fork, which says nothing at it (NavEngine.driveQuiet)
     ) {
         // CONTINUE is voice-silent BY DESIGN (same-road straight-on, see NavEngine's
         // redundantContinue) — exempt it like DEPART or every intentional silence on a real
-        // trip log would be reported as "‼ SILENT (never announced)" noise.
+        // trip log would be reported as "‼ SILENT (never announced)" noise. A roundabout's exit
+        // after its entry is silent by design too.
         private val isTurn: Boolean get() =
-            type != ManeuverType.ARRIVE && type != ManeuverType.DEPART && type != ManeuverType.CONTINUE
+            type != ManeuverType.ARRIVE && type != ManeuverType.DEPART && type != ManeuverType.CONTINUE && !ringExit
 
         /** Heuristics for "this maneuver's guidance and the blue line disagree" — the things that
          *  made the real-world drive wrong. Tuned to flag the field bugs without crying wolf on a
@@ -59,14 +62,14 @@ object NavReplay {
         val suspect: Boolean get() =
             worstCardErrorM > 300.0 ||                                  // card claimed a wildly wrong distance
             (isTurn && !announced && nearestApproachM <= 60.0) ||       // drove past the turn, never announced (silent exit)
-            (isTurn && !turnNowFired && nearestApproachM <= 40.0) ||    // drove through it with no "turn now"
+            (isTurn && !quietCorner && !turnNowFired && nearestApproachM <= 40.0) || // drove through it with no "turn now"
             (firstAnnounceAheadM != null && firstAnnounceAheadM > 700.0) // announced far too early (the "6 miles early" bug)
 
         /** Why it's suspect, for the report (empty when it isn't). */
         val flags: List<String> get() = buildList {
             if (worstCardErrorM > 300.0) add("card off by ${m(worstCardErrorM)}")
             if (isTurn && !announced && nearestApproachM <= 60.0) add("SILENT (never announced, drove within ${m(nearestApproachM)})")
-            if (isTurn && !turnNowFired && nearestApproachM <= 40.0) add("no turn-now cue")
+            if (isTurn && !quietCorner && !turnNowFired && nearestApproachM <= 40.0) add("no turn-now cue")
             firstAnnounceAheadM?.let { if (it > 700.0) add("announced ${m(it)} early") }
         }
     }
@@ -97,10 +100,20 @@ object NavReplay {
 
     /**
      * Replay [fixes] (in order) through [NavEngine] against [route] and return the audit. [imperial]
-     * only affects the spoken-prompt text, not the geometry. Pass the trip's recorded fixes as
-     * [LatLng]s (drop the timestamps — the engine is per-fix stateless on time).
+     * only affects the spoken-prompt text, not the geometry. [speeds] (m/s) and [bearings], one per
+     * fix, are passed to the engine as a live drive passes them: the prompt distances, the line at
+     * the turn and the chained-turn timing all scale with speed, and without them a replay is
+     * timed as if the car were crawling.
      */
-    fun analyze(route: Route, fixes: List<LatLng>, imperial: Boolean = true): Report {
+    fun analyze(
+        route: Route,
+        fixes: List<LatLng>,
+        imperial: Boolean = true,
+        speeds: List<Double?>? = null,
+        bearings: List<Double?>? = null,
+        // A drive's town turns say no line at the corner, as NavSession runs them (NavEngine.update).
+        cornerQuiet: Boolean = false,
+    ): Report {
         val maneuvers = route.maneuvers
         val n = maneuvers.size
         if (n == 0 || fixes.isEmpty()) return Report(emptyList(), emptyList())
@@ -127,7 +140,12 @@ object NavReplay {
         var lastFixAlong = 0.0
         for ((fi, loc) in fixes.withIndex()) {
             val idx = state.stepIndex.coerceIn(0, n - 1) // target BEFORE this update — who the prompt belongs to
-            val (next, events) = NavEngine.update(route, state, loc, imperial)
+            val (next, events) = NavEngine.update(
+                route, state, loc, imperial,
+                speedMps = speeds?.getOrNull(fi),
+                bearingDeg = bearings?.getOrNull(fi),
+                cornerQuiet = cornerQuiet,
+            )
             // The fix's true place along the route, followed from the previous fix's: the plain
             // nearest point is the wrong pass half the time on a road driven out and back.
             val fixAlong = if (poly.size < 2) 0.0 else NavEngine.projectAlong(poly, cum, loc, 0.0, total, anchorM = lastFixAlong).first
@@ -177,6 +195,8 @@ object NavReplay {
                 firstAnnounceAheadM = firstAhead[i],
                 worstCardErrorM = worstErr[i],
                 nearestApproachM = nearest[i].takeIf { it != Double.MAX_VALUE } ?: 0.0,
+                ringExit = NavEngine.ringExit(maneuvers, i),
+                quietCorner = cornerQuiet && NavEngine.driveQuiet(maneuvers, i),
             )
         }
         return Report(cards, diffs)

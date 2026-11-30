@@ -87,11 +87,14 @@ object TakeoutCsv {
         val at = AT.find(raw)
         val search = SEARCH.find(raw)?.groupValues?.get(1)?.let { decode(it) }
         val searchCoord = search?.let { COORD.matchEntire(it.trim()) }
-        val lat = pin?.groupValues?.get(1)?.toDoubleOrNull() ?: searchCoord?.groupValues?.get(1)?.toDoubleOrNull() ?: at?.groupValues?.get(1)?.toDoubleOrNull()
-        val lng = pin?.groupValues?.get(2)?.toDoubleOrNull() ?: searchCoord?.groupValues?.get(2)?.toDoubleOrNull() ?: at?.groupValues?.get(2)?.toDoubleOrNull()
+        // `?q=38.54491,-121.74012`, how Takeout writes a dropped pin's link: a point, not a name.
+        val q = queryParam(raw, "q")?.let { decode(it.replace('+', ' ')).trim() }
+        val qCoord = q?.let { COORD.matchEntire(it) }
+        val lat = pin?.groupValues?.get(1)?.toDoubleOrNull() ?: searchCoord?.groupValues?.get(1)?.toDoubleOrNull() ?: qCoord?.groupValues?.get(1)?.toDoubleOrNull() ?: at?.groupValues?.get(1)?.toDoubleOrNull()
+        val lng = pin?.groupValues?.get(2)?.toDoubleOrNull() ?: searchCoord?.groupValues?.get(2)?.toDoubleOrNull() ?: qCoord?.groupValues?.get(2)?.toDoubleOrNull() ?: at?.groupValues?.get(2)?.toDoubleOrNull()
         val name = PLACE.find(raw)?.groupValues?.get(1)?.let { decode(it.replace('+', ' ')) }
             ?: search?.takeIf { searchCoord == null }
-            ?: queryParam(raw, "q")?.let { decode(it.replace('+', ' ')) }
+            ?: q?.takeIf { qCoord == null }
         val okLat = lat?.takeIf { it in -90.0..90.0 }
         val okLng = lng?.takeIf { it in -180.0..180.0 }
         return Link(
@@ -120,6 +123,22 @@ object TakeoutCsv {
         // different place, so the name is only trusted when there is no id to check.
         if (key != null) return byKey(near, key) ?: byKey(wide, key)
         return near.filter { it.name.equals(title, ignoreCase = true) }.singleOrNull()
+    }
+
+    /** A list's earlier places by [featureKey], for a listing row that can skip its lookup: a
+     *  re-import of the same file, or one Android stopped part way (issue #761). */
+    fun keyed(previous: List<app.vela.core.model.ListPlace>): Map<String, app.vela.core.model.ListPlace> =
+        previous.mapNotNull { p -> featureKey(p.featureId)?.let { it to p } }.toMap()
+
+    /**
+     * What an import still running saves: [found] in file order, then every place of the list's
+     * [previous] import not found again yet, so an import stopped part way never shrinks the list
+     * and holds no place twice. The finished import saves [found] alone.
+     */
+    fun partial(found: List<app.vela.core.model.ListPlace>, previous: List<app.vela.core.model.ListPlace>): List<app.vela.core.model.ListPlace> {
+        val ids = found.mapTo(HashSet()) { it.id }
+        val keys = found.mapNotNullTo(HashSet()) { featureKey(it.featureId) }
+        return found + previous.filter { p -> p.id !in ids && featureKey(p.featureId).let { it == null || it !in keys } }
     }
 
     private val FID = Regex("""!1s(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)""")

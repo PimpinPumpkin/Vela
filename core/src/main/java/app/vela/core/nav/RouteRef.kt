@@ -44,6 +44,27 @@ fun parseRouteRef(label: String): RouteRef {
     return RouteRef(type, number, dir, t)
 }
 
+/** True for a historic route's ref ("US 40 Hist", "Historic US 66"): the old road is not signed
+ *  as the route today, so the turn card draws no shield for it, as Google's card draws none. */
+fun isHistoricRef(label: String): Boolean = HISTORIC.containsMatchIn(label)
+private val HISTORIC = Regex("""\bHist(oric)?\b""", RegexOption.IGNORE_CASE)
+
+/** The route a sign part, a ref or a road name names, as (family, number): ("I", "5") for
+ *  "I 80 West", "I-80" or "Interstate 80"; ("US", "50"); ("S", "99") for a state or provincial
+ *  route ("CA 99", "SR 520", "Highway 1"). Null for a place name or a street ("NE 8th Street"). */
+fun routeKey(label: String): Pair<String, String>? {
+    val m = ROUTE_KEY.find(label.trim()) ?: return null
+    val prefix = m.groupValues[1].uppercase().replace(".", "").replace(" ", "")
+    val family = when (prefix) {
+        "I", "INTERSTATE" -> "I"
+        "US", "USHWY" -> "US"
+        "SR", "STATEROUTE", "HWY", "HIGHWAY" -> "S"
+        else -> if (prefix in STATE_PROVINCE) "S" else return null
+    }
+    return family to m.groupValues[2].uppercase()
+}
+private val ROUTE_KEY = Regex("""^(I|Interstate|US|U\.S\.|SR|State Route|Hwy|Highway|[A-Z]{2})[\s-]*(\d{1,4}[A-Za-z]?)\b""")
+
 /** Words a road name is made of when it only says its route number again ("State Route 9"). */
 private val ROUTE_WORDS: Set<String> = setOf(
     "state", "route", "rte", "rt", "highway", "hwy", "sr", "sh", "us", "interstate", "county", "road", "cr",
@@ -85,12 +106,28 @@ internal fun isFreewayName(name: String): Boolean {
 }
 
 /**
+ * Settings > Navigation > Road numbers first (issue #836). On, a road that has a route number goes
+ * by the number everywhere it is named: the pill under the arrow, the car's "Continue on", and
+ * the turn directions built after the switch moved. Off, [roadLabel]'s own rule decides. Set by
+ * the app's holder of the same name; a `:core` flag because `:core` never reaches up into the app.
+ */
+object RoadNumbers {
+    @Volatile var preferred: Boolean = false
+}
+
+/** The road a turn direction names ("Turn right onto X"): the name, or the number where there is
+ *  no name; the number wherever there is one with [RoadNumbers] on. */
+fun instructionRoad(name: String?, ref: String?): String? =
+    if (RoadNumbers.preferred && !ref.isNullOrBlank()) roadLabel(name, ref) else name ?: ref
+
+/**
  * What to call the road being driven, from its [name] and its route number [ref]. The name when
  * the road has one of its own: that is what its street signs say, and what Google's road label
  * shows on a numbered road through a town. The number on an Interstate or a named freeway, which
  * are signed by number, and where the name only says the number again. A number is followed by
  * [heading], the compass letter a sign gave for this stretch ([signedHeading]), or by the one
- * the name itself ends in ("US Highway 50 East"). A name is never given a letter.
+ * the name itself ends in ("US Highway 50 East"). A name is never given a letter. With
+ * [RoadNumbers] on, the number whenever there is one.
  */
 fun roadLabel(name: String?, ref: String?, heading: String? = null): String? {
     val n = name?.trim()?.takeIf { it.isNotEmpty() }
@@ -103,7 +140,7 @@ fun roadLabel(name: String?, ref: String?, heading: String? = null): String? {
     val (route, own) = splitHeading(given)
     val r = route ?: return n
     val h = own ?: heading
-    if (n == null || n == given || parseRouteRef(r).type == ShieldType.INTERSTATE || isFreewayName(n)) return numbered(r, h)
+    if (n == null || n == given || RoadNumbers.preferred || parseRouteRef(r).type == ShieldType.INTERSTATE || isFreewayName(n)) return numbered(r, h)
     return if (restatesRef(n, r)) numbered(r, h ?: CARDINALS[n.substringAfterLast(' ').lowercase()]) else n
 }
 

@@ -77,6 +77,34 @@ object PoiIcons {
                 style.addImage("vela-poi-$key", marker(tf, codepoint, color))
             }
         }
+        // The transit stop badges for a station: a rounded square, so it reads apart from the round
+        // bus badge, with the subway or the railway glyph (both stand on rails). Replaces the
+        // bus-look stand-ins the stop layer adds under these names.
+        style.addImage(STOP_METRO_IMG, stopBadge(tf, 0xe533))
+        style.addImage(STOP_TRAIN_IMG, stopBadge(tf, 0xe534))
+    }
+
+    const val STOP_METRO_IMG = "vela-transit-stop-metro"
+    const val STOP_TRAIN_IMG = "vela-transit-stop-train"
+
+    /** A 40 px station badge: white rim, transit-blue rounded square, a white Material glyph. */
+    private fun stopBadge(tf: Typeface, codepoint: Int): Bitmap {
+        val s = 40
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val cx = s / 2f
+        c.drawRoundRect(android.graphics.RectF(1.5f, 1.5f, s - 1.5f, s - 1.5f), 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        c.drawRoundRect(android.graphics.RectF(3.5f, 3.5f, s - 3.5f, s - 3.5f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A73E8") })
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf
+            color = Color.WHITE
+            textSize = 26f
+            textAlign = Paint.Align.CENTER
+        }
+        val glyph = String(Character.toChars(codepoint))
+        val fm = text.fontMetrics
+        c.drawText(glyph, cx, cx - (fm.ascent + fm.descent) / 2f, text)
+        return bmp
     }
 
     private var cachedTf: Typeface? = null
@@ -93,6 +121,7 @@ object PoiIcons {
     // the bitmap, like Google does for restaurants. Results that lose the collision fight render
     // as a small red dot (their own layer in VelaMapView) that expands into the pin on zoom-in.
     private const val RESULT_RED = "#DB4437"
+    private const val START_GREEN = "#1E8E3E"
     const val RESULT_DOT_IMG = "vela-res-dot"
 
     /** The style-image key for a search result: a rating bubble for rated FOOD places
@@ -178,10 +207,15 @@ object PoiIcons {
      *  button says so. */
     const val CANDIDATE_PIN = -2
 
+    /** Sentinel [n] for [ensureStopNumberIcon]: the start of a GPX track being ridden (TrackRide),
+     *  the same teardrop and flag glyph as the destination, in green. */
+    const val START_PIN = -3
+
     fun ensureStopNumberIcon(style: Style, n: Int, context: Context? = null): String {
         val key = when (n) {
             DESTINATION_PIN -> "vela-stop-dest"
             CANDIDATE_PIN -> "vela-stop-candidate"
+            START_PIN -> "vela-stop-start"
             else -> "vela-stopnum-$n"
         }
         if (style.getImage(key) != null) return key
@@ -224,7 +258,7 @@ object PoiIcons {
         canvas.drawPath(
             teardrop,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor(if (n == CANDIDATE_PIN) RESULT_RED else "#14857A")
+                color = Color.parseColor(when (n) { CANDIDATE_PIN -> RESULT_RED; START_PIN -> START_GREEN; else -> "#14857A" })
             },
         )
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -236,7 +270,7 @@ object PoiIcons {
         if (n == CANDIDATE_PIN) {
             val fm = text.fontMetrics
             canvas.drawText("+", cx, bodyCy - (fm.ascent + fm.descent) / 2f, text)
-        } else if (n == DESTINATION_PIN) {
+        } else if (n == DESTINATION_PIN || n == START_PIN) {
             // The icon font's flag glyph, same white-on-teal as the numbers.
             val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = context?.let { typeface(it) }

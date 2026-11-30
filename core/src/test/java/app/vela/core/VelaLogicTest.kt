@@ -165,8 +165,9 @@ class NavEngineTest {
         assertTrue("merge spoken at most twice (near + turn-now), got: $merges", merges.size <= 2)
     }
 
-    /** A step's second and third prompts drop the sign-destination tail: the far band names the
-     *  destination once, the repeats say just the action ("Take the ramp on the right"). */
+    /** A step's approach repeat drops the sign-destination tail: the far band names the
+     *  destination once, the repeat says just the action ("Take the ramp on the right"). The line
+     *  at the ramp names its route again, nothing else on the sign. */
     @Test
     fun repeatedRampPromptsDropTheDestinationTail() {
         val a = LatLng(37.0000, -122.0000)
@@ -199,9 +200,10 @@ class NavEngineTest {
         val ramps = speaks.filter { it.contains("Take the ramp") }
         assertTrue("expected multiple ramp prompts, got: $speaks", ramps.size >= 2)
         assertTrue("the FIRST prompt carries the sign destination: ${ramps.first()}", ramps.first().contains("toward CA-99 North"))
-        ramps.drop(1).forEach {
+        ramps.drop(1).dropLast(1).forEach {
             assertTrue("repeats drop the destination tail: $it", !it.contains("toward"))
         }
+        assertEquals("the line at the ramp names its route", "Take the ramp on the right toward CA-99 North", ramps.last())
     }
 
     @Test
@@ -1061,6 +1063,27 @@ class SearchParserHoursTest {
     fun ignoresNonHourArrays() {
         assertEquals(emptyList<String>(), SearchParser.readHours(null))
         assertEquals(emptyList<String>(), SearchParser.readHours(json("[[1,2,3],[4,5,6]]")))
+    }
+
+    @Test // a live listing returned day[6][1] with the label repeated and joined by "/"
+    fun readHoursDedupesRepeatedHolidayLabel() {
+        val days = json(
+            """
+            [
+              ["Sunday",7,[2026,10,11],[["8 AM–7 PM",[[8],[19]]]],0,1],
+              ["Monday",1,[2026,10,12],[["7 AM–7 PM",[[7],[19]]]],0,1,["Thanksgiving/Thanksgiving might affect these hours","Thanksgiving/Thanksgiving",2]]
+            ]
+            """.trimIndent(),
+        )
+        assertEquals(
+            listOf("Sunday: 8 AM–7 PM", "Monday: 7 AM–7 PM · Thanksgiving"),
+            SearchParser.readHours(days),
+        )
+        // Case/space-insensitive repeats collapse; distinct multi-labels pass through.
+        assertEquals("Thanksgiving", SearchParser.dedupeHolidayLabel("Thanksgiving/Thanksgiving"))
+        assertEquals("thanksgiving", SearchParser.dedupeHolidayLabel("thanksgiving /  Thanksgiving "))
+        assertEquals("Christmas / Boxing Day", SearchParser.dedupeHolidayLabel("Christmas / Boxing Day"))
+        assertEquals("4th of July", SearchParser.dedupeHolidayLabel("4th of July"))
     }
 
     /** Some places' formatted address is prefixed with the business name; the sheet already shows the
