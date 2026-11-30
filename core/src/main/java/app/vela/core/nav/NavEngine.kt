@@ -968,6 +968,11 @@ object NavEngine {
      *  ([update]'s cornerQuiet): the line comes once the turn is made, not inside it. */
     const val CORNER_CLEAR_M = 15.0
 
+    /** A fork or keep, for [spokenLanes]. */
+    private val FORK_TYPES = setOf(
+        ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
+    )
+
     private val TOWN_TURN_TYPES = setOf(
         ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT,
         ManeuverType.SLIGHT_LEFT, ManeuverType.SLIGHT_RIGHT,
@@ -1614,10 +1619,12 @@ object NavEngine {
 
     /** The lanes [m]'s lines say ([app.vela.core.model.laneGuidance]). On a drive ([drive]) a
      *  turn made from the one lane at its own edge says none, as Google's does: "turn right onto
-     *  Howe Avenue", not "use the right lane to". Exits and forks, and two lanes or more, keep
-     *  theirs. */
+     *  Howe Avenue", not "use the right lane to". So does a fork or keep that more than half the
+     *  lanes take: Google said none at a fork 4 of 6 lanes took. Exits, other forks, and two
+     *  lanes or more at a turn, keep theirs. */
     internal fun spokenLanes(m: Maneuver, drive: Boolean): app.vela.core.model.LaneGuidance? {
         val g = app.vela.core.model.laneGuidance(m.lanes) ?: return null
+        if (drive && m.type in FORK_TYPES && g.count * 2 > m.lanes.size) return null
         if (!drive || m.type !in TOWN_TURN_TYPES || g.count != 1) return g
         val ownEdge = when (g.side) {
             app.vela.core.model.LaneSide.RIGHT -> m.type.name.endsWith("RIGHT")

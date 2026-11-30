@@ -123,7 +123,8 @@ turn. The voice says "turn left" 25 m out either way.
 - The first prompt for a step leads with lane guidance when the step has lanes. A ramp on the
   same side does not say the side again: "Use the right lane to take the ramp toward ...". On a
   drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
-  as Google's does; two lanes, a middle lane and exits still do.
+  as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
+  than half the lanes take.
 - An English fork is "Keep left" or "Keep right", never "Keep slight left", as Google's voice and
   card say it.
 - A fork toward places says them as a sentence of their own, as Google's does: "Keep left.

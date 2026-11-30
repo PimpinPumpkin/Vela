@@ -2172,13 +2172,15 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   quarter mile, turn right onto Howe Avenue", not "use the right lane to". Google left the lane
   out at both such turns on the Davis and Sacramento fixture drives and said it for two lanes
   ("use the right two lanes to turn right") and for exits. A lane line kept the light cue off the
-  line; without it the near line is "At the light, turn right onto Howe Avenue".
+  line; without it the near line is "At the light, turn right onto Howe Avenue". A fork or keep
+  that more than half the lanes take says none either: Google said none at the US 50 fork on the
+  Sacramento fixture drive, where 4 of 6 lanes go.
 - An English fork is "Keep left" or "Keep right" whatever its angle (`EnNavStrings.phrase`), as
   Google's voice and card say it; "slight" and "sharp" are dropped. The other languages keep
   their own words.
 - On a drive, a fork or keep whose sign names places only says them on its far line as Google's
-  second sentence (`followSignsLine`, `NavStrings.followSigns`, English): "In half a mile, use the
-  left 4 lanes to keep left. Follow signs for Sacramento and South Lake Tahoe". A sign with
+  second sentence (`followSignsLine`, `NavStrings.followSigns`, English): "In half a mile, keep
+  left. Follow signs for Sacramento and South Lake Tahoe". A sign with
   a route on it keeps "toward US 50 East" in the line. Google, at the US 50 fork on the Sacramento
   fixture drive: "In half a mile, keep left to continue on U.S. 50 East." then "Follow signs for
   Sacramento and South Lake Tahoe."

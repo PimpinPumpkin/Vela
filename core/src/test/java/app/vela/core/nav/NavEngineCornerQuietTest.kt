@@ -274,4 +274,16 @@ class NavEngineCornerQuietTest {
         val middle = drive(withLanes(listOf(lane("none", false), lane("left", true), lane("none", false))), quiet = true)
         assertTrue("$middle", middle.any { it.second.startsWith("In 400 meters, Use the center lane to turn left") })
     }
+
+    @Test fun `a fork more than half the lanes take says no lanes on a drive`() {
+        fun lane(ind: String, valid: Boolean) = app.vela.core.model.Lane(listOf(ind), valid)
+        fun fork(lanes: List<app.vela.core.model.Lane>) =
+            Maneuver(ManeuverType.FORK_LEFT, "Keep left toward US 50 East", pt(0.0, 0.0), 1000.0, 40.0, lanes = lanes)
+        val four = List(4) { lane("slight left", true) } + List(2) { lane("slight right", false) }
+        assertEquals(null, NavEngine.spokenLanes(fork(four), drive = true))
+        assertEquals(app.vela.core.model.LaneSide.LEFT, NavEngine.spokenLanes(fork(four), drive = false)?.side)
+        // Half or fewer still says them.
+        val two = List(2) { lane("slight left", true) } + List(2) { lane("slight right", false) }
+        assertEquals(2, NavEngine.spokenLanes(fork(two), drive = true)?.count)
+    }
 }
