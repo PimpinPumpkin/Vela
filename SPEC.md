@@ -3628,10 +3628,11 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`turnCalloutFor`). For a left the bubble reaches right of its tail, for a right it reaches
   left (`TurnCallout.side`, a bubble image with its tail at one end), so it stands over the
   cross street the car does not take: centered on the corner it covered the turn arrow's head.
-  It never yields. While a light, stop sign or camera is within 15 m, the tail steps away from
-  the corner along the new street's direction mirrored through the corner
-  (`TURN_CALLOUT_SIDE_STEPS_M`, 10 m at a time up to 30 m; further, a left turn's bubble ran off
-  the screen). A roundabout's exit, bubble centered over its tail, steps into the new street
+  It never yields. While a light, stop sign or camera is within 15 m of the corner, the tail stays
+  on the corner and the bubble moves `NAV_TURN_NUDGE_DP` (32 dp) on screen along the new street's
+  direction mirrored through the corner (`TurnCallout.nudgeDeg`, the layer's icon and text
+  translate, anchored to the map), the same at every zoom. Stepped 20 m along the street instead,
+  the bubble left the screen at the zoom the camera takes at a stop. A roundabout's exit, bubble centered over its tail, steps into the new street
   until 30 m clear (`TURN_CALLOUT_STEPS_M`, up to 60 m). That street leaves the white
   cross-street callouts.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge

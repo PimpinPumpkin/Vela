@@ -270,6 +270,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- The turn bubble beside a light, stop sign or camera on the corner moves 32 dp on screen
+  instead of 20 m along the street (SPEC 4.9, Street callouts): seen on an emulator at a stop
+  sign at stop zoom. Not yet seen at a light on a drive, zoomed in while stopped.
 - A Persian Piper voice, Ganji Adabi (#996, SPEC 9.4): downloaded and loaded on an emulator (909
   ms), and the Persian test line rendered as 6.3 s of audio in under a second. espeak 1.52's
   Persian reads Persian digits ("۴۰۰ متر", exit "۱۲") and reads a decimal distance ("۱٫۲") with

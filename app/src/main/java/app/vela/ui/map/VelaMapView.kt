@@ -2071,6 +2071,19 @@ fun VelaMapView(
                 },
             ),
         )
+        // A light, stop sign or camera on the corner: the bubble moves a fixed few dp along the
+        // cross street, away from the turn (TurnCallout.nudgeDeg), the same on screen at any zoom.
+        val off = c?.nudgeDeg?.let { d ->
+            val r = Math.toRadians(d)
+            arrayOf((Math.sin(r) * NAV_TURN_NUDGE_DP).toFloat(), (-Math.cos(r) * NAV_TURN_NUDGE_DP).toFloat())
+        } ?: arrayOf(0f, 0f)
+        runCatching {
+            style.getLayer(NAV_TURN_LAYER)?.setProperties(
+                PropertyFactory.iconTranslate(off), PropertyFactory.textTranslate(off),
+                PropertyFactory.iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_MAP),
+                PropertyFactory.textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_MAP),
+            )
+        }
     }
     // ROUTE SHIELDS: the number of the road being driven, on the route line (RouteShields). The
     // basemap's own shield layers are hidden in a drive, so without these the driven road has no
@@ -7468,6 +7481,8 @@ private const val NAV_TURN_BUBBLE_L_IMG = "vela-nav-turn-bubble-l" // tail at it
 private const val NAV_TURN_TAIL_DP = 9f
 private const val NAV_TURN_SRC = "vela-nav-turn-src"
 private const val NAV_TURN_LAYER = "vela-nav-turn"
+/** How far the turn bubble moves off a corner with a light, stop sign or camera on it, dp. */
+private const val NAV_TURN_NUDGE_DP = 32.0
 
 private var lastNavLabelKey: Any? = null // self-gate: (on, dark, exclude) - nulled on style reload
 

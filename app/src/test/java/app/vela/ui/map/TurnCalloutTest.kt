@@ -27,11 +27,15 @@ class TurnCalloutTest {
         assertEquals(TurnCallout.LEFT, turnCalloutFor(turn(ManeuverType.SHARP_RIGHT), line(left = false), "Oak Avenue", emptyList())!!.side)
     }
 
-    @Test fun `a light on the corner moves the tail along the cross street away from the turn`() {
+    @Test fun `a light on the corner keeps the tail there and nudges the bubble along the cross street away from the turn`() {
         val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", listOf(pt(0.0, 300.0)))!!
-        // The new street runs west; the tail goes east, off the arrow, clear of the light's icon.
-        assertTrue("${c.at}", c.at.lng > pt(0.0, 300.0).lng)
-        assertEquals(20.0, c.at.distanceTo(pt(0.0, 300.0)), 1.0)
+        // The new street runs west; the bubble is moved east on screen, a few dp, at any zoom.
+        assertTrue(c.at.distanceTo(pt(0.0, 300.0)) < 1.0)
+        assertEquals(90.0, c.nudgeDeg!!, 1.0)
+        val r = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", listOf(pt(0.0, 300.0)))!!
+        assertEquals(270.0, r.nudgeDeg!!, 1.0)
+        // Clear of anything, no nudge.
+        assertEquals(null, turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList())!!.nudgeDeg)
     }
 
     @Test fun `a roundabout exit keeps its bubble over its tail, stepping into the new street`() {
