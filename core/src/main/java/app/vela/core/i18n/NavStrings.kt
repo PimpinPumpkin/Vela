@@ -125,7 +125,8 @@ interface NavStrings {
      *  the ARRIVE step's banner text and appended to the spoken arrival when OSRM sent a side. */
     fun destinationSide(left: Boolean): String
 
-    /** Spoken when navigation begins — EN "Starting navigation. <first instruction>". */
+    /** Spoken when navigation begins. EN is the first instruction alone, as Google's ("Head
+     *  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". */
     fun startNav(firstInstruction: String): String
     /** The opener of a drive started while already rolling along its route, on [road]
      *  (NavSession.rollingOpener). A language without its own says its "continue onto" phrase. */
@@ -315,7 +316,7 @@ object EnNavStrings : NavStrings {
     override fun destinationSide(left: Boolean): String = if (left) "Your destination is on the left" else "Your destination is on the right"
     override fun destinationWillBe(left: Boolean?): String = left?.let { if (it) "Your destination will be on the left" else "Your destination will be on the right" } ?: destinationAhead()
 
-    override fun startNav(firstInstruction: String): String = "Starting navigation. $firstInstruction"
+    override fun startNav(firstInstruction: String): String = firstInstruction.ifBlank { "Starting navigation" }
     override fun continueOn(road: String) = "Continue on $road"
 
     override fun continueFor(road: String, length: String): String = "Continue on $road for $length"

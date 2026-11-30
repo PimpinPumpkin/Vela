@@ -51,8 +51,8 @@ class NavEngineCornerQuietTest {
     }
 
     /** Drives [r] at 10 m/s along its line, a fix every 5 m; each line with the meters driven. */
-    private fun drive(r: Route, quiet: Boolean): List<Pair<Double, String>> {
-        var st = NavState()
+    private fun drive(r: Route, quiet: Boolean, start: Boolean = false): List<Pair<Double, String>> {
+        var st = NavState(startContinue = start)
         val said = ArrayList<Pair<Double, String>>()
         val poly = r.polyline
         val cum = RouteProjection.cumulative(poly)
@@ -273,6 +273,20 @@ class NavEngineCornerQuietTest {
         // One lane that is not at the turn's own edge is still said.
         val middle = drive(withLanes(listOf(lane("none", false), lane("left", true), lane("none", false))), quiet = true)
         assertTrue("$middle", middle.any { it.second.startsWith("In 400 meters, Use the center lane to turn left") })
+    }
+
+    @Test fun `a drive started at a standstill says Google's continue line once, rolling along its first road`() {
+        val r0 = route()
+        val ms = r0.legs[0].maneuvers.mapIndexed { i, m -> if (i == 0) m.copy(instruction = "Head east on Covell Boulevard", road = "Covell Boulevard") else m }
+        val r = r0.copy(legs = listOf(r0.legs[0].copy(maneuvers = ms)))
+        val said = drive(r, quiet = true, start = true)
+        val cont = said.filter { it.second.startsWith("Continue on Covell Boulevard for ") }
+        assertEquals("$said", 1, cont.size)
+        assertTrue("$said", cont[0].first in NavEngine.START_CONTINUE_M..NavEngine.CONTINUE_WINDOW_M)
+        // The first turn's own lines are still said.
+        assertTrue("$said", said.any { it.second.contains("Turn left onto North Road") })
+        // A drive that started rolling (or a reroute) has no such line.
+        assertTrue(drive(r, quiet = true).none { it.second.startsWith("Continue on") })
     }
 
     @Test fun `a fork more than half the lanes take says no lanes on a drive`() {

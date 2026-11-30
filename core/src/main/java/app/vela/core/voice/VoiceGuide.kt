@@ -526,7 +526,7 @@ class VoiceGuide @Inject constructor(
         runCatching { if (android.util.Log.isLoggable("VelaSpeak", android.util.Log.DEBUG)) android.util.Log.d("VelaSpeak", "prepare: $text") }
     }
 
-    /** Speak the nav-START opener ("Starting navigation. Head ... on <road>"), but hold it briefly if
+    /** Speak the nav-START opener ("Head ... on <road>"), but hold it briefly if
      *  its road name is still in a foreign script we have no real romanization for yet (issue #184). A
      *  drive begins before the nav-zoom tiles load, so speaking immediately reads the ICU skeleton
      *  ("rhwb hrzl"); waiting a beat lets [roadNameLatin] fill so the opener says the real name ("Rehov Herzl").

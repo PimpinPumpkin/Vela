@@ -2438,9 +2438,18 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names
   ("Continue on Covell Boulevard"; a language without its own says its "continue onto"), or
-  nothing when it names none, and the first turn's prompt comes when it is due. "Starting
-  navigation. Start your route" said at speed read as being told to start what the car was
-  already doing.
+  nothing when it names none, and the first turn's prompt comes when it is due. "Start your
+  route" said at speed read as being told to start what the car was already doing.
+- Start at a standstill: the English opener is the first instruction alone, as Google's ("Head
+  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". A
+  drive started this way (`NavState.startContinue`, off for a rolling start, a track and every
+  route after a reroute) says Google's second line once, `START_CONTINUE_M` (100) to
+  `CONTINUE_WINDOW_M` (300) m along its first road while it is still short of the first step:
+  "Continue on Covell Boulevard for three quarters of a mile" (`startContinueLine`; the road is
+  the departure's route label or name, and the rule for the length is the one for
+  `continueAfter`). Google, on the Sacramento fixture drive: "Head northeast on I-80 Business
+  Loop East.", then 23 s later "Continue on I-80 Business Loop East for three quarters of a
+  mile."
 
 - `NavSession.rerouteGate` allows one fetch at a time and enforces the cooldown. A job older
   than its deadline plus the grace is abandoned and a new one starts. The fetch runs on an

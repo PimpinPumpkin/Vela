@@ -76,7 +76,8 @@ class NavStringsTest {
     }
 
     @Test fun `session lines are localized`() {
-        assertEquals("Starting navigation. Head east on F St", EnNavStrings.startNav("Head east on F St"))
+        assertEquals("Head east on F St", EnNavStrings.startNav("Head east on F St"))
+        assertEquals("Starting navigation", EnNavStrings.startNav(""))
         assertEquals("Démarrage de la navigation. Prenez F St", FrNavStrings.startNav("Prenez F St"))
         assertEquals("You've reached Costco", EnNavStrings.reachedStop("Costco"))
         assertEquals("You've reached your stop", EnNavStrings.reachedStop(""))

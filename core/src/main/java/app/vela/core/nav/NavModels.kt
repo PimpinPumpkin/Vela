@@ -34,6 +34,8 @@ data class NavState(
     val toTrackM: Double = -1.0,       // a GPX track ride (TrackRide) away from its line: meters to it (its
                                        // start until the rider has joined it); -1 otherwise
     val continuedStep: Int = -1,       // the step whose approach began with "Continue on I 80 for 9 miles"
+    val startContinue: Boolean = false, // a drive started from a standstill whose first road may still get
+                                        // its "Continue on X for N" ([NavEngine.START_CONTINUE_M])
 )
 
 /**

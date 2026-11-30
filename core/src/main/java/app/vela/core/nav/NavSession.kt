@@ -340,6 +340,9 @@ class NavSession @Inject constructor(
             // "<1 min / 10 ft" (worst while "Searching for GPS" holds off the first fix).
             remainingDistance = route.distanceMeters,
             remainingDuration = route.durationInTrafficSeconds ?: route.durationSeconds,
+            // A drive started at a standstill may say its first road's "Continue on X for N" once
+            // it is rolling (NavEngine.startContinueLine); a start already rolling does not.
+            startContinue = !app.vela.core.data.TrackRide.isTrack(route),
         )
         // The opener ([openerFor]) is the first thing the voice says on every drive, so it honors
         // the spoken-street-names switch too (issue #596). The BANNER keeps `first`: the switch is
@@ -381,6 +384,7 @@ class NavSession @Inject constructor(
             if (rolling == null) voice.speakOpener(openerFor(route))
             else {
                 note("start: already going the route's way")
+                _state.update { s -> s.copy(nav = s.nav.copy(startContinue = false)) }
                 if (rolling.isNotEmpty()) voice.speakOpener(rolling)
             }
         }

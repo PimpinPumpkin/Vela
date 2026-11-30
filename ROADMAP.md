@@ -270,6 +270,11 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- Three more of Google's lines (SPEC 4.6, Guidance and Pause): a fork said "Keep left", never
+  "Keep slight left"; no lane phrase at a fork most lanes take; and a drive started at a
+  standstill opens "Head northeast on ..." with no "Starting navigation", then says "Continue on
+  ... for ..." 100 to 300 m along when the first turn is at least 1.2 km off. Unit tests only;
+  not yet heard on a drive.
 - After a reroute the camera picks the new route up on the fix in hand instead of waiting up to a
   second for the next (SPEC 4.7): an emulator drive; not yet seen on a drive.
 - A turn said as a "then" gets its own line only when it ends before the corner (SPEC 4.6,

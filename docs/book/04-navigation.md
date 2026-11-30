@@ -165,8 +165,10 @@ turn. The voice says "turn left" 25 m out either way.
   right onto" the street, said where the lane leaves the road. A connector that leaves the road
   straight and curves into the street is one turn said where the street begins: Russell
   Boulevard into B Street in Davis is one "Turn right onto B Street", as Google says it.
-- The first instruction is spoken once by the drive's opener ("Starting navigation. Head east on
-  ..."). The engine skips it.
+- The first instruction is spoken once by the drive's opener, in English as Google says it:
+  "Head northeast on Covell Boulevard". The engine skips it. Once the car is 100 to 300 m along,
+  a first road that runs on at least 1.2 km gets Google's second line, "Continue on Covell
+  Boulevard for three quarters of a mile".
 - A drive started while the car is already rolling along the route, within 40 m of it and going
   its way, opens with "Continue on" the road instead, or says nothing until the first turn's
   prompt when the departure names no road.
