@@ -281,28 +281,10 @@ off the list when it has been.
   Google's route to stop turning the car round instead of offering it as faster (SPEC 4.6,
   Rechecks). Unit and session tests only: not yet seen on a drive that starts as the phone
   leaves Wi-Fi.
-- A drive's town turns say their near line with no distance, as Google's ("At the light, turn
-  left onto 5th Street"; SPEC 4.6, Guidance): unit tests only; not yet heard on a drive.
-- A turn at the next light says "At the next light, ..." on its far line in place of the
-  distance (SPEC 4.6, Guidance): unit tests and a mock drive on a 4a; not yet heard on a drive.
-- On a drive, a fork to places says "Follow signs for A and B" as its own sentence (SPEC 4.6):
-  unit tests; not yet heard on a drive.
 - On a drive, no lane line for a turn made from the one lane at its own edge (SPEC 4.6): unit
   tests and a mock drive on a 4a; not yet heard on a drive.
-- Arrival in Google's words: "You will arrive at your destination", and a destination close
-  after the last turn said as its "then" (SPEC 4.6): unit tests and a mock drive on a 4a; not yet
-  heard on a drive.
-- On a numbered highway, "Continue on I 80 East for 9 miles" at a merge and once past a fork or
-  keep onto one, when the next step is 1.2 km or more away (SPEC 4.6, Guidance): unit tests and
-  a mock drive on a 4a; not yet heard on a freeway drive.
-- On a drive, exits, ramps, forks and keeps say Google's two lines at any speed, far ("In 800
-  meters, take exit 10") and near without a distance ("Take exit 10", with its lanes when it has
-  them), and nothing at the gore;
-  a step after an exit gets its own lines (SPEC 4.6, Guidance): unit tests and mock drives on a
-  4a; not yet heard on a freeway drive.
-- A drive's "then" is Google's own short sentence with no street ("Turn right onto Elm Street.
-  Then at the next light, you'll turn left"; SPEC 4.6, Guidance), and that turn's near line
-  still names it: unit tests and a mock drive on a 4a; not yet heard on a drive.
+- Arrival in Google's words with no side known: "You will arrive at your destination" (SPEC
+  4.6): unit tests and a mock drive on a 4a; not yet heard on a drive.
 - Lane arrows when no lane has an arrow the way of the turn: the lane the data marks for it
   draws the turn's arrow, lit, on the card and the car (SPEC 10.2, `laneArrows`). Unit tests and
   the car's lane bitmap drawn through the app's code; not yet seen on a drive.

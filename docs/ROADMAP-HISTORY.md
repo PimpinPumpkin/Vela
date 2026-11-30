@@ -11,6 +11,14 @@ says so.
 
 ### November 2026
 
+- A drive speaks Google's lines (SPEC 4.6, Guidance). Heard on four drives on a phone:
+  town turns said a far line, then a near line at 130 to 180 m with no distance ("At the light,
+  turn right onto ..."); a far line "At the next stop sign, ..." or "At the next light, ..." in
+  place of the distance; exits a far line at 900 to 1,000 m and a near line at 210 to 300 m with
+  its lanes, nothing at the gore; "Keep slight left. Follow signs for ..."; "Continue on ... for
+  N miles" after an on-ramp; "Keep slight left toward ... Then at the next light, you'll turn
+  left", with that turn's own line naming its street; and "Then your destination will be on the
+  right" after the last turn.
 - A drive's town turns say no line at the corner, Google's two lines (SPEC 4.6, Guidance). Heard
   on a 13 km drive with eleven turns: out of the parking lot, no line played while the car turned
   (its course moved 22 degrees at most during any line).
