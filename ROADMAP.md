@@ -270,6 +270,8 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A turn said as a "then" gets its own line only when it ends before the corner (SPEC 4.6,
+  Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
   says the turn ahead (SPEC 4.6, Pause): a session test; not yet driven.
 - A car in its lane short of a turn no longer counts as going straight on where the route turns

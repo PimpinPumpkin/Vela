@@ -2119,7 +2119,13 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   m out ("In half a mile"), near 200 to 280 m out with no distance and no sign tail ("Take exit
   4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. A "then",
   on any line, counts only as that next step's far line, so its near line is still said, and
-  past a quiet turn or gore it waits until the car is `CORNER_CLEAR_M` (15 m) past it.
+  past a quiet turn or gore it waits until the car is `CORNER_CLEAR_M` (15 m) past it. A quiet
+  turn said as a "then" says its own line (near or at the turn) only when that line ends before
+  the corner at the car's pace (its letters / `SPEECH_CPS` (13) + `SPEECH_LEAD_S` (0.6 s)). It
+  waits while it would not, so a car slowing for the light hears it then; a car rolling through
+  gets the buzz only. Google, on the Davis fixture: "Then at the
+  next stop sign, you'll turn left", then "At the stop sign, turn left onto Sage Street" 63 m out,
+  with time to end before the corner.
 - On a numbered highway a drive says Google's "Continue on I 80 East for 9 miles" (English,
   `NavStrings.continueFor`, `spokenLength`: whole miles from 1.5 miles, whole kilometers from 2).
   A merge whose highway goes on at least `CONTINUE_MIN_M` (1.2 km) before the next step says it

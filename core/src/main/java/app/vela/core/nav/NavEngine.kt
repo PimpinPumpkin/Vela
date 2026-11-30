@@ -624,6 +624,10 @@ object NavEngine {
         // GOOGLE'S TOWN RHYTHM: two lines, the far one with its distance and the near one, and
         // nothing at the corner, where the driver is turning. The near line names the turn after.
         val quietCorner = cornerQuiet && detail == SpokenDetail.Mode.FULL && !trackRide && driveQuiet(maneuvers, idxCur)
+        // This quiet turn was said as the "then" of the step before it: its own line is only said
+        // when it ends before the corner at the car's pace ([endsBeforeCorner]).
+        val saidAsThen = quietCorner && !isArrive && state.chainedStep == idxCur
+        fun endsBeforeCorner(letters: Int) = dtn / v.coerceAtLeast(MIN_PACE_MPS) >= letters / SPEECH_CPS + SPEECH_LEAD_S
         // The near line's "then": a step close after it, as Google's, which named a step 320 m on
         // and not one 400 m on ([QUIET_THEN_M]); a step further on gets its own lines.
         val chainIdx = if (nextIdx >= 0) nextIdx else laterIdx.takeIf { it >= 0 && manAlong[it] - manAlong[idxCur] <= QUIET_THEN_M } ?: -1
@@ -640,6 +644,12 @@ object NavEngine {
         // The words the "then" gave the chained step, and whether they were said at this turn.
         var thenSaid: String? = null
         var thenAtTurn = false
+        // What building a line records about the step after it, to put back when the line is held unsaid.
+        fun chainMarks(): Array<Any?> = arrayOf(chainedOnNear, chainedNow, chainedIdx, thenSaid, thenAtTurn)
+        fun restoreChainMarks(m: Array<Any?>) {
+            chainedOnNear = m[0] as Boolean; chainedNow = m[1] as Boolean; chainedIdx = m[2] as Int
+            thenSaid = m[3] as String?; thenAtTurn = m[4] as Boolean
+        }
         fun withNext(line: String, idx: Int = nextIdx): String {
             if (idx < 0) return line
             val (both, plain) = joinNext(target, maneuvers[idx], line, dtn + manAlong[idx] - manAlong[idxCur], detail, cornerQuiet)
@@ -700,6 +710,8 @@ object NavEngine {
             }
             if (due.isNotEmpty()) {
                 val firstForStep = spoken.isEmpty()
+                val spokenBefore = spoken
+                val marks = chainMarks()
                 spoken = spoken + due.map { it.index }
                 val band = due.last().value // the NEAREST due band is the one spoken
                 // Speak the REAL distance: entering a short step used to announce the literal
@@ -782,14 +794,23 @@ object NavEngine {
                     val brief = nav().repeatShort(lotLine ?: target.spokenInstruction())
                     line = say(if (lane != null) nav().useLanesToDo(lane.side, lane.count, brief) else brief)
                 }
-                events += NavEvent.Speak(line)
-                // A band the car reaches within BAND_MERGE_S of this line is said by it: entering
-                // a step 170 m from its turn said the line, and the 150 m band said it again
-                // three seconds later.
-                spoken = spoken + bands.withIndex().filter { (slot, d) -> slot !in spoken && d < sayM && (sayM - d) / pace < BAND_MERGE_S }.map { it.index }
-                // A light "get ready" tick once the NEAR band is reached, so bikers/walkers feel
-                // the turn coming without looking or hearing.
-                if (due.last().index == 1 && !isArrive) events += NavEvent.Haptic(target.type, approaching = true)
+                // A quiet turn already said as the "then" of the step before it (a turn close after a
+                // fork) says its own near line only when the line ends before the corner at the
+                // car's pace. It waits while it would not: slowing for the light, it is said then;
+                // rolling through, it played inside the turn, so it is left unsaid.
+                if (saidAsThen && due.last().index == 1 && !endsBeforeCorner(line.length)) {
+                    spoken = spokenBefore
+                    restoreChainMarks(marks)
+                } else {
+                    events += NavEvent.Speak(line)
+                    // A band the car reaches within BAND_MERGE_S of this line is said by it: entering
+                    // a step 170 m from its turn said the line, and the 150 m band said it again
+                    // three seconds later.
+                    spoken = spoken + bands.withIndex().filter { (slot, d) -> slot !in spoken && d < sayM && (sayM - d) / pace < BAND_MERGE_S }.map { it.index }
+                    // A light "get ready" tick once the NEAR band is reached, so bikers/walkers feel
+                    // the turn coming without looking or hearing.
+                    if (due.last().index == 1 && !isArrive) events += NavEvent.Haptic(target.type, approaching = true)
+                }
             }
         }
 
@@ -813,6 +834,9 @@ object NavEngine {
             // Just round a quiet corner the line at a turn close after it waits too: said in the
             // hold, it played inside the corner and the near line said it again after.
             if (dtn <= turnNowM && TURN_NOW_SLOT !in spoken && !prevCornerHold) {
+                // Said as a "then" already, and the line would still be playing at the corner: the
+                // buzz only, and its near line can still come if the car stops short of the turn.
+                var runsIntoCorner = false
                 if (!voiceSilent) {
                     // Turn-now repeats short once any approach band already spoke the full
                     // instruction — "Take the ramp", not the whole sign again (see repeatShort).
@@ -831,12 +855,15 @@ object NavEngine {
                     // A town turn whose near line was said has nothing more to say at the corner.
                     val cornerSaid = quietCorner && 1 in spoken
                     if (detail == SpokenDetail.Mode.FULL && !ringSaid && !mergeSaid && !cornerSaid && TURN_NOW_SAID_SLOT !in spoken) {
-                        events += NavEvent.Speak(turnNowLine(withStop(turnText)), interrupt = true)
+                        val marks = chainMarks()
+                        val nowLine = turnNowLine(withStop(turnText))
+                        runsIntoCorner = saidAsThen && !endsBeforeCorner(nowLine.length)
+                        if (runsIntoCorner) restoreChainMarks(marks) else events += NavEvent.Speak(nowLine, interrupt = true)
                     }
                     events += NavEvent.Haptic(target.type) // firm, direction-coded buzz at the turn
                 }
                 // The line at the turn said the turn: no approach line after it.
-                spoken = spoken + TURN_NOW_SLOT + setOf(0, 1)
+                spoken = spoken + TURN_NOW_SLOT + (if (runsIntoCorner) emptySet() else setOf(0, 1))
             }
             if (dtn <= advanceM) {
                 stepIndex = idxCur + 1

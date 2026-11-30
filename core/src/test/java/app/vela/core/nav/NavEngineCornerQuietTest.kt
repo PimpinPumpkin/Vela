@@ -135,7 +135,7 @@ class NavEngineCornerQuietTest {
         assertTrue("$said", own.any { it.first >= 975.0 })
     }
 
-    @Test fun `a turn close after a corner is said once`() {
+    @Test fun `a turn close after a corner is said once at most, and not into the corner`() {
         // East 1500 m, left onto North Road, right into a lot [gap] m on, arrive 50 m on. Slowed
         // through the corners as a car is: 9 m/s, 5 m/s within 15 m of a turn.
         for (gap in listOf(25.0, 32.0, 39.0, 45.0, 60.0)) {
@@ -168,10 +168,77 @@ class NavEngineCornerQuietTest {
                 m += v
             }
             val lot = said.filter { it.second.startsWith("Turn right into the parking lot") }
-            assertEquals("gap $gap: $said", 1, lot.size)
-            // Not inside the first corner: out of it, about CORNER_CLEAR_M past it.
-            assertTrue("gap $gap: $said", lot[0].first >= 1510.0)
+            assertTrue("gap $gap: $said", lot.size <= 1)
+            // The "then" on North Road's near line said it; its own line comes only out of the
+            // first corner, about CORNER_CLEAR_M past it, and only when it ends before the second.
+            lot.firstOrNull()?.let { (m, text) ->
+                assertTrue("gap $gap: $said", m >= 1510.0)
+                assertTrue("gap $gap: $said", (1500.0 + gap - m) / 5.0 >= text.length / 13.0 + 0.6 || (1500.0 + gap - m) / 9.0 >= text.length / 13.0 + 0.6)
+            }
+            if (gap >= 60.0) assertEquals("gap $gap: $said", 1, lot.size)
         }
+    }
+
+    /** East 1500 m, right onto North Road, and 35 m on a left onto Fifth Street Southwest, then
+     *  west 300 m. Driven a fix a second at [speedAt] (meters driven to m/s). */
+    private fun closeTurns(speedAt: (Double) -> Double): List<Triple<Double, Double, NavEvent>> {
+        val east = (0..150).map { pt(it * 10.0, 0.0) }
+        val north = (1..35).map { pt(1500.0, -it.toDouble()) }
+        val west = (1..300).map { pt(1500.0 - it, -35.0) }
+        val poly = east + north + west
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 1500.0, 150.0),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto North Road", pt(1500.0, 0.0), 35.0, 7.0, road = "North Road", instructionNoRoad = "Turn right"),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Fifth Street Southwest", pt(1500.0, -35.0), 300.0, 30.0, road = "Fifth Street Southwest", instructionNoRoad = "Turn right"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val d = poly.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        val r = Route(poly, listOf(RouteLeg(d, d / 10, null, ms)), d, d / 10, null)
+        var st = NavState()
+        val out = ArrayList<Triple<Double, Double, NavEvent>>()
+        val cum = RouteProjection.cumulative(poly)
+        var m = 0.0
+        while (m <= 1700.0) {
+            val v = speedAt(m)
+            val here = RouteProjection.pointAt(poly, cum, m)
+            val ahead = RouteProjection.pointAt(poly, cum, m + 3.0)
+            val brg = Math.toDegrees(Math.atan2((ahead.lng - here.lng) * mPerDegLng, (ahead.lat - here.lat) * 111_320.0)).let { (it + 360) % 360 }
+            val (s2, ev) = NavEngine.update(r, st, here, speedMps = v, bearingDeg = brg, cornerQuiet = true)
+            st = s2
+            ev.forEach { out += Triple(m, v, it) }
+            m += maxOf(v, 0.0)
+            if (v == 0.0 && out.count { it.second == 0.0 } > 30) m += 1.0
+        }
+        return out
+    }
+
+    @Test fun `a turn said as a then is not said again while the car rolls through it`() {
+        val ev = closeTurns { m -> if (m < 1490.0) 9.0 else 7.0 }
+        val lines = ev.filter { it.third is NavEvent.Speak }.map { it.first to (it.third as NavEvent.Speak).text }
+        // Named as the "then" on North Road's near line, and not again in or between the corners.
+        assertTrue("$lines", lines.any { it.first < 1500.0 && "Then" in it.second })
+        assertTrue("$lines", lines.none { it.first in 1500.0..1540.0 })
+        // The buzz at the second turn still comes.
+        assertTrue("$ev", ev.any { it.first in 1505.0..1540.0 && it.third is NavEvent.Haptic })
+    }
+
+    @Test fun `a turn said as a then gets its own line when the car stops short of it`() {
+        // Slowing to a stop 10 m short of the second turn, waiting, then on round it.
+        var waited = 0
+        val ev = closeTurns { m ->
+            when {
+                m < 1490.0 -> 9.0
+                m < 1512.0 -> 6.0
+                m < 1520.0 -> 3.0
+                m < 1524.0 -> 1.0
+                waited < 5 -> { waited++; 0.0 }
+                else -> 3.0
+            }
+        }
+        val lines = ev.filter { it.third is NavEvent.Speak }.map { it.first to (it.third as NavEvent.Speak).text }
+        val own = lines.filter { "Fifth Street Southwest" in it.second && it.first > 1500.0 }
+        assertEquals("$lines", 1, own.size)
+        assertTrue("$lines", own[0].first < 1535.0)
     }
 
     @Test fun `a destination close after the last turn rides on its near line`() {
