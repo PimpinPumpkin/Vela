@@ -109,4 +109,39 @@ class NavEngineWrongTurnTest {
         }
         assertFalse(st.offRoute)
     }
+
+    // A car in its lane, 8 m beside the line, with a 3 m fix (corridor 24 m, a quarter of it 6 m).
+    private fun laneDrive(st: NavState, at: LatLng, v: Double, course: Double) =
+        NavEngine.update(turning, st, at, speedMps = v, offRouteM = 24.0, farOffM = 48.0, bearingDeg = course)
+
+    @Test fun `a car in its lane taking the turn is not straight on`() {
+        var st = NavState()
+        var m = 0.0
+        val fired = ArrayList<Double>()
+        // Up to the corner 8 m south of the line: the road just ahead turns while the car is still
+        // short of the corner.
+        while (m <= 298.0) {
+            val (s, ev) = laneDrive(st, southOf(m, 8.0), 9.0, 90.0)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) fired += m; m += 9.0
+        }
+        // Round the corner and away north in the lane on the east side of the new street.
+        for ((x, y, c) in listOf(Triple(302.0, -4.0, 60.0), Triple(306.0, 3.0, 25.0), Triple(308.0, 12.0, 0.0), Triple(308.0, 21.0, 0.0), Triple(308.0, 30.0, 0.0))) {
+            val (s, ev) = laneDrive(st, LatLng(lat + y / mPerDegLat, lng0 + x / mPerDegLng), 8.0, c)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) fired += x
+        }
+        assertTrue("rerouted at $fired", fired.isEmpty())
+        assertFalse(st.offRoute)
+    }
+
+    @Test fun `a car in its lane going straight on where the route turns still reroutes`() {
+        var st = NavState()
+        var m = 0.0
+        while (m <= 290.0) { st = laneDrive(st, southOf(m, 8.0), 11.0, 90.0).first; m += 11.0 }
+        var firedAt = -1.0
+        while (m <= 360.0 && firedAt < 0) {
+            val (s, ev) = laneDrive(st, southOf(m, 8.0), 11.0, 90.0)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) firedAt = m; m += 11.0
+        }
+        assertTrue("rerouted at $firedAt m, 300 is the corner", firedAt in 300.0..330.0)
+    }
 }

@@ -291,7 +291,10 @@ Each fix changes a hit count:
   the route makes does not count while the car is halfway round it. A wrong turn points away
   from the road on both sides of the corner and still counts.
 - Going straight on where the route turns: two hits once the car is a quarter of the corridor
-  off, still running within 12 degrees of the road behind it and against the road ahead. Past the
+  off, still running within 12 degrees of the road behind it and against the road ahead, and
+  ahead of its place on the line rather than beside it. A car in its lane short of a corner is
+  already a quarter of the corridor off on a wide road, so being beside the line does not count.
+  Past the
   corner the fix projects onto the corner, where the road behind runs the car's way, so the rule
   above never saw it and the car had to get 40 m off over three fixes first (7 s at city speed).
   A turn taken late from a stop has already swung more than 12 degrees and does not count.

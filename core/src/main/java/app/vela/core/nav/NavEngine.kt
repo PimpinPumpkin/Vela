@@ -81,6 +81,10 @@ object NavEngine {
      *  where the route turns). A turn from a stop with the fix lagging had swung 17 degrees one fix
      *  past the corner; a car going straight holds its course within a few. */
     private const val STRAIGHT_ON_DEG = 12.0
+    /** How much of the way from the line to the car must point along the road behind for a car
+     *  to count as past the corner ([update], straight on where the route turns). Past a corner of
+     *  60 degrees or more the share is 0.87 to 1; a car beside the line short of it is near 0. */
+    private const val STRAIGHT_AHEAD_SHARE = 0.5
     /** A fix the phone rates worse than this says nothing about the course (NavSession). */
     const val HEADING_MAX_ACC_M = 30.0
 
@@ -115,6 +119,14 @@ object NavEngine {
             else -> 110.0
         }
         return (offRouteM * 2.0).coerceAtMost(cap)
+    }
+
+    /** Meters from [from] to [to] along compass [bearingDeg] (negative behind). */
+    private fun aheadAlong(from: LatLng, to: LatLng, bearingDeg: Double): Double {
+        val east = (to.lng - from.lng) * 111_320.0 * cos(Math.toRadians(from.lat))
+        val north = (to.lat - from.lat) * 111_195.0
+        val b = Math.toRadians(bearingDeg)
+        return east * kotlin.math.sin(b) + north * kotlin.math.cos(b)
     }
 
     /** Compass bearing of the route segment at [m] meters along, or null on a degenerate line. */
@@ -405,11 +417,16 @@ object NavEngine {
         // itself, the road behind it still runs the car's way, so [headingOff] never fires and the
         // car had to get 40 m off and three fixes on (7 s at 11 m/s on a mock drive past a Davis
         // corner) before anything changed. Going the way of the road behind and against the road
-        // ahead, a quarter of the corridor off, is that case.
+        // ahead, a quarter of the corridor off, is that case. The car must also be AHEAD of the
+        // point it projects to, along the road behind ([STRAIGHT_AHEAD_SHARE] of the way off): a car
+        // short of the corner sits beside the line, and in a lane on a wide road it is a quarter
+        // corridor off, so without this every turn read as straight on from 25 m before the corner.
+        val behindBearing = routeBearingAt(route.polyline, cum, maxOf(0.0, traveled - HEADING_NEAR_M))
         val straightPast = moving && (speedMps ?: 99.0) >= headingMinMps && bearingDeg != null &&
-            routeBearingAt(route.polyline, cum, maxOf(0.0, traveled - HEADING_NEAR_M))?.let { rb ->
+            behindBearing?.let { rb ->
                 kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) <= STRAIGHT_ON_DEG
-            } == true && against(minOf(total, traveled + HEADING_NEAR_M)) == true
+            } == true && against(minOf(total, traveled + HEADING_NEAR_M)) == true &&
+            aheadAlong(RouteProjection.pointAt(route.polyline, cum, traveled), loc, behindBearing!!) >= STRAIGHT_AHEAD_SHARE * offDist
         val offHits = when {
             offDist <= offRouteM && !headingOff && !(straightPast && offDist > offRouteM * 0.25) -> 0
             !moving && offDist <= farOffM -> state.offRouteHits

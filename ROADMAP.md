@@ -270,6 +270,10 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A car in its lane short of a turn no longer counts as going straight on where the route turns
+  (SPEC 4.6, `STRAIGHT_AHEAD_SHARE`): unit tests and the engine inputs of a recorded drive replayed;
+  not yet driven.
+
 - A match whose road pieces came back late takes the tiles' street names and marks the route
   short of names, so a re-check renames it (SPEC 4.2, `StretchNamer`). A stand-in waits for
   Google's route to stop turning the car round instead of offering it as faster (SPEC 4.6,

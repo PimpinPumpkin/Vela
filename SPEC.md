@@ -2075,7 +2075,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   not against it.
 - Straight on where the route turns: a moving fix (from `HEADING_MIN_MPS`) a quarter-corridor or
   more off the line, whose course is within `STRAIGHT_ON_DEG` (12) of the route's bearing
-  `HEADING_NEAR_M` behind and against its bearing `HEADING_NEAR_M` ahead, is two hits. Past the
+  `HEADING_NEAR_M` behind and against its bearing `HEADING_NEAR_M` ahead, and ahead of the point
+  it projects to along the road behind by at least `STRAIGHT_AHEAD_SHARE` (0.5) of its distance
+  off, is two hits. A car short of the corner sits beside the line: in its lane on a wide road it
+  is a quarter-corridor off with a good fix (8 m against 6 m with a 3 m fix), and without the
+  share every turn read as straight on from 25 m before the corner. Past the
   corner the fix projects onto the corner, where the road behind still runs the car's way, so
   the heading rule above never fired and the car had to get 40 m off over three fixes (7 s at
   11 m/s past a Davis corner on a mock drive) first; now the reroute comes about two fixes after
