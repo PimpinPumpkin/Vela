@@ -270,6 +270,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A store chain's name search asks for the other branches around you when Google focuses one
+  outside the area searched, and lists them nearest first (SPEC 3.2, Other locations of a
+  business; #1030): unit tests; not yet seen on a phone with a far focus.
 - After a reroute the camera picks the new route up on the fix in hand instead of waiting up to a
   second for the next (SPEC 4.7): an emulator drive; not yet seen on a drive.
 - A turn said as a "then" gets its own line only when it ends before the corner (SPEC 4.6,

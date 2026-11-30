@@ -75,16 +75,32 @@ object SearchParser {
         // bucket and the whole list would re-sort by review count — but callers without a bias point
         // (PopularTimesParser's focused name+address lookup) rely on Google's RESPONSE ORDER, where the
         // FIRST entry is the focused result; re-ranking grafted a busier neighbor's data onto it.
-        val ranked = if (near == null) withSimilar else withSimilar.sortedWith(
-            compareBy<Place>(
-                { it.distanceMeters?.let { d -> (d / 120.0).toLong() } ?: Long.MAX_VALUE }, // 120 m distance buckets
-                { -(it.reviewCount ?: 0) },                                                 // within a bucket: more reviews first
-                { it.distanceMeters ?: Double.MAX_VALUE },                                   // then exact distance
-            ),
-        )
+        val ranked = if (near == null) withSimilar else withSimilar.sortedWith(NEAREST)
         val stripped = focused && places.size == 1 && root.at(0, 1, 0, 14, 99).arr() == null
         return SearchResult(query, ranked, strippedFocus = stripped, focusedSingle = focused && places.size == 1,
             focus = places.firstOrNull().takeIf { focused && places.size == 1 })
+    }
+
+    /** Nearest first in 120 m buckets, more reviews first within a bucket, then exact distance.
+     *  Reads [Place.distanceMeters]; a place without one sorts last. */
+    private val NEAREST = compareBy<Place>(
+        { it.distanceMeters?.let { d -> (d / 120.0).toLong() } ?: Long.MAX_VALUE },
+        { -(it.reviewCount ?: 0) },
+        { it.distanceMeters ?: Double.MAX_VALUE },
+    )
+
+    /** [places] with their distance measured from [from], ordered by [NEAREST]. The branch list
+     *  merges pages ranked from different points, so it is measured again from one. */
+    fun rankNearest(places: List<Place>, from: LatLng): List<Place> =
+        places.map { it.copy(distanceMeters = from.distanceTo(it.location)) }.sortedWith(NEAREST)
+
+    /** Where a name search asks for the other branches of the place Google focused. The focus
+     *  itself when it is inside the searched window (half of [spanMeters], at least half of
+     *  [branchSpanMeters], around [anchor]); otherwise [anchor], so a focus Google picked far
+     *  away does not move the whole list there. */
+    fun branchCenter(focus: LatLng, anchor: LatLng, spanMeters: Double?, branchSpanMeters: Double): LatLng {
+        val reach = maxOf((spanMeters ?: branchSpanMeters) / 2, branchSpanMeters / 2)
+        return if (anchor.distanceTo(focus) <= reach) focus else anchor
     }
 
     private fun nameKey(t: String) = t.lowercase().filter { it.isLetterOrDigit() }

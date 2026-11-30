@@ -304,10 +304,14 @@ class GoogleMapsDataSource @Inject constructor(
      *  a wide view; a one-location business answers with itself). A branch still without an
      *  address is asked for by name at its own spot. */
     private suspend fun branchesOf(query: String, focus: Place, have: List<Place>, viewport: LatLng, spanMeters: Double?, rankFrom: LatLng?, cal: app.vela.core.config.Calibration, lang: String?, stripped: Boolean): List<Place> {
-        // Asked over a fixed window around the FOCUSED place, not the view: the list is capped
-        // (4 for a 5-branch chain) and which ones it holds changes with the window, and a city-wide
-        // one around the business holds its neighbors whatever the map is showing.
-        val listed = runCatching { searchPage("$query near me", focus.location, BRANCH_SPAN_M, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
+        // Asked over a fixed window around the focused place when it is inside the searched window:
+        // the list is capped (4 for a 5-branch chain) and which ones it holds changes with the
+        // window, and a city-wide one around the business holds its neighbors. A focus outside the
+        // searched window (issue #1030) is asked around the user instead, or the whole list moves to
+        // the far city.
+        val anchor = rankFrom ?: viewport
+        val center = SearchParser.branchCenter(focus.location, anchor, spanMeters, BRANCH_SPAN_M)
+        val listed = runCatching { searchPage("$query near me", center, BRANCH_SPAN_M, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
             .filter { SearchParser.isBranch(query, focus, it) }
         // A new session's first seconds answer with the focused place and none of its related
         // block (seen on the 4a: the same request carries it seconds later). Only then is the
@@ -315,7 +319,9 @@ class GoogleMapsDataSource @Inject constructor(
         val again = if (!stripped) emptyList()
         else runCatching { searchPage(query, viewport, spanMeters, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
             .filter { SearchParser.isBranch(query, focus, it) }
-        var merged = SearchParser.mergeBranches(have + listed + again)
+        // Nearest first from the user (or the view), so the branches with an address filled in
+        // below are the near ones and a far focus goes to the end of the list.
+        var merged = SearchParser.rankNearest(SearchParser.mergeBranches(have + listed + again), anchor)
         val bare = merged.filter { it.address.isNullOrBlank() && SearchParser.isBranch(query, focus, it) }.take(BRANCH_FILL_MAX)
         if (bare.isNotEmpty()) {
             val filled = coroutineScope {
@@ -327,9 +333,10 @@ class GoogleMapsDataSource @Inject constructor(
                     }
                 }.awaitAll()
             }.toMap()
-            merged = merged.map { p -> filled[p] ?: p }
+            merged = SearchParser.rankNearest(merged.map { p -> filled[p] ?: p }, anchor)
         }
-        diag.record("search", "branches of \"$query\": had ${have.size}, near me ${listed.size}, now ${merged.size}, with address ${merged.count { !it.address.isNullOrBlank() }}")
+        val around = if (center == focus.location) "focus" else "search"
+        diag.record("search", "branches of \"$query\": had ${have.size}, near me ${listed.size} (around $around), now ${merged.size}, with address ${merged.count { !it.address.isNullOrBlank() }}")
         return merged
     }
 
