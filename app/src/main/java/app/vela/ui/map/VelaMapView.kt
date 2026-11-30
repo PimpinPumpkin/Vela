@@ -1401,6 +1401,9 @@ fun VelaMapView(
     }
     var styleRef by remember { mutableStateOf<Style?>(null) }
     val navPuck = remember { NavPuck() }
+    // Bumped when the nav ticker restarts with a fresh fix in hand: the recomposition takes that fix
+    // as new and engages the puck on it (see the restart in the nav ticker's effect).
+    val navReengage = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val turnArrowCut = remember { TurnArrowCut() }
     val turnDeclutter = remember { TurnDeclutter() }
     // The cross-street bubbles this map hid because the camera left the car (ids, to put back).
@@ -3324,8 +3327,20 @@ fun VelaMapView(
         }
         wasNavRef[0] = true
         navPuck.engaged = false
+        // A restart (a new route after a reroute, the route back after a stretch off it) engages on
+        // the fix already in hand when it is fresh. Waiting for the next one held the camera still
+        // for up to a second, and it then swung round whatever turn the car made meanwhile.
+        if (FixAge.ageMs(myLocationHolder.value) > 0L) { navPuck.lastFixLoc = null; navReengage.intValue++ }
+        // The camera picks up from where it is: off the route the free follow turned it with the
+        // car, and the eased bearing kept from before snapped it back by that much, then swung
+        // it round again.
+        camState[0] = Double.NaN
         navPuck.lastFixV = Double.NaN; navPuck.gpsBrake = 0.0 // a new drive measures its own braking
         navPuck.gyro.reset()
+        // The arrow starts from the car's course when the car is moving: the angle kept from before
+        // a reroute spun it round on the first frames when the car had turned meanwhile.
+        val courseNow = myBearingHolder.value
+        if (courseNow != null && (mySpeedHolder.value ?: 0f) >= 2f) navPuck.displayBearing = courseNow
         val navWin = doubleArrayOf(Double.NaN) // route-split window end (m); relaunch = fresh route = re-anchor
         val cutStart = doubleArrayOf(Double.NaN) // cut piece [start, end] along the route (m)
         val cutEnd = doubleArrayOf(Double.NaN)
@@ -5338,7 +5353,7 @@ fun VelaMapView(
         // unrelated recomposition (stale-flag flip, mute toggle) would re-inject a stale GPS
         // speed at high gain (undoing the accelerometer's braking) and re-open the blind
         // reckoning window; the miss branch would count phantom misses toward disengage.
-        val newFix = myLocation != null && myLocation !== navPuck.lastFixLoc
+        val newFix = navReengage.intValue >= 0 && myLocation != null && myLocation !== navPuck.lastFixLoc
         if (navMode && newFix && snap != null) {
             navPuck.lastFixLoc = myLocation
             // A fix lands about 150 ms after the GPS measured it (FixAge). Carried forward at its

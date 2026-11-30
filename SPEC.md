@@ -2977,6 +2977,14 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
 - The pre-engage camera (the car not yet on the line, a reroute) takes the same zoom, so a
   reroute does not zoom in and back out. It turns with the GPS course at `PRE_ENGAGE_COURSE_MPS`
   (2 m/s) or more and holds its last heading below that, where the course is noise.
+- When the nav loop restarts (a new route after a reroute, the route back after a stretch off
+  it), the puck engages on the fix in hand when it is under `FixAge.MAX_MS` (1 s) old
+  (`navReengage` recomposes with it taken as new), the camera's eased state (`camState`)
+  re-seeds from the live camera, and the arrow starts from the fix's course at 2 m/s or more.
+  Waiting for the next fix held the camera still for up to a
+  second; the bearing kept from before the reroute put the map back where it pointed then, 75
+  degrees on a Davis emulator drive that turned while off the route, and swung it round again;
+  the arrow spun 89 degrees in a quarter second.
 - On the fixture with the card at 230 dp and latitude 38.5: 344 dp above the arrow reach 949
   ground dp at 55 degrees. The speed zoom at 30 m/s (z15.8) frames a turn 1,019 m ahead and
   takes over inside that; z17 frames 443 m. A turn 1 km ahead frames at z15.8, 2 km at z13.7

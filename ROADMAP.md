@@ -270,6 +270,8 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- After a reroute the camera picks the new route up on the fix in hand instead of waiting up to a
+  second for the next (SPEC 4.7): an emulator drive; not yet seen on a drive.
 - A turn said as a "then" gets its own line only when it ends before the corner (SPEC 4.6,
   Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
