@@ -270,6 +270,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- The road-name pill after a road changes its name partway along a step that a stretch covers
+  (SPEC 4.1, `HybridRoute.stitch`, `withCarried`): stitch tests only. Not yet seen on a drive, and
+  the tiles' rename there was not replayed from the drive's file.
 - The turn bubble beside a light, stop sign or camera on the corner moves 32 dp on screen
   instead of 20 m along the street (SPEC 4.9, Street callouts): seen on an emulator at a stop
   sign at stop zoom. Not yet seen at a light on a drive, zoomed in while stopped.

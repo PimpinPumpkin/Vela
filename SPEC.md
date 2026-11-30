@@ -1171,6 +1171,13 @@ Related corrections:
   road within `SAME_ROAD_M` (150 m).
 - Step lengths are re-measured along Google's line. Durations are Google's typical time by
   share of distance.
+- A road's name changes (`Maneuver.renames`) outlive the steps that carried them. A stretch's own
+  departure, dropped when the stretch begins mid-road, a dropped flat turn, and every open step
+  (kept or not) hand their renames over at their place on Google's line; the open router's only
+  where the two routes agree there. Each goes to the kept step whose leg runs past it
+  (`withCarried`), less one to the name already in effect or a repeat within `RENAME_DUP_M`
+  (60 m). The road-name pill reads them (`roadLabelAt`): dropped with their step, a road that
+  changed its name partway along a stretch kept the old name on the pill for kilometers.
 
 A result that does not begin with a departure and end with an arrival is discarded, and the
 via-snap below applies. The line drawn for a hybrid is `Route.drawPolyline` (4.8).
