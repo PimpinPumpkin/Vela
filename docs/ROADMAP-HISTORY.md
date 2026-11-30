@@ -11,6 +11,19 @@ says so.
 
 ### November 2026
 
+- Seen or heard on four drives on a phone (November 27 to 29, with full traces): the turn card
+  laid out as Google's (#851), with short street words (#837) and the turn arrows on the route
+  (#804); lights and stop signs in directions; two turns on one line, and close pairs said so
+  the line ends before the second turn; the arrow and the camera through 16 sharp turns with no
+  stall (the gyroscope arrow, its settle onto the fix's course out of a turn, the leading
+  heading chord); turns on the line's corners (`StepFit`); highway steps and exits on routes
+  named from the tiles (`LineNamer`); saved drives from the first screens; and full traces
+  from the multi-select share.
+- Phone checks with nothing left open, seen on a Pixel 4a: the transit pane's Done (#811), an
+  expanded transit route kept across a swipe (#812), one Share on the route picker (#814), saved
+  routes named from a named start (#815), one accessibility list on a place page (#832), a
+  simulated drive from a chosen start (#835), one Save and one Share on a place page (#830), and
+  the 360 degree Street View button.
 - A drive speaks Google's lines (SPEC 4.6, Guidance). Heard on four drives on a phone:
   town turns said a far line, then a near line at 130 to 180 m with no distance ("At the light,
   turn right onto ..."); a far line "At the next stop sign, ..." or "At the next light, ..." in
