@@ -220,7 +220,9 @@ object SearchParser {
             // business temporarily closed, Google replaces the status text with "Temporarily closed"
             // (localized) — surface it first-class so the UI can banner it and suppress the now-
             // misleading weekly hours, instead of quietly relying on the red status color alone.
-            temporarilyClosed = isTemporarilyClosed(
+            // Most temporary closures send no status text: Google drops the [203] hours block and
+            // offers "Reopen this place" in the edit menu instead (issue #930).
+            temporarilyClosed = hasReopenAction(field("editMenu")) || isTemporarilyClosed(
                 field("status118").str(), field("statusRich").str(), field("openStatus").str(),
             ),
             // Coherent pairing: when the displayed status came from [118] (no [203] status), take
@@ -379,6 +381,12 @@ object SearchParser {
         "Temporarily", "temporairement", "Vorübergehend", "temporalmente", "temporaneamente",
         "temporariamente", "Tijdelijk", "Временно", "Tymczasowo", "Tillfälligt", "Тимчасово", "זמנית", "temporar",
     )
+
+    /** The edit menu's "Reopen this place" entry (kind `[6]` 3), which Google offers only on a
+     *  place it has marked closed. The kind is the same in every `hl`. A permanently closed place
+     *  may carry it too; the sheet lets the permanent flag win. */
+    internal fun hasReopenAction(menu: JsonElement?): Boolean =
+        menu.arr()?.any { it.at(6).int() == 3 } == true
 
     internal fun isTemporarilyClosed(vararg status: String?): Boolean =
         status.any { s -> s != null && TEMP_CLOSED_WORDS.any { s.contains(it, ignoreCase = true) } }
@@ -539,9 +547,18 @@ object SearchParser {
             // ("4th of July") — surface it after a " · " (OpeningHours strips it before parsing the times).
             val hrs = day.at(3).arr()?.mapNotNull { it.at(0).str()?.ifBlank { null } }
                 ?.joinToString(", ")?.ifBlank { null } ?: return@mapNotNull null
-            val note = day.at(6, 1).str()?.ifBlank { null }
+            val note = day.at(6, 1).str()?.ifBlank { null }?.let { dedupeHolidayLabel(it) }?.ifBlank { null }
             if (note != null) "$name: $hrs · $note" else "$name: $hrs"
         }
+    }
+
+    /** Google sometimes ships a holiday label with itself repeated ("Thanksgiving/Thanksgiving",
+     *  a live listing returned the label repeated). Collapse slash/middot-separated repeats that are
+     *  identical case/space-insensitively; distinct multi-labels pass through untouched. */
+    fun dedupeHolidayLabel(note: String): String {
+        val parts = note.split('/', '·', '•', '|').map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size >= 2 && parts.all { it.equals(parts[0], ignoreCase = true) }) return parts[0]
+        return note.trim()
     }
 
     /** Fallback: the largest array whose first entry has a name + coordinate. */

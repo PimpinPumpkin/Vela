@@ -40,7 +40,7 @@ type, address, and often phone and hours).
 | Surveillance and speed cameras | OpenStreetMap and DeFlock, bundled or baked | Never | Yes |
 | Fuel prices on gas stations | US: Google, in the search reply. UK: the government's Fuel Finder data, from a file Vela hosts | US: as part of the search. UK: never | UK: the last file downloaded |
 | Transit departures | Transitous, an open GTFS service; the stop's Google page where Transitous has no coverage | Only for that fallback | The last board seen at a stop, marked with its time |
-| Transit directions | Google; Transitous' own planner when Google is off or has nothing | Yes, unless Google is off | No |
+| Transit directions | Google; Transitous' own planner when Google is off, has nothing, or has only a walk | Yes, unless Google is off | No |
 | Satellite view (off by default) | Esri World Imagery; Google's imagery for close zoom where Esri has none | Only those close-ups | No |
 | Traffic overlay (off by default) | Google's traffic tiles | Yes, while it is on | No |
 | Street View | Google | Yes | No |
@@ -124,3 +124,6 @@ GitHub releases, through Obtainium, the F-Droid repo or a manual APK. There is a
 stable channel, a nightly one, and a canary channel for testers in the in-app updater only.
 The in-app updater follows the one you pick under Settings > About > "Update channel". Every
 channel is signed with the same key, so switching never needs a reinstall.
+Since October 22, 2026 a release carries one APK per chip type beside an all-in-one one;
+almost every phone wants `vela-maps-arm64.apk` (74 MB instead of 122). Obtainium, the
+F-Droid repo and the in-app updater pick the right file themselves.

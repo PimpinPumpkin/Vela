@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.navigationBarsPadding
 import app.vela.ui.icons.Sym
@@ -26,6 +27,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import app.vela.ui.map.coversMap
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -83,8 +85,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -133,6 +140,9 @@ fun ManeuverBanner(
     // real exit angle and circulation instead of a fixed picture (issue #259). Null draws neutral.
     roundabout: app.vela.core.model.RoundaboutGeometry? = null,
     ref: String? = null,
+    // The road the shown maneuver enters, written as it stands in [text] (shortened, romanized).
+    // When [text] contains it, the card puts it on its own large line ([TurnCardText]).
+    road: String? = null,
     laneHint: String? = null,
     lanes: List<Lane> = emptyList(),
     nextText: String? = null,
@@ -152,6 +162,12 @@ fun ManeuverBanner(
     // Off-route latch: the banner headline becomes "Rerouting..." (Google-style) instead of a stale
     // old-route instruction. Step preview still shows the previewed step normally.
     offRoute: Boolean = false,
+    // Off the route with no signal and no way back planned (NavSession): "No signal" and where
+    // the route is, instead of a "Rerouting..." that never ends.
+    backToRoute: app.vela.core.nav.BackToRoute? = null,
+    // OpenStreetMap bans this turn and the way round was too long to take instead (TurnBans):
+    // a warning line under the instruction.
+    mayBeBanned: Boolean = false,
     onPreviewNext: () -> Unit = {},
     onPreviewPrev: () -> Unit = {},
     onExitPreview: () -> Unit = {},
@@ -162,25 +178,39 @@ fun ManeuverBanner(
     // there (driven by previewStepIndex). Tapping it resumes live guidance.
     // Google's banner is a DARK FREEWAY GREEN (#00654F, pixel-sampled off the
     // app): white ink, Roboto (the app font - no brand font on the banner).
-    // Preview keeps the gray surfaceVariant so a swiped-ahead step never reads
-    // as live guidance.
-    val container = if (previewing) MaterialTheme.colorScheme.surfaceVariant
-    else NavBannerGreen
-    val content = if (previewing) MaterialTheme.colorScheme.onSurfaceVariant
+    // Vela's own theme draws Google's card: the day green, the night teal while the map is dark,
+    // and a swiped-ahead step in Google's preview gray, all with white ink. With the wallpaper's
+    // colors on, the card takes them: the live card the scheme's primary container and a
+    // swiped-ahead step its surface variant, each with its own ink. The "Then" tab under the live
+    // card is a shade darker than the card either way.
+    val night = app.vela.ui.theme.isMapDark()
+    val material = app.vela.ui.theme.wallpaperColorsInUse()
+    val scheme = MaterialTheme.colorScheme
+    val container = when {
+        material -> if (previewing) scheme.surfaceVariant else scheme.primaryContainer
+        previewing -> NavPreviewGray
+        night -> NavBannerTeal
+        else -> NavBannerGreen
+    }
+    val content = if (material) (if (previewing) scheme.onSurfaceVariant else scheme.onPrimaryContainer)
     else androidx.compose.ui.graphics.Color.White
-    // The detached "then" strip under the card is darker than the banner (Google's reads
-    // as a dimmer tab); preview follows the main card's own treatment.
-    val thenContainer = if (previewing) MaterialTheme.colorScheme.surfaceVariant
-    else MaterialTheme.colorScheme.surfaceContainerHigh
-    val thenContent = if (previewing) MaterialTheme.colorScheme.onSurfaceVariant
-    else MaterialTheme.colorScheme.onSurface
+    val thenContainer = when {
+        material -> androidx.compose.ui.graphics.lerp(container, androidx.compose.ui.graphics.Color.Black, 0.15f)
+        night -> NavThenTeal
+        else -> NavThenGreen
+    }
+    val previewSaid = stringResource(R.string.nav_preview_tap_resume)
     // The card tracks your finger as you drag (translationX = offsetX); on release
     // past a threshold it slides the rest of the way out, swaps to the next/prev
     // step, then the new card slides in from the opposite edge — like flicking a
     // pager. Below threshold it springs back.
     // The "Then" tab hangs off the card's lower left: the card's corner is square where they meet.
+    // Off the route the old route's next step and lanes are stale: neither shows while it asks
+    // for a new one, nor with no signal to ask with.
+    val offLine = (offRoute || backToRoute != null) && !previewing
+    // A swiped-ahead step shows no "Then" tab, as Google's does not.
     val thenShown = nextText != null && nextType != null && isCompoundNext(nextDistanceMeters) &&
-        (previewing || distanceMeters <= laneShowM)
+        !previewing && distanceMeters <= laneShowM && !offLine
     // A long next step can make the tab as wide as the card: then the right corner squares off too.
     var cardW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var tabW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -267,84 +297,210 @@ fun ManeuverBanner(
                 }
             }
             .then(
-                if (previewing) Modifier.clickable(onClick = onExitPreview) else Modifier.focusable(),
+                // The gray says it is a preview, as on Google's card; a screen reader hears it.
+                if (previewing) Modifier.semantics { stateDescription = previewSaid }.clickable(onClick = onExitPreview) else Modifier.focusable(),
             ),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = if (tabSpans) 0.dp else 24.dp, bottomStart = if (thenShown) 0.dp else 24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        Column(Modifier.padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (compact) 8.dp else 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val rerouting = offRoute && !previewing
-                // The refresh glyph SPINS while rerouting (user 2026-07-16: nothing moved, so a
-                // slow fetch read as frozen). The angle is read in graphicsLayer - a draw-phase
-                // read, so the infinite transition never recomposes the banner; it only exists
-                // while rerouting is showing at all.
-                if (rerouting) {
-                    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reroute")
-                    val angle by spin.animateFloat(
-                        initialValue = 0f, targetValue = 360f,
-                        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                            androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing),
+        val noSignal = backToRoute != null && !previewing
+        val rerouting = (offRoute || noSignal) && !previewing
+        val full = text.ifEmpty { stringResource(R.string.nav_maneuver_continue) }
+        val strings = app.vela.core.i18n.NavStringsRegistry.current()
+        // Sentence layout: headline = the SPOKEN form of the instruction (primary sign destination
+        // only), so the card and the voice can never disagree; the chips row carries the stylized
+        // route + exit. The sign's secondary cities ([rest]) are a dim one-liner, subordinate, and
+        // harmless if a monster sign ellipsizes it (user-agreed design 2026-07-16).
+        val headline = strings.spokenSign(full)
+        val rest = if (headline.length < full.length) full.substring(headline.length).trim(':', ' ') else ""
+        val signs = if (rerouting) emptyList() else roadSigns(text, ref)
+        // Glance layout, placed as Google's card places it: the arrow, then the distance on top,
+        // the exit tab and shields on their own row (with the sign's streets beside them), and ONE
+        // large line for where you are going: the road entered, or the sign's towns. The verb is
+        // not shown (the arrow and the exit tab say it); a roundabout keeps its exit phrase.
+        // Depart ("Head north"), the arrival, rerouting and a step the language cannot take apart
+        // keep the sentence layout.
+        val parts = if (rerouting || type == ManeuverType.ARRIVE || type == ManeuverType.DEPART) null
+        else app.vela.core.nav.TurnCardText.of(full, road, strings.signDestination(full), signs.map { it.label })
+        val glance = parts != null
+        // The road you're ON, as its stylized shield - persistent for the whole stretch (user
+        // 2026-07-16: on the TOP card, and always, not only when a maneuver mentions the route).
+        // Skipped when the upcoming maneuver's own chips already show the same route, and while
+        // rerouting (the headline owns the row).
+        val cur = if (rerouting) null else currentRef?.trim()?.replace(WS_RUN, " ")
+            ?.uppercase()?.takeIf { c ->
+                c.isNotBlank() && !app.vela.core.nav.isHistoricRef(c) && signs.none { routeKey(it.label) == routeKey(c) }
+            }
+        val padV = when {
+            compact -> 8.dp
+            glance -> 12.dp
+            else -> 16.dp
+        }
+        // Only show lane guidance when you're actually APPROACHING the maneuver (Google-style):
+        // otherwise the arrows sit there for miles telling you to pick a lane for an exit way
+        // ahead. In step preview (swiping ahead) always, since you're inspecting a step.
+        val laneOn = (previewing || distanceMeters <= laneShowM) && !offLine && (lanes.isNotEmpty() || laneHint != null)
+        // At a glance the arrow is as large as Google's and sits nearer the card's edge, so the
+        // text starts where Google's does.
+        val padStart = when {
+            compact -> 12.dp
+            glance -> 6.dp
+            else -> 18.dp
+        }
+        Column {
+        Column(
+            Modifier.padding(
+                start = padStart,
+                end = if (compact) 12.dp else 18.dp,
+                top = padV,
+                bottom = if (laneOn) 8.dp else padV,
+            ),
+        ) {
+            Row(verticalAlignment = if (glance) Alignment.Top else Alignment.CenterVertically) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The refresh glyph SPINS while rerouting (user 2026-07-16: nothing moved, so a
+                    // slow fetch read as frozen). The angle is read in graphicsLayer - a draw-phase
+                    // read, so the infinite transition never recomposes the banner; it only exists
+                    // while rerouting is showing at all.
+                    if (noSignal) {
+                        Icon(Sym.PublicOff, contentDescription = null, modifier = Modifier.size(if (compact) 36.dp else 54.dp))
+                    } else if (rerouting) {
+                        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reroute")
+                        val angle by spin.animateFloat(
+                            initialValue = 0f, targetValue = 360f,
+                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing),
+                            ),
+                            label = "reroute-angle",
+                        )
+                        Icon(
+                            Sym.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(if (compact) 36.dp else 54.dp)
+                                .graphicsLayer { rotationZ = angle },
+                        )
+                    } else Icon(
+                        if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else maneuverIcon(type),
+                        // In the glance layout the arrow stands for the verb the card no longer
+                        // writes, so a screen reader hears the whole instruction from it.
+                        contentDescription = if (glance) full else null,
+                        modifier = Modifier.size(
+                            when {
+                                compact -> 36.dp
+                                glance -> 72.dp // Google's arrow, beside two lines of text
+                                else -> 54.dp
+                            },
                         ),
-                        label = "reroute-angle",
                     )
-                    Icon(
-                        Sym.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(if (compact) 36.dp else 54.dp)
-                            .graphicsLayer { rotationZ = angle },
-                    )
-                } else Icon(
-                    if (isRoundabout(type)) rememberRoundaboutGlyph(roundabout) else maneuverIcon(type),
-                    contentDescription = null,
-                    modifier = Modifier.size(if (compact) 36.dp else 54.dp),
-                )
-                Spacer(Modifier.width(if (compact) 10.dp else 18.dp))
+                }
+                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 6.dp else 16.dp))
                 Column(Modifier.weight(1f)) {
-                    val signs = if (rerouting) emptyList() else roadSigns(text, ref)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // One line that shrinks to fit beside the shield: wrapped at large text it
                         // took two headline lines. Reset only when its length changes, not on
                         // every distance tick.
-                        val distText = if (rerouting) stringResource(R.string.nav_rerouting) else formatDistance(distanceMeters)
-                        val distStyle = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium
+                        val distText = when {
+                            noSignal -> stringResource(R.string.nav_no_signal)
+                            rerouting -> stringResource(R.string.nav_rerouting)
+                            else -> formatDistance(distanceMeters)
+                        }
+                        // At a glance the distance sits above the road, a size under it and in
+                        // the regular weight, as on Google's card.
+                        val distStyle = when {
+                            glance && compact -> MaterialTheme.typography.titleMedium
+                            glance -> MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp)
+                            compact -> MaterialTheme.typography.titleLarge
+                            else -> MaterialTheme.typography.headlineMedium
+                        }
                         FitText(
                             distText,
-                            style = distStyle.copy(fontWeight = FontWeight.Bold),
+                            style = distStyle.copy(fontWeight = if (glance) FontWeight.Normal else FontWeight.Bold),
                             color = LocalContentColor.current,
                             modifier = Modifier.weight(1f),
                             resetKey = distText.length,
                         )
-                        // The road you're ON, as its stylized shield - persistent for the whole
-                        // stretch, right-aligned on the distance row (user 2026-07-16: on the TOP
-                        // card, and always, not only when a maneuver mentions the route). Skipped
-                        // when the upcoming maneuver's own chips already show the same route, and
-                        // while rerouting (the headline owns the row).
-                        val cur = if (rerouting) null else currentRef?.trim()?.replace(WS_RUN, " ")
-                            ?.uppercase()?.takeIf { c -> c.isNotBlank() && signs.none { it.label == c } }
                         if (cur != null) {
                             Spacer(Modifier.width(8.dp))
                             SignChip(Sign(isExit = false, label = cur), onBanner = true)
                         }
                     }
-                    if (signs.isNotEmpty()) {
+                    // The sign's streets ride beside the exit tab, as Google writes "519B J St".
+                    val signRoads = parts?.signRoads.orEmpty()
+                    if (signs.isNotEmpty() || signRoads.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.padding(top = 2.dp, bottom = 1.dp),
-                        ) { signs.forEach { SignChip(it, onBanner = true) } }
+                        ) {
+                            signs.forEach { SignChip(it, onBanner = true, exitLeft = exitOnLeft(type)) }
+                            if (signRoads.isNotEmpty()) Text(
+                                roadNames(signRoads),
+                                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.align(Alignment.CenterVertically).clearAndSetSemantics { },
+                            )
+                        }
                     }
-                    // Headline = the SPOKEN form of the instruction (primary sign destination
-                    // only), so the card and the voice can never disagree; the chips row above
-                    // already carries the stylized route + exit. The sign's secondary cities
-                    // drop to a dim one-liner below - present to confirm against the physical
-                    // sign, subordinate, and harmless if a monster sign ellipsizes it
-                    // (user-agreed design 2026-07-16).
-                    if (!rerouting) {
-                        val full = text.ifEmpty { stringResource(R.string.nav_maneuver_continue) }
-                        val headline = app.vela.core.i18n.NavStringsRegistry.current().spokenSign(full)
+                    if (noSignal && backToRoute != null) {
+                        val far = formatDistance(backToRoute.meters)
+                        Text(
+                            stringResource(
+                                when (backToRoute.side) {
+                                    app.vela.core.nav.BackToRoute.Side.LEFT -> R.string.nav_back_to_route_left
+                                    app.vela.core.nav.BackToRoute.Side.RIGHT -> R.string.nav_back_to_route_right
+                                    app.vela.core.nav.BackToRoute.Side.AHEAD -> R.string.nav_back_to_route_ahead
+                                    app.vela.core.nav.BackToRoute.Side.BEHIND -> R.string.nav_back_to_route_behind
+                                    null -> R.string.nav_back_to_route_away
+                                },
+                                far,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = BANNER_HEADLINE_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (parts != null) Column(Modifier.clearAndSetSemantics { }) {
+                        if (isRoundabout(type) && parts.lead.isNotEmpty()) Text(
+                            parts.lead,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = content.copy(alpha = 0.85f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // Empty when the sign named only the route the chips already show.
+                        // Google's sizes: the road in medium, a sign's towns in the regular weight.
+                        if (parts.main.isNotEmpty()) {
+                            val mainStyle = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp))
+                                .copy(fontWeight = if (parts.towns) FontWeight.Normal else FontWeight.Medium)
+                            if (parts.towns && " / " in parts.main) {
+                                // A sign's towns keep to one line, as Google's card does: as many as fit,
+                                // the first at least (it may wrap). The voice still reads the whole sign.
+                                androidx.compose.foundation.layout.BoxWithConstraints {
+                                    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                                    val w = constraints.maxWidth
+                                    val shown = remember(parts.main, w, mainStyle) {
+                                        val towns = parts.main.split(" / ")
+                                        (towns.size downTo 2).map { towns.take(it).joinToString(" / ") }.firstOrNull { t ->
+                                            !measurer.measure(roadNames(t), mainStyle, maxLines = 1, constraints = Constraints(maxWidth = w)).hasVisualOverflow
+                                        } ?: towns.first()
+                                    }
+                                    Text(roadNames(shown), style = mainStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            } else Text(roadNames(parts.main), style = mainStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (parts.sub.isNotEmpty()) Text(
+                            parts.sub,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = content.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (!rerouting) {
                         Text(
                             headline,
                             style = MaterialTheme.typography.titleMedium,
@@ -352,17 +508,15 @@ fun ManeuverBanner(
                             maxLines = BANNER_HEADLINE_LINES,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (headline.length < full.length) {
-                            val rest = full.substring(headline.length).trim(':', ' ')
-                            if (rest.isNotBlank()) Text(
-                                rest,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = content.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        if (rest.isNotBlank()) Text(
+                            rest,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = content.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    if (mayBeBanned && !rerouting) TurnBanWarning(content)
                     // The arrive step names WHERE you're arriving (Google-style): the business or
                     // label, and its address when that adds anything. Skip a line that would just
                     // repeat the instruction text.
@@ -383,42 +537,36 @@ fun ManeuverBanner(
                     }
                 }
             }
-            // Real per-lane diagram from OSRM (a cell per lane, arrows for what it allows, the ones for
-            // THIS turn highlighted) when we have it; else the old count-based hint from Google markup.
-            // Only show lane guidance when you're actually APPROACHING the maneuver (Google-style) —
-            // otherwise the arrows sit there for miles telling you to "be in the right lane" for an exit
-            // way ahead, which is just noise. The distance gate covers BOTH paths (the count-based hint
-            // was just as noisy). In step-preview (swiping ahead) always show, since you're inspecting a step.
-            if (previewing || distanceMeters <= laneShowM) {
-                if (lanes.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    LaneDiagram(lanes, type, on = content)
-                } else laneHint?.let {
-                    Spacer(Modifier.height(10.dp))
-                    LaneGuide(it, type, on = content)
-                }
+        }
+        // Lanes on a darker strip across the card's foot, centered, as on Google's card: the real
+        // per-lane diagram from OSRM (a cell per lane, the arrows for THIS turn lit) when we have
+        // it, else the count-based hint from Google's markup.
+        if (laneOn) {
+            Box(
+                // The per-lane diagram brings its own margins, Google's: the strip is 56 dp.
+                Modifier.fillMaxWidth().background(if (previewing && !material) NavPreviewStrip else Color.Black.copy(alpha = 0.22f))
+                    .padding(vertical = if (lanes.isNotEmpty()) 0.dp else 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // With the wallpaper's colors the unlit arrows sit halfway between the ink and the strip,
+                // so they stay faint but visible on a pale card as on a dark one.
+                val laneDim = if (material) androidx.compose.ui.graphics.lerp(content, Color.Black.copy(alpha = 0.22f).compositeOver(container), 0.55f) else null
+                if (lanes.isNotEmpty()) LaneDiagram(lanes, type, on = content, plain = true, compact = compact, dimInk = laneDim)
+                else laneHint?.let { LaneGuide(it, type, on = content) }
             }
-            if (previewing) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.nav_preview_tap_resume),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = content.copy(alpha = 0.85f),
-                )
-            }
+        }
         }
     }
         // Detached Google-style "then" strip: its own smaller, darker tab under the main
         // card - just "then <arrow> <full instruction>", no shield chip, no distance.
         // Same compound + approach gates as the old inline row.
         if (thenShown) {
-            // Google's "Then" tab: hangs off the card's lower left in the card's own color,
-            // the word and the arrow only.
+            // Google's "Then" tab: hangs off the card's lower left, a shade darker than the card.
             Card(
                 // As wide as its text needs, up to the whole card.
                 Modifier.fillMaxWidth().wrapContentWidth(Alignment.Start).onSizeChanged { tabW = it.width },
                 shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+                colors = CardDefaults.cardColors(containerColor = thenContainer, contentColor = content),
             ) {
                 Row(
                     Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 8.dp),
@@ -453,10 +601,24 @@ private const val BANNER_HEADLINE_LINES = 3
 
 // Show the lane diagram only within this distance of the maneuver (~0.5 mi) — beyond it the arrows are
 // just noise telling you to pick a lane for an exit miles ahead.
-private const val LANE_SHOW_M = 800.0
+internal const val LANE_SHOW_M = 800.0
+
+/** [text] in a first-strong isolate (U+2068 .. U+2069): a figure and its unit ("15.3 mi") keep
+ *  their order and stay together inside a line in a right-to-left language. */
+internal fun bidiIsolate(text: String): String = "\u2068" + text + "\u2069"
 
 /** Google's nav-banner freeway green, pixel-sampled off the Maps app (#00654F). */
 internal val NavBannerGreen = androidx.compose.ui.graphics.Color(0xFF00654F)
+
+/** Google's night teal for the live card, and the darker "Then" tab under each card: the night tab
+ *  is sampled off Google Maps; the day tab is the day green darkened by the same ratio. */
+internal val NavBannerTeal = androidx.compose.ui.graphics.Color(0xFF015F61)
+internal val NavThenTeal = androidx.compose.ui.graphics.Color(0xFF005153)
+internal val NavThenGreen = androidx.compose.ui.graphics.Color(0xFF005643)
+
+/** Google's card for a swiped-ahead step and the lane strip under it, sampled off Google Maps. */
+internal val NavPreviewGray = androidx.compose.ui.graphics.Color(0xFF5F6368)
+internal val NavPreviewStrip = androidx.compose.ui.graphics.Color(0xFF474747)
 // The nav bottom bar as a drag handle (see NavControls): how far it must be lifted to commit to
 // the step sheet, how far it may lift at all, and the upward fling speed that commits regardless.
 private const val NAV_BAR_LIFT_COMMIT_DP = 56
@@ -471,7 +633,10 @@ private const val COMPOUND_M = 500.0
 internal fun isCompoundNext(nextDistanceMeters: Double?): Boolean =
     nextDistanceMeters != null && nextDistanceMeters <= COMPOUND_M
 
-private val EXIT_RE = Regex("""\bexit\s+(\w[\w-]*)""", RegexOption.IGNORE_CASE)
+// An exit number after the word for exit, in English and in Romanian ("ieșirea"), the two
+// languages whose turn card drops the sentence for the sign (TurnCardText). The number has a
+// digit, so "the 1st exit onto" and "the exit toward" make no tab.
+private val EXIT_RE = Regex("""\b(?:exit|ie[șş]irea)\s+((?=[\w-]*\d)\w[\w-]*)""", RegexOption.IGNORE_CASE)
 // I / US / SR / Hwy (space or dash), plus any 2-letter-DASH-number for state/provincial routes
 // (TX-35, ON-401, CA-99) — the dash keeps it route-like so it doesn't grab random "to 5" text;
 // parseRouteRef's state set then filters an unknown 2-letter prefix back to a plain chip.
@@ -480,6 +645,36 @@ private val EXIT_RE = Regex("""\bexit\s+(\w[\w-]*)""", RegexOption.IGNORE_CASE)
 // into shields. It previously required the hyphen form, so OSRM's spaced "NV 28" never chipped
 // (user replay report 2026-07-16).
 private val ROUTE_RE = Regex("""\b(?:(?:I|US|CA|SR|US-?Hwy|Hwy)[-\s]?\d+|(?-i:[A-Z]{2}[-\s]\d+))(?:\s?[NSEW]\b)?""", RegexOption.IGNORE_CASE)
+
+/** A historic marker straight after a route number ("US 40 Hist"). */
+private val HIST_AFTER = Regex("""\s+Hist(oric)?\b""", RegexOption.IGNORE_CASE)
+
+/** The direction letter at the end of a route label ("I 5 N", "I-80E"). */
+private val ROUTE_DIR = Regex("""(?<=\d)\s?([NSEW])$""")
+
+/** Names as the turn card writes them: each name's closing street word ("St", "Blvd") smaller,
+ *  as Google's card does. Names are split at the card's " / ". */
+private fun roadNames(text: String): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        text.split(" / ").forEachIndexed { i, name ->
+            if (i > 0) append(" / ")
+            val t = app.vela.core.util.RoadNameShort.trailingType(name)
+            if (t == null) append(name)
+            else {
+                // A no-break space keeps the small word on the line with the last word of the name:
+                // a wrap left "Hwy" alone under "Dwight D. Eisenhower".
+                append(name.substring(0, name.length - t.length).trimEnd()); append('\u00A0')
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = 0.6.em)); append(t); pop()
+            }
+        }
+    }
+
+/** True when the exit leaves on the left, so its tab's arrow points that way. */
+internal fun exitOnLeft(type: ManeuverType): Boolean = when (type) {
+    ManeuverType.RAMP_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.FORK_LEFT,
+    ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> true
+    else -> false
+}
 
 /** A highway shield or exit tab extracted from an instruction. */
 internal data class Sign(val isExit: Boolean, val label: String)
@@ -490,17 +685,37 @@ internal data class Sign(val isExit: Boolean, val label: String)
  *  ref "I 80"), so pass it to still get the shield. */
 internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
     val seen = HashSet<String>()
+    val bothWays = HashSet<String>()
     val out = ArrayList<Sign>()
     EXIT_RE.find(text)?.let {
         val label = "Exit ${it.groupValues[1]}"
         if (seen.add(label.lowercase())) out.add(Sign(isExit = true, label = label))
     }
-    explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.takeIf { it.isNotBlank() }?.let {
+    explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.takeIf { it.isNotBlank() && !app.vela.core.nav.isHistoricRef(it) }?.let {
         if (seen.add(routeKey(it))) out.add(Sign(isExit = false, label = it))
     }
     ROUTE_RE.findAll(text).forEach { m ->
+        // "US 40 Hist" is a historic route, not signed as US 40 today: no shield.
+        if (HIST_AFTER.matchesAt(text, m.range.last + 1)) return@forEach
         val label = m.value.trim().replace(WS_RUN, " ").uppercase()
-        if (seen.add(routeKey(label))) out.add(Sign(isExit = false, label = label))
+        val k = routeKey(label)
+        if (seen.add(k)) out.add(Sign(isExit = false, label = label))
+        else {
+            val i = out.indexOfFirst { !it.isExit && routeKey(it.label) == k }
+            if (i >= 0 && k !in bothWays) {
+                val had = out[i].label
+                val dirHad = ROUTE_DIR.find(had)?.groupValues?.get(1)
+                val dirNew = ROUTE_DIR.find(label)?.groupValues?.get(1)
+                if (dirHad != null && dirNew != null && dirHad != dirNew) {
+                    // "toward I 5 N, I 5 S": the ramp serves both ways, so the shield has none.
+                    bothWays.add(k)
+                    out[i] = Sign(isExit = false, label = had.replace(ROUTE_DIR, "").trimEnd())
+                } else if (label.length > had.length) {
+                    // The same route from the ref, without its direction: the text's "I 80 E" keeps the E.
+                    out[i] = Sign(isExit = false, label = label)
+                }
+            }
+        }
     }
     return out.take(3)
 }
@@ -513,29 +728,60 @@ internal fun routeKey(label: String): String {
     return Regex("^([A-Z]*?)(\\d+)").find(compact)?.let { it.groupValues[1] + it.groupValues[2] } ?: compact
 }
 
+/** "This turn may not be allowed": OpenStreetMap bans the turn Google takes (TurnBans). */
 @Composable
-internal fun SignChip(sign: Sign, onBanner: Boolean = false) {
-    // White on the green banner + in step rows; the theme ink only when SignChip is
-    // used OFF a sheet surface that already supplies it (default keeps callers unchanged).
-    val bannerInk = androidx.compose.ui.graphics.Color.White
+internal fun TurnBanWarning(color: Color, modifier: Modifier = Modifier) {
+    Row(modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(app.vela.ui.icons.SymOutlined.Warning, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(R.string.nav_turn_may_be_banned),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = color,
+        )
+    }
+}
+
+@Composable
+internal fun SignChip(sign: Sign, onBanner: Boolean = false, exitLeft: Boolean = false) {
+    // On the turn card the tab and the shield's direction take the card's own ink: white on the
+    // live green card, dark on a previewed step's light card in the light theme.
+    val bannerInk = LocalContentColor.current
     if (sign.isExit) {
-        Surface(color = Color(0xFF1E7E34), shape = RoundedCornerShape(4.dp)) {
+        // Google's exit tab: the number in an outlined box with an arrow to the exit's side
+        // ("4A" and an arrow up and to the right).
+        val ink = if (onBanner) bannerInk else MaterialTheme.colorScheme.onPrimaryContainer
+        Row(
+            Modifier
+                .border(1.5.dp, ink, RoundedCornerShape(4.dp))
+                .padding(start = 6.dp, end = 3.dp, top = 1.dp, bottom = 1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                sign.label,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
+                sign.label.removePrefix("Exit ").trim(),
+                color = ink,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                maxLines = 1,
+                softWrap = false,
+            )
+            Icon(
+                Sym.NorthWest,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(16.dp).graphicsLayer { if (!exitLeft) scaleX = -1f },
             )
         }
     } else {
         // Real highway-shield shapes (interstate / US-route / state marker), inferred from the
         // ref; falls back to the plain bordered chip for anything unrecognized. `onBanner`
-        // carries the banner content color (white); elsewhere it defaults to the theme ink.
+        // carries the card's content color; elsewhere it defaults to the theme ink.
         RouteShield(
             sign.label,
             ink = if (onBanner) bannerInk else MaterialTheme.colorScheme.onPrimaryContainer,
-            dim = (if (onBanner) bannerInk else MaterialTheme.colorScheme.onPrimaryContainer).copy(alpha = 0.7f),
+            // On the card the direction word is as white as the rest, as on Google's.
+            dim = if (onBanner) bannerInk else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
         )
     }
 }
@@ -622,44 +868,226 @@ internal fun LaneDiagram(
     maneuver: ManeuverType = ManeuverType.STRAIGHT,
     on: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     modifier: Modifier = Modifier,
+    plain: Boolean = false, // no tile of its own: the turn card's lane strip is the background
+    compact: Boolean = false, // the compact card on a short screen: smaller lanes, like its arrow
+    dimInk: Color? = null, // the unlit arrows' color, when the card's own colors call for another
 ) {
     val bright = on
     // Flat mid-gray for the arrows you're NOT taking — a solid color (not a translucent tint of
     // `on`) so overlapping strokes don't build up into a muddy skeuomorphic blob.
-    val dim = Color(0xFF80868B)
-    // A signed direction level for the maneuver, or null when the type doesn't pin a side (MERGE /
-    // ROUNDABOUT / arrive / unknown) — in that case we can't say WHICH allowed direction we're
-    // taking, so a valid lane lights ALL its arrows rather than guessing (and lighting the wrong one).
-    val target = maneuverBucket(maneuver)
-    Surface(color = on.copy(alpha = 0.10f), shape = RoundedCornerShape(8.dp), modifier = modifier) {
+    // On the turn card's strip it is Google's unlit arrow gray.
+    val dim = dimInk ?: if (plain) Color(0xFF909090) else Color(0xFF80868B)
+    // One unit of Google's lane glyph, which is 97 units tall: 37 dp on the turn card's strip, as
+    // Google's, 24 dp on the compact card of a short screen (landscape), whose arrow and text are
+    // smaller too, and 21 dp in the step list and the glance card.
+    val unit = when {
+        plain && compact -> (24f / 97f).dp
+        plain -> (1f / 2.625f).dp
+        else -> (21f / 97f).dp
+    }
+    val shown = lanes.take(8)
+    val laneSets = laneArrows(lanes, maneuver)
+    Surface(color = if (plain) Color.Transparent else on.copy(alpha = 0.10f), shape = RoundedCornerShape(8.dp), modifier = modifier) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.padding(start = 8.dp, end = 8.dp, top = if (plain) unit * LANE_TOP else 6.dp, bottom = if (plain) 0.dp else 2.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            lanes.take(8).forEach { lane ->
-                val inds = lane.indications.ifEmpty { listOf("straight") }.distinct()
-                // In a valid lane, ONLY the arrow for the turn we're taking lights up — the other
-                // directions the lane also allows stay dim (so a "go straight" turn doesn't light
-                // the right-turn head on a straight-or-right lane). The active one = the lane's
-                // indication closest to the maneuver's direction. When the maneuver side is unknown
-                // (target null), light all of a valid lane's arrows. Invalid lanes: all dim.
-                val active = if (lane.valid && target != null) inds.minByOrNull { kotlin.math.abs(laneBucket(it) - target) } else null
-                fun lit(ind: String) = lane.valid && (target == null || ind == active)
-                // One SHARED vertical shaft + a head per indication (not a whole arrow each — that
-                // double-drew the shaft). Wider cell + smaller heads so two forked heads don't
-                // overlap; dim heads drawn first so the bright active head sits on top of any touch.
-                Canvas(Modifier.size(width = 30.dp, height = 26.dp)) {
-                    val cw = size.width; val ch = size.height
-                    val baseX = cw / 2f; val bendY = ch * 0.44f; val stroke = cw * 0.11f
-                    drawLine(if (lane.valid) bright else dim, Offset(baseX, ch * 0.92f), Offset(baseX, bendY), stroke, cap = StrokeCap.Round)
-                    inds.sortedBy { if (lit(it)) 1 else 0 }.forEach { ind ->
-                        laneHead(ind, if (lit(ind)) bright else dim, baseX, bendY, cw, ch, stroke)
+            shown.forEachIndexed { i, _ ->
+                val arrows = laneSets[i]
+                fun lit(ind: String) = ind in arrows.lit
+                // Every arrow the lane allows stands whole on the lane's center (laneGlyphs); dim
+                // ones are drawn first so the lit one lies on top where they share the shaft. Glyphs
+                // reach past the cell to the side, as Google's do; a short dash under the arrows
+                // parts the lanes.
+                Canvas(Modifier.size(width = unit * LANE_PITCH, height = unit * (LANE_GLYPH + LANE_FOOT))) {
+                    val u = unit.toPx()
+                    val foot = u * LANE_GLYPH
+                    val body = Stroke(u * LANE_STROKE, cap = StrokeCap.Butt, join = StrokeJoin.Round)
+                    laneGlyphs(arrows.kinds, size.width / 2f, foot, u).sortedBy { if (lit(it.indication)) 1 else 0 }.forEach { g ->
+                        val color = if (lit(g.indication)) bright else dim
+                        drawPath(lanePath(g.body), color, style = body)
+                        drawPath(lanePath(laneHeadOutline(g, u)).apply { close() }, color)
                     }
+                    if (i < shown.lastIndex) drawLine(dim, Offset(size.width, foot + u * 2f), Offset(size.width, foot + u * LANE_FOOT), u * 5f)
                 }
             }
         }
     }
+}
+
+/** A lane indication as the diagram draws it: "none" is straight and a merge is a slight turn. */
+private fun laneIndication(raw: String): String = when (val k = raw.trim().lowercase().replace('_', ' ')) {
+    "", "none", "through" -> "straight"
+    "merge to left" -> "slight left"
+    "merge to right" -> "slight right"
+    "reverse" -> "uturn"
+    else -> k
+}
+
+/** One lane's arrows ([kinds], each drawn once) and the ones lit for the turn being made. */
+internal class LaneArrows(val kinds: List<String>, val lit: Set<String>)
+
+/**
+ * The arrows [lane] draws for [maneuver], on the phone and on the car. In a valid lane only the
+ * arrow nearest the maneuver's direction lights, so a straight-or-right lane at a right turn lights
+ * its right arrow and leaves the straight one dim; and only when that arrow is within a step of
+ * the maneuver's direction (a slight or sharp one for a turn), so a lane the data marks valid with
+ * no arrow that way lights nothing: a straight arrow never lights for a left turn. When the
+ * maneuver's type does not say which side it goes (a merge, a roundabout, arriving), every arrow
+ * of a valid lane lights. Lanes that are not valid light nothing.
+ *
+ * With [unmarkedTurn] (see the list form) a valid lane also draws the maneuver's own arrow, and
+ * that one is lit.
+ */
+internal fun laneArrows(lane: Lane, maneuver: ManeuverType, unmarkedTurn: Boolean = false): LaneArrows {
+    val kinds = laneKinds(lane)
+    val target = maneuverBucket(maneuver)
+    if (unmarkedTurn && lane.valid && target != null) {
+        val turn = turnKind(target)
+        return LaneArrows((kinds + turn).distinct(), setOf(turn))
+    }
+    val lit = when {
+        !lane.valid -> emptySet()
+        target == null -> kinds.toSet()
+        else -> setOfNotNull(
+            kinds.minByOrNull { kotlin.math.abs(laneBucket(it) - target) }
+                ?.takeIf { kotlin.math.abs(laneBucket(it) - target) <= 1 },
+        )
+    }
+    return LaneArrows(kinds, lit)
+}
+
+/**
+ * The arrows of each of [lanes] for [maneuver]. When the maneuver turns and no lane has an arrow
+ * within a step of its direction, the data never marked the lane the turn is made from (an
+ * unmarked lane, or a straight-only marking on a lane that also turns): each valid lane then
+ * draws the turn's arrow too, lit, so the diagram shows the lane the voice names ("use the right
+ * lane"). Otherwise each lane as [laneArrows] draws it.
+ */
+internal fun laneArrows(lanes: List<Lane>, maneuver: ManeuverType): List<LaneArrows> {
+    val target = maneuverBucket(maneuver)
+    val unmarked = target != null && target != 0 && lanes.any { it.valid } &&
+        lanes.none { l -> laneKinds(l).any { kotlin.math.abs(laneBucket(it) - target) <= 1 } }
+    return lanes.map { laneArrows(it, maneuver, unmarked) }
+}
+
+private fun laneKinds(lane: Lane): List<String> =
+    lane.indications.map { laneKind(laneIndication(it)) }.ifEmpty { listOf("straight") }.distinct()
+
+/** The glyph for a maneuver's direction ([maneuverBucket]). */
+private fun turnKind(bucket: Int): String = when {
+    bucket <= -4 -> "uturn"
+    bucket == -3 -> "sharp left"
+    bucket == -2 -> "left"
+    bucket == -1 -> "slight left"
+    bucket == 1 -> "slight right"
+    bucket == 2 -> "right"
+    bucket >= 3 -> "sharp right"
+    else -> "straight"
+}
+
+/** The glyph an indication draws: anything unknown is straight. */
+private fun laneKind(indication: String): String = when (indication) {
+    "slight right", "slight left", "right", "left", "sharp right", "sharp left", "uturn" -> indication
+    else -> "straight"
+}
+
+// Google's lane glyph, measured off its turn card, in units of a glyph 97 tall (its pixels at 2.625x).
+internal const val LANE_GLYPH = 97f   // tip of a straight arrow above the lane's foot
+internal const val LANE_STROKE = 10.1f
+internal const val LANE_PITCH = 83f   // lane to lane
+internal const val LANE_TOP = 26f     // strip above the tallest tip
+internal const val LANE_FOOT = 25f    // strip under the foot, where the lane dashes are
+internal const val LANE_BARB = 19.2f   // each side of the head, a 90 degree chevron
+internal const val LANE_ROUND = 3.3f   // radius of the corners at the barbs' ends; the point is sharp
+
+/** One arrow of a lane in canvas pixels: [body] runs from the lane's foot up through its bend to
+ *  the head, and [head] is the chevron (barb end, point, barb end). */
+internal class LaneGlyph(val indication: String, val body: List<Offset>, val head: List<Offset>)
+
+/**
+ * The arrows of one lane whose foot is at ([cx], [foot]), [u] pixels to the unit (a glyph is 97
+ * units tall). They are Google's: every arrow the lane allows is its own whole glyph standing on
+ * the lane's center, and a lane with several draws them over one another. So a straight-or-right
+ * lane is a straight arrow with the right arrow's bend coming off its shaft, and that turn looks
+ * the same as in the right-only lane beside it.
+ *
+ * In units, x out from the center and y up from the foot: a straight arrow's head is at 89.9. A
+ * turn bends 90 degrees at 48.5 on a radius of 8 and its head is 49.4 out. A slight turn bends 45
+ * degrees at 50.6 on a radius of 20, head 52.8 along. A sharp turn bends 135 degrees at 37.3 on a
+ * radius of 4 and its head, pointing down and out, is 44.7 along. A U-turn goes to the left: up to
+ * 52, over a half circle of radius 12.5, and down to a head at 10. Unknown indications are
+ * straight.
+ */
+internal fun laneGlyphs(indications: List<String>, cx: Float, foot: Float, u: Float): List<LaneGlyph> {
+    fun at(x: Double, y: Double) = Offset(cx + (x * u).toFloat(), foot - (y * u).toFloat())
+    fun glyph(ind: String, pts: List<Pair<Double, Double>>, dx: Double, dy: Double): LaneGlyph {
+        val (px, py) = pts.last()
+        val barbs = listOf(135.0, -135.0).map { d ->
+            val a = Math.toRadians(d)
+            at(px + LANE_BARB * (dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)), py + LANE_BARB * (dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)))
+        }
+        return LaneGlyph(ind, pts.map { (x, y) -> at(x, y) }, listOf(barbs[0], at(px, py), barbs[1]))
+    }
+    // Up the shaft, a bend of [deg] (clockwise, so a right turn is positive) at [corner] on [radius],
+    // and on [along] from the corner to the head.
+    fun bent(ind: String, deg: Double, corner: Double, radius: Double, along: Double): LaneGlyph {
+        val side = kotlin.math.sign(deg); val turn = Math.toRadians(kotlin.math.abs(deg))
+        val tangent = radius * kotlin.math.tan(turn / 2)
+        val ox = side * radius; val oy = corner - tangent
+        val arc = (0..8).map { k -> val a = turn * k / 8; ox - side * radius * kotlin.math.cos(a) to oy + radius * kotlin.math.sin(a) }
+        val dx = side * kotlin.math.sin(turn); val dy = kotlin.math.cos(turn)
+        return glyph(ind, listOf(0.0 to 0.0) + arc + listOf(dx * along to corner + dy * along), dx, dy)
+    }
+    return indications.map(::laneKind).distinct().map { ind ->
+        when (ind) {
+            "right" -> bent(ind, 90.0, 48.5, 8.0, 49.4)
+            "left" -> bent(ind, -90.0, 48.5, 8.0, 49.4)
+            "slight right" -> bent(ind, 45.0, 50.6, 20.0, 52.8)
+            "slight left" -> bent(ind, -45.0, 50.6, 20.0, 52.8)
+            "sharp right" -> bent(ind, 135.0, 37.3, 4.0, 44.7)
+            "sharp left" -> bent(ind, -135.0, 37.3, 4.0, 44.7)
+            "uturn" -> {
+                val over = (0..12).map { k -> val a = Math.PI * k / 12; -12.5 + 12.5 * kotlin.math.cos(a) to 52.0 + 12.5 * kotlin.math.sin(a) }
+                glyph(ind, listOf(0.0 to 0.0) + over + listOf(-25.0 to 10.0), 0.0, -1.0)
+            }
+            else -> glyph(ind, listOf(0.0 to 0.0, 0.0 to 89.9), 0.0, 1.0)
+        }
+    }
+}
+
+/**
+ * The outline of [g]'s head in canvas pixels, [u] to the unit: a chevron one stroke wide with a
+ * sharp point and square barb ends whose four corners are rounded (radius [LANE_ROUND]), as on
+ * Google's card. It runs point, outer and inner corner of one barb, the inner vertex the shaft
+ * meets, then the other barb.
+ */
+internal fun laneHeadOutline(g: LaneGlyph, u: Float): List<Offset> {
+    val h = LANE_STROKE / 2f * u
+    val p = g.head[1]
+    fun unit(o: Offset): Offset { val l = kotlin.math.hypot(o.x, o.y); return Offset(o.x / l, o.y / l) }
+    val b = listOf(g.head[0], g.head[2]).map { unit(it - p) }
+    val d = unit(-(b[0] + b[1]))
+    val corners = listOf(0, 1).map { i ->
+        val e = if (i == 0) g.head[0] else g.head[2]
+        val other = if (i == 0) g.head[2] else g.head[0]
+        val n = Offset(-b[i].y, b[i].x).let { if ((it.x * (other.x - e.x) + it.y * (other.y - e.y)) > 0f) -it else it }
+        (e + n * h) to (e - n * h)
+    }
+    val miter = h * kotlin.math.sqrt(2f)
+    val poly = listOf(p + d * miter, corners[0].first, corners[0].second, p - d * miter, corners[1].second, corners[1].first)
+    val r = LANE_ROUND * u
+    return poly.flatMapIndexed { i, c ->
+        if (i == 0 || i == 3) return@flatMapIndexed listOf(c)
+        val from = unit(c - poly[i - 1]); val to = unit(poly[(i + 1) % poly.size] - c)
+        val a = c - from * r; val z = c + to * r
+        (0..4).map { k -> val t = k / 4f; a * ((1 - t) * (1 - t)) + c * (2 * t * (1 - t)) + z * (t * t) }
+    }
+}
+
+private fun lanePath(points: List<Offset>) = Path().apply {
+    moveTo(points[0].x, points[0].y)
+    points.drop(1).forEach { lineTo(it.x, it.y) }
 }
 
 /** Coarse signed direction level for a lane indication (straight 0, right +, left −); used to
@@ -691,47 +1119,6 @@ private fun maneuverBucket(type: ManeuverType): Int? = when (type) {
     else -> null
 }
 
-/** Draw one lane HEAD: the angled stem rising from the shared bend point [bendY] to a tip, plus the
- *  two barbs. The vertical shaft (base→bend) is drawn once per lane by the caller, so several
- *  indications on one lane share it instead of each redrawing (and muddying) it. */
-private fun DrawScope.laneHead(indication: String, color: Color, baseX: Float, bendY: Float, w: Float, h: Float, stroke: Float) {
-    val deg = when (indication.trim().lowercase().replace('_', ' ')) {
-        "straight", "none", "" -> 0f
-        "slight right" -> 32f
-        "slight left" -> -32f
-        "right" -> 66f
-        "left" -> -66f
-        "sharp right" -> 108f
-        "sharp left" -> -108f
-        "uturn" -> 155f
-        "merge to left" -> -32f
-        "merge to right" -> 32f
-        else -> 0f
-    }
-    val a = Math.toRadians(deg.toDouble())
-    val headLen = h * 0.40f
-    val tip = Offset(
-        baseX + (kotlin.math.sin(a) * headLen).toFloat(),
-        bendY - (kotlin.math.cos(a) * headLen).toFloat(),
-    )
-    // the stem from the shared bend up to the tip (vertical when straight)
-    drawLine(color, Offset(baseX, bendY), tip, stroke, cap = StrokeCap.Round)
-    // arrowhead: two short barbs pointing back along the head direction (smaller than before so two
-    // forked heads in one cell don't collide)
-    val barb = w * 0.22f
-    listOf(150.0, -150.0).forEach { d ->
-        val ba = a + Math.toRadians(d)
-        drawLine(
-            color, tip,
-            Offset(
-                tip.x + (kotlin.math.sin(ba) * barb).toFloat(),
-                tip.y - (kotlin.math.cos(ba) * barb).toFloat(),
-            ),
-            stroke, cap = StrokeCap.Round,
-        )
-    }
-}
-
 /** In-nav search-along-route chips: one row above the controls bar while the search button is
  *  armed. Same one-shot categories as the route chooser's row; a pick searches the REMAINING
  *  route and the results list takes the bottom slot. */
@@ -749,7 +1136,7 @@ fun NavSearchChips(
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
     val autoFocus = app.vela.ui.rememberDpadAutoFocus()
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().coversMap()) {
         // Landscape: the rest of the route stays in view under a tint; a tap on it closes the page.
         // A tap target only, never a focus stop: with keys the close button and Back do this.
         if (landscape) {
@@ -897,6 +1284,7 @@ fun NavControls(
     val previewNaturalPx = remember { floatArrayOf(0f) }
     Card(
         modifier
+            .coversMap() // docs/dpad.md, map keys
             .fillMaxWidth()
             // dpad-ok: OK on NavBarTop's handle opens the step list, the same as this drag.
             .pointerInput(Unit) {
@@ -1173,8 +1561,10 @@ fun NavBarTop(
                 var pausedTick by remember { mutableStateOf(0) }
                 LaunchedEffect(paused) { while (paused) { kotlinx.coroutines.delay(30_000); pausedTick++ } }
                 FitText(
-                    formatDistance(shownMeters) +
-                        " · " + formatArrivalClock(shownSeconds).also { pausedTick } +
+                    // Each figure isolated: in a right-to-left language "15.3 mi · 20:45" came out
+                    // "mi · 20:45 15.3", the unit cut from its number (Hebrew).
+                    bidiIsolate(formatDistance(shownMeters)) +
+                        " · " + bidiIsolate(formatArrivalClock(shownSeconds).also { pausedTick }) +
                         when {
                             paused -> " · " + stringResource(R.string.nav_paused)
                             offRoute -> " · " + stringResource(R.string.nav_rerouting)
@@ -1265,7 +1655,7 @@ fun ArrivalSummary(
         }
     }
     Card(
-        modifier.fillMaxWidth(),
+        modifier.coversMap().fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1386,7 +1776,7 @@ fun NavStopOffer(
     }
     val ringColor = MaterialTheme.colorScheme.primary
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.coversMap().fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
@@ -1621,6 +2011,9 @@ private fun VoiceSlideOut(
     onVoice: (muted: Boolean, alertsOnly: Boolean) -> Unit,
     close: () -> Unit,
 ) {
+    // The map credit fades while this row is out: the row runs across its strip (issue #840).
+    androidx.compose.runtime.SideEffect { VoiceSlideOutOpen.value = open }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { VoiceSlideOutOpen.value = false } }
     androidx.compose.animation.AnimatedVisibility(
         visible = open,
         enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End) +
@@ -1656,6 +2049,11 @@ private fun VoiceSlideOut(
         }
     }
 }
+
+/** Whether the speaker's three voice choices are slid out: the map's OpenStreetMap credit
+ *  (`OsmCredit` in MapScreen.kt during a drive, DrivingChrome's in driving mode) fades while they
+ *  are, since they run across its strip (#840). */
+internal val VoiceSlideOutOpen = androidx.compose.runtime.mutableStateOf(false)
 
 /** One voice choice in the slide-out: the glyph over its name, filled when it is the current mode. */
 @Composable

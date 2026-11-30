@@ -8,7 +8,7 @@ class RoadNameShortTest {
         assertEquals("Covell Blvd", RoadNameShort.shorten("Covell Boulevard"))
         assertEquals("W Covell Blvd", RoadNameShort.shorten("West Covell Boulevard"))
         assertEquals("Russell Rd NE", RoadNameShort.shorten("Russell Road Northeast"))
-        assertEquals("NE 8th St", RoadNameShort.shorten("Northeast 8th Street"))
+        assertEquals("E 8th St", RoadNameShort.shorten("East 8th Street"))
     }
 
     @Test fun theNameItselfIsKept() {
@@ -16,6 +16,50 @@ class RoadNameShortTest {
         assertEquals("Court St", RoadNameShort.shorten("Court Street"))
         assertEquals("Broadway", RoadNameShort.shorten("Broadway"))
         assertEquals("I 80", RoadNameShort.shorten("I 80"))
+    }
+
+    @Test fun theRoadInsideAnInstruction() {
+        assertEquals("Turn right onto Court St", RoadNameShort.inText("Turn right onto Court Street", "Court Street"))
+        assertEquals("Continue onto Russell Rd NE", RoadNameShort.inText("Continue onto Russell Road Northeast", "Russell Road Northeast"))
+        assertEquals("Turn left", RoadNameShort.inText("Turn left", null))
+        assertEquals("Turn left onto Broadway", RoadNameShort.inText("Turn left onto Broadway", "Broadway"))
+        // The text names the road another way: untouched.
+        assertEquals("Continue onto CA 113", RoadNameShort.inText("Continue onto CA 113", "Richards Boulevard"))
+        assertEquals("Elm Jct", RoadNameShort.shorten("Elm Junction"))
+    }
+
+    @Test fun aSignDestinationIsShortenedOnlyWhenItIsAStreet() {
+        assertEquals("J St", RoadNameShort.destination("J Street"))
+        assertEquals("Russell Blvd", RoadNameShort.destination("Russell Boulevard"))
+        assertEquals("South Lake Tahoe", RoadNameShort.destination("South Lake Tahoe"))
+        assertEquals("North Highlands", RoadNameShort.destination("North Highlands"))
+        assertEquals("Downtown", RoadNameShort.destination("Downtown"))
+    }
+
+    @Test fun aStreetIsKnownByItsStreetWordLongOrShort() {
+        assertEquals(true, RoadNameShort.isStreet("J Street"))
+        assertEquals(true, RoadNameShort.isStreet("J St"))
+        assertEquals(false, RoadNameShort.isStreet("Downtown"))
+        assertEquals(false, RoadNameShort.isStreet("Street"))
+        assertEquals(false, RoadNameShort.isStreet("South Lake Tahoe"))
+    }
+
+    @Test fun theClosingStreetWordIsFound() {
+        assertEquals("Blvd", RoadNameShort.trailingType("Russell Blvd"))
+        assertEquals("St", RoadNameShort.trailingType("1st St"))
+        assertEquals(null, RoadNameShort.trailingType("Russell Rd NE"))
+        assertEquals(null, RoadNameShort.trailingType("St"))
+        assertEquals(null, RoadNameShort.trailingType("Sacramento"))
+    }
+
+    @Test fun aCompassWordAfterARouteNumberIsItsLetter() {
+        assertEquals("Take the ramp on the right toward US 169 N: I 44, Tulsa",
+            RoadNameShort.inText("Take the ramp on the right toward US 169 North: I 44, Tulsa", null))
+        assertEquals("Merge onto I-44 W", RoadNameShort.inText("Merge onto I-44 Westbound", null))
+        assertEquals("Take exit 18 toward CA 113 S", RoadNameShort.inText("Take exit 18 toward CA 113 South", null))
+        // A direction in a place's name, or with no route number before it, stays.
+        assertEquals("Keep left toward North Highlands", RoadNameShort.inText("Keep left toward North Highlands", null))
+        assertEquals("Turn right onto W Covell Blvd", RoadNameShort.inText("Turn right onto West Covell Boulevard", "West Covell Boulevard"))
     }
 
     @Test fun otherLanguagesPassThrough() {
