@@ -308,8 +308,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   voice, and a voice of another language says so on its row.
 - English voices say about 3,500 place names the local way. Street names in another script are read
   romanized.
-- 21 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian and Estonian are
-  partly translated; Romanian has spoken directions and a voice.
+- 22 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian and Estonian are
+  partly translated; Romanian and Slovenian have spoken directions and a Vela voice.
 - "Follow system language", or pick one for Vela alone.
 - "Directions language": turns shown and spoken in another language than the menus, such as
   English menus with Dutch directions. "Same as app language" by default.

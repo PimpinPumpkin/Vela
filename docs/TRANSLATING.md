@@ -1,6 +1,6 @@
 # Languages and translating
 
-Vela's interface is offered in 21 languages. Translations are done by the community on
+Vela's interface is offered in 22 languages. Translations are done by the community on
 Weblate:
 
 **<https://hosted.weblate.org/engage/vela-maps/>**
@@ -27,6 +27,7 @@ are separate systems, so support differs by language.
 | Hungarian | `hu` | yes | yes | yes | yes |
 | Romanian | `ro` | in progress | yes | yes | yes |
 | Estonian | `et` | in progress | English | system voice | yes |
+| Slovenian | `sl` | yes | yes | yes (Artur) | yes |
 | Chinese (Simplified) | `zh` | yes | yes | yes (Mandarin) | yes |
 | Chinese (Traditional) | `zh-TW` | yes | yes | yes (the Mandarin voice) | yes |
 | Japanese | `ja` | yes | yes | system voice | yes |
