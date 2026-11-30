@@ -11,6 +11,10 @@ says so.
 
 ### November 2026
 
+- Two missed turns on a drive (November 30): "Rerouting" 2 to 3 s past each corner, a new route in
+  1.1 and 1.4 s that went on ahead, one of Google's answers that turned the car round set aside,
+  and the camera and arrow carrying on (1 to 4 degrees across the reroute, the map at 54 to 59
+  fps through it).
 - Seen or heard on four drives on a phone (November 27 to 29, with full traces): the turn card
   laid out as Google's (#851), with short street words (#837) and the turn arrows on the route
   (#804); lights and stop signs in directions; two turns on one line, and close pairs said so

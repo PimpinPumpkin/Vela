@@ -279,8 +279,6 @@ off the list when it has been.
   standstill opens "Head northeast on ..." with no "Starting navigation", then says "Continue on
   ... for ..." 100 to 300 m along when the first turn is at least 1.2 km off. Unit tests only;
   not yet heard on a drive.
-- After a reroute the camera picks the new route up on the fix in hand instead of waiting up to a
-  second for the next (SPEC 4.7): an emulator drive; not yet seen on a drive.
 - A turn said as a "then" gets its own line only when it ends before the corner (SPEC 4.6,
   Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
@@ -474,21 +472,10 @@ off the list when it has been.
 - The line at a ramp, fork or keep names the first route on its sign, and a fork toward the
   road the car is on says "to stay on" it (`repeatWithRoute`, `stayOnForks`): unit-tested and
   replayed on a recorded interchange. Not heard on a drive; "stay on" not seen on a real route.
-- A reroute turns down routes that turn the car round (back along its own track, backing up,
-  or set off against it) for one that goes on and costs little more, then for one that turns
-  round further on over one that turns round where the car is, from both routers or from one
-  alone when the open router is out; asks again 3 s later when the route turns a moving car
-  round where it is and nothing better was offered; keeps the last course at a stop unless the
-  track turned off it; and waits 3 s, not 10, after a route the car never joined. Unit-tested,
-  and re-driven on a recorded Davis drive with two missed turns on the 4a: the old code rerouted
-  four times and sat 30 s on a turn-around; the new code rerouted once per missed turn, set
-  Google's turn-around aside both times, and its route matched the road driven. The track
-  starts at the car's last turn-round: on a mock drive on a divided Davis road, the reroute
-  after the car's own U-turn took its route at once, where the uncut track held it 7 s. With the
-  open router off (`openRouterDown`) on the Davis mock drive, Google's alternate that went on
-  led at the first missed turn, and at the second, where Google's one route turned the car
-  round, the re-ask fired and its answer went on (adopted after 4.2 s, no reroute after). Not
-  seen on a real drive. The held-course turn check is unit-tested only.
+- The rest of the reroute's turn-round rules: the re-ask 3 s later when every answer turns a
+  moving car round where it is, the 3 s wait after a route the car never joined, the held course
+  at a stop (kept unless the track turned off it), and the open router out (`openRouterDown`).
+  Unit tests and mock drives on the 4a; not seen on a real drive.
 - A route that turns round on its own line (a U-turn in the road ahead, or up a side street to
   turn round and come back) ranks as turning round further on (`doublesBack`), and a hybrid's
   U-turn on the open route's street gets its step. Unit-tested and run on a recorded drive's
