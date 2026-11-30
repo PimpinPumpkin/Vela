@@ -6762,7 +6762,7 @@ guidance (`ThNavStrings`) and the phone's own Thai voice; Google is still asked 
 Thai, because `SearchParser` has no Thai open and closed words yet. Estonian (`et`) has a partial translation
 from Weblate and English spoken guidance. Romanian (`ro`) has a partial translation, its own
 spoken guidance (`RoNavStrings`) and the Mihai Piper voice. Persian (`fa`) has the full interface,
-its own spoken guidance (`FaNavStrings`, Persian digits) and the phone's own voice; like Thai,
+its own spoken guidance (`FaNavStrings`, Persian digits) and the Ganji Adabi Piper voice; like Thai,
 Google is asked in English. Hebrew and Persian lay out right to left: `MainActivity` also
 provides `LocalLayoutDirection` from the app locale. Vazirmatn ships as a font choice (`AppFont`).
 

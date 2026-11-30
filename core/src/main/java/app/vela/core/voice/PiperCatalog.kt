@@ -54,7 +54,7 @@ object PiperCatalog {
         "en" to "English", "fr" to "Français", "de" to "Deutsch", "es" to "Español",
         "it" to "Italiano", "pt" to "Português", "nl" to "Nederlands", "ru" to "Русский",
         "pl" to "Polski", "sv" to "Svenska", "uk" to "Українська", "hu" to "Magyar", "ro" to "Română",
-        "zh" to "中文", "ja" to "日本語",
+        "zh" to "中文", "ja" to "日本語", "fa" to "فارسی",
     )
 
     /** The recommended default voice for a language code (used to auto-suggest a voice for the app
@@ -123,6 +123,8 @@ object PiperCatalog {
         // is a per-LANGUAGE model, and langCode "zh" pairs it with both zh and zh-TW nav text.
         // No Japanese Piper voice exists; ja spoken guidance uses the system-TTS fallback.)
         PiperVoice("zh_CN-huayan-medium", "Huayan", VoiceGender.FEMALE, VoiceQuality.MEDIUM, 64, 1, "清晰自然的普通话女声", recommended = true),
+        // ── فارسی ── (issue #996: picked by a native speaker from Piper's four CC0 Persian voices)
+        PiperVoice("fa_IR-ganji_adabi-medium", "Ganji Adabi", VoiceGender.NEUTRAL, VoiceQuality.MEDIUM, 67, 1, "صدای فارسی روشن", recommended = true),
     )
 
     fun byId(id: String): PiperVoice? = ALL.firstOrNull { it.id == id }
