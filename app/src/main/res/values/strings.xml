@@ -860,6 +860,8 @@
     <string name="mapvm_no_voice_engine">No voice installed for spoken directions</string>
     <string name="mapscreen_get_voice">Get a voice</string>
     <string name="mapscreen_download_voice">Download %1$s (%2$d MB)</string> <!-- format -->
+    <!-- The downloadable voice by what it is to the user, on the heads-up card's button. -->
+    <string name="mapscreen_vela_voice">Vela voice</string>
     <string name="mapscreen_system_voices">System voices</string>
     <string name="settings_spoken_directions">Spoken directions</string>
     <string name="settings_voice_mode_on">On</string>

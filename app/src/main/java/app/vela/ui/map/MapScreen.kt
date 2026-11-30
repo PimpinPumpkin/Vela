@@ -2557,7 +2557,7 @@ fun MapScreen(
                         pillLabel = when {
                             state.statusOpensTtsSettings -> stringResource(R.string.mapscreen_system_voices)
                             voiceDl != null -> app.vela.core.voice.PiperCatalog.byId(voiceDl)
-                                ?.let { v -> stringResource(R.string.mapscreen_download_voice, v.displayName, v.sizeMb) }
+                                ?.let { v -> voiceDownloadLabel(v) }
                                 ?: stringResource(R.string.mapscreen_get_voice)
                             state.statusVoiceAction -> stringResource(R.string.mapscreen_get_voice)
                             else -> null
