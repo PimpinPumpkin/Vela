@@ -270,6 +270,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- "Lights and stop signs in directions" on by default, and no stop sign named for a turn into a
+  parking lot or between its aisles, nor a sign with no known road past the corner (SPEC 4.6,
+  Guidance): unit tests only. Not yet heard on a drive into a lot with a sign by its entrance.
 - The road-name pill after a road changes its name partway along a step that a stretch covers
   (SPEC 4.1, `HybridRoute.stitch`, `withCarried`): stitch tests only. Not yet seen on a drive, and
   the tiles' rename there was not replayed from the drive's file.

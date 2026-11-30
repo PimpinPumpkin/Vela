@@ -539,8 +539,8 @@ internal class NavController(
      *  NavStrings table doesn't implement passLights (currently all but English). Best-effort + IO;
      *  a fetch miss just leaves the route unchanged. */
     /**
-     * Settings > Navigation "Lights and stop signs in directions" (pref `nav_traffic_lights`, off
-     * by default): mark the lights and stop signs before each turn of [route], the one just taken
+     * Settings > Navigation "Lights and stop signs in directions" (pref `nav_traffic_lights`, on
+     * by default, [NAV_TRAFFIC_LIGHTS_DEFAULT]): mark the lights and stop signs before each turn of [route], the one just taken
      * up by the drive, and the turns at one, and hand the marked copy to the session, which speaks
      * "Go past this light, then ...", "At the light, ..." and "At the stop sign, ..." from it.
      * Nothing is looked up with the switch off or in a language with none of the phrases. Both
@@ -549,7 +549,7 @@ internal class NavController(
      * drive only, never for each reroute.
      */
     private fun lightCues(route: app.vela.core.model.Route, first: Boolean) {
-        if (!settingsPrefs.getBoolean("nav_traffic_lights", false)) return
+        if (!settingsPrefs.getBoolean("nav_traffic_lights", NAV_TRAFFIC_LIGHTS_DEFAULT)) return
         val words = app.vela.core.i18n.NavStringsRegistry.current()
         if (words.passLights(1).isBlank() && words.atLight("") == null && words.atStop("") == null) return
         scope.launch {
@@ -1862,3 +1862,7 @@ private const val DRIVE_SCAN_M = 150.0
 private const val LIMIT_SCAN_AHEAD_M = 1500.0
 private const val LIMIT_SCAN_CHUNK_M = 2000.0
 private const val LIMIT_SAME_DROP_M = 100.0
+
+/** "Lights and stop signs in directions" is on until switched off. A switch already set either way
+ *  keeps its value. */
+internal const val NAV_TRAFFIC_LIGHTS_DEFAULT = true

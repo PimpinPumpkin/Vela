@@ -2293,8 +2293,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   when the roundabout was only said as another turn's "then". `upcomingPrompts` leaves it out
   too.
 - Maneuvers more than `PASSED_SLACK_M` (75 m) behind are caught up silently.
-- Lights and stop signs in directions (Settings > Navigation, pref `nav_traffic_lights`, off by
-  default; "go past this light" is in English, Hungarian, Romanian and Persian, "at the light"
+- Lights and stop signs in directions (Settings > Navigation, pref `nav_traffic_lights`, on by
+  default, `NAV_TRAFFIC_LIGHTS_DEFAULT`; a switch set either way keeps its value; "go past this light" is in English, Hungarian, Romanian and Persian, "at the light"
   and the stop-sign phrases in English only). With it on, `NavController.lightCues` reads the
   signals and stop signs along each route the drive takes up and `RouteGeometry.enrichWithLights`
   marks them on the left and right turns, sharp ones included (`LIGHT_TURNS`; never a ramp, fork,
@@ -2311,7 +2311,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
     holding the minor road the car turns onto, run across the approach and are left out. Signs
     less than `STOP_AT_TURN_M` past the step before's corner are that corner's, or hold the
     traffic coming the other way, and do not count: a lot entrance just round a corner said "at
-    the stop sign" for the corner's sign.
+    the stop sign" for the corner's sign. A sign with no known road counts past the turn only
+    within `STOP_NO_ROAD_PAST_M` (1.5 m), on the junction's own node. The turn into a parking lot
+    (worded by `ParkingLotTurn.wordDestination`) and every turn after it take no stop sign: a sign
+    by the entrance or between the aisles holds the lot's own traffic, and a turn into a lot said
+    "At the stop sign, turn right into the parking lot" for one.
   The marked copy goes to the session through `applyEnrichedRoute`; it has the same line, so the
   route observer writes no trip block and fetches nothing again. Instruction text is not
   changed.

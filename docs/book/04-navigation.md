@@ -208,7 +208,7 @@ second apart. Its later prompt is still said when it comes well after. A step wi
 them in the "then" ("then use the left lane to keep left"), and a merge said this way is
 not said again. A roundabout keeps its own lines.
 
-"Lights and stop signs in directions" (Settings > Navigation, off by default) names the light
+"Lights and stop signs in directions" (Settings > Navigation, on by default) names the light
 or stop sign at a turn, as Google does: the far prompt says "At the next light, turn left onto
 La Rue Road" in place of the distance when no other light comes first, and the distance when one
 does; then the near prompt and the line at the turn say "At the light, turn left onto La Rue
@@ -217,8 +217,11 @@ far out, in place of the distance, when no other sign comes first, then "At the 
 A turn with no light of its own and one light just before it says "Go past this light, then turn
 left" on the near prompt. A "then" carries the cue: "Turn right onto Alvarado Avenue, then at
 the stop sign, turn right onto Catalina Drive". Both come from the road-features file of the
-region. The stop sign counts only when it holds the car, by the same rule the map uses to draw
-it on the route (chapter 3). The rules and numbers are in
+region, which downloads by itself on the first drive there; where there is no region, the lights
+of a drive's first route are asked of the public Overpass server once. The stop sign counts only
+when it holds the car, by the same rule the map uses to draw it on the route (chapter 3). A turn
+into a parking lot, and the turns between its aisles, name no stop sign: the signs there hold
+the lot's own traffic. The rules and numbers are in
 [SPEC 4.6](../../SPEC.md#46-the-navigation-loop), Guidance.
 
 An exit with no number and no sign says "Take the ramp toward" the road it leads to, taken from

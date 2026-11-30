@@ -203,6 +203,29 @@ class OsrmRouterTest {
         assertTrue(!turnWith(stop(300.0, 0.0, 0)).stopAtTurn)
     }
 
+    @Test fun aSignWithNoKnownRoadPastTheCornerIsNotTheCars() {
+        // A few meters up the street turned onto, its road unknown: it can hold that street.
+        assertTrue(!turnWith(stop(300.0, 3.0, null)).stopAtTurn)
+        // On the junction's own node it still counts (an all-way stop).
+        assertTrue(turnWith(stop(300.0, 0.0, null)).stopAtTurn)
+    }
+
+    @Test fun aTurnIntoAParkingLotAndTheTurnsAfterItTakeNoStopSign() {
+        // Left at 300 m into a lot, then a right between the aisles 60 m on.
+        val base = cornerRoute()
+        val ms = base.legs[0].maneuvers
+        val into = ms[1].copy(instruction = "Turn left into the parking lot", instructionNoRoad = "Turn left into the parking lot", distanceMeters = 60.0)
+        val aisle = app.vela.core.model.Maneuver(ManeuverType.TURN_RIGHT, "Turn right", base.polyline[36], 140.0, 0.0)
+        val r = base.copy(legs = listOf(base.legs[0].copy(maneuvers = listOf(ms[0], into, aisle, ms[2]))))
+        // A sign on the approach right at the entrance, one on the lot's own aisle by it, and one at the aisle turn.
+        val lit = RouteGeometry.enrichWithLights(r, emptyList(), listOf(stop(292.0, -3.0, 90), stop(302.0, 8.0, null), stop(300.0, 58.0, 0)))
+        val (lot, turn) = lit.legs[0].maneuvers[1] to lit.legs[0].maneuvers[2]
+        assertTrue("$lot", !lot.stopAtTurn && lot.stopsBeforeM.isEmpty())
+        assertTrue("$turn", !turn.stopAtTurn && turn.stopsBeforeM.isEmpty())
+        // The same corner as a plain turn onto a street keeps its sign.
+        assertTrue(RouteGeometry.enrichWithLights(cornerRoute(), emptyList(), listOf(stop(292.0, -3.0, 90))).legs[0].maneuvers[1].stopAtTurn)
+    }
+
     @Test fun stopSignsBeforeTheTurnAreCountedAndTheCrossStreetsAreNot() {
         // A four-way stop 150 m back: the car's sign and the one facing the other way, one junction.
         val t = turnWith(stop(142.0, -3.0, 90), stop(158.0, 3.0, 90))

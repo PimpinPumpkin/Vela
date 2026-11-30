@@ -237,8 +237,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   while turning.
 - "Lights and stop signs in directions" adds spoken landmarks near a turn: "at the light, turn
   right", "at the stop sign, turn left" (from further out "at the next stop sign"), and "go past
-  this light, then turn left" when one light comes just before a turn with none of its own. Off
-  by default, in English, and "go past this light" in a few other languages.
+  this light, then turn left" when one light comes just before a turn with none of its own. On
+  by default, in English, and "go past this light" in a few other languages. A turn into a parking
+  lot names no stop sign.
 
 ## Transit
 
