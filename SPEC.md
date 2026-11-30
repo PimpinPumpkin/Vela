@@ -2114,7 +2114,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   10"), and nothing at the turn or the gore once that near line is said: the buzz stays. U-turns,
   roundabouts and merges keep their lines. The near line names a step close after it, or one due
   at once (`chainedNext`, `dueNext`) within `QUIET_THEN_M` (350 m): "Take exit 4A. Then you'll
-  use the left lane to keep slight left". A step further on gets its own far and near lines.
+  use the left lane to keep left". A step further on gets its own far and near lines.
   Google, recorded at freeway speed on a Sacramento fixture drive: exits and forks far 800 to 900
   m out ("In half a mile"), near 200 to 280 m out with no distance and no sign tail ("Take exit
   4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. A "then",
@@ -2157,10 +2157,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - A step's first prompt carries lane guidance. Its approach repeats speak
   `NavStrings.repeatShort`. Its line at the turn, and a "then" that names it, speak
   `repeatWithRoute` for a ramp, fork or keep: the head and the first route number on its sign
-  ("Keep slight right toward US 50 East"), so the voice names the road the banner shows where
+  ("Keep right toward US 50 East"), so the voice names the road the banner shows where
   the choice is made. A sign with places only says the head alone. English marks the sign with
   " toward "; the other languages have no override and say `repeatShort`. A "then" leaves out a
-  route its own line just named ("Keep slight left toward I 80 West, then keep slight left").
+  route its own line just named ("Keep left toward I 80 West, then keep left").
   A merge is said once: its near-band line, or the "then" of the step before it. At the merge
   itself it only buzzes. Arrival gets one near-band cue.
 - In English a lane clause on a ramp of the same side drops the ramp's side: "Use the right
@@ -2173,9 +2173,12 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   out at both such turns on the Davis and Sacramento fixture drives and said it for two lanes
   ("use the right two lanes to turn right") and for exits. A lane line kept the light cue off the
   line; without it the near line is "At the light, turn right onto Howe Avenue".
+- An English fork is "Keep left" or "Keep right" whatever its angle (`EnNavStrings.phrase`), as
+  Google's voice and card say it; "slight" and "sharp" are dropped. The other languages keep
+  their own words.
 - On a drive, a fork or keep whose sign names places only says them on its far line as Google's
   second sentence (`followSignsLine`, `NavStrings.followSigns`, English): "In half a mile, use the
-  left 4 lanes to keep slight left. Follow signs for Sacramento and South Lake Tahoe". A sign with
+  left 4 lanes to keep left. Follow signs for Sacramento and South Lake Tahoe". A sign with
   a route on it keeps "toward US 50 East" in the line. Google, at the US 50 fork on the Sacramento
   fixture drive: "In half a mile, keep left to continue on U.S. 50 East." then "Follow signs for
   Sacramento and South Lake Tahoe."
@@ -2235,7 +2238,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   turn's approach lines are then not said (`NavState.chainedStep`); its line at the turn is,
   unless the line at the first turn named it in the same words and its own would come within
   `CHAIN_REPEAT_S` (5 s) at the current pace (`chainRepeatsSoon`, slot `TURN_NOW_SAID_SLOT` in
-  `chainedBands`). Then it only buzzes: at 25 m/s two forks 45 m apart said "keep slight right"
+  `chainedBands`). Then it only buzzes: at 25 m/s two forks 45 m apart said "keep right"
   twice in two seconds. Not on a line with lane guidance, a stop or a traffic-light lead, and
   never onto the arrival.
   `thenNext` exists in 13 languages; Dutch, Swedish and Japanese have none yet and say the two
@@ -2252,10 +2255,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   Street exit."
 - A next step past `CHAIN_M` but within `THEN_SOON_M` (500 m), whose first approach line would
   fire as the first turn is made (the far band plus `BAND_MERGE_S` of travel, `dueNext`), rides
-  on the first turn's line at the turn only: "Take the ramp, then keep slight left". Its bands
+  on the first turn's line at the turn only: "Take the ramp, then keep left". Its bands
   the car reaches within `BAND_MERGE_S` of the turn count as said (`NavState.chainedBands`); a
   later one is still said; a merge named this way counts as said. A "then" says the step's lanes
-  (`withLanes`): "Take the exit toward US 50 East, then use the left lane to keep slight left".
+  (`withLanes`): "Take the exit toward US 50 East, then use the left lane to keep left".
   Not onto a roundabout, and never from a roundabout.
 - The chained line at the first turn has to end before the second turn's own line, which
   interrupts (`turnNowLine`): the time to the second turn's turn-now point at the current pace

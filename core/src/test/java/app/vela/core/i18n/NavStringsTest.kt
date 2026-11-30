@@ -226,6 +226,14 @@ class NavStringsTest {
         }
     }
 
+    @Test fun `an english fork says keep left as Google does, never slight`() {
+        val en = EnNavStrings
+        assertEquals("Keep left toward US 50 East", en.phrase("fork", "slight left", null, "US 50 East", null, null))
+        assertEquals("Keep right onto I 80", en.phrase("fork", "slight right", "I 80", null, null, null))
+        assertEquals("Keep left", en.phrase("fork", "sharp left", null, null, null, null))
+        assertEquals("Keep right", en.phrase("fork", "right", null, null, null, null))
+    }
+
     /** Ukrainian fractional distances take the GENITIVE SINGULAR ("1,2 кілометра"), not the
      *  nominative plural the old 3-form ukPlural returned ("кілометри") — RU/PL had this right. */
     /** Romanian: "de" between a number of 20 or more and its noun, feminine ordinals for the

@@ -252,7 +252,8 @@ object EnNavStrings : NavStrings {
                 else -> "Take the ramp$toward"
             }
             "off ramp" -> if (exitNo != null) "Take exit$exitTab$toward" else "Take the exit$toward"
-            "fork" -> ("Keep $m").trim() + toward
+            // Google says "Keep left" at a fork, whatever its angle.
+            "fork" -> ("Keep ${m.removePrefix("slight ").removePrefix("sharp ")}").trim() + toward
             // Ordinal, like every other language here and like Google ("take the 2nd exit"): "take
             // exit 2" read as a numbered motorway exit (user 2026-09-05). Straight through is named
             // as such, with the exit count kept as the confirmation.
