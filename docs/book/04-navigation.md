@@ -123,13 +123,16 @@ turn. The voice says "turn left" 25 m out either way.
 - The first prompt for a step leads with lane guidance when the step has lanes. A ramp on the
   same side does not say the side again: "Use the right lane to take the ramp toward ...". On a
   drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
-  as Google's does; two lanes, a middle lane and exits still do.
-- A fork toward places says them as a sentence of their own, as Google's does: "Keep slight left.
+  as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
+  than half the lanes take.
+- An English fork is "Keep left" or "Keep right", never "Keep slight left", as Google's voice and
+  card say it.
+- A fork toward places says them as a sentence of their own, as Google's does: "Keep left.
   Follow signs for Sacramento and South Lake Tahoe". A fork toward a route keeps it in the line.
 - A turn with no street name right after a short ramp is the ramp splitting, said "Keep right"
   or "Keep left", not "Turn right".
 - In English an approach repeat for the same step drops the sign's "toward ..." tail. The line
-  at a ramp, fork or keep names the first route on its sign again ("Keep slight right toward US
+  at a ramp, fork or keep names the first route on its sign again ("Keep right toward US
   50 East"), because that is where the choice is made and the banner shows it.
 - A fork or keep that heads for the road the car is already on says so: "Keep left to stay on I
   80 West", on the banner and in the voice.
@@ -154,7 +157,7 @@ turn. The voice says "turn left" 25 m out either way.
   at the entry would repeat the approach line while the driver is yielding, so it comes only
   when it carries what follows the roundabout, such as the next roundabout. Its own exit step
   right after the entry says nothing and is never the "then" of a chained line.
-- Two steps close together are said on one line ("Keep slight left, then keep slight right").
+- Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say
   the same words; it still buzzes.
 - A turn lane or a curving connector mapped as its own way does not split a turn in two. A short
@@ -162,8 +165,10 @@ turn. The voice says "turn left" 25 m out either way.
   right onto" the street, said where the lane leaves the road. A connector that leaves the road
   straight and curves into the street is one turn said where the street begins: Russell
   Boulevard into B Street in Davis is one "Turn right onto B Street", as Google says it.
-- The first instruction is spoken once by the drive's opener ("Starting navigation. Head east on
-  ..."). The engine skips it.
+- The first instruction is spoken once by the drive's opener, in English as Google says it:
+  "Head northeast on Covell Boulevard". The engine skips it. Once the car is 100 to 300 m along,
+  a first road that runs on at least 1.2 km gets Google's second line, "Continue on Covell
+  Boulevard for three quarters of a mile".
 - A drive started while the car is already rolling along the route, within 40 m of it and going
   its way, opens with "Continue on" the road instead, or says nothing until the first turn's
   prompt when the departure names no road.
@@ -196,9 +201,9 @@ no street: "Turn right onto Elm Street. Then at the next light, you'll turn left
 comes on its own near line.
 
 A next step up to 500 m on whose first prompt would come as soon as the turn is made joins the
-line at the turn only: "Take the ramp, then keep slight left". Said apart, the two came a
+line at the turn only: "Take the ramp, then keep left". Said apart, the two came a
 second apart. Its later prompt is still said when it comes well after. A step with lanes says
-them in the "then" ("then use the left lane to keep slight left"), and a merge said this way is
+them in the "then" ("then use the left lane to keep left"), and a merge said this way is
 not said again. A roundabout keeps its own lines.
 
 "Lights and stop signs in directions" (Settings > Navigation, off by default) names the light

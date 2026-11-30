@@ -1171,6 +1171,13 @@ Related corrections:
   road within `SAME_ROAD_M` (150 m).
 - Step lengths are re-measured along Google's line. Durations are Google's typical time by
   share of distance.
+- A road's name changes (`Maneuver.renames`) outlive the steps that carried them. A stretch's own
+  departure, dropped when the stretch begins mid-road, a dropped flat turn, and every open step
+  (kept or not) hand their renames over at their place on Google's line; the open router's only
+  where the two routes agree there. Each goes to the kept step whose leg runs past it
+  (`withCarried`), less one to the name already in effect or a repeat within `RENAME_DUP_M`
+  (60 m). The road-name pill reads them (`roadLabelAt`): dropped with their step, a road that
+  changed its name partway along a stretch kept the old name on the pill for kilometers.
 
 A result that does not begin with a departure and end with an arrival is discarded, and the
 via-snap below applies. The line drawn for a hybrid is `Route.drawPolyline` (4.8).
@@ -2114,7 +2121,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   10"), and nothing at the turn or the gore once that near line is said: the buzz stays. U-turns,
   roundabouts and merges keep their lines. The near line names a step close after it, or one due
   at once (`chainedNext`, `dueNext`) within `QUIET_THEN_M` (350 m): "Take exit 4A. Then you'll
-  use the left lane to keep slight left". A step further on gets its own far and near lines.
+  use the left lane to keep left". A step further on gets its own far and near lines.
   Google, recorded at freeway speed on a Sacramento fixture drive: exits and forks far 800 to 900
   m out ("In half a mile"), near 200 to 280 m out with no distance and no sign tail ("Take exit
   4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. A "then",
@@ -2157,10 +2164,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - A step's first prompt carries lane guidance. Its approach repeats speak
   `NavStrings.repeatShort`. Its line at the turn, and a "then" that names it, speak
   `repeatWithRoute` for a ramp, fork or keep: the head and the first route number on its sign
-  ("Keep slight right toward US 50 East"), so the voice names the road the banner shows where
+  ("Keep right toward US 50 East"), so the voice names the road the banner shows where
   the choice is made. A sign with places only says the head alone. English marks the sign with
   " toward "; the other languages have no override and say `repeatShort`. A "then" leaves out a
-  route its own line just named ("Keep slight left toward I 80 West, then keep slight left").
+  route its own line just named ("Keep left toward I 80 West, then keep left").
   A merge is said once: its near-band line, or the "then" of the step before it. At the merge
   itself it only buzzes. Arrival gets one near-band cue.
 - In English a lane clause on a ramp of the same side drops the ramp's side: "Use the right
@@ -2172,10 +2179,15 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   quarter mile, turn right onto Howe Avenue", not "use the right lane to". Google left the lane
   out at both such turns on the Davis and Sacramento fixture drives and said it for two lanes
   ("use the right two lanes to turn right") and for exits. A lane line kept the light cue off the
-  line; without it the near line is "At the light, turn right onto Howe Avenue".
+  line; without it the near line is "At the light, turn right onto Howe Avenue". A fork or keep
+  that more than half the lanes take says none either: Google said none at the US 50 fork on the
+  Sacramento fixture drive, where 4 of 6 lanes go.
+- An English fork is "Keep left" or "Keep right" whatever its angle (`EnNavStrings.phrase`), as
+  Google's voice and card say it; "slight" and "sharp" are dropped. The other languages keep
+  their own words.
 - On a drive, a fork or keep whose sign names places only says them on its far line as Google's
-  second sentence (`followSignsLine`, `NavStrings.followSigns`, English): "In half a mile, use the
-  left 4 lanes to keep slight left. Follow signs for Sacramento and South Lake Tahoe". A sign with
+  second sentence (`followSignsLine`, `NavStrings.followSigns`, English): "In half a mile, keep
+  left. Follow signs for Sacramento and South Lake Tahoe". A sign with
   a route on it keeps "toward US 50 East" in the line. Google, at the US 50 fork on the Sacramento
   fixture drive: "In half a mile, keep left to continue on U.S. 50 East." then "Follow signs for
   Sacramento and South Lake Tahoe."
@@ -2235,7 +2247,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   turn's approach lines are then not said (`NavState.chainedStep`); its line at the turn is,
   unless the line at the first turn named it in the same words and its own would come within
   `CHAIN_REPEAT_S` (5 s) at the current pace (`chainRepeatsSoon`, slot `TURN_NOW_SAID_SLOT` in
-  `chainedBands`). Then it only buzzes: at 25 m/s two forks 45 m apart said "keep slight right"
+  `chainedBands`). Then it only buzzes: at 25 m/s two forks 45 m apart said "keep right"
   twice in two seconds. Not on a line with lane guidance, a stop or a traffic-light lead, and
   never onto the arrival.
   `thenNext` exists in 13 languages; Dutch, Swedish and Japanese have none yet and say the two
@@ -2252,10 +2264,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   Street exit."
 - A next step past `CHAIN_M` but within `THEN_SOON_M` (500 m), whose first approach line would
   fire as the first turn is made (the far band plus `BAND_MERGE_S` of travel, `dueNext`), rides
-  on the first turn's line at the turn only: "Take the ramp, then keep slight left". Its bands
+  on the first turn's line at the turn only: "Take the ramp, then keep left". Its bands
   the car reaches within `BAND_MERGE_S` of the turn count as said (`NavState.chainedBands`); a
   later one is still said; a merge named this way counts as said. A "then" says the step's lanes
-  (`withLanes`): "Take the exit toward US 50 East, then use the left lane to keep slight left".
+  (`withLanes`): "Take the exit toward US 50 East, then use the left lane to keep left".
   Not onto a roundabout, and never from a roundabout.
 - The chained line at the first turn has to end before the second turn's own line, which
   interrupts (`turnNowLine`): the time to the second turn's turn-now point at the current pace
@@ -2433,9 +2445,18 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names
   ("Continue on Covell Boulevard"; a language without its own says its "continue onto"), or
-  nothing when it names none, and the first turn's prompt comes when it is due. "Starting
-  navigation. Start your route" said at speed read as being told to start what the car was
-  already doing.
+  nothing when it names none, and the first turn's prompt comes when it is due. "Start your
+  route" said at speed read as being told to start what the car was already doing.
+- Start at a standstill: the English opener is the first instruction alone, as Google's ("Head
+  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". A
+  drive started this way (`NavState.startContinue`, off for a rolling start, a track and every
+  route after a reroute) says Google's second line once, `START_CONTINUE_M` (100) to
+  `CONTINUE_WINDOW_M` (300) m along its first road while it is still short of the first step:
+  "Continue on Covell Boulevard for three quarters of a mile" (`startContinueLine`; the road is
+  the departure's route label or name, and the rule for the length is the one for
+  `continueAfter`). Google, on the Sacramento fixture drive: "Head northeast on I-80 Business
+  Loop East.", then 23 s later "Continue on I-80 Business Loop East for three quarters of a
+  mile."
 
 - `NavSession.rerouteGate` allows one fetch at a time and enforces the cooldown. A job older
   than its deadline plus the grace is abandoned and a new one starts. The fetch runs on an
@@ -3634,10 +3655,11 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`turnCalloutFor`). For a left the bubble reaches right of its tail, for a right it reaches
   left (`TurnCallout.side`, a bubble image with its tail at one end), so it stands over the
   cross street the car does not take: centered on the corner it covered the turn arrow's head.
-  It never yields. While a light, stop sign or camera is within 15 m, the tail steps away from
-  the corner along the new street's direction mirrored through the corner
-  (`TURN_CALLOUT_SIDE_STEPS_M`, 10 m at a time up to 30 m; further, a left turn's bubble ran off
-  the screen). A roundabout's exit, bubble centered over its tail, steps into the new street
+  It never yields. While a light, stop sign or camera is within 15 m of the corner, the tail stays
+  on the corner and the bubble moves `NAV_TURN_NUDGE_DP` (32 dp) on screen along the new street's
+  direction mirrored through the corner (`TurnCallout.nudgeDeg`, the layer's icon and text
+  translate, anchored to the map), the same at every zoom. Stepped 20 m along the street instead,
+  the bubble left the screen at the zoom the camera takes at a stop. A roundabout's exit, bubble centered over its tail, steps into the new street
   until 30 m clear (`TURN_CALLOUT_STEPS_M`, up to 60 m). That street leaves the white
   cross-street callouts.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge
@@ -5187,8 +5209,8 @@ also splits the two halves of a divided road.
 | Motorway and its links | `#8aa4c0` | `#5e75a0` | `#07090e` |
 | Service and track | `#9bacbc` | `#8593a2` | `#07090e` |
 
-Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5 (`edgeFloor` in
-`widenStreets`).
+Each edge is at least `ROAD_EDGE_DP` (1 dp) wide from z16, growing in from z13.5
+(`RoadWidths.edgeFloor`).
 
 **3D buildings.** Extrusions take the building fill color with the vertical gradient on, under a
 style light of intensity `B3D_LIGHT` (0.25). At 0 every face draws one color and no wall reads as
@@ -5351,24 +5373,29 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
 
 Liberty grows a road's line 1.2x per zoom level while the map doubles, so its streets thin out
 next to the buildings as the map zooms in. `widenStreets`, run for every palette, draws each
-class at the wider of its base curve and a real width in meters:
+class at the wider of its base curve and a real width in meters (`ui/map/RoadWidths`):
 
     dp = min(cap, meters x roadWidthScale x 2^z / (78271.517 x cos 40))
 
 An expression cannot read the latitude, so 40 degrees is fixed. Stops are every half level from z5
 to z20. Roads, bridges and tunnels of a class share one curve.
 
-| Class | `ROAD_WIDTH_M` | `ROAD_ONEWAY_WIDTH_M` | `ROAD_WIDTH_CAP_DP` |
+| Class | `WIDTH_M` | `ONEWAY_WIDTH_M` | `CAP_DP` |
 | --- | --- | --- | --- |
-| minor (`road_minor`, `bridge_street`, `tunnel_minor`, `tunnel_street`) | 10 | same | 34 |
+| minor (`road_minor`, `bridge_street`, `tunnel_minor`, `tunnel_street`) | 7.5 | same | 26 |
 | service_track | 3.5 | same | 14 |
 | link, motorway_link | 8 | 6 | 28 |
 | secondary_tertiary | 13 | 9 | 42 |
 | trunk_primary | 17 | 11 | 52 |
 | motorway | 22 | 13 | 62 |
 
-- The base curve is Liberty's own, except minor roads: 0 at z12.5, 1.6 at z13, 4 at z14, 9 at
-  z16, 18 at z20.
+- The base curve is Liberty's own, except minor roads. Fill: 0 at z12.5, 0.8 at z13, 1.6 at z14,
+  2.6 at z15, 4.2 at z16, 12 at z20. Casing: 0.5 at z12, 1.4 at z13, 2.5 at z14, 3.6 at z15, 5.2
+  at z16, 13.5 at z20.
+- From z13.5 up a minor street's casing is at most 0.65 of a secondary or tertiary road's (about
+  0.55 to 0.62), so the main roads stand out from the residential grid. The classes keep their
+  order at every zoom: service and track, minor, secondary and tertiary, trunk and primary,
+  motorway. `RoadWidthsTest` checks both.
 - A casing keeps the style's border width around the wider fill, and at least the road-edge floor
   (6.2).
 - A piece whose tile `oneway` is set takes the one-way width: OSM draws a divided road as two
@@ -5426,7 +5453,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 - `routeWidth()` is the wider of a pixel curve (7 / 11.2 / 11.5 / 11 / 17 / 20.4 dp at z10 / 14 /
   15 / 16 / 17.5 / 18.5) and `ROUTE_REAL_M` (8.5 m), capped at `ROUTE_CAP_DP` (32). At 8.5 m it
-  covers a two-lane street or one carriageway with a little road showing each side.
+  covers one carriageway of a main road with a little road showing each side, and a minor street
+  edge to edge (from z18 it is about 2 dp wider on each side).
 - Alternates use `ALT_REAL_M` (7.65 m), capped at `ALT_CAP_DP` (30), with their edge
   (`vela-alt-route-edge`) inside that width. Both widths follow `roadWidthScale`.
 - Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0e326a` by day,
@@ -6508,6 +6536,13 @@ Guidance text comes from per-language `NavStrings` tables in `:core/i18n`, switc
 `NavStringsRegistry`. Both routers feed them: `RouteGeometry.osrmPhrase` and
 `OfflinePhrases.phrase` map maneuvers onto the OSRM `(type, mod)` pair.
 
+`NavStrings.cue` is the short on-screen form for the car's turn card, its "then" strip and the
+phone's "Then" tab, where the arrow already shows the side. English drops the secondary sign
+destinations (`spokenSign`), writes "Take the ramp ..." as "Ramp", "Take exit 72B" as
+"Exit 72B" and "Take the exit" as "Exit", and shortens the compass word after a route number in
+the sign (`signRef`): "Take exit 72B toward CA 113 North: Woodland" is "Exit 72B toward CA 113 N".
+Other heads keep their words. A language without its own `cue` gets `spokenSign`.
+
 Speech defaults to an in-process neural voice: the bundled sherpa-onnx runtime with a downloaded
 Piper model (`PiperSynth` behind the `:core` `NeuralSynth` seam). About 40 catalog voices install
 to `filesDir/piper/<id>/`; the installed set is derived from the filesystem, so a partial
@@ -6572,7 +6607,9 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   (`VelaPiper.languageOverride`, never persisted, cleared when guidance returns to the
   selection's language). Failing that, a system TTS in that language speaks. Failing that, it
   stays silent and fires `langUnavailable`, whose card offers a one-tap download of the
-  language's recommended voice (`PiperCatalog.defaultFor`, `MapUiState.statusVoiceDownloadId`).
+  language's recommended voice (`PiperCatalog.defaultFor`, `MapUiState.statusVoiceDownloadId`),
+  its button "Download Vela voice (67 MB)" (`voiceDownloadLabel`): the speaker's name is for the
+  voice library.
   A selected voice of another language than the app's is never heard, so its row in the voice
   library says which language directions are spoken in and which one the voice needs
   (`VoiceRow`, issue 701).
@@ -6755,7 +6792,7 @@ guidance (`ThNavStrings`) and the phone's own Thai voice; Google is still asked 
 Thai, because `SearchParser` has no Thai open and closed words yet. Estonian (`et`) has a partial translation
 from Weblate and English spoken guidance. Romanian (`ro`) has a partial translation, its own
 spoken guidance (`RoNavStrings`) and the Mihai Piper voice. Persian (`fa`) has the full interface,
-its own spoken guidance (`FaNavStrings`, Persian digits) and the phone's own voice; like Thai,
+its own spoken guidance (`FaNavStrings`, Persian digits) and the Ganji Adabi Piper voice; like Thai,
 Google is asked in English. Hebrew and Persian lay out right to left: `MainActivity` also
 provides `LocalLayoutDirection` from the app locale. Vazirmatn ships as a font choice (`AppFont`).
 
@@ -7022,7 +7059,7 @@ or last chip scrolls the row all the way to that end.
   slide-out is the key path to the voice. The glyph shows pause or resume, the accent fill a held
   drive, a crossed speaker a muted one, a bell "Alerts only" (4.9).
 - The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and
-  names the next step. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
+  names the next step in its short form (`NavStrings.cue`, 9.1), in up to two lines. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
   the tab is as wide as the card. Both widths are measured.
 - In portrait the turn card and its "Then" tab stay within `BANNER_MAX_FRACTION` (a third) of the
   screen height. Past it the card's font scale steps down, by `BANNER_FIT_STEP` (0.9) or down to
@@ -7463,7 +7500,9 @@ the same `:core` singletons as the phone (`CarDeps`).
   changes, and at most once a second (`TRIP_MIN_GAP_MS`). The host drops faster updates.
   `ManeuverMapper` maps Vela maneuvers to car `Maneuver`, `Step` and `Trip`, sets the phone's
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
-  from the route's geometry. A step with up to eight lanes carries them as `Lane`s and a
+  from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
+  words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
+  host cuts it to two lines and one. A step with up to eight lanes carries them as `Lane`s and a
   `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The bitmap draws the phone card's lane
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which

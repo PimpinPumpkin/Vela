@@ -112,6 +112,12 @@ interface NavStrings {
      *  that has not given its words. */
     fun shieldDirection(letter: String): String = letter
 
+    /** The on-screen SHORT form for places with one or two lines (the car's turn card and "then"
+     *  strip, the phone's Then tab): the arrow already says which side, so the words lead with the
+     *  exit number and the sign ("Take exit 72B toward CA 113 North: Woodland" -> "Exit 72B toward
+     *  CA 113 N"). Default = [spokenSign]; a language overrides with its own phrase heads. */
+    fun cue(instruction: String): String = spokenSign(instruction)
+
     /** A distance phrased for SPEECH, honoring the imperial/metric preference — "500 feet" / "150 mètres". */
     fun spokenDistance(meters: Double, imperial: Boolean): String
 
@@ -125,7 +131,8 @@ interface NavStrings {
      *  the ARRIVE step's banner text and appended to the spoken arrival when OSRM sent a side. */
     fun destinationSide(left: Boolean): String
 
-    /** Spoken when navigation begins — EN "Starting navigation. <first instruction>". */
+    /** Spoken when navigation begins. EN is the first instruction alone, as Google's ("Head
+     *  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". */
     fun startNav(firstInstruction: String): String
     /** The opener of a drive started while already rolling along its route, on [road]
      *  (NavSession.rollingOpener). A language without its own says its "continue onto" phrase. */
@@ -252,7 +259,8 @@ object EnNavStrings : NavStrings {
                 else -> "Take the ramp$toward"
             }
             "off ramp" -> if (exitNo != null) "Take exit$exitTab$toward" else "Take the exit$toward"
-            "fork" -> ("Keep $m").trim() + toward
+            // Google says "Keep left" at a fork, whatever its angle.
+            "fork" -> ("Keep ${m.removePrefix("slight ").removePrefix("sharp ")}").trim() + toward
             // Ordinal, like every other language here and like Google ("take the 2nd exit"): "take
             // exit 2" read as a numbered motorway exit (user 2026-09-05). Straight through is named
             // as such, with the exit count kept as the confirmation.
@@ -314,7 +322,7 @@ object EnNavStrings : NavStrings {
     override fun destinationSide(left: Boolean): String = if (left) "Your destination is on the left" else "Your destination is on the right"
     override fun destinationWillBe(left: Boolean?): String = left?.let { if (it) "Your destination will be on the left" else "Your destination will be on the right" } ?: destinationAhead()
 
-    override fun startNav(firstInstruction: String): String = "Starting navigation. $firstInstruction"
+    override fun startNav(firstInstruction: String): String = firstInstruction.ifBlank { "Starting navigation" }
     override fun continueOn(road: String) = "Continue on $road"
 
     override fun continueFor(road: String, length: String): String = "Continue on $road for $length"
@@ -417,6 +425,24 @@ object EnNavStrings : NavStrings {
         "N" -> "NORTH"; "S" -> "SOUTH"; "E" -> "EAST"; "W" -> "WEST"; else -> letter
     }
 
+    // "Take the ramp on the right toward I 80 East: Sacramento" -> "Ramp toward I 80 E". Only the
+    // ramp and exit heads phrase() writes are shortened; Google's English ("Take exit 72B toward
+    // CA-113 N", "Take the ramp onto I-80 E") uses the same heads. Any other head ("Keep right",
+    // "Merge", "Turn left") stays, with only the compass words on route numbers shortened.
+    override fun cue(instruction: String): String {
+        val text = spokenSign(instruction)
+        val at = listOf(text.indexOf(" toward "), text.indexOf(" onto ")).filter { it > 0 }.minOrNull() ?: return text
+        val head = text.substring(0, at)
+        val word = if (text.startsWith(" toward ", at)) "toward" else "onto"
+        val sign = text.substring(at + word.length + 2).split(", ").joinToString(", ") { app.vela.core.nav.signRef(it) }
+        val short = when {
+            head == "Take the exit" -> "Exit"
+            head == "Take the ramp" || head == "Take the ramp on the right" || head == "Take the ramp on the left" -> "Ramp"
+            else -> EN_EXIT_HEAD.matchEntire(head)?.let { "Exit " + it.groupValues[1] } ?: head
+        }
+        return "$short $word $sign"
+    }
+
     override fun useLanesToDo(side: LaneSide, count: Int, instruction: String): String {
         val sideWord = when (side) { LaneSide.LEFT -> "left"; LaneSide.RIGHT -> "right"; LaneSide.CENTER -> "center" }
         val lanes = if (count > 1) "the $sideWord $count lanes" else "the $sideWord lane"
@@ -470,6 +496,9 @@ object EnNavStrings : NavStrings {
         return s
     }
 }
+
+/** "Take exit 72B", the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
+private val EN_EXIT_HEAD = Regex("""Take exit (\S+)""")
 
 /** Whole-word road-abbreviation → spoken form, applied only by [EnNavStrings.expandForSpeech]. Road-type
  *  suffixes are case-insensitive; the directionals are uppercase (as they appear in road names) and come
