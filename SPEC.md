@@ -2672,9 +2672,13 @@ bearing, tilt and padding stay through the pause, which keeps the map from turni
 back, and the follow adds no look-ahead of its own while the padding frames the road ahead. The
 nav camera's teardown runs when the drive ends. Pixel 4a, Davis straight at 11 m/s: pausing
 turned the camera 3 degrees off the course for under 2 s; paused frames ran at 48 fps against
-59 navigating. Resume reroutes once when the fix is outside the corridor, otherwise speaks
-the step ahead with its distance in its spoken wording (`resumeLine`: "In half a mile, make a
-U-turn"), bare inside `RESUME_BARE_M` (60 m); auto-resume says the same. Auto-resume is armed by the stop: a stationary or off-route fix sets
+59 navigating. Resume reroutes once when the fix is outside the corridor. Otherwise it first
+moves progress forward to where the car is (`NavEngine.resumedAt`): the steps behind it are done,
+and the approach bands of the step ahead that the car is already inside count as said. Progress
+holds where the drive paused, so without this a drive resumed past the turns made during the
+pause named the turn it paused before, then the turn just made. Then it speaks the step ahead with
+its distance in its spoken wording (`resumeLine`: "In half a mile, make a U-turn"), bare inside
+`RESUME_BARE_M` (60 m); auto-resume does the same. Auto-resume is armed by the stop: a stationary or off-route fix sets
 `autoResumeArmed`, and then `AUTO_RESUME_HITS` (3) consecutive moving, on-route fixes going
 within `AUTO_RESUME_DEG` (45) of the route's own way there (`routeWayAt`) resume, so driving across
 the route does not. Without the arming step a pause taken at speed would resume itself three

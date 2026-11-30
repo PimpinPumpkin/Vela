@@ -69,7 +69,7 @@ class PauseSessionTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
-    private fun session(asks: AtomicInteger, answerDelayMs: Long): NavSession {
+    private fun session(asks: AtomicInteger, answerDelayMs: Long, lines: MutableList<String>? = null): NavSession {
         val ctx = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = NoPrefs
             override fun getSystemService(name: String): Any? = null
@@ -81,7 +81,8 @@ class PauseSessionTest {
             Thread.sleep(answerDelayMs)
             listOf(answer(args[0] as LatLng))
         } as MapDataSource
-        return NavSession(data, VoiceGuide(ctx).apply { muted = true }, Haptics(ctx), DiagLog(ctx)).apply { liveRechecks = false; replayMode = false }
+        val voice = VoiceGuide(ctx).apply { muted = true; if (lines != null) onMuted = { lines += it } }
+        return NavSession(data, voice, Haptics(ctx), DiagLog(ctx)).apply { liveRechecks = false; replayMode = false }
     }
 
     /** The JVM clock reads 0: put the last adoption in the past so the reroute cooldown passes. */
@@ -126,6 +127,43 @@ class PauseSessionTest {
         // Back onto it and along it, east.
         for (k in 0..5) s.onLocation(at(400.0 + k * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
         assertFalse("$notes", s.state.value.paused)
+        s.stop()
+    }
+
+    /** East 300 m, left onto Oak Avenue, north 600 m, right onto Elm Street, east 400 m, left onto
+     *  Pine Street, north to the end. */
+    private fun turns(): Route {
+        val poly = (0..30).map { at(it * 10.0, 0.0) } + (1..60).map { at(300.0, it * 10.0) } +
+            (1..40).map { at(300.0 + it * 10.0, 600.0) } + (1..40).map { at(700.0, 600.0 + it * 10.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), 300.0, 30.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Oak Avenue", at(300.0, 0.0), 600.0, 60.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Elm Street", at(300.0, 600.0), 400.0, 40.0, road = "Elm Street"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Pine Street", at(700.0, 600.0), 400.0, 40.0, road = "Pine Street"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(1700.0, 170.0, null, ms)), 1700.0, 170.0, null)
+    }
+
+    @Test fun `a drive that resumes past turns made during the pause says the turn ahead`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 0, lines)
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        s.onNote = { notes += it }
+        s.start(turns(), at(700.0, 1000.0), "Davis Depot")
+        for (x in 0..20) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        s.setPaused(true)
+        // North on a street of its own 100 m west of Oak Avenue, then east into Elm Street.
+        for (y in 1..60) s.onLocation(at(200.0, y * 10.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 0.0)
+        val before = lines.size
+        var x = 210.0
+        while (s.state.value.paused && x < 500.0) { s.onLocation(at(x, 600.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0); x += 10.0 }
+        assertFalse("$notes", s.state.value.paused)
+        for (k in 0..10) { s.onLocation(at(x, 600.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0); x += 10.0 }
+        val after = lines.drop(before)
+        assertTrue("$after", after.isNotEmpty() && after.first().contains("Pine Street"))
+        assertTrue("$after", after.none { it.contains("Oak Avenue") || it.contains("Elm Street") })
         s.stop()
     }
 

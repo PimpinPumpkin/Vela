@@ -1110,6 +1110,24 @@ object NavEngine {
     internal fun bandsWithin(toTurnM: Double, v: Double, trackRide: Boolean = false): Set<Int> =
         setOfNotNull(0.takeIf { toTurnM <= farBand(v, trackRide) }, 1.takeIf { toTurnM <= nearBand(v, trackRide) })
 
+    /** [state] moved forward to [alongM] on [route], for a paused drive resuming there: the steps
+     *  behind are done, the one ahead is current, and the approach bands the car is already inside
+     *  count as said, since the resume line says that step. A car back on the line behind its
+     *  progress keeps the progress it had. */
+    internal fun resumedAt(route: Route, state: NavState, alongM: Double, speedMps: Double?): NavState {
+        val last = route.maneuvers.lastIndex
+        if (last < 0 || route.polyline.size < 2 || alongM <= state.traveledM) return state
+        val manAlong = geomFor(route).manAlong
+        var k = state.stepIndex.coerceIn(0, last)
+        while (k < last && manAlong[k] <= alongM) k++
+        val toNext = (manAlong[k] - alongM).coerceAtLeast(0.0)
+        return state.copy(
+            traveledM = alongM, stepIndex = k, distanceToNextManeuver = toNext,
+            spoken = bandsWithin(toNext, speedMps ?: 0.0), chainedStep = -1,
+            offRoute = false, offRouteHits = 0, reacquireHits = 0,
+        )
+    }
+
     /** The near approach band at [v] m/s: about 10 s out, at least 150 m (a track ride: [TRACK_NEAR_MIN_M]). */
     internal fun nearBand(v: Double, trackRide: Boolean = false) = maxOf(if (trackRide) TRACK_NEAR_MIN_M else 150.0, round50(v * 10.0))
 

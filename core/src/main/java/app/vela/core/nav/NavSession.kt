@@ -978,8 +978,20 @@ class NavSession @Inject constructor(
             note("resumed off the route -> rerouting")
             reroute(loc, lastBearing)
         } else {
-            voice.speak(resumeLine(), interrupt = false)
+            resumeHere(route, loc, lastTrustedSpeedMps)
         }
+    }
+
+    /** A drive resuming with the car at [loc]: progress moves there first, then the step ahead is
+     *  said. Progress was held where the drive paused, so the line after the hold named the turn it
+     *  was paused before, and a turn the car had just made got its near line once progress caught up. */
+    private fun resumeHere(route: Route, loc: LatLng, speedMps: Double?) {
+        val path = route.polyline
+        if (path.size >= 2) {
+            val along = NavEngine.projectNearAnchor(path, RouteProjection.cumulative(path), loc, _state.value.nav.traveledM).first
+            _state.update { if (it.route !== route) it else it.copy(nav = NavEngine.resumedAt(route, it.nav, along, speedMps)) }
+        }
+        voice.speak(resumeLine(), interrupt = false)
     }
 
     /**
@@ -1009,7 +1021,7 @@ class NavSession @Inject constructor(
             backOnRouteHits = 0
             note("auto-resumed: moving and back on the route")
             _state.update { it.copy(paused = false) }
-            voice.speak(resumeLine(), interrupt = false)
+            resumeHere(route, loc, speedMps)
         }
     }
 
