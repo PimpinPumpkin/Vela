@@ -242,6 +242,7 @@ def main():
     db.executescript(
         """
         CREATE INDEX idx_streetname_norm ON streetname(street_norm);
+        CREATE INDEX idx_poi_lat ON poi(lat);
         CREATE INDEX idx_addr_sid ON addr(sid);
         CREATE INDEX idx_addr_hn ON addr(hn);
         CREATE INDEX idx_addr_lat ON addr(lat);

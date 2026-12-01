@@ -69,8 +69,8 @@ class OfflinePoiStore @Inject constructor(
         val dLng = dLat / Math.cos(Math.toRadians(loc.lat)).coerceAtLeast(0.2)
         val args = arrayOf((loc.lat - dLat).toString(), (loc.lat + dLat).toString(), (loc.lng - dLng).toString(), (loc.lng + dLng).toString())
         val sql = "SELECT id,name,lat,lng,category,address,phone,website,hours FROM poi WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?"
-        val rows = ArrayList<Place>()
-        fun query(db: android.database.sqlite.SQLiteDatabase) {
+        fun scan(db: android.database.sqlite.SQLiteDatabase): List<Place> {
+            val rows = ArrayList<Place>()
             runCatching {
                 db.rawQuery(sql, args).use { c ->
                     while (c.moveToNext()) {
@@ -86,10 +86,10 @@ class OfflinePoiStore @Inject constructor(
                     }
                 }
             }
+            return rows
         }
-        query(helper.readableDatabase)
-        OfflinePacks.dbs.forEach(::query)
-        return rows.distinctBy { it.id }.sortedBy { it.distanceMeters }.take(limit)
+        return queryAll(::scan)
+            .distinctBy { it.id }.sortedBy { it.distanceMeters }.take(limit)
     }
 
     /** Name/category match, nearest first. Robust to a few things a plain LIKE misses:
@@ -142,8 +142,8 @@ class OfflinePoiStore @Inject constructor(
         }.orEmpty()
         val sql = "SELECT id,name,lat,lng,category,address,phone,website,hours FROM poi " +
             "WHERE ${clauses.joinToString(" OR ")} ORDER BY $phraseInName DESC$nearest LIMIT 400"
-        val rows = ArrayList<Place>()
-        fun query(db: android.database.sqlite.SQLiteDatabase) {
+        fun scan(db: android.database.sqlite.SQLiteDatabase): List<Place> {
+            val rows = ArrayList<Place>()
             runCatching {
                 db.rawQuery(sql, args.toTypedArray()).use { c ->
                     while (c.moveToNext()) {
@@ -164,15 +164,27 @@ class OfflinePoiStore @Inject constructor(
                     }
                 }
             }
+            return rows
         }
         // The viewport-download index, then every installed region pack (a state's whole POI set) —
         // same schema, same SQL. Dedupe by id (a POI can be in both once its area was also saved).
-        query(helper.readableDatabase)
-        OfflinePacks.dbs.forEach(::query)
-        return OfflineRank.rank(query, near, extra + rows, limit)
+        return OfflineRank.rank(query, near, extra + queryAll(::scan), limit)
+    }
+
+    /** Runs [query] on the viewport db and on each pack at once: a pack query is a scan, and the
+     *  scans are independent reads. Rows come back in db order, the viewport db first. */
+    private fun queryAll(query: (SQLiteDatabase) -> List<Place>): List<Place> {
+        val dbs = listOf(helper.readableDatabase) + OfflinePacks.dbs
+        if (dbs.size == 1) return query(dbs[0])
+        val jobs = dbs.map { db -> SCAN_POOL.submit<List<Place>> { query(db) } }
+        return jobs.flatMap { runCatching { it.get() }.getOrDefault(emptyList()) }
     }
 
     companion object {
+        private val SCAN_POOL: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newFixedThreadPool(3) { r ->
+            Thread(r, "vela-poi-scan").apply { isDaemon = true }
+        }
+
         // Map a search word (or the map's category chip) to the OSM tag values we store as `category`
         // (amenity/shop/leisure/…, space-separated + capitalized, e.g. "Fuel", "Fast food"). Matched
         // case-insensitively via LIKE. Keep the values in the OSM form, not the display word.
