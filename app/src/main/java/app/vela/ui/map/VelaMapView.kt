@@ -37,6 +37,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.gestures.MoveGestureDetector
 import org.maplibre.android.gestures.ShoveGestureDetector
+import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -1334,9 +1335,11 @@ fun VelaMapView(
     // DRAWING: a finger that comes down on a drawn point owns the gesture. Dragging moves the
     // point, a plain tap removes it; anything else falls through to the map (pan, zoom, and the
     // tap that adds a point). The listener sees the touch before the map's own gestures.
-    // The zoom gestures (MapZoomGestures) see what the drawing leaves.
+    // The zoom gestures (MapZoomGestures) see what the drawing leaves. With "Smooth zoom" off they
+    // are MapLibre's, and its scale listener runs the same hooks.
     // The same effect lends the voice search's retry the loaded street names (VoiceStreetRetry).
-    DisposableEffect(mapView, mapRef) {
+    val smoothZoom = app.vela.ui.SmoothZoom.on.value
+    DisposableEffect(mapView, mapRef, smoothZoom) {
         val map = mapRef
         if (map == null) onDispose { } else {
             val streets: (LatLng, Double) -> List<String> = { c, r -> streetNamesNear(map, c, r) }
@@ -1346,7 +1349,7 @@ fun VelaMapView(
             var held = -1
             var downX = 0f; var downY = 0f
             var moved = false
-            val zoomGestures = MapZoomGestures(map, mapView, object : MapZoomGestures.Listener {
+            val zoomHooks = object : MapZoomGestures.Listener {
                 override fun onZoomBegin() {
                     scaling[0] = true
                     overviewLive[0] = false
@@ -1381,7 +1384,13 @@ fun VelaMapView(
                 }
                 override fun following() = (navModeHolder.value && navFollowingHolder.value) || driveFollowingHolder.value
                 override fun onSettle() { zoomSettling[0] = true }
-            })
+            }
+            val zoomGestures = if (smoothZoom) MapZoomGestures(map, mapView, zoomHooks) else null
+            val scaleListener = if (smoothZoom) null else object : MapLibreMap.OnScaleListener {
+                override fun onScaleBegin(detector: StandardScaleGestureDetector) = zoomHooks.onZoomBegin()
+                override fun onScale(detector: StandardScaleGestureDetector) = zoomHooks.onZoom()
+                override fun onScaleEnd(detector: StandardScaleGestureDetector) = zoomHooks.onZoomEnd()
+            }.also { map.addOnScaleListener(it) }
             mapView.setOnTouchListener { _, ev ->
                 val dots = drawDotsHolder.value
                 twoDown[0] = when (ev.actionMasked) {
@@ -1415,11 +1424,16 @@ fun VelaMapView(
                     android.view.MotionEvent.ACTION_CANCEL -> if (held < 0) false else { held = -1; true }
                     else -> held >= 0 // a second finger while a point is held: ignored
                 }
-                drawTook || zoomGestures.onTouch(ev)
+                drawTook || zoomGestures?.onTouch(ev) == true
             }
             onDispose {
                 mapView.setOnTouchListener(null)
-                zoomGestures.release()
+                zoomGestures?.release()
+                scaleListener?.let { map.removeOnScaleListener(it) }
+                // The switch can flip in mid-zoom, and the end of that zoom is never told.
+                scaling[0] = false
+                zoomSettling[0] = false
+                map.gesturesManager.rotateGestureDetector.angleThreshold = TURN_START_DEG
                 if (VoiceStreetRetry.mapStreets === streets) VoiceStreetRetry.mapStreets = null
             }
         }
@@ -4669,7 +4683,8 @@ fun VelaMapView(
                         turnEnded[0] = !navModeHolder.value
                     }
                 })
-                // Pinch zoom and one-finger zoom: MapZoomGestures, set up with the touch listener.
+                // Pinch zoom and one-finger zoom: set up with the touch listener (MapZoomGestures, or
+                // MapLibre's own with "Smooth zoom" off).
                 // Two-finger TILT (shove). Without this the nav ticker kept writing its own tilt
                 // every frame and the gesture jittered and lost (user 2026-07-15). The shove flag
                 // makes the ticker step aside like a pinch, and the resulting tilt sticks as an

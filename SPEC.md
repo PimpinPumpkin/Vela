@@ -229,7 +229,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
-  `SimLocation`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
+  `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
 - `MemoryPressure`, `PipMode` and `ConstrainedNetwork` hold runtime state, not a pref.
@@ -872,6 +872,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
+| Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the zoom gestures and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
 | Map > Keep north up | `NorthLock`, `keep_north_up`, off | the rotation gesture is off (set after `setAllGesturesEnabled`, which turns it back on), a resting camera more than `NORTH_LOCK_SLACK_DEG` (0.05) off north is turned back at camera idle (a following drive camera is left to its ticker), drives start with `navNorthUp` and the compass toggle keeps it, `VelaMapView` treats `navNorthUp` as on whatever the state says, the free-drive follow stays north-up, the drive compass fades at north, and the car map is north-up, flat and centered while following |
 | Map > Turn the map as you drive | `TurnWithTravel`, `free_heading_up`, on | off, the free-drive follow and the car's no-route view stay north-up at any speed (issue #905). The rotation gesture stays on and drives still turn heading-up. Hidden while Keep north up is on |
 | Navigation > Navigation icon | `PuckStyle.shape`, `puck_shape`, arrow | see below |
@@ -2930,6 +2931,17 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   80 ms zooms 1.27 levels, 0.86 of them after the lift; Google Maps on the same phone ends the same
   flick at about 1.2 by video, which reads a few percent low. Dials: `pinchStartInch`,
   `quickZoomPerHeight`, `quickZoomDeadDp`.
+- "Smooth zoom" (Settings > Map, `SmoothZoom`, on) turns all of this off: MapLibre's scale
+  detector and fling run instead, and its scale listener calls the same hooks
+  (`MapZoomGestures.Listener`), so the drive's zoom, tilt cap and turn threshold do not depend on
+  the switch. `res/values/map_gestures.xml` then sets the pinch speeds:
+  `maplibre_minimum_scale_speed` and, for a pinch that also turns,
+  `maplibre_minimum_angled_scale_speed`, both 0.15 dp per millisecond in place of 0.6 and 0.9. On a
+  Pixel 4a a pinch closing at 990 px a second zoomed nothing at 0.6 dp, and one at 1,000 px a
+  second with a 20 degree twist zoomed nothing at 0.9 dp and 0.6 levels at 0.15. Flipping the
+  switch ends a zoom under way without its end callback, so the effect's dispose clears
+  `scaling`, or the follow camera would stand aside until the next pinch.
+  `scripts/touch/two-finger.sh` plays these gestures on a phone.
 - The camera moves by `MapLibreMap.setZoom`, which fires no camera idle. When a zoom and its fling
   end, one `moveCamera` of 1e-6 levels fires the move-started and idle pair, and `zoomSettling`
   marks that move as the user's so it neither drops the follow nor reads as a program's move.

@@ -77,6 +77,13 @@ internal fun MapSettingsScreen(onBack: () -> Unit, homeSet: Boolean = false) {
         AutoParkingRows()
         GroupDivider()
         ToggleRow(
+            label = stringResource(R.string.settings_smooth_zoom),
+            checked = app.vela.ui.SmoothZoom.on.value,
+            onCheckedChange = { app.vela.ui.SmoothZoom.set(context, it) },
+            hint = stringResource(R.string.settings_smooth_zoom_hint),
+        )
+        GroupDivider()
+        ToggleRow(
             label = stringResource(R.string.settings_two_finger_tilt),
             checked = app.vela.ui.MapTilt.on.value,
             onCheckedChange = { app.vela.ui.MapTilt.set(context, it) },

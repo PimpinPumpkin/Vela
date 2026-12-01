@@ -339,7 +339,8 @@ runs from 18.5 at a standstill to 15.8 at 30 m/s. The bearing eases over 1.6 s f
 the line does not swing the map. A pinch sets a zoom that holds until a pan or Re-center. The
 camera lets go of the map as soon as a second finger touches it, and a pinch zooms at any speed.
 The zoom gestures are Vela's own (`MapZoomGestures`): the fingers add to a pending zoom the camera
-takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera).
+takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera). With
+"Smooth zoom" off in Settings > Map they are MapLibre's.
 Pinching out flattens the camera, fully by zoom 12.5, and zooming back in past 15 tilts it
 again: tilted at 55 degrees, a view of a whole city reaches the horizon and stalled the map for
 up to a second on a Pixel 4a.
