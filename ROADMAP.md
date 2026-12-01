@@ -270,6 +270,10 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A town turn 200 m or more after another has its own line with its distance instead of a "then"
+  on the turn before it, a line that is both the far and the near one keeps its distance, 800 to
+  1,150 feet is said in feet, and a destination 5 m or more off the line has a side (SPEC 4.6,
+  Guidance): unit tests and a recorded drive replayed. Not yet heard on a drive.
 - The zoom gestures and the fling (`MapZoomGestures`) during a drive: a pinch or a one-finger zoom,
   and its fling, should keep the follow and set the drive's zoom, and a pan's fling should follow
   the pan that let go of the car. Checked on the browse map only.

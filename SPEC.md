@@ -2122,10 +2122,16 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   10"), and nothing at the turn or the gore once that near line is said: the buzz stays. U-turns,
   roundabouts and merges keep their lines. The near line names a step close after it, or one due
   at once (`chainedNext`, `dueNext`) within `QUIET_THEN_M` (350 m): "Take exit 4A. Then you'll
-  use the left lane to keep left". A step further on gets its own far and near lines.
+  use the left lane to keep left". Between two town turns it is `QUIET_THEN_TURN_M` (200 m): they
+  take longer to drive, and a "then" takes the place of the line with the turn's distance. A step
+  further on gets its own far and near lines. A far line that
+  counts as the near one too (`BAND_MERGE_S`) keeps its distance, unless a light or stop sign in
+  it already says where (`mergedNeedsDistance`): "In 250 meters, turn left onto Elm Street".
   Google, recorded at freeway speed on a Sacramento fixture drive: exits and forks far 800 to 900
   m out ("In half a mile"), near 200 to 280 m out with no distance and no sign tail ("Take exit
-  4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. A "then",
+  4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. In town, on the Davis and Sacramento
+  fixtures, it named a turn 65 and 148 m on, and gave a traffic circle 281 m on ("In 800 feet")
+  and a turn 373 m on their own lines. A "then",
   on any line, counts only as that next step's far line, so its near line is still said, and
   past a quiet turn or gore it waits until the car is `CORNER_CLEAR_M` (15 m) past it. A quiet
   turn said as a "then" says its own line (near or at the turn) only when that line ends before
@@ -2212,7 +2218,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   stop's own line, as it says the arrival's.
 - The side is `NavEngine.stopSide`: where the stop's pin sits against the line's direction
   through its mark, read 25 m either way. It is null ("will be ahead") when the pin is within
-  `SIDE_MIN_OFF_M` (8 m) of the line or the line bends more than 45 degrees through the mark.
+  `SIDE_MIN_OFF_M` (5 m) of the line or the line bends more than 45 degrees through the mark.
 - The turn into the stop's parking lot. A way into a lot ends with the turn off the street and
   often a turn or two between the aisles, all bare. `NavEngine.lotTurnsBefore(route, mark)` lists
   the lefts and rights onto a road with no name and no number that run unbroken up to the
@@ -2372,8 +2378,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   and a route named from Google's line do not, so `NavEngine.withArrivalSide` gives one where a
   route enters the session (`NavSession.start`, and `driveable` for every reroute, recheck and
   stops replan): the destination pin against the line's last `SIDE_SPAN_M` (25 m), as `stopSide`
-  reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (8 m) of the line, or
-  an arrive step that has a side, is left as it was.
+  reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (5 m) of the line, or
+  an arrive step that has a side, is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`) and
+  Valhalla (`street_side_tolerance`) use the same 5 m.
 - The destination's approach prompt reads the same side (`NavStrings.destinationWillBe`): "Your
   destination will be on the right", or with no side Google's "You will arrive at your
   destination" (English; "will be ahead" in the other tables). Said "ahead", it contradicted the

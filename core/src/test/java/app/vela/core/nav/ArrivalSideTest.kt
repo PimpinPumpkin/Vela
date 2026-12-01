@@ -62,6 +62,14 @@ class ArrivalSideTest {
         assertEquals("right", NavEngine.withArrivalSide(route(), pt(395.0, -25.0)).maneuvers.last().side)
     }
 
+    @Test fun `a pin at the curb, 5 m or more off the line, has a side`() {
+        // OSRM's and Valhalla's own limit.
+        assertEquals("right", NavEngine.withArrivalSide(route(), pt(400.0, -6.0)).maneuvers.last().side)
+        assertEquals("left", NavEngine.withArrivalSide(route(), pt(400.0, 6.0)).maneuvers.last().side)
+        val bare = route()
+        assertSame(bare, NavEngine.withArrivalSide(bare, pt(400.0, -4.0)))
+    }
+
     @Test fun `a router's own side and a pin on the line are left alone`() {
         val sided = route(side = "right")
         assertSame(sided, NavEngine.withArrivalSide(sided, pt(400.0, 30.0)))
