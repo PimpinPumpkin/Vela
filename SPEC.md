@@ -2109,7 +2109,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   fork, keep, U-turn (`SpokenDetail.exitLike`) or turn onto an on-ramp (`NavEngine.onRampTurn`: a
   nameless turn whose next spoken step, within 600 m, is a merge) at `EXIT_ONE_LINE_MPS` (15 m/s)
   or more, has one approach line instead of two (`oneApproach`): `bandsFor` gives both slots
-  `max(near, v × FAST_APPROACH_S)`, `FAST_APPROACH_S` 15 s ("In a quarter mile" from 50 to 80
+  `max(near, v × FAST_APPROACH_S)`, `FAST_APPROACH_S` 15 s (a quarter mile at 60
   mph), so they are said together. Then comes the turn-now line. Far, near and turn-now made
   eight lines of one exit, the fork on its ramp and the merge after it, and a car near 50 mph got
   far, near and turn-now or one line by turns. Walking, cycling and track rides only: a drive
@@ -2279,6 +2279,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   14 m/s a pair 60 m apart loses the first street, at 16 m/s both (`NavEngineChainTest`). Which
   form is said depends on where the fix lands inside the turn-now point, so `upcomingPrompts`
   prepares the form at that point and the form one fix (1 s) inside it when the two differ.
+- English says an imperial distance in feet, to the nearest 50, under 800 feet; to the nearest
+  100 and at most 1000 from there to 1,150 feet (`EnNavStrings.spokenDistance`); then "a quarter
+  mile", "half a mile" and "three quarters of a mile", then miles. Google, on the same fixtures:
+  "800 feet" about 280 m out, "1,000 feet" 330 to 410 m out, "a quarter mile" from 480 m.
 - CONTINUE and STRAIGHT are silent unless their lanes show a real fork
   (`continueHasGenuineFork`). The DEPART maneuver is spoken once by `NavSession.start` and
   skipped by the engine.
