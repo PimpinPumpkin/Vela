@@ -7,6 +7,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- Roads draw near their real width up close, and residential streets are thinner than main roads
+  at every zoom.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
   Google, or Both.
 - Vela data shows a business listed at several points once, and leaves out a business that only
@@ -154,6 +156,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A turn banner with arrow, distance, road name, highway shields, exit numbers and lanes. Swipe it
   to look ahead. The road you turn onto is the card's largest line, readable at a glance. Street
   words are abbreviated on screen ("Court St", "W Covell Blvd"); the voice says them in full.
+- Short turn text where there is little room: Android Auto's turn card and next-step strip and the
+  phone's "Then" tab say "Exit 72B toward CA 113 N". English for now.
 - With a large display size or large text the turn card stays within a third of the screen, the
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
@@ -166,7 +170,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the line is not cut off.
 - On the freeway each exit or fork is said twice: a quarter mile out and at the exit. A merge is
   said once.
-- At a freeway fork or ramp the voice names the road it heads for ("Keep slight right toward US
+- At a freeway fork or ramp the voice names the road it heads for ("Keep right toward US
   50 East"), and a fork that keeps you on your road says "Keep left to stay on I 80 West".
 - A route that starts without some of its street names, because the naming services were slow,
   gets them during the drive, usually within 20 seconds.
@@ -233,8 +237,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   while turning.
 - "Lights and stop signs in directions" adds spoken landmarks near a turn: "at the light, turn
   right", "at the stop sign, turn left" (from further out "at the next stop sign"), and "go past
-  this light, then turn left" when one light comes just before a turn with none of its own. Off
-  by default, in English, and "go past this light" in a few other languages.
+  this light, then turn left" when one light comes just before a turn with none of its own. On
+  by default, in English, and "go past this light" in a few other languages. A turn into a parking
+  lot names no stop sign.
 
 ## Transit
 
@@ -262,8 +267,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Speed cameras" draws fixed speed cameras. "Warn me out loud" announces one ahead and shows a
   card.
 - "Speeding alert" says when you have been over the posted limit for a few seconds.
-- Spoken directions have an "Alerts only" setting between on and off: the speeding, camera
-  and bridge alerts chime, nothing else is said. The speaker button during a drive opens the three.
+- "Warn before the speed limit drops" shows a card, and can say it, before the limit on your route
+  drops sharply, by a size of drop you pick, and puts the new limit on the road ahead bar.
+- Spoken directions have an "Alerts only" setting between on and off: the speeding, limit drop,
+  camera and bridge alerts chime, nothing else is said. The speaker button during a drive opens the three.
 - "Bridge openings" in the Netherlands says when a movable bridge on your route is open, or due
   to open as you reach it. From NDW's open road data. On by default.
 - Plate camera data ships with the app, so it works offline.

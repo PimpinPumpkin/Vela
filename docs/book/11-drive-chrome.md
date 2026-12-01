@@ -68,6 +68,10 @@ destinations need the language's "toward" marker (`TurnCardText`, `NavStrings.si
 which English and Romanian have. Other languages, the first and last steps, and a step neither
 rule fits keep the distance row and the sentence.
 
+The "Then" tab names the next step in its short form (`NavStrings.cue`), as Android Auto does:
+"Ramp toward I 80 E" for "Take the ramp on the right toward I 80 East: Sacramento". The arrow
+beside it shows the side.
+
 A ramp, a fork or a keep shows the slight-left or slight-right arrow, the way you go and nothing
 else. A picture with both branches looked like a road sign offering either one. The step list,
 the mini map, the notification and Android Auto take their glyphs from the same table
@@ -120,7 +124,9 @@ many are known by nothing else; "Road numbers first" under Navigation puts the n
 road that has one, for the dedication names ("Pearl Harbor Memorial Expressway") no sign shows,
 and the directions of the next route say the number too. Street words are abbreviated the way a
 sign does it, on the pill, on the turn card and its "then" line and on the car screen; the voice
-says them in full.
+says them in full. The name follows a road that changes it with no turn: the step that enters the
+road carries the change at its place, wherever on the route it was found (the open router's
+steps, or the map tiles on a stretch where Google's line leaves the open route).
 
 A number gets a compass letter when the signs on the way onto the road gave one: "I 80 E" after
 a ramp signed "I 80 East". The letter comes only from sign text in the route steps. A turn onto
@@ -159,8 +165,9 @@ hidden after the change for as far as you had already driven.
 
 The street the next turn enters gets a blue callout with its tail on the corner. The bubble reaches
 away from the turn, right of the corner for a left and left of it for a right, so it never sits on
-the turn arrow. A light, stop sign or camera on the corner moves the tail along the cross street,
-away from the turn. A ramp, fork or keep whose
+the turn arrow. A light, stop sign or camera on the corner moves the bubble 32 dp on screen along
+the cross street, away from the turn, the same at every zoom; the tail stays on the corner. A
+ramp, fork or keep whose
 instruction names a numbered exit gets a green one `EXIT_CALLOUT_AHEAD_M = 70` m past the
 maneuver point, on the ramp. `ExitLabel.of` finds the number beside an exit word from a
 per-language table. A bare number is usually a route number and never counts. These two never
@@ -176,10 +183,13 @@ nearby lands in one pixel. With under 400 m left there is no bar.
 - Lights and stop signs sit on the track as the map's own glyphs, the light's housing and the
   stop sign's octagon, 16 dp tall. Cameras, level crossings and speed humps are badges beside
   it, so a badge never covers congestion.
+- With "Warn before the speed limit drops" on, a sharp drop in the limit is the new limit's sign
+  beside the track: a red-ring disc in km/h, a black-edged rectangle in mph
+  ([chapter 4](04-navigation.md)).
 - A mark must lie within 40 m of the line, and a plate camera must face the route
   ([chapter 3](03-cameras.md)).
-- Marks within `PIN_MERGE_M = 60` m merge, and the kind that says most wins: camera, crossing,
-  hump, stop sign, light. A plate camera on a signal mast would otherwise hide behind the light.
+- Marks within `PIN_MERGE_M = 60` m merge, and the kind that says most wins: limit drop, camera,
+  crossing, hump, stop sign, light. A plate camera on a signal mast would otherwise hide behind the light.
 
 The bar is portrait only, since in landscape the left side is the chrome column.
 

@@ -520,7 +520,7 @@ object NavEngine {
         var stepIndex = idxCur
 
         // The DEPART ("Head out / Head east on …") maneuver sits at the start point (dtn ≈ 0), and it's
-        // ALREADY spoken by NavSession.start ("Starting navigation. Head east on F St"). Announcing it
+        // ALREADY spoken by NavSession.start ("Head east on F St"). Announcing it
         // here again — the approach prompts AND the interrupt on arrival — is what cut the start prompt
         // off with "a similar direction". Skip it entirely and advance silently to the first real turn,
         // which announces itself as you approach it (Google does the same).
@@ -694,6 +694,18 @@ object NavEngine {
                 events += NavEvent.Speak(it)
                 continuedStep = idxCur
             }
+        }
+        var startContinue = state.startContinue
+        if (startContinue) {
+            // Google's second line on a drive started at a standstill: "Head northeast on X", then
+            // "Continue on X for three quarters of a mile" once rolling along it.
+            val line = if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide && !isArrive)
+                startContinueLine(maneuvers, manAlong, idxCur, traveled, v, imperial, farM) else null
+            if (line != null) {
+                events += NavEvent.Speak(line)
+                continuedStep = idxCur
+                startContinue = false
+            } else if (traveled > CONTINUE_WINDOW_M || stepIndex > idxCur) startContinue = false
         }
         if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold) {
             val bands = bandsFor(idxCur).toList()
@@ -938,6 +950,7 @@ object NavEngine {
             stillFixes = stillFixes,
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
+            startContinue = startContinue,
             // Named on a near line, the turn after keeps its own near line, said after this corner.
             // A town turn that will say nothing at its corner keeps its near line however it was named.
             chainedBands = if (!chainedNow) state.chainedBands
@@ -967,6 +980,11 @@ object NavEngine {
     /** How far past a town turn the car is before the next turn's first line is said
      *  ([update]'s cornerQuiet): the line comes once the turn is made, not inside it. */
     const val CORNER_CLEAR_M = 15.0
+
+    /** A fork or keep, for [spokenLanes]. */
+    private val FORK_TYPES = setOf(
+        ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
+    )
 
     private val TOWN_TURN_TYPES = setOf(
         ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT,
@@ -1004,6 +1022,9 @@ object NavEngine {
     const val CONTINUE_MIN_M = 1200.0
     /** And only this close past the fork or keep it follows. */
     const val CONTINUE_WINDOW_M = 300.0
+    /** A drive started at a standstill says its first road's "Continue on" this far along, past
+     *  the opener (Google said it 23 s after "Head northeast on ..."). */
+    const val START_CONTINUE_M = 100.0
 
     /** The first step from [from] on that says something ([quiet] ones skipped). */
     private fun nextSpoken(ms: List<Maneuver>, from: Int): Int {
@@ -1033,6 +1054,22 @@ object NavEngine {
         val past = traveled - manAlong[p]
         if (past < CORNER_CLEAR_M || past > CONTINUE_WINDOW_M) return null
         val road = highwayLabel(ms, p) ?: return null
+        val left = manAlong[nextSpoken(ms, idx)] - traveled
+        if (left < maxOf(CONTINUE_MIN_M, farM + v * BAND_MERGE_S)) return null
+        return nav().continueFor(road, nav().spokenLength(left, imperial))
+    }
+
+    /** The "Continue on Covell Boulevard for three quarters of a mile" for a drive started at a
+     *  standstill, [START_CONTINUE_M] to [CONTINUE_WINDOW_M] along its first road and still short
+     *  of its first step [idx], with the next spoken step [CONTINUE_MIN_M] away and its far line
+     *  8 s off. The road is the departure's route label or name. Null otherwise. */
+    private fun startContinueLine(ms: List<Maneuver>, manAlong: DoubleArray, idx: Int, traveled: Double, v: Double, imperial: Boolean, farM: Double): String? {
+        val dep = ms.firstOrNull()?.takeIf { it.type == ManeuverType.DEPART } ?: return null
+        var p = idx - 1
+        while (p > 0 && quiet(ms, p)) p--
+        if (p != 0 || traveled < START_CONTINUE_M || traveled > CONTINUE_WINDOW_M) return null
+        if (!SpokenRoadNames.enabled) return null
+        val road = highwayLabel(ms, 0) ?: (dep.road ?: dep.ref)?.takeIf { it.isNotBlank() } ?: return null
         val left = manAlong[nextSpoken(ms, idx)] - traveled
         if (left < maxOf(CONTINUE_MIN_M, farM + v * BAND_MERGE_S)) return null
         return nav().continueFor(road, nav().spokenLength(left, imperial))
@@ -1614,10 +1651,12 @@ object NavEngine {
 
     /** The lanes [m]'s lines say ([app.vela.core.model.laneGuidance]). On a drive ([drive]) a
      *  turn made from the one lane at its own edge says none, as Google's does: "turn right onto
-     *  Howe Avenue", not "use the right lane to". Exits and forks, and two lanes or more, keep
-     *  theirs. */
+     *  Howe Avenue", not "use the right lane to". So does a fork or keep that more than half the
+     *  lanes take: Google said none at a fork 4 of 6 lanes took. Exits, other forks, and two
+     *  lanes or more at a turn, keep theirs. */
     internal fun spokenLanes(m: Maneuver, drive: Boolean): app.vela.core.model.LaneGuidance? {
         val g = app.vela.core.model.laneGuidance(m.lanes) ?: return null
+        if (drive && m.type in FORK_TYPES && g.count * 2 > m.lanes.size) return null
         if (!drive || m.type !in TOWN_TURN_TYPES || g.count != 1) return g
         val ownEdge = when (g.side) {
             app.vela.core.model.LaneSide.RIGHT -> m.type.name.endsWith("RIGHT")

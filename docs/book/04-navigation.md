@@ -32,8 +32,10 @@ How these are drawn is [chapter 11](11-drive-chrome.md).
   same position filter (`GuidanceFix`), and a fix reaches the engine once.
   `NavigationService` keeps the process alive and mirrors the drive into the notification. A
   drive still works when the foreground service cannot start.
-- Beyond the map and speed-limit tiles for the area on screen, your position leaves the phone as
-  the start of a reroute, of a traffic recheck, and of the detour estimate for a tapped place.
+- Beyond the map tiles for the area on screen, and the speed-limit tiles where you are (and,
+  with the speed limit drop warning on, along the next 2 km of the route), your position leaves
+  the phone as the start of a reroute, of a traffic recheck, and of the detour estimate for a
+  tapped place.
   Settings > Navigation > "Live traffic re-checks while navigating" turns the rechecks off.
 - The speed limit is OpenStreetMap's `maxspeed`, from the downloaded region's file, else from
   the hosted speed-limit tiles.
@@ -123,13 +125,16 @@ turn. The voice says "turn left" 25 m out either way.
 - The first prompt for a step leads with lane guidance when the step has lanes. A ramp on the
   same side does not say the side again: "Use the right lane to take the ramp toward ...". On a
   drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
-  as Google's does; two lanes, a middle lane and exits still do.
-- A fork toward places says them as a sentence of their own, as Google's does: "Keep slight left.
+  as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
+  than half the lanes take.
+- An English fork is "Keep left" or "Keep right", never "Keep slight left", as Google's voice and
+  card say it.
+- A fork toward places says them as a sentence of their own, as Google's does: "Keep left.
   Follow signs for Sacramento and South Lake Tahoe". A fork toward a route keeps it in the line.
 - A turn with no street name right after a short ramp is the ramp splitting, said "Keep right"
   or "Keep left", not "Turn right".
 - In English an approach repeat for the same step drops the sign's "toward ..." tail. The line
-  at a ramp, fork or keep names the first route on its sign again ("Keep slight right toward US
+  at a ramp, fork or keep names the first route on its sign again ("Keep right toward US
   50 East"), because that is where the choice is made and the banner shows it.
 - A fork or keep that heads for the road the car is already on says so: "Keep left to stay on I
   80 West", on the banner and in the voice.
@@ -154,7 +159,7 @@ turn. The voice says "turn left" 25 m out either way.
   at the entry would repeat the approach line while the driver is yielding, so it comes only
   when it carries what follows the roundabout, such as the next roundabout. Its own exit step
   right after the entry says nothing and is never the "then" of a chained line.
-- Two steps close together are said on one line ("Keep slight left, then keep slight right").
+- Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say
   the same words; it still buzzes.
 - A turn lane or a curving connector mapped as its own way does not split a turn in two. A short
@@ -162,8 +167,10 @@ turn. The voice says "turn left" 25 m out either way.
   right onto" the street, said where the lane leaves the road. A connector that leaves the road
   straight and curves into the street is one turn said where the street begins: Russell
   Boulevard into B Street in Davis is one "Turn right onto B Street", as Google says it.
-- The first instruction is spoken once by the drive's opener ("Starting navigation. Head east on
-  ..."). The engine skips it.
+- The first instruction is spoken once by the drive's opener, in English as Google says it:
+  "Head northeast on Covell Boulevard". The engine skips it. Once the car is 100 to 300 m along,
+  a first road that runs on at least 1.2 km gets Google's second line, "Continue on Covell
+  Boulevard for three quarters of a mile".
 - A drive started while the car is already rolling along the route, within 40 m of it and going
   its way, opens with "Continue on" the road instead, or says nothing until the first turn's
   prompt when the departure names no road.
@@ -196,12 +203,12 @@ no street: "Turn right onto Elm Street. Then at the next light, you'll turn left
 comes on its own near line.
 
 A next step up to 500 m on whose first prompt would come as soon as the turn is made joins the
-line at the turn only: "Take the ramp, then keep slight left". Said apart, the two came a
+line at the turn only: "Take the ramp, then keep left". Said apart, the two came a
 second apart. Its later prompt is still said when it comes well after. A step with lanes says
-them in the "then" ("then use the left lane to keep slight left"), and a merge said this way is
+them in the "then" ("then use the left lane to keep left"), and a merge said this way is
 not said again. A roundabout keeps its own lines.
 
-"Lights and stop signs in directions" (Settings > Navigation, off by default) names the light
+"Lights and stop signs in directions" (Settings > Navigation, on by default) names the light
 or stop sign at a turn, as Google does: the far prompt says "At the next light, turn left onto
 La Rue Road" in place of the distance when no other light comes first, and the distance when one
 does; then the near prompt and the line at the turn say "At the light, turn left onto La Rue
@@ -210,8 +217,11 @@ far out, in place of the distance, when no other sign comes first, then "At the 
 A turn with no light of its own and one light just before it says "Go past this light, then turn
 left" on the near prompt. A "then" carries the cue: "Turn right onto Alvarado Avenue, then at
 the stop sign, turn right onto Catalina Drive". Both come from the road-features file of the
-region. The stop sign counts only when it holds the car, by the same rule the map uses to draw
-it on the route (chapter 3). The rules and numbers are in
+region, which downloads by itself on the first drive there; where there is no region, the lights
+of a drive's first route are asked of the public Overpass server once. The stop sign counts only
+when it holds the car, by the same rule the map uses to draw it on the route (chapter 3). A turn
+into a parking lot, and the turns between its aisles, name no stop sign: the signs there hold
+the lot's own traffic. The rules and numbers are in
 [SPEC 4.6](../../SPEC.md#46-the-navigation-loop), Guidance.
 
 An exit with no number and no sign says "Take the ramp toward" the road it leads to, taken from
@@ -679,10 +689,32 @@ you have been more than 5 km/h over the badge's limit for 4 s (`holdMs`). The 5 
 point where the badge turns red. It can speak again after 8 s back under the limit (`rearmMs`),
 and never more often than every 45 s (`minGapMs`).
 
+"Warn before the speed limit drops" (Settings > Navigation, off by default) shows a card when
+the posted limit on the route ahead drops by at least 20, 30 or 40 km/h (10, 20 or 25 mph; 30
+km/h or 20 mph unless changed). "Say it out loud" also speaks it: "Speed limit drops to 50
+kilometers per hour ahead". The road-ahead bar shows the new limit's sign where the drop is. The
+warning comes 36 s ahead at the current speed, at least 300 m and at most 1 km: about 1 km at
+100 km/h and 500 m at 50 km/h. It is given once per drop, and not at all to a driver already
+within 5 km/h of the new limit.
+
+The limits along the route come from the route itself when the phone computed it from a
+downloaded region: OsmAnd's segments carry their `maxspeed`, read in the direction driven. Every
+other route is sampled ahead of the car every 25 m, 2 km at a time, through the same sources as
+the badge. Three rules keep the warning from inventing drops (`core/nav/LimitDrops`):
+
+- No sample is taken within 30 m of a turn, where the nearest-road lookup often lands on the
+  street being left or joined.
+- A limit has to hold for 150 m to count, which drops a cross street read at a junction.
+- An untagged gap of up to 300 m keeps the limit before it, as the badge does. A longer gap starts
+  over, so an untagged road is never a drop.
+
+A drop is measured from the highest limit in the 500 m before it, so a limit that steps from 100
+to 70 to 50 over a few hundred meters is one drop of 50.
+
 The voice has three settings: on, alerts only, and off. The speaker button during a drive opens
 the three with the current one filled, and Settings > Voice > Spoken directions holds the same
 choice. In
-"Alerts only" the speeding, speed camera, plate camera and bridge alerts play two short notes instead
+"Alerts only" the speeding, speed limit drop, speed camera, plate camera and bridge alerts play two short notes instead
 of speaking, and nothing else is said: the sound a driver who turned the turns off still wants.
 Off is silent throughout. The car's speaker button steps through the same three, and the car's
 settings switch is on or off and leaves "Alerts only"; the phone's setting follows whatever the

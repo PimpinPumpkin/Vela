@@ -12,7 +12,7 @@ import app.vela.core.nav.RouteProjection
  * corner and the bubble reaches away from the turn, over the cross street the car does not take:
  * centered on the corner or on the new street, it covered the turn arrow's head.
  */
-class TurnCallout(val at: LatLng, val label: String, val side: String) {
+class TurnCallout(val at: LatLng, val label: String, val side: String, val nudgeDeg: Double? = null) {
     companion object {
         /** A left turn: the bubble reaches right of its tail. */
         const val RIGHT = "right"
@@ -28,16 +28,18 @@ class TurnCallout(val at: LatLng, val label: String, val side: String) {
  *  clear the icon with its body. */
 private val TURN_CALLOUT_STEPS_M = doubleArrayOf(0.0, 15.0, 30.0, 45.0, 60.0)
 private const val TURN_CALLOUT_CLEAR_M = 30.0
-/** The same for a bubble reaching to one side, whose body is already off the corner: only its
- *  tail must clear the icon. Stepped 30 m, a left turn's bubble ran off the screen's edge. */
-private val TURN_CALLOUT_SIDE_STEPS_M = doubleArrayOf(0.0, 10.0, 20.0, 30.0)
+/** A bubble reaching to one side keeps its tail on the corner. With a drawn light, stop sign or
+ *  camera this near the corner it is moved on screen instead ([TurnCallout.nudgeDeg]), a fixed
+ *  number of dp: stepped in meters along the street, the tail went 20 m out, which at the zoom
+ *  the camera takes at a stop put the bubble off the screen's edge. */
 private const val TURN_CALLOUT_SIDE_CLEAR_M = 15.0
 
 /**
  * The callout for turn [m] on route line [poly], named [label], kept clear of [furniture] (the
- * drawn lights, stop signs and cameras). A left or right turn's tail steps along the cross street
- * on the side away from the turn, the new street's direction mirrored through the corner, so the
- * bubble never lands on the arrow; any other turn steps into the new street, as before.
+ * drawn lights, stop signs and cameras). A left or right turn's tail stays on the corner; with
+ * furniture there it gets [TurnCallout.nudgeDeg], the new street's direction mirrored through the
+ * corner, along which the map moves the bubble a few dp, so it never lands on the arrow. Any other
+ * turn steps into the new street, as before.
  */
 internal fun turnCalloutFor(m: Maneuver?, poly: List<LatLng>, label: String, furniture: List<LatLng>): TurnCallout? {
     if (m == null) return null
@@ -55,9 +57,12 @@ internal fun turnCalloutFor(m: Maneuver?, poly: List<LatLng>, label: String, fur
         val ahead = RouteProjection.pointAt(poly, cum, at + s)
         return if (side == TurnCallout.CENTER) ahead else LatLng(2 * corner.lat - ahead.lat, 2 * corner.lng - ahead.lng)
     }
-    val centered = side == TurnCallout.CENTER
-    val steps = if (centered) TURN_CALLOUT_STEPS_M else TURN_CALLOUT_SIDE_STEPS_M
-    val clear = if (centered) TURN_CALLOUT_CLEAR_M else TURN_CALLOUT_SIDE_CLEAR_M
-    val p = steps.asSequence().map(::spot).firstOrNull { q -> furniture.none { it.distanceTo(q) < clear } } ?: corner
+    if (side != TurnCallout.CENTER) {
+        if (furniture.none { it.distanceTo(corner) < TURN_CALLOUT_SIDE_CLEAR_M }) return TurnCallout(corner, label, side)
+        val away = spot(20.0)
+        val deg = Math.toDegrees(Math.atan2((away.lng - corner.lng) * Math.cos(Math.toRadians(corner.lat)), away.lat - corner.lat))
+        return TurnCallout(corner, label, side, (deg + 360.0) % 360.0)
+    }
+    val p = TURN_CALLOUT_STEPS_M.asSequence().map(::spot).firstOrNull { q -> furniture.none { it.distanceTo(q) < TURN_CALLOUT_CLEAR_M } } ?: corner
     return TurnCallout(p, label, side)
 }
