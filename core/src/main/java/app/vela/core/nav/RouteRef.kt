@@ -44,6 +44,27 @@ fun parseRouteRef(label: String): RouteRef {
     return RouteRef(type, number, dir, t)
 }
 
+/** True for a historic route's ref ("US 40 Hist", "Historic US 66"): the old road is not signed
+ *  as the route today, so the turn card draws no shield for it, as Google's card draws none. */
+fun isHistoricRef(label: String): Boolean = HISTORIC.containsMatchIn(label)
+private val HISTORIC = Regex("""\bHist(oric)?\b""", RegexOption.IGNORE_CASE)
+
+/** The route a sign part, a ref or a road name names, as (family, number): ("I", "5") for
+ *  "I 80 West", "I-80" or "Interstate 80"; ("US", "50"); ("S", "99") for a state or provincial
+ *  route ("CA 99", "SR 520", "Highway 1"). Null for a place name or a street ("NE 8th Street"). */
+fun routeKey(label: String): Pair<String, String>? {
+    val m = ROUTE_KEY.find(label.trim()) ?: return null
+    val prefix = m.groupValues[1].uppercase().replace(".", "").replace(" ", "")
+    val family = when (prefix) {
+        "I", "INTERSTATE" -> "I"
+        "US", "USHWY" -> "US"
+        "SR", "STATEROUTE", "HWY", "HIGHWAY" -> "S"
+        else -> if (prefix in STATE_PROVINCE) "S" else return null
+    }
+    return family to m.groupValues[2].uppercase()
+}
+private val ROUTE_KEY = Regex("""^(I|Interstate|US|U\.S\.|SR|State Route|Hwy|Highway|[A-Z]{2})[\s-]*(\d{1,4}[A-Za-z]?)\b""")
+
 /** Words a road name is made of when it only says its route number again ("State Route 9"). */
 private val ROUTE_WORDS: Set<String> = setOf(
     "state", "route", "rte", "rt", "highway", "hwy", "sr", "sh", "us", "interstate", "county", "road", "cr",
@@ -121,6 +142,13 @@ fun roadLabel(name: String?, ref: String?, heading: String? = null): String? {
     val h = own ?: heading
     if (n == null || n == given || RoadNumbers.preferred || parseRouteRef(r).type == ShieldType.INTERSTATE || isFreewayName(n)) return numbered(r, h)
     return if (restatesRef(n, r)) numbered(r, h ?: CARDINALS[n.substringAfterLast(' ').lowercase()]) else n
+}
+
+/** One part of a guide sign with its compass word as a letter: "US 50 West" -> "US 50 W". A
+ *  place name stays whole, even one that ends in a compass word ("Sacramento North"). */
+fun signRef(part: String): String {
+    val (route, letter) = splitHeading(part.trim())
+    return if (route != null && letter != null) "$route $letter" else part
 }
 
 /** "I 80 East" as the route "I 80" and the letter "E"; anything else unchanged, with no letter. */

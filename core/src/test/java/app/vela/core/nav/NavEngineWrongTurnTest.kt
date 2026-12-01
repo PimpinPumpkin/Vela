@@ -67,4 +67,81 @@ class NavEngineWrongTurnTest {
         val (_, e2) = drive(s1, southOf(36.0, 6.0), 160.0)
         assertTrue(e2.none { it is NavEvent.RerouteNeeded })
     }
+
+    /** East 300 m, then north 300 m: a left turn at 300 m. */
+    private val turning: Route by lazy {
+        val poly = (0..30).map { east(it * 10.0) } + (1..30).map { LatLng(lat + it * 10.0 / mPerDegLat, lng0 + 300.0 / mPerDegLng) }
+        Route(
+            poly,
+            listOf(RouteLeg(600.0, 60.0, null, listOf(
+                Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 300.0, 30.0),
+                Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Oak Avenue", east(300.0), 300.0, 30.0),
+                Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+            ))),
+            600.0, 60.0, null,
+        )
+    }
+
+    @Test fun `straight on where the route turns reroutes about two fixes past the corner`() {
+        var st = NavState()
+        var m = 0.0
+        while (m <= 290.0) { st = NavEngine.update(turning, st, east(m), speedMps = 11.0, bearingDeg = 90.0).first; m += 11.0 }
+        assertFalse(st.offRoute)
+        // On east past the corner at 11 m/s.
+        var firedAt = -1.0
+        while (m <= 360.0 && firedAt < 0) {
+            val (s, ev) = NavEngine.update(turning, st, east(m), speedMps = 11.0, bearingDeg = 90.0)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) firedAt = m; m += 11.0
+        }
+        assertTrue("rerouted at $firedAt m, 300 is the corner", firedAt in 300.0..330.0)
+    }
+
+    @Test fun `taking the turn is not straight on`() {
+        var st = NavState()
+        var m = 0.0
+        while (m <= 290.0) { st = NavEngine.update(turning, st, east(m), speedMps = 11.0, bearingDeg = 90.0).first; m += 11.0 }
+        // Rounding the corner: the course swings through north-east, then runs north.
+        st = NavEngine.update(turning, st, east(298.0), speedMps = 8.0, bearingDeg = 60.0).first
+        st = NavEngine.update(turning, st, LatLng(lat + 5.0 / mPerDegLat, lng0 + 301.0 / mPerDegLng), speedMps = 8.0, bearingDeg = 20.0).first
+        for (n in 1..6) {
+            val (s, ev) = NavEngine.update(turning, st, LatLng(lat + (5.0 + n * 9.0) / mPerDegLat, lng0 + 300.0 / mPerDegLng), speedMps = 9.0, bearingDeg = 0.0)
+            assertTrue(ev.none { it is NavEvent.RerouteNeeded }); st = s
+        }
+        assertFalse(st.offRoute)
+    }
+
+    // A car in its lane, 8 m beside the line, with a 3 m fix (corridor 24 m, a quarter of it 6 m).
+    private fun laneDrive(st: NavState, at: LatLng, v: Double, course: Double) =
+        NavEngine.update(turning, st, at, speedMps = v, offRouteM = 24.0, farOffM = 48.0, bearingDeg = course)
+
+    @Test fun `a car in its lane taking the turn is not straight on`() {
+        var st = NavState()
+        var m = 0.0
+        val fired = ArrayList<Double>()
+        // Up to the corner 8 m south of the line: the road just ahead turns while the car is still
+        // short of the corner.
+        while (m <= 298.0) {
+            val (s, ev) = laneDrive(st, southOf(m, 8.0), 9.0, 90.0)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) fired += m; m += 9.0
+        }
+        // Round the corner and away north in the lane on the east side of the new street.
+        for ((x, y, c) in listOf(Triple(302.0, -4.0, 60.0), Triple(306.0, 3.0, 25.0), Triple(308.0, 12.0, 0.0), Triple(308.0, 21.0, 0.0), Triple(308.0, 30.0, 0.0))) {
+            val (s, ev) = laneDrive(st, LatLng(lat + y / mPerDegLat, lng0 + x / mPerDegLng), 8.0, c)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) fired += x
+        }
+        assertTrue("rerouted at $fired", fired.isEmpty())
+        assertFalse(st.offRoute)
+    }
+
+    @Test fun `a car in its lane going straight on where the route turns still reroutes`() {
+        var st = NavState()
+        var m = 0.0
+        while (m <= 290.0) { st = laneDrive(st, southOf(m, 8.0), 11.0, 90.0).first; m += 11.0 }
+        var firedAt = -1.0
+        while (m <= 360.0 && firedAt < 0) {
+            val (s, ev) = laneDrive(st, southOf(m, 8.0), 11.0, 90.0)
+            st = s; if (ev.any { it is NavEvent.RerouteNeeded }) firedAt = m; m += 11.0
+        }
+        assertTrue("rerouted at $firedAt m, 300 is the corner", firedAt in 300.0..330.0)
+    }
 }

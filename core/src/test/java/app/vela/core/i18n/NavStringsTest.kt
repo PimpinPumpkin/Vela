@@ -43,7 +43,7 @@ class NavStringsTest {
         assertEquals(EnNavStrings, NavStringsRegistry.current()) // default, locale-independent
         assertEquals(FrNavStrings, NavStringsRegistry.forLanguage("fr"))
         assertEquals(JaNavStrings, NavStringsRegistry.forLanguage("ja")) // now translated
-        assertEquals(EnNavStrings, NavStringsRegistry.forLanguage("th")) // untranslated → English fallback
+        assertEquals(EnNavStrings, NavStringsRegistry.forLanguage("ko")) // untranslated → English fallback
         // Portuguese splits by country: Portugal's table for pt and pt-PT, Brazil's for pt-BR (PR #825).
         assertEquals("pt", NavStringsRegistry.tagOf(java.util.Locale("pt")))
         assertEquals("pt", NavStringsRegistry.tagOf(java.util.Locale("pt", "PT")))
@@ -76,7 +76,8 @@ class NavStringsTest {
     }
 
     @Test fun `session lines are localized`() {
-        assertEquals("Starting navigation. Head east on F St", EnNavStrings.startNav("Head east on F St"))
+        assertEquals("Head east on F St", EnNavStrings.startNav("Head east on F St"))
+        assertEquals("Starting navigation", EnNavStrings.startNav(""))
         assertEquals("Démarrage de la navigation. Prenez F St", FrNavStrings.startNav("Prenez F St"))
         assertEquals("You've reached Costco", EnNavStrings.reachedStop("Costco"))
         assertEquals("You've reached your stop", EnNavStrings.reachedStop(""))
@@ -105,6 +106,11 @@ class NavStringsTest {
             "Use the right 2 lanes to take exit 172 toward Sacramento",
             EnNavStrings.useLanesToDo(g.side, g.count, "Take exit 172 toward Sacramento"),
         )
+        // A ramp on the side the lanes name does not say the side twice.
+        assertEquals(
+            "Use the right 2 lanes to take the ramp toward CA 99 North",
+            EnNavStrings.useLanesToDo(g.side, g.count, "Take the ramp on the right toward CA 99 North"),
+        )
         // Other languages fall back to a safe two-sentence, lanes-first form.
         assertEquals(
             "Empruntez les 2 voies de droite. Prenez la sortie 172",
@@ -119,6 +125,9 @@ class NavStringsTest {
     @Test fun `expandForSpeech is English-only opt-in`() {
         assertEquals("Turn right onto Main Street", EnNavStrings.expandForSpeech("Turn right onto Main St"))
         assertEquals("one twenty eighth Street", EnNavStrings.expandForSpeech("128th St"))
+        // Google's exit signs.
+        assertEquals("take the 147 exit, toward Bush Intercontinental Airport, Denver International Airport",
+            EnNavStrings.expandForSpeech("Take exit 147 toward Bush Intercont'l Arpt, Denver Int'l Airport"))
         // French leaves the text — including a road abbreviation — untouched (interface default identity).
         assertEquals("Tournez sur Rue St", FrNavStrings.expandForSpeech("Tournez sur Rue St"))
         // Other languages also leave text untouched (they use the interface default).
@@ -151,8 +160,23 @@ class NavStringsTest {
         assertEquals("500 メートル先、右に曲がります", JaNavStrings.inThen("500 メートル", "右に曲がります"))
     }
 
+    @Test fun `thai phrases, distances and the registry`() {
+        val th = NavStringsRegistry.forLanguage("th")
+        assertEquals(ThNavStrings, th)
+        assertEquals(ThNavStrings, NavStringsRegistry.forLanguage(NavStringsRegistry.tagOf(java.util.Locale("th", "TH"))))
+        assertEquals("เลี้ยวซ้ายเข้าสู่ ถนนสายหลัก", th.phrase("turn", "left", "ถนนสายหลัก", null, null, null))
+        assertEquals("เลี้ยวขวา", th.phrase("turn", "right", null, null, null, null))
+        assertEquals("ใช้ทางออก 12 มุ่งหน้า Downtown", th.phrase("off ramp", null, null, "Downtown", "12", null))
+        assertEquals("ใช้ทางออก 12", th.repeatShort("ใช้ทางออก 12 มุ่งหน้า Downtown"))
+        assertEquals("ที่วงเวียน ใช้ทางออกที่ 2 เข้าสู่ Elm St", th.phrase("roundabout", null, "Elm St", null, null, 2))
+        assertEquals("150 เมตร", th.spokenDistance(150.0, false))
+        assertEquals("2.4 กิโลเมตร", th.spokenDistance(2400.0, false))
+        assertEquals("อีก 500 เมตร เลี้ยวขวา", th.inThen("500 เมตร", "เลี้ยวขวา"))
+        assertEquals("ใช้ 2 ช่องทางด้านขวา", th.useLanes(LaneSide.RIGHT, 2))
+    }
+
     @Test fun `every registered language produces non-blank nav strings and keeps road names`() {
-        val langs = listOf("fr", "de", "es", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "he")
+        val langs = listOf("fr", "de", "es", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "th", "he")
         for (code in langs) {
             val ns = NavStringsRegistry.forLanguage(code)
             assertEquals("$code should map to its own NavStrings", code, ns.locale.language)
@@ -190,7 +214,7 @@ class NavStringsTest {
             // Hebrew directional adverbs; the noun "ימין" ends in a FINAL nun (ן), which is NOT a
             // substring of the emitted "ימינה" (medial נ) — so match the emitted forms themselves.
             "sv" to ("vänster" to "höger"), "uk" to ("лів" to "прав"), "he" to ("שמאלה" to "ימינה"),
-            "ro" to ("stânga" to "dreapta"),
+            "ro" to ("stânga" to "dreapta"), "th" to ("ซ้าย" to "ขวา"),
         )
         for ((code, words) in sideWords) {
             val ns = NavStringsRegistry.forLanguage(code)
@@ -201,6 +225,14 @@ class NavStringsTest {
             assertTrue("$code slight-right fork must NOT read as left (was: $keepRight)", !keepRight.contains(l) || l == r)
             assertTrue("$code slight-left fork must mention '$l' (was: $keepLeft)", keepLeft.contains(l))
         }
+    }
+
+    @Test fun `an english fork says keep left as Google does, never slight`() {
+        val en = EnNavStrings
+        assertEquals("Keep left toward US 50 East", en.phrase("fork", "slight left", null, "US 50 East", null, null))
+        assertEquals("Keep right onto I 80", en.phrase("fork", "slight right", "I 80", null, null, null))
+        assertEquals("Keep left", en.phrase("fork", "sharp left", null, null, null, null))
+        assertEquals("Keep right", en.phrase("fork", "right", null, null, null, null))
     }
 
     /** Ukrainian fractional distances take the GENITIVE SINGULAR ("1,2 кілометра"), not the
@@ -239,8 +271,62 @@ class NavStringsTest {
     }
 
     @Test fun `the lights lead-in joins the turn in the language's own words`() {
-        assertEquals("Pass the traffic light, then turn left", EnNavStrings.lightThen(EnNavStrings.passLights(1), "Turn left"))
+        assertEquals("Go past this light, then turn left", EnNavStrings.lightThen(EnNavStrings.passLights(1), "Turn left"))
+        assertEquals("At the light, turn right onto Main Street", EnNavStrings.atLight("Turn right onto Main Street"))
+        assertEquals("a language without the phrase says the turn alone", null, RoNavStrings.atLight("Virați la dreapta"))
         assertEquals("Treceți de semafor, apoi virați la stânga", RoNavStrings.lightThen(RoNavStrings.passLights(1), "Virați la stânga"))
         assertEquals("Menj el a közlekedési lámpa mellett, majd fordulj balra", HuNavStrings.lightThen(HuNavStrings.passLights(1), "Fordulj balra"))
+    }
+
+    @Test fun `a drive's then is Google's own short sentence after the line`() {
+        val en = NavStringsRegistry.forLanguage("en")
+        assertEquals("Turn right onto Elm Street. Then you'll turn left", en.thenAfter("Turn right onto Elm Street", "Turn left"))
+        assertEquals("Turn right onto Elm Street. Then at the next light, you'll turn left", en.thenAfter("Turn right onto Elm Street", "At the light, turn left"))
+        assertEquals("At the stop sign, turn right onto Catalina Drive. Then at the next stop sign, you'll turn left",
+            en.thenAfter("At the stop sign, turn right onto Catalina Drive", "At the stop sign, turn left"))
+        assertEquals("Take exit 4A. Then you'll use the left lane to keep slight left", en.thenAfter("Take exit 4A", "Use the left lane to keep slight left"))
+        assertEquals("Turn left onto 5th Street. Then take the ramp on the right toward I 80 East", en.thenAfter("Turn left onto 5th Street", "Take the ramp on the right toward I 80 East"))
+        // A language without a line of its own keeps its one-sentence join.
+        val fr = NavStringsRegistry.forLanguage("fr")
+        assertEquals(fr.thenNext("Tournez à droite", "Tournez à gauche"), fr.thenAfter("Tournez à droite", "Tournez à gauche"))
+    }
+
+    @Test fun `the short cue leads with the exit and the sign`() {
+        val en = EnNavStrings
+        assertEquals("Ramp toward I 80 E", en.cue("Take the ramp on the right toward I 80 East: Sacramento"))
+        assertEquals("Ramp toward CA 113 N", en.cue("Take the ramp on the left toward CA 113 North"))
+        assertEquals("Ramp toward Davis", en.cue("Take the ramp toward Davis"))
+        assertEquals("Ramp onto I 80", en.cue("Take the ramp on the right onto I 80"))
+        assertEquals("Exit 72B toward CA 113 N", en.cue("Take exit 72B toward CA 113 North: Woodland"))
+        assertEquals("Exit toward I 5", en.cue("Take the exit toward I 5"))
+        assertEquals("Keep left toward I 80 W, CA 99 N", en.cue("Keep left toward I 80 West, CA 99 North"))
+        assertEquals("Merge toward US 50 E", en.cue("Merge toward US 50 East"))
+        // Google's English text uses the same heads.
+        assertEquals("Exit 72B toward CA-113 N/Woodland", en.cue("Take exit 72B toward CA-113 N/Woodland"))
+    }
+
+    @Test fun `the short cue leaves other steps and place names alone`() {
+        val en = EnNavStrings
+        assertEquals("Turn left onto W Covell Blvd", en.cue("Turn left onto W Covell Blvd"))
+        assertEquals("At the roundabout, take the 2nd exit onto Elm St", en.cue("At the roundabout, take the 2nd exit onto Elm St"))
+        assertEquals("Arrive at your destination", en.cue("Arrive at your destination"))
+        assertEquals("Continue", en.cue("Continue"))
+        assertEquals("Ramp toward Sacramento North", en.cue("Take the ramp toward Sacramento North"))
+        // A language without its own heads gets the spoken form.
+        assertEquals("Nehmen Sie die Ausfahrt 15 Richtung Sacramento", DeNavStrings.cue("Nehmen Sie die Ausfahrt 15 Richtung Sacramento"))
+    }
+
+    @Test fun `every english ramp, exit and fork phrase has a short cue`() {
+        val en = EnNavStrings
+        for (mod in listOf(null, "right", "slight right", "left", "slight left")) {
+            for (type in listOf("on ramp", "ramp")) {
+                assertEquals("Ramp toward I 80 E", en.cue(en.phrase(type, mod, null, "I 80 East: Sacramento", null, null)))
+                assertEquals("Ramp onto I 80", en.cue(en.phrase(type, mod, "I 80", null, null, null)))
+            }
+        }
+        assertEquals("Exit 72B toward CA 113 N", en.cue(en.phrase("off ramp", null, null, "CA 113 North: Woodland", "72B", null)))
+        assertEquals("Exit toward I 5", en.cue(en.phrase("off ramp", null, null, "I 5", null, null)))
+        assertEquals("Keep right toward I 80 E", en.cue(en.phrase("fork", "right", null, "I 80 East", null, null)))
+        assertEquals("Merge toward US 50 W", en.cue(en.phrase("merge", null, null, "US 50 West", null, null)))
     }
 }

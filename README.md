@@ -89,7 +89,10 @@ The F-Droid badge is **Vela's own repository**, not the f-droid.org catalog. Add
 `https://pimpinpumpkin.github.io/Vela/repo` to any F-Droid client and it serves
 the same signed APKs, weekly stable by default (fingerprint and nightly setup in
 [FDROID.md](FDROID.md)). Or take an APK straight from
-[Releases](https://github.com/PimpinPumpkin/Vela/releases).
+[Releases](https://github.com/PimpinPumpkin/Vela/releases): releases from the
+nightly of October 22, 2026 on carry one APK per chip type, and almost every phone
+wants `vela-maps-arm64.apk`. `vela-maps-all.apk` runs on any phone. Obtainium, the
+F-Droid repo and the in-app updater pick the right one by themselves.
 
 ### Check you got the real thing
 
@@ -104,6 +107,13 @@ Check a downloaded file against it before installing:
 
 ```bash
 apksigner verify --print-certs vela-maps-*.apk
+```
+
+With the GitHub CLI you can also see which build made the file. This names the
+workflow run and the commit (releases from before November 2026 have none):
+
+```bash
+gh attestation verify vela-maps-*.apk -R PimpinPumpkin/Vela
 ```
 
 On the phone, [App Verifier](https://github.com/soupslurpr/AppVerifier) checks
@@ -196,8 +206,8 @@ repository are published as a searchable site at
   signed file the app checks at launch. When Google shifts a field, a fix reaches
   every install in minutes with no app update. [`SPEC.md`](SPEC.md) sections 3
   and 11 describe it.
-- **The rest.** 19 languages, light and dark themes, optional wallpaper colors,
-  full operation by D-pad on keypad phones, a built-in updater with stable,
+- **The rest.** 21 languages, light and dark themes, optional wallpaper colors,
+  right-to-left layout for Hebrew and Persian, full operation by D-pad on keypad phones, a built-in updater with stable,
   nightly and canary channels, and Android Auto screens (a car accepts a
   sideloaded app only in some setups; see [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)).
 
@@ -327,8 +337,9 @@ Wikidata. Transit boards come from Transitous and the agencies' own GTFS feeds. 
 prices come from the UK government's Fuel Finder, through
 [matthewgall/fuelfinder-archive](https://github.com/matthewgall/fuelfinder-archive), and
 contain public sector information licensed under the Open Government Licence v3.0.
-Satellite imagery is Esri World Imagery, with Google imagery where Esri has none
-at close zoom.
+Highway 407 ETR's toll rates come from its published rate chart, the A-25 and A-30 bridges' from
+their operators' published rate grids, and the roads' lines from OpenStreetMap. Satellite imagery
+is Esri World Imagery, with Google imagery where Esri has none at close zoom.
 
 ## License
 
@@ -336,4 +347,4 @@ at close zoom.
 
 Vela is Free Software: you can use, study, share and improve it at your will. You may use, modify and redistribute this project only if your modifications remain open source under the same license.
 
-The app bundles the Google Sans Flex font, copyright The Google Sans Flex Authors, under the [SIL Open Font License 1.1](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt). Google Sans Flex is a trademark of Google LLC; Vela is not affiliated with or endorsed by Google.
+The app bundles Google Sans Flex, copyright The Google Sans Flex Authors, and Vazirmatn, copyright The Vazirmatn Project Authors, under the [SIL Open Font License 1.1](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt) and [Vazirmatn license](app/src/main/assets/licenses/OFL-Vazirmatn.txt), respectively. Google Sans Flex is a trademark of Google LLC; Vela is not affiliated with or endorsed by Google.

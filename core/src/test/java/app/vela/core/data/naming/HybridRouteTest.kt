@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Lane
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
+import app.vela.core.model.RoadRename
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.model.RouteSource
@@ -83,6 +84,15 @@ class HybridRouteTest {
         assertTrue(HybridRoute.stretches(lane, openLine).isEmpty())
     }
 
+    @Test fun comingBackAlongTheOpenRoutesStreetIsADifferentWay() {
+        // Google: north 600 m up the open route's street, a U-turn in the road, back down it and
+        // on south. The way back runs on the open route's line, the other way.
+        val back = listOf(p(0.0, 0.0), p(0.0054, 0.0), p(0.0054, 0.00002), p(0.0, 0.00002), p(-0.01, 0.00002))
+        val s = HybridRoute.stretches(back, openLine)
+        assertEquals(1, s.size)
+        assertTrue("from ${s[0].fromM}: the U-turn and the way back are in it", s[0].fromM in 400.0..600.0)
+    }
+
     @Test fun theSameWayHasNoStretches() {
         assertTrue(HybridRoute.stretches(openLine, openLine).isEmpty())
     }
@@ -118,6 +128,53 @@ class HybridRouteTest {
         val total = out.maneuvers.sumOf { it.distanceMeters }
         assertEquals(4960.0, total, 80.0)
         assertEquals(0.0, out.maneuvers.last().distanceMeters, 0.0)
+    }
+
+    @Test fun aRenameBeforeTheStretchsFirstTurnIsKeptOnTheStepThatRunsPastIt() {
+        val s = HybridRoute.stretches(googleLine, openLine).single()
+        val len = s.toM - s.fromM
+        // The slice's own start (dropped: the slice begins mid-road) carries the road's new name
+        // 50 m in, before the slice's first turn.
+        val named = listOf(
+            man(ManeuverType.DEPART, p(0.0, 0.0), 100.0).copy(renames = listOf(RoadRename(50.0, "Main St", null))),
+            man(ManeuverType.TURN_RIGHT, p(0.01, 0.0), 260.0, "Elm St"),
+            man(ManeuverType.TURN_LEFT, p(0.01, 0.003), 1110.0, "Second St"),
+            man(ManeuverType.TURN_LEFT, p(0.02, 0.003), 260.0, "Pine St"),
+            man(ManeuverType.TURN_RIGHT, p(0.02, 0.0), len - 1730.0, "First St"),
+            man(ManeuverType.ARRIVE, p(0.021, 0.0), 0.0),
+        )
+        val out = HybridRoute.stitch(google, open, listOf(s to named))!!
+        val dep = out.maneuvers.first()
+        assertEquals("First St", dep.road)
+        assertEquals(listOf("Main St"), dep.renames.map { it.road })
+        assertEquals(s.fromM + 50.0, dep.renames.single().atMeters, 1.0)
+        assertEquals("Main St", dep.roadAt(s.fromM + 60.0).first)
+        assertEquals("First St", dep.roadAt(s.fromM + 40.0).first)
+    }
+
+    @Test fun anOpenRenameInsideAStretchIsNotCarried() {
+        val s = HybridRoute.stretches(googleLine, openLine).single()
+        val len = s.toM - s.fromM
+        // The open router renames its road where Google's line has stepped aside: not Google's road.
+        val openR = route(
+            openLine,
+            listOf(
+                man(ManeuverType.DEPART, p(0.0, 0.0), 3330.0, "First St").copy(renames = listOf(RoadRename(s.fromM + 300.0, "Other St", null))),
+                man(ManeuverType.TURN_LEFT, p(0.03, 0.0), 1110.0, "Oak Ave", lanes),
+                man(ManeuverType.ARRIVE, p(0.04, 0.0), 0.0),
+            ),
+            RouteSource.OSRM,
+        )
+        val named = listOf(
+            man(ManeuverType.DEPART, p(0.0, 0.0), 100.0),
+            man(ManeuverType.TURN_RIGHT, p(0.01, 0.0), 260.0, "Elm St"),
+            man(ManeuverType.TURN_LEFT, p(0.01, 0.003), 1110.0, "Second St"),
+            man(ManeuverType.TURN_LEFT, p(0.02, 0.003), 260.0, "Pine St"),
+            man(ManeuverType.TURN_RIGHT, p(0.02, 0.0), len - 1730.0, "First St"),
+            man(ManeuverType.ARRIVE, p(0.021, 0.0), 0.0),
+        )
+        val out = HybridRoute.stitch(google, openR, listOf(s to named))!!
+        assertTrue(out.maneuvers.none { m -> m.renames.any { it.road == "Other St" } })
     }
 
     @Test fun aTurnOntoTheRoadTheStepBeforeNamedDropsTheNameAcrossTheSeam() {

@@ -1,6 +1,7 @@
 package app.vela.core
 
 import app.vela.core.data.RouteGeometry
+import app.vela.core.data.TrafficControl
 import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
@@ -138,12 +139,116 @@ class OsrmRouterTest {
         assertTrue(RouteGeometry.enrichWithLights(route, listOf(LatLng(38.51, -121.7))) === route)
     }
 
-    @Test fun lightAtTheTurnVertexItselfIsNotCounted() {
-        // A signal exactly at the turn intersection is the one you turn AT, not one to "pass" first
-        // (the approach walk starts at poly[toIdx], the turn vertex) — exclude it (audit 2026-07-06).
+    @Test fun lightAtTheTurnVertexIsTheTurnsOwnNotOneToPass() {
+        // A signal at the turn intersection is the one you turn AT, not one to "pass" first (the
+        // approach walk starts at poly[toIdx], the turn vertex): it marks the turn instead.
         val route = straightRoute()
         val atTurn = LatLng(38.5, -121.7 + 0.002) // poly[4], the TURN_LEFT vertex
-        assertTrue(RouteGeometry.enrichWithLights(route, listOf(atTurn)) === route)
+        val turn = RouteGeometry.enrichWithLights(route, listOf(atTurn)).legs[0].maneuvers.last()
+        assertTrue(turn.lightsBeforeM.isEmpty())
+        assertTrue(turn.lightAtTurn)
+        val stopLine = LatLng(38.5, -121.7 + 0.0018) // about 17 m before the junction, on the line
+        val t2 = RouteGeometry.enrichWithLights(route, listOf(stopLine)).legs[0].maneuvers.last()
+        assertTrue("a light at the stop line is the turn's own", t2.lightAtTurn && t2.lightsBeforeM.isEmpty())
+    }
+
+    @Test fun aTurnAtALightSaysAtTheLightNearTheTurnWhateverComesFirst() {
+        val near = app.vela.core.nav.NavEngine.CueLine.NEAR
+        val far = app.vela.core.nav.NavEngine.CueLine.FAR
+        val turn = app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", LatLng(0.0, 0.0), 0.0, 0.0,
+            lightsBeforeM = listOf(150.0), lightAtTurn = true)
+        val lead = { dtn: Double, line: app.vela.core.nav.NavEngine.CueLine -> app.vela.core.nav.NavEngine.lightLead(turn, dtn, turn.instruction, line) }
+        assertEquals("At the light, turn left onto Main Street", lead(300.0, near))
+        assertEquals("At the light, turn left onto Main Street", lead(120.0, near))
+        assertEquals("not from far out", "Turn left onto Main Street", lead(400.0, far))
+        assertEquals("At the light, turn left onto Main Street", lead(30.0, app.vela.core.nav.NavEngine.CueLine.NOW))
+        assertEquals("At the light, turn left onto Main Street", lead(200.0, app.vela.core.nav.NavEngine.CueLine.THEN))
+    }
+
+    /** East 300 m to a left turn, then north 200 m, a point every 10 m. */
+    private fun cornerRoute(): Route {
+        val lat = 38.5449
+        val k = 111_320.0 * Math.cos(Math.toRadians(lat))
+        fun pt(e: Double, n: Double) = LatLng(lat + n / 111_320.0, -121.7405 + e / k)
+        val poly = (0..30).map { pt(it * 10.0, 0.0) } + (1..20).map { pt(300.0, it * 10.0) }
+        val mans = listOf(
+            app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head east", poly[0], 300.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", poly[30], 200.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(500.0, 0.0, null, mans)), 500.0, 0.0, null)
+    }
+
+    private fun cornerPt(e: Double, n: Double): LatLng {
+        val lat = 38.5449
+        return LatLng(lat + n / 111_320.0, -121.7405 + e / (111_320.0 * Math.cos(Math.toRadians(lat))))
+    }
+
+    private fun stop(e: Double, n: Double, road: Int?) = TrafficControl(cornerPt(e, n), TrafficControl.Kind.STOP, road)
+
+    private fun turnWith(vararg stops: TrafficControl) = RouteGeometry.enrichWithLights(cornerRoute(), emptyList(), stops.toList()).legs[0].maneuvers[1]
+
+    @Test fun aStopSignOnTheApproachMarksTheTurn() {
+        val t = turnWith(stop(292.0, -3.0, 90))
+        assertTrue(t.stopAtTurn)
+        assertTrue(t.stopsBeforeM.isEmpty())
+        assertTrue("an all-way stop on the junction's own node", turnWith(stop(300.0, 0.0, null)).stopAtTurn)
+    }
+
+    @Test fun theSignHoldingTheStreetTurnedOntoIsNotTheCars() {
+        // On the street turned onto, a few meters up it, its road running north-south.
+        assertTrue(!turnWith(stop(303.0, 4.0, 0)).stopAtTurn)
+        assertTrue(!turnWith(stop(303.0, 9.0, 0)).stopAtTurn)
+        // The junction's node holding the street the car turns onto (its most minor road).
+        assertTrue(!turnWith(stop(300.0, 0.0, 0)).stopAtTurn)
+    }
+
+    @Test fun aSignWithNoKnownRoadPastTheCornerIsNotTheCars() {
+        // A few meters up the street turned onto, its road unknown: it can hold that street.
+        assertTrue(!turnWith(stop(300.0, 3.0, null)).stopAtTurn)
+        // On the junction's own node it still counts (an all-way stop).
+        assertTrue(turnWith(stop(300.0, 0.0, null)).stopAtTurn)
+    }
+
+    @Test fun aTurnIntoAParkingLotAndTheTurnsAfterItTakeNoStopSign() {
+        // Left at 300 m into a lot, then a right between the aisles 60 m on.
+        val base = cornerRoute()
+        val ms = base.legs[0].maneuvers
+        val into = ms[1].copy(instruction = "Turn left into the parking lot", instructionNoRoad = "Turn left into the parking lot", distanceMeters = 60.0)
+        val aisle = app.vela.core.model.Maneuver(ManeuverType.TURN_RIGHT, "Turn right", base.polyline[36], 140.0, 0.0)
+        val r = base.copy(legs = listOf(base.legs[0].copy(maneuvers = listOf(ms[0], into, aisle, ms[2]))))
+        // A sign on the approach right at the entrance, one on the lot's own aisle by it, and one at the aisle turn.
+        val lit = RouteGeometry.enrichWithLights(r, emptyList(), listOf(stop(292.0, -3.0, 90), stop(302.0, 8.0, null), stop(300.0, 58.0, 0)))
+        val (lot, turn) = lit.legs[0].maneuvers[1] to lit.legs[0].maneuvers[2]
+        assertTrue("$lot", !lot.stopAtTurn && lot.stopsBeforeM.isEmpty())
+        assertTrue("$turn", !turn.stopAtTurn && turn.stopsBeforeM.isEmpty())
+        // The same corner as a plain turn onto a street keeps its sign.
+        assertTrue(RouteGeometry.enrichWithLights(cornerRoute(), emptyList(), listOf(stop(292.0, -3.0, 90))).legs[0].maneuvers[1].stopAtTurn)
+    }
+
+    @Test fun stopSignsBeforeTheTurnAreCountedAndTheCrossStreetsAreNot() {
+        // A four-way stop 150 m back: the car's sign and the one facing the other way, one junction.
+        val t = turnWith(stop(142.0, -3.0, 90), stop(158.0, 3.0, 90))
+        assertEquals(1, t.stopsBeforeM.size)
+        assertTrue("${t.stopsBeforeM}", t.stopsBeforeM.single() in 140.0..160.0)
+        assertTrue(!t.stopAtTurn)
+        // A two-way stop that holds the cross street: its signs sit up the side street.
+        assertTrue(turnWith(stop(150.0, 12.0, 0), stop(150.0, -12.0, 0)).stopsBeforeM.isEmpty())
+        // A sign with no known road counts only on the line.
+        assertTrue(turnWith(stop(150.0, 15.0, null)).stopsBeforeM.isEmpty())
+    }
+
+    @Test fun aCornersLightOrStopSignIsNotTheNextTurnsJustPastIt() {
+        // Left at 300 m, then right into a lot 20 m up the new street.
+        val base = cornerRoute()
+        val ms = base.legs[0].maneuvers
+        val lot = app.vela.core.model.Maneuver(ManeuverType.TURN_RIGHT, "Turn right into the parking lot", base.polyline[32], 180.0, 0.0)
+        val r = base.copy(legs = listOf(base.legs[0].copy(maneuvers = listOf(ms[0], ms[1].copy(distanceMeters = 20.0), lot, ms[2]))))
+        val stopAtCorner = stop(300.0, 0.0, null)
+        val lit = RouteGeometry.enrichWithLights(r, listOf(cornerPt(300.0, 0.0)), listOf(stopAtCorner, stop(297.0, 12.0, 0)))
+        val (corner, lotTurn) = lit.legs[0].maneuvers[1] to lit.legs[0].maneuvers[2]
+        assertTrue(corner.lightAtTurn && corner.stopAtTurn)
+        assertTrue("$lotTurn", !lotTurn.lightAtTurn && !lotTurn.stopAtTurn && lotTurn.stopsBeforeM.isEmpty() && lotTurn.lightsBeforeM.isEmpty())
     }
 
     @Test fun lightsAtOneJunctionClusterToASingleIntersection() {
@@ -155,17 +260,31 @@ class OsrmRouterTest {
         assertEquals("clustered to one light", 1, turn.lightsBeforeM.size)
     }
 
-    @Test fun theCueCountsOnlyTheLightsStillAhead() {
+    @Test fun theCueNamesOneLightStillAheadAndNeverCountsTwo() {
         val turn = app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", LatLng(0.0, 0.0), 0.0, 0.0, lightsBeforeM = listOf(300.0, 90.0))
         val lead = { dtn: Double -> app.vela.core.nav.NavEngine.lightLead(turn, dtn, turn.instruction) }
-        assertEquals("Pass 2 traffic lights, then turn left onto Main Street", lead(400.0))
-        assertEquals("the first is behind the car", "Pass the traffic light, then turn left onto Main Street", lead(250.0))
+        assertEquals("two to go past: nothing about lights", "Turn left onto Main Street", lead(400.0))
+        assertEquals("the first is behind the car", "Go past this light, then turn left onto Main Street", lead(250.0))
         assertEquals("15 m short of a light is at it, not before it", "Turn left onto Main Street", lead(105.0))
         assertEquals("both behind", "Turn left onto Main Street", lead(60.0))
-        // Three or more ahead: nobody narrates "pass 3 lights".
         val busy = turn.copy(lightsBeforeM = listOf(350.0, 250.0, 150.0))
         assertEquals("Turn left onto Main Street", app.vela.core.nav.NavEngine.lightLead(busy, 400.0, busy.instruction))
-        assertEquals("Pass 2 traffic lights, then turn left onto Main Street", app.vela.core.nav.NavEngine.lightLead(busy, 300.0, busy.instruction))
+        assertEquals("Turn left onto Main Street", app.vela.core.nav.NavEngine.lightLead(busy, 300.0, busy.instruction))
+        assertEquals("Go past this light, then turn left onto Main Street", app.vela.core.nav.NavEngine.lightLead(busy, 200.0, busy.instruction))
+        // One light, but 300 m before the turn: side streets in between, so it says nothing.
+        val far = turn.copy(lightsBeforeM = listOf(300.0))
+        assertEquals("Turn left onto Main Street", app.vela.core.nav.NavEngine.lightLead(far, 400.0, far.instruction))
+        // Further out than lights are marked: nothing, whatever the marks say.
+        val atTurn = turn.copy(lightsBeforeM = emptyList(), lightAtTurn = true)
+        assertEquals("Turn left onto Main Street", app.vela.core.nav.NavEngine.lightLead(atTurn, 900.0, atTurn.instruction))
+    }
+
+    @Test fun sharpTurnsGetLightsAndRampsDoNot() {
+        val r = straightRoute()
+        val onApproach = LatLng(38.5, -121.7 + 0.001)
+        fun withType(t: ManeuverType) = r.copy(legs = listOf(r.legs[0].copy(maneuvers = listOf(r.legs[0].maneuvers[0], r.legs[0].maneuvers[1].copy(type = t)))))
+        assertEquals(1, RouteGeometry.enrichWithLights(withType(ManeuverType.SHARP_RIGHT), listOf(onApproach)).legs[0].maneuvers.last().lightsBeforeM.size)
+        assertTrue(RouteGeometry.enrichWithLights(withType(ManeuverType.RAMP_RIGHT), listOf(onApproach)).legs[0].maneuvers.last().lightsBeforeM.isEmpty())
     }
 
     @Test fun pureRenameContinueIsFoldedIntoThePreviousStep() {
@@ -185,22 +304,27 @@ class OsrmRouterTest {
         assertEquals(ManeuverType.ARRIVE, out[2].type)
     }
 
-    @Test fun exitRampForkMergeFoldsToOne() {
+    @Test fun exitRampKeepsItsForkAndFoldsTheMerge() {
         val out = RouteGeometry.consolidateExits(listOf(
             man(ManeuverType.RAMP_RIGHT, 120.0), // exit ramp, 120 m to the fork
             man(ManeuverType.FORK_RIGHT, 30.0),  // keep right, 30 m to the merge
             man(ManeuverType.MERGE, 200.0),      // merge, 200 m to the next turn
             man(ManeuverType.TURN_LEFT, 50.0),   // a genuine later turn
         ))
-        assertEquals(2, out.size) // [folded exit, turn]
-        assertEquals(ManeuverType.RAMP_RIGHT, out[0].type)
-        assertEquals(350.0, out[0].distanceMeters, 1e-9) // 120+30+200 — still tiles the polyline
-        assertEquals(ManeuverType.TURN_LEFT, out[1].type)
+        assertEquals(listOf(ManeuverType.RAMP_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.TURN_LEFT), out.map { it.type })
+        assertEquals(120.0, out[0].distanceMeters, 1e-9)
+        assertEquals(230.0, out[1].distanceMeters, 1e-9) // 30+200, the merge folded into the fork
+        // A merge right after the ramp still folds into the ramp.
+        val merged = RouteGeometry.consolidateExits(listOf(
+            man(ManeuverType.RAMP_RIGHT, 120.0), man(ManeuverType.MERGE, 200.0), man(ManeuverType.TURN_LEFT, 50.0),
+        ))
+        assertEquals(listOf(ManeuverType.RAMP_RIGHT, ManeuverType.TURN_LEFT), merged.map { it.type })
+        assertEquals(320.0, merged[0].distanceMeters, 1e-9)
     }
 
-    /** A shared onramp's sign lists BOTH directions of the target highway; the folded fork is the
-     *  branch actually taken. The fold must keep only the taken direction (voice + shield chips
-     *  both read the instruction) and adopt the fork's lane diagram when the ramp has none. */
+    /** A shared onramp's sign lists BOTH directions of the target highway; the fork after it is the
+     *  branch actually taken. The ramp's line keeps only the taken direction (voice + shield chips
+     *  both read the instruction), and the fork stays a step with its own lanes and road. */
     @Test fun foldedExitKeepsOnlyTheTakenDirection() {
         val lanes = listOf(app.vela.core.model.Lane(listOf("left"), true))
         val ramp = app.vela.core.model.Maneuver(
@@ -212,10 +336,36 @@ class OsrmRouterTest {
             LatLng(0.0, 0.0), 30.0, 0.0, ref = "CA 99", lanes = lanes,
         )
         val out = RouteGeometry.consolidateExits(listOf(ramp, fork, man(ManeuverType.ARRIVE, 0.0)))
-        assertEquals(2, out.size)
+        assertEquals(3, out.size)
         assertEquals("Take the ramp on the right toward CA-99 West", out[0].instruction)
-        assertEquals(lanes, out[0].lanes) // the split's lane diagram survives the fold
-        assertEquals("CA 99", out[0].ref) // the road ENTERED is the branch's; the ramp has no ref
+        assertEquals(ManeuverType.FORK_LEFT, out[1].type)
+        assertEquals(lanes, out[1].lanes)
+        assertEquals("CA 99", out[1].ref)
+    }
+
+    @Test fun aBareExitTakesTheRoadItLeadsTo() {
+        val bare = RouteGeometry.osrmPhrase("off ramp", "slight right", null, null, null, null)
+        val ramp = app.vela.core.model.Maneuver(ManeuverType.RAMP_RIGHT, bare, LatLng(0.0, 0.0), 400.0, 0.0, instructionNoRoad = bare)
+        val fork = app.vela.core.model.Maneuver(ManeuverType.FORK_LEFT, "Keep slight left toward CA 99", LatLng(0.0, 0.0), 2000.0, 0.0, road = "Golden State Highway", ref = "CA 99")
+        val out = RouteGeometry.consolidateExits(listOf(ramp, fork, man(ManeuverType.ARRIVE, 0.0)))
+        assertEquals("Take the ramp toward CA 99", out[0].instruction)
+        assertEquals("Take the ramp toward CA 99", out[0].instructionNoRoad)
+        // A signed exit keeps its own words.
+        val signed = ramp.copy(instruction = "Take exit 12 toward Downtown", instructionNoRoad = null)
+        assertEquals("Take exit 12 toward Downtown", RouteGeometry.consolidateExits(listOf(signed, fork, man(ManeuverType.ARRIVE, 0.0)))[0].instruction)
+    }
+
+    @Test fun aBareTurnJustPastARampStartIsAKeep() {
+        val ramp = app.vela.core.model.Maneuver(ManeuverType.RAMP_RIGHT, "Take the ramp on the right toward CA 99 North", LatLng(0.0, 0.0), 80.0, 0.0, ref = "CA 99")
+        val turn = man(ManeuverType.TURN_RIGHT, 2000.0)
+        val out = RouteGeometry.consolidateExits(listOf(ramp, turn, man(ManeuverType.ARRIVE, 0.0)))
+        assertEquals(ManeuverType.FORK_RIGHT, out[1].type)
+        assertEquals("Keep right", out[1].instruction)
+        // A named turn, or one past a long ramp, stays a turn.
+        val named = turn.copy(road = "Oak Street")
+        assertEquals(ManeuverType.TURN_RIGHT, RouteGeometry.consolidateExits(listOf(ramp, named, man(ManeuverType.ARRIVE, 0.0)))[1].type)
+        val long = ramp.copy(distanceMeters = 600.0)
+        assertEquals(ManeuverType.TURN_RIGHT, RouteGeometry.consolidateExits(listOf(long, turn, man(ManeuverType.ARRIVE, 0.0)))[1].type)
     }
 
     @Test fun disambiguateDestIsConservative() {

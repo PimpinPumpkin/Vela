@@ -33,9 +33,11 @@ one gzipped TSV of latitude, longitude, operator and facing in degrees. The APK 
 2026 snapshot of about 129,000 cameras, 93% with a facing, so the layer works on first launch.
 
 The `flock-cameras` workflow rebakes the file every Monday at 08:17 UTC
-([chapter 2](02-data-and-rebakes.md)). At launch `FlockCameras` loads the newer of the bundled
-and downloaded copies, then downloads the hosted one if its version is higher. Until the file
-has loaded, Overpass answers (`OverpassAlprCameras`), with a 120 m corridor for route counts.
+([chapter 2](02-data-and-rebakes.md)). It asks Overpass for the whole set as CSV, tries the three
+servers twice, ten minutes apart, and keeps the published file when no full answer comes back.
+At launch `FlockCameras` loads the newer of the bundled and downloaded copies, then downloads the
+hosted one if its version is higher. Until the file has loaded, Overpass answers
+(`OverpassAlprCameras`), with a 120 m corridor for route counts.
 
 Speed cameras are OSM `highway=speed_camera` nodes in the per-region `road-features` file,
 rebaked every 30 days. The phone downloads its region's file once and answers from memory
@@ -98,9 +100,10 @@ includes live traffic through the point. Logcat tag `VelaFlockRoute` prints the 
 try.
 
 The kept route carries its waypoints (`Route.detourPlan`), and a drive started on it holds them
-as silent stops ([chapter 4](04-navigation.md)). Reroutes and traffic rechecks route through
-them, so a wrong turn does not lead back past the cameras. They are never spoken or listed, and
-a stops edit keeps them.
+as silent stops ([chapter 4](04-navigation.md)). Traffic rechecks route through them, so a
+fresher route keeps the detour. A reroute drops them and takes you on from where you are, and
+that route is not checked for cameras. They are never spoken or listed, and a stops edit keeps
+them.
 
 ### The warnings
 
@@ -114,7 +117,8 @@ Plate cameras are projected onto each driven route once, from memory, and heads 
 along it become one alert in the plural. The projection is keyed on the route's ends and length,
 so a traffic refresh of the same course does not repeat an alert. A drive started right after
 launch waits up to 60 s for the dataset. The card shows for 6 s. Both switches work with the map
-layer off.
+layer off. In Driving mode, with no route, both warnings read a straight line ahead of the car
+instead ([chapter 11](11-drive-chrome.md)).
 
 The speed camera warning needs the Speed cameras layer on and shows the same card. Its cameras
 come from a 150 m corridor of the road-features file and must project onto the route within

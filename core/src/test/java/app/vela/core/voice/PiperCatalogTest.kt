@@ -49,6 +49,12 @@ class PiperCatalogTest {
         }
     }
 
+    @Test fun `persian has its own voice, the one the reporter picked`() {
+        assertTrue(PiperCatalog.hasVoiceFor("fa"))
+        assertEquals("fa_IR-ganji_adabi-medium", PiperCatalog.defaultFor("fa").id)
+        assertEquals("فارسی", PiperCatalog.languageLabel("fa"))
+    }
+
     @Test fun `langCode and region derive from the id`() {
         val fr = PiperCatalog.byId("fr_FR-siwis-medium")!!
         assertEquals("fr", fr.langCode)
