@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A plain street plan behind the mark, for the "Maps" name. The lines run past the
+         72 dp a launcher shows so no mask shape cuts one short. -->
+    <path
+        android:fillColor="#E6EFE2"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:pathData="M0,42 L108,28 M0,64 L108,80 M40,0 L50,108 M72,0 L64,108" />
+    <path
+        android:strokeColor="#F5C76B"
+        android:strokeWidth="3"
+        android:pathData="M0,52 Q50,44 108,56" />
+</vector>

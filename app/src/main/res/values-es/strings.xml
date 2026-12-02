@@ -698,6 +698,16 @@
     <string name="settings_app_name_title">Nombre de la app</string>
     <string name="settings_app_name_generic">Llámalo solo «Mapas»</string>
     <string name="settings_app_name_generic_hint">Muestra el icono del lanzador como «Mapas» en vez de «Vela Maps», para un aspecto de serie. Puede que tengas que volver a añadir el acceso directo en la pantalla de inicio después del cambio.</string>
+    <string name="settings_app_icon">Icono de la app</string>
+    <string name="settings_app_icon_classic">Clásico</string>
+    <string name="settings_app_icon_night">Noche</string>
+    <string name="settings_app_icon_light">Claro</string>
+    <string name="settings_app_icon_sunset">Atardecer</string>
+    <string name="settings_app_icon_ocean">Océano</string>
+    <string name="settings_app_icon_map">Plano</string>
+    <string name="settings_app_icon_blueprint">Esquema</string>
+    <string name="settings_app_icon_mono">Monocromo</string>
+    <string name="settings_app_icon_hint">El icono de la pantalla de inicio y de la lista de apps. Los iconos temáticos de Android 13 y posteriores no cambian. Puede que tengas que volver a añadir el acceso directo en la pantalla de inicio después del cambio.</string>
     <string name="settings_contacts_search">Buscar en tus contactos</string>
     <string name="settings_contacts_search_hint">Al escribir el nombre de un contacto se sugieren sus direcciones guardadas, con su foto y la etiqueta de la dirección de tu agenda. Tus contactos no salen de este teléfono; al elegir uno, esa dirección se busca como cualquier consulta escrita y se abre con el nombre del contacto.</string>
     <string name="suggestion_contact_badge">Contacto</string>
