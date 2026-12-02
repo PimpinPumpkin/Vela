@@ -1209,9 +1209,18 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   and a motorway or trunk is at one end; a shorter link is a slip lane. The roads at its ends are
   the nearest named runs off it within 128 m.
   - From a highway it is an exit ("Take the exit onto" the road it leads to), said where the
-    line moves onto the link: at the bend there, else at the link's start, on the side the
-    heading moves across 64 m either side. Back onto a highway of the same name it is a keep
-    (express and local lanes).
+    line moves onto the link: at the bend there, else at the link's start. Back onto a highway
+    of the same name it is a keep (express and local lanes).
+  - A link's side, for an exit, a ramp or a keep, is the side of the road it leaves that the
+    line first moves `SIDE_MIN_M` (3 m) off to within 128 m of the link's start. That road's
+    path is carried on past the start with its heading, and with its curve when the curve is
+    steady: the same way in both 64 m halves before the start, each under `ROAD_CURVE_DEG`
+    (20 degrees), at the lesser rate. A line that stays within 3 m takes the side the heading
+    moves across 64 m either side. The heading change reads a lane that peels off and runs on
+    beside the highway as about 0 degrees, either way, and a loop ramp that turns 270 degrees
+    right as 90 left. On the 46 lines in `google_lines` this moves 10 links to the other side:
+    8 to the side OSRM gives there, and 2 keeps to the side the line steps to where OSRM has
+    no match. None goes against OSRM.
   - Onto a highway from anything else it is "Take the ramp onto" the highway, at the bend onto
     the link. When the road just past that bend is a named street, the bend is a turn onto it
     and the ramp is its own step where the line moves onto the link.
@@ -1253,6 +1262,7 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   - With no step within 150 m, a tiles' exit up to `SIGN_LATE_M` (400 m) past it is the same
     exit seen late and moves back to Google's point. With none, Google's exit is added, unless
     it is within a turn window of an end of the line (a hybrid stretch's neighbor may say it).
+    An added exit whose icon has no side takes the link side rule above from Google's point.
   - On 7 lines kept with their replies (`google_lines/<name>.exits`), all 16 of Google's exits
     are said once: 13 matched, 2 added where the tiles had no link (Denver exit 284, San
     Francisco exit 423A), 1 moved back 296 m. Two sides were wrong from the bend and are

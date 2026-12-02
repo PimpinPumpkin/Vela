@@ -540,6 +540,9 @@ off the list when it has been.
   same route as the web client's own form. Not seen on a drive.
 - A bare turn just past a ramp start said as a keep, and a lane clause on a ramp not saying the
   side twice: unit-tested, and a recorded loop ramp replayed says "Keep right". Not heard.
+- A tiles' exit, ramp or keep on the side the line first moves off the road to (`LineNamer`
+  link side): unit-tested with a lane beside the highway and a 270 degree loop, and 10 links on
+  the captured lines moved, none against OSRM. Not seen on a drive.
 - Arrival short of the last turn only after 10 stopped fixes: unit-tested. Not seen on a drive.
 - A bare exit worded "Take the ramp toward" the road after it, and a next step due at once said
   with the turn ("Take the ramp, then keep left"): unit-tested, and a recorded drive
