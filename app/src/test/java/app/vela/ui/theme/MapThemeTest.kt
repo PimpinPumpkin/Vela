@@ -18,6 +18,7 @@ class MapThemeTest {
     @Test fun `light and dark hold day and night`() {
         assertEquals(false, own(MapThemeMode.LIGHT, night = true))
         assertEquals(true, own(MapThemeMode.DARK, night = false))
+        assertEquals(true, own(MapThemeMode.AMOLED, night = false))
     }
 
     @Test fun `auto goes by the sun`() {
@@ -53,5 +54,46 @@ class MapThemeTest {
         for (app in ThemeMode.entries.filter { it != ThemeMode.AUTO }) {
             for (map in MapThemeMode.entries) assertTrue("$app $map", navDayNightMatters(app, map))
         }
+    }
+
+    @Test fun `an app on AMOLED stays black, and the switch blacks out only the dark that comes by itself`() {
+        for (drive in listOf(false, true)) assertTrue(appBlackOwn(ThemeMode.AMOLED, drive, amoledDark = false))
+        assertTrue(appBlackOwn(ThemeMode.SYSTEM, false, amoledDark = true))
+        assertTrue(appBlackOwn(ThemeMode.AUTO, false, amoledDark = true))
+        assertFalse(appBlackOwn(ThemeMode.SYSTEM, false, amoledDark = false))
+        // Dark picked by hand is gray, unless it is a night drive under day and night.
+        assertFalse(appBlackOwn(ThemeMode.DARK, false, amoledDark = true))
+        assertTrue(appBlackOwn(ThemeMode.DARK, true, amoledDark = true))
+        assertTrue(appBlackOwn(ThemeMode.LIGHT, true, amoledDark = true))
+    }
+
+    @Test fun `a map that follows an AMOLED app is black with no switch on`() {
+        assertTrue(mapBlackOwn(MapThemeMode.FOLLOW, ThemeMode.AMOLED, amoledDark = false, appBlack = true))
+        assertFalse(mapBlackOwn(MapThemeMode.FOLLOW, ThemeMode.DARK, amoledDark = true, appBlack = false))
+    }
+
+    @Test fun `dark and AMOLED maps are fixed`() {
+        for (app in ThemeMode.entries) for (sw in listOf(false, true)) for (black in listOf(false, true)) {
+            assertTrue(mapBlackOwn(MapThemeMode.AMOLED, app, sw, black))
+            assertFalse(mapBlackOwn(MapThemeMode.DARK, app, sw, black))
+        }
+    }
+
+    @Test fun `a map dark by itself is black on an AMOLED app or with the switch`() {
+        for (m in listOf(MapThemeMode.AUTO, MapThemeMode.LIGHT)) {
+            assertTrue(mapBlackOwn(m, ThemeMode.AMOLED, false, appBlack = false))
+            assertTrue(mapBlackOwn(m, ThemeMode.LIGHT, true, appBlack = false))
+            assertFalse(mapBlackOwn(m, ThemeMode.DARK, false, appBlack = false))
+        }
+    }
+
+    @Test fun `the AMOLED switch shows only where something turns dark by itself`() {
+        assertTrue(amoledDarkMatters(ThemeMode.SYSTEM, MapThemeMode.FOLLOW, false))
+        assertTrue(amoledDarkMatters(ThemeMode.AUTO, MapThemeMode.FOLLOW, false))
+        assertTrue(amoledDarkMatters(ThemeMode.LIGHT, MapThemeMode.AUTO, false))
+        assertTrue(amoledDarkMatters(ThemeMode.DARK, MapThemeMode.DARK, true))
+        assertFalse(amoledDarkMatters(ThemeMode.DARK, MapThemeMode.FOLLOW, false))
+        assertFalse(amoledDarkMatters(ThemeMode.LIGHT, MapThemeMode.LIGHT, false))
+        for (map in MapThemeMode.entries) assertFalse(amoledDarkMatters(ThemeMode.AMOLED, map, true))
     }
 }

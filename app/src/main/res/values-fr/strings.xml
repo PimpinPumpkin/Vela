@@ -1532,9 +1532,6 @@
     <string name="settings_map_key_select">Touche de sélection</string>
     <string name="settings_map_keys_keypad">Utiliser la disposition du pavé numérique</string>
     <string name="settings_map_keys_crosshair">Afficher le curseur</string>
-    <string name="settings_theme_amoled_for_dark">Utiliser le noir AMOLED pour le mode sombre</string>
-    <string name="settings_theme_amoled_for_dark_hint">Lors du passage au thème sombre, utilise le noir pur AMOLED plutôt que le gris foncé.</string>
-    <string name="settings_theme_amoled_for_nav_hint">Pendant la conduite de nuit, utilise le noir pur AMOLED plutôt que le gris foncé.</string>
-    <string name="settings_map_theme_amoled_for_dark">Noir AMOLED pour la carte</string>
-    <string name="settings_map_theme_amoled_for_dark_hint">Utilise le noir pur AMOLED lorsque la carte est en mode sombre.</string>
+    <string name="settings_theme_amoled_for_dark">Noir AMOLED pour le mode sombre</string>
+    <string name="settings_theme_amoled_for_dark_hint">Quand l\'application ou la carte passe au sombre d\'elle-même, avec le système, au coucher du soleil ou pour un trajet de nuit, elle passe au noir pur plutôt qu\'au gris foncé.</string>
 </resources>

@@ -5232,10 +5232,15 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
   night palettes are `DarkPalette` values (`MODERN_DARK`, `CONTRAST_DARK`) that `applyDark`
   paints; Contrast by day draws as Modern.
 - The map's light or dark is its own setting: `AppTheme.mapMode` (`MapThemeMode` FOLLOW / LIGHT /
-  DARK / AUTO, pref `theme_map_mode`, Settings > Appearance > Map). `isMapDark()` resolves the nav
+  DARK / AUTO / AMOLED, pref `theme_map_mode`, Settings > Appearance > Map). `isMapDark()` resolves the nav
   day/night override first, then the map mode, then the app theme (`mapDarkOwn`). AUTO ("Day and
-  night") is `AppTheme.night` under any app theme. `isMapAmoled()` is true only while the map
-  follows an app in `ThemeMode.AMOLED`. The map surface, its route colors and the scale bar take
+  night") is `AppTheme.night` under any app theme. AMOLED is a fixed dark map.
+- True black: `isAppInAmoled()` (`appBlackOwn`) is the app on `ThemeMode.AMOLED`, or, with
+  `AppTheme.amoledDark` (pref `theme_amoled_dark`, "AMOLED black for dark"), a dark that came by
+  itself: SYSTEM, AUTO or the nav day/night override. `isMapAmoled()` (`mapBlackOwn`) is a dark
+  painted map that is AMOLED, follows a black app, or is AUTO or LIGHT (dark only on a night
+  drive) under an AMOLED app or the switch. DARK stays gray. `amoledDarkMatters` hides the switch
+  where nothing turns dark by itself and on the AMOLED theme. The map surface, its route colors and the scale bar take
   these. Sheets, cards, bars and settings keep `isAppInDarkTheme()`. The car map reads the app
   theme alone (`CarMapRenderer.isNight`, 10.6).
 - `AppTheme.night` is recomputed once a minute while the app is in the foreground (`VelaRoot`),

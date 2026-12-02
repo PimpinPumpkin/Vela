@@ -396,8 +396,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Look and settings
 
 - Themes are follow the system, Light, Dark, "AMOLED black" and "Day and night". "Day and night
-  while navigating" applies it to drives only.
-- "Map" sets the map light, dark or "Day and night" apart from the app, so a dark app can sit
+  while navigating" applies it to drives only. "AMOLED black for dark" makes the dark that comes
+  on by itself (the system's, "Day and night", a night drive) true black.
+- "Map" sets the map light, dark, AMOLED black or "Day and night" apart from the app, so a dark app can sit
   over a map that follows the sun. "Map look" picks the basemap style: the Vela look on
   OpenFreeMap Liberty, or OpenFreeMap's Bright, Positron, Fiord or Black (its Dark style) as
   served, on the same tiles. "Map colors" is Modern, Classic or Contrast (a night palette with

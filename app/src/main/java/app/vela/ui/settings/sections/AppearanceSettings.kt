@@ -77,7 +77,9 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             selected = AppTheme.mode.value == ThemeMode.AUTO,
             onClick = { AppTheme.set(context, ThemeMode.AUTO) },
         )
-        if (AppTheme.mode.value == ThemeMode.SYSTEM || AppTheme.mode.value == ThemeMode.AUTO) {
+        // Black for the dark that comes by itself, the app's and the map's. Hidden where nothing
+        // turns dark by itself, and on AMOLED, which is black every time.
+        if (app.vela.ui.theme.amoledDarkMatters(AppTheme.mode.value, AppTheme.mapMode.value, AppTheme.navDayNight.value)) {
             GroupDivider()
             ToggleRow(
                 label = stringResource(R.string.settings_theme_amoled_for_dark),
@@ -113,6 +115,12 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.DARK) },
             )
             GroupDivider()
+            SelectableRow(
+                label = stringResource(R.string.settings_theme_amoled),
+                selected = AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.AMOLED,
+                onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.AMOLED) },
+            )
+            GroupDivider()
             // The map by the sun under any app theme (issue #874): a dark app over a day and
             // night map.
             SelectableRow(
@@ -120,21 +128,6 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 selected = AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.AUTO,
                 onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.AUTO) },
             )
-            GroupDivider()
-            SelectableRow(
-                label = stringResource(R.string.settings_theme_amoled),
-                selected = AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.AMOLED,
-                onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.AMOLED) },
-            )
-            if (AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.FOLLOW) {
-                GroupDivider()
-                ToggleRow(
-                    label = stringResource(R.string.settings_map_theme_amoled_for_dark),
-                    checked = AppTheme.mapAmoledDark.value,
-                    onCheckedChange = { AppTheme.setMapAmoledDark(context, it) },
-                    hint = stringResource(R.string.settings_map_theme_amoled_for_dark_hint),
-                )
-            }
         }
         Hint(stringResource(R.string.settings_map_theme_hint))
 
@@ -150,15 +143,6 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                     onCheckedChange = { AppTheme.setNavDayNight(context, it) },
                     hint = stringResource(R.string.settings_nav_day_night_hint),
                 )
-                if (AppTheme.navDayNight.value && AppTheme.mode.value != ThemeMode.SYSTEM) {
-                    GroupDivider()
-                    ToggleRow(
-                        label = stringResource(R.string.settings_theme_amoled_for_dark),
-                        checked = AppTheme.amoledDark.value,
-                        onCheckedChange = { AppTheme.setAmoledDark(context, it) },
-                        hint = stringResource(R.string.settings_theme_amoled_for_nav_hint),
-                    )
-                }
             }
         }
 
