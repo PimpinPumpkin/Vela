@@ -7670,8 +7670,9 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   `places` in the file): `PLACE_FILES` (`vela_shortcuts`, `vela_saved_routes`, `vela_recents`,
   `vela_recent_places`) and `PLACE_KEYS` of `vela_settings` (the parking spot, `start_view_loc`,
   the trip shortcuts). `SettingsBackup.skip` never writes or reads machine state: timestamps and
-  update-checker marks, map crash counters, speech model strikes, the simulators, the Google
-  session (`google_session_started`, `browser_viewport`), the cached sun position, and the
+  update-checker marks, map crash counters, the popular-times miss count, speech model strikes,
+  the simulators, the Google session (`google_session_started`, `browser_viewport`,
+  `google_limited_session`), the cached sun position, and the
   location and notification permission prompts. Import applies the same rules, so a
   hand-edited file cannot set a skipped key and a file made without places sets none. It reads
   at most 17 MB, asks before writing, writes with `commit`, puts the font beside its target and

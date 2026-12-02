@@ -24,8 +24,8 @@ class SettingsBackupTest {
     fun machineStateIsNeverKept() {
         for (k in listOf("first_ms", "last_update_check_ms", "texture_render_auto_ms", "region_autopatch_at",
                 "update_dismissed_code", "last_seen_version", "whats_new_after_update", "open_links_build",
-                "map_init_crashes", "map_init_inflight", "sim_location", "demo_drive", "google_session_started",
-                "browser_viewport", "theme_sun_lat", "theme_sun_lng", "theme_sun_at", "location_prompt_done",
+                "map_init_crashes", "map_init_inflight", "popular_times_misses", "sim_location", "demo_drive",
+                "google_session_started", "browser_viewport", "google_limited_session", "theme_sun_lat", "theme_sun_lng", "theme_sun_at", "location_prompt_done",
                 "notif_prompt_done", "asr_load_strikes_en", "asr_model_bad_en", "")) {
             assertFalse(k, SettingsBackup.keep("vela_settings", k, places = true))
             assertFalse(k, SettingsBackup.keep("vela_onboarding", k, places = true))

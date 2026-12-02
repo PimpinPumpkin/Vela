@@ -54,11 +54,11 @@ object SettingsBackup {
         "first_ms", "last_update_check_ms", "texture_render_auto_ms", "region_autopatch_at",
         "update_dismissed_code", "last_seen_version", "whats_new_after_update", "open_links_build",
         // crash and health counters
-        "map_init_crashes", "map_init_inflight",
+        "map_init_crashes", "map_init_inflight", "popular_times_misses",
         // the location and driving simulators
         "sim_location", "demo_drive",
         // the Google session, which must not be the same on two phones
-        "google_session_started", "browser_viewport",
+        "google_session_started", "browser_viewport", "google_limited_session",
         // the sun position cached from the last fix, worked out again from the next one
         "theme_sun_lat", "theme_sun_lng", "theme_sun_at",
         // permission prompts: the new phone has not granted them
