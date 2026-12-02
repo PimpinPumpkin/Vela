@@ -195,6 +195,9 @@
                 <data android:scheme="http" />
                 <data android:host="maps.google.com" />
                 <data android:host="maps.app.goo.gl" />
+                <!-- Google's newer share link. It can point at things other than a map; Vela says
+                     so when it does (map_link_unreadable). -->
+                <data android:host="share.google" />
             </intent-filter>
         </activity>
 
