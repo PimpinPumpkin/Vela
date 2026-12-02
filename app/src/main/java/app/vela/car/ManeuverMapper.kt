@@ -83,7 +83,10 @@ object ManeuverMapper {
      *  and the road name being entered. The host gives the cue two lines on the turn card and one
      *  on the "then" strip. [lanes] false leaves the lane diagram off: the phone shows it only
      *  within [app.vela.ui.nav.LANE_SHOW_M]. */
-    fun carStep(m: VelaManeuver, lanes: Boolean = true): Step {
+    fun carStep(m: VelaManeuver, lanes: Boolean = true): Step = carStep(m, lanes, bannedNote)
+
+    /** The preview row displays its ban warning in a separate field. */
+    internal fun carStep(m: VelaManeuver, lanes: Boolean, bannedNote: String): Step {
         val short = app.vela.core.util.RoadNameShort
         val said = short.inText(app.vela.core.i18n.NavStringsRegistry.current().cue(m.instruction), m.road)
             .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(short::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }

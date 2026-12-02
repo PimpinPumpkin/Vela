@@ -427,6 +427,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Buttons for the voice and end over the map, plus recenter and overview; pause, zoom and the
   search along the route stay on the phone. The voice button steps on, alerts only and off, like
   the phone's.
+- Preview an upcoming turn on the map from the drive's route overview on supported car screens.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - The time left on the car is green, yellow or red by traffic, like the route line.

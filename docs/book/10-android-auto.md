@@ -204,6 +204,11 @@ off the last snapshot adds the framing offset to every scroll event. A pinch zoo
 fingers, and a fling glides to a stop. The overview button frames the remaining route north up and
 holds it until you press it again or recenter.
 
+On a host that supports it, open the route overview and choose "Turns". Tap a row under "Upcoming turns" to
+see its junction marked with the same number on the map. The whole route is north up; the
+junction keeps the angle you approached it from in the driving view. Back follows the car again.
+The host provides the controls; it does not report swipes on the banner to Vela.
+
 [SPEC section 10.6](../../SPEC.md) lists the rest of the car constants.
 
 ### Theme
@@ -236,6 +241,7 @@ dark with the car.
 | `SearchCarScreen` | `SearchTemplate` | Up to six rows. Contacts lead with up to two when contact search is on. |
 | `RoutePreviewCarScreen` | `RoutePreviewNavigationTemplate` | Up to three driving routes with live-traffic times, and Go. |
 | `ActiveNavCarScreen` | `NavigationTemplate` | The drive. |
+| `ActiveNavCarScreen.TurnList` | `MapTemplate` | Upcoming maneuvers beside the map. |
 | `MapReloadCarScreen` | `ListTemplate` | "Loading the map" for a moment, when the map surface is stuck. |
 
 The place list template throws past six rows (`MAX_ROWS`), so the landing list is cut before it is
