@@ -270,6 +270,8 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- The gray route ending at the car arrow (SPEC 10.6): check a long segment and the return pass
+  on a road driven twice on a physical head unit.
 - A town turn 200 m or more after another has its own line with its distance instead of a "then"
   on the turn before it, a line that is both the far and the near one keeps its distance, 800 to
   1,150 feet is said in feet, and a destination 5 m or more off the line has a side (SPEC 4.6,
