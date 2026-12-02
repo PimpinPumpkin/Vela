@@ -1670,4 +1670,5 @@
     <string name="settings_limit_drop_min">Ostrzegaj przed ograniczeniem co najmniej</string>
     <string name="settings_smooth_zoom">Płynne powiększenie</string>
     <string name="settings_smooth_zoom_hint">Szybkie powiększenie za pomocą gestu „szczypania” działa przy dowolnej prędkości a po przesunięciu palcem obraz przesuwa się dalej. Wyłączone: starsze gesty.</string>
+    <string name="settings_bike_share_layer">Stacje wypożyczania rowerów</string>
 </resources>
