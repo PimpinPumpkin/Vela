@@ -137,7 +137,7 @@ class CarMapRenderer(
     @Volatile private var previewRoute: Route? = null
     @Volatile private var previewOthers: List<Route> = emptyList()
     @Volatile private var resultPins: List<LatLng> = emptyList()
-    @Volatile private var lastPanMs = 0L // last user pan/zoom; auto-recenter kicks in after RECENTER_MS
+    @Volatile private var lastPanMs = 0L // last user pan/zoom; auto-recenter kicks in after CarFollowPolicy.RECENTER_MS
     // A fling's remaining glide, surface pixels per second (right is east, down is south).
     private var flingVx = 0.0
     private var flingVy = 0.0
@@ -165,7 +165,6 @@ class CarMapRenderer(
             return bmp
         }
 
-        const val RECENTER_MS = 6000L // auto-recenter this long after a pan
         // The road-name pill: the phone pill's surface colors (white or Google's dark gray, a gray edge).
         private val ROAD_PILL_NIGHT = Color.parseColor("#303134")
         private val ROAD_EDGE_NIGHT = Color.parseColor("#5F6368")
@@ -259,14 +258,15 @@ class CarMapRenderer(
         requestRender()
     }
 
-    // OVERVIEW: the whole remaining route framed north-up; the auto-recenter leaves it alone until
-    // the driver taps it off (or recenters). The phone has the same toggle.
+    // OVERVIEW: the whole remaining route framed north-up, until the driver taps it off, recenters,
+    // or CarFollowPolicy.OVERVIEW_MS passes (it was sticky, and one stray tap cost a whole drive).
     @Volatile private var overview = false
+    @Volatile private var overviewSinceMs = 0L
     fun toggleOverview() {
         flingVx = 0.0; flingVy = 0.0
         overview = !overview
         following = !overview
-        if (!overview) lastPanMs = 0L
+        if (overview) overviewSinceMs = android.os.SystemClock.uptimeMillis() else lastPanMs = 0L
         requestRender()
     }
 
@@ -494,8 +494,12 @@ class CarMapRenderer(
                 if (trustCourse) { targetHeading = fixCourse!!; courseKnown = true }
                 else if (!courseKnown || speedMps > STOPPED_MPS) routeHeading(here)?.let { targetHeading = it; courseKnown = true }
                 if ((previewRoute != null || resultPins.isNotEmpty()) && !navigating()) { requestRender(); return@collect } // a preview or the results own the camera
-                // Auto-recenter a few seconds after the user pans (Google-style: pan to look around, then snap back).
-                if (!following && !overview && android.os.SystemClock.uptimeMillis() - lastPanMs > RECENTER_MS) following = true
+                // Auto-recenter a few seconds after the user pans (Google-style: pan to look around, then
+                // snap back), and leave overview after a while too (CarFollowPolicy).
+                if (CarFollowPolicy.refollowDue(following, overview, android.os.SystemClock.uptimeMillis(), lastPanMs, overviewSinceMs)) {
+                    overview = false
+                    following = true
+                }
                 // The free-drive latch rides the follow: released with it, set again on the next
                 // fix at driving speed.
                 if (!following) driving = false
