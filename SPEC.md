@@ -886,6 +886,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
+| Navigation > Phone colors on the car's turn card | `CarTurnColors.on`, `car_phone_turn_colors`, false | use the phone's standard live guidance colors on the car's turn card (10.6) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
 
@@ -7585,8 +7586,16 @@ the same `:core` singletons as the phone (`CarDeps`).
   name), and goes to the cluster as `Trip.currentRoad`. The
   turn after the next is the next step only by the phone's "then" rule
   (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within
-  `LANE_SHOW_M`, 800 m). The card's color is `ManeuverMapper.TURN_CARD` (#008A8B, which the host
-  draws as Google's #006D6F).
+  `LANE_SHOW_M`, 800 m). The default card requests `ManeuverMapper.TURN_CARD` (#008A8B in both
+  modes, seen as Google's #006D6F on the Desktop Head Unit).
+- "Phone colors on the car's turn card" applies only to a live step. The requests for the
+  phone's standard green and teal (10.2) are #007E63 and #017779: each sRGB channel allows for
+  the measured host's 20% dimming. With no dimming, white text has 5.04:1 and 5.36:1 contrast.
+  The car map's appearance decides the shade. On the Vela look with Follow system, it uses
+  the connected car's `CarContext.isDarkMode`. Both slots carry the resolved shade: the factory
+  Automotive 14 Templates Host drew the light slot even in night mode when given distinct slots.
+  The host controls the final fill, text, "Then" strip and layout. Wallpaper colors stay on the
+  phone. A paused or loading card keeps the default teal; the route preview is unchanged.
 - The preview draws the selected route in blue over the other listed routes in gray
   (`showPreview(route, others)`), with a red dot at the destination, and frames all of them.
   Previews, results and the drive's overview fit `fitArea()` (the visible area less

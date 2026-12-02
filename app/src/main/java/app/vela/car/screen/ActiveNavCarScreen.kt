@@ -98,6 +98,8 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         }
     }
 
+    override fun onCreate(owner: LifecycleOwner) = app.vela.car.CarTurnColors.observe(this)
+
     override fun onStart(owner: LifecycleOwner) {
         // Claim the surface with the SHARED renderer + nav mode (route + puck, follow). Never clear it
         // on stop and never stop the collector here — the shared renderer lives for the session (a stop
@@ -244,6 +246,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .setDestinationTravelEstimate(shownEstimate)
             .setActionStrip(strip.build())
             .setMapActionStrip(mapStrip)
+            .also { app.vela.car.CarTurnColors.applyTo(it, info) { carContext.isDarkMode } }
             .build()
     }
 

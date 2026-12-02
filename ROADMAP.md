@@ -581,6 +581,8 @@ off the list when it has been.
   Navigation: on the Desktop Head Unit the car's settings list shows all six rows, the two
   switches follow each other, and a demo drive's ramp step in Davis drew its lane strip with the
   switch on and none with it off. Not yet in a car, where Zoom to the next turn meets it.
+- The phone's standard colors on the car's turn card: check day, night and the switch back to
+  car teal on a physical head unit. Hosts can adjust the requested shades.
 - Short turn text on Android Auto and the phone's "Then" tab (#851, `NavStrings.cue`). Needs a
   freeway drive with the car screen: the turn card and the "then" strip should show the exit
   number and the route without being cut off.

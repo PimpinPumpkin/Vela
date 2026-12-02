@@ -287,6 +287,8 @@
     <string name="settings_car_speed_hint">Off, the car screen shows the posted limit alone; the car has its own speedometer.</string>
     <string name="settings_car_lanes">Lane guidance on the car screen</string>
     <string name="settings_car_lanes_hint">Off, the car\'s turn card leaves out the lane arrows, so it does not grow as a turn comes near. The phone still shows them.</string>
+    <string name="settings_car_turn_colors">Phone colors on the car\'s turn card</string>
+    <string name="settings_car_turn_colors_hint">Use the phone\'s standard green on a light car map and teal on a dark one. The car may adjust the shade. Wallpaper colors stay on the phone.</string>
     <string name="mapvm_area_pack_big">Offline search here uses the place pack for all of %1$s. Get it from Settings > Offline maps.</string> <!-- format: %1$s country or state name -->
     <string name="settings_places_shared_pack">Places cover all of %1$s (%2$s)</string> <!-- format: %1$s country or state name, %2$s a size like "1.9 GB" -->
     <string name="settings_routing_places_downloading">Saving places · %1$d%%</string> <!-- format -->
