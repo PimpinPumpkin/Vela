@@ -161,6 +161,12 @@ fun formatClock(epochMs: Long): String {
     return t.format(fmt)
 }
 
+/** An (hour, minute) pair formatted by the 12/24-hour setting, e.g. "20:00" or "8:00 PM". */
+fun formatHourMinute(hour: Int, minute: Int): String {
+    val t = java.time.LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+    return t.format(clockTimeFormatter())
+}
+
 /** "Sep 7, 2026, 7:42 PM" / "7 Sep 2026, 19:42": a saved trip's or log's timestamp in the
  *  language's own date and time pattern, on the clock chosen ([Clock24]). [withYear] false drops
  *  the year. */
