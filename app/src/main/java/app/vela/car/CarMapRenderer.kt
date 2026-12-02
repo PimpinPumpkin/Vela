@@ -48,8 +48,9 @@ import kotlin.math.roundToInt
  * Following, the camera is heading-up and tilted ([CarFraming.NAV_TILT_DEG]) with the arrow low
  * in the view, zoomed by speed, during a drive and once the car is moving with no route (the
  * phone's free-drive follow); north-up, flat and centered while parked with no route, with the
- * phone's "Keep north up" on, and after a pan. The route line is colored by live traffic during a
- * drive; Google's traffic raster shows with no route when the phone's Traffic layer is on.
+ * phone's "Keep north up" on, and after a no-route pan. A gesture on heading-up guidance keeps
+ * the bearing on screen while the driver looks around. The route line is colored by live traffic
+ * during a drive; Google's traffic raster shows with no route when the phone's Traffic layer is on.
  *
  * Vela's own palette goes on the snapshotter's style ([applyTheme], the phone's applyMapTheme), dark at
  * night by the host's day/night signal; the old darkening color filter only covers a frame drawn
@@ -73,8 +74,8 @@ class CarMapRenderer(
     private var snapshotter: MapSnapshotter? = null
     private var snapWidth = 0
     private var snapHeight = 0
-    private var lastSnapshot: MapSnapshot? = null
-    private var rendering = false
+    // The request or surface handoff currently occupying the snapshotter.
+    private var rendering: Any? = null
     private var dirty = false
 
     // Camera / motion state. `puck`/`heading` are the DISPLAYED (smoothed) values the draw + camera
@@ -102,6 +103,12 @@ class CarMapRenderer(
     private var turnStep = -1
     private var turnPoint: LatLng? = null
     private var following = true // pan turns this off in browse
+    private var guidanceScreen = false
+    private class PanFrame(val snapshot: MapSnapshot, val bearing: Double, val zoom: Double)
+    private class PanView(val route: Route?, val heldBearing: Double? = null) {
+        var displayed: PanFrame? = null
+    }
+    private var pan = PanView(null)
     // The phone's free-drive latch: once the smoothed speed passes DRIVE_LATCH_MPS with a course
     // known, the view is heading-up with no route and stays so at a red light; it lets go when the
     // follow ends (a pan, a zoom button, the overview).
@@ -138,7 +145,7 @@ class CarMapRenderer(
     @Volatile private var previewOthers: List<Route> = emptyList()
     @Volatile private var resultPins: List<LatLng> = emptyList()
     @Volatile private var lastPanMs = 0L // last user pan/zoom; auto-recenter kicks in after RECENTER_MS
-    // A fling's remaining glide, surface pixels per second (right is east, down is south).
+    // A fling's remaining glide, surface pixels per second.
     private var flingVx = 0.0
     private var flingVy = 0.0
 
@@ -237,6 +244,30 @@ class CarMapRenderer(
     /** The map-only landing screen is up: no route, the speed badge drawn, tilted heading-up. */
     fun setDriveScreen(on: Boolean) { driveScreen = on; requestRender() }
 
+    internal fun setGuidanceScreen(on: Boolean) { guidanceScreen = on; panView() }
+
+    // The host leaves pan mode if PAN disappears on a template refresh. A gesture stops
+    // following, but the control stays available for this guidance view.
+    internal fun offersPan(s: NavSession.State): Boolean =
+        s.navigating && s.route != null && !s.paused && !s.arrived && !app.vela.ui.NorthLock.on.value &&
+            !overview && previewRoute == null && resultPins.isEmpty()
+
+    /** A posted frame belongs to this view of this route, even when the next snapshot is late. */
+    private fun panView(): PanView {
+        val s = navSession.state.value
+        val route = if (guidanceScreen && offersPan(s)) s.route else null
+        if (route !== pan.route) {
+            if (pan.heldBearing != null) { flingVx = 0.0; flingVy = 0.0 }
+            pan = PanView(route)
+        }
+        return pan
+    }
+
+    private fun endPan() {
+        flingVx = 0.0; flingVy = 0.0
+        pan = PanView(null)
+    }
+
     /** The map surface's width in dp, 0 before the host has handed it over. */
     fun surfaceWidthDp(): Int {
         val d = runCatching { carContext.resources.displayMetrics.density }.getOrDefault(1f).takeIf { it > 0f } ?: 1f
@@ -245,7 +276,7 @@ class CarMapRenderer(
 
     /** Follow the puck (browse north-up / nav heading-up) — the landing + active-nav screens. */
     fun follow() {
-        flingVx = 0.0; flingVy = 0.0
+        endPan()
         // Back from a framed preview or results to the zoom from before them: the landing stayed
         // zoomed out on the preview's route, the car a dot in a county.
         zoomBeforeFrame?.let { zoom = it; zoomTarget = it }
@@ -263,7 +294,7 @@ class CarMapRenderer(
     // the driver taps it off (or recenters). The phone has the same toggle.
     @Volatile private var overview = false
     fun toggleOverview() {
-        flingVx = 0.0; flingVy = 0.0
+        endPan()
         overview = !overview
         following = !overview
         if (!overview) lastPanMs = 0L
@@ -272,7 +303,7 @@ class CarMapRenderer(
 
     /** Step the zoom (map-control buttons); pins follow off briefly so the change is visible. */
     fun zoomBy(delta: Double) {
-        flingVx = 0.0; flingVy = 0.0
+        endPan()
         zoom = (zoom + delta).coerceIn(2.0, 20.0)
         lastPanMs = android.os.SystemClock.uptimeMillis()
         following = false
@@ -282,7 +313,7 @@ class CarMapRenderer(
     /** Nearby results as numbered pins, framed together with the car, so a driver can see which
      *  way each row of the list is. The numbers match [pinBitmap] on the rows. [follow] clears them. */
     fun showResults(points: List<LatLng>) {
-        flingVx = 0.0; flingVy = 0.0
+        endPan()
         previewRoute = null; previewBubbles = emptyList()
         previewOthers = emptyList()
         resultPins = points
@@ -294,7 +325,7 @@ class CarMapRenderer(
     /** Frame [route] on the surface for the route-preview screen (no live follow). [others] are
      *  the routes not picked, drawn in gray under it so the choice can be seen on the map. */
     fun showPreview(route: Route?, others: List<Route> = emptyList()) {
-        flingVx = 0.0; flingVy = 0.0
+        endPan()
         previewRoute = route
         previewOthers = others
         previewBubbles = previewBubblesFor(route, others)
@@ -495,7 +526,10 @@ class CarMapRenderer(
                 else if (!courseKnown || speedMps > STOPPED_MPS) routeHeading(here)?.let { targetHeading = it; courseKnown = true }
                 if ((previewRoute != null || resultPins.isNotEmpty()) && !navigating()) { requestRender(); return@collect } // a preview or the results own the camera
                 // Auto-recenter a few seconds after the user pans (Google-style: pan to look around, then snap back).
-                if (!following && !overview && android.os.SystemClock.uptimeMillis() - lastPanMs > RECENTER_MS) following = true
+                if (!following && !overview && android.os.SystemClock.uptimeMillis() - lastPanMs > RECENTER_MS) {
+                    endPan()
+                    following = true
+                }
                 // The free-drive latch rides the follow: released with it, set again on the next
                 // fix at driving speed.
                 if (!following) driving = false
@@ -533,7 +567,8 @@ class CarMapRenderer(
                 if (abs(db) > 0.2) { heading = normalizeAngle(heading + db * BEARING_EASE); moved = true }
                 // The camera turns onto the arrow's heading, or back to north, and once there it
                 // follows the heading exactly, so a turn is not eased twice.
-                val camTarget = if (headingUp()) normalizeAngle(heading + turnYaw) else 0.0
+                val heldBearing = panView().heldBearing
+                val camTarget = if (headingUp()) normalizeAngle(heading + turnYaw) else heldBearing ?: 0.0
                 val dc = shortestAngleDelta(camBearing, camTarget)
                 if (abs(dc) > 0.3) { camBearing = normalizeAngle(camBearing + dc * CAM_BEARING_EASE); moved = true }
                 else if (dc != 0.0) { camBearing = camTarget; moved = true }
@@ -568,9 +603,10 @@ class CarMapRenderer(
         tickerJob = null
         // Session teardown: release the native snapshotter too (onSurfaceDestroyed may not fire on an
         // abnormal projection end). Safe here because stop() is session-scoped, not per-screen.
+        rendering = null
+        endPan()
         runCatching { snapshotter?.cancel() }
         snapshotter = null
-        lastSnapshot = null
     }
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
@@ -579,14 +615,11 @@ class CarMapRenderer(
         // lockCanvas on the new one fails and the map stands still.
         val old = surface
         surface = container.surface
+        if (old !== surface || width != container.width || height != container.height) endPan()
         if (old != null && old !== surface) runCatching { old.release() }
         lockFailed = false
         width = container.width
         height = container.height
-        // Clear any in-flight-render state: a surface swap (screen transition) cancels the previous
-        // snapshot before its callback fires, so `rendering` would otherwise stay stuck true forever
-        // and every future requestRender would no-op — the map freezes after a screen change.
-        rendering = false; dirty = false
         if (width <= 0 || height <= 0) return
         runCatching { MapLibre.getInstance(carContext); app.vela.offline.LocalBasemapTiles.installIntoMapLibre() }
         center = center ?: puck ?: runCatching { locationProvider.lastKnown() }.getOrNull()
@@ -603,9 +636,10 @@ class CarMapRenderer(
         // style (the repeated CompositionEngine createDisplay churn = a visible map flash/reload).
         val s = snapshotter
         if (s != null && snapWidth == width && snapHeight == height) {
-            requestRender()
+            reclaimSurface(s)
             return
         }
+        rendering = null; dirty = false
         runCatching { s?.cancel() }
         // Same style resolution as the phone map: MapFonts' Roboto-patched Liberty when its
         // cache is ready (read + handed over as JSON - the snapshotter has no file:// branch
@@ -654,15 +688,31 @@ class CarMapRenderer(
         requestRender()
     }
 
+    private fun reclaimSurface(snap: MapSnapshotter) {
+        if (rendering == null) { requestRender(); return }
+        val claim = Any()
+        rendering = claim
+        snap.cancel()
+        // A canceled request need never answer. MapLibre also dispatches already-queued results
+        // to its current callback: leave that slot empty until the next main-loop turn.
+        mainHandler.post {
+            if (rendering === claim && snapshotter === snap) {
+                rendering = null; dirty = false
+                requestRender()
+            }
+        }
+    }
+
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         runCatching { onSurfaceGone?.invoke() }
         runCatching { surface?.release() }
         surface = null
+        rendering = null
+        endPan()
         runCatching { snapshotter?.cancel() }
         snapshotter = null
         snapWidth = 0; snapHeight = 0
-        lastSnapshot = null
-        rendering = false; dirty = false // the canceled snapshot's callback won't fire — unstick the flag
+        dirty = false
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) { visible = Rect(visibleArea); reframeIfFitChanged(); requestRender() }
@@ -682,18 +732,48 @@ class CarMapRenderer(
     /** Ground meters per surface pixel at [lat] for the current zoom (MapLibre's 512 px tiles). */
     private fun metersPerPixel(lat: Double): Double = 78271.517 * cos(Math.toRadians(lat)) / Math.pow(2.0, zoom)
 
-    /** Moves [center] by a screen offset in surface pixels: right is east, down is south. A pan
-     *  always draws north-up (following is off), so no heading needs rotating in. */
+    /** Moves [center] in the held map's axes, or the ordinary north-up browse axes. */
     private fun shiftCenter(dxPx: Double, dyPx: Double) {
         val here = center ?: return
+        panView().heldBearing?.let {
+            center = CarFraming.panBy(here, dxPx, dyPx, zoom, it)
+            return
+        }
         val mpp = metersPerPixel(here.lat)
         center = here.destinationPoint(dxPx * mpp, 90.0).destinationPoint(dyPx * mpp, 180.0)
     }
 
-    private fun stopPanning() {
+    private fun beginPan(focusX: Float = -1f, focusY: Float = -1f) {
+        val view = panView()
+        if (following && view.route != null) {
+            val frame = view.displayed
+            pan = PanView(view.route, frame?.bearing)
+            if (frame != null) flattenAt(frame, focusX, focusY)
+        }
         following = false
         flingVx = 0.0; flingVy = 0.0
         lastPanMs = android.os.SystemClock.uptimeMillis()
+    }
+
+    private fun flattenAt(frame: PanFrame, focusX: Float, focusY: Float) {
+        val area = framingArea()
+        val cx = area.exactCenterX(); val cy = area.exactCenterY()
+        val hasFocus = focusX >= 0f && focusY >= 0f
+        val x = if (hasFocus) focusX else cx
+        val y = if (hasFocus) focusY else cy
+        // Going from the tilted, low arrow to flat inspection: keep the ground under the
+        // pinch (or the visible center for a scroll) in place. Unproject only on entry.
+        val bmp = frame.snapshot.bitmap
+        val ground = try {
+            frame.snapshot.latLngForPixel(PointF(x * bmp.width / width, y * bmp.height / height))
+        } catch (_: IllegalArgumentException) { null }
+        if (ground != null && ground.latitude.isFinite() && ground.longitude.isFinite()) {
+            center = CarFraming.panBy(
+                LatLng(ground.latitude, ground.longitude), (cx - x).toDouble(), (cy - y).toDouble(), frame.zoom, frame.bearing,
+            )
+        } else android.util.Log.w("VelaCar", "gesture focus has no ground point")
+        camBearing = frame.bearing; tilt = 0.0
+        zoom = frame.zoom; zoomTarget = zoom
     }
 
     // The scroll used to set the center to the last snapshot's latLngForPixel(surface center +
@@ -702,9 +782,9 @@ class CarMapRenderer(
     // scroll event also jumped the map by that offset; and several events landed on one stale
     // snapshot, so the pan never added up. Each scroll is now a plain metric move of the center.
     override fun onScroll(distanceX: Float, distanceY: Float) {
-        stopPanning()
+        beginPan()
         // GestureDetector convention: distance is previous minus current, so a finger moving
-        // left (positive distanceX) shows more of the map to the east.
+        // left (positive distanceX) reveals more ground to the right of the screen.
         shiftCenter(distanceX.toDouble(), distanceY.toDouble())
         requestRender()
     }
@@ -713,10 +793,11 @@ class CarMapRenderer(
     // center and sliding what the driver was looking at away.
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
         if (scaleFactor <= 0f) return
-        stopPanning() // else the next nav frame overwrites the pinch zoom with navZoom()
+        beginPan(focusX, focusY)
         val here = center
         val before = here?.let { metersPerPixel(it.lat) }
         zoom = (zoom + ln(scaleFactor.toDouble()) / ln(2.0)).coerceIn(2.0, 20.0)
+        if (pan.heldBearing != null) zoomTarget = zoom
         // A host with no focal point (a zoom knob or buttons, not fingers) reports a negative
         // focus; shifting toward it slid the map half a screen per zoom step.
         if (here != null && before != null && focusX >= 0f && focusY >= 0f) {
@@ -733,7 +814,7 @@ class CarMapRenderer(
 
     // A fling glides on from the scroll and slows to a stop; the render ticker moves it along.
     override fun onFling(velocityX: Float, velocityY: Float) {
-        stopPanning()
+        beginPan()
         // The finger's velocity: the map follows the finger, so the center moves the other way.
         flingVx = -velocityX.toDouble()
         flingVy = -velocityY.toDouble()
@@ -821,10 +902,12 @@ class CarMapRenderer(
     private fun requestRender() {
         val snap = snapshotter
         val here = center
-        if (snap == null || here == null) return
-        if (rendering) { dirty = true; return }
+        if (snap == null || here == null || width <= 0 || height <= 0) return
+        if (rendering != null) { dirty = true; return }
         if (reloadIfPatched()) return // the rebuilt snapshotter renders on its own
-        rendering = true
+        val view = panView()
+        val request = Any()
+        rendering = request
         // The car flipped day/night since the palette went on: re-theme before this frame.
         if (themed && themedNight != isNight()) applyTheme(snap)
 
@@ -858,6 +941,7 @@ class CarMapRenderer(
         // offset is only the one down the screen.
         val (aheadPx, _) = CarFraming.targetOffset((wantY - height / 2f).toDouble(), 0.0, tilt, height.toDouble())
         val bearingUsed = camBearing // eased onto the heading, or back to north, by the ticker
+        val zoomUsed = zoom
         val anchor = if (follow && (nav || driving) && previewRoute == null) (puck ?: here) else here
         val target = anchor.destinationPoint(aheadPx * mpp, bearingUsed)
 
@@ -876,7 +960,13 @@ class CarMapRenderer(
             snap.setSize(width, height)
             snap.setCameraPosition(cam)
             snap.start({ result ->
-                rendering = false
+                if (rendering !== request) return@start
+                rendering = null
+                if (view !== panView()) {
+                    dirty = true
+                    renderDirty()
+                    return@start
+                }
                 // Frame cost per snapshot, for a tile or raster that slows the map: `setprop
                 // log.tag.VelaCar DEBUG` on the phone turns it on.
                 if (android.util.Log.isLoggable("VelaCar", android.util.Log.DEBUG)) {
@@ -892,14 +982,28 @@ class CarMapRenderer(
                 // the first one, and that frame is thrown away for a themed one.
                 if (!themed) {
                     applyTheme(snap)
-                    requestRender()
-                    return@start
+                    dirty = true
+                } else {
+                    draw(result, bearingUsed, clip) { hasBitmap ->
+                        view.displayed = if (hasBitmap && up && view.route != null) PanFrame(result, bearingUsed, zoomUsed) else null
+                    }
                 }
-                lastSnapshot = result
-                draw(result, bearingUsed, clip)
-                if (dirty) { dirty = false; requestRender() }
-            }, { rendering = false })
-        }.onFailure { rendering = false }
+                renderDirty()
+            }, {
+                if (rendering === request) {
+                    rendering = null
+                    renderDirty()
+                }
+            })
+        }.onFailure { if (rendering === request) rendering = null }
+    }
+
+    private fun renderDirty() {
+        if (!dirty) return
+        dirty = false
+        // MapSnapshotter releases its callback after it returns. Starting the next frame inside
+        // that callback fails with "Snapshotter was already started".
+        mainHandler.post { if (rendering == null) requestRender() }
     }
 
     private var trafficShown: Boolean? = null
@@ -922,7 +1026,7 @@ class CarMapRenderer(
         runCatching { snapshotter?.cancel() }
         snapshotter = null
         snapWidth = 0; snapHeight = 0
-        rendering = false; dirty = false
+        rendering = null; dirty = false
         surface?.let { onSurfaceAvailable(SurfaceContainer(it, width, height, carContext.resources.displayMetrics.densityDpi)) }
         return true
     }
@@ -980,7 +1084,7 @@ class CarMapRenderer(
 
     /** Draws [snap], rendered with the camera bearing [camUsed], and the overlays on it. [clip]
      *  is the ground that camera can show. */
-    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip) {
+    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip, onPosted: (Boolean) -> Unit) {
         frontClip = clip
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
@@ -998,12 +1102,14 @@ class CarMapRenderer(
         }
         lockFailed = false
         surfaceAsked = false
+        var mapDrawn = false
         try {
             if (bmp != null) {
                 // The darkening filter was the night look before the palette could be applied; a
                 // themed style is drawn as is.
                 val paint = if (isNight() && !themed) nightBitmapPaint else dayBitmapPaint
                 canvas.drawBitmap(bmp, Rect(0, 0, bmp.width, bmp.height), Rect(0, 0, width, height), paint)
+                mapDrawn = true
             } else {
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
             }
@@ -1034,7 +1140,7 @@ class CarMapRenderer(
             if (navigating()) runCatching { drawRoadName(canvas) }
             runCatching { drawAttribution(canvas) }
         } finally {
-            runCatching { s.unlockCanvasAndPost(canvas) }
+            runCatching { s.unlockCanvasAndPost(canvas) }.onSuccess { onPosted(mapDrawn) }
         }
     }
 

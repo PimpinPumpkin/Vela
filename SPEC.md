@@ -7599,7 +7599,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   dot, and the line ahead in the phone's paused lavender while the drive is paused.
 - Map action strips: recenter, zoom in, zoom out on the landing map; overview (re-frame the
   selected route), zoom in, zoom out on the preview; recenter and an overview toggle
-  (`toggleOverview`, exempt from the pan auto-recenter) on the drive. The drive's top strip is
+  (`toggleOverview`, exempt from the pan auto-recenter) on the drive. From car API 2 the
+  drive map strip also offers the host's `Action.PAN` during unpaused heading-up guidance,
+  outside overview. The host requires this action to deliver pan input. The action stays in the
+  strip while a gesture suspends follow. The drive's top strip is
   the voice button and End, as on Google's car screen: pausing and adding stops are on the
   phone, and a pinch zooms where the unit takes one. A faster-route offer of a minute or more
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
@@ -7631,7 +7634,9 @@ The map:
 - `onSurfaceAvailable` releases the `Surface` it held before taking the new one. A screen change
   delivers a new object for the same buffer queue, and the old object keeps the queue's CPU
   connection until it is released or collected. Until then `lockCanvas` fails on the new one
-  and no frame is drawn. A failed lock logs once under `VelaCar`.
+  and no frame is drawn. A failed lock logs once under `VelaCar`. A same-size replacement keeps
+  the snapshotter and style. If a render was pending, the renderer cancels it and waits one
+  main-loop turn before registering a new callback.
 - It resolves the same patched style file as the phone map (a plain style URL leaves the car on
   Noto) and takes the phone's palette through the `StyleLayers` interface
   (`applyMapTheme(SnapshotterHost(...), dark, amoled)`). The palette is applied from the first
@@ -7691,7 +7696,8 @@ The map:
   sets it again at once when the car is already moving. Heading-up, the camera bearing is the
   heading, the tilt is `CarFraming.NAV_TILT_DEG` (55) and the arrow sits at `PUCK_DOWN` (0.86) of
   the visible area's height, as low as Google Maps keeps its car on the same screen (about 0.9 at
-  1280 by 720, drive and landing alike), so more of the road ahead shows. Otherwise the view is north-up, flat and centered on the arrow.
+  1280 by 720, drive and landing alike), so more of the road ahead shows. A north-up follow
+  keeps the map flat and centers the arrow.
 - Zoom follows speed whenever the view follows a moving car, drive or not: `CarFraming.navZoom`,
   `ZOOM_NEAR` (17.2) at rest to `ZOOM_FAR` (15.0) at `ZOOM_FAR_KMH` (110) and above, a straight
   line between. In a drive with the phone's "Zoom to the next turn" on, the zoom is the lesser of
@@ -7722,11 +7728,23 @@ The map:
   `PUCK_AIM_PX` (40) ground pixels ahead of it along the heading is projected, and the arrow
   points at it. The heading minus the snapshot's bearing is the flat answer and the fallback;
   tilted, a turn on the ground is a wider turn in the picture.
-- A pan moves the center by the finger's travel in meters (`shiftCenter`). Reading the new center
-  off the last snapshot's `latLngForPixel` adds the visible-area offset to every scroll event. A
-  pinch keeps the point under the fingers in place. A fling decays exponentially (`FLING_TAU_S`
-  0.35 s, stops under `FLING_STOP_PX_S` 40 px/s), stepped by the render ticker and stopped by
-  recenter, zoom, overview and route preview. The map recenters `RECENTER_MS` (6 s) after a pan.
+- A drag, pinch or fling starting on active heading-up guidance holds the last posted frame's
+  bearing and starts at its zoom. The map goes flat. `latLngForPixel` locates the ground at
+  the host's pinch focus, or the visible center for a drag or fling, once at entry. `CarFraming.panBy` moves
+  the center in rotated Web Mercator pixels at the current zoom. Later scrolls, pinch focus
+  shifts and fling steps accumulate on the same axes. A snapshot requested before this change
+  cannot replace the held view. Changing routes, pausing, leaving guidance or turning on
+  `NorthLock` clears the hold. Ordinary browsing pans north up, and the explicit overview,
+  route choices and results keep their north-up framing. Fling and pinch depend on host support.
+- A pinch uses the focus pixels the host supplies. A negative coordinate means no focus and
+  the zoom is centered. On the factory Android Automotive 14 Templates Host (car API 7), the
+  reported focus on the southbound Davis fixture was 76 px above the touch point on both
+  1408 by 792 and 800 by 480 screens at 160 dpi. On the wide screen a pinch from zoom 17.20
+  to 17.56 over the arrow moved it about 36 px on screen. Vela adds no assumed host inset.
+- A fling decays exponentially (`FLING_TAU_S` 0.35 s, stops
+  under `FLING_STOP_PX_S` 40 px/s). Recenter, zoom, overview and route preview stop the glide.
+  Recenter or the first fix more than `RECENTER_MS` (6 s) after the last gesture or glide step
+  restores live follow. The overview stays until the driver toggles it off or recenters.
 - From z13.5 the renderer draws the `CarBridge` lights and stop signs as the phone's glyphs
   (`trafficLightBitmap`, `stopSignBitmap`; issue #844), and rail crossings, speed humps, speed
   cameras and the plate cameras along the route from the bundled set as dots. A stop sign is

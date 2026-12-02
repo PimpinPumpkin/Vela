@@ -419,12 +419,15 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
   limit; your speed too if you switch it on, since the car has its own speedometer. The map turns
   with the car, tilts and zooms out with speed.
+- The car's Pan control lets you look around during heading-up guidance without turning the map
+  north. A pinch zooms where the unit supports it. The overview still shows the remaining route
+  north up.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   speed badge, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
   categories, and Search with nothing typed lists them too.
 - The car map has the phone's parking lot, plaza, field and trail fills, and shows the traffic
   layer when it is on.
-- Buttons for the voice and end over the map, plus recenter and overview; pause, zoom and the
+- Buttons for the voice and end over the map, plus recenter and overview; pause and the
   search along the route stay on the phone. The voice button steps on, alerts only and off, like
   the phone's.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.

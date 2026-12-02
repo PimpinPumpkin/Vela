@@ -103,12 +103,17 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // on stop and never stop the collector here — the shared renderer lives for the session (a stop
         // here would race the next screen's start); VelaCarSession stops it on destroy.
         val renderer = deps.mapRenderer(carContext)
+        renderer.setGuidanceScreen(true)
         renderer.follow() // nav mode: draws from NavSession.navigating
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         // Declare navigation to the host now (nav is active by the time this screen shows) so the
         // first template already carries a rendered turn card, not just the ETA.
         declareNavStartedIfNeeded()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        deps.mapRenderer(carContext).setGuidanceScreen(false)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -232,11 +237,12 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Map controls: recenter (re-follow the puck) and the overview. The zoom buttons came
         // with the phone-parity work (#749) and went with the clutter cut above; a pinch zooms
         // on units that take one, and the drive's zoom follows speed anyway.
-        val mapStrip = ActionStrip.Builder()
-            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { deps.mapRenderer(carContext).follow() })
-            // Overview: the whole remaining route framed, tap again (or recenter) to follow again.
-            .addAction(carAction(app.vela.R.drawable.ic_car_overview) { deps.mapRenderer(carContext).toggleOverview() })
-            .build()
+        val renderer = deps.mapRenderer(carContext)
+        val mapStrip = driveMapStrip(
+            carContext.carAppApiLevel, renderer.offersPan(s),
+            carAction(app.vela.R.drawable.ic_car_recenter) { renderer.follow(); invalidate() },
+            carAction(app.vela.R.drawable.ic_car_overview) { renderer.toggleOverview(); invalidate() },
+        )
 
         return NavigationTemplate.Builder()
             .setNavigationInfo(info)
@@ -266,3 +272,8 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         const val TRIP_MIN_GAP_MS = 1_000L
     }
 }
+
+internal fun driveMapStrip(api: Int, pan: Boolean, recenter: Action, overview: Action): ActionStrip =
+    ActionStrip.Builder().addAction(recenter).addAction(overview).apply {
+        if (api >= 2 && pan) addAction(Action.PAN)
+    }.build()

@@ -1,8 +1,13 @@
 package app.vela.car
 
+import app.vela.core.model.LatLng
+import kotlin.math.PI
+import kotlin.math.asinh
 import kotlin.math.atan
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sinh
 import kotlin.math.tan
 
 /** The car map's camera arithmetic, free of Android so it can be tested on the JVM. */
@@ -95,6 +100,17 @@ internal object CarFraming {
     const val FIT_MARGIN = 0.8
     /** A box narrower than this share of the world (about 30 m) fits as if it were this wide. */
     private const val MIN_FRACTION = 7.5e-7
+
+    /** Moves a flat inspection map's center by [rightPx] and [downPx] in its displayed axes. */
+    fun panBy(center: LatLng, rightPx: Double, downPx: Double, zoom: Double, bearing: Double): LatLng {
+        val angle = Math.toRadians(bearing)
+        val east = rightPx * cos(angle) - downPx * sin(angle)
+        val south = rightPx * sin(angle) + downPx * cos(angle)
+        val world = 512.0 * 2.0.pow(zoom)
+        val y = asinh(tan(Math.toRadians(center.lat.coerceIn(-85.05112878, 85.05112878)))) - 2 * PI * south / world
+        val lng = center.lng + 360.0 * east / world
+        return LatLng(Math.toDegrees(atan(sinh(y.coerceIn(-PI, PI)))), ((lng + 180.0) % 360.0 + 360.0) % 360.0 - 180.0)
+    }
 }
 
 /**

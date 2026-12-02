@@ -97,8 +97,10 @@ To do, in order:
 3. Run the instrument-cluster session (`ClusterSession`) in a car with a cluster display. No
    car has run it. The Desktop Head Unit's cluster option forwards turn data only, and that
    works.
-4. Check the car map gestures (pan, pinch, fling) on a head unit. The Desktop Head Unit takes
-   taps only.
+4. Check pan, pinch and fling on a projected head unit, including a southbound drive and the
+   return to follow. On the factory Automotive host the map kept its direction, but the
+   reported pinch focus was above the touch point (SPEC 10.6). Check a landmark under the
+   fingers on the Desktop Head Unit's touch window and on a real head unit.
 5. Test one Android "AI box" dongle (Carlinkit, Ottocast and similar): a small Android device
    on the car's USB port that shows its own screen on the head unit, with no install check.
    Wireless Android Auto adapters do not help. They still run the phone's Android Auto app.

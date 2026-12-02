@@ -1,8 +1,12 @@
 package app.vela.car
 
+import app.vela.core.model.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.ln
+import kotlin.math.tan
 
 class CarFramingTest {
     @Test fun `flat offsets are the screen offsets`() {
@@ -84,5 +88,35 @@ class CarFramingTest {
         val z = CarFraming.fitZoom(38.50, 38.70, -121.75, -121.74, 1000.0, 300.0)
         val taller = CarFraming.fitZoom(38.50, 38.70, -121.75, -121.74, 1000.0, 600.0)
         assertEquals(1.0, taller - z, 1e-9)
+    }
+
+    @Test fun `screen right and down move the inspection center in the displayed axes`() {
+        val origin = CarMapRenderer.WORLD_CENTER
+        val world = 512.0 * 65536 // z16
+        fun south(p: LatLng) = -ln(tan(PI / 4 + Math.toRadians(p.lat) / 2)) * world / (2 * PI)
+        fun check(bearing: Double, east: Double, down: Double) {
+            for (sign in listOf(-1.0, 1.0)) {
+                val p = CarFraming.panBy(origin, sign * 120, sign * 40, 16.0, bearing)
+                assertEquals(east * sign, (p.lng - origin.lng) * world / 360, 1e-7)
+                assertEquals(down * sign, south(p) - south(origin), 1e-7)
+            }
+        }
+        check(0.0, 120.0, 40.0)
+        check(90.0, -40.0, 120.0)
+        check(180.0, -120.0, -40.0)
+        check(-90.0, 40.0, -120.0)
+        check(450.0, -40.0, 120.0)
+    }
+
+    @Test fun `zooming at an off-center focus keeps the same ground point`() {
+        val center = CarMapRenderer.WORLD_CENTER
+        for (bearing in listOf(0.0, 90.0, 180.0, 359.0)) {
+            val before = CarFraming.panBy(center, 120.0, -60.0, 16.0, bearing)
+            // At twice the scale, the center takes half the old focus displacement.
+            val zoomed = CarFraming.panBy(center, 120.0, -60.0, 17.0, bearing)
+            val after = CarFraming.panBy(zoomed, 120.0, -60.0, 17.0, bearing)
+            assertEquals(before.lat, after.lat, 1e-10)
+            assertEquals(before.lng, after.lng, 1e-10)
+        }
     }
 }
