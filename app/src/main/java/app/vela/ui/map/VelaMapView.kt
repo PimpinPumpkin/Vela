@@ -9374,6 +9374,70 @@ private fun ambientLabelField(sooner: Int): Expression {
 }
 
 /**
+ * One-way pieces of the road classes that draw them narrower ([RoadWidths.ONEWAY_WIDTH_M]) go on a
+ * twin layer, `<id>` + [ONEWAY_TWIN], so each layer's width depends on the zoom alone. A width
+ * that reads both the zoom and the feature's `oneway` is worked out per tile at that tile's own
+ * zoom, and a tile drawn at another zoom than the camera's (a far tile at lower detail on a tilted
+ * view, a parent tile standing in while its children load) drew its roads up to half as wide,
+ * with a step at the tile's edge (user drive 2026-12-02). Dial `onewayTwins` 0 for the old single
+ * layer. Where a layer cannot be added (the car's snapshotter) the old expression stays.
+ */
+private const val ONEWAY_TWIN = "-1w"
+
+private fun onewayTwinsOn() = (app.vela.ui.AppTune.local("onewayTwins") ?: 1.0) > 0.0
+
+private fun onewayTwin(style: StyleLayers, id: String, oneway: Expression, twoWay: Expression, oneWay: Expression, both: Expression) {
+    val layer = style.getLayer(id) as? LineLayer ?: return
+    var twin = style.getLayer(id + ONEWAY_TWIN) as? LineLayer
+    if (twin == null) {
+        val base = layer.filter
+        val made = LineLayer(id + ONEWAY_TWIN, layer.sourceId).withSourceLayer(layer.sourceLayer)
+        made.setFilter(if (base != null) Expression.all(base, oneway) else oneway)
+        made.minZoom = layer.minZoom
+        made.maxZoom = layer.maxZoom
+        if (!style.addLayerAbove(made, id)) {
+            layer.setProperties(PropertyFactory.lineWidth(both))
+            return
+        }
+        layer.setFilter(if (base != null) Expression.all(base, Expression.not(oneway)) else Expression.not(oneway))
+        twin = made
+    }
+    layer.setProperties(PropertyFactory.lineWidth(twoWay))
+    twin.setProperties(PropertyFactory.lineWidth(oneWay))
+}
+
+/** Each twin takes its layer's look (the palettes and road edges paint the layer by its id). */
+private fun syncOnewayTwins(style: StyleLayers) {
+    for (twin in style.layers) {
+        if (twin !is LineLayer || !twin.id.endsWith(ONEWAY_TWIN)) continue
+        val from = style.getLayer(twin.id.removeSuffix(ONEWAY_TWIN)) as? LineLayer ?: continue
+        runCatching {
+            val props = ArrayList<org.maplibre.android.style.layers.PropertyValue<*>>()
+            fun <T> copy(p: org.maplibre.android.style.layers.PropertyValue<T>, e: (Expression) -> org.maplibre.android.style.layers.PropertyValue<*>, v: (T) -> org.maplibre.android.style.layers.PropertyValue<*>) {
+                val ex = if (p.isExpression) p.expression else null
+                val value = if (p.isValue) p.value else null
+                when {
+                    ex != null -> props += e(ex)
+                    value != null -> props += v(value)
+                }
+            }
+            copy(from.lineColor, { PropertyFactory.lineColor(it) }, { PropertyFactory.lineColor(it) })
+            copy(from.lineOpacity, { PropertyFactory.lineOpacity(it) }, { PropertyFactory.lineOpacity(it) })
+            copy(from.lineBlur, { PropertyFactory.lineBlur(it) }, { PropertyFactory.lineBlur(it) })
+            copy(from.lineGapWidth, { PropertyFactory.lineGapWidth(it) }, { PropertyFactory.lineGapWidth(it) })
+            copy(from.lineOffset, { PropertyFactory.lineOffset(it) }, { PropertyFactory.lineOffset(it) })
+            copy(from.lineDasharray, { PropertyFactory.lineDasharray(it) }, { PropertyFactory.lineDasharray(it) })
+            copy(from.lineCap, { PropertyFactory.lineCap(it) }, { PropertyFactory.lineCap(it) })
+            copy(from.lineJoin, { PropertyFactory.lineJoin(it) }, { PropertyFactory.lineJoin(it) })
+            from.visibility.value?.let { props += PropertyFactory.visibility(it) }
+            twin.setProperties(*props.toTypedArray())
+            twin.minZoom = from.minZoom
+            twin.maxZoom = from.maxZoom
+        }
+    }
+}
+
+/**
  * Road line widths from [RoadWidths], on every palette. Roads, bridges and tunnels of a class share
  * one curve, so a bridge never pinches the road it carries. `roadWidthScale` (calibration dial or
  * `debug.vela.tune`) scales the real widths; 0 leaves the base curves.
@@ -9399,15 +9463,25 @@ private fun widenStreets(style: StyleLayers) {
             fun byOneway(two: Double, one: Double): Expression =
                 if (Math.abs(two - one) < 0.05) Expression.literal(two.toFloat())
                 else Expression.switchCase(oneway, Expression.literal(one.toFloat()), Expression.literal(two.toFloat()))
+            fun byZoom(f: (Double) -> Double): Expression =
+                Expression.interpolate(Expression.linear(), Expression.zoom(), *zs.map { z -> Expression.stop(z.toFloat(), f(z).toFloat()) }.toTypedArray())
+            val split = zs.any { z ->
+                Math.abs(fillAt(z, twoWayM) - fillAt(z, oneWayM)) >= 0.05 || Math.abs(casingAt(z, twoWayM) - casingAt(z, oneWayM)) >= 0.05
+            }
             val fillStops = zs.map { z -> Expression.stop(z.toFloat(), byOneway(fillAt(z, twoWayM), fillAt(z, oneWayM))) }.toTypedArray()
             val casingStops = zs.map { z -> Expression.stop(z.toFloat(), byOneway(casingAt(z, twoWayM), casingAt(z, oneWayM))) }.toTypedArray()
             val fillW = Expression.interpolate(Expression.linear(), Expression.zoom(), *fillStops)
             val casingW = Expression.interpolate(Expression.linear(), Expression.zoom(), *casingStops)
             val names = if (cls == "minor") listOf("road_minor", "bridge_street", "tunnel_minor", "tunnel_street")
                 else listOf("road_$cls", "bridge_$cls", "tunnel_$cls")
-        for (n in names) {
-                (style.getLayer(n) as? LineLayer)?.setProperties(PropertyFactory.lineWidth(fillW))
-                (style.getLayer(n + "_casing") as? LineLayer)?.setProperties(PropertyFactory.lineWidth(casingW))
+            for (n in names) {
+                if (split && onewayTwinsOn()) {
+                    onewayTwin(style, n, oneway, byZoom { fillAt(it, twoWayM) }, byZoom { fillAt(it, oneWayM) }, fillW)
+                    onewayTwin(style, n + "_casing", oneway, byZoom { casingAt(it, twoWayM) }, byZoom { casingAt(it, oneWayM) }, casingW)
+                } else {
+                    (style.getLayer(n) as? LineLayer)?.setProperties(PropertyFactory.lineWidth(fillW))
+                    (style.getLayer(n + "_casing") as? LineLayer)?.setProperties(PropertyFactory.lineWidth(casingW))
+                }
             }
         }
         // The names themselves. 15 is a full step past where the streets are legible.
@@ -9574,6 +9648,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
         PropertyFactory.visibility(Property.VISIBLE),
         PropertyFactory.lineColor(borderInk),
     )
+    syncOnewayTwins(style)
 }
 
 /** Known-fragile GPU stacks start in compatibility (TextureView) rendering from the FIRST
