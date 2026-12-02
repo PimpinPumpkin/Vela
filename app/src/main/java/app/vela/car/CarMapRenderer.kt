@@ -871,6 +871,8 @@ class CarMapRenderer(
         // The ground this camera can draw, kept with the snapshot it takes: a tilted camera has
         // ground behind it, and the overlays must not project a point from there.
         val clip = FrontClip(target.lat, target.lng, bearingUsed, CarFraming.behindLimitPx(tilt, height.toDouble()) * mpp)
+        val zoomUsed = zoom
+        val tiltUsed = tilt
         val startedMs = android.os.SystemClock.elapsedRealtime()
         runCatching {
             snap.setSize(width, height)
@@ -896,7 +898,7 @@ class CarMapRenderer(
                     return@start
                 }
                 lastSnapshot = result
-                draw(result, bearingUsed, clip)
+                draw(result, bearingUsed, clip, zoomUsed, tiltUsed)
                 if (dirty) { dirty = false; requestRender() }
             }, { rendering = false })
         }.onFailure { rendering = false }
@@ -978,9 +980,9 @@ class CarMapRenderer(
     // The ground the snapshot being drawn can show ([FrontClip]); set by [draw] for [project].
     private var frontClip: FrontClip? = null
 
-    /** Draws [snap], rendered with the camera bearing [camUsed], and the overlays on it. [clip]
-     *  is the ground that camera can show. */
-    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip) {
+    /** Draws [snap], rendered with the camera bearing [camUsed], [zoomUsed], [tiltUsed], and the
+     *  overlays on it. [clip] is the ground that camera can show. */
+    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip, zoomUsed: Double, tiltUsed: Double) {
         frontClip = clip
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
@@ -1012,10 +1014,10 @@ class CarMapRenderer(
             // Each overlay guarded so a projection hiccup in one can't blank the rest.
             val preview = previewRoute
             if (navigating()) {
-                runCatching { drawRoute(canvas, snap, sx, sy) }
+                runCatching { drawRoute(canvas, snap, sx, sy, zoomUsed, tiltUsed) }
                 // Under the light and sign glyphs, as on the phone: the stop sign or light at a
                 // turn stays visible on top of its arrow.
-                runCatching { drawTurnArrows(canvas, snap, sx, sy) }
+                runCatching { drawTurnArrows(canvas, snap, sx, sy, zoomUsed, tiltUsed) }
                 runCatching { drawCorridor(canvas, snap, sx, sy) }
             } else if (preview != null && preview.polyline.size >= 2) {
                 // Preview screen: the whole route in blue, framed, scaled by the user's line width setting.
@@ -1056,13 +1058,13 @@ class CarMapRenderer(
     /** Perspective stroke width at screen vertical position [y] for a route line of [basePx]:
      *  scales with the user's route-line multiplier, zoom level, camera tilt angle, and screen depth
      *  (wider in the foreground near the bottom of the tilted view, tapering toward the horizon). */
-    private fun routeStrokeAt(basePx: Float, y: Float): Float {
+    private fun routeStrokeAt(basePx: Float, y: Float, zoomUsed: Double, tiltUsed: Double): Float {
         val mult = app.vela.ui.NavLineWidth.currentMultiplier()
-        val zoomScale = ((zoom - 11.5) / 5.5).coerceIn(0.60, 1.20).toFloat()
-        val sinTilt = kotlin.math.sin(Math.toRadians(tilt.coerceIn(0.0, 65.0))).toFloat()
+        val zoomScale = ((zoomUsed - 11.5) / 5.5).coerceIn(0.60, 1.20).toFloat()
+        val sinTilt = kotlin.math.sin(Math.toRadians(tiltUsed.coerceIn(0.0, 65.0))).toFloat()
         val h = height.coerceAtLeast(1).toFloat()
         val depthScale = (1f + sinTilt * ((y / h) - 0.65f) * 0.90f).coerceIn(0.45f, 1.28f)
-        return (basePx * mult * zoomScale * depthScale).coerceAtLeast(3f)
+        return (basePx * mult * zoomScale * depthScale).coerceAtLeast(3f * mult)
     }
 
     /** Draws [poly] over [range] with perspective width tapering when the camera is tilted, or as a
@@ -1076,9 +1078,16 @@ class CarMapRenderer(
         sy: Float,
         paint: Paint,
         basePx: Float,
+        zoomUsed: Double,
+        tiltUsed: Double,
+        proportionalToRoute: Boolean = false,
     ) {
-        if (tilt <= 1.0) {
-            paint.strokeWidth = routeStrokeAt(basePx, height * 0.65f)
+        fun widthAt(y: Float): Float =
+            if (proportionalToRoute) routeStrokeAt(20f, y, zoomUsed, tiltUsed) * (basePx / 20f)
+            else routeStrokeAt(basePx, y, zoomUsed, tiltUsed)
+
+        if (tiltUsed <= 1.0) {
+            paint.strokeWidth = widthAt(height * 0.65f)
             canvas.drawPath(pathOf(snap, poly, range, sx, sy), paint)
             return
         }
@@ -1094,7 +1103,7 @@ class CarMapRenderer(
                 val t = clip.crossing(before.lat, before.lng, cur.lat, cur.lng)
                 val crossPt = projectRaw(snap, before.lat + (cur.lat - before.lat) * t, before.lng + (cur.lng - before.lng) * t, sx, sy)
                 if (prevIn && prevPt != null && crossPt != null) {
-                    paint.strokeWidth = routeStrokeAt(basePx, (prevPt.y + crossPt.y) * 0.5f)
+                    paint.strokeWidth = widthAt((prevPt.y + crossPt.y) * 0.5f)
                     canvas.drawLine(prevPt.x, prevPt.y, crossPt.x, crossPt.y, paint)
                 }
                 prevPt = if (curIn) crossPt else null
@@ -1102,7 +1111,7 @@ class CarMapRenderer(
             if (curIn) {
                 val pt = projectRaw(snap, cur.lat, cur.lng, sx, sy)
                 if (pt != null && prevPt != null) {
-                    paint.strokeWidth = routeStrokeAt(basePx, (prevPt.y + pt.y) * 0.5f)
+                    paint.strokeWidth = widthAt((prevPt.y + pt.y) * 0.5f)
                     canvas.drawLine(prevPt.x, prevPt.y, pt.x, pt.y, paint)
                 }
                 prevPt = pt
@@ -1114,7 +1123,7 @@ class CarMapRenderer(
         }
     }
 
-    private fun drawRoute(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
+    private fun drawRoute(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float, zoomUsed: Double, tiltUsed: Double) {
         val route = navSession.state.value.route ?: return
         val poly = route.polyline
         if (poly.size < 2) return
@@ -1130,9 +1139,9 @@ class CarMapRenderer(
         // Draw the WHOLE route ahead in blue first (robust baseline — always shows), gray behind.
         // A paused drive is lavender ahead, as on the phone, with no traffic colors over it.
         val paused = navSession.state.value.paused
-        if (splitI > 0) drawPerspectiveRoute(canvas, snap, poly, 0..splitI, sx, sy, drivenPaint, 18f)
+        if (splitI > 0) drawPerspectiveRoute(canvas, snap, poly, 0..splitI, sx, sy, drivenPaint, 18f, zoomUsed, tiltUsed)
         if (splitI < poly.lastIndex) {
-            drawPerspectiveRoute(canvas, snap, poly, splitI..poly.lastIndex, sx, sy, if (paused) pausedPaint else trafficPaints[0]!!, 20f)
+            drawPerspectiveRoute(canvas, snap, poly, splitI..poly.lastIndex, sx, sy, if (paused) pausedPaint else trafficPaints[0]!!, 20f, zoomUsed, tiltUsed)
         }
         runCatching { drawDestination(canvas, snap, poly.last(), sx, sy) }
         if (paused) return
@@ -1153,7 +1162,7 @@ class CarMapRenderer(
             val a = project(snap, poly[i], sx, sy) ?: continue
             val b = project(snap, poly[i + 1], sx, sy) ?: continue
             val p = (trafficPaints[lvl] ?: trafficPaints[0]!!).apply {
-                strokeWidth = routeStrokeAt(20f, (a.y + b.y) * 0.5f)
+                strokeWidth = routeStrokeAt(20f, (a.y + b.y) * 0.5f, zoomUsed, tiltUsed)
             }
             canvas.drawLine(a.x, a.y, b.x, b.y, p)
         }
@@ -1170,7 +1179,7 @@ class CarMapRenderer(
     private val headEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A1470"); style = Paint.Style.FILL }
     private val headBody = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
 
-    private fun drawTurnArrows(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
+    private fun drawTurnArrows(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float, zoomUsed: Double, tiltUsed: Double) {
         val st = navSession.state.value
         val route = st.route ?: return
         if (st.paused || !app.vela.ui.TurnArrows.on.value) return
@@ -1180,18 +1189,17 @@ class CarMapRenderer(
             arrows = runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(route, step, route.polyline) }.getOrDefault(emptyList()).take(CAR_ARROWS)
         }
         val k = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f // the speed badge's scale
-        val mult = app.vela.ui.NavLineWidth.currentMultiplier()
-        arrowEdge.strokeWidth = 15f * k * mult; arrowBody.strokeWidth = 11f * k * mult
         for (a in arrows) {
             if (a.points.size < 2) continue
-            val path = pathOf(snap, a.points, a.points.indices, sx, sy)
-            canvas.drawPath(path, arrowEdge)
-            val end = project(snap, a.points.last(), sx, sy) ?: run { canvas.drawPath(path, arrowBody); continue }
+            drawPerspectiveRoute(canvas, snap, a.points, a.points.indices, sx, sy, arrowEdge, 15f * k, zoomUsed, tiltUsed, proportionalToRoute = true)
+            val end = project(snap, a.points.last(), sx, sy)
+                ?: run { drawPerspectiveRoute(canvas, snap, a.points, a.points.indices, sx, sy, arrowBody, 11f * k, zoomUsed, tiltUsed, proportionalToRoute = true); continue }
             val back = project(snap, a.points.last().destinationPoint(app.vela.core.nav.TurnArrowGeometry.HEAD_CHORD_M, a.endBearingDeg + 180.0), sx, sy)
-            val head = back?.let { arrowHead(end, it, 22f * k * mult) }
-            val headOut = back?.let { arrowHead(end, it, 22f * k * mult, grow = 2.5f * k * mult) }
+            val headScale = (routeStrokeAt(20f, end.y, zoomUsed, tiltUsed) / 20f) * k
+            val head = back?.let { arrowHead(end, it, 22f * headScale) }
+            val headOut = back?.let { arrowHead(end, it, 22f * headScale, grow = 2.5f * headScale) }
             headOut?.let { canvas.drawPath(it, headEdge) }
-            canvas.drawPath(path, arrowBody)
+            drawPerspectiveRoute(canvas, snap, a.points, a.points.indices, sx, sy, arrowBody, 11f * k, zoomUsed, tiltUsed, proportionalToRoute = true)
             head?.let { canvas.drawPath(it, headBody) }
         }
     }

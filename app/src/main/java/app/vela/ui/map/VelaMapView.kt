@@ -85,25 +85,20 @@ private const val ROUTE_LAYER = "vela-route"
 // every zoom and read THIN at nav zooms next to Google's fat stripe (user 2026-07-15). Values are
 // Google-eyeballed: browse ~unchanged, street-level noticeably wider. Widened again at street zoom
 // with the roads (2026-10-03): at the old 11-17 px it sat inside a real-width street like a pencil line.
-private fun scaleRouteStops(stops: FloatArray, mult: Float, tiltDeg: Double = 0.0): FloatArray {
-    val cosTilt = kotlin.math.cos(Math.toRadians(tiltDeg.coerceIn(0.0, 65.0))).toFloat()
-    return FloatArray(stops.size) { i ->
-        if (i % 2 == 0) stops[i]
-        else {
-            val z = stops[i - 1]
-            // Scale width stops (odd indices only; even indices are zoom levels) by the user
-            // multiplier and camera pitch foreshortening so the line follows zoom and tilt perspective.
-            val farFactor = ((18.5f - z) / 6.5f).coerceIn(0.15f, 1f)
-            val pitchScale = 1f - (1f - cosTilt) * (0.42f * farFactor)
-            stops[i] * mult * pitchScale
-        }
-    }
+private fun scaleRouteStops(stops: FloatArray, mult: Float): FloatArray =
+    FloatArray(stops.size) { i -> if (i % 2 == 0) stops[i] else stops[i] * mult }
+
+private fun routePitchScale(z: Double, tiltDeg: Double): Double {
+    if (tiltDeg <= 0.0) return 1.0
+    val cosTilt = kotlin.math.cos(Math.toRadians(tiltDeg.coerceIn(0.0, 65.0)))
+    val farFactor = ((18.5 - z) / 6.5).coerceIn(0.15, 1.0)
+    return 1.0 - (1.0 - cosTilt) * (0.42 * farFactor)
 }
 
 private fun routeWidth(tiltDeg: Double = 0.0, distScale: Float = 1f): Expression {
     val mult = app.vela.ui.NavLineWidth.currentMultiplier() * distScale
-    val base = scaleRouteStops(ROUTE_BASE_STOPS, mult, tiltDeg)
-    return realWidthCurve(base, ROUTE_REAL_M * mult, ROUTE_CAP_DP * mult)
+    val base = scaleRouteStops(ROUTE_BASE_STOPS, mult)
+    return realWidthCurve(base, ROUTE_REAL_M * mult, ROUTE_CAP_DP * mult, tiltDeg)
 }
 private val ROUTE_BASE_STOPS = floatArrayOf(10f, 6.5f, 13f, 8.5f, 14f, 9.8f, 15f, 11.4f, 16f, 13.2f, 17.5f, 17f, 18.5f, 20.4f)
 // The stripe in meters from street zoom in (2026-10-03, "the blue line is thinner than the road"):
@@ -118,7 +113,7 @@ private const val ROUTE_CAP_DP = 32.0
 // 4 to 8 px they were no wider than the streets under them at city zooms and read as roads.
 private fun altRouteWidth(tiltDeg: Double = 0.0): Expression {
     val mult = app.vela.ui.NavLineWidth.currentMultiplier()
-    return realWidthCurve(scaleRouteStops(ALT_BASE_STOPS, mult, tiltDeg), ALT_REAL_M * mult, ALT_CAP_DP * mult)
+    return realWidthCurve(scaleRouteStops(ALT_BASE_STOPS, mult), ALT_REAL_M * mult, ALT_CAP_DP * mult, tiltDeg)
 }
 private val ALT_BASE_STOPS = floatArrayOf(10f, 5.8f, 13f, 7.6f, 14f, 8.8f, 15f, 10.2f, 16f, 11.8f, 17.5f, 15.3f, 18.5f, 18.7f)
 private const val ALT_REAL_M = 7.65
@@ -135,7 +130,7 @@ private fun altRouteEdgeWidth(mult: Float = app.vela.ui.NavLineWidth.currentMult
 private fun altRouteEdgeGap(tiltDeg: Double = 0.0): Expression {
     val mult = app.vela.ui.NavLineWidth.currentMultiplier()
     val edgeScale = mult.coerceAtMost(1f)
-    return realWidthCurve(scaleRouteStops(ALT_BASE_STOPS, mult, tiltDeg), ALT_REAL_M * mult, ALT_CAP_DP * mult) { z ->
+    return realWidthCurve(scaleRouteStops(ALT_BASE_STOPS, mult), ALT_REAL_M * mult, ALT_CAP_DP * mult, tiltDeg) { z ->
         // the edge's own width each side: 1 dp at z10, 1.5 at z14, 2 from z16, scaled down for thin multipliers
         2 * edgeScale * when { z <= 10 -> 1.0; z <= 14 -> 1.0 + (z - 10) / 8; z <= 16 -> 1.5 + (z - 14) / 4; else -> 2.0 }
     }
@@ -9363,17 +9358,17 @@ private fun roadWidthScale(): Double = (app.vela.ui.AppTune.local("roadWidthScal
 
 /** A line's width by zoom: the wider of [base] (dp stops, exponential 1.5) and [realM] meters at
  *  [roadWidthScale], capped at [capDp], less [minus] (dp) at each zoom. Stops every half level. */
-private fun realWidthCurve(base: FloatArray, realM: Double, capDp: Double, minus: (Double) -> Double = { 0.0 }): Expression {
+private fun realWidthCurve(base: FloatArray, realM: Double, capDp: Double, tiltDeg: Double = 0.0, minus: (Double) -> Double = { 0.0 }): Expression {
     val stops = (10..40).map { it / 2.0 }.map { z ->
-        Expression.stop(z.toFloat(), (realWidthDp(base, realM, capDp, z) - minus(z)).coerceAtLeast(0.0).toFloat())
+        Expression.stop(z.toFloat(), (realWidthDp(base, realM, capDp, z, tiltDeg) - minus(z)).coerceAtLeast(0.0).toFloat())
     }.toTypedArray()
     return Expression.interpolate(Expression.linear(), Expression.zoom(), *stops)
 }
 
 /** [realWidthCurve]'s width at zoom [z], in dp. */
-private fun realWidthDp(base: FloatArray, realM: Double, capDp: Double, z: Double): Double {
+private fun realWidthDp(base: FloatArray, realM: Double, capDp: Double, z: Double, tiltDeg: Double = 0.0): Double {
     val m = realM * roadWidthScale()
-    return maxOf(RoadWidths.expInterp(base, z, 1.5), if (m > 0) minOf(capDp, RoadWidths.dp(m, z)) else 0.0)
+    return maxOf(RoadWidths.expInterp(base, z, 1.5), if (m > 0) minOf(capDp, RoadWidths.dp(m, z)) else 0.0) * routePitchScale(z, tiltDeg)
 }
 
 /** Street-name spacing by zoom (2026-10-03, issue #655): [base] px up to z16, widening to
@@ -12039,8 +12034,8 @@ private const val ROUTE_OUTLINE_DP = 1.25
 private fun routeOutlineWidth(tiltDeg: Double = 0.0, distScale: Float = 1f): Expression {
     val mult = app.vela.ui.NavLineWidth.currentMultiplier() * distScale
     val edgeScale = mult.coerceAtMost(1f)
-    val base = scaleRouteStops(ROUTE_BASE_STOPS, mult, tiltDeg)
-    return realWidthCurve(base, ROUTE_REAL_M * mult, ROUTE_CAP_DP * mult) { z ->
+    val base = scaleRouteStops(ROUTE_BASE_STOPS, mult)
+    return realWidthCurve(base, ROUTE_REAL_M * mult, ROUTE_CAP_DP * mult, tiltDeg) { z ->
         -2.0 * ROUTE_OUTLINE_DP * edgeScale * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
     }
 }
