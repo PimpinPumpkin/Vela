@@ -3745,7 +3745,12 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   on the corner and the bubble moves `NAV_TURN_NUDGE_DP` (32 dp) on screen along the new street's
   direction mirrored through the corner (`TurnCallout.nudgeDeg`, the layer's icon and text
   translate, anchored to the map), the same at every zoom. Stepped 20 m along the street instead,
-  the bubble left the screen at the zoom the camera takes at a stop. A roundabout's exit, bubble centered over its tail, steps into the new street
+  the bubble left the screen at the zoom the camera takes at a stop. A side bubble that would
+  run off the screen's edge reaches the other way while its own side has no room
+  (`turnCalloutSide`: its text measured bold at 13.5 dp, at most 12 em, plus 18 dp; 8 dp kept to
+  the edge; checked every 150 ms, the feature re-sent only when the side changes). It goes back
+  once its own side has 16 dp more than it needs, so it does not flap. Before, a left turn near
+  the right edge had its street name cut off (user drive 2026-12-02). A roundabout's exit, bubble centered over its tail, steps into the new street
   until 30 m clear (`TURN_CALLOUT_STEPS_M`, up to 60 m). That street leaves the white
   cross-street callouts.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge

@@ -2168,15 +2168,16 @@ fun VelaMapView(
         }
         if (src == null) return@LaunchedEffect
         val c = navTurnCallout.takeIf { navMode }
-        src.setGeoJson(
-            if (c == null) FeatureCollection.fromFeatures(emptyList())
+        fun upload(side: String?) = src.setGeoJson(
+            if (c == null || side == null) FeatureCollection.fromFeatures(emptyList())
             else FeatureCollection.fromFeature(
                 Feature.fromGeometry(Point.fromLngLat(c.at.lng, c.at.lat)).apply {
                     addStringProperty("name", c.label)
-                    addStringProperty("side", c.side)
+                    addStringProperty("side", side)
                 },
             ),
         )
+        upload(c?.side)
         // A light, stop sign or camera on the corner: the bubble moves a fixed few dp along the
         // cross street, away from the turn (TurnCallout.nudgeDeg), the same on screen at any zoom.
         val off = c?.nudgeDeg?.let { d ->
@@ -2189,6 +2190,29 @@ fun VelaMapView(
                 PropertyFactory.iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_MAP),
                 PropertyFactory.textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_MAP),
             )
+        }
+        // A bubble reaching off the screen's edge goes to the other side of its corner while
+        // its own side has no room, and comes back once it does (user drive 2026-12-02: a left
+        // turn near the right edge had its street name cut off). One point feature, re-sent
+        // only when the side changes.
+        if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
+        val d = context.resources.displayMetrics.density
+        val bubbleW = run {
+            val p = android.graphics.Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = 13.5f * d }
+            minOf(p.measureText(c.label), 12f * 13.5f * d) + NAV_TURN_BUBBLE_PAD_DP * d
+        }
+        var shown = c.side
+        while (true) {
+            kotlinx.coroutines.delay(NAV_TURN_SIDE_TICK_MS)
+            val side = runCatching {
+                val map = mapRef ?: return@runCatching null
+                val x = map.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(c.at.lat, c.at.lng)).x
+                turnCalloutSide(c.side, shown, x, mapView.width.toFloat(), bubbleW, NAV_TURN_EDGE_DP * d, NAV_TURN_BACK_SLACK_DP * d)
+            }.getOrNull() ?: continue
+            if (side != shown) {
+                shown = side
+                runCatching { upload(side) }
+            }
         }
     }
     // ROUTE SHIELDS: the number of the road being driven, on the route line (RouteShields). The
@@ -7596,6 +7620,12 @@ private const val NAV_TURN_SRC = "vela-nav-turn-src"
 private const val NAV_TURN_LAYER = "vela-nav-turn"
 /** How far the turn bubble moves off a corner with a light, stop sign or camera on it, dp. */
 private const val NAV_TURN_NUDGE_DP = 32.0
+// The turn bubble's room check (turnCalloutSide): text padding and tail, the gap kept to the
+// screen's edge, how much more room its own side needs before it goes back, and how often.
+private const val NAV_TURN_BUBBLE_PAD_DP = 18f
+private const val NAV_TURN_EDGE_DP = 8f
+private const val NAV_TURN_BACK_SLACK_DP = 16f
+private const val NAV_TURN_SIDE_TICK_MS = 150L
 
 private var lastNavLabelKey: Any? = null // self-gate: (on, dark, exclude) - nulled on style reload
 
