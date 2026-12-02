@@ -399,7 +399,8 @@ the first run stays one page shorter. With it on:
   stop-board fallback. The All reviews page is not offered.
 - Street View answers "no coverage" and its button is hidden.
 - The traffic overlay is off, and satellite stops falling back to Google's imagery for the
-  close zooms.
+  close zooms: where Esri's imagery ends early (often z17 or z18 outside towns), its last level
+  is stretched instead.
 - A shared Google Maps list cannot open, because its places exist only on Google's servers.
 
 The calibration fetch (GitHub), the basemap, the open routers, Transitous, cameras, road

@@ -125,9 +125,9 @@ data class MapUiState(
     val startZoom: Double? = null,
     // The satellite imagery's capture year for the viewport (Esri metadata), shown in the attribution.
     val imageryYear: String? = null,
-    // Deep satellite imagery for this area (issue #244): 0 = none known, 20..22 = Esri serves
-    // native tiles to that level here, -1 = Esri tops out at 19 so the Google imagery fallback
-    // fills the deep zooms instead. Probed per area from Esri's own tilemap availability index.
+    // Deep satellite imagery for this area (issues #244, #1018): 0 = none known, 20..22 = Esri
+    // serves native tiles to that level here, -17..-19 = Esri tops out at that level so Google's
+    // imagery covers past it ([SatDeep]). Probed per area from Esri's own tilemap availability index.
     val satDeep: Int = 0,
     val recenterTick: Int = 0, // bumped per recenter tap so the map force-moves even if "centered"
     val myLocation: LatLng? = null,
@@ -10475,8 +10475,9 @@ class MapViewModel @Inject constructor(
      *  capped at z19 (Esri's safe global max), so past that the renderer just stretched the z19
      *  tile - the "blurry and unusable" report. Esri actually serves native z20+ in many areas and
      *  publishes per-tile availability on the same service (`tilemap`), so this probes 22→21→20 at
-     *  the view center and reports the deepest level with data; where Esri tops out at 19 the map
-     *  falls back to Google's imagery tiles for the deep zooms (Google upsamples rather than 404s
+     *  the view center and reports the deepest level with data; where Esri tops out at 19 or lower
+     *  (17 or 18 is common outside towns, issue #1018) the map falls back to Google's imagery tiles
+     *  from there (Google upsamples rather than 404s
      *  outside cities, so the fallback never paints holes). Area-cached like the other viewport
      *  probes; a fetch failure caches nothing so the next idle retries. */
     private fun refreshSatDeep(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
@@ -10510,7 +10511,17 @@ class MapViewModel @Inject constructor(
                         if (!esriTileExists(cLat, cLng, lvl)) break
                         found = lvl
                     }
-                    found
+                    // Esri stops at or below 19 here. Rural imagery often ends at 17 or 18, and
+                    // past its last level Esri draws a "Map data not yet available" tile (issue
+                    // #1018), so find the level and cover from there.
+                    if (found < 0) {
+                        kotlin.coroutines.coroutineContext.ensureActive()
+                        found = if (esriTileExists(cLat, cLng, 19)) 19 else {
+                            kotlin.coroutines.coroutineContext.ensureActive()
+                            if (esriTileExists(cLat, cLng, 18)) 18 else 17
+                        }
+                    }
+                    SatDeep.of(found)
                 }.getOrNull()
             } ?: return@launch // network failure: don't cache the box, retry on the next idle
             val padLat = (north - south) * 0.5; val padLng = (east - west) * 0.5
@@ -11531,7 +11542,7 @@ class MapViewModel @Inject constructor(
          *  layer and re-lays out the map, so at a downloaded region's edge this is what keeps a pan
          *  along the border from stuttering on every camera idle (issue #552). */
         const val BASEMAP_SWAP_COOLDOWN_MS = 2_000L
-        const val SAT_DEEP_PROBE_ZOOM = 17.0 // probe deep-imagery availability once this close (tiles ready before the blur)
+        const val SAT_DEEP_PROBE_ZOOM = 16.0 // probe deep-imagery availability once this close (a cover from 16.6 where Esri ends at 17, issue #1018)
         // One glyph per intersection: per-approach OSM nodes within this radius merge before draw.
         // 30 m was the spoken pass-the-light radius and it is too tight for a real four-way, where
         // the stop line on each approach sits well back from the middle: a wide junction drew two

@@ -65,7 +65,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: Google's own short steps, or the on-phone router | Yes | Downloaded `.obf` region |
 | Traffic and live ETA | Google directions | Yes | No |
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
-| Traffic layer; satellite past z19 | Google raster tiles, both off by default | Yes | No |
+| Traffic layer; satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, both off by default | Yes | No |
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
@@ -5655,14 +5655,23 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
   distance from the camera and expire as the car moves, so the colored bands along a highway
   grew, shrank and blinked (issue 733). It comes back when the drive ends.
-- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z17
+- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z16
   (`SAT_DEEP_PROBE_ZOOM`) `refreshSatDeep` probes Esri's availability index at the view center, 20
-  then 21 then 22, stopping at the first missing level. `ensureSatelliteDeep` adds one raster
-  layer above the base at the probed level, or Google's imagery to z21 where Esri stops at 19.
-  "Use Vela without Google" leaves that fallback out.
-- The deep layer cross-fades in, opacity 0 at z18.6 to 1 at z19.6, because the deeper tiles are a
-  different capture program. Its minzoom is `SAT_DEEP_MIN_ZOOM` (18.6), so it loads no tiles while
-  invisible.
+  then 21 then 22, stopping at the first missing level. Without 20 it asks for 19, then 18, and
+  takes 17 when both are missing: outside towns Esri's imagery often ends at 17 or 18, and past
+  its last level Esri serves a gray "Map data not yet available" tile, not a 404 (issue #1018).
+  `MapUiState.satDeep` holds the answer (`SatDeep`): 20 to 22 for Esri's own deeper level, -17 to
+  -19 for Google's imagery past Esri's last level.
+- `ensureSatelliteDeep` adds one raster layer above the base: Esri at the probed level, or
+  Google's imagery to z21. "Use Vela without Google" replaces Google with Esri's own last level
+  stretched where it ends at 17 or 18, and leaves the cover out where it ends at 19 (the base
+  stretches its own z19).
+- Over Esri's own deeper tiles and over Google where Esri ends at 19, the cover cross-fades in,
+  opacity 0 at z18.6 to 1 at z19.6, because the deeper tiles are a different capture program.
+  Where Esri ends at 17 or 18 (T) Google fades in from T-0.4 and is opaque by T+0.5, the zoom the
+  base asks for the missing level; Esri's own last level stretched shows from T+0.4 at once. The
+  layer's minzoom is the fade's first stop, so it loads no tiles while invisible. The credit under
+  the map (`SatelliteCredit`) names Google from the same stops.
 
 #### Attribution
 

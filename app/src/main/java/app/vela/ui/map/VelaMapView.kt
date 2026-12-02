@@ -944,7 +944,7 @@ fun VelaMapView(
     transitTrains: Boolean = true, // ...and trains
     transitLines: List<app.vela.core.data.transit.Transitous.MapLine> = emptyList(), // track in each line's own color, drawn over the plain highlight
     satelliteOn: Boolean = false, // Esri World Imagery raster under the symbol layers (map button)
-    satDeep: Int = 0, // deep imagery for this area (issue #244): 0 none, 20..22 Esri native level, -1 Google fallback
+    satDeep: Int = 0, // deep imagery for this area (issues #244, #1018): see SatDeep
     topographyOn: Boolean = false, // terrain-relief hillshade; OFF by default (Google-style)
     previewTarget: LatLng?,
     navOverviewTick: Int = 0, // bumped by the in-nav Overview button — fly the camera out to the whole route
@@ -1995,7 +1995,7 @@ fun VelaMapView(
     LaunchedEffect(satelliteOn, satDeep, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         // -1 is the Google imagery fallback where Esri tops out; without Google, no deep layer.
-        runCatching { ensureSatelliteDeep(style, satelliteOn, if (satDeep == -1 && app.vela.ui.GoogleFree.on.value) 0 else satDeep) }
+        runCatching { ensureSatelliteDeep(style, satelliteOn, SatDeep.forStyle(satDeep, app.vela.ui.GoogleFree.on.value)) }
     }
 
     // Transit itinerary preview (issue #233): draw/clear the expanded chooser row's legs.
@@ -8811,16 +8811,16 @@ private const val SAT_DEEP_SRC = "vela-sat-deep-src" // suffixed with the provid
 // rather than 404s, so the fallback never paints holes; true 404s (open ocean) fall back to the
 // overzoomed parent tile like any failed raster fetch.
 private const val SAT_G_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
-private const val SAT_DEEP_MIN_ZOOM = 18.6f // = the cross-fade's first stop; below it the layer was invisible yet loading tiles
 
 /** The deep-imagery layer for the current area: Esri at its probed native max level, or the Google
  *  fallback to z21. The source id carries provider+level, so moving between areas with different
  *  coverage tears the stale source down instead of stretching its old cap. Idempotent like
  *  [ensureSatellite]; `deep == 0` (or satellite off) removes everything. */
 private fun ensureSatelliteDeep(style: Style, on: Boolean, deep: Int) {
+    val google = deep < 0
     val wantId = when {
         !on || deep == 0 -> null
-        deep == -1 -> "$SAT_DEEP_SRC-g"
+        google -> "$SAT_DEEP_SRC-g$deep"
         else -> "$SAT_DEEP_SRC-esri-$deep"
     }
     val current = style.getLayer(SAT_DEEP_LAYER)
@@ -8830,8 +8830,10 @@ private fun ensureSatelliteDeep(style: Style, on: Boolean, deep: Int) {
     style.sources.filter { it.id.startsWith(SAT_DEEP_SRC) }.forEach { runCatching { style.removeSource(it) } }
     if (wantId == null) return
     val base = style.getLayer(SAT_LAYER) ?: return // base imagery must exist to sit on
-    val tiles = if (deep == -1) SAT_G_TILES else SAT_TILES
-    val max = if (deep == -1) 21f else deep.toFloat()
+    val tiles = if (google) SAT_G_TILES else SAT_TILES
+    // Google to z21; Esri at its own level, which MapLibre stretches past it.
+    val max = if (google) 21f else deep.toFloat()
+    val (fadeFrom, fadeTo) = SatDeep.fade(deep)
     style.addSource(RasterSource(wantId, TileSet("2.2.0", tiles).apply { maxZoom = max }, 256))
     val layer = RasterLayer(SAT_DEEP_LAYER, wantId).withProperties(
         // Same dim + desaturate as the base imagery so labels stay readable (see ensureSatellite).
@@ -8842,15 +8844,18 @@ private fun ensureSatelliteDeep(style: Style, on: Boolean, deep: Int) {
         // mosaic, so the handover is an era/lighting flip in the data itself - Google's app has
         // the same seam and hides it exactly this way. Below the fade the base (era A) shows
         // through; by z19.6 the deep capture (era B) fully owns the view.
+        // Where Esri stops at 17 or 18 (issue #1018) the fade sits lower and ends by the zoom the
+        // base asks for the missing level, and Esri's own last level stretched needs none.
         PropertyFactory.rasterOpacity(
-            Expression.interpolate(
+            if (fadeTo > fadeFrom) Expression.interpolate(
                 Expression.linear(), Expression.zoom(),
-                Expression.stop(18.6f, 0f),
-                Expression.stop(19.6f, 1f),
-            ),
+                Expression.stop(fadeFrom, 0f),
+                Expression.stop(fadeTo, 1f),
+            ) else Expression.literal(1f),
         ),
     )
-    layer.minZoom = SAT_DEEP_MIN_ZOOM
+    // The fade's first stop: below it the layer would be invisible yet loading tiles.
+    layer.minZoom = fadeFrom
     style.addLayerAbove(layer, base.id)
 }
 
