@@ -788,7 +788,7 @@
     <string name="settings_building_debug">Debug gebouwenlaag</string>
     <string name="settings_building_debug_hint">Toont een klein label op de kaart met de status van het aanvullen van gebouwen (uit / niets hier / verborgen / tekenen). Hulpmiddel om te testen; zet uit voor normaal gebruik.</string>
     <string name="settings_nav_trace">Trace van navigatiesoepelheid</string>
-    <string name="settings_nav_trace_hint">Legt vast hoe de kaartcamera beweegt terwijl je navigeert, zodat een schokkende of zwevende kaart onderzocht kan worden. Bevat geen locatiegegevens, alleen richtingen, snelheden en tijden, dus je kunt het veilig aan een bugrapport toevoegen.</string>
+    <string name="settings_nav_trace_hint">Legt vast hoe de kaartcamera beweegt terwijl je navigeert, zodat een schokkende of zwevende kaart onderzocht kan worden. Het bevat geen locatiegegevens en ritten die je hieronder selecteert en deelt.</string>
     <string name="settings_nav_trace_export">Navigatietrace delen</string>
     <string name="settings_nav_trace_empty">Nog geen trace opgenomen. Navigeer eerst ergens naartoe.</string>
     <string name="settings_voice_vela_name">Vela-stem (%1$s)</string>
@@ -1611,4 +1611,5 @@
     <string name="settings_toll_option_hint">Vraagt bij het pannen van een rit, ook om dezelfde reis waarbij tol wordt vermeden. Als de snelste route verschilt, is deze gemarkeerd. Er kan tol worden geheven en de route zonder tol wordt ernaast vermeld, elk met zijn eigen tijd en afstand. Nog één routebeschrijving aanvraag per reis.</string>
     <string name="mapvm_gpx_matching">%1$s overeenstemmen met de wegen…</string>
     <string name="settings_car_lanes_hint">Uit, de afslagkaart van de auto vertoont geen rijstroken, waardoor deze niet inzoomt wanneer de afslag nadert. De telefoon blijft ze weergeven.</string>
+    <string name="mapscreen_vela_voice">Vela voice</string>
 </resources>
