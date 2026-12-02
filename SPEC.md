@@ -8342,7 +8342,8 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
   build skips the publish. When the newer push changed a workflow file GitHub refused the older
   run's tag with HTTP 403 on every retry.
 - `issue-triage.yml` comments on a new issue with earlier ones that share its wording and labels
-  a bug report from an outdated build `incomplete`. It never closes one.
+  a bug report from an outdated build `incomplete`. It never closes one. Refused for the
+  repository's API rate limit, it ends green with a warning and the issue goes untriaged.
 - `download-stats.yml` snapshots release download counts, repository traffic and per-region
   asset counts weekly into `docs/stats` (`scripts/download-stats.sh`). They are byproducts of
   hosting and they expire. `docs/stats/README.md` says how to read them.
