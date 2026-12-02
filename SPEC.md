@@ -1374,6 +1374,12 @@ reply with no step list at all gets a start covering the trip and an arrival
   (200 m) is the ramp splitting inside its curve, and becomes a fork of the same side ("Keep
   right"). `ExitForkTest`, `OsrmRouterTest.aBareExitTakesTheRoadItLeadsTo`,
   `OsrmRouterTest.aBareTurnJustPastARampStartIsAKeep`.
+- `foldRepeatedExits`, the last pass of `consolidateExits`: a ramp step whose line repeats the
+  ramp step's just before it (the same number or sign, the same side, a signed line, within
+  `REPEATED_EXIT_MAX_M`, 1,000 m) is the same exit and folds into the first, which keeps its place
+  and takes the second's length and time. OpenStreetMap can sign an exit lane and the ramp past it
+  alike, and the map matcher then gives two "Take exit 173" steps 419 m apart. A bare ramp line is
+  never folded. `OsrmRouterTest.anExitSignedTwiceOnTheLaneAndTheRampIsOneExit`.
 - `RouteGeometry.foldSameRoadMerges` folds a merge onto the road the driver is already on into
   the step before, which takes its length, road and ref. "Already on" means the road or ref the
   earlier steps entered is the merge's, or the step before pointed toward it and has run more
