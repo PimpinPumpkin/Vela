@@ -14,10 +14,10 @@ object ExitLabel {
         "exit", "sortie", "ausfahrt", "abfahrt", "salida", "uscita", "saída", "saida", "afrit", "afslag",
         "выход", "съезд", "виїзд", "з'їзд", "zjazd", "wyjazd", "avfart", "kijárat", "יציאה", "出口", "出口ランプ",
     )
-    private val NUM = "([0-9]{1,3}[A-Za-z]?(?:\\s*[-–/]\\s*[0-9]{1,3}[A-Za-z]?)?)"
-    private val PATTERNS = WORDS.map { w -> Regex("(?i)" + Regex.escape(w) + "[\\s:\u00a0]*" + NUM) }
+    internal const val NUMBER_PATTERN = """[0-9]{1,3}[A-Za-z]?(?:\s*[-\u2013/]\s*[0-9]{1,3}[A-Za-z]?)?"""
+    private val PATTERNS = WORDS.map { w -> Regex("(?i)" + Regex.escape(w) + "[\\s:\u00a0]*($NUMBER_PATTERN)") }
     // Chinese and Japanese put the number BEFORE the word ("12B出口"), with no space.
-    private val SUFFIX = Regex("(?i)" + NUM + "\\s*(出口|出口ランプ)")
+    private val SUFFIX = Regex("(?i)($NUMBER_PATTERN)\\s*(出口|出口ランプ)")
 
     /** The exit number in [instruction], or null when it names no numbered exit. */
     fun of(instruction: String?): String? {

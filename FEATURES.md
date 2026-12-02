@@ -419,6 +419,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
   limit; your speed too if you switch it on, since the car has its own speedometer. The map turns
   with the car, tilts and zooms out with speed.
+- Numbered exits and highway shields appear inside the turn cue and its "then" strip on car
+  displays that support images. Text-only displays keep the same directions.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   speed badge, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
   categories, and Search with nothing typed lists them too.

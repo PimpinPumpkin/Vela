@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.sp
 import app.vela.core.nav.ShieldType
 import app.vela.core.nav.parseRouteRef
 
-private val InterstateBlue = Color(0xFF003F87)
-private val InterstateRed = Color(0xFFB01E2E)
-private val ShieldInk = Color(0xFF111111)
+internal val InterstateBlue = Color(0xFF003F87)
+internal val InterstateRed = Color(0xFFB01E2E)
+internal val ShieldInk = Color(0xFF111111)
 
 /** How far a badge grows with the text around it: with the font scale, up to this. */
 private const val SHIELD_MAX_SCALE = 1.6f
@@ -76,7 +76,7 @@ private fun shieldDirection(letter: String): String =
     app.vela.core.i18n.NavStringsRegistry.current().shieldDirection(letter)
 
 /** A US-shield/badge silhouette: rounded flat top, straight shoulders, curving to a soft point. */
-private fun shieldPath(w: Float, h: Float): Path = Path().apply {
+internal fun shieldPath(w: Float, h: Float): Path = Path().apply {
     val cr = w * 0.16f
     moveTo(cr, 0f)
     lineTo(w - cr, 0f)

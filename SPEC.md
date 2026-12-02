@@ -7565,7 +7565,15 @@ the same `:core` singletons as the phone (`CarDeps`).
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
   from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
   words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
-  host cuts it to two lines and one. A step with up to eight lanes carries them as `Lane`s and a
+  host cuts it to two lines and one. In either cue `CarSignSpan` puts up to three `CarIconSpan`s
+  over the words they depict. A numbered exit gets a green tab, including a reference such as
+  "Keep left past exit 9". A translated off-ramp clause can badge the number alone. A recognized
+  Interstate, US, state or provincial route gets its shield, with any separate cardinal in the
+  same image. `I-35W` is route 35W; `I-35 W` is route 35 west. The source artwork is 52 px
+  high. A label over 16 characters or a plate over 184 px wide stays text, as do roundabout
+  exit counts, unknown identifiers and historic routes. The cue retains its words for hosts that
+  omit images. The turn warning stays outside the spans, and `Step.road` is plain text.
+  A step with up to eight lanes carries them as `Lane`s and a
   `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The bitmap draws the phone card's lane
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
