@@ -5523,6 +5523,14 @@ to z20. Roads, bridges and tunnels of a class share one curve.
   ways, and at the whole road's width each the pair merged into one band about three times the
   route stripe. Minor and service roads keep their width, since a one-way street there is a whole
   street.
+- The one-way pieces draw on a twin layer (`<id>-1w`, filtered on `oneway`) so every road layer's
+  width reads the zoom alone. A width that reads the zoom and a feature property is worked out per
+  tile at the tile's own zoom: a far tile at lower detail on a tilted view, or a parent tile
+  standing in while its children load, drew its roads up to half as wide, with a step at the
+  tile's edge. The twins take their layer's look after each palette pass. On the emulator with
+  the tiles forced a level down (`lodShift -1`), the freeway measured 49 px with one layer and
+  62 px with the twins, the same as at full detail. Dial `onewayTwins` 0 for the single layer;
+  the car's map (a snapshotter, which cannot add layers) keeps it.
 - Browse pans at z16.6 on a Pixel 4a measure the same with Liberty's widths and these (51-59 fps).
   Repeated runs of one build on that phone vary by 5 to 7 fps of median, so a smaller gap is
   noise.
