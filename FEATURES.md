@@ -326,8 +326,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   from the phone, such as Google's or Samsung's.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
-- English voices say about 3,500 place names the local way. Street names in another script are read
-  romanized.
+- English voices say about 3,500 place names the local way. A street name in another script takes
+  OpenStreetMap's English name where it has one, on screen and aloud, Japanese and Chinese
+  included. Otherwise the voice reads it romanized, except kanji and kana.
 - 21 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian and Estonian are
   partly translated; Romanian has spoken directions and a voice.
 - "Follow system language", or pick one for Vela alone.
@@ -400,8 +401,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Look and settings
 
 - Themes are follow the system, Light, Dark, "AMOLED black" and "Day and night". "Day and night
-  while navigating" applies it to drives only.
-- "Map" sets the map light, dark or "Day and night" apart from the app, so a dark app can sit
+  while navigating" applies it to drives only. "AMOLED black for dark" makes the dark that comes
+  on by itself (the system's, "Day and night", a night drive) true black.
+- "Map" sets the map light, dark, AMOLED black or "Day and night" apart from the app, so a dark app can sit
   over a map that follows the sun. "Map look" picks the basemap style: the Vela look on
   OpenFreeMap Liberty, or OpenFreeMap's Bright, Positron, Fiord or Black (its Dark style) as
   served, on the same tiles. "Map colors" is Modern, Classic or Contrast (a night palette with

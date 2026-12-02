@@ -2325,47 +2325,8 @@ fun MapScreen(
             // so it no longer earns a spot on the map.)
             // Scale bar (below, ScaleBarReader): bottom-left over the credit, raised over the
             // free-drive speed box while that shows (speedBoxLift).
-            // Required Esri attribution while the imagery is on - bottom center, clear of the
-            // scale bar and FABs, the year centered on its own line under the credit.
-            if (app.vela.ui.SatelliteLayer.on.value) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        // Centered in the map STRIP while the landscape panel owns the left.
-                        .padding(start = if (sidePanelUp) sidePanelWidthDp else 0.dp)
-                        .padding(bottom = 16.dp + chromeLift),
-                ) {
-                    // Whose pixels are on screen. Past z19 where Esri has no native tiles the
-                    // deep layer is Google's imagery (satDeep == -1), cross-faded in over
-                    // z18.6..19.6 (ensureSatelliteDeep): credit Google there, both in the blend,
-                    // and drop Esri's capture year once Esri is no longer what you are looking at.
-                    val zoomNow = remember(metersPerPixelState.value, state.center) {
-                        val lat = state.center?.lat ?: 0.0
-                        val mpp = metersPerPixelState.value
-                        if (mpp <= 0.0) 0.0 else kotlin.math.ln(78271.517 * kotlin.math.cos(Math.toRadians(lat)) / mpp) / kotlin.math.ln(2.0)
-                    }
-                    val googleDeep = state.satDeep == -1 && zoomNow >= 18.6
-                    val googleOnly = state.satDeep == -1 && zoomNow >= 19.6
-                    Text(
-                        when {
-                            googleOnly -> stringResource(R.string.map_satellite_attribution_google)
-                            googleDeep -> stringResource(R.string.map_satellite_attribution) + " \u00b7 " + stringResource(R.string.map_satellite_attribution_google)
-                            else -> stringResource(R.string.map_satellite_attribution)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
-                    )
-                    state.imageryYear?.takeIf { !googleOnly }?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
-                        )
-                    }
-                }
-            }
+            // Required imagery credit while satellite is on (SatelliteCredit).
+            SatelliteCredit(state, metersPerPixelState, darkTheme, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
             // Also step aside while the free-drive speed box occupies the low corner (it moved
             // down level with the locate FAB, user 2026-07-14) - the follow gate alone missed a
             // moving-but-panned map, where both used to want the same spot.
