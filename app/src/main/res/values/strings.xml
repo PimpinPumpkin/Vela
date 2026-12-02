@@ -974,6 +974,9 @@
     <string name="transit_nav_towards">towards %1$s</string> <!-- format -->
     <string name="transit_nav_from">from %1$s</string> <!-- format -->
     <string name="transit_nav_get_off">Get off at %1$s</string> <!-- format -->
+    <!-- A bike-share leg, spoken: the station the bike is taken from, then the one it goes back to. -->
+    <string name="transit_nav_bike_take">Take a bike at %1$s.</string>
+    <string name="transit_nav_bike_return">Return it at %1$s.</string>
     <string name="transit_nav_next">Next</string>
     <string name="welcome_trips_title">Your drives</string>
     <string name="welcome_trips_intro">Kept on this phone so you can replay a drive or attach one to a bug report. Nothing leaves the phone unless you share it.</string>
@@ -1300,6 +1303,16 @@
     <string name="place_bike_share_no_rentals">No rentals now</string>
     <string name="place_bike_share_no_returns">No returns now</string>
     <string name="place_bike_share_closed">Out of service</string>
+    <string name="place_bike_share_ebike">E-bike</string>
+    <!-- A station's count and its name on a bike-share trip, "3 bikes at Part-Dieu". -->
+    <string name="place_bike_share_at">%1$s at %2$s</string>
+    <string name="place_bike_share_none">No bike-share trip for this one right now</string>
+    <!-- Shown on the Bike tab instead of bike-share trips when the trip has stops. -->
+    <string name="place_bike_share_no_stops">Bike share does not take stops yet</string>
+    <!-- Shown on the Bike tab instead of bike-share trips when the trip is set to leave or arrive at another time. -->
+    <string name="place_bike_share_now_only">Bike share is only for leaving now</string>
+    <!-- The Bike tab's heading over the routes for a bike of your own, below the bike-share trips. -->
+    <string name="place_bike_share_own_bike">Your bike</string>
     <string name="place_bike_share_updated_now">Updated just now</string>
     <plurals name="place_bike_share_updated_min">
         <item quantity="one">Updated %d min ago</item>

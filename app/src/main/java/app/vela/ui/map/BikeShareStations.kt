@@ -14,7 +14,6 @@ import app.vela.ui.BikeShareLayer
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -33,6 +32,12 @@ import okhttp3.OkHttpClient
  * app is on screen, and an open station's sheet takes the new counts. Nothing is asked during navigation,
  * with "Use less data", offline, or with the app in the background.
  *
+ * Only the station systems' stations are asked for: the provider groups with stations around the
+ * box come first ([Transitous.bikeShareGroupsInBox]), kept for [GROUPS_TTL_MS] over a box twice as
+ * wide ([groupsBox]). With none, nothing more is asked and nothing is drawn. A failed lookup is
+ * never kept as "none": that box is asked for with every operator's stations, and the station
+ * rules filter them.
+ *
  * Construct it ABOVE the view model's `init` and call [bind] from there: the collectors' first
  * pass runs inline.
  */
@@ -43,22 +48,30 @@ internal class BikeShareStations(
     private val http: OkHttpClient,
     /** The wait after the view settles. A test passes 0. */
     private val settleMs: Long = SETTLE_MS,
-    /** Asks for the stations in a box; null on any failure. A test passes a fake. */
-    private val fetchBox: suspend (DoubleArray) -> List<Transitous.BikeStation>? = { b ->
-        withContext(Dispatchers.IO) { runCatching { Transitous.bikeStationsInBox(http, b[0], b[1], b[2], b[3]) }.getOrNull() }
+    /** The docked systems in a box `[south, west, north, east]`; null on any failure. A test passes a fake. */
+    private val groupsOf: suspend (DoubleArray) -> List<String>? = { b ->
+        withContext(Dispatchers.IO) { runCatching { Transitous.bikeShareGroupsInBox(http, b[0], b[1], b[2], b[3]) }.getOrNull() }
+    },
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    /** Asks for the stations in a box, of those systems only when given; null on any failure. A
+     *  test passes a fake. */
+    private val fetchBox: suspend (DoubleArray, List<String>?) -> List<Transitous.BikeStation>? = { b, g ->
+        withContext(Dispatchers.IO) { runCatching { Transitous.bikeStationsInBox(http, b[0], b[1], b[2], b[3], g) }.getOrNull() }
     },
 ) {
     /** The last settled view, `[south, west, north, east, zoom]`. */
     private var view: DoubleArray? = null
     /** The padded box the shown stations came from, `[south, west, north, east]`. */
     private var box: DoubleArray? = null
-    private var job: Job? = null
-    /** A request is out. A newer view waits for it instead of canceling it ([fetch]). */
-    private var onWire = false
+    private val requests = ViewFetch(scope)
     /** When the shown stations were fetched: the wall clock for the sheet's age, the elapsed-time
      *  clock for the minute refresh, which a change of the phone's clock must not stall. */
     private var fetchedAt = 0L
     private var fetchedElapsed = -REFRESH_MS
+    /** The docked systems last found, the box they were asked for and when. */
+    private var keptGroups: List<String> = emptyList()
+    private var keptGroupsBox: DoubleArray? = null
+    private var keptGroupsAt = 0L
 
     fun bind() {
         // Turning the layer on (or off) acts at once, not at the next pan.
@@ -80,7 +93,7 @@ internal class BikeShareStations(
                     while (true) {
                         val age = SystemClock.elapsedRealtime() - fetchedElapsed
                         if (age < REFRESH_MS) { delay(REFRESH_MS - age); continue }
-                        if (box != null && job?.isActive != true) fetch(settle = 0)
+                        if (box != null) fetch(settle = 0) // a request already out is left to land
                         delay(REFRESH_MS)
                     }
                 }
@@ -91,7 +104,7 @@ internal class BikeShareStations(
         view = doubleArrayOf(south, west, north, east, zoom)
         if (!BikeShareLayer.on.value || zoom < MIN_ZOOM) {
             box = null
-            job?.cancel()
+            requests.cancel()
             if (state.value.bikeStations.isNotEmpty()) state.update { it.copy(bikeStations = emptyList()) }
             return
         }
@@ -112,28 +125,35 @@ internal class BikeShareStations(
 
     /**
      * Asks for the box around the last view after [settle] ms. A request already out is never
-     * canceled for a newer view: while the map follows a moving fix the view comes once a second,
-     * and canceling there meant a reply slower than that never landed (central Paris took 732 ms
-     * after the 350 ms settle). The view it no longer covers is asked for when it lands.
+     * canceled for a newer view ([ViewFetch]): central Paris took 732 ms after the 350 ms settle,
+     * longer than the second between views while the map follows a moving fix. The view it no
+     * longer covers is asked for when it lands.
      */
     private fun fetch(settle: Long) {
         // "Use less data" and offline keep what is drawn and ask for nothing.
         if (app.vela.core.data.LowDataMode.enabled || state.value.offline) return
-        if (onWire) return
-        job?.cancel()
-        job = scope.launch {
-            if (settle > 0) delay(settle)
-            val v = view ?: return@launch
+        requests.ask(settle, send = send@{
+            val v = view ?: return@send false
             val b = padded(v[0], v[1], v[2], v[3])
             val t0 = SystemClock.elapsedRealtime()
-            onWire = true
-            val got = try { fetchBox(b) } finally { onWire = false }
+            val groups = groups(b)
+            if (groups != null && groups.isEmpty()) {
+                // No docked system here: nothing to draw and no stations to ask for.
+                if (!BikeShareLayer.on.value || state.value.navigating) return@send false
+                box = b
+                fetchedAt = System.currentTimeMillis()
+                fetchedElapsed = SystemClock.elapsedRealtime()
+                Log.i(TAG, "bike share: no docked system in the box")
+                state.update { s -> if (s.bikeStations.isEmpty()) s else s.copy(bikeStations = emptyList()) }
+                return@send true
+            }
+            val got = fetchBox(b, groups)
             if (got == null) {
                 // A failure is never kept as "no stations": the next pan or minute asks again.
                 Log.i(TAG, "bike share: fetch failed after ${SystemClock.elapsedRealtime() - t0} ms")
-                return@launch
+                return@send false
             }
-            if (!BikeShareLayer.on.value || state.value.navigating) return@launch
+            if (!BikeShareLayer.on.value || state.value.navigating) return@send false
             val cLat = (b[0] + b[2]) / 2
             val cLng = (b[1] + b[3]) / 2
             val list = if (got.size <= MAX_STATIONS) got
@@ -141,18 +161,42 @@ internal class BikeShareStations(
             box = b
             fetchedAt = System.currentTimeMillis()
             fetchedElapsed = SystemClock.elapsedRealtime()
-            Log.i(TAG, "bike share: ${list.size} stations (${got.size} in the box) in ${SystemClock.elapsedRealtime() - t0} ms")
+            Log.i(TAG, "bike share: ${list.size} stations (${got.size} in the box, ${groups?.size ?: "all"} systems) in ${SystemClock.elapsedRealtime() - t0} ms")
             val at = fetchedAt
             state.update { s ->
                 val selected = refreshed(s.selected, list, at)
                 if (list == s.bikeStations && selected === s.selected) s else s.copy(bikeStations = list, selected = selected)
             }
+            true
+        }, landed = {
             // The map moved on while the request was out: ask for where it is now.
-            view?.let { nv -> if (!covers(b, nv[0], nv[1], nv[2], nv[3])) { job = null; onViewport(nv[0], nv[1], nv[2], nv[3], nv[4]) } }
+            val b = box
+            val nv = view
+            if (b != null && nv != null && !covers(b, nv[0], nv[1], nv[2], nv[3])) onViewport(nv[0], nv[1], nv[2], nv[3], nv[4])
+        })
+    }
+
+    /** The docked systems for box [b]: the kept ones while their box holds [b] and they are under
+     *  [GROUPS_TTL_MS] old, else a new lookup over [groupsBox]. Null when the lookup failed. */
+    private suspend fun groups(b: DoubleArray): List<String>? {
+        val kb = keptGroupsBox
+        if (kb != null && clock() - keptGroupsAt < GROUPS_TTL_MS && contains(kb, b)) return keptGroups
+        val gb = groupsBox(b)
+        val got = groupsOf(gb)
+        if (got == null) {
+            Log.i(TAG, "bike share: the systems lookup failed, asking for every operator's stations")
+            return null
         }
+        keptGroups = got
+        keptGroupsBox = gb
+        keptGroupsAt = clock()
+        return got
     }
 
     companion object {
+        /** How long the docked systems found around the view are kept. */
+        const val GROUPS_TTL_MS = 10 * 60_000L
+
         /** The id prefix of a tapped station's place, `bikeshare:<providerId>/<station id>`. */
         const val ID_PREFIX = "bikeshare:"
         /** Stations are asked for and drawn from this zoom, the transit stops' fetch zoom. */
@@ -201,6 +245,14 @@ internal class BikeShareStations(
             val padLng = (east - west) * 0.5
             return doubleArrayOf(south - padLat, west - padLng, north + padLat, east + padLng)
         }
+
+        /** The box the docked systems are asked for: the stations' box padded by half on each side,
+         *  so a pan within a box's width keeps them. */
+        internal fun groupsBox(b: DoubleArray): DoubleArray = padded(b[0], b[1], b[2], b[3])
+
+        /** Whether box [outer] holds box [inner], both `[south, west, north, east]`. */
+        internal fun contains(outer: DoubleArray, inner: DoubleArray): Boolean =
+            inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3]
 
         /** Whether box [b] still serves the view: the view fits inside it and its center sits in the
          *  box's middle half. A zoom out past the box, or a pan out of the middle, asks again. */

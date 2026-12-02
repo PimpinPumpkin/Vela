@@ -473,6 +473,8 @@
     <string name="transit_nav_from">desde %1$s</string>
     <!-- format -->
     <string name="transit_nav_get_off">Bájate en %1$s</string>
+    <string name="transit_nav_bike_take">Toma una bici en %1$s.</string>
+    <string name="transit_nav_bike_return">Devuélvela en %1$s.</string>
     <!-- format -->
     <string name="transit_nav_next">Siguiente</string>
     <string name="place_last_available">Último disponible</string>
@@ -1341,6 +1343,12 @@
     <string name="place_bike_share_no_rentals">Sin préstamos ahora</string>
     <string name="place_bike_share_no_returns">Sin devoluciones ahora</string>
     <string name="place_bike_share_closed">Fuera de servicio</string>
+    <string name="place_bike_share_ebike">Eléctrica</string>
+    <string name="place_bike_share_at">%1$s en %2$s</string>
+    <string name="place_bike_share_none">Ahora no hay viaje en bici pública para este trayecto</string>
+    <string name="place_bike_share_no_stops">La bici pública aún no admite paradas</string>
+    <string name="place_bike_share_now_only">La bici pública solo sirve para salir ahora</string>
+    <string name="place_bike_share_own_bike">Tu bici</string>
     <string name="place_bike_share_updated_now">Actualizado ahora mismo</string>
     <plurals name="place_bike_share_updated_min">
         <item quantity="one">Actualizado hace %d min</item>

@@ -835,13 +835,26 @@ off the list when it has been.
   log: a request a minute with the app on screen, none with the layer off, below z15, in the
   background or during a simulated drive, and one at once on return. A Google bike rental listing
   ("Estación de alquiler de bicicletas") opens with no departure board. Central Paris draws
-  Vélib's stations and no operator's parking spots. On an Android 14 emulator's release build:
-  Lyon and central Paris, OK on a station through the D-pad map target opens it, and a bike
-  route preview keeps the stations. The operator rules sorted all twenty operators in ten city
-  centers' replies (SPEC 8). Not seen: the counts against a station's own display, a feed that
-  sends `numDocksAvailable`, the AMOLED theme, and the layer keeping up while the map follows a
-  moving fix (a request out is no longer canceled by the next view; before that, one run at
-  about 26 km/h asked for nothing in 2.5 minutes).
+  Vélib's stations and no operator's parking spots. The box asks for the station systems'
+  stations only (`providerGroups`, SPEC 8): over central Paris at z16, one system and 19 stations
+  in 1.4 KB, where every operator's were 362 in 20.8 KB. On an Android 14 emulator's release
+  build: Lyon and central Paris, OK on a station through the D-pad map target opens it, and a
+  bike route preview keeps the stations. The operator rules sorted all twenty operators in ten
+  city centers' replies (SPEC 8). Not seen: the counts against a station's own display, a feed
+  that sends `numDocksAvailable` and the AMOLED theme.
+- Bike-share stations and stop icons keeping up while the map follows a moving fix (`ViewFetch`):
+  a request that is out is no longer canceled by the next view. Tested in units and on a still
+  phone; not seen on the move, where one run at about 26 km/h had asked for no stations in 2.5
+  minutes.
+- Bike-share trips on the Bike tab, with their stations' counts and guidance on the ride
+  (`BikeShareTripSearch`, `Transitous.planBikeShare`, SPEC 8): seen on a Pixel through adb in
+  Spanish and dark mode. Lyon, Part-Dieu to Vieux Lyon: two Vélov rides above "Your bike" in the
+  Google-style picker, the free bikes at each pickup (amber at one), one trip open at a time, and
+  the opened trip drawn in teal beside the bike route. Earlier, from the transit tab: the bike
+  router's steps, the spoken line for the ride in guidance, Vélib' rides only in central Paris,
+  and no bike-share request with the chip off. Not seen: a feed with dock counts, the guide moving
+  on at the return station with a real fix, the classic panel, English, the light theme, "Use
+  less data" and a D-pad device.
 
 ### Open from the October 2026 audit
 
@@ -968,15 +981,21 @@ Found reading everything since 0.4.1912 and not fixed yet.
   operator's GBFS directly (1,264 systems in MobilityData's catalog), which needs a bake of each
   system's area. The CityBikes API (300 requests an hour, attribution required) is the last
   resort. Not started.
-- Bike share in directions, after the stations layer. Transitous's planner already routes it:
-  `/api/v1/plan` with `RENTAL` in `directModes`, `preTransitModes` and `postTransitModes` and
-  the `BICYCLE` form factor returns a walk, a ride from one station to another and a walk,
-  alone or around a transit ride. MOTIS skips a station with no bikes for a pickup and one with
-  no free docks for a return, as of the request. Lyon, 2026-10-22: a 5 min walk to a Vélo'v
-  station, a 12 min ride, a 3 min walk, past a nearer station with no bikes. Vela reads a
-  `RENTAL` leg as a walk today (`Transitous.parseItinerary`). It needs a ride step with the
-  system and the pickup and return stations, bike guidance on that leg, and a check of the
-  return station's docks on the way that offers the next station when it fills. Not started.
+- Traffic controls, speed cameras, Flock cameras, transit lines and the satellite depth check
+  still cancel their request for each new view, so while the map follows a moving fix a reply
+  slower than the second between views never lands. They can ask through `ViewFetch` as the
+  stop icons and bike-share stations do.
+- Bike share in directions, the stations on the way. Bike-share trips are on the Bike tab
+  with their stations' counts and guidance on the ride (SPEC 8, Bike share in directions), and
+  the counts are the ones fetched with the trip. Still to do: a check of both stations on the
+  way that offers the nearest other one when the pickup runs out of bikes or the return fills. Most feeds on the
+  public instance give no dock counts (none for Lyon, Paris, Bordeaux, Berlin, Montreal or
+  Brussels on 2026-11-04), so the return check works only where one does. Not started.
+- Bike share on a trip with stops. Such a trip gets no bike-share trip today, only a line saying
+  so: the planner's `via` takes up to two transit stop ids and no coordinate. One plan per stretch
+  (start to the first stop, then on from each stop at the time the last stretch arrives), joined
+  into one trip, would give it: the bike goes back to a station near each stop and another is
+  taken after it. One more request per stop. Not started.
 - A bike lanes layer, and bike routes that show their lanes. The map draws separate cycleways
   only (`vela-bikeroutes`, OSM `highway=cycleway`). Lanes and tracks along a road (`cycleway`,
   `cycleway:left`, `cycleway:right` or `cycleway:both` set to `lane`, `track` or
