@@ -1,6 +1,7 @@
 package app.vela.core.nav
 
 import app.vela.core.model.LatLng
+import app.vela.core.model.LegTime
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
@@ -192,11 +193,15 @@ object NavEngine {
      * 1.5% of the line) of [atM]. -1 when the route carries no legs.
      */
     fun legEndingAt(route: Route, atM: Double): Int {
-        val legs = route.legTimes
-        if (legs.size < 2 || route.polyline.size < 2) return -1
+        if (route.legTimes.size < 2 || route.polyline.size < 2) return -1
+        return legEndingAt(route.legTimes, lineLength(route), atM)
+    }
+
+    internal fun lineLength(route: Route): Double = geomFor(route).cum.lastOrNull() ?: 0.0
+
+    internal fun legEndingAt(legs: List<LegTime>, total: Double, atM: Double): Int {
         val sum = legs.sumOf { it.distanceMeters }
-        if (sum <= 0.0) return -1
-        val total = geomFor(route).cum.last()
+        if (!sum.isFinite() || sum <= 0.0) return -1
         val k = total / sum
         var cum = 0.0
         var best = -1

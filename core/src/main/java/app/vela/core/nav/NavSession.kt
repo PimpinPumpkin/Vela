@@ -73,7 +73,14 @@ class NavSession @Inject constructor(
         /** The figures to the next stop, while one is ahead and measurable on this route; null on
          *  a drive with no stops left. The bottom bar shows these as its main figures. */
         val nextStop: NextStop? = null,
-    )
+        val etaTraffic: EtaTraffic? = route?.let { EtaTraffic(it) },
+    ) {
+        fun nextStopTrafficRatio(): Double? {
+            val stop = nextStop ?: return null
+            val active = route ?: return null
+            return etaTraffic?.stopRatio(nav.traveledM, stop.distanceM, NavEngine.lineLength(active))
+        }
+    }
 
     /** Distance and time to the next stop ([NavSession.nextStop]), the time carrying the same
      *  live-traffic calibration as the whole trip's. */
@@ -587,6 +594,7 @@ class NavSession @Inject constructor(
             _state.update {
                 it.copy(
                     route = r,
+                    etaTraffic = EtaTraffic(r),
                     nav = NavState(
                         distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                         remainingDistance = r.distanceMeters,
@@ -821,7 +829,7 @@ class NavSession @Inject constructor(
         if (_state.value.navigating && !_state.value.arrived) updateWalkAway(loc, speedMps)
         // A recheck starts from where the phone is, never from a dead-reckoned or held point, a
         // poor fix, or a fix the engine is already counting as off the line ([recheckFrom]).
-        if (recheckFrom(trusted, next.offRouteHits)) maybeRecheck(loc, next)
+        if (recheckFrom(trusted, next.offRouteHits)) maybeRecheck(loc, next, route)
     }
 
     /** The next stop as the engine needs it for its approach cue: its mark, its name, which side
@@ -1083,6 +1091,7 @@ class NavSession @Inject constructor(
         _state.update {
             it.copy(
                 route = faster,
+                etaTraffic = EtaTraffic(faster),
                 nav = NavState(
                     distanceToNextManeuver = faster.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                     remainingDistance = faster.distanceMeters,
@@ -1133,7 +1142,7 @@ class NavSession @Inject constructor(
     /** Set by the app after a while with no connection during a drive: the arrival time keeps its
      *  figure but shows white, as with no live traffic. Cleared when the connection is back, with
      *  [onNetworkBack] asked to re-check at once. */
-    @Volatile var trafficStale = false
+    val trafficStale = MutableStateFlow(false)
     /** Set by the app: no usable connection ([MapUiState.offline] in the app). */
     @Volatile var offline = false
     /** A reroute failed while [offline]: the banner shows where the route is ([BackToRoute])
@@ -1162,6 +1171,7 @@ class NavSession @Inject constructor(
         _state.update {
             it.copy(
                 route = candidate,
+                etaTraffic = EtaTraffic(candidate),
                 nav = NavState(
                     distanceToNextManeuver = candidate.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                     remainingDistance = candidate.distanceMeters,
@@ -1189,7 +1199,7 @@ class NavSession @Inject constructor(
         }
     }
 
-    private fun maybeRecheck(loc: LatLng, nav: NavState) {
+    private fun maybeRecheck(loc: LatLng, nav: NavState, requestedRoute: Route) {
         if (replayMode) return // hermetic replays never fetch live traffic/routes
         if (app.vela.core.data.TrackRide.isTrack(_state.value.route)) return // a track ride never looks for another route
         if (!liveRechecks) return // privacy opt-out: no periodic current-position requests
@@ -1347,6 +1357,10 @@ class NavSession @Inject constructor(
             // The same roads are not a faster route: a lower time for them is fresher traffic, and
             // the arrival time above has already taken it. Offered, it was the road being driven.
             if (sameCourse && app.vela.core.data.RouteGeometry.sameRoad(current.polyline, candidate.polyline)) {
+                if (current === requestedRoute && !current.isOffline && !candidate.isOffline && trafficAware) {
+                    val traffic = EtaTraffic(candidate, nav.traveledM)
+                    _state.update { if (it.route === current) it.copy(etaTraffic = traffic) else it }
+                }
                 note("recheck: kept current route (same road, candidate saves ${saving.toInt()} s, traffic=$trafficAware)")
                 return@launch
             }
@@ -1412,6 +1426,7 @@ class NavSession @Inject constructor(
         _state.update {
             it.copy(
                 route = r,
+                etaTraffic = EtaTraffic(r),
                 nav = NavState(
                     distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                     remainingDistance = r.distanceMeters,
@@ -1759,6 +1774,7 @@ class NavSession @Inject constructor(
             _state.update {
                 it.copy(
                     route = r,
+                    etaTraffic = EtaTraffic(r),
                     nav = lateQuiet(NavState(
                         distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                         remainingDistance = r.distanceMeters,

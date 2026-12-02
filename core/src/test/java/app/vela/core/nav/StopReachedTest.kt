@@ -8,15 +8,20 @@ import app.vela.core.diag.DiagLog
 import app.vela.core.feedback.Haptics
 import app.vela.core.i18n.NavStringsRegistry
 import app.vela.core.model.LatLng
+import app.vela.core.model.LegTime
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.voice.VoiceGuide
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The stop-reached callback ([NavSession.onStopReached]) that puts a card on screen as each stop
@@ -55,20 +60,48 @@ class StopReachedTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
-    private fun session(): NavSession {
+    private fun session(recheck: (() -> Route)? = null): NavSession {
         val ctx = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = NoPrefs
             override fun getSystemService(name: String): Any? = null
             override fun getApplicationContext(): Context = this
         }
-        // Nothing here may fetch: the drive stays on its route and rechecks are off.
         val data = java.lang.reflect.Proxy.newProxyInstance(
             MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java),
-        ) { _, m, _ -> throw AssertionError("no fetch expected: ${m.name}") } as MapDataSource
+        ) { _, m, _ ->
+            if (m.name == "directions" && recheck != null) listOf(recheck())
+            else throw AssertionError("no fetch expected: ${m.name}")
+        } as MapDataSource
         val voice = VoiceGuide(ctx).apply { muted = true }
         return NavSession(data, voice, Haptics(ctx), DiagLog(ctx)).apply {
-            liveRechecks = false
-            replayMode = true
+            liveRechecks = recheck != null
+            replayMode = recheck == null
+        }
+    }
+
+    @Test fun sameRoadTrafficReachesAStoppedCarWithoutAnotherFix() {
+        val initial = route().copy(durationInTrafficSeconds = 240.0)
+        val fresh = initial.copy(legTimes = listOf(LegTime(1000.0, 100.0, 160.0), LegTime(1000.0, 100.0, 80.0)))
+        val answer = CountDownLatch(1)
+        val processed = CountDownLatch(1)
+        val s = session { check(answer.await(5, TimeUnit.SECONDS)); fresh }
+        try {
+            s.onNote = { if (it.startsWith("recheck: kept current route (same road")) processed.countDown() }
+            s.start(initial, east(2000.0), "Library", stops = listOf(NavSession.NavStop(east(1000.0), "Reading room")))
+            // The JVM's boot clock is zero. Make the ordinary recheck due on the first fix.
+            NavSession::class.java.getDeclaredField("lastRecheckMs").apply { isAccessible = true }.setLong(s, -10_000_000L)
+            s.onLocation(east(0.0), speedMps = 0.0, accuracyM = 3.0)
+            val parked = s.state.value
+            answer.countDown()
+            assertTrue("the same-road reply was processed", processed.await(5, TimeUnit.SECONDS))
+            val changed = s.state.value
+            assertNotSame("publish the traffic change without waiting for another fix", parked, changed)
+            assertSame(parked.route, changed.route)
+            assertSame(parked.nav, changed.nav)
+            assertEquals(parked.nextStop, changed.nextStop)
+        } finally {
+            answer.countDown()
+            s.stop()
         }
     }
 

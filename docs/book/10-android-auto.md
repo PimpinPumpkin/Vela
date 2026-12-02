@@ -281,8 +281,8 @@ The host draws the turn card, and needs three things first:
    throw from their state updates, which had ended the app on the phone.
 2. `updateTrip()` with the current step and the destination. This is the host's navigation data
    channel. It also feeds the instrument cluster and a head-up display. Vela sends it when
-   something it shows has changed, and at most once a second. The drive screen is rebuilt on
-   every navigation state, several times a second, and the host drops updates sent that fast.
+   something it shows has changed, including traffic at a standstill. A screen covering the
+   drive does not interrupt this feed.
 3. An icon on the step's maneuver. Android Auto draws no card for a maneuver without one, so
    `ManeuverMapper` sets the glyph the phone's banner shows.
 
@@ -306,9 +306,10 @@ session's place list is not allowed on that display and crashes the app there.
 - Lanes are a bitmap of the phone card's lane arrows, up to eight lanes: in a lane you can use,
   the arrow for this turn is white, and everything else is gray, with a short dash between lanes.
   With lane guidance off (`CarLanes`) no step carries lanes.
-- The time left is colored by traffic with the route line's thresholds: red when the live time
-  runs more than 40% over the typical time, yellow over 15%, green below. A route without live
-  traffic leaves it the host's default color.
+- The time left is the host's own duration. With a stop ahead it is the time to that stop.
+  The trip names the stop first and the final destination second. Each estimate requests its
+  own traffic color; without traffic for the road to the stop, that time keeps the host's
+  default. [SPEC section 10.6](../../SPEC.md#106-android-auto) gives the thresholds.
 - A step's text is its short form (`NavStrings.cue`): "Exit 72B toward CA 113 N" in place of
   "Take exit 72B toward CA 113 North: Woodland". The host cuts the turn card to two lines and the
   "then" strip to one, and the arrow already shows the side, so the words lead with the exit
