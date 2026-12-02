@@ -99,7 +99,9 @@ Where Google's line leaves the open route, the steps come from the first of thes
    intersection says "Turn left onto" it, and a gentle bend on a highway with no road leaving
    it says nothing. The tiles carry no exit numbers or signs, so an exit takes them from
    Google's own exit at the same place ("Take exit 4A toward I-5 N: Redding"), along with the
-   side it leaves on. Google's reply has every step at its exact point, even though its short
+   side it leaves on. Where Google gives no side, the side is the one the line first moves 3 m
+   off the highway to, which holds for a lane that runs on beside the highway and for a loop
+   that turns 270 degrees. Google's reply has every step at its exact point, even though its short
    step list does not. Where the tiles miss an exit, Google's is said. A turn the tiles leave
    bare, such as the short middle of a jog through a street grid, takes the street of Google's
    own step at the same corner when that step turns the same way, and a bare slight bend on

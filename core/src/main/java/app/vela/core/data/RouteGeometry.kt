@@ -755,8 +755,36 @@ object RouteGeometry {
             inComplex = folded < EXIT_COMPLEX_GAP_M
             i = j
         }
+        return foldRepeatedExits(out)
+    }
+
+    /** A ramp step that says what the ramp step before it said (the same exit number or sign, on
+     *  the same side, within [REPEATED_EXIT_MAX_M]) is the same exit: OpenStreetMap can sign the
+     *  exit lane and the ramp past it alike, and the map matcher then says the exit twice, 400 m
+     *  apart. It folds into the first, which keeps its place and takes the second's length and
+     *  time. A bare ramp line is never folded: two of them can be two ramps. */
+    internal fun foldRepeatedExits(list: List<Maneuver>): List<Maneuver> {
+        val out = mutableListOf<Maneuver>()
+        for (m in list) {
+            val prev = out.lastOrNull()
+            val ramp = m.type == ManeuverType.RAMP_LEFT || m.type == ManeuverType.RAMP_RIGHT
+            val signed = m.instruction.any(Char::isDigit) || m.instruction.contains(" toward ")
+            if (ramp && signed && prev != null && prev.type == m.type && prev.distanceMeters <= REPEATED_EXIT_MAX_M &&
+                prev.instruction.equals(m.instruction, ignoreCase = true)
+            ) {
+                out[out.lastIndex] = prev.copy(
+                    distanceMeters = prev.distanceMeters + m.distanceMeters,
+                    durationSeconds = prev.durationSeconds + m.durationSeconds,
+                )
+            } else {
+                out += m
+            }
+        }
         return out
     }
+
+    /** The farthest a repeated exit sign is from the first ([foldRepeatedExits]). */
+    const val REPEATED_EXIT_MAX_M = 1000.0
 
     /** A bare turn this soon after a ramp starts is the ramp splitting ([consolidateExits]). */
     private const val RAMP_SPLIT_MAX_M = 200.0
