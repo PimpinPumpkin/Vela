@@ -2586,125 +2586,137 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(SheetPalette.row(dark))
-            .then(if (canExpand) Modifier.dpadHighlight(RoundedCornerShape(12.dp)).clickable { app.vela.ui.TransitExpanded.open[expandedKey] = !expanded; onPreview(t, !expanded) } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .background(SheetPalette.row(dark)),
     ) {
-        if (countdown != null || boardDelay != null) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                countdown?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (live) SheetPalette.TrafficGreen else ink,
-                    )
-                }
-                if (live) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(SheetPalette.TrafficGreen))
-                    Text(
-                        stringResource(R.string.place_transit_live),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = SheetPalette.TrafficGreen,
-                    )
-                }
-                boardDelay?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = SheetPalette.TrafficRed,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val range = listOfNotNull(t.departureText, t.arrivalText).joinToString(" – ")
-            Text(
-                range.ifEmpty { t.durationText.orEmpty() },
-                style = MaterialTheme.typography.titleSmall,
-                color = ink,
-                modifier = Modifier.weight(1f),
-            )
-            if (range.isNotEmpty()) {
-                t.durationText?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = dim) }
-            }
-            if (canExpand) {
-                Icon(
-                    if (expanded) Sym.ExpandLess else Sym.ExpandMore,
-                    contentDescription = if (expanded) stringResource(R.string.place_hide_steps) else stringResource(R.string.place_show_steps),
-                    tint = dim,
-                    modifier = Modifier.padding(start = 4.dp).size(20.dp),
-                )
-            }
-        }
-        if (t.lines.isNotEmpty()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                t.lines.take(4).forEachIndexed { i, line ->
-                    if (i > 0) Icon(
-                        Sym.ChevronRight,
-                        contentDescription = null,
-                        tint = dim,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    LinePill(line)
-                }
-                // More rides than fit: say how many, so the card never reads as the whole trip.
-                if (t.lines.size > 4) Text("+${t.lines.size - 4}", style = MaterialTheme.typography.labelMedium, color = dim)
-            }
-        }
-        val sub = listOfNotNull(t.frequencyText?.let { stringResource(R.string.place_every, it) }, t.distanceText, t.agency).joinToString("  ·  ")
-        if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = dim)
-        BikeShareTripSummary(t, dim)
-        if (expanded) {
-            HorizontalDivider(color = dim.copy(alpha = 0.25f))
-            // Step-by-step guidance (Moovit-style) for this itinerary.
-            if (t.steps.isNotEmpty()) {
-                Button(onClick = { onStartTransit(t) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(stringResource(R.string.place_start))
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                t.steps.forEach { TransitStepRow(it, ink, dim, onWalkDirections) }
-            }
-            // Service alerts (detours / info) for the ridden lines.
-            if (t.alerts.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    t.alerts.take(4).forEach { alert ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-                            Icon(Sym.Info, contentDescription = null, tint = SheetPalette.TrafficAmber, modifier = Modifier.padding(top = 2.dp).size(15.dp))
-                            Text(alert, style = MaterialTheme.typography.labelSmall, color = dim)
-                        }
+        // Only the summary opens and closes the card, so the Start button and the steps under it
+        // are D-pad stops of their own: a card focused whole hid them (issue #1024).
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (canExpand) Modifier.dpadHighlight(RoundedCornerShape(12.dp)).clickable { app.vela.ui.TransitExpanded.open[expandedKey] = !expanded; onPreview(t, !expanded) } else Modifier)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (expanded) 6.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (countdown != null || boardDelay != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    countdown?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (live) SheetPalette.TrafficGreen else ink,
+                        )
+                    }
+                    if (live) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(SheetPalette.TrafficGreen))
+                        Text(
+                            stringResource(R.string.place_transit_live),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = SheetPalette.TrafficGreen,
+                        )
+                    }
+                    boardDelay?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = SheetPalette.TrafficRed,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
                 }
             }
-            // Tickets & info: fare (when the agency provides one) + agency name and a dialable phone
-            // (Google's "Tickets and information" footer).
-            if (t.fare != null || t.agencyPhone != null) {
-                val context = LocalContext.current
-                HorizontalDivider(color = dim.copy(alpha = 0.25f))
-                Text(stringResource(R.string.place_transit_tickets), style = MaterialTheme.typography.labelMedium, color = ink)
-                t.fare?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink) }
-                val info = listOfNotNull(t.agency, t.agencyPhone).joinToString("  ·  ")
-                if (info.isNotEmpty()) {
-                    val phone = t.agencyPhone
-                    Text(
-                        info,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (phone != null) MaterialTheme.colorScheme.primary else dim,
-                        modifier = if (phone != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable {
-                            val dialable = "tel:" + phone.filter { it.isDigit() || it == '+' }
-                            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
-                        } else Modifier,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val range = listOfNotNull(t.departureText, t.arrivalText).joinToString(" – ")
+                Text(
+                    range.ifEmpty { t.durationText.orEmpty() },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ink,
+                    modifier = Modifier.weight(1f),
+                )
+                if (range.isNotEmpty()) {
+                    t.durationText?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = dim) }
+                }
+                if (canExpand) {
+                    Icon(
+                        if (expanded) Sym.ExpandLess else Sym.ExpandMore,
+                        contentDescription = if (expanded) stringResource(R.string.place_hide_steps) else stringResource(R.string.place_show_steps),
+                        tint = dim,
+                        modifier = Modifier.padding(start = 4.dp).size(20.dp),
                     )
+                }
+            }
+            if (t.lines.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    t.lines.take(4).forEachIndexed { i, line ->
+                        if (i > 0) Icon(
+                            Sym.ChevronRight,
+                            contentDescription = null,
+                            tint = dim,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        LinePill(line)
+                    }
+                    // More rides than fit: say how many, so the card never reads as the whole trip.
+                    if (t.lines.size > 4) Text("+${t.lines.size - 4}", style = MaterialTheme.typography.labelMedium, color = dim)
+                }
+            }
+            val sub = listOfNotNull(t.frequencyText?.let { stringResource(R.string.place_every, it) }, t.distanceText, t.agency).joinToString("  ·  ")
+            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = dim)
+            BikeShareTripSummary(t, dim)
+        }
+        if (expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                HorizontalDivider(color = dim.copy(alpha = 0.25f))
+                // Step-by-step guidance (Moovit-style) for this itinerary.
+                if (t.steps.isNotEmpty()) {
+                    Button(onClick = { onStartTransit(t) }, modifier = Modifier.fillMaxWidth().dpadHighlight(CircleShape)) {
+                        Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                        Text(stringResource(R.string.place_start))
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    t.steps.forEach { TransitStepRow(it, ink, dim, onWalkDirections) }
+                }
+                // Service alerts (detours / info) for the ridden lines.
+                if (t.alerts.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        t.alerts.take(4).forEach { alert ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+                                Icon(Sym.Info, contentDescription = null, tint = SheetPalette.TrafficAmber, modifier = Modifier.padding(top = 2.dp).size(15.dp))
+                                Text(alert, style = MaterialTheme.typography.labelSmall, color = dim)
+                            }
+                        }
+                    }
+                }
+                // Tickets & info: fare (when the agency provides one) + agency name and a dialable phone
+                // (Google's "Tickets and information" footer).
+                if (t.fare != null || t.agencyPhone != null) {
+                    val context = LocalContext.current
+                    HorizontalDivider(color = dim.copy(alpha = 0.25f))
+                    Text(stringResource(R.string.place_transit_tickets), style = MaterialTheme.typography.labelMedium, color = ink)
+                    t.fare?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink) }
+                    val info = listOfNotNull(t.agency, t.agencyPhone).joinToString("  ·  ")
+                    if (info.isNotEmpty()) {
+                        val phone = t.agencyPhone
+                        Text(
+                            info,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (phone != null) MaterialTheme.colorScheme.primary else dim,
+                            modifier = if (phone != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable {
+                                val dialable = "tel:" + phone.filter { it.isDigit() || it == '+' }
+                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
+                            } else Modifier,
+                        )
+                    }
                 }
             }
         }
