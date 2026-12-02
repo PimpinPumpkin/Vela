@@ -1096,9 +1096,10 @@ class NavSession @Inject constructor(
                 fasterSavingSeconds = 0.0,
             )
         }
-        voice.speak(app.vela.core.i18n.NavStringsRegistry.current().fasterRoute(firstSpoken), interrupt = true)
+        voice.speak(fasterRouteLine(faster, firstSpoken), interrupt = true)
         note("accepted faster route (${faster.maneuvers.size} steps)")
     }
+
 
     fun dismissFasterRoute() {
         // Remember what was dismissed so the next recheck doesn't re-offer (and re-speak) the
@@ -2208,4 +2209,17 @@ class NavSession @Inject constructor(
             return primary to secondary
         }
     }
+}
+
+/**
+ * What the voice says on taking [faster]: "Taking the faster route." and its first step
+ * ([firstSpoken]), unless that step is the departure. The car is already on the road: a bare
+ * departure said "Taking the faster route. Start your route." on a freeway (user drive
+ * 2026-12-02), and the line the engine says next for the road ahead waited behind it.
+ */
+internal fun fasterRouteLine(faster: Route, firstSpoken: String): String {
+    val words = app.vela.core.i18n.NavStringsRegistry.current()
+    val first = faster.maneuvers.firstOrNull()
+    return if (first == null || first.type == ManeuverType.DEPART || firstSpoken.isBlank()) words.fasterRoute("").trim()
+    else words.fasterRoute(firstSpoken)
 }

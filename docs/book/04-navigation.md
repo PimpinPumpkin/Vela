@@ -464,6 +464,10 @@ spoken line. Focus anywhere on the card stops the clock, which gives a phone dri
 time it needs. At zero the route is taken. With "Take faster routes automatically" off, the
 offer is dismissed at zero. It never stays on screen waiting for an answer.
 
+Taking it says "Taking the faster route." and the new route's first step, unless that step is
+the departure: the car is already on the road, so the line for the road ahead comes next instead
+(`fasterRouteLine`). A bare departure once said "Start your route" on a freeway.
+
 Turning off "Live traffic re-checks" stops all of this. Reroutes still happen.
 
 ### Losing GPS
