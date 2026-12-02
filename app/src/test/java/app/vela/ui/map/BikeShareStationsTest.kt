@@ -105,4 +105,13 @@ class BikeShareStationsTest {
         assertSame(gone, BikeShareStations.refreshed(gone, listOf(station("7", 9)), atMs = 1L))
         assertNull(BikeShareStations.refreshed(null, listOf(station("7", 9)), atMs = 1L))
     }
+
+    @Test fun `Google's copy of a drawn station steps aside, a bike shop beside it does not`() {
+        val st = Transitous.BikeStation("p/1", "Covell Park", 38.5617, -121.7604, null, 5, null, renting = true, returning = true)
+        val copy = app.vela.core.model.Place(id = "g1", name = "Covell Park", location = app.vela.core.model.LatLng(38.5618, -121.7604), category = "Bike sharing station")
+        val shop = app.vela.core.model.Place(id = "g2", name = "Corner Bicycles", location = app.vela.core.model.LatLng(38.5618, -121.7604), category = "Bicycle Shop")
+        val far = copy.copy(id = "g3", location = app.vela.core.model.LatLng(38.5650, -121.7604))
+        assertEquals(listOf(shop, far), BikeShareStations.withoutTwins(listOf(copy, shop, far), listOf(st)))
+        assertEquals(listOf(copy, shop, far), BikeShareStations.withoutTwins(listOf(copy, shop, far), emptyList()))
+    }
 }

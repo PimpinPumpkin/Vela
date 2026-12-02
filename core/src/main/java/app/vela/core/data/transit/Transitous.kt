@@ -268,70 +268,156 @@ object Transitous {
         val vehicleDocksAvailable: Map<String, Int> = emptyMap(),
         val numDocksAvailable: Int? = null,
     )
+    @Serializable private data class ProvidersReply(val providers: List<RentalProviderDto>)
+    @Serializable private data class RentalProviderDto(val id: String = "", val vehicleTypes: List<VehicleTypeDto> = emptyList())
+    @Serializable private data class VehicleTypeDto(val formFactor: String = "", val returnConstraint: String = "")
 
     /** The form factors a station must offer to count as bike share. */
     private val BIKE_FORM_FACTORS = setOf("BICYCLE", "CARGO_BICYCLE")
-    private val SCOOTER_FORM_FACTORS = setOf("SCOOTER_STANDING", "SCOOTER_SEATED", "MOPED")
     /** More bikes than any station holds: a whole service area published as one point. */
     private const val MAX_BIKES_AT_STATION = 300
-    /** Free-floating operators, by the first word of their provider group ("Dott paris", "Voi
-     *  Technology AB", "Ryde Oslo"). A public system's group is named after the system ("Paris",
-     *  "nextbike Berlin", "WienMobil Rad"). */
-    private val FREE_FLOATING_OPERATORS = setOf("dott", "tier", "voi", "lime", "bolt", "bird", "ryde", "zeus", "pony")
+    /** An operator whose stations sit closer than this to one another, most of them, publishes
+     *  parking spots for free-floating bikes, not stations (SPEC 8, Bike-share stations). */
+    const val SPOT_SPACING_M = 80.0
+    /** Fewer of an operator's stations in a reply than this cannot tell spots from stations. */
+    const val SPACING_MIN_STATIONS = 10
 
-    /** A free-floating operator's parking spot or zone, or a service area, not a bike-share
-     *  station. A free-floating operator's stations are its parking spots: in central Paris on
-     *  2026-11-04, 803 of the 884 bike stations in a phone's box were one operator's spots, beside
-     *  81 Vélib' stations. A station that also takes scooters and has no dock count is a parking
-     *  zone (Paris, 2026-11-04: 1,029 of them from one operator in a 2 by 3 km box); a point with
-     *  more than [MAX_BIKES_AT_STATION] bikes is an area (another Paris operator: 5,887 bikes at
-     *  one point). */
-    private fun RentalStationDto.isZone(): Boolean =
-        providerGroupId.trimStart().takeWhile { it.isLetter() }.lowercase(Locale.ROOT) in FREE_FLOATING_OPERATORS ||
-            (formFactors.any { it in SCOOTER_FORM_FACTORS } && vehicleDocksAvailable.isEmpty() && numDocksAvailable == null) ||
-            numVehiclesAvailable > MAX_BIKES_AT_STATION
+    /** Provider ids or group names never drawn as stations, from the remote settings
+     *  (`bikeShareSkip`, SPEC 11). Empty unless a free-floating operator gets past the rules. */
+    @Volatile var bikeShareSkip: Set<String> = emptySet()
+
+    /** What this session has learned about each operator, by provider id: true when its feed says
+     *  its bikes may be left anywhere (every bike type's return rule is `NONE`). */
+    private val leftAnywhere = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    /** Operators judged by their spacing, by provider id: true for parking spots. Kept for the
+     *  session, so a view too small to judge in keeps the verdict of a wider one. */
+    private val spotsBySpacing = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** Forget what was learned about operators (tests). */
+    fun clearBikeShareOperators() { leftAnywhere.clear(); spotsBySpacing.clear() }
 
     /**
      * The bike-share stations in a box: the service's `rentals`, stations only. Car-share and
-     * scooter stations come in the same reply and are dropped here. Null on any failure, an empty
-     * list where the service has no station.
+     * scooter stations come in the same reply and are dropped here, and so are free-floating
+     * operators' parking spots ([bikeStationsOf]). An operator not seen before this session is
+     * looked up once for its return rule. Null on any failure, an empty list where the service
+     * has no station.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     fun bikeStationsInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double): List<BikeStation>? = runCatching {
-        val url = withLanguage(
-            "$BASE/api/v1/rentals?min=${coord(south)},${coord(west)}&max=${coord(north)},${coord(east)}" +
-                "&withProviders=false&withVehicles=false&withZones=false",
-        )
-        http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { resp ->
+        val box = "min=${coord(south)},${coord(west)}&max=${coord(north)},${coord(east)}"
+        val url = withLanguage("$BASE/api/v1/rentals?$box&withProviders=false&withVehicles=false&withZones=false")
+        val reply = http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val body = resp.body ?: return null
-            bikeStationsOf(json.decodeFromStream(RentalsReply.serializer(), body.byteStream()))
+            json.decodeFromStream(RentalsReply.serializer(), body.byteStream())
         }
+        val unknown = reply.stations.filter { s -> s.formFactors.any { it in BIKE_FORM_FACTORS } }
+            .map { it.providerId }.filter { it.isNotBlank() && !leftAnywhere.containsKey(it) }.distinct()
+        if (unknown.isNotEmpty()) learnReturnRules(http, box, unknown)
+        bikeStationsOf(reply)
     }.getOrNull()
 
-    /** Public for the parser test. Null when the reply does not parse. */
+    /** One small `rentals` lookup for [providers]' vehicle types, no stations: an operator whose
+     *  every bike type returns `NONE` lets its bikes be left anywhere. A failure learns nothing and
+     *  the next reply asks again. Car-share operators are never asked: in Oslo their model lists
+     *  made the providers part of a reply 900 KB. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    private fun learnReturnRules(http: OkHttpClient, box: String, providers: List<String>) = runCatching {
+        val ids = providers.joinToString(",") { URLEncoder.encode(it, "UTF-8") }
+        val url = "$BASE/api/v1/rentals?$box&providers=$ids&withStations=false&withProviders=true&withVehicles=false&withZones=false"
+        http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching
+            val body = resp.body ?: return@runCatching
+            for (p in json.decodeFromStream(ProvidersReply.serializer(), body.byteStream()).providers) {
+                val bikes = p.vehicleTypes.filter { it.formFactor in BIKE_FORM_FACTORS }
+                if (p.id.isNotBlank()) leftAnywhere[p.id] = bikes.isNotEmpty() && bikes.all { it.returnConstraint == "NONE" }
+            }
+        }
+    }
+
+    /** Public for the parser test. Null when the reply does not parse. Uses what this session has
+     *  learned about the operators and asks nothing. */
     fun parseBikeStations(text: String): List<BikeStation>? =
         runCatching { bikeStationsOf(json.decodeFromString(RentalsReply.serializer(), text)) }.getOrNull()
 
-    private fun bikeStationsOf(reply: RentalsReply): List<BikeStation> = reply.stations
-        .filter { s -> s.id.isNotBlank() && (s.lat != 0.0 || s.lon != 0.0) && s.formFactors.any { it in BIKE_FORM_FACTORS } && !s.isZone() }
-        .map { s ->
-            BikeStation(
-                key = "${s.providerId}/${s.id}",
-                name = s.name.trim(),
-                lat = s.lat,
-                lon = s.lon,
-                address = s.address?.trim()?.takeIf { it.isNotEmpty() },
-                bikes = s.numVehiclesAvailable.coerceAtLeast(0),
-                // A feed that gives one free-dock count for several vehicle types has it repeated
-                // under each type: the largest value is the station's count, the sum would be
-                // several times too many.
-                docks = (s.numDocksAvailable ?: s.vehicleDocksAvailable.values.maxOrNull())?.coerceAtLeast(0),
-                renting = s.isRenting,
-                returning = s.isReturning,
-            )
+    /** For the parser test: what a providers lookup would have taught. */
+    internal fun learnLeftAnywhere(providerId: String, anywhere: Boolean) { leftAnywhere[providerId] = anywhere }
+
+    /**
+     * The docked or station-based bike stations in [reply]. An operator's "stations" are left out
+     * when they are parking spots for free-floating bikes: its feed says the bikes may be left
+     * anywhere, or more than half of them have another of its stations within [SPOT_SPACING_M]
+     * (judged from [SPACING_MIN_STATIONS] stations and kept for the session). In the centers of
+     * ten cities on 2026-12-02 the free-floating operators had 64 to 98% of their spots that close
+     * and the station systems 0 to 40%. A point with more than [MAX_BIKES_AT_STATION] bikes is a
+     * whole service area.
+     */
+    private fun bikeStationsOf(reply: RentalsReply): List<BikeStation> {
+        val bikes = reply.stations.filter { s ->
+            s.id.isNotBlank() && (s.lat != 0.0 || s.lon != 0.0) && s.formFactors.any { it in BIKE_FORM_FACTORS }
         }
-        .distinctBy { it.key }
+        val skip = bikeShareSkip.map { it.lowercase(Locale.ROOT) }.toSet()
+        for ((provider, own) in bikes.groupBy { it.providerId }) {
+            if (own.size >= SPACING_MIN_STATIONS) spotsBySpacing[provider] = mostlyWithin(own, SPOT_SPACING_M)
+        }
+        return bikes
+            .filter { s ->
+                leftAnywhere[s.providerId] != true && spotsBySpacing[s.providerId] != true &&
+                    s.numVehiclesAvailable <= MAX_BIKES_AT_STATION &&
+                    s.providerId.lowercase(Locale.ROOT) !in skip && s.providerGroupId.trim().lowercase(Locale.ROOT) !in skip
+            }
+            .map { s ->
+                BikeStation(
+                    key = "${s.providerId}/${s.id}",
+                    name = s.name.trim(),
+                    lat = s.lat,
+                    lon = s.lon,
+                    address = s.address?.trim()?.takeIf { it.isNotEmpty() },
+                    bikes = s.numVehiclesAvailable.coerceAtLeast(0),
+                    // A feed that gives one free-dock count for several vehicle types has it repeated
+                    // under each type: the largest value is the station's count, the sum would be
+                    // several times too many.
+                    docks = (s.numDocksAvailable ?: s.vehicleDocksAvailable.values.maxOrNull())?.coerceAtLeast(0),
+                    renting = s.isRenting,
+                    returning = s.isReturning,
+                )
+            }
+            .distinctBy { it.key }
+    }
+
+    /** Whether more than half of [stations] have another of them within [meters]. A grid of
+     *  [meters] cells, so a reply of thousands of spots costs one pass. */
+    private fun mostlyWithin(stations: List<RentalStationDto>, meters: Double): Boolean {
+        val mPerLng = 111_320.0 * kotlin.math.cos(Math.toRadians(stations[0].lat))
+        val xs = DoubleArray(stations.size) { stations[it].lon * mPerLng }
+        val ys = DoubleArray(stations.size) { stations[it].lat * 111_320.0 }
+        fun cell(v: Double) = kotlin.math.floor(v / meters).toLong()
+        val grid = HashMap<Long, MutableList<Int>>()
+        fun key(cx: Long, cy: Long) = (cx shl 32) xor (cy and 0xffffffffL)
+        for (i in stations.indices) grid.getOrPut(key(cell(xs[i]), cell(ys[i]))) { ArrayList() } += i
+        val r2 = meters * meters
+        var near = 0
+        for (i in stations.indices) {
+            val cx = cell(xs[i])
+            val cy = cell(ys[i])
+            var found = false
+            for (dx in -1L..1L) {
+                for (dy in -1L..1L) {
+                    for (j in grid[key(cx + dx, cy + dy)] ?: continue) {
+                        if (j == i) continue
+                        val ex = xs[i] - xs[j]
+                        val ey = ys[i] - ys[j]
+                        if (ex * ex + ey * ey <= r2) { found = true; break }
+                    }
+                    if (found) break
+                }
+                if (found) break
+            }
+            if (found) near++
+        }
+        return near * 2 > stations.size
+    }
 
     /** A coordinate for a query string: plain decimals, never `1.0E-5` near the zero meridian. */
     private fun coord(v: Double): String = String.format(Locale.ROOT, "%.6f", v)

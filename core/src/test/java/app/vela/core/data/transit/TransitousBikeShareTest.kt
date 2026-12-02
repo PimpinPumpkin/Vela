@@ -62,30 +62,49 @@ class TransitousBikeShareTest {
           "vehicleTypesAvailable":{},"vehicleDocksAvailable":$docks,"bbox":[]}]}
     """.trimIndent()
 
-    @Test fun `a free-floating parking zone or a whole service area is not a station`() {
-        // Bikes and scooters at one spot with no dock count: an operator's parking zone.
-        assertTrue(Transitous.parseBikeStations(one("""["BICYCLE","SCOOTER_STANDING"]""", 2, "{}"))!!.isEmpty())
-        // The same mix at a station that counts its docks is a docked station.
-        assertEquals(1, Transitous.parseBikeStations(one("""["BICYCLE","SCOOTER_STANDING"]""", 2, """{"A":5}"""))!!.size)
+    @org.junit.Before fun forget() = Transitous.clearBikeShareOperators()
+
+    @Test fun `a whole service area is not a station, and scooters at a station do not drop it`() {
         // Thousands of bikes at one point: a service area.
         assertTrue(Transitous.parseBikeStations(one("""["BICYCLE"]""", 5887, "{}"))!!.isEmpty())
         assertEquals(1, Transitous.parseBikeStations(one("""["BICYCLE"]""", 60, "{}"))!!.size)
+        // A station-based system whose stations also take scooters, with no dock count (Velospot).
+        assertEquals(1, Transitous.parseBikeStations(one("""["BICYCLE","SCOOTER_STANDING"]""", 2, "{}"))!!.size)
     }
 
-    private fun grouped(group: String) = """
-        {"stations":[{"id":"9","providerId":"test-op","providerGroupId":"$group","name":"id_59032","lat":38.5449,
-          "lon":-121.7405,"isRenting":true,"isReturning":true,"numVehiclesAvailable":3,"formFactors":["BICYCLE"],
-          "vehicleTypesAvailable":{},"vehicleDocksAvailable":{},"bbox":[]}]}
-    """.trimIndent()
+    /** [n] stations of one operator on a line north from the Davis fixture, [spacingM] apart. */
+    private fun row(provider: String, n: Int, spacingM: Double, startId: Int = 0) = (0 until n).joinToString(",") { i ->
+        """{"id":"${startId + i}","providerId":"$provider","providerGroupId":"$provider","name":"S$i",
+          "lat":${38.5449 + i * spacingM / 111_320.0},"lon":-121.7405,"isRenting":true,"isReturning":true,
+          "numVehiclesAvailable":1,"formFactors":["BICYCLE"],"vehicleTypesAvailable":{},"vehicleDocksAvailable":{},"bbox":[]}"""
+    }
 
-    @Test fun `a free-floating operator's parking spots are not stations`() {
-        // Group names as the service sends them (central Paris, Bordeaux, Oslo, 2026-11-04).
-        for (g in listOf("Dott paris", "Voi Technology AB", "VOI", "Ryde Oslo", "Lime Paris Proper", "pony", "Bolt")) {
-            assertTrue(g, Transitous.parseBikeStations(grouped(g))!!.isEmpty())
-        }
-        // Public systems are named after the system; a longer word that starts with a brand is not it.
-        for (g in listOf("Paris", "nextbike Berlin", "WienMobil Rad", "Villo!", "Blue-bike", "Oslo Bysykkel", "Limerick Bikes")) {
-            assertEquals(g, 1, Transitous.parseBikeStations(grouped(g))!!.size)
+    @Test fun `parking spots packed closer than stations ever are left out, by operator`() {
+        val reply = """{"stations":[${row("spots", 30, 25.0)},${row("docks", 12, 150.0, 100)}]}"""
+        val got = Transitous.parseBikeStations(reply)!!
+        assertEquals(setOf("docks"), got.map { it.key.substringBefore('/') }.toSet())
+        assertEquals(12, got.size)
+    }
+
+    @Test fun `the verdict on an operator holds in a view too small to judge`() {
+        Transitous.parseBikeStations("""{"stations":[${row("spots", 30, 25.0)}]}""")
+        assertTrue("three of its spots, after thirty were judged", Transitous.parseBikeStations("""{"stations":[${row("spots", 3, 25.0)}]}""")!!.isEmpty())
+        assertEquals("three of an unjudged operator's stations are kept", 3, Transitous.parseBikeStations("""{"stations":[${row("new", 3, 25.0)}]}""")!!.size)
+    }
+
+    @Test fun `an operator whose feed says its bikes may be left anywhere is left out`() {
+        Transitous.learnLeftAnywhere("anywhere", true)
+        Transitous.learnLeftAnywhere("stations", false)
+        val reply = """{"stations":[${row("anywhere", 4, 500.0)},${row("stations", 4, 500.0, 100)}]}"""
+        assertEquals(setOf("stations"), Transitous.parseBikeStations(reply)!!.map { it.key.substringBefore('/') }.toSet())
+    }
+
+    @Test fun `the remote skip list drops an operator by id or group`() {
+        try {
+            Transitous.bikeShareSkip = setOf("Docks")
+            assertTrue(Transitous.parseBikeStations("""{"stations":[${row("docks", 4, 500.0)}]}""")!!.isEmpty())
+        } finally {
+            Transitous.bikeShareSkip = emptySet()
         }
     }
 

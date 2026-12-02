@@ -2699,10 +2699,12 @@ private fun displayedPlaces(state: MapUiState): List<Place> = when {
  *  AMBIENT_INDEX_PROP a tap reports always indexes THIS list. */
 private fun ambientShownOf(state: MapUiState): List<Place> =
     if (state.results.isEmpty() && !state.navigating && !state.replaying && state.activeRoute == null) {
-        val sel = state.selected ?: return state.ambientPois
-        state.ambientPois.filterNot {
+        val sel = state.selected
+        val shown = if (sel == null) state.ambientPois else state.ambientPois.filterNot {
             it.name.equals(sel.name, ignoreCase = true) && it.location.distanceTo(sel.location) < 150.0
         }
+        // A bike-share station drawn from its live feed wins over Google's copy of it.
+        BikeShareStations.withoutTwins(shown, state.bikeStations)
     } else {
         emptyList()
     }
@@ -4083,7 +4085,9 @@ private fun MapSurface(
         onTransitStopTap = vm::onTransitStopTap,
         // Off during a drive, and the open station's badge steps aside for its pin like a stop's.
         bikeStations = when {
+            // Off during a drive and its route preview; a bike, walk or transit preview keeps them.
             state.navigating -> emptyList()
+            state.activeRoute != null && state.travelMode == app.vela.core.model.TravelMode.DRIVE -> emptyList()
             state.selected?.id?.startsWith(BikeShareStations.ID_PREFIX) == true ->
                 state.bikeStations.filter { st -> state.selected?.id != BikeShareStations.ID_PREFIX + st.key }
             else -> state.bikeStations

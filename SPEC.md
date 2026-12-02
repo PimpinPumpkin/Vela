@@ -6563,19 +6563,25 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   screen: 218 stations of every kind, 58 of them bike share, 13.7 KB on the wire (115 KB
   unpacked).
 - A station counts when its `formFactors` include `BICYCLE` or `CARGO_BICYCLE`: car-share and
-  scooter stations come in the same reply. Free-floating operators' parking spots, parking zones
-  and service areas come in it too, and three rules leave them out (`isZone`). A station whose
-  provider group's first word is a free-floating operator (`FREE_FLOATING_OPERATORS`: Dott,
-  Tier, Voi, Lime, Bolt, Bird, Ryde, Zeus, Pony) is a parking spot; a public system's group is
-  named after the system ("Paris", "nextbike Berlin"). In a phone's box at z15 on 2026-11-04
-  that took central Paris from 884 bike stations to Vélib's 81, Bordeaux from 904 to 49 and
-  Oslo from 123 to 46. The return rules Transitous guesses for each provider cannot do it: they
-  mark Dott free-floating, and also nextbike Berlin, MyRadl, Velospot, WienMobil Rad and
-  Blue-bike. A station that also takes scooters and has no dock count is a parking zone: in
-  central Paris on 2026-11-04, 1,029 of 2,107 "bike stations" in a 2 by 3 km box were one
-  operator's. A point with more than `MAX_BIKES_AT_STATION` (300) bikes is a whole area: another
-  operator sent 5,887 bikes at one point. Bikes are `numVehiclesAvailable`, so a docked station that also
-  lists scooters counts them too. Free docks are `numDocksAvailable` when the reply has it,
+  scooter stations come in the same reply. Free-floating operators publish their parking spots
+  as stations in it too, and two rules leave an operator out, with no list of brands:
+  - Its feed says its bikes may be left anywhere: every bike vehicle type's `returnConstraint`
+    is `NONE`. The reply is asked without providers, because a car-share operator's model list
+    made that part 900 KB in Oslo, so an operator not seen before this session is looked up once
+    (`learnReturnRules`: `providers=<ids>&withStations=false&withProviders=true`, 976 bytes for
+    two Oslo operators). A guessed `NONE` beside a guessed `ANY_STATION` decides nothing: the
+    guesses mark nextbike Berlin, Velospot and WienMobil Rad that way.
+  - More than half of its stations in the reply have another of its stations within
+    `SPOT_SPACING_M` (80 m), judged from `SPACING_MIN_STATIONS` (10) and kept for the session.
+    In the centers of ten cities on 2026-12-02 the free-floating operators had 64 to 98% of
+    their spots that close (Voi, Dott and Lime in Paris, Dott and Pony in Bordeaux, Ryde in Oslo,
+    Voi in Zurich) and the station systems 0 to 40% (Vélib', Vélo'v, Le Vélo, Call a Bike,
+    nextbike Berlin, Oslo Bysykkel, Bixi, Velospot, carvelo, WienMobil Rad). Lime and Bolt in
+    Zurich, too sparse for it, say `NONE` themselves.
+  A point with more than `MAX_BIKES_AT_STATION` (300) bikes is a whole area: one Paris operator
+  sent 5,887 bikes at one point. `bikeShareSkip` in the remote settings (SPEC 11) drops an
+  operator by provider id or group name, for one that gets past both rules. Bikes are
+  `numVehiclesAvailable`, so a docked station that also lists scooters counts them too. Free docks are `numDocksAvailable` when the reply has it,
   else the largest value in `vehicleDocksAvailable`, else unknown. A feed that gives one count for
   several vehicle types has it repeated under each type, so the sum would be several times too
   many. The public instance sent no `numDocksAvailable` on 2026-11-04, and the Lyon reply no
@@ -6585,7 +6591,17 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   color) with the free bikes beside it, gray with 0 when the station is empty, gray with no count
   when it is not renting. The badge always draws and claims its space, like a stop's. Colors come
   from the theme when the layer is made; a new theme or icon size makes it again. The layer is
-  off the map during navigation.
+  off the map during navigation and a drive's route preview; a bike, walk or transit preview
+  keeps it.
+- Other copies of a drawn station step aside, within `TWIN_M` (40 m) of it: Google's places in
+  the `bike` icon group (`withoutTwins`, in the shown ambient list, so the tap index follows),
+  the open places of the classes "Bicycle rental", "Bicycle sharing location" and "Bike rentals"
+  (`hideBikeTwins`, by id through a native class filter on the loaded tiles, after each new
+  list, 2 s later, and on a camera rest at a new whole zoom or 3 s after the last pass), and the
+  basemap's `bicycle_rental` points, which leave the icon tiers while any station is drawn
+  (`poiTiersSkipBikeRental`): the tiers carry no id to hide one point by. A bike rental shop
+  that is not at a station stays. One central Lyon basemap tile holds 111 OSM bike rental
+  points, 102 of them named, which the places bake also takes.
 - A tap competes by screen distance with the businesses and the stop under the finger. It opens a
   light place `bikeshare:<providerId>/<station id>` with no Google lookup and no board. Its
   category is the translated label, and its pin is drawn from `PIN_CATEGORY` ("Bike-share
@@ -7960,7 +7976,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `stopBoardIndices`.
 - The browser identity fields.
 - Word tables: `statusClosedWords`, `statusOpenWords`, `transitCategoryWords`,
-  `transitExcludeWords`, `nameFilterFoodWords` (the dishes and drinks a search along a route
+  `transitExcludeWords`, `bikeShareSkip` (bike-share operators never drawn as stations, section
+  8), `nameFilterFoodWords` (the dishes and drinks a search along a route
   takes as describing words, SPEC 5.6), `reviewWords`, and the review scrape's CSS
   `reviewSelectors`.
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,

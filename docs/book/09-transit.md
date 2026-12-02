@@ -134,12 +134,18 @@ stop or the business beside it, whichever is nearer on screen.
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers
 every rental station in a box. Vela keeps the bike stations from that answer; car-share and
 scooter stations come in it too. So do the parking spots of free-floating bike and scooter
-operators, which publish them as stations. They are left out by the operator's name (Dott,
-Voi, Lime and the like head their provider group, where a public system's group is named after
-the system), by a spot that also takes scooters and counts no docks, and by a "station" with
-more bikes than any station holds. Without the names, central Paris drew one operator's
-parking spots ten to one against Vélib's stations. The layer is
-off by default because it is a request of its own, once a minute while it is on.
+operators, which publish them as stations: central Paris has thousands of them beside Vélib's
+200 stations. Vela tells an operator's spots from stations by two things the data says, with no
+list of brands. Spots are packed close: more than half of each free-floating operator's spots
+in ten city centers had another within 80 m, against at most 40% of any station system's
+stations. And some operators' feeds say outright that a bike may be left anywhere, which is
+looked up once per operator. A "station" with more bikes than any station holds is a whole
+service area. The layer is off by default because it is a request of its own, once a minute
+while it is on.
+
+The same stations are often on the map already, without counts: OpenStreetMap maps many of
+them as bike rental points, the places bake takes the named ones, and Google lists some. Within
+40 m of a drawn station those copies step aside, so a station shows once, with its counts.
 
 The fetch follows the stops' rules: from zoom 15, the view padded by half on each side, again only
 when the view leaves that box. On top of that the box around the view is asked again every 60 s

@@ -582,6 +582,10 @@ private var lastPoiFuelOnly: Boolean? = null // identity-gate the nav gas-statio
 // because there are no ambient places to hide against.
 private var openHiddenIds: Set<String> = emptySet()
 private var openDisplacedIds: Set<String> = emptySet()
+/** Open places that are another copy of a drawn bike-share station ([hideBikeTwins]). */
+private var openBikeTwinIds: Set<String> = emptySet()
+private var lastBikeTwinPassMs = 0L
+private var lastBikeTwinZoom = -1
 private const val DEDUPE_NAME_M = 80.0 // agreeing names within this range = the same business, twice
 // The SAME name (after normalizing) reaches farther: Overture often pins a store at its parcel's
 // centroid, out in the parking lot, which put a chain's second copy past 80 m (user 2026-09-17).
@@ -700,8 +704,38 @@ private const val NAV_PLACES_HOLD_MS = 7000L
 
 /** Re-apply the id exclusions (and the drive-nav fuel-only rule) to the open places layers
  *  (icons + dots) without rebuilding them. */
+/** The open places that are another copy of a drawn bike-share station: a bike rental or bike
+ *  share place within [BikeShareStations.TWIN_M] of one leaves the open icon and dot layers, the
+ *  station's live counts standing in for it (SPEC 8, Bike-share stations). Reads only the loaded
+ *  tiles, through a native filter on the class, so it runs again as tiles load ([onCameraRest]). */
+private fun hideBikeTwins(style: Style, stations: List<app.vela.core.data.transit.Transitous.BikeStation>) {
+    lastBikeTwinPassMs = android.os.SystemClock.uptimeMillis()
+    val next = if (stations.isEmpty()) emptySet() else {
+        val bike = Expression.`in`(Expression.get("class"), Expression.literal(BikeShareStations.OPEN_TWIN_CLASSES))
+        val out = HashSet<String>()
+        style.sources.filter { it.id.startsWith("vela-places-src-") }.forEach { src ->
+            runCatching { (src as? VectorSource)?.querySourceFeatures(arrayOf("places"), bike) }.getOrNull()?.forEach { f ->
+                val id = f.getStringProperty("id") ?: return@forEach
+                val pt = f.geometry() as? Point ?: return@forEach
+                if (BikeShareStations.nearStation(LatLng(pt.latitude(), pt.longitude()), stations)) out += id
+            }
+        }
+        out
+    }
+    if (next != openBikeTwinIds) {
+        android.util.Log.i("VelaTransit", "bike share: ${next.size} open places hidden as copies of drawn stations")
+        openBikeTwinIds = next
+        applyOpenPlacesHidden(style)
+    }
+}
+
+/** The basemap's own bike rental points leave its icon tiers while bike-share stations are drawn:
+ *  the tiers show only where no open places archive covers the view, and carry no id to hide one
+ *  point by. Read by [applyPoiTierFilters], the car map's too. */
+@Volatile internal var poiTiersSkipBikeRental = false
+
 private fun applyOpenPlacesHidden(style: Style) {
-    val ids = openHiddenIds + openDisplacedIds
+    val ids = openHiddenIds + openDisplacedIds + openBikeTwinIds
     val byId: Expression? = if (ids.isEmpty()) null
     else Expression.not(Expression.`in`(Expression.get("id"), Expression.literal(ids.toTypedArray<Any>())))
     val civic: Expression? = if (!placesHideCivic) null
@@ -2213,6 +2247,7 @@ fun VelaMapView(
         // is filtered out of both tiers the moment the tap resolved, and stays out across restarts.
         openHiddenIds = hiddenOpenPlaceIds
         openDisplacedIds = emptySet() // fresh sources/style: the dedupe recomputes on its next pass
+        openBikeTwinIds = emptySet()
         val hiddenFilter = if (hiddenOpenPlaceIds.isEmpty()) null else Expression.not(
             Expression.`in`(Expression.get("id"), Expression.literal(hiddenOpenPlaceIds.toTypedArray<Any>())),
         )
@@ -2617,6 +2652,16 @@ fun VelaMapView(
         runCatching {
             BikeShareMapLayer.apply(context, style, bikeStations, darkTheme, amoled, poiIconScale, poiLabelScale, below = TRANSIT_STOPS_LAYER)
         }
+        // Other copies of the drawn stations step aside: the basemap's bike rental points, and
+        // the open places near a station, now and once the tiles under them have loaded.
+        val skipTiers = bikeStations.isNotEmpty()
+        if (skipTiers != poiTiersSkipBikeRental) {
+            poiTiersSkipBikeRental = skipTiers
+            runCatching { applyPoiTierFilters(style, lastPoiFuelOnly ?: false) }
+        }
+        runCatching { hideBikeTwins(style, bikeStations) }
+        kotlinx.coroutines.delay(2_000)
+        runCatching { hideBikeTwins(style, bikeStations) }
     }
     // The shape being drawn is the last of `shapes` once it has two points (MapSurface appends it).
     // It draws from a source of its own, so a dragged point uploads that one shape: on one shared
@@ -4892,6 +4937,15 @@ fun VelaMapView(
                 fun onCameraRest() {
                     idleEvents[0]++
                     zoomSettling[0] = false
+                    // Bike-share twins in the open places tiles that loaded with this view: at most
+                    // every 3 s, or at once on a new whole zoom (new tiles).
+                    if (bikeStationsNow.value.isNotEmpty()) {
+                        val z = map.cameraPosition.zoom.toInt()
+                        if (z != lastBikeTwinZoom || android.os.SystemClock.uptimeMillis() - lastBikeTwinPassMs > 3_000) {
+                            lastBikeTwinZoom = z
+                            map.style?.let { st -> runCatching { hideBikeTwins(st, bikeStationsNow.value) } }
+                        }
+                    }
                     // "Keep north up": whatever turned the map (a restored camera, an animation that
                     // carried a bearing), it goes back to north once the camera rests. A following
                     // drive camera is left to its ticker, which eases to north itself.
@@ -7277,6 +7331,7 @@ internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean) {
     )
     fun tier(id: String, lo: Int, hi: Int?) {
         val parts = mutableListOf(isPoint, Expression.gte(Expression.get("rank"), Expression.literal(lo)), Expression.not(veg))
+        if (poiTiersSkipBikeRental) parts += Expression.neq(Expression.get("class"), Expression.literal("bicycle_rental"))
         if (hi != null) parts += Expression.lt(Expression.get("rank"), Expression.literal(hi))
         if (osmHideBusiness) parts += Expression.not(Expression.`in`(Expression.get("class"), Expression.literal(OSM_BUSINESS_CLASSES)))
         if (osmPoiExclude.isNotEmpty()) parts += Expression.not(Expression.`in`(Expression.get("name"), Expression.literal(osmPoiExclude.toTypedArray<Any>())))

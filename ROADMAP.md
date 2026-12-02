@@ -835,10 +835,13 @@ off the list when it has been.
   log: a request a minute with the app on screen, none with the layer off, below z15, in the
   background or during a simulated drive, and one at once on return. A Google bike rental listing
   ("Estación de alquiler de bicicletas") opens with no departure board. Central Paris draws
-  Vélib's stations and no operator's parking spots. Not seen: the counts against a station's own
-  display, a feed that sends `numDocksAvailable`, the AMOLED theme, a D-pad device, and the layer
-  keeping up while the map follows a moving fix (a request out is no longer canceled by the next
-  view; before that, one run at about 26 km/h asked for nothing in 2.5 minutes).
+  Vélib's stations and no operator's parking spots. On an Android 14 emulator's release build:
+  Lyon and central Paris, OK on a station through the D-pad map target opens it, and a bike
+  route preview keeps the stations. The operator rules sorted all twenty operators in ten city
+  centers' replies (SPEC 8). Not seen: the counts against a station's own display, a feed that
+  sends `numDocksAvailable`, the AMOLED theme, and the layer keeping up while the map follows a
+  moving fix (a request out is no longer canceled by the next view; before that, one run at
+  about 26 km/h asked for nothing in 2.5 minutes).
 
 ### Open from the October 2026 audit
 
@@ -965,12 +968,6 @@ Found reading everything since 0.4.1912 and not fixed yet.
   operator's GBFS directly (1,264 systems in MobilityData's catalog), which needs a bake of each
   system's area. The CityBikes API (300 requests an hour, attribution required) is the last
   resort. Not started.
-- Bike-share parking spots from an operator not on the list. Free-floating operators publish
-  their parking spots as stations, and GBFS's `is_virtual_station` does not reach the `rentals`
-  reply. Vela leaves them out by the operator's name (SPEC 8, Bike-share stations), so a new
-  brand draws its spots until it is added to `FREE_FLOATING_OPERATORS`, which takes a release.
-  MOTIS's `numDocksAvailable`, once the public instance sends it, tells a docked station from a
-  spot without a list.
 - Bike share in directions, after the stations layer. Transitous's planner already routes it:
   `/api/v1/plan` with `RENTAL` in `directModes`, `preTransitModes` and `postTransitModes` and
   the `BICYCLE` form factor returns a walk, a ride from one station to another and a walk,
