@@ -137,6 +137,8 @@ Some of Google's data is only served to a real browser engine. For these Vela lo
   request both came back without them.
 - **Transit directions**, and a run's stop list when the open transit data has none.
 - **Departure boards** where Transitous has no coverage for the stop.
+- **A shared place link that names only Google's place id** (`maps?cid=`), opened in Vela: the
+  page says where the place is.
 
 Settings > Performance > "Load all photos and reviews" (off by default) makes every place you
 open walk its whole gallery and up to 50 reviews, which means more page loads.

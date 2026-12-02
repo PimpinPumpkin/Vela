@@ -504,6 +504,7 @@ class MapViewModel @Inject constructor(
     private val diag: app.vela.core.diag.DiagLog,
     private val diagExporter: app.vela.diag.DiagExporter,
     private val webPopularTimes: app.vela.web.WebPopularTimesFetcher,
+    private val cidResolver: app.vela.web.WebCidResolver,
     private val tripStore: app.vela.replay.TripStore,
     private val regionCatalog: app.vela.offline.RegionCatalog,
     private val poiPackStore: app.vela.offline.PoiPackStore,
@@ -3323,6 +3324,25 @@ class MapViewModel @Inject constructor(
         // included, so the link closes it.
         closeRouteDetail()
         if (link.streetView && openStreetViewLink(link)) return
+        // A `?cid=` link names a place without saying where or what it is (Vela's own share
+        // links among them): Google's page rewrites it to the place's own URL, which opens like
+        // any place link. Unresolved, a link with a point (`ll=`) opens that point.
+        val cid = link.cid
+        if (cid != null && link.query.isNullOrBlank() && link.featureId == null) {
+            linkTripJob = viewModelScope.launch {
+                val href = runCatching { cidResolver.resolve(cid) }.getOrNull()
+                val place = href?.let { MapLinkParser.parse(it) }?.takeIf { !it.query.isNullOrBlank() || it.lat != null }
+                diag.record("search", "link: cid ${if (place != null) "resolved" else "not resolved"}")
+                linkTripJob = null // the link opened below must not cancel this job, which is its caller
+                when {
+                    place != null -> openDeepLink(place.copy(zoom = link.zoom ?: place.zoom, cid = null))
+                    link.lat != null && link.lng != null -> openDeepLink(link.copy(cid = null))
+                    // Unresolved: Google's pages are off ("Use Vela without Google") or did not answer.
+                    else -> android.widget.Toast.makeText(appContext, R.string.map_link_unreadable, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
         // The user's choice for links (LinkAction): a plain location link can open directions,
         // and either kind can start the drive once its route lands (the one-tap Start path, so
         // the precise-location and notification gates still apply).

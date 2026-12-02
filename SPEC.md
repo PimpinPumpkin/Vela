@@ -4658,6 +4658,20 @@ when the feature ids match. Two requests at most.
   intent. `MapLink.directions` routes `openDeepLink` to `openDirectionsLink`: a coordinate
   becomes a reverse-geocoded pin, a name runs the "navigate to" search
   (`openDirectionsOnResult`).
+- A place-id link `maps?cid=<n>` (Vela's own place shares are this form) says nothing about
+  where or what the place is: `MapLink.cid`. `openDeepLink` has `WebCidResolver` load it in a
+  hidden page, where Google rewrites the address to the place's own URL
+  (`/maps/place/<name>/@lat,lng,17z/data=...!1s<feature id>!8m2!3d<lat>!4d<lng>`), and opens that
+  like any place link: its name searched at its point, the hit with its feature id picked. 7 s
+  for a cold page on the emulator. Unresolved (Google's pages off, or no answer in 10 s), a link
+  with a point opens the point, and one without says it could not open. `ll=<lat>,<lng>` and
+  `z=<zoom>`, which embeds and other apps still send, are the point and zoom when nothing else
+  in the link gives them.
+- A link or share that lands the map in another app's task, as one started for a result does
+  (Android sets `singleTask` aside then, and a second map ran inside the other app), is handed to
+  Vela's own task with `FLAG_ACTIVITY_NEW_TASK` and that copy finishes
+  (`MainActivity.handOffToOwnTask`). A file (a GPX track) is not handed off: its read grant
+  belongs to the activity it was given to.
 - Street View links (issue #847, `MapLinkParser.parseStreetView`, asked before directions):
   `maps/@<lat>,<lng>,3a,...,<n>h,...` with the panorama as `!1s<pano>!2e0` in its `data=`,
   `maps/@?api=1&map_action=pano&viewpoint=&heading=&pano=`, and the old

@@ -267,6 +267,11 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A link or share that lands Vela in another app's task is handed to Vela's own
+  (`MainActivity.handOffToOwnTask`, SPEC 5.6): builds. Not tried: adb cannot start an activity for a
+  result, which is how such an app (Stayfree, Locus Map) starts it. A place-id link (`cid=`)
+  opening its place was checked on the emulator, from a link, an embed with `ll=`, and Vela's own
+  share text.
 - An exit signed on its lane and again on the ramp past it, said once (`foldRepeatedExits`, SPEC
   4.2): unit-tested, and a captured line through such an exit replayed at the desk gives one exit
   step and every turn said. Not heard on a drive.
