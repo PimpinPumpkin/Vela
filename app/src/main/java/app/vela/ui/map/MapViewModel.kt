@@ -3838,6 +3838,7 @@ class MapViewModel @Inject constructor(
         NON_TRANSIT_CAT = cal.transitExcludeWords?.takeIf { it.isNotEmpty() }?.let { words ->
             runCatching { Regex(words.joinToString("|"), RegexOption.IGNORE_CASE) }.getOrNull()
         } ?: NON_TRANSIT_CAT_COMPILED
+        app.vela.core.data.transit.Transitous.bikeShareSkip = cal.bikeShareSkip.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
 
     /** The nearest LIVE transit-category listing to [at] among [results], within [radiusM]. Shared by the

@@ -7,6 +7,7 @@ import app.vela.R
 import app.vela.core.data.transit.Transitous
 import app.vela.core.model.BikeShareStatus
 import app.vela.core.model.LatLng
+import app.vela.core.model.distanceTo
 import app.vela.core.model.Place
 import app.vela.ui.AppVisibility
 import app.vela.ui.BikeShareLayer
@@ -173,6 +174,23 @@ internal class BikeShareStations(
         // bicicletas" say "station". Compiled in: a published `transitExcludeWords` replaces the
         // compiled exclusions, and these must hold whatever it says.
         private val BIKE_CATEGORY = Regex("""bike|bicycl|\bbici|\bv[ée]lo|fahrrad|fiets|cykel|sykkel""", RegexOption.IGNORE_CASE)
+
+        /** Another source's copy of a drawn station (Google's, the open places', the basemap's)
+         *  stands within this of it, and steps aside (SPEC 8, Bike-share stations). */
+        const val TWIN_M = 40.0
+
+        /** The open places' classes for bike rental and bike share: OSM's `amenity=bicycle_rental`
+         *  and Overture's two categories, as the places bake writes them. */
+        val OPEN_TWIN_CLASSES = arrayOf<Any>("Bicycle rental", "Bicycle sharing location", "Bike rentals")
+
+        /** [places] less the bike-share and bike rental places within [TWIN_M] of a drawn station. */
+        internal fun withoutTwins(places: List<Place>, stations: List<Transitous.BikeStation>): List<Place> {
+            if (stations.isEmpty()) return places
+            return places.filterNot { p -> PoiIcons.groupFor(p) == "bike" && nearStation(p.location, stations) }
+        }
+
+        internal fun nearStation(at: LatLng, stations: List<Transitous.BikeStation>): Boolean =
+            stations.any { st -> at.distanceTo(LatLng(st.lat, st.lon)) < TWIN_M }
 
         /** Whether a place category names bike share or bike rental. */
         internal fun isBikeCategory(category: String): Boolean = BIKE_CATEGORY.containsMatchIn(category)
