@@ -128,9 +128,9 @@ object PoiIcons {
      *  ("vela-resb-food-45"), a fuel-PRICE bubble for gas stations that carry one
      *  ("vela-resb-fuel-534"), a red category pin for everything else ("vela-res-shop").
      *  Bubble keys only need uniqueness - the drawn label is passed to [ensureResultIcon]. */
-    fun resultIconKey(name: String?, category: String?, rating: Double?, fuelPrice: String? = null): String {
+    fun resultIconKey(name: String?, category: String?, rating: Double?, fuelPrice: String? = null, placeType: String? = null): String {
         val price = fuelShort(fuelPrice)
-        val group = resultGroup(name, category, price)
+        val group = resultGroup(name, category, price, placeType)
         return when {
             group == "fuel" && price != null ->
                 "vela-resb-$group-" + price.filter(Char::isLetterOrDigit).lowercase()
@@ -142,8 +142,8 @@ object PoiIcons {
 
     /** The label a result's bubble should carry, or null for a plain pin: the rating ("4.5") or
      *  the short fuel price ("$5.34" from "$5.34/Regular"). */
-    fun resultBubbleLabel(name: String?, category: String?, rating: Double?, fuelPrice: String?): String? {
-        val group = resultGroup(name, category, fuelShort(fuelPrice))
+    fun resultBubbleLabel(name: String?, category: String?, rating: Double?, fuelPrice: String?, placeType: String? = null): String? {
+        val group = resultGroup(name, category, fuelShort(fuelPrice), placeType)
         return when {
             group == "fuel" -> fuelShort(fuelPrice)
             group == "food" && rating != null -> String.format(java.util.Locale.getDefault(), "%.1f", rating)
@@ -151,11 +151,10 @@ object PoiIcons {
         }
     }
 
-    /** A place with a fuel price is a gas station, whatever language its category is in: the
-     *  category words [groupFor] reads are English, and a UK price is filled from Google's own
-     *  station type (SPEC 5.8). */
-    private fun resultGroup(name: String?, category: String?, price: String?): String =
-        if (price != null) "fuel" else groupFor(name, category)
+    /** A place with a fuel price is a gas station, whatever its category or type says: a UK
+     *  price is filled from Google's own station type (SPEC 5.8). */
+    private fun resultGroup(name: String?, category: String?, price: String?, placeType: String?): String =
+        if (price != null) "fuel" else groupFor(name, category, placeType)
 
     /** "$5.34/Regular" → "$5.34" (the map bubble only has room for the number; the grade shows
      *  on the list row + place sheet). */
@@ -495,11 +494,51 @@ object PoiIcons {
      *  carries the real signal ("…YMCA", "…Community Church", "…Elementary"), so the ambient dot gets the
      *  SAME icon Google and our OSM POIs give it. Category stays authoritative; the name only breaks a
      *  [default] tie. */
-    fun groupFor(name: String?, category: String?): String {
+    fun groupFor(name: String?, category: String?, placeType: String? = null): String {
+        groupForType(placeType)?.let { return it }
         val byCat = groupForCategory(category)
         if (byCat != "default") return byCat
+        BROAD_TYPES[placeType]?.let { return it }
         return groupForName(name)
     }
+
+    fun groupFor(p: app.vela.core.model.Place): String = groupFor(p.name, p.category, p.placeType)
+
+    /** The group for Google's language-independent place type (`Place.placeType`,
+     *  "SearchResult.TYPE_PARKING"), or null when the type is missing, unknown or too broad to
+     *  decide. The category words [groupForCategory] reads are English, and Google answers a phone
+     *  set to another language in that language, so the type decides first. */
+    fun groupForType(placeType: String?): String? {
+        val t = placeType?.removePrefix("SearchResult.TYPE_") ?: return null
+        return TYPE_GROUPS[t] ?: if (t.endsWith("_RESTAURANT")) "food" else null
+    }
+
+    private val TYPE_GROUPS: Map<String, String> = buildMap {
+        fun add(group: String, vararg types: String) = types.forEach { put(it, group) }
+        add("fuel", "GAS_STATION")
+        add("parking", "PARKING")
+        add("food", "RESTAURANT", "FAST_FOOD", "COFFEE", "CAFE", "BAR", "BAKERY", "DESSERT", "TEA", "BEER",
+            "BREWERY", "WINERY", "FOOD_AND_DRINK")
+        add("lodging", "LODGING")
+        add("health", "HOSPITAL", "PHARMACY", "DENTIST", "DOCTOR", "EMERGENCY")
+        add("park", "PARK", "BOTANICAL_GARDEN")
+        add("edu", "SCHOOL", "LIBRARY", "DAYCARE")
+        add("culture", "MUSEUM", "MOVIE_THEATER", "PERFORMING_ARTS", "HISTORICAL")
+        add("sport", "SPORTS_COMPLEX", "FITNESS")
+        add("civic", "CHURCH", "TEMPLE", "BANKING", "CASH_MACHINE", "POST_OFFICE", "GOVERNMENT")
+        add("transit", "BUS_STATION", "TRANSIT_STATION")
+        add("shop", "GROCERY", "SHOPPING_CENTER", "APPAREL", "GIFTS", "MARKET")
+    }
+
+    /** Types that cover several groups ("Beauty salon" and "Medical clinic" are both
+     *  PERSONAL_CARE, and a station's store can be CONVENIENCE_STORE with the category "Gas
+     *  station"): the English category words decide, and this group is the fallback when they do
+     *  not. */
+    private val BROAD_TYPES: Map<String, String> = mapOf(
+        "SearchResult.TYPE_PERSONAL_CARE" to "shop",
+        "SearchResult.TYPE_SHOPPING" to "shop",
+        "SearchResult.TYPE_CONVENIENCE_STORE" to "shop",
+    )
 
     /** Category group inferred from a place NAME alone — only strong, unambiguous signals, used as the
      *  fallback in [groupFor] when the category didn't resolve. Conservative on purpose (a café named

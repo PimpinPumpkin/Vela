@@ -537,6 +537,8 @@ data class MapMarker(
     val fuelPrice: String? = null, val houseNumber: String? = null, val drawn: Boolean = true,
     /** An area result's own framing zoom (`Place.areaZoom`, issue #752); null for a place. */
     val areaZoom: Double? = null,
+    /** Google's language-independent type (`Place.placeType`), which picks the icon first. */
+    val placeType: String? = null,
 )
 
 /** What the results fit keys on: the markers without their fuel prices, which can land after
@@ -10911,8 +10913,8 @@ private fun applyData(
                 // sort key places first = wins the slot). Rated food places get the rating
                 // bubble, everything else the red category pin; bitmaps are generated on demand
                 // per style (they're theme-dependent), see PoiIcons.ensureResultIcon.
-                val iconKey = PoiIcons.resultIconKey(m.name, m.category, m.rating, m.fuelPrice)
-                PoiIcons.ensureResultIcon(context, style, iconKey, dark, PoiIcons.resultBubbleLabel(m.name, m.category, m.rating, m.fuelPrice))
+                val iconKey = PoiIcons.resultIconKey(m.name, m.category, m.rating, m.fuelPrice, m.placeType)
+                PoiIcons.ensureResultIcon(context, style, iconKey, dark, PoiIcons.resultBubbleLabel(m.name, m.category, m.rating, m.fuelPrice, m.placeType))
                 Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
                     addStringProperty("name", m.name)
                     addStringProperty("icon", iconKey)
@@ -10939,7 +10941,7 @@ private fun applyData(
             val ambientFc = FeatureCollection.fromFeatures(
                 ambientPois.mapIndexedNotNull { i, m ->
                     Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
-                        val group = PoiIcons.groupFor(m.name, m.category)
+                        val group = PoiIcons.groupFor(m.name, m.category, m.placeType)
                         addStringProperty("name", m.name)
                         addStringProperty("icon", "vela-poi-$group")
                         m.houseNumber?.let { addStringProperty("hn", it) } // the fuel-lot rule's tie-break

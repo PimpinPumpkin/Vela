@@ -3912,6 +3912,23 @@ Settings > Places > "Place icons on the map" (`MapPoiPrefs.placesSource`, pref
 - `MapPoiPrefs.lookupTappedPlaces` (default on): whether a tapped open place is looked up on
   Google.
 
+#### Icon groups
+
+A Google place's icon group (`PoiIcons.groupFor`) comes from its type first: `Place.placeType`
+(path `placeType` = `[1][88][1]`, such as `SearchResult.TYPE_PARKING`), which is the same in every
+app language. Google answers a phone in a status language (`SearchParser.STATUS_LANGS`) in that
+language, and the category words the groups match are English. On 1,068 places around Davis and
+Sacramento under `hl=it`, 849 drew as `default` by category and 87 by type.
+
+- A type in `TYPE_GROUPS`, or one ending in `_RESTAURANT`, decides the group.
+- A broad type (`PERSONAL_CARE`, `SHOPPING`, `CONVENIENCE_STORE`) lets the category words decide
+  and falls back to `shop`: a beauty salon and a medical clinic share `PERSONAL_CARE`, and a
+  station's store can be `CONVENIENCE_STORE` with the category "Gas station".
+- No type, or an unknown one: the category words, then the name (`groupForName`).
+- The ambient icons, the result pins and their bubbles, the tap matching and the place sheet's
+  food check all use it. Under `hl=en` the type changed 51 of 1,067 places, mostly English words
+  inside other words: "Public library" had matched food, "Passport office" sport.
+
 #### Both mode
 
 Google wins a twin: its point is the storefront and its rank comes from review counts.
@@ -5093,8 +5110,8 @@ prices under the Open Government Licence v3.0.
   (`PoiIcons.fuelShort`, the text before the first '/', is the petrol price), the results row's
   pump line, and the place sheet's pump line, first in the Overview body. That line sits below the
   action pills, so a price that lands after the sheet opened moves nothing above them.
-- A result with a fuel price draws as a gas station's price bubble whatever language its
-  category is in (`PoiIcons.resultGroup`); the category words the map icons read are English.
+- A result with a fuel price draws as a gas station's price bubble whatever its category or
+  type says (`PoiIcons.resultGroup`).
 - The results camera fit keys on the markers without their prices (`markerFitKey`), so a late
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.

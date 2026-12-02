@@ -14,7 +14,9 @@ Settings > Places > "Place icons on the map" picks what draws the pins:
 - Both: the archive, plus one Google fan-out per settled view.
 - Google: Google's answer for the view, refetched on every pan. Nothing draws offline.
 
-Where no archive covers the view, every mode draws Google's places. The default is
+Where no archive covers the view, every mode draws Google's places. A Google place's icon comes
+from its type, which Google sends the same in every language, before its category, which comes
+in the phone's language (SPEC 5.1, Icon groups). The default is
 `Calibration.defaultPlacesSource = "open"`, and a remote change to it reaches only people who
 never used the picker. "Show places" off hides every pin. "Parks, schools and civic places" off
 hides the park, education and civic groups.
@@ -294,8 +296,8 @@ hides the basemap's own point layers (`poi_r1`, `poi_r7`, `poi_r20`). On a Pixel
 Shinjuku pans from 20 to 45 fps to 35 to 58. An older archive has no landmarks, so over it
 those layers keep drawing, less the points the archive already shows by name. Where those layers
 hide, for a new archive or under Google's places, one basemap layer stays: car parks with no name
-(`vela-osm-parking`). The bake drops places without a name and Google's places have no parking
-lots, so these lots would have no icon. It shows the same ranks as the point layers, under 20
+(`vela-osm-parking`). The bake drops places without a name and Google's nearby places rarely
+include a parking lot, so these lots would have no icon. It shows the same ranks as the point layers, under 20
 from z15 and all from z18, and hides with them during a drive, a route preview or a search with
 several results. The dial must never go below the oldest archive that carries landmarks.
 

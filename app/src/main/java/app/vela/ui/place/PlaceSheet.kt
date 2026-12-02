@@ -4948,7 +4948,7 @@ private fun PhotosTab(
 ) {
     val cats = remember(place.photoCategories) { place.photoCategories.filterNotNull().distinct() }
     var cat by remember(place.id) { mutableStateOf<String?>(null) }
-    val food = remember(place.category) { app.vela.ui.map.PoiIcons.groupForCategory(place.category) == "food" }
+    val food = remember(place.category, place.placeType) { app.vela.ui.map.PoiIcons.groupFor(null, place.category, place.placeType) == "food" }
     Column {
         if (cats.isNotEmpty() || (food && onCategories != null && !loading)) {
             Row(

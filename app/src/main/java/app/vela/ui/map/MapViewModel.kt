@@ -4959,7 +4959,7 @@ class MapViewModel @Inject constructor(
      *  state.ambientPois. */
     private fun civicFiltered(list: List<app.vela.core.model.Place>): List<app.vela.core.model.Place> =
         if (app.vela.ui.MapPoiPrefs.showCivic.value) list
-        else list.filter { PoiIcons.groupFor(it.name, it.category) !in CIVIC_GROUPS }
+        else list.filter { PoiIcons.groupFor(it) !in CIVIC_GROUPS }
 
     /** POI prefs changed in Settings: drop the current pool/stops and re-resolve for the view,
      *  so toggles act immediately instead of on the next pan. */
@@ -5343,7 +5343,7 @@ class MapViewModel @Inject constructor(
                     // closed listing, which then hid the open pin for good). Google keeps the
                     // closed profile beside the live one for months; the live one is the answer
                     // whenever there is one.
-                    val tappedKind = PoiIcons.groupFor(name, seed?.category ?: poiKind)
+                    val tappedKind = PoiIcons.groupFor(name, seed?.category ?: poiKind, seed?.placeType)
                     // THE ADDRESS, where both sides have one (user 2026-09-22: "are we gating by
                     // actual address?"). Distances alone cannot tell a station from the one
                     // across the junction, 40-80 m apart; the house number can. The tapped row's
@@ -5372,7 +5372,7 @@ class MapViewModel @Inject constructor(
                         .filter { it.location.distanceTo(location) <= SAME_LOT_M || !houseClash(it) }
                         .filter { p ->
                         app.vela.core.util.PlaceNames.sameBusiness(
-                            name, tappedKind, p.name, PoiIcons.groupFor(p.name, p.category),
+                            name, tappedKind, p.name, PoiIcons.groupFor(p),
                             app.vela.core.util.PlaceNames.cityWords(p.address) + localGeneric,
                         )
                     }
@@ -5387,7 +5387,7 @@ class MapViewModel @Inject constructor(
                     // A listing of the tapped KIND on the same spot is the next best thing to a name
                     // match, and costs nothing: it is already in the results.
                     val sameKindNear = if (tappedKind == "default") emptyList() else answerable.filter {
-                        it.location.distanceTo(location) <= NO_NAME_MATCH_M && PoiIcons.groupFor(it.name, it.category) == tappedKind &&
+                        it.location.distanceTo(location) <= NO_NAME_MATCH_M && PoiIcons.groupFor(it) == tappedKind &&
                             !houseClash(it)
                     }
                     var kindRescue: List<Place> = emptyList()
@@ -5426,8 +5426,8 @@ class MapViewModel @Inject constructor(
                     // place it is (the tile's own class, or the basemap's), so a candidate of that
                     // kind is preferred over one that merely shares the name: a supermarket tap
                     // takes the supermarket, a fuel tap takes the fuel.
-                    val tappedGroup = PoiIcons.groupFor(name, seed?.category ?: poiKind)
-                    val sameKind = exact.filter { PoiIcons.groupFor(it.name, it.category) == tappedGroup }
+                    val tappedGroup = PoiIcons.groupFor(name, seed?.category ?: poiKind, seed?.placeType)
+                    val sameKind = exact.filter { PoiIcons.groupFor(it) == tappedGroup }
                         .takeIf { tappedGroup != "default" }
                         .orEmpty()
                     val ranked = sameKind.ifEmpty { exact.ifEmpty { pool } }
@@ -5642,7 +5642,7 @@ class MapViewModel @Inject constructor(
         return hits
             .filter { p ->
                 !p.permanentlyClosed && p.location.distanceTo(center) <= NO_NAME_MATCH_M &&
-                    PoiIcons.groupFor(p.name, p.category) == group &&
+                    PoiIcons.groupFor(p) == group &&
                     p.category?.let { isTransitCategory(it) || it.lowercase() in JUNCTION_CATEGORIES } != true
             }
             .sortedBy { it.location.distanceTo(center) }
@@ -5673,7 +5673,7 @@ class MapViewModel @Inject constructor(
         val agreeing = foreign.filter { p ->
             p.category?.let { isTransitCategory(it) || it.lowercase() in JUNCTION_CATEGORIES } != true &&
                 app.vela.core.util.PlaceNames.sameBusiness(
-                    name, tappedKind, p.name, PoiIcons.groupFor(p.name, p.category),
+                    name, tappedKind, p.name, PoiIcons.groupFor(p),
                     app.vela.core.util.PlaceNames.cityWords(p.address) + localGeneric,
                 )
         }
