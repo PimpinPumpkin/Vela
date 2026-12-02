@@ -1020,10 +1020,14 @@ object Transitous {
     internal fun parseBikeSharePlan(json: String, origin: LatLng, destination: LatLng, groups: Set<String>, nowSec: Long? = null): List<TransitItinerary> {
         val root = JSONObject(json)
         val trips = ArrayList<TransitItinerary>()
+        // The planner gives a bike-only trip's places no time zone, and the transit trips in the
+        // same reply theirs: without it a bike-only card read the phone's clock beside the others'
+        // local one.
+        val zone = replyZone(root)
         for (key in listOf("direct", "itineraries")) {
             val arr = root.optJSONArray(key) ?: continue
             for (i in 0 until arr.length()) {
-                runCatching { parseItinerary(arr.getJSONObject(i), origin, destination, groups) }.getOrNull()
+                runCatching { parseItinerary(arr.getJSONObject(i), origin, destination, groups, zone) }.getOrNull()
                     ?.takeIf { t -> t.steps.any { it.mode == TransitMode.BIKE_SHARE } }
                     ?.takeIf { t -> nowSec == null || (t.departureEpochSec ?: nowSec) <= nowSec + BIKE_LATE_START_S }
                     ?.let { trips += it }
@@ -1037,7 +1041,22 @@ object Transitous {
 
     /** One itinerary. With [bikeGroups] (a bike-share plan), every `RENTAL` leg must be a docked
      *  bike of one of those systems ([bikeShareStep]), or the itinerary is not one Vela shows. */
-    private fun parseItinerary(it: JSONObject, origin: LatLng, destination: LatLng, bikeGroups: Set<String>? = null): TransitItinerary? {
+    /** The first time zone any place in a plan reply carries, or null. */
+    private fun replyZone(root: JSONObject): String? {
+        for (key in listOf("itineraries", "direct")) {
+            val arr = root.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                val legs = arr.optJSONObject(i)?.optJSONArray("legs") ?: continue
+                for (j in 0 until legs.length()) {
+                    val leg = legs.optJSONObject(j) ?: continue
+                    for (end in listOf("from", "to")) leg.optJSONObject(end)?.optString("tz", "")?.takeIf { it.isNotBlank() }?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun parseItinerary(it: JSONObject, origin: LatLng, destination: LatLng, bikeGroups: Set<String>? = null, zone: String? = null): TransitItinerary? {
         val legs = it.optJSONArray("legs") ?: return null
         val steps = ArrayList<TransitStep>()
         for (i in 0 until legs.length()) {
@@ -1047,7 +1066,7 @@ object Transitous {
             val start = parseIso(leg.optString("startTime", "")); val end = parseIso(leg.optString("endTime", ""))
             val secs = leg.optLong("duration", if (start != null && end != null) end - start else 0L)
             if (mode == "RENTAL" && bikeGroups != null) {
-                steps += bikeShareStep(leg, secs, start, end)?.takeIf { s -> s.rental?.groupId in bikeGroups } ?: return null
+                steps += bikeShareStep(leg, secs, start, end, zone)?.takeIf { s -> s.rental?.groupId in bikeGroups } ?: return null
                 continue
             }
             if (mode == "WALK" || mode == "BIKE" || mode == "CAR" || mode == "RENTAL") {
@@ -1060,7 +1079,7 @@ object Transitous {
                 )
                 continue
             }
-            val tz = from?.optString("tz", null)
+            val tz = from?.optString("tz", null) ?: zone
             val line = TransitLine(
                 name = leg.optString("routeShortName", "").ifBlank { leg.optString("displayName", "") }.ifBlank { leg.optString("routeLongName", "") },
                 mode = modeOf(mode),
@@ -1085,7 +1104,7 @@ object Transitous {
         }
         if (steps.none { it.line != null }) return null // a walk-only answer is not a transit trip
         val startEp = parseIso(it.optString("startTime", "")); val endEp = parseIso(it.optString("endTime", ""))
-        val firstTz = legs.getJSONObject(0).optJSONObject("from")?.optString("tz", null)
+        val firstTz = legs.getJSONObject(0).optJSONObject("from")?.optString("tz", null) ?: zone
         val lastTz = legs.getJSONObject(legs.length() - 1).optJSONObject("to")?.optString("tz", null) ?: firstTz
         var agency: String? = null
         for (i in 0 until legs.length()) legs.getJSONObject(i).optString("agencyName", "").takeIf { it.isNotBlank() }?.let { if (agency == null) agency = it }
@@ -1100,7 +1119,7 @@ object Transitous {
     /** A `RENTAL` leg as a bike-share ride: a bicycle taken from one station and returned to
      *  another. Null for a vehicle that is not a bicycle, or one picked up or left anywhere but a
      *  station (a free-floating bike's ends are not both `BIKESHARE`). */
-    private fun bikeShareStep(leg: JSONObject, secs: Long, start: Long?, end: Long?): TransitStep? {
+    private fun bikeShareStep(leg: JSONObject, secs: Long, start: Long?, end: Long?, zone: String? = null): TransitStep? {
         val r = leg.optJSONObject("rental") ?: return null
         if (r.optString("formFactor", "") !in BIKE_FORM_FACTORS) return null
         val from = leg.optJSONObject("from") ?: return null
@@ -1108,7 +1127,7 @@ object Transitous {
         if (from.optString("vertexType", "") != "BIKESHARE" || to.optString("vertexType", "") != "BIKESHARE") return null
         val group = r.optString("providerGroupId", "")
         val system = r.optString("systemName", "").trim().ifBlank { group.trim() }
-        val fromTz = from.optString("tz", null)
+        val fromTz = from.optString("tz", null) ?: zone
         val toTz = to.optString("tz", null) ?: fromTz
         val pickup = TransitStopTime(
             name = r.optString("fromStationName", "").trim().ifBlank { from.optString("name", "").trim() },

@@ -6743,6 +6743,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   bike is electric (`ELECTRIC` or `ELECTRIC_ASSIST`).
 - A trip leaving more than 30 min after the search (`BIKE_LATE_START_S`) is dropped: its bikes
   and docks are counted now. A night's search came back with the first bus of the morning.
+- Times read the clock of the places' time zone. The planner gives a bike-only trip's places no
+  zone, so a trip without one takes the first zone any place in the reply carries (`replyZone`);
+  without it a bike-only card read the phone's clock beside the transit trips' local one.
 - Trips sort by arrival, then by length. A later run of the same trip is the same choice, so the
   first of each sequence of modes, lines and stations stays. Lyon, Part-Dieu to Vieux Lyon on
   2026-11-04: seven answers, four distinct trips, the first three kept.

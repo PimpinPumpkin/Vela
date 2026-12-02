@@ -192,4 +192,20 @@ class TransitousBikeSharePlanTest {
         assertEquals(45.7622 + 1000.0 / 111_320.0, b[2], 1e-9)
         assertTrue(b[1] < 4.8270 - 0.012 && b[3] > 4.8599 + 0.012)
     }
+
+    @Test fun `a bike-only trip reads the same local clock as the transit trips beside it`() {
+        val before = java.util.TimeZone.getDefault()
+        try {
+            // A phone on another continent's time: the planner gives the bike-only trip no zone.
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Los_Angeles"))
+            val trips = Transitous.parseBikeSharePlan(fixture("plan-lyon-bikeshare-direct.json"), partDieu, vieuxLyon, velov)
+            val zone = java.time.ZoneId.of("Europe/Paris")
+            assertTrue(trips.size >= 2)
+            for (t in trips) {
+                assertEquals(app.vela.core.data.ClockFormat.at(t.departureEpochSec!!, zone), t.departureText)
+            }
+        } finally {
+            java.util.TimeZone.setDefault(before)
+        }
+    }
 }
