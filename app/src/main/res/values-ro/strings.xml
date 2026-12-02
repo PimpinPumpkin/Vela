@@ -1608,4 +1608,6 @@
     <string name="nav_limit_drop_card">Limită de viteză %1$d %2$s în față</string>
     <string name="nav_limit_drop_spoken_kmh">Limita de viteză scade la %1$d kilometri pe oră în față</string>
     <string name="nav_limit_drop_spoken_mph">Limita de viteză scade la %1$d mile pe oră în față</string>
+    <string name="settings_smooth_zoom">Zoom lin</string>
+    <string name="settings_smooth_zoom_hint">O mișcare de ciupire permite mărirea imaginii la orice viteză și continuă să deruleze după o mișcare rapidă. Dezactivat: gesturile vechi.</string>
 </resources>
