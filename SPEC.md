@@ -8628,6 +8628,10 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
 - The canary publish step checks that `canary` still points at the commit it built. An overtaken
   build skips the publish. When the newer push changed a workflow file GitHub refused the older
   run's tag with HTTP 403 on every retry.
+- `pr-draft.yml` makes a new pull request from outside the project a draft and comments that
+  "Ready for review" is when it gets reviewed, so the maintainer can tell a finished one from one
+  still being pushed to. The maintainer's, collaborators', Weblate's and Dependabot's are left
+  alone. It runs from the pull request's base branch.
 - `issue-triage.yml` comments on a new issue with earlier ones that share its wording and labels
   a bug report from an outdated build `incomplete`. It never closes one. Refused for the
   repository's API rate limit, it ends green with a warning and the issue goes untriaged.
