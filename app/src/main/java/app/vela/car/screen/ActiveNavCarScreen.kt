@@ -236,14 +236,19 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { deps.mapRenderer(carContext).follow() })
             // Overview: the whole remaining route framed, tap again (or recenter) to follow again.
             .addAction(carAction(app.vela.R.drawable.ic_car_overview) { deps.mapRenderer(carContext).toggleOverview() })
-            .build()
+        // The pan button (Car API 2+). Hosts that follow the template rules deliver drag events only
+        // in pan mode, and only a map strip carrying Action.PAN lets the driver enter it: without it
+        // the car map could not be moved at all on those units.
+        val panOk = runCatching { carContext.carAppApiLevel >= 2 }.getOrDefault(false)
+        if (panOk) mapStrip.addAction(Action.PAN)
 
         return NavigationTemplate.Builder()
+            .apply { if (panOk) setPanModeListener { } } // drags arrive through CarMapRenderer.onScroll
             .setNavigationInfo(info)
             .setBackgroundColor(ManeuverMapper.TURN_CARD)
             .setDestinationTravelEstimate(shownEstimate)
             .setActionStrip(strip.build())
-            .setMapActionStrip(mapStrip)
+            .setMapActionStrip(mapStrip.build())
             .build()
     }
 

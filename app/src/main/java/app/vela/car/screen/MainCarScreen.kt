@@ -80,7 +80,17 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val saved = mapAction(app.vela.R.drawable.ic_car_saved) { screenManager.push(SavedCarScreen(carContext, deps)) }
         val settings = mapAction(app.vela.R.drawable.ic_car_settings) { screenManager.push(CarSettingsScreen(carContext, deps)) }
         if (!showsList()) {
+            // The map-alone view also gets the pan button (Car API 2+): see ActiveNavCarScreen. The
+            // list template below keeps the plain strip.
+            val panOk = runCatching { carContext.carAppApiLevel >= 2 }.getOrDefault(false)
+            val panStrip = if (!panOk) mapStrip else ActionStrip.Builder()
+                .addAction(mapAction(app.vela.R.drawable.ic_car_recenter) { renderer.follow() })
+                .addAction(mapAction(app.vela.R.drawable.ic_car_zoom_in) { renderer.zoomBy(1.0) })
+                .addAction(mapAction(app.vela.R.drawable.ic_car_zoom_out) { renderer.zoomBy(-1.0) })
+                .addAction(Action.PAN)
+                .build()
             return NavigationTemplate.Builder()
+                .apply { if (panOk) setPanModeListener { } } // drags arrive through CarMapRenderer.onScroll
                 .setActionStrip(
                     ActionStrip.Builder()
                         .addAction(search)
@@ -89,7 +99,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
                         .addAction(settings)
                         .build(),
                 )
-                .setMapActionStrip(mapStrip)
+                .setMapActionStrip(panStrip)
                 .build()
         }
 
