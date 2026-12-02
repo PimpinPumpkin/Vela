@@ -1950,7 +1950,8 @@ fun MapScreen(
                         val dest = state.selected
                         val body = listOfNotNull(
                             shareText,
-                            dest?.let { "geo:${it.location.lat},${it.location.lng}?q=${it.location.lat},${it.location.lng}(${android.net.Uri.encode(it.name)})" },
+                            // A real link, not a geo: URI: see MapLinkParser.directionsUrl.
+                            dest?.let { app.vela.core.data.MapLinkParser.directionsUrl(it.location.lat, it.location.lng, state.travelMode) },
                         ).joinToString("\n")
                         runCatching {
                             shareCtx.startActivity(
@@ -4127,7 +4128,8 @@ private fun BoxScope.ClassicDirectionsHost(
             val dest = state.selected
             val body = listOfNotNull(
                 destLabel,
-                dest?.let { "geo:${it.location.lat},${it.location.lng}?q=${it.location.lat},${it.location.lng}(${android.net.Uri.encode(it.name)})" },
+                // A real link, not a geo: URI: see MapLinkParser.directionsUrl.
+                dest?.let { app.vela.core.data.MapLinkParser.directionsUrl(it.location.lat, it.location.lng, state.travelMode) },
             ).joinToString("\n")
             runCatching {
                 ctx.startActivity(

@@ -349,6 +349,34 @@ object MapLinkParser {
         return app.vela.core.util.S2Cell.center(id)
     }
 
+    /**
+     * The link to share for a set of directions. It lives beside [parse] on purpose, which reads it
+     * back, so the writer and the reader cannot drift ([MapLinkDirectionsTest] pins the round trip).
+     *
+     * It has to be an `https` URL. Directions used to be shared as a `geo:` URI, and a `geo:` is not
+     * a link anywhere it lands: messaging apps linkify http, https, tel and mailto, so the recipient
+     * got gray text they could not tap. And even where it opened, a `geo:` carries a point, so the
+     * recipient got a pin under a line of text promising directions.
+     *
+     * This is the documented Maps URLs form, which Vela's own manifest claims, so a shared route
+     * opens in Vela for anyone who has it and in whatever maps app or browser everyone else has. No
+     * origin is sent: a shared route means "how to get there", not where the sender was standing.
+     * Coordinates go out at six decimals (about 10 cm) rather than a double's full fifteen.
+     */
+    fun directionsUrl(lat: Double, lng: Double, mode: TravelMode? = null): String {
+        val travel = when (mode) {
+            TravelMode.WALK -> "&travelmode=walking"
+            TravelMode.BICYCLE -> "&travelmode=bicycling"
+            TravelMode.TRANSIT -> "&travelmode=transit"
+            TravelMode.DRIVE -> "&travelmode=driving"
+            null -> ""
+        }
+        return "https://www.google.com/maps/dir/?api=1&destination=${shareCoord(lat)},${shareCoord(lng)}$travel"
+    }
+
+    private fun shareCoord(v: Double): String =
+        java.math.BigDecimal(v).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
     private fun queryParam(raw: String, key: String): String? {
         val q = raw.substringAfter('?', "")
         if (q.isEmpty()) return null
