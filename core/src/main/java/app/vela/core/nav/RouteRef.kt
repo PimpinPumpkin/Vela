@@ -1,5 +1,8 @@
 package app.vela.core.nav
 
+import app.vela.core.i18n.NavStringsRegistry
+import app.vela.core.model.Maneuver
+import app.vela.core.model.ManeuverType
 import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 
@@ -236,4 +239,46 @@ fun roadLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, t
     }
     if (!orNext) return null
     return maneuvers.getOrNull(stepIndex)?.let { next -> roadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) }) }
+}
+
+private val FORK_NUMBER = Regex("""(?:Take\s+)?(\d{1,4}[A-Z]?)""", RegexOption.IGNORE_CASE)
+private val FORK_REF = Regex("""${ROUTE_KEY.pattern}(?:\s+((?i:[NSEW]|North|South|East|West)))?""")
+private fun forkNumber(text: String) = FORK_NUMBER.matchEntire(text.trim())?.groupValues?.get(1)?.uppercase()
+
+/** A number-only fork cue gets its side from the maneuver and its route from the road entered. */
+internal fun sparseForkInstruction(m: Maneuver): String? {
+    val side = when (m.type) {
+        ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT -> "left"
+        ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT -> "right"
+        else -> return null
+    }
+    val number = forkNumber(m.instruction) ?: return null
+    val nav = NavStringsRegistry.current()
+    val bare = m.instructionNoRoad
+    if (!bare.isNullOrBlank() && forkNumber(bare) != number && bare != nav.phrase("fork", side, null, null, null, null)) return null
+    return nav.phrase("fork", side, enteredForkRef(m, number), null, null, null)
+}
+
+private fun enteredForkRef(m: Maneuver, number: String): String? {
+    val refs = listOfNotNull(m.ref, m.road).mapNotNull { label ->
+        val text = label.trim()
+        if (text.isEmpty() || text.equals(number, ignoreCase = true)) return@mapNotNull null
+        val key = routeKey(text)
+        if (key == null) {
+            // A separate street name is fine. An unrecognized ref or a different number is not.
+            if (label == m.ref || FORK_NUMBER.matches(text)) return null
+            return@mapNotNull null
+        }
+        val match = FORK_REF.matchEntire(text) ?: return null
+        if (key.second != number) return null
+        val base = when (key.first) {
+            "I" -> "I-$number"
+            "US" -> "US $number"
+            else -> "${match.groupValues[1]} $number"
+        }
+        base to match.groups[3]?.value?.first()?.uppercaseChar()
+    }
+    val base = refs.map { it.first }.distinct().singleOrNull() ?: return null
+    val direction = refs.mapNotNull { it.second }.distinct().singleOrNull()
+    return if (direction == null) base else "$base $direction"
 }

@@ -24,6 +24,20 @@ class ForkRouteNamesTest {
 
     @After fun reset() = NavStringsRegistry.setLocale(Locale.US)
 
+    @Test fun `a sparse fork never borrows a direction or reads the road number as an exit`() {
+        val m = Maneuver(ManeuverType.KEEP_RIGHT, "Take 12", pt(0.0), 200.0, 10.0, road = "12")
+        assertEquals("Keep right", m.spokenInstruction())
+        assertEquals("Keep right", m.copy(ref = "CA 120 N").spokenInstruction())
+        assertEquals("Keep right", m.copy(road = "13", ref = "CA 12 N").spokenInstruction())
+        assertEquals("Keep right", m.copy(ref = "CA 12 N / CA 12 S").spokenInstruction())
+        assertEquals("Keep right onto CA 12", m.copy(road = "CA 12 N", ref = "CA 12 S").spokenInstruction())
+        assertEquals("Keep right onto CA 12 W", m.copy(instruction = "12", ref = "CA 12 West").spokenInstruction())
+        assertEquals("Keep right onto I-5 N", m.copy(instruction = "Take 5", road = "Interstate 5 North", ref = "I 5").spokenInstruction())
+        assertEquals("Take exit 12 toward Davis", m.copy(instruction = "Take exit 12 toward Davis", ref = "CA 12 W").spokenInstruction())
+        assertEquals("Take 12", m.copy(instructionNoRoad = "Take exit 12", ref = "CA 12 W").spokenInstruction())
+        assertEquals("Take 12", m.copy(type = ManeuverType.UNKNOWN, ref = "CA 12 W").spokenInstruction())
+    }
+
     @Test fun `a route on a sign is read whatever way it is written`() {
         assertEquals("I" to "80", routeKey("I 80 West"))
         assertEquals("I" to "80", routeKey("I-80"))

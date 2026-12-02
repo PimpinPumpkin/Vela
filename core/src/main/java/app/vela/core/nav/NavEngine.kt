@@ -1748,7 +1748,8 @@ object NavEngine {
         val pace = v.coerceAtLeast(MIN_PACE_MPS)
         fun fits(line: String) = toNextNow / pace >= line.length / SPEECH_CPS + SPEECH_LEAD_S
         if (fits(full)) return TurnJoin(full, true, fullThen, true)
-        val bare = cur.instructionNoRoad?.takeIf { bareOk } ?: return TurnJoin(plain, true, fullThen, false)
+        if (!bareOk || cur.instructionNoRoad == null) return TurnJoin(plain, true, fullThen, false)
+        val bare = cur.guidanceInstruction(withRoad = false)
         val nextNamed = if (separate && thenDropsRoad(next)) next.instructionNoRoad!! else thenShort(cur, next, next.spokenInstruction())
         // An exit keeps its sign: "take exit 12" without it says too little.
         val nextBare = if (SpokenDetail.exitLike(next.type)) nextNamed else nav().repeatShort(next.instructionNoRoad ?: next.spokenInstruction())

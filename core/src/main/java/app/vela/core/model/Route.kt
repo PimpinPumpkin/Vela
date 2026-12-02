@@ -54,9 +54,14 @@ data class Maneuver(
     // be allowed.
     val mayBeBanned: Boolean = false,
 ) {
+    private val sparseFork = app.vela.core.nav.sparseForkInstruction(this)
+
+    /** A fork's selected route is part of the decision, including in the form without street names. */
+    fun guidanceInstruction(withRoad: Boolean = true): String =
+        sparseFork ?: if (withRoad) instruction else instructionNoRoad ?: instruction
+
     /** What the VOICE should say for this maneuver, honoring the spoken-street-names preference. */
-    fun spokenInstruction(): String =
-        if (app.vela.core.nav.SpokenRoadNames.enabled) instruction else instructionNoRoad ?: instruction
+    fun spokenInstruction(): String = guidanceInstruction(app.vela.core.nav.SpokenRoadNames.enabled)
 
     /** The road (name, ref) you are on [traveledM] meters past this maneuver: the last rename
      *  already passed, else the road the maneuver itself entered. */
