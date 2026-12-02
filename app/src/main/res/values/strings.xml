@@ -1387,6 +1387,7 @@
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>
     <string name="settings_hub_diagnostics_sub">Crash reports, trips, demo mode, experiments</string>
+    <string name="settings_hub_backup_sub">Move your settings to another phone</string>
     <string name="settings_hub_about_sub">Version, updates, support</string>
     <string name="settings_theme_amoled">AMOLED black</string>
     <string name="settings_map_theme_title">Map</string>

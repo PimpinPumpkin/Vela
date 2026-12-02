@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
  * restart is the one way every one of them reads the new value.
  */
 @Composable
-internal fun SettingsBackupGroup() {
+internal fun SettingsBackupGroup(topRow: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var askExport by remember { mutableStateOf(false) }
@@ -62,13 +62,13 @@ internal fun SettingsBackupGroup() {
             }
         }
     }
-    SettingsGroup(title = stringResource(R.string.settings_backup_title)) {
+    SettingsGroup {
         Hint(stringResource(R.string.settings_backup_hint))
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             // Same L/R sibling wiring as the saved-places pair (issue #24, docs/dpad.md).
             val focus = remember { List(2) { FocusRequester() } }
             FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(focus, 0),
+                modifier = Modifier.dpadRowSibling(focus, 0).then(topRow),
                 onClick = { askExport = true },
             ) { Text(stringResource(R.string.settings_export)) }
             Spacer(Modifier.width(8.dp))

@@ -7681,7 +7681,8 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   what the map draws for places, then the place-page toggles (10.8).
 - No blocking IPC or IO runs in a composable body. A `PackageManager` query in composition
   re-runs on every recomposition. Load such data with `produceState` plus `withContext(IO)`.
-- Settings backup (Settings > Diagnostics, `SettingsBackupGroup`, `core/data/SettingsBackup`):
+- Settings backup (its own row on the Settings list, above About: `BackupSettingsScreen`,
+  `SettingsBackupGroup`, `core/data/SettingsBackup`):
   Export writes JSON (`format` `vela-settings`, `version` 1) through the system save dialog, each
   value with its type (`b`, `i`, `l`, `f`, `s`, `ss`) so an Int stays an Int. Always in it: the
   preference files in `SETTINGS_FILES` (`vela_settings`, `vela_units`, `vela_onboarding`,
