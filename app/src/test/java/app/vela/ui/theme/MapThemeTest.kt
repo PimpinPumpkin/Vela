@@ -33,7 +33,7 @@ class MapThemeTest {
     }
 
     @Test fun `the sun is not read for a fixed map`() {
-        for (m in listOf(MapThemeMode.LIGHT, MapThemeMode.DARK, MapThemeMode.FOLLOW)) {
+        for (m in listOf(MapThemeMode.LIGHT, MapThemeMode.DARK, MapThemeMode.AMOLED, MapThemeMode.FOLLOW)) {
             mapDarkOwn(m, false) { throw AssertionError("night read for ${m.name}") }
         }
     }

@@ -18,8 +18,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED, AUTO }
  *  settings, or the other way round). FOLLOW = whatever the app resolves to. AUTO = by the sun
  *  ([AppTheme.night]) whatever the app is, so a dark app can sit over a day and night map (issue
  *  #874). Stored by name under the same key: a build from before AUTO fails `valueOf` on it and
- *  falls back to FOLLOW, without rewriting it, so the choice is back after an upgrade. */
-enum class MapThemeMode { FOLLOW, LIGHT, DARK, AUTO }
+ *  falls back to FOLLOW, without rewriting it, so the choice is back after an upgrade. AMOLED is a dark map in true black. */
+enum class MapThemeMode { FOLLOW, LIGHT, DARK, AUTO, AMOLED }
 
 /**
  * App-wide appearance preference. A process-wide reactive holder (like [app.vela.ui.Units]):
@@ -49,6 +49,18 @@ object AppTheme {
     /** Mirrored from the nav state by MapViewModel, so [navDayNight] can act on it. */
     val navigating = mutableStateOf(false)
 
+    /**
+     * Whether dynamic dark modes ([ThemeMode.SYSTEM] or [ThemeMode.AUTO]) and
+     * the driving day/night switch resolve to AMOLED true black instead of standard Dark.
+     */
+    val amoledDark = mutableStateOf(false)
+
+    /**
+     * Whether the map's dark mode resolves to AMOLED true black instead of standard Dark
+     * when [mapMode] is [MapThemeMode.FOLLOW] or during night navigation.
+     */
+    val mapAmoledDark = mutableStateOf(false)
+
     private var lat: Double? = null
     private var lng: Double? = null
     private var at: Long = 0L // when the point was recorded (epoch ms); 0 = a pre-timestamp store
@@ -65,7 +77,13 @@ object AppTheme {
         mode.value = runCatching { ThemeMode.valueOf(prefs(context).getString(KEY, null) ?: "SYSTEM") }
             .getOrDefault(ThemeMode.SYSTEM)
         navDayNight.value = prefs(context).getBoolean(KEY_NAV_DAY_NIGHT, false)
+        amoledDark.value = prefs(context).getBoolean(KEY_AMOLED_DARK, false)
         mapMode.value = mapModeFrom(prefs(context).getString(KEY_MAP, null))
+        mapAmoledDark.value = if (prefs(context).contains(KEY_MAP_AMOLED_DARK)) {
+            prefs(context).getBoolean(KEY_MAP_AMOLED_DARK, false)
+        } else {
+            amoledDark.value
+        }
         val p = prefs(context)
         if (p.contains(KEY_LAT)) {
             lat = p.getFloat(KEY_LAT, 0f).toDouble()
@@ -87,9 +105,19 @@ object AppTheme {
         refreshNight()
     }
 
+    fun setMapAmoledDark(context: Context, value: Boolean) {
+        mapAmoledDark.value = value
+        prefs(context).edit().putBoolean(KEY_MAP_AMOLED_DARK, value).apply()
+    }
+
     fun setNavDayNight(context: Context, value: Boolean) {
         navDayNight.value = value
         prefs(context).edit().putBoolean(KEY_NAV_DAY_NIGHT, value).apply()
+    }
+
+    fun setAmoledDark(context: Context, value: Boolean) {
+        amoledDark.value = value
+        prefs(context).edit().putBoolean(KEY_AMOLED_DARK, value).apply()
     }
 
     /**
@@ -137,7 +165,9 @@ object AppTheme {
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "theme_mode"
     private const val KEY_NAV_DAY_NIGHT = "theme_nav_day_night"
+    private const val KEY_AMOLED_DARK = "theme_amoled_dark"
     private const val KEY_MAP = "theme_map_mode"
+    private const val KEY_MAP_AMOLED_DARK = "theme_map_amoled_dark"
     private const val KEY_LAT = "theme_sun_lat"
     private const val KEY_LNG = "theme_sun_lng"
     private const val KEY_AT = "theme_sun_at"
@@ -177,7 +207,7 @@ fun isMapDark(): Boolean {
 internal fun mapDarkOwn(mode: MapThemeMode, driveDayNight: Boolean, night: () -> Boolean): Boolean? =
     if (driveDayNight) night() else when (mode) {
         MapThemeMode.LIGHT -> false
-        MapThemeMode.DARK -> true
+        MapThemeMode.DARK, MapThemeMode.AMOLED -> true
         MapThemeMode.AUTO -> night()
         MapThemeMode.FOLLOW -> null
     }
@@ -186,16 +216,36 @@ internal fun mapDarkOwn(mode: MapThemeMode, driveDayNight: Boolean, night: () ->
  *  the sun and the map follows the app or goes by the sun too; with a fixed map under an app on
  *  AUTO it still turns that map day and night for drives. */
 internal fun navDayNightMatters(mode: ThemeMode, mapMode: MapThemeMode): Boolean =
-    mode != ThemeMode.AUTO || mapMode == MapThemeMode.LIGHT || mapMode == MapThemeMode.DARK
+    mode != ThemeMode.AUTO || mapMode == MapThemeMode.LIGHT || mapMode == MapThemeMode.DARK || mapMode == MapThemeMode.AMOLED
 
-/** The map's true-black palette: only while the map follows an AMOLED app theme. */
+/** The map's true-black palette: honors mapMode.AMOLED or mapAmoledDark when dark. */
 @Composable
-fun isMapAmoled(): Boolean = app.vela.ui.MapLook.style.value.painted && AppTheme.mapMode.value == MapThemeMode.FOLLOW && isAppInAmoled()
+fun isMapAmoled(): Boolean {
+    val look = app.vela.ui.MapLook.style.value
+    if (!look.painted) return false
+    if (!isMapDark()) return false
+    return when (AppTheme.mapMode.value) {
+        MapThemeMode.AMOLED -> true
+        MapThemeMode.DARK -> false
+        MapThemeMode.FOLLOW, MapThemeMode.LIGHT, MapThemeMode.AUTO -> AppTheme.mapAmoledDark.value
+    }
+}
 
 /** True when the app is resolved to true-black AMOLED theme right now. */
 @Composable
-fun isAppInAmoled(): Boolean =
-    AppTheme.mode.value == ThemeMode.AMOLED && isAppInDarkTheme()
+fun isAppInAmoled(): Boolean {
+    val dark = isAppInDarkTheme()
+    if (!dark) return false
+    return when (AppTheme.mode.value) {
+        ThemeMode.AMOLED -> true
+        ThemeMode.SYSTEM, ThemeMode.AUTO -> AppTheme.amoledDark.value
+        ThemeMode.LIGHT, ThemeMode.DARK -> {
+            // If navDayNight override is active during navigation at night and user prefers AMOLED
+            val navOverridden = (AppTheme.navigating.value || app.vela.ui.DrivingMode.on.value) && AppTheme.navDayNight.value
+            navOverridden && AppTheme.amoledDark.value
+        }
+    }
+}
 
 
 /**
