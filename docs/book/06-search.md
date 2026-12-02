@@ -298,8 +298,9 @@ like a street within 3 km of the search center, Vela searches that street's name
 the box shows it. A spoken search with no results gets one more try (`VoiceStreetRetry`): the
 words that sound like a nearby street are replaced by its name, and the search runs again. "Sound
 like" means an equal Kölner Phonetik code (`core/search/SoundsLike`). The street names come from
-the map tiles already loaded and from downloaded regions. A match needs a code of five digits or
-more and one clear winner, or nothing is changed. The rules are in
+the map tiles already loaded, from the street tiles around the search center (read while you
+speak, so a map zoomed out to the whole town still knows its small streets), and from downloaded
+regions. A match needs a code of five digits or more and one clear winner, or nothing is changed. The rules are in
 [SPEC section 9.3](../../SPEC.md).
 
 Guards:
