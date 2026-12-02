@@ -1267,6 +1267,11 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     are said once: 13 matched, 2 added where the tiles had no link (Denver exit 284, San
     Francisco exit 423A), 1 moved back 296 m. Two sides were wrong from the bend and are
     Google's now. The 39 lines without replies are unchanged.
+  - On a hybrid route, an exit step the open router gives outside every stretch has no number
+    (the phone's router gives none). `HybridRoute.numberOpenExits` gives it the number of
+    Google's exit from 150 m before it to 400 m after, and it keeps its own signs ("Take the
+    exit toward X" becomes "Take exit 75 toward X"). Before, a faster route whose exit sat
+    outside the stretches lost the number the first route had said (user drive 2026-12-02).
 - Bare turns take Google's street (`Route.stepNames`, `DirectionsParser.stepNames`, the same
   `[7][2]` and `[14]` parts): every step's point, the name after "onto ", "stay on " or
   "becomes ", and the side from a name that is "left" or "right". A plain turn with no name

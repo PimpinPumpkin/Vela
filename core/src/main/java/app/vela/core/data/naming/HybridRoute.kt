@@ -423,12 +423,68 @@ object HybridRoute {
                 m.instructionNoRoad != null && prev.instructionNoRoad != null && prev.instruction != prev.instructionNoRoad
             ) m.copy(instruction = m.instructionNoRoad) else m
         }
+        val numbered = numberOpenExits(said, kept.map { it.m }, kept.map { it.fromOpen }, google.exitSigns) { grid.along(it, SNAP_M) }
         return google.copy(
-            legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.exitTowardNext(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(said))))),
+            legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.exitTowardNext(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(numbered))))),
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_HYBRID,
         )
+    }
+
+    /** Google's exit is the open router's exit seen this far later or earlier along the line
+     *  (the router's step sits where the ramp parts, Google's where the exit lane starts): the
+     *  same window LineNamer gives the tiles' exits. */
+    private const val EXIT_SIGN_EARLY_M = 150.0
+    private const val EXIT_SIGN_LATE_M = 400.0
+
+    /**
+     * Exit steps carried over from the open router ([fromOpen]) with no exit number take the
+     * number of Google's exit at the same place ([signs], `Route.exitSigns`), and keep their own
+     * sign text. The router on the phone gives no number, and Google's exits were only applied
+     * inside the stretches (LineNamer): a faster route whose exit sat outside every stretch said
+     * "Take the exit toward ..." where the first route had said its number (user drive
+     * 2026-12-02). [at] is each step's place along Google's line, [along] places a sign there.
+     */
+    internal fun numberOpenExits(
+        ms: List<Maneuver>, at: List<Double>, fromOpen: List<Boolean>,
+        signs: List<app.vela.core.model.ExitSign>, along: (LatLng) -> Double?,
+    ): List<Maneuver> {
+        val placed = signs.filter { !it.number.isNullOrBlank() }.mapNotNull { sg -> along(sg.at)?.let { it to sg } }
+        if (placed.isEmpty()) return ms
+        val used = HashSet<Int>()
+        return ms.mapIndexed { k, m ->
+            if (!fromOpen.getOrElse(k) { false } || (m.type != ManeuverType.RAMP_LEFT && m.type != ManeuverType.RAMP_RIGHT) ||
+                app.vela.core.nav.ExitLabel.of(m.instruction) != null) return@mapIndexed m
+            val here = at.getOrNull(k) ?: return@mapIndexed m
+            val best = placed.indices.filter { it !in used && here - placed[it].first in -EXIT_SIGN_EARLY_M..EXIT_SIGN_LATE_M }
+                .minByOrNull { kotlin.math.abs(here - placed[it].first) } ?: return@mapIndexed m
+            val number = placed[best].second.number!!
+            val text = withExitNumber(m.instruction, number) ?: return@mapIndexed m
+            used += best
+            m.copy(instruction = text, instructionNoRoad = m.instructionNoRoad?.let { withExitNumber(it, number) ?: it })
+        }
+    }
+
+    /** [instruction], an exit or ramp step in the app's language, said as exit [number] with the
+     *  same sign text; null when it is not one of those phrases. */
+    internal fun withExitNumber(instruction: String, number: String): String? {
+        val mark = "\u0001"
+        for (type in listOf("off ramp", "ramp")) for (mod in listOf(null, "right", "left", "slight right", "slight left")) {
+            if (instruction == RouteGeometry.osrmPhrase(type, mod, null, null, null, null)) {
+                return RouteGeometry.osrmPhrase("off ramp", mod, null, null, number, null)
+            }
+            val tmpl = RouteGeometry.osrmPhrase(type, mod, null, mark, null, null)
+            val i = tmpl.indexOf(mark)
+            if (i < 0) continue
+            val pre = tmpl.substring(0, i)
+            val post = tmpl.substring(i + mark.length)
+            if (instruction.length > pre.length + post.length && instruction.startsWith(pre) && instruction.endsWith(post)) {
+                val dest = instruction.substring(pre.length, instruction.length - post.length)
+                return RouteGeometry.osrmPhrase("off ramp", mod, null, dest, number, null)
+            }
+        }
+        return null
     }
 
     /** [m]'s renames inside [len], with [extra] added in order. A rename to the name already in
