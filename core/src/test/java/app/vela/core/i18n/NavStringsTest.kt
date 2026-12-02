@@ -2,6 +2,7 @@ package app.vela.core.i18n
 
 import app.vela.core.model.Lane
 import app.vela.core.model.LaneSide
+import app.vela.core.model.ManeuverType
 import app.vela.core.model.laneGuidance
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -320,6 +321,33 @@ class NavStringsTest {
         assertEquals("Ramp toward Sacramento North", en.cue("Take the ramp toward Sacramento North"))
         // A language without its own heads gets the spoken form.
         assertEquals("Nehmen Sie die Ausfahrt 15 Richtung Sacramento", DeNavStrings.cue("Nehmen Sie die Ausfahrt 15 Richtung Sacramento"))
+    }
+
+    @Test fun `the car shortens only the exit action and keeps the sign in order`() {
+        val en = EnNavStrings
+        val right = en.cue("Take exit 9 on the right toward I-5 North, Davis, West Sacramento: Sacramento")
+        assertEquals("Take exit 9 on the right toward I-5 N, Davis, West Sacramento", right)
+        assertEquals("Exit 9 right: I-5 N, Davis, West Sacramento", en.compactCarExit(right, ManeuverType.RAMP_RIGHT))
+        val left = en.cue("Take exit 72B on the left toward CA 113 North, CA 113 South")
+        assertEquals("Exit 72B left: CA 113 N, CA 113 S", en.compactCarExit(left, ManeuverType.RAMP_LEFT))
+        assertEquals("Exit 9 right: I-5, then keep left", en.compactCarExit(
+            en.cue("Take exit 9 on the right toward I-5, then keep left"), ManeuverType.RAMP_RIGHT))
+    }
+
+    @Test fun `an uncertain or already short exit keeps its regular cue`() {
+        val en = EnNavStrings
+        for (text in listOf("Take exit 9 toward I-5 North", "Take exit 9 on the left toward I-5 North",
+            "Keep left past exit 9 toward I-5 North", "Take exit 9 on the right toward Davis",
+            "Take the exit on the right toward I-5 North")) {
+            assertEquals(null, en.compactCarExit(en.cue(text), ManeuverType.RAMP_RIGHT))
+        }
+        val right = en.cue("Take exit 9 on the right toward I-5 North")
+        assertEquals(null, en.compactCarExit(right, ManeuverType.FORK_RIGHT))
+        val fa = FaNavStrings
+        val persian = fa.phrase("off ramp", "right", null, "I-5 N", "9", null)
+        assertEquals(persian, fa.cue(persian))
+        assertEquals(null, fa.compactCarExit(fa.cue(persian), ManeuverType.RAMP_RIGHT))
+        assertEquals(null, fa.compactCarExit(right, ManeuverType.RAMP_RIGHT))
     }
 
     @Test fun `every english ramp, exit and fork phrase has a short cue`() {

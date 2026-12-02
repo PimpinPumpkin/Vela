@@ -83,13 +83,21 @@ object ManeuverMapper {
      *  and the road name being entered. The host gives the cue two lines on the turn card and one
      *  on the "then" strip. [lanes] false leaves the lane diagram off: the phone shows it only
      *  within [app.vela.ui.nav.LANE_SHOW_M]. */
-    fun carStep(m: VelaManeuver, lanes: Boolean = true): Step {
+    fun carStep(m: VelaManeuver, carApiLevel: Int, lanes: Boolean = true, then: Boolean = false): Step {
         val short = app.vela.core.util.RoadNameShort
-        val said = short.inText(app.vela.core.i18n.NavStringsRegistry.current().cue(m.instruction), m.road)
-            .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(short::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }
+        val strings = app.vela.core.i18n.NavStringsRegistry.current()
+        val said = short.inText(strings.cue(m.instruction), m.road)
+        val full = said.ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(short::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }
         // A turn OpenStreetMap bans that Google's route keeps (TurnBans) says so on the car too.
-        val cue: CharSequence = if (m.mayBeBanned && bannedNote.isNotBlank()) "$said ($bannedNote)" else said
-        return Step.Builder(cue)
+        fun cue(text: String): CharSequence = if (m.mayBeBanned && bannedNote.isNotBlank()) "$text ($bannedNote)" else text
+        val compact = strings.compactCarExit(said, m.type)
+        val builder = when {
+            // Lead with the short action on the one-line strip even if the host ignores variants.
+            compact != null && then -> Step.Builder(cue(compact))
+            compact != null && carApiLevel >= 2 -> Step.Builder(CarText.Builder(cue(full)).addVariant(cue(compact)).build())
+            else -> Step.Builder(cue(full))
+        }
+        return builder
             .setManeuver(carManeuver(m))
             .apply { (m.road?.let(short::shorten) ?: m.ref)?.takeIf { it.isNotBlank() }?.let { setRoad(it as CharSequence) } }
             // Lane guidance (Google's arrow diagram): both the Lane metadata and a rendered image,
@@ -125,11 +133,11 @@ object ManeuverMapper {
      *  the phone however far off it is, plus the following maneuver as the "then" step (Google's
      *  "then turn left" junction preview). The road you are on is the car map's pill
      *  ([CarRoadName]). */
-    fun routingInfo(next: VelaManeuver?, then: VelaManeuver?, distanceToNext: Double, imperial: Boolean): RoutingInfo {
+    fun routingInfo(next: VelaManeuver?, then: VelaManeuver?, distanceToNext: Double, imperial: Boolean, carApiLevel: Int): RoutingInfo {
         val b = RoutingInfo.Builder()
         if (next == null) return b.setLoading(true).build()
-        b.setCurrentStep(carStep(next, lanes = distanceToNext <= app.vela.ui.nav.LANE_SHOW_M), carDistance(distanceToNext, imperial))
-        if (then != null && thenShown(next, distanceToNext)) runCatching { b.setNextStep(carStep(then)) }
+        b.setCurrentStep(carStep(next, carApiLevel, lanes = distanceToNext <= app.vela.ui.nav.LANE_SHOW_M), carDistance(distanceToNext, imperial))
+        if (then != null && thenShown(next, distanceToNext)) runCatching { b.setNextStep(carStep(then, carApiLevel, then = true)) }
         return b.build()
     }
 
