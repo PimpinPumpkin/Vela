@@ -277,7 +277,7 @@ adb:
 | Search overlay | The armed field. Down reaches the rows | Back |
 | Results sheet | The search bar keeps focus. Down reaches the filter chips and rows | Back clears the search |
 | Place sheet | The drag handle | Back |
-| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab | Back |
+| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`) | Back |
 | Choose on map | The map target, engaged | OK confirms, Back cancels |
 | Step list | The first step, or the current step during a drive | Back |
 | Transit route detail (`RouteDetailSheet`) | The back arrow | Back |

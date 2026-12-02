@@ -695,7 +695,7 @@
     <string name="settings_hub_privacy_sub">Co dostaje Google, czyszczenie historii</string>
     <string name="settings_hub_diagnostics_sub">Raporty awarii, trasy, tryb demo, eksperymenty</string>
     <string name="settings_hub_about_sub">Wersja, aktualizacje, wsparcie</string>
-    <string name="settings_theme_amoled">Czern AMOLED</string>
+    <string name="settings_theme_amoled">Czerń AMOLED</string>
     <string name="place_review_more">Więcej</string>
     <string name="place_review_less">Mniej</string>
     <string name="settings_traffic_lights">Sygnalizacja świetlna i znaki stopu w poszczególnych kierunkach</string>
@@ -1668,4 +1668,6 @@
     <string name="nav_limit_drop_spoken_kmh">W dalszej części trasy ograniczenie prędkości spada do %1$d kilometrów na godzinę</string>
     <string name="nav_limit_drop_spoken_mph">W dalszej części trasy ograniczenie prędkości spada do %1$d mil na godzinę</string>
     <string name="settings_limit_drop_min">Ostrzegaj przed ograniczeniem co najmniej</string>
+    <string name="settings_smooth_zoom">Płynne powiększenie</string>
+    <string name="settings_smooth_zoom_hint">Szybkie powiększenie za pomocą gestu „szczypania” działa przy dowolnej prędkości a po przesunięciu palcem obraz przesuwa się dalej. Wyłączone: starsze gesty.</string>
 </resources>

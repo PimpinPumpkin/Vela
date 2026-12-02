@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && handOffToOwnTask()) return
         enableEdgeToEdge()
         // A language change re-creates this Activity so the whole UI re-reads localized resources.
         AppLocale.onLocaleChanged = { recreate() }
@@ -252,6 +253,32 @@ class MainActivity : ComponentActivity() {
 
     /** Vela registers for `geo:` URIs and Google-Maps web links so it can be the
      *  system maps handler; turn whichever we got into a search or a dropped pin. */
+    /**
+     * A link or share from an app that starts Vela for a result lands in that app's task: Android
+     * sets singleTask aside then, and a second map ran inside the other app, behind its own Back
+     * stack (issue #1020). It goes to Vela's own task instead, and this copy steps out. A file
+     * (a GPX track) stays: its read grant belongs to the activity that was handed it.
+     */
+    private fun handOffToOwnTask(): Boolean {
+        val i = intent ?: return false
+        if (isTaskRoot) return false
+        val linkOrShare = (i.action == Intent.ACTION_VIEW && i.data?.scheme?.lowercase() in HANDOFF_SCHEMES) ||
+            (i.action == Intent.ACTION_SEND && i.type == "text/plain")
+        if (!linkOrShare) return false
+        return runCatching {
+            startActivity(
+                Intent(i).setClass(this, MainActivity::class.java)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            finish()
+            true
+        }.getOrDefault(false)
+    }
+
+    private companion object {
+        val HANDOFF_SCHEMES = setOf("http", "https", "geo", "google.navigation")
+    }
+
     private fun handleIntent(intent: Intent?) {
         // A GPX file opened or shared with Vela: ride its track (TrackRide).
         gpxUri(intent)?.let { vm.openGpxFile(it); return }
