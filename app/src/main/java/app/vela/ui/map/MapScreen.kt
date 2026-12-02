@@ -2325,47 +2325,8 @@ fun MapScreen(
             // so it no longer earns a spot on the map.)
             // Scale bar (below, ScaleBarReader): bottom-left over the credit, raised over the
             // free-drive speed box while that shows (speedBoxLift).
-            // Required Esri attribution while the imagery is on - bottom center, clear of the
-            // scale bar and FABs, the year centered on its own line under the credit.
-            if (app.vela.ui.SatelliteLayer.on.value) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        // Centered in the map STRIP while the landscape panel owns the left.
-                        .padding(start = if (sidePanelUp) sidePanelWidthDp else 0.dp)
-                        .padding(bottom = 16.dp + chromeLift),
-                ) {
-                    // Whose pixels are on screen. Past z19 where Esri has no native tiles the
-                    // deep layer is Google's imagery (satDeep == -1), cross-faded in over
-                    // z18.6..19.6 (ensureSatelliteDeep): credit Google there, both in the blend,
-                    // and drop Esri's capture year once Esri is no longer what you are looking at.
-                    val zoomNow = remember(metersPerPixelState.value, state.center) {
-                        val lat = state.center?.lat ?: 0.0
-                        val mpp = metersPerPixelState.value
-                        if (mpp <= 0.0) 0.0 else kotlin.math.ln(78271.517 * kotlin.math.cos(Math.toRadians(lat)) / mpp) / kotlin.math.ln(2.0)
-                    }
-                    val googleDeep = state.satDeep == -1 && zoomNow >= 18.6
-                    val googleOnly = state.satDeep == -1 && zoomNow >= 19.6
-                    Text(
-                        when {
-                            googleOnly -> stringResource(R.string.map_satellite_attribution_google)
-                            googleDeep -> stringResource(R.string.map_satellite_attribution) + " \u00b7 " + stringResource(R.string.map_satellite_attribution_google)
-                            else -> stringResource(R.string.map_satellite_attribution)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
-                    )
-                    state.imageryYear?.takeIf { !googleOnly }?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
-                        )
-                    }
-                }
-            }
+            // Required imagery credit while satellite is on (SatelliteCredit).
+            SatelliteCredit(state, metersPerPixelState, darkTheme, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
             // Also step aside while the free-drive speed box occupies the low corner (it moved
             // down level with the locate FAB, user 2026-07-14) - the follow gate alone missed a
             // moving-but-panned map, where both used to want the same spot.
@@ -2699,10 +2660,12 @@ private fun displayedPlaces(state: MapUiState): List<Place> = when {
  *  AMBIENT_INDEX_PROP a tap reports always indexes THIS list. */
 private fun ambientShownOf(state: MapUiState): List<Place> =
     if (state.results.isEmpty() && !state.navigating && !state.replaying && state.activeRoute == null) {
-        val sel = state.selected ?: return state.ambientPois
-        state.ambientPois.filterNot {
+        val sel = state.selected
+        val shown = if (sel == null) state.ambientPois else state.ambientPois.filterNot {
             it.name.equals(sel.name, ignoreCase = true) && it.location.distanceTo(sel.location) < 150.0
         }
+        // A bike-share station drawn from its live feed wins over Google's copy of it.
+        BikeShareStations.withoutTwins(shown, state.bikeStations)
     } else {
         emptyList()
     }
@@ -2711,7 +2674,7 @@ private fun ambientShownOf(state: MapUiState): List<Place> =
 // same value the view model ranked and capped on (AmbientStability), so a refined pool cannot
 // resize or reorder what is already on screen.
 private fun ambientMarkersOf(state: MapUiState): List<MapMarker> =
-    ambientShownOf(state).map { MapMarker(it.name, it.location, it.category, AmbientStability.prominenceOf(it), houseNumber = app.vela.core.util.PlaceNames.houseNumber(it.address)) }
+    ambientShownOf(state).map { MapMarker(it.name, it.location, it.category, AmbientStability.prominenceOf(it), houseNumber = app.vela.core.util.PlaceNames.houseNumber(it.address), placeType = it.placeType) }
 
 private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMarker> =
     displayedPlaces(state)
@@ -2719,8 +2682,9 @@ private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMar
         // pins the LIST dropped must drop off the MAP too (user 2026-07-11). null = no filter on.
         .let { list -> if (filteredIds == null) list else list.filter { it.id in filteredIds } }
         // A custom map's markers draw as pins in their own icon and color (savedPinData); here they
-        // only frame the view and keep the tap index, except the one that is selected.
-        .map { MapMarker(it.name, it.location, it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == state.selected?.id, areaZoom = it.areaZoom()) }
+        // only frame the view and keep the tap index, except the one that is selected. A bike-share
+        // station's pin is drawn from PIN_CATEGORY: its own category is the translated label.
+        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == state.selected?.id, areaZoom = it.areaZoom(), placeType = it.placeType) }
 
 /** The nav bar and the step sheet it opens into: flush with the screen's bottom edge in portrait
  *  (the card pads its own content off the system bar), a floating card in the landscape column. */
@@ -4080,6 +4044,16 @@ private fun MapSurface(
         // (user 2026-07-13). Structural list equality keeps the identity gate quiet.
         transitStops = state.transitStops.filter { st -> state.selected?.id != "gtfs:${st.stopId}" && app.vela.ui.TransitLayer.showsStop(st.modes) },
         onTransitStopTap = vm::onTransitStopTap,
+        // Off during a drive, and the open station's badge steps aside for its pin like a stop's.
+        bikeStations = when {
+            // Off during a drive and its route preview; a bike, walk or transit preview keeps them.
+            state.navigating -> emptyList()
+            state.activeRoute != null && state.travelMode == app.vela.core.model.TravelMode.DRIVE -> emptyList()
+            state.selected?.id?.startsWith(BikeShareStations.ID_PREFIX) == true ->
+                state.bikeStations.filter { st -> state.selected?.id != BikeShareStations.ID_PREFIX + st.key }
+            else -> state.bikeStations
+        },
+        onBikeStationTap = vm::onBikeStationTap,
         navBannerBottomPx = if (state.navigating) navBannerBottomPx else 0,
         navBarTopPx = navBarTopPx,
         // Index into the SHOWN list (the same one ambientMarkersOf uploads), not the raw

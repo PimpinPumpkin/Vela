@@ -695,11 +695,11 @@
     <string name="settings_hub_privacy_sub">Co dostaje Google, czyszczenie historii</string>
     <string name="settings_hub_diagnostics_sub">Raporty awarii, trasy, tryb demo, eksperymenty</string>
     <string name="settings_hub_about_sub">Wersja, aktualizacje, wsparcie</string>
-    <string name="settings_theme_amoled">Czern AMOLED</string>
+    <string name="settings_theme_amoled">Czerń AMOLED</string>
     <string name="place_review_more">Więcej</string>
     <string name="place_review_less">Mniej</string>
-    <string name="settings_traffic_lights">Wskazówki przy sygnalizacji</string>
-    <string name="settings_traffic_lights_hint">Glosowe punkty odniesienia: minac swiatla i skrecic. Tylko angielski, domyslnie wylaczone.</string>
+    <string name="settings_traffic_lights">Sygnalizacja świetlna i znaki stopu w poszczególnych kierunkach</string>
+    <string name="settings_traffic_lights_hint">Wskazuje sygnalizację świetlną lub znak „stop” przy skręcie: „na światłach skręć w prawo”, „przy znaku »stop« skręć w lewo”. Funkcja niedostępna w każdym języku.</string>
     <string name="map_asr_downloading">Pobieranie mikrofonu Vela Voice · %1$d %%</string>
     <string name="map_asr_installing">Instalowanie mikrofonu Vela Voice…</string>
     <string name="map_asr_waiting">Mikrofon Vela Voice · czeka na głos Vela</string>
@@ -871,7 +871,7 @@
     <string name="nav_stop_offer_remove">Usuń przystanek</string>
     <string name="settings_google_session">Sesja Google</string>
     <string name="settings_block_google_telemetry">Blokuj telemetrię stron Google</string>
-    <string name="settings_block_google_telemetry_hint">Strony Google raportują same o sobie: pingi logujące i zapytania w tle z paska konta. Nic co pokazuje Vela ich nie potrzebuje. Domyślnie są wysyłane bo przeglądarka która nigdy ich nie wysyła mniej przypomina dla Google człowieka a to po części decyduje czy twoja sesja dostanie ograniczony widok. Włącz to aby zamiast tego odpowiadać na nie na telefonie.</string>
+    <string name="settings_block_google_telemetry_hint">Vela nigdy nie pozwala stronom Google na wysyłanie sygnałów rejestrujących (tzw. pingów) ani żądań reklamowych. Włącz tę opcję aby obsługiwać również wywołania w tle pochodzące z paska konta w telefonie.</string>
     <string name="settings_google_session_limited">Google daje teraz temu telefonowi ograniczony widok: mniej zdjęć na stronę, brak popularnych godzin przy niektórych miejscach, a Więcej opinii nic nie wczytuje. Zwykle mija to samo po jakimś czasie. Zupełnie nowa sesja też zaczyna od ograniczonego widoku więc rozpoczęcie nowej rzadko pomaga.</string>
     <string name="place_limited_view">Google pokazuje teraz ograniczony widok, więc może tu brakować popularnych godzin i dalszych opinii.</string>
     <string name="settings_google_session_hint">Google rozpoznaje ten telefon po pliku cookie więc to czego Vela szuka póki ten plik jest ważny można ze sobą powiązać bez imienia ani konta. Rozpoczęcie nowej sesji to ogranicza. Nowa sesja przez jakiś czas dostaje od Google skrócony widok (mniej opinii, przy niektórych miejscach brak popularnych godzin).</string>
@@ -976,7 +976,7 @@
     <string name="settings_voice_volume_normal">Normalnie</string>
     <string name="settings_voice_volume_louder">Głośniej</string>
     <string name="settings_voice_volume_loudest">Najgłośniej</string>
-    <string name="settings_voice_volume_hint">Jak głośno wskazówki głosowe odtwarzają się na tle twoich multimediów. Głośniejsze poziomy dotyczą głosu Vela; głosy systemowe można tylko ściszyć.</string>
+    <string name="settings_voice_volume_hint">Jak głośno odtwarzane są wskazówki głosowe które nakładają się na odtwarzane multimedia – przy użyciu głosu Vela lub głosu z Twojego telefonu.</string>
     <string name="place_avoid_not_honored">Te trasy mogą nadal prowadzić płatnymi drogami, autostradami lub promami: nie udało się połączyć z Google żeby je ominąć a otwarty planer tras tego nie potrafi. W pobranym obszarze Vela omija je offline.</string>
     <string name="settings_asr_engines_title">Silnik rozpoznawania mowy na urządzeniu</string>
     <string name="voice_capture_examples_title">Co możesz powiedzieć</string>
@@ -1022,7 +1022,7 @@
     <string name="settings_route_picker">Wybór trasy w stylu Google</string>
     <string name="settings_route_picker_hint">Pokazuje jedną trasę naraz, pozostałe po dotknięciu z czasami na mapie a Start na dole. Wyłącz aby wrócić do klasycznego panelu Veli który pokazuje wszystkie trasy naraz.</string>
     <string name="settings_route_bar">Pasek drogi przed tobą</string>
-    <string name="settings_route_bar_hint">Pasek obok mapy pokazujący ruch i to, co czeka cię na dalszej części trasy. Pokazuje tylko to, co Vela naprawdę wie: korki, sygnalizację, znaki stop, przejazdy kolejowe, progi zwalniające i kamery monitoringu. Tylko w pionie.</string>
+    <string name="settings_route_bar_hint">Pasek obok mapy pokazujący ruch i to co czeka cię na dalszej części trasy. Pokazuje tylko to co Vela naprawdę wie, korki, sygnalizację, znaki stop, przejazdy kolejowe, progi zwalniające i kamery monitoringu. Tylko w pionie.</string>
     <string name="settings_font">Czcionka</string>
     <string name="settings_font_system">Czcionka systemowa</string>
     <string name="settings_font_choose">Wybierz plik czcionki…</string>
@@ -1371,7 +1371,7 @@
     <string name="mapscreen_location_tip_body">Sam GPS często nie jest w stanie ustalić pozycji wewnątrz budynków. W systemie GrapheneOS włącz lokalizację sieciową w sekcji Ustawienia &gt; Lokalizacja &gt; Usługi lokalizacji.</string>
     <string name="mapscreen_location_tip_settings">Ustawienia lokalizacji</string>
     <string name="search_saved_tip">Twoje zapisane miejsca znajdują się pod przyciskiem zakładek powyżej. Przypnij jedno aby zachować je w tym miejscu.</string>
-    <string name="welcome_cameras_warn">Ostrzeż mnie gdy będę się zbliżać.</string>
+    <string name="welcome_cameras_warn">Ostrzeż mnie gdy będę się zbliżać</string>
     <string name="welcome_google_customize">Wybierz do czego używany jest Google</string>
     <string name="welcome_google_title">Użyć Google?</string>
     <string name="welcome_google_intro">Możesz to później zmienić w Ustawieniach lub wyłączyć tylko wybrane elementy.</string>
@@ -1437,7 +1437,7 @@
     <string name="bulk_moved">%1$d przeniesiono do %2$s</string>
     <string name="settings_start_view_last">Gdzie zakończyłem</string>
     <string name="mapscreen_location_tip_title">Nie masz jeszcze lokalizacji?</string>
-    <string name="search_open_now_phrase">Nie jest wyświetlane. Jest dodawane do zapytania wysyłanego do Google po włączeniu opcji „Otwarte teraz”, aby wyszukać miejsca aktualnie otwarte. Używaj słów zrozumiałych dla Map Google w Twoim języku.</string>
+    <string name="search_open_now_phrase">Nie jest wyświetlane. Jest dodawane do zapytania wysyłanego do Google po włączeniu opcji „Otwarte teraz” aby wyszukać miejsca aktualnie otwarte. Używaj słów zrozumiałych dla Map Google w Twoim języku.</string>
     <string name="nav_voice_button">Wskazówki głosowe: włączone, tylko alerty lub wyłączone</string>
     <string name="welcome_continue">Kontynuuj</string>
     <string name="welcome_cameras_avoid">Omiń je</string>
@@ -1647,7 +1647,7 @@
     <string name="settings_toll_transponder">Mam urządzenie do opłat drogowych</string>
     <string name="settings_toll_transponder_hint">Bez niego opłata drogowa widoczna na trasie obejmuje koszt przejazdu przypisany do numeru rejestracyjnego Twojego pojazdu.</string>
     <string name="settings_fused_position">FreeFused</string>
-    <string name="settings_fused_position_hint">Funkcja naprowadzania (Guidance) łączy dane o pozycji z systemu GPS z pomiarami prędkości i kursu, dzięki czemu nagły skok z wysokiego budynku jest ignorowany. Tryb „Off” natomiast opiera się wyłącznie na surowych danych z systemu GPS – tak samo jak robiło to wcześniej urządzenie Vela.</string>
+    <string name="settings_fused_position_hint">Funkcja naprowadzania łączy dane o pozycji z systemu GPS z pomiarami prędkości i kursu, dzięki czemu nagły skok z wysokiego budynku jest ignorowany. Tryb „Off” natomiast opiera się wyłącznie na surowych danych z systemu GPS – tak samo jak robiło to wcześniej urządzenie Vela.</string>
     <string name="settings_puck_shape_hint">Podczas nawigacji możesz również stuknąć strzałkę.</string>
     <string name="puck_pick_done">Gotowe</string>
     <string name="puck_pick_cancel">Anuluj</string>
@@ -1659,4 +1659,15 @@
     <string name="settings_location_test_hint">Rejestruje każde ustalenie pozycji, każdy krok oraz położenie kropki w wybranym przedziale czasowym a następnie zatrzymuje się. Każdy test stanowi nową trasę na poniższej liście, gotową do udostępnienia.</string>
     <string name="settings_map_keys_crosshair_hint">Zaznacza miejsce naciśnięcia klawisza wyboru podczas korzystania z klawiszy mapy i znika kilka sekund po ostatnim naciśnięciu.</string>
     <string name="settings_car_lanes_hint">Gdy funkcja jest wyłączona, karta manewru skrętu w samochodzie nie uwzględnia strzałek kierunkowych więc nie powiększają się one w miarę zbliżania się do zakrętu. Na telefonie strzałki te są nadal widoczne.</string>
+    <string name="mapscreen_vela_voice">Głos Vela</string>
+    <string name="settings_limit_drop_alert">Ostrzegaj przed obniżeniem ograniczenia prędkości</string>
+    <string name="settings_limit_drop_alert_hint">Wyświetla komunikat przed miejscem w którym ograniczenie prędkości na trasie gwałtownie spada – nawet z odległości kilometra przy prędkości autostradowej – i zaznacza ten punkt na pasku drogi przed pojazdem. Powiadomienie pojawia się raz dla każdego takiego ograniczenia, nie jest wyświetlane jeśli prędkość pojazdu jest już wystarczająco niska.</string>
+    <string name="settings_limit_drop_voice">Powiedz to na głośno</string>
+    <string name="settings_limit_drop_voice_hint">Informuje również o nowym ograniczeniu prędkości za pośrednictwem komunikatów głosowych nawigacji. W trybie „Wyłączone” wyświetlana jest tylko karta.</string>
+    <string name="nav_limit_drop_card">Ograniczenie prędkości %1$d %2$s przed nami</string>
+    <string name="nav_limit_drop_spoken_kmh">W dalszej części trasy ograniczenie prędkości spada do %1$d kilometrów na godzinę</string>
+    <string name="nav_limit_drop_spoken_mph">W dalszej części trasy ograniczenie prędkości spada do %1$d mil na godzinę</string>
+    <string name="settings_limit_drop_min">Ostrzegaj przed ograniczeniem co najmniej</string>
+    <string name="settings_smooth_zoom">Płynne powiększenie</string>
+    <string name="settings_smooth_zoom_hint">Szybkie powiększenie za pomocą gestu „szczypania” działa przy dowolnej prędkości a po przesunięciu palcem obraz przesuwa się dalej. Wyłączone: starsze gesty.</string>
 </resources>

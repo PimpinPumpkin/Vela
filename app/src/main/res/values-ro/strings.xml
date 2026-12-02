@@ -161,7 +161,7 @@
     <string name="settings_building_debug">Depanare suprapunere clădiri</string>
     <string name="settings_building_debug_hint">Afișează o mică insignă pe hartă care raportează starea clădirilor de umplere (dezactivat / niciuna aici / ascuns / desenat). Ajutor de testare; dezactivează pentru utilizare normală.</string>
     <string name="settings_nav_trace">Urmărirea fluidității navigației</string>
-    <string name="settings_nav_trace_hint">Înregistrează modul în care se mișcă camera hărții în timp ce navighezi, astfel încât să se poată diagnostica o hartă tremurândă sau „plutirea” hărții. Nu conține date despre locație, ci doar direcții, viteze și temporizări, deci poate fi atașată în siguranță la un raport de eroare.</string>
+    <string name="settings_nav_trace_hint">Înregistrează mișcările camerei hărții în timpul navigării, astfel încât să se poată identifica o hartă tremurată sau care se mișcă neregulat. Nu stochează date de localizare, iar traseele pe care le selectezi și le partajezi mai jos includ această funcție.</string>
     <string name="settings_nav_trace_export">Partajează traseul de navigare</string>
     <string name="settings_nav_trace_empty">Nu s-a înregistrat încă niciun traseu. Navighează undeva mai întâi.</string>
     <string name="settings_voice_vela_name">Voce Vela (%1$s)</string>
@@ -791,7 +791,7 @@
     <string name="settings_spoken_detail_brief">Pe scurt</string>
     <string name="settings_spoken_detail_exits">Numai ieșiri de pe autostradă</string>
     <string name="settings_spoken_detail_hint">Instrucțiunile precizează că se spune o singură dată la fiecare viraj, fără a menționa numele străzii. În ceea ce privește ieșirile de pe autostradă, se păstrează tăcerea în interiorul localității și se anunță doar ieșirile, bifurcațiile și virajele efectuate la viteză mare.</string>
-    <string name="mapvm_voice_lang_missing">Instrucțiunile vocale necesită o voce %1$s. Poți alege una din Setări → Voce</string>
+    <string name="mapvm_voice_lang_missing">Instrucțiunile vocale necesită o voce pentru %1$s. Poți alege una din Setări → Voce</string>
     <string name="mapvm_voice_lang_system">Instrucțiunile pentru limba %1$s utilizează vocea telefonului. Adaug-o în setările de sistem pentru voce.</string>
     <string name="mapvm_resume_waiting_gps">Se așteaptă reluarea navigației prin GPS…</string>
     <string name="mapvm_resume_failed">Nu s-a putut relua navigarea</string>
@@ -1287,8 +1287,8 @@
     <string name="settings_font_flex_hint">Google Sans Flex este varianta cu licență deschisă a fontului propriu al Google. Acesta acoperă literele latine; pentru celelalte alfabete se utilizează fontul de sistem.</string>
     <string name="settings_font_bad">Fișierul respectiv nu a putut fi citit ca font.</string>
     <string name="settings_font_custom">Font personalizat</string>
-    <string name="settings_traffic_lights">Ghidaj pe baza semafoarelor</string>
-    <string name="settings_traffic_lights_hint">Indicații vocale privind punctele de reper: treci de semafor, apoi virează. Doar în engleză, opțiune dezactivată implicit.</string>
+    <string name="settings_traffic_lights">Semafoare și semne de oprire pe sensurile de circulație</string>
+    <string name="settings_traffic_lights_hint">Indică semaforul sau semnul de oprire la o intersecție: „la semafor, virează la dreapta”, „la semnul de oprire, virează la stânga”. Nu este disponibil în toate limbile.</string>
     <string name="settings_speeding_alert">Avertisment privind depășirea vitezei</string>
     <string name="settings_speeding_alert_hint">Spune „Ai depășit viteza” dacă conduci cu o viteză mai mare decât cea permisă timp de câteva secunde și repetă mesajul atunci când ai redus viteza și ai depășit-o din nou. Funcționează doar acolo unde se cunoaște limita de viteză, adică cea afișată de pictograma de viteză. În mod implicit, această funcție este dezactivată.</string>
     <string name="nav_speeding_alert">Ai depășit limita de viteză</string>
@@ -1599,4 +1599,15 @@
     <string name="nav_reached_stop">Ai ajuns la %1$s</string>
     <string name="nav_reached_your_stop">Ai ajuns la destinație</string>
     <string name="settings_fused_position">FreeFused</string>
+    <string name="mapscreen_vela_voice">Voce Vela</string>
+    <string name="settings_limit_drop_alert">Avertizează înainte ca limita de viteză să scadă</string>
+    <string name="settings_limit_drop_alert_hint">Afișează un card înainte ca limita afișată pe traseu să scadă brusc, cu până la un kilometru înainte, la viteza de autostradă, și o marchează pe bara care indică drumul din față. O singură dată la fiecare scădere, și nu atunci când ai încetinit deja suficient.</string>
+    <string name="settings_limit_drop_min">Avertizează în cazul unei scăderi de cel puțin</string>
+    <string name="settings_limit_drop_voice">Spune cu voce tare</string>
+    <string name="settings_limit_drop_voice_hint">De asemenea, noua limită este anunțată prin vocea sistemului de navigație. În modul „Oprit”, se afișează doar cardul.</string>
+    <string name="nav_limit_drop_card">Limită de viteză %1$d %2$s în față</string>
+    <string name="nav_limit_drop_spoken_kmh">Limita de viteză scade la %1$d kilometri pe oră în față</string>
+    <string name="nav_limit_drop_spoken_mph">Limita de viteză scade la %1$d mile pe oră în față</string>
+    <string name="settings_smooth_zoom">Zoom lin</string>
+    <string name="settings_smooth_zoom_hint">O mișcare de ciupire permite mărirea imaginii la orice viteză și continuă să deruleze după o mișcare rapidă. Dezactivat: gesturile vechi.</string>
 </resources>

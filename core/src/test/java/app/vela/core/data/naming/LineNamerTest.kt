@@ -216,6 +216,51 @@ class LineNamerTest {
         assertEquals("Interstate 80", m.road)
     }
 
+    // North on the highway; an exit lane peels off right at y 500, runs on 10 m to its side and
+    // drifts 2 m back before it bears away to its street. The heading change across the link's
+    // start is a fraction of a degree to the left.
+    private val peelPts = listOf(400.0 to 500.0, 410.0 to 540.0, 410.0 to 560.0, 408.0 to 640.0, 440.0 to 700.0)
+    private val peel = path(*(listOf(400.0 to 0.0) + peelPts).toTypedArray())
+    private val longHighway = NamedLine("Interstate 80", "I 80", "motorway", listOf(pt(400.0, -500.0), pt(400.0, 1500.0)))
+
+    @Test fun anExitLaneThatRunsBesideTheHighwayLeavesOnTheSideItMovesTo() {
+        val lane = NamedLine("", null, "motorway", peelPts.map { pt(it.first, it.second) }, link = true)
+        val mace = NamedLine("Mace Boulevard", null, "secondary", listOf(pt(-100.0, 700.0), pt(900.0, 700.0)))
+        val (exit, turn) = drive(peel + path(440.0 to 700.0, 900.0 to 700.0).drop(1), listOf(longHighway, lane, mace))
+        assertEquals(ManeuverType.RAMP_RIGHT, exit.type)
+        assertTrue(exit.instruction, exit.instruction.startsWith("Take the exit"))
+        assertEquals(ManeuverType.TURN_RIGHT, turn.type)
+        assertEquals("Mace Boulevard", turn.road)
+    }
+
+    @Test fun googlesExitWithNoSideTakesTheSideTheLineMovesTo() {
+        // The tiles have no link here; Google's exit has a number but no side icon.
+        val exit = signed(peel + path(440.0 to 700.0, 440.0 to 1000.0).drop(1), listOf(longHighway),
+            app.vela.core.model.ExitSign(pt(400.0, 500.0), "75", "Mace Blvd")).single()
+        assertEquals(ManeuverType.RAMP_RIGHT, exit.type)
+        assertEquals("Take exit 75 toward Mace Blvd", exit.instruction)
+    }
+
+    @Test fun aLoopExitIsOnTheSideItLeavesNotTheWayTheLoopEnds() {
+        // A cloverleaf loop: off the highway to the right, round 270 degrees to the right, and west
+        // under the highway onto Mace Boulevard. Across a turn window the loop's heading change is
+        // over 180 degrees and wraps to a left.
+        val loop = listOf(400.0 to 500.0, 406.0 to 512.0, 418.0 to 518.0, 426.0 to 510.0, 424.0 to 498.0, 414.0 to 490.0, 300.0 to 490.0)
+        val ramp = NamedLine("", null, "motorway", loop.map { pt(it.first, it.second) }, link = true)
+        val mace = NamedLine("Mace Boulevard", null, "secondary", listOf(pt(300.0, 490.0), pt(-300.0, 490.0)))
+        val m = drive(path(*(listOf(400.0 to 0.0) + loop + listOf(-300.0 to 490.0)).toTypedArray()), listOf(longHighway, ramp, mace))
+        val exit = m.first()
+        assertEquals(m.toString(), ManeuverType.RAMP_RIGHT, exit.type)
+        assertTrue(exit.instruction, exit.instruction.startsWith("Take the exit"))
+    }
+
+    @Test fun aLinkThatLeavesStraightOnKeepsTheHeadingRule() {
+        // The tiles see a straight link and the line never moves off the road's path: the side is
+        // the heading change, as before (googlesExitGivesTheTilesExitItsNumberSignsAndSide).
+        val (exit, _) = drive(back, listOf(second, link, highway(250.0)))
+        assertEquals(ManeuverType.RAMP_RIGHT, exit.type)
+    }
+
     @Test fun aTurnOntoAStreetJustBeforeARampIsItsOwnStep() {
         // Right onto the frontage road, whose on-ramp peels off 20 m later.
         val frontage = NamedLine("Frontage Road", null, "minor", listOf(pt(400.0, 0.0), pt(400.0, -1000.0)))
