@@ -1304,12 +1304,13 @@ class CarMapRenderer(
     /** The road you are on, in a pill centered on the bottom of [safeArea], level with the speed
      *  badge, as Google's car map and the phone's pill name it ([CarRoadName]). The turn card
      *  names the next turn. Off with the phone's "Road name" set to off. A long name is cut to
-     *  the room between the speed corner and its mirror on the left. Where that would touch the
-     *  arrow (a short screen, the arrow low and centered), it moves to the side of the arrow with
+     *  the room between the speed corner and its mirror on the left. A route number can extend
+     *  into that mirror to stay whole. Where the pill would touch the arrow (a short screen,
+     *  the arrow low and centered), it moves to the side of the arrow with
      *  more room, cut to fit there, and is left out when neither side has room for a short name. */
     private fun drawRoadName(canvas: Canvas) {
         if (app.vela.ui.RoadLabel.mode.value == app.vela.ui.RoadLabel.OFF) return
-        val road = CarRoadName.of(navSession.state.value) ?: return
+        val road = CarRoadName.forPill(navSession.state.value) ?: return
         val vis = safeArea()
         val k = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f // the speed badge's scale
         roadText.textSize = 26f * k
@@ -1318,23 +1319,24 @@ class CarMapRenderer(
         val reserve = 200f * k + 16f
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
-        var text = android.text.TextUtils.ellipsize(road, roadText, room, android.text.TextUtils.TruncateAt.END).toString()
-        if (text.isEmpty()) return
+        val minX = vis.left + 16f
+        val maxX = vis.right - reserve
+        fun fit(nameRoom: Float, refRoom: Float) = road.fit(nameRoom, refRoom, roadText::measureText) {
+            android.text.TextUtils.ellipsize(road.text, roadText, nameRoom, android.text.TextUtils.TruncateAt.END).toString()
+        }
+        var text = fit(room, maxX - minX - 2f * padX) ?: return
         var w = roadText.measureText(text) + 2f * padX
         val h = 46f * k
-        var cx = vis.exactCenterX()
+        var cx = minOf(vis.exactCenterX(), maxX - w / 2f)
         val bottom = vis.bottom - 20f
         roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
         val gap = 8f * k
         if (puckDrawn && RectF.intersects(roadPillRect, RectF(puckBox.left - gap, puckBox.top - gap, puckBox.right + gap, puckBox.bottom + gap))) {
-            val minX = vis.left + 16f
-            val maxX = vis.right - reserve
             val leftRoom = puckBox.left - gap - minX
             val rightRoom = maxX - (puckBox.right + gap)
             val sideRoom = maxOf(leftRoom, rightRoom) - 2f * padX
             if (sideRoom < 60f * k) return
-            text = android.text.TextUtils.ellipsize(road, roadText, sideRoom, android.text.TextUtils.TruncateAt.END).toString()
-            if (text.isEmpty()) return
+            text = fit(sideRoom, sideRoom) ?: return
             w = roadText.measureText(text) + 2f * padX
             cx = if (leftRoom >= rightRoom) puckBox.left - gap - w / 2f else puckBox.right + gap + w / 2f
             roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)

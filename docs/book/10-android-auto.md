@@ -299,8 +299,9 @@ session's place list is not allowed on that display and crashes the app there.
 - The card leads with the next turn however far off it is, as the phone's does, and shows its
   lanes from 800 m out. The turn after it shows as "then" only by the phone's rule (`thenShown`):
   it follows within 500 m and the first turn is within 800 m. The road you are on is a pill at
-  the bottom of the car map, under the arrow, as on Google's car map and the phone. Road names on the card are abbreviated as on the phone's pill ("Russell Rd
-  NE"); "Road numbers first" applies here too.
+  the bottom of the car map. On a narrow map the pill makes room for a whole route number or
+  leaves it out ([SPEC section 10.6](../../SPEC.md)). Road names on the card are abbreviated
+  as on the phone's pill ("Russell Rd NE"); "Road numbers first" applies here too.
 - The card is Google's car teal (`TURN_CARD`). The host draws an app's card color about 20% darker,
   so the color set is #008A8B, which lands on Google's #006D6F.
 - Lanes are a bitmap of the phone card's lane arrows, up to eight lanes: in a lane you can use,

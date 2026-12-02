@@ -7581,8 +7581,15 @@ the same `:core` singletons as the phone (`CarDeps`).
   draws centered on the bottom of the stable area, level with the speed badge (`drawRoadName`,
   `CarRoadName`: the phone pill's `roadLabelAt` rule, shortened, white or #303134 by day or night,
   off when the phone's road label is off; where it would touch the arrow's drawn box it moves to
-  the side of the arrow with more room, cut to fit, and is left out when neither side fits a short
-  name), and goes to the cluster as `Trip.currentRoad`. The
+  the side of the arrow with more room). Street names can end in an ellipsis. A route number can
+  shift left of center, up to the 16 px margin, to fit whole without covering the speed corner.
+  At either position the pill can close the gap between a known route prefix and its number,
+  then show one complete sign from a list of known signs. A signed direction stays separate
+  from a letter in the number (`I-35 W`, `I-35W`). A ref that still does not fit is left out.
+  The minimum text room at either position is 60 px times the speed badge scale. On an 800 by
+  480 surface, a 319 px stable area falls below the floor; 320 px leaves 35.25 px centered
+  or 151.19 px for a whole ref with the arrow clear. The cluster gets the full label as
+  `Trip.currentRoad`. The
   turn after the next is the next step only by the phone's "then" rule
   (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within
   `LANE_SHOW_M`, 800 m). The card's color is `ManeuverMapper.TURN_CARD` (#008A8B, which the host
