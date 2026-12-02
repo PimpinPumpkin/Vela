@@ -6840,8 +6840,13 @@ spelled by sound ("Kur fürsten damm"). `MapViewModel.applyVoiceQuery` reads it 
 
 - Candidates are the street names within `RADIUS_M` (3,000 m, a box) of the search center: the
   `transportation_name` features of the basemap tiles the map has loaded (`name` and
-  `name:latin`, read once per retry, none below zoom 12), and the downloaded address index and
-  place packs (`OfflineAddressStore.streetNamesNear`, at most 5,000). The map's names are read on
+  `name:latin`, read once per retry, none below zoom 12), the z14 street tiles around the center
+  whatever the map's zoom (`RoadNameTiles.namesNear`, the `NAMES_NEAR_TILES` (9) nearest the
+  center, each given 1.5 s), and the downloaded address index and place packs
+  (`OfflineAddressStore.streetNamesNear`, at most 5,000). Zoomed out, the loaded tiles hold only
+  the major roads' names. The street tiles are read from a downloaded basemap, else OpenFreeMap,
+  and start loading when the capture opens (`VoiceStreetRetry.warm`), so they are in hand by
+  the time the words are. The map's names are read on
   the main thread, so each voice search pays that query once (timed in the `VelaSearch` "voice
   street names" line).
 - `core/search/SoundsLike.rewrite` compares Kölner Phonetik codes. Each word alone, runs of two

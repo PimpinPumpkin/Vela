@@ -8738,6 +8738,8 @@ class MapViewModel @Inject constructor(
     ): app.vela.voice.VoiceResult {
         // adb only (`setprop debug.vela.tune.voiceText "<words>"`): the words come back as heard,
         // so a phone test of the voice search needs no speaking.
+        val center = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation)
+        if (center != null) viewModelScope.launch { VoiceStreetRetry.warm(center, app.vela.ui.AppLocale.effective().language) }
         app.vela.ui.AppTune.text("voiceText")?.let { return app.vela.voice.VoiceResult.Text(it) }
         return asrRecognizer.listen(onLevel, onListening, canceled)
     }
