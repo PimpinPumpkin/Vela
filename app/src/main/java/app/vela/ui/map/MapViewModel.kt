@@ -3663,6 +3663,12 @@ class MapViewModel @Inject constructor(
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
             return
         }
+        // A saved place's own pin on the map is only its id, name and point. It opens the way the
+        // saved list opens it, which finds its listing: it opened as a name and an address, with
+        // no rating, hours or photos (issue #1039).
+        if (lookup && p.featureId == null && !_state.value.navigating && _state.value.alongRouteDest == null) {
+            _state.value.saved.firstOrNull { it.id == p.id && it.location == p.location }?.let { selectSaved(it); return }
+        }
         // An address picked as Home or Work is a point, like one starred from its sheet: its
         // street is its name, and the label's line needs it in the address (issue 736).
         if (_state.value.assigningShortcut != null && consumeAssign(SavedPlace.of(p).copy(bare = isAddressPick(p)))) return

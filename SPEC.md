@@ -4597,6 +4597,10 @@ when the feature ids match. Two requests at most.
 
 #### Saved rows and links
 
+- A saved place opens the same way from the Saved list and from its pin on the map
+  (`MapViewModel.selectSaved`): `selectPlace` hands a place with no feature id whose id and point
+  are a saved place's to it, so the pin's bare name and point find their listing too (issue
+  #1039; the pin opened with no rating, hours or photos).
 - A saved pin or address is a point (`SavedPlace.isPoint`: `bare`, a `pin:` id, or a name that
   is the first line of its own address) and reopens as saved, with no search. Saving a place
   that is not a listing (`Place.isListing()` false) sets `bare`; so does a contact's address.
