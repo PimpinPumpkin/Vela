@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -319,20 +322,57 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             }
         }
 
+        // Component state IS the persistence (survives reboots/updates); mirror it into compose
+        // state so the switch and the chips move without a restart. Reads and writes are
+        // PackageManager calls, so they run off the main thread. The start-up syncPanel has
+        // normally filled `known` already; null only until the read lands.
+        val face = remember { androidx.compose.runtime.mutableStateOf(app.vela.ui.LauncherAlias.known) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (face.value == null) {
+                face.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    app.vela.ui.LauncherAlias.current(context)
+                }
+            }
+        }
+        val faceScope = androidx.compose.runtime.rememberCoroutineScope()
+        fun pickFace(next: app.vela.ui.LauncherFace) {
+            face.value = next
+            // Writes the newest pick, not this tap's: after quick taps the last job to run
+            // still lands on what the chips show.
+            faceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                face.value?.let { app.vela.ui.LauncherAlias.set(context, it) }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup(title = stringResource(R.string.settings_app_icon)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val icons = app.vela.ui.LauncherIcon.entries
+                    val iconFocus = remember { List(icons.size) { FocusRequester() } }
+                    icons.forEachIndexed { i, icon ->
+                        FilterChip(
+                            selected = face.value?.icon == icon,
+                            onClick = { face.value?.let { pickFace(it.copy(icon = icon)) } },
+                            label = { Text(stringResource(icon.label)) },
+                            leadingIcon = { LauncherIconPreview(icon.icon) },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            modifier = Modifier
+                                .dpadHighlight(androidx.compose.foundation.shape.CircleShape)
+                                .dpadRowSibling(iconFocus, i),
+                        )
+                    }
+                }
+                Hint(stringResource(R.string.settings_app_icon_hint))
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
         SettingsGroup(title = stringResource(R.string.settings_app_name_title)) {
-            // Component state IS the persistence (survives reboots/updates); mirror it into
-            // compose state so the switch animates without a restart.
-            val generic = androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateOf(app.vela.ui.AppNameAlias.isGeneric(context))
-            }
             ToggleRow(
                 label = stringResource(R.string.settings_app_name_generic),
-                checked = generic.value,
-                onCheckedChange = {
-                    generic.value = it
-                    app.vela.ui.AppNameAlias.setGeneric(context, it)
-                },
+                checked = face.value?.generic == true,
+                onCheckedChange = { on -> face.value?.let { pickFace(it.copy(generic = on)) } },
                 hint = stringResource(R.string.settings_app_name_generic_hint),
             )
         }
@@ -429,3 +469,21 @@ private fun queryDisplayName(context: android.content.Context, uri: android.net.
     context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
 }.getOrNull()
+
+/**
+ * A launcher icon as the phone masks it. The mipmap is an adaptive icon, which `painterResource`
+ * cannot load, so the platform drawable draws itself with the device's own mask shape.
+ */
+@Composable
+private fun LauncherIconPreview(@androidx.annotation.AnyRes res: Int) {
+    val context = LocalContext.current
+    val drawable = remember(res) { androidx.core.content.ContextCompat.getDrawable(context, res) }
+    androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+        if (drawable != null) {
+            drawIntoCanvas { canvas ->
+                drawable.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+                drawable.draw(canvas.nativeCanvas)
+            }
+        }
+    }
+}

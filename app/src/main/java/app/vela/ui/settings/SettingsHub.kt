@@ -288,6 +288,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_map_buttons to SettingsSection.APPEARANCE,
     R.string.settings_dynamic_color to SettingsSection.APPEARANCE,
     R.string.settings_app_name_generic to SettingsSection.APPEARANCE,
+    R.string.settings_app_icon to SettingsSection.APPEARANCE,
     R.string.settings_clock to SettingsSection.APPEARANCE,
     R.string.settings_link_action to SettingsSection.NAVIGATION,
     R.string.settings_units to SettingsSection.APPEARANCE,

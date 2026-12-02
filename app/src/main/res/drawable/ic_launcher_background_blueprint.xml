@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Blueprint paper: a 6 dp grid with a heavier line every 18 dp, one of them through the
+         center. The grid runs past the 72 dp a launcher shows so no mask shape cuts it short. -->
+    <path
+        android:fillColor="#1F5FAE"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.12"
+        android:strokeWidth="0.4"
+        android:pathData="M6,0 L6,108 M0,6 L108,6 M12,0 L12,108 M0,12 L108,12 M24,0 L24,108 M0,24 L108,24 M30,0 L30,108 M0,30 L108,30 M42,0 L42,108 M0,42 L108,42 M48,0 L48,108 M0,48 L108,48 M60,0 L60,108 M0,60 L108,60 M66,0 L66,108 M0,66 L108,66 M78,0 L78,108 M0,78 L108,78 M84,0 L84,108 M0,84 L108,84 M96,0 L96,108 M0,96 L108,96 M102,0 L102,108 M0,102 L108,102" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.22"
+        android:strokeWidth="0.6"
+        android:pathData="M18,0 L18,108 M0,18 L108,18 M36,0 L36,108 M0,36 L108,36 M54,0 L54,108 M0,54 L108,54 M72,0 L72,108 M0,72 L108,72 M90,0 L90,108 M0,90 L108,90" />
+</vector>

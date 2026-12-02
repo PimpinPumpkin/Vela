@@ -339,7 +339,7 @@ Android Auto, and on Automotive the ordinary app runs. These manifest declaratio
 - A hidden alias pair, `.MapsPanel` and `.MapsPanelGeneric`, answers `MAIN`, `DEFAULT` and
   `android.intent.category.APP_MAPS`. Automotive starts whatever answers it in the map pane of
   its home screen. The start is an implicit intent, which only matches a filter that declares
-  `DEFAULT`. On a phone the same filter answers "open maps" requests. `AppNameAlias` enables the
+  `DEFAULT`. On a phone the same filter answers "open maps" requests. `LauncherAlias` enables the
   one whose label matches the launcher's name ("call it just Maps").
 - `MainActivity` is `singleTask`, `resizeableActivity` and `allowEmbedded`. Automotive 10 and 11
   embed the pane with an ActivityView, which starts an app that does not allow embedding full

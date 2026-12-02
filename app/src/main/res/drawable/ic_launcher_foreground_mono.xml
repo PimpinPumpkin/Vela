@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The Vela mark in one ink. Same geometry as ic_launcher_foreground. -->
+    <group
+        android:scaleX="0.18"
+        android:scaleY="0.18"
+        android:translateX="7.92"
+        android:translateY="11.16">
+        <path
+            android:fillColor="#111111"
+            android:pathData="M256,100 L146,376 L256,318 L366,376 Z" />
+    </group>
+</vector>

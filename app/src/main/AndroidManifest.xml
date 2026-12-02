@@ -94,9 +94,9 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
-        <!-- The LAUNCHER entry lives on two aliases, not on MainActivity itself: Android can only
-             rename an app per COMPONENT, so the "call it just Maps" option (issue #226) swaps which
-             alias is enabled via PackageManager. MainActivity keeps every functional intent filter
+        <!-- The LAUNCHER entry lives on aliases, not on MainActivity itself: Android can only
+             rename an app or change its icon per COMPONENT, so the "call it just Maps" option
+             (issue #226) and the app icon pick swap which alias is enabled via PackageManager. MainActivity keeps every functional intent filter
              (geo:, share, maps links) so deep links never depend on the cosmetic choice. NB the one-time
              cost of moving the filter: pinned home-screen icons re-pin after this update.
              singleTask keeps one map: a link or a share from another app reaches the running map
@@ -234,7 +234,7 @@
              DEFAULT + APP_MAPS in the map pane of its home screen, and "open maps" requests
              resolve by it on a phone. The start is an implicit intent, which only matches a filter
              that declares DEFAULT. These entries are kept off the launcher icons, and
-             AppNameAlias switches the pair with the "call it just Maps" name. -->
+             LauncherAlias switches the pair with the "call it just Maps" name. -->
         <activity-alias
             android:name=".MapsPanel"
             android:targetActivity=".MainActivity"
@@ -260,6 +260,196 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.APP_MAPS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Alternative launcher icons (Appearance > App icon). One alias per name and icon
+             pair, so the name switch and the icon pick stay independent; LauncherAlias enables
+             exactly one. Each carries the same filter and meta-data as the aliases above. -->
+        <activity-alias
+            android:name=".LauncherNight"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_night"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMapsNight"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_night"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherLight"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_light"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMapsLight"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_light"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherSunset"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_sunset"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMapsSunset"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_sunset"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherOcean"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_ocean"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMapsOcean"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_ocean"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMap"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_map"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherBlueprint"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_blueprint"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherMono"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_mono"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LauncherMapsMap"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_map"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherMapsBlueprint"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_blueprint"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherMapsMono"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_generic"
+            android:icon="@mipmap/ic_launcher_mono"
+            android:exported="true"
+            android:enabled="false">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 

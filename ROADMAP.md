@@ -270,6 +270,10 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- Appearance > App icon: eight launcher icons, picked independently of the "Maps" name. Seen in
+  the Pixel launcher on a release build. Not yet seen on Android Automotive, in another launcher,
+  or with themed icons on.
+
 - A town turn 200 m or more after another has its own line with its distance instead of a "then"
   on the turn before it, a line that is both the far and the near one keeps its distance, 800 to
   1,150 feet is said in feet, and a destination 5 m or more off the line has a side (SPEC 4.6,
