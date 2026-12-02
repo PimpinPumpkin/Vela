@@ -22,6 +22,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.vela.car.CarMapRenderer
+import app.vela.core.data.MapDataSource
+import app.vela.core.data.RoutingPrefs
 import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
@@ -42,7 +44,7 @@ class RoutePreviewCarScreen(
     private var selected = 0
     private var loading = true
     private var fetched = false
-    private var origin: LatLng? = null
+    private var request: CarPreviewRequest? = null
 
     init { lifecycle.addObserver(this) }
 
@@ -153,18 +155,9 @@ class RoutePreviewCarScreen(
                 from = deps.locationProvider.lastKnown()
                 tries++
             }
-            origin = from
-            routes = if (from == null) emptyList()
-            else runCatching {
-                // The avoid settings (car Settings or the phone's chooser); without them a car
-                // preview offered toll roads to a driver who had turned tolls off.
-                deps.mapDataSource.directions(
-                    from, dest, TravelMode.DRIVE,
-                    avoidTolls = app.vela.core.data.RoutingPrefs.avoidTolls,
-                    avoidHighways = app.vela.core.data.RoutingPrefs.avoidHighways,
-                    avoidFerries = app.vela.core.data.RoutingPrefs.avoidFerries,
-                )
-            }.getOrDefault(emptyList())
+            val preview = from?.let { CarPreviewRequest(deps.mapDataSource, it, dest) }
+            request = preview
+            routes = if (preview == null) emptyList() else runCatching { preview.routes() }.getOrDefault(emptyList())
             loading = false
             invalidate()
             showSelected(deps.mapRenderer(carContext)) // frame the route once fetched
@@ -172,12 +165,10 @@ class RoutePreviewCarScreen(
     }
 
     private fun startNav() {
-        val from = origin ?: deps.locationProvider.lastKnown() ?: return
+        val preview = request ?: return
         val picked = routes.getOrNull(selected) ?: routes.firstOrNull() ?: return
         lifecycleScope.launch {
-            val named = if (picked.provisional) {
-                runCatching { deps.mapDataSource.nameRoute(picked, from, dest, TravelMode.DRIVE) }.getOrDefault(picked)
-            } else picked
+            val named = runCatching { preview.name(picked) }.getOrDefault(picked)
             // Speak through the user's chosen engine, the same mapping as the phone's init path:
             // no pick or a vela.* pick means the in-process Piper voice when it is installed (the
             // service attaches the synth), else the system TTS. Until 2026-09-21 the car always
@@ -190,11 +181,30 @@ class RoutePreviewCarScreen(
                     if (app.vela.core.voice.VelaPiper.isReady(carContext.applicationContext)) app.vela.core.voice.VelaPiper.ENGINE_ID else null
                 else -> savedRaw
             }
-            // Where the car is now: a drive started away from the route plans again quietly.
-            deps.navSession.start(named, dest, destName, engine, emptyList(), TravelMode.DRIVE, from = deps.locationProvider.lastKnown())
+
+            // Naming can take time. Only Go uses the live fix, never the snap of the preview.
+            val start = deps.locationProvider.driveStart()
+            deps.navSession.start(
+                named, dest, destName, engine, emptyList(), TravelMode.DRIVE,
+                from = start?.position, fromCourseDeg = start?.courseDeg,
+            )
             runCatching { NavigationService.start(carContext.applicationContext) }
             // VelaCarSession opens the drive screen when the session reports the drive.
         }
     }
+}
 
+/** Go names the route that was requested, even if the car or the settings changed. */
+internal class CarPreviewRequest(private val data: MapDataSource, private val from: LatLng, private val to: LatLng) {
+    private val tolls = RoutingPrefs.avoidTolls
+    private val highways = RoutingPrefs.avoidHighways
+    private val ferries = RoutingPrefs.avoidFerries
+
+    suspend fun routes() = data.directions(
+        from, to, TravelMode.DRIVE, avoidTolls = tolls, avoidHighways = highways, avoidFerries = ferries,
+    )
+
+    suspend fun name(picked: Route) = if (picked.provisional) {
+        data.nameRoute(picked, from, to, TravelMode.DRIVE, tolls, highways, ferries)
+    } else picked
 }

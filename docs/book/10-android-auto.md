@@ -248,10 +248,13 @@ pick a bare query row such as "Starbucks". A full search per keystroke queues re
 OkHttp's per-host limit, because canceling a coroutine does not abort a call already on the wire.
 With no signal, or an empty answer, typed search reads the downloaded place packs and addresses.
 
-The route preview passes the avoid settings to the directions call and waits up to 15 s for a
-first fix. The template refuses a list without a Go action, so an empty result shows a plain
-message. Go names a provisional route first, the way the phone does. A row's time is rounded to
-the minute before it goes to the host, which drops the seconds, so the row and the bubble agree.
+The preview waits up to 15 s for a position. Go names the selected route if needed, using its
+original endpoints and avoid settings. A network location can place the preview. Go uses a
+fresh GPS fix for a live start. If the car is already going the route's way, it can open with
+"Continue on". If it has moved off the line, it can plan again from there in its direction of travel
+([SPEC section 10.6](../../SPEC.md#106-android-auto)). An empty result shows a plain message;
+the template refuses a list without a Go action. A row's time is rounded to the minute before
+it goes to the host, which drops the seconds, so the row and the bubble agree.
 
 The drive's button row holds two actions, the voice and end. The voice button steps on, alerts
 only and off, as the phone's speaker button does, and its glyph is the mode: a speaker, a bell, a

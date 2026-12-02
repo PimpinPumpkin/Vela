@@ -356,6 +356,9 @@ off the list when it has been.
   past the corner (SPEC 4.6, Pause, Progress and off route): session and engine tests, and a mock
   drive past a corner on a Pixel 4a. Not yet seen on a drive.
 
+- Go on a car route preview with the car already rolling (SPEC 10.6): check the opener on the
+  selected line and a quiet replan after driving away from it on a real head unit.
+
 - A reroute whose first turn is too near to make shows at once and is swapped quietly once the
   car is past that turn (`followLate`; SPEC 4.6, Rerouting): `LateTurnSessionTest`, and a mock
   drive straight past a turn on a Pixel 4a (the route showed when the first answer landed and

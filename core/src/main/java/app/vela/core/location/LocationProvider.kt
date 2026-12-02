@@ -33,6 +33,15 @@ const val REPLAY_PROVIDER = "replay"
 /** One point of a recorded trip, replayed as a synthetic [Location]. */
 data class ReplayFix(val lat: Double, val lng: Double, val t: Long, val bearing: Float, val speed: Float)
 
+/** A newer network reading can seed a preview. Only GPS feeds live guidance. */
+internal inline fun gpsDriveStart(lastFix: (String) -> Location?, nowNanos: () -> Long): GuidanceFix.Start? {
+    val fix = lastFix(LocationManager.GPS_PROVIDER) ?: return null
+    if (fix.provider != LocationManager.GPS_PROVIDER) return null
+    return GuidanceFix.forStart(
+        LatLng(fix.latitude, fix.longitude), fix.elapsedRealtimeNanos / 1e9, nowNanos() / 1e9,
+    )
+}
+
 /**
  * Location, the degoogled way.
  *
@@ -65,15 +74,24 @@ class LocationProvider @Inject constructor(
     }
 
     /** Most recent OS last-known across providers, falling back to our cache. */
-    @SuppressLint("MissingPermission")
     fun lastKnown(): LatLng? {
         pinned?.let { return it }
-        val mgr = lm ?: return cachedLatLng()
-        val best = PROVIDERS
-            .filter { mgr.allProviders.contains(it) }
-            .mapNotNull { runCatching { mgr.getLastKnownLocation(it) }.getOrNull() }
-            .maxByOrNull { it.time }
+        val best = PROVIDERS.mapNotNull(::lastDeviceFix).maxByOrNull { it.time }
         return best?.let { LatLng(it.latitude, it.longitude) } ?: cachedLatLng()
+    }
+
+    /** Go can start from the simulated pin or a current GPS fix that guidance accepted. */
+    fun driveStart(): GuidanceFix.Start? {
+        pinned?.let { return GuidanceFix.Start(it, null) }
+        if (replayActive) return null
+        return gpsDriveStart(::lastDeviceFix) { android.os.SystemClock.elapsedRealtimeNanos() }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun lastDeviceFix(provider: String): Location? {
+        val mgr = lm ?: return null
+        if (provider !in mgr.allProviders) return null
+        return runCatching { mgr.getLastKnownLocation(provider) }.getOrNull()
     }
 
     /**

@@ -2452,7 +2452,7 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 - Start away from the route: when the car's last live fix (accuracy 50 m or better) is more than
   `START_REPLAN_M` from the route line, `NavSession.start` plans again from it at once, through
   `reroute` with the car's course while it moves at 3 m/s or more (`from`, `fromCourseDeg`;
-  `launchNav`, and the car screen's Start with its last fix). Until that answer lands
+  `launchNav`, and the car screen's Go with a matching guidance fix, 10.6). Until that answer lands
   (`quietStart`) there is no chime, no "Rerouting", no buzz and no prompt or turn haptic for the
   old line, and the opener is said for the route that lands, or for the old one when the fetch
   fails or is discarded. The adopted block's reason is `start-replan`. A new session also clears
@@ -7530,8 +7530,18 @@ the same `:core` singletons as the phone (`CarDeps`).
   saved place, capped at the host's list limit) and `CarSettingsScreen` (spoken directions, lane guidance, the tolls, highways and
   ferries avoids, and the Traffic layer, written to the phone's `vela_settings` prefs,
   `RoutingPrefs`, `CarLanes` and `Traffic`). That is six rows, the car library's default list
-  limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. The route preview passes
-  the `RoutingPrefs` avoids to `directions`.
+  limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. The preview captures the
+  three `RoutingPrefs` avoids when it requests routes. `directions` and `nameRoute` for the selected
+  provisional route get the same avoids and endpoints, with no departure bearing (4.3).
+- After naming, Go reads `LocationProvider.driveStart`. A simulated pin supplies a position
+  alone. A live start asks for the latest GPS fix even if a newer network reading seeded the
+  preview. The GPS fix must match the last accepted `GuidanceFix` by coordinate and
+  measurement time. It must have a reported accuracy of 50 m or better and be less than
+  `PHONE_FRESH_MS` (2.5 s) old on the boot clock. `NavSession.start`
+  gets the guidance position and, at 3 m/s or more with position accuracy of 30 m or better,
+  its measured course. A reported speed error must be below the speed, and a reported bearing
+  error must be at most 45 degrees. A cached point can seed the preview only. Without a
+  usable fix, Go starts the selected route without a position or course.
 - The landing opens on the map alone, as Google Maps' car screen does: a `NavigationTemplate`
   with no navigation info, its strip Search (titled), a list button, Saved and Settings, its map
   strip recenter and zoom. The renderer is in its landing mode (`setDriveScreen`): the speed badge
