@@ -224,9 +224,9 @@ fun ManeuverBanner(
     val latestNext by rememberUpdatedState(onPreviewNext)
     val latestPrev by rememberUpdatedState(onPreviewPrev)
     // COMPACT mode on very short screens (ported from alltechdev/vela-dpad, credit ars18):
-    // the 54dp glyph + full paddings buried the map on sub-500dp-tall displays, so the banner
-    // shrinks its chrome there. Ordinary phones and tall head units never trip the gate.
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
+    // the 54dp glyph + full paddings buried the map on short displays, so the banner shrinks its
+    // chrome there. Ordinary phones and tall head units never trip the gate (navBannerCompact).
+    val compact = navBannerCompact(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     // LARGE TEXT: in portrait the card and its "Then" tab stay within BANNER_MAX_FRACTION of the
     // screen. Past it the card's text steps down, never below the default size, and tries one step
     // back up at each new maneuver (never within one, so it cannot flip between two sizes).
@@ -631,6 +631,17 @@ private const val NAV_BAR_FLING_PX_S = 900f
 private const val COMPOUND_M = 500.0
 
 /** True when the next maneuver follows closely enough to show the compound "then …" preview. */
+/**
+ * Whether the maneuver banner runs compact, as a pure function so NavBannerCompactTest can pin it
+ * at real screen sizes. The threshold is derived, not a round number: the roomy banner is about
+ * 160dp tall, so below 640dp of screen it takes more than a quarter of the display before the ETA
+ * bar claims its own share. It was 500, and a 480x640 phone at 204 dpi reports 502dp, so it sat
+ * in the roomy branch with the card measuring about a third of its screen.
+ */
+internal fun navBannerCompact(screenHeightDp: Int): Boolean = screenHeightDp < COMPACT_MAX_HEIGHT_DP
+
+private const val COMPACT_MAX_HEIGHT_DP = 640
+
 internal fun isCompoundNext(nextDistanceMeters: Double?): Boolean =
     nextDistanceMeters != null && nextDistanceMeters <= COMPOUND_M
 
