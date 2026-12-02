@@ -95,7 +95,7 @@ internal object VoiceLevel {
             return
         }
         val rawPeak = peak(chunk)
-        if (rawPeak * gain <= KNEE || chunk.size < 64) {
+        if (gain <= 3.2f || rawPeak * gain <= KNEE || chunk.size < 64) {
             for (i in chunk.indices) chunk[i] = limit(chunk[i] * gain)
             return
         }
@@ -104,32 +104,30 @@ internal object VoiceLevel {
         // 1. High-pass at ~85 Hz and two-band dynamic de-harshing when boosted (scaled to sampleRate):
         //    - Upper-mid band (~1.2-3.4 kHz): tames piercing vowel formants (especially on female voices).
         //    - High sibilance band (>3.4 kHz): de-esses sharp fricatives and vocoder buzz.
-        if (gain > 3.2f) {
-            val hpAlpha = (1f - (1f - 0.976f) / rateRatio).coerceIn(0.90f, 0.995f)
-            var prevIn = chunk[0]
-            var prevHp = chunk[0]
-            var lpMid = 0f
-            var lpHigh = 0f
-            val lpMidAlpha = (0.24f / rateRatio).coerceIn(0.08f, 0.60f)  // splits around ~1.2 kHz
-            val lpHighAlpha = (0.52f / rateRatio).coerceIn(0.20f, 0.85f) // splits around ~3.4 kHz
-            val midDeHarsh = ((gain - 3.2f) / 6f).coerceIn(0f, 0.42f)
-            val hiDeHarsh = ((gain - 3.2f) / 5f).coerceIn(0f, 0.55f)
-            for (i in chunk.indices) {
-                val x = chunk[i]
-                val hp = hpAlpha * (prevHp + x - prevIn)
-                prevIn = x
-                prevHp = hp
-                lpMid += lpMidAlpha * (hp - lpMid)
-                lpHigh += lpHighAlpha * (hp - lpHigh)
-                val low = lpMid
-                val mid = lpHigh - lpMid
-                val hi = hp - lpHigh
-                val midAbs = abs(mid) * gain
-                val midScale = if (midAbs > 0.36f) 1f - midDeHarsh * ((midAbs - 0.36f) / midAbs) else 1f
-                val hiAbs = abs(hi) * gain
-                val hiScale = if (hiAbs > 0.26f) 1f - hiDeHarsh * ((hiAbs - 0.26f) / hiAbs) else 1f
-                chunk[i] = low + mid * midScale + hi * hiScale
-            }
+        val hpAlpha = (1f - (1f - 0.976f) / rateRatio).coerceIn(0.90f, 0.995f)
+        var prevIn = chunk[0]
+        var prevHp = chunk[0]
+        var lpMid = 0f
+        var lpHigh = 0f
+        val lpMidAlpha = (0.24f / rateRatio).coerceIn(0.08f, 0.60f)  // splits around ~1.2 kHz
+        val lpHighAlpha = (0.52f / rateRatio).coerceIn(0.20f, 0.85f) // splits around ~3.4 kHz
+        val midDeHarsh = ((gain - 3.2f) / 6f).coerceIn(0f, 0.42f)
+        val hiDeHarsh = ((gain - 3.2f) / 5f).coerceIn(0f, 0.55f)
+        for (i in chunk.indices) {
+            val x = chunk[i]
+            val hp = hpAlpha * (prevHp + x - prevIn)
+            prevIn = x
+            prevHp = hp
+            lpMid += lpMidAlpha * (hp - lpMid)
+            lpHigh += lpHighAlpha * (hp - lpHigh)
+            val low = lpMid
+            val mid = lpHigh - lpMid
+            val hi = hp - lpHigh
+            val midAbs = abs(mid) * gain
+            val midScale = if (midAbs > 0.36f) 1f - midDeHarsh * ((midAbs - 0.36f) / midAbs) else 1f
+            val hiAbs = abs(hi) * gain
+            val hiScale = if (hiAbs > 0.26f) 1f - hiDeHarsh * ((hiAbs - 0.26f) / hiAbs) else 1f
+            chunk[i] = low + mid * midScale + hi * hiScale
         }
         // 2. Smooth look-ahead peak envelope follower so loud syllables compress cleanly without
         //    clipping individual wave crests into square waves.
@@ -142,11 +140,20 @@ internal object VoiceLevel {
             val a = abs(chunk[i]) * gain
             if (a > env) env = a
         }
+        val deque = IntArray(n)
+        var head = 0
+        var tail = 0
+        var winEnd = -1
         for (i in 0 until n) {
-            val lookIdx = (i + lookAhead).coerceAtMost(n - 1)
-            var localPeak = abs(chunk[i]) * gain
-            val ahead = abs(chunk[lookIdx]) * gain
-            if (ahead > localPeak) localPeak = ahead
+            val targetEnd = (i + lookAhead).coerceAtMost(n - 1)
+            while (winEnd < targetEnd) {
+                winEnd++
+                val v = abs(chunk[winEnd])
+                while (tail > head && abs(chunk[deque[tail - 1]]) <= v) tail--
+                deque[tail++] = winEnd
+            }
+            while (head < tail && deque[head] < i) head++
+            val localPeak = abs(chunk[deque[head]]) * gain
             env += if (localPeak > env) attack * (localPeak - env) else release * (localPeak - env)
             val scaled = if (env > KNEE) {
                 val targetEnv = KNEE + (0.96f - KNEE) * tanh((env - KNEE) / (1.35f - KNEE))

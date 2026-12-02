@@ -89,4 +89,24 @@ class VoiceLevelTest {
         }
         assertTrue("peak stays below hard rail", VoiceLevel.peak(chunk) < 0.99f)
     }
+
+    @Test fun `delayed transient peak is attenuated across look-ahead window`() {
+        val chunk = FloatArray(2400)
+        chunk[500] = 0.42f
+        val g = VoiceLevel.gain(0.055f, 5f)
+        VoiceLevel.apply(chunk, g, 22050)
+        for (x in chunk) {
+            assertTrue("sample $x within bounds", x in -1f..1f)
+        }
+        assertTrue("delayed transient peak ${VoiceLevel.peak(chunk)} stays below hard rail", VoiceLevel.peak(chunk) < 0.99f)
+    }
+
+    @Test fun `gain at or below threshold uses sample limiter without envelope compression`() {
+        val chunk = speech(0.42, n = 2400)
+        val expected = FloatArray(chunk.size) { VoiceLevel.limit(chunk[it] * 2.43f) }
+        VoiceLevel.apply(chunk, 2.43f, 22050)
+        for (i in chunk.indices) {
+            assertEquals(expected[i], chunk[i], 1e-6f)
+        }
+    }
 }

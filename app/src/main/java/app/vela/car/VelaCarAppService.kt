@@ -69,7 +69,7 @@ class VelaCarAppService : CarAppService() {
         // car-only start spoke with the setting off, and the car's own toggle showed On.
         getSharedPreferences("vela_settings", MODE_PRIVATE).let { prefs ->
             voiceGuide.setVolume(prefs.getFloat("voice_volume", 1.0f))
-            voiceGuide.setRate(prefs.getFloat("voice_speed", 1.0f))
+            voiceGuide.setRate(prefs.getFloat("voice_speed", app.vela.core.config.CalibrationStore.latest.defaultVoiceSpeed))
             if (!prefs.getBoolean("spoken_directions", true)) {
                 voiceGuide.muted = true
                 voiceGuide.alertsOnly = prefs.getBoolean("spoken_alerts_only", false)

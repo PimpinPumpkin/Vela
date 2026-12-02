@@ -258,10 +258,9 @@ internal fun VoiceSettingsScreen(vm: MapViewModel, onBack: () -> Unit, openLibra
                     androidx.compose.material3.Slider(
                         value = voiceVol,
                         onValueChange = {
-                            val newVol = (kotlin.math.round(it * 10f) / 10f).coerceIn(0.5f, 5.0f)
-                            voiceVol = newVol
-                            vm.setVoiceVolume(newVol)
+                            voiceVol = (kotlin.math.round(it * 10f) / 10f).coerceIn(0.5f, 5.0f)
                         },
+                        onValueChangeFinished = { vm.setVoiceVolume(voiceVol) },
                         valueRange = 0.5f..5.0f,
                         steps = 44,
                         modifier = Modifier
