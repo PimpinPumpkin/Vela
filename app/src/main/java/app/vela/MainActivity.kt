@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         vm.openStartView()
         val initSysDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
+        if (savedInstanceState == null) app.vela.ui.NavSchedule.resetPhoneToggle()
         app.vela.ui.NavSchedule.onPhoneDarkSignal(initSysDark)
         setContent {
             // Read the theme at the call site (a recomposing scope) and pass it in

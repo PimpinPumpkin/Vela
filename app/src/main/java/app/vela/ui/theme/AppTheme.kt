@@ -125,6 +125,7 @@ object AppTheme {
             // old: fall back to the clock rather than the sun somewhere the phone no longer is.
             night.value = SunTimes.isNightByClock(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
         }
+        app.vela.ui.NavSchedule.onMinuteTick()
     }
 
     private fun locationAllowed(): Boolean {

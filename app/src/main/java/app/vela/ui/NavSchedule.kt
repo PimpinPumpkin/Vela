@@ -48,6 +48,11 @@ object NavSchedule {
 
     private var initialPhoneSysDarkSeen: Boolean? = null
     private val phoneSysDarkToggled = mutableStateOf(false)
+    private val clockTick = mutableStateOf(0)
+
+    fun onMinuteTick() {
+        clockTick.value++
+    }
 
     fun resetToggle() {
         initialSysDarkSeen = null
@@ -93,6 +98,7 @@ object NavSchedule {
 
     fun isScheduledNight(): Boolean {
         if (useSun.value) return app.vela.ui.theme.AppTheme.night.value
+        clockTick.value
         val nowTime = DemoClock.minutes() ?: Calendar.getInstance().let {
             it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)
         }
