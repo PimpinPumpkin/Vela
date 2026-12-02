@@ -213,6 +213,7 @@ private const val IDLE_WORK_GAP_MS = 1000L
 private const val HOUSE_NUMBER_NAV_MAX_MPS = 4.5f
 private const val IDLE_WORK_TRAIL_MS = 250L
 private const val NAV_CUT_M = 400.0       // cut piece length: 256 gradient texels over 400 m = 1.6 m each
+private const val NAV_CUT_SOFT = 0.6f / 256f // the cut's ramp, half its width: a little over a texel in all (routeGradient)
 private const val NAV_CUT_SLACK_M = 100.0 // slide the piece forward when the arrow gets this close to its end
 private const val NAV_CUT_BACK_M = 20.0   // the piece starts this far behind the arrow when it slides
 private const val NAV_CUT_HIDE_M = 12.0   // the ahead line goes gray up to here past the piece start (one texel of its own
@@ -4345,8 +4346,8 @@ fun VelaMapView(
                         val c1 = cutHi[s]
                         val pc = if (c1 - c0 <= 1.0) 0f else ((prog - c0) / (c1 - c0)).toFloat().coerceIn(0.0001f, 0.9999f)
                         style.routeSet(cutLayerOf(s),
-                            PropertyFactory.lineGradient(routeGradient(pc, gInt, remap(c0, c1), driven, spans.isNotEmpty())),
-                            outline = routeOutlineGradient(pc, darkHolder.value),
+                            PropertyFactory.lineGradient(routeGradient(pc, gInt, remap(c0, c1), driven, spans.isNotEmpty(), soft = NAV_CUT_SOFT)),
+                            outline = routeOutlineGradient(pc, darkHolder.value, soft = NAV_CUT_SOFT),
                         )
                     }
                 }
@@ -10815,6 +10816,12 @@ private fun routeGradient(
     // alone, the 400 m under the car drew in the trip's overall traffic color (amber on a trip
     // running a little slow) wherever no span touched it, beside a blue line ahead.
     routeHasSpans: Boolean = spans.isNotEmpty(),
+    // Half the width, as a fraction of the piece, of a ramp at the cut instead of a hard edge
+    // (0: hard). MapLibre bakes a line gradient into 256 texels, so a hard cut can only sit on a
+    // texel's edge and moved in texel-long jumps (1.6 m on the 400 m cut piece), which read as a
+    // staccato edge behind the arrow (user drive 2026-12-02). A ramp a texel wide changes the
+    // texel it covers a little every frame, so the edge glides and still looks hard.
+    soft: Float = 0f,
 ): Expression {
     val freeflow = if (!routeHasSpans) routeInt else ROUTE_FREEFLOW
     // Color AT fraction f (half-open: a stop at b colors [b, next)). Driven part is gray
@@ -10823,6 +10830,27 @@ private fun routeGradient(
         if (p > 0f && f < p) return driven
         for ((s, e, lvl) in spans) if (f >= s && f < e) return trafficLevelColor(lvl)
         return freeflow
+    }
+    if (soft > 0f && p > 0f && p < 1f) {
+        val lo = (p - soft).coerceAtLeast(0f)
+        val hi = (p + soft).coerceAtMost(1f)
+        val ahead = colorAt(hi)
+        // A clear trail fades from the ahead color made clear, not from black.
+        val from = if (android.graphics.Color.alpha(driven) == 0) ahead and 0x00FFFFFF else driven
+        val pts = ArrayList<Pair<Float, Int>>()
+        pts += 0f to from
+        if (lo > 0f) pts += lo to from
+        pts += hi to ahead
+        // Traffic edges past the ramp stay hard: the two colors a hair apart.
+        val eps = 1e-5f
+        for (e in spans.flatMap { listOf(it.first, it.second) }.filter { it > hi + 2 * eps && it < 1f }.distinct().sorted()) {
+            val a = colorAt(e - eps); val b = colorAt(e)
+            if (a != b) { pts += (e - eps) to a; pts += e to b }
+        }
+        val stops = ArrayList<Expression.Stop>()
+        var last = -1f
+        for ((f, c) in pts) if (f > last) { stops += Expression.stop(f, Expression.color(c)); last = f }
+        return Expression.interpolate(Expression.linear(), Expression.lineProgress(), *stops.toTypedArray())
     }
     // EXACT breakpoints, not 256-sample slop: the driven/ahead cut at p precisely (so the
     // gray/color boundary sits DEAD under the arrow — the old sampling put it up to
@@ -12135,11 +12163,11 @@ private fun routeOutlineWidth(): Expression = realWidthCurve(ROUTE_BASE_STOPS, R
     -2.0 * ROUTE_OUTLINE_DP * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
 }
 /** Transparent before [p] (the driven part), the outline color after it. */
-private fun routeOutlineGradient(p: Float, dark: Boolean): Expression =
+private fun routeOutlineGradient(p: Float, dark: Boolean, soft: Float = 0f): Expression =
     if (p >= 1f) Expression.step(Expression.lineProgress(), Expression.color(android.graphics.Color.TRANSPARENT),
         Expression.stop(0.9999f, Expression.color(android.graphics.Color.TRANSPARENT)))
     else routeGradient(p, android.graphics.Color.parseColor(if (dark) ROUTE_OUTLINE_DARK else ROUTE_OUTLINE_LIGHT), emptyList(),
-        android.graphics.Color.TRANSPARENT)
+        android.graphics.Color.TRANSPARENT, soft = soft)
 
 /** Sets [props] on a route piece and keeps its outline in step: visibility and opacity are copied,
  *  the gradient is [outline] (the fill's own gradient is not an outline's). */

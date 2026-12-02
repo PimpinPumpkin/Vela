@@ -3547,7 +3547,12 @@ under the bridges.
   400 m cut piece (`ROUTE_CUT_LAYER`) on top. The split is geometry, with traffic spans
   remapped onto each piece: MapLibre bakes a `line-gradient` into 256 texels and has no line trim.
 - Per frame only paint changes: the cut piece's gradient carries the cut at 1.6 m per texel.
-  Route geometry is never moved per frame or on a short timer.
+  Route geometry is never moved per frame or on a short timer. The cut is a ramp a little over
+  a texel wide (`NAV_CUT_SOFT`, an `interpolate` on `line-progress`), not a hard `step`: a
+  hard cut can only sit on a texel's edge, so it moved in 1.6 m jumps behind the arrow (user
+  drive 2026-12-02). The ramp changes the texel it covers a little each frame, so the edge
+  glides. With the trail off it fades from the ahead color made clear. Traffic edges past the
+  ramp stay hard, and every other piece keeps its `step`.
 - The cut piece slides about every 300 m. A piece or window that already reaches the route's
   end does not slide or re-anchor, or the last `NAV_CUT_SLACK_M` and `NAV_WINDOW_SLACK_M` of
   every drive re-upload per frame.
