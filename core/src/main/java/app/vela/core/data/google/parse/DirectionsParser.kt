@@ -196,6 +196,7 @@ object DirectionsParser {
     // 'ROUNDABOUT_ENTER_AND_EXIT'. (Verified against a live www.google.com directions capture.)
     private val SIDE_ATTR = Regex("<turn\\b[^>]*\\bside='([^']+)'", RegexOption.IGNORE_CASE)
     private val SEVERITY_ATTR = Regex("<turn\\b[^>]*\\btype='([^']+)'", RegexOption.IGNORE_CASE)
+    private val OFF_RAMPS = setOf("OFF_RAMP", "OFF_RAMP_LEFT", "OFF_RAMP_RIGHT")
 
     internal fun parseStep(s: String): Maneuver {
         val token = MANEUVER_ATTR.find(s)?.groupValues?.get(1)
@@ -208,7 +209,8 @@ object DirectionsParser {
         val laneHint = lane?.groupValues?.get(1)?.trim()
         val instruction = (lane?.let { text.removeRange(it.range) } ?: text)
             .trim().replaceFirstChar { it.uppercase() }
-        return Maneuver(type, instruction.ifEmpty { "Continue" }, LatLng(0.0, 0.0), meters, 0.0, laneHint = laneHint)
+        return Maneuver(type, instruction.ifEmpty { "Continue" }, LatLng(0.0, 0.0), meters, 0.0,
+            laneHint = laneHint, offRamp = token?.uppercase() in OFF_RAMPS)
     }
 
     /** Map Google's keyless maneuver [token] (+ the child `<turn>` [side]/[severity]) to a
@@ -240,9 +242,7 @@ object DirectionsParser {
             "STRAIGHT", "CONTINUE", "NAME_CHANGE" -> ManeuverType.STRAIGHT
             "MERGE", "MERGE_LEFT", "MERGE_RIGHT" -> ManeuverType.MERGE
             "FORK", "FORK_LEFT", "FORK_RIGHT" -> lr(ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.STRAIGHT)
-            "ON_RAMP", "OFF_RAMP", "RAMP",
-            "RAMP_LEFT", "ON_RAMP_LEFT", "OFF_RAMP_LEFT",
-            "RAMP_RIGHT", "ON_RAMP_RIGHT", "OFF_RAMP_RIGHT" ->
+            in OFF_RAMPS, "ON_RAMP", "RAMP", "RAMP_LEFT", "ON_RAMP_LEFT", "RAMP_RIGHT", "ON_RAMP_RIGHT" ->
                 lr(ManeuverType.RAMP_LEFT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE)
             "KEEP", "KEEP_LEFT", "KEEP_RIGHT" -> lr(ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT, ManeuverType.STRAIGHT)
             else -> when {

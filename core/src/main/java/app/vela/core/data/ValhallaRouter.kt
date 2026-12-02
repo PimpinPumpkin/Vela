@@ -740,6 +740,7 @@ object ValhallaRouter {
                 val text = RouteGeometry.osrmPhrase(type, mod, if (told && type == "turn") null else road, dest, exitNo, rbSaid)
                 raw += Maneuver(
                     type = RouteGeometry.osrmType(type, mod),
+                    offRamp = type == "off ramp",
                     instruction = text,
                     instructionNoRoad = RouteGeometry.osrmPhrase(type, mod, null, dest, exitNo, rbSaid),
                     ref = ref,

@@ -53,6 +53,8 @@ data class Maneuver(
     // too much to replace Google's turn (TurnBans): the turn card and the step list say it may not
     // be allowed.
     val mayBeBanned: Boolean = false,
+    /** The source identifies the road taken as a highway exit. A ramp side or a sign alone is not enough. */
+    val offRamp: Boolean = false,
 ) {
     /** What the VOICE should say for this maneuver, honoring the spoken-street-names preference. */
     fun spokenInstruction(): String =

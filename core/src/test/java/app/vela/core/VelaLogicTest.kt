@@ -937,6 +937,13 @@ class NavReplayTest {
  *  plain turn/ramp fell through to UNKNOWN — generic arrow + wrong haptic. */
 class DirectionsManeuverTest {
 
+    @Test fun `only an explicit off ramp token identifies a highway exit`() {
+        for (token in listOf("OFF_RAMP", "OFF_RAMP_LEFT", "OFF_RAMP_RIGHT", "ON_RAMP", "RAMP_LEFT", "FORK", "KEEP", "OTHER", "")) {
+            val step = DirectionsParser.parseStep("<step maneuver='$token' meters='60'>Keep left past exit 9</step>")
+            assertEquals(token, token.startsWith("OFF_RAMP"), step.offRamp)
+        }
+    }
+
     @Test
     fun mapsRealKeylessTurnTokensAndKeepsRoadName() {
         val left = DirectionsParser.parseStep(
@@ -951,6 +958,7 @@ class DirectionsManeuverTest {
                 "onto the ramp to <signlist><sign lang='en'>Sacramento</sign></signlist></step>",
         )
         assertEquals(ManeuverType.RAMP_RIGHT, ramp.type)
+        assertEquals(false, ramp.offRamp)
         assertTrue("ramp instruction kept", ramp.instruction.contains("ramp to Sacramento"))
 
         val roundabout = DirectionsParser.parseStep(

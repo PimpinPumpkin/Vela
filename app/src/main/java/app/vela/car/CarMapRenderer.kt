@@ -101,6 +101,8 @@ class CarMapRenderer(
     private var turnRoute: Route? = null
     private var turnStep = -1
     private var turnPoint: LatLng? = null
+    private var turnOffRamp = false
+    private var wantedTilt = CarFraming.NAV_TILT_DEG
     private var following = true // pan turns this off in browse
     // The phone's free-drive latch: once the smoothed speed passes DRIVE_LATCH_MPS with a course
     // known, the view is heading-up with no route and stays so at a red light; it lets go when the
@@ -180,7 +182,6 @@ class CarMapRenderer(
         const val CAM_BEARING_EASE = 0.3 // the camera onto the arrow's heading, and back to north
         const val ZOOM_EASE = 0.06    // per tick, so a speed change glides over a second or so
         const val TILT_EASE = 0.05    // per tick: the tilt comes in over about two seconds
-        const val TILT_FRAME_SLACK_DEG = 0.5 // a tilt this close to its target frames the turn as if there
         const val PUCK_DOWN = 0.86    // the puck sits this far down the VISIBLE area in a heading-up view, low as Google Maps keeps it
         const val TURN_MARGIN_PX = 40.0 // the next maneuver is framed this far under the top of the visible area
         const val PUCK_AIM_PX = 40.0  // how far ahead of the arrow, in ground pixels, its heading is sampled for its turn on screen
@@ -538,7 +539,7 @@ class CarMapRenderer(
                 if (abs(dc) > 0.3) { camBearing = normalizeAngle(camBearing + dc * CAM_BEARING_EASE); moved = true }
                 else if (dc != 0.0) { camBearing = camTarget; moved = true }
                 // Zoomed out to a far turn the camera lies flatter, as the phone's does.
-                val tiltTarget = if (headingUp()) app.vela.ui.map.NavFraming.tiltAt(zoomTarget, CarFraming.NAV_TILT_DEG) else 0.0
+                val tiltTarget = if (headingUp()) app.vela.ui.map.NavFraming.tiltAt(zoomTarget, wantedTilt) else 0.0
                 if (abs(tiltTarget - tilt) > 0.05) { tilt += (tiltTarget - tilt) * TILT_EASE; moved = true }
                 else if (tilt != tiltTarget) { tilt = tiltTarget; moved = true }
                 if (abs(zoomTarget - zoom) > 0.004) { zoom += (zoomTarget - zoom) * ZOOM_EASE; moved = true }
@@ -755,8 +756,8 @@ class CarMapRenderer(
 
     /**
      * The following zoom: the speed's, or in a drive heading-up with the phone's "Zoom to the next
-     * turn" on, the lesser of that and the zoom that puts the next maneuver [TURN_MARGIN_PX] under
-     * the top of the visible area, never below the phone's floor (NavFraming, SPEC 4.7 Framing).
+     * turn" on, the lesser of the speed ceiling (closer at an exit) and the zoom that puts the next
+     * maneuver [TURN_MARGIN_PX] under the top of the visible area, with the phone's floor (SPEC 4.7).
      * Sets [turnYaw], the camera's turn toward that maneuver, zero when the speed's zoom governs.
      */
     private fun followZoom(nav: Boolean): Double {
@@ -767,6 +768,8 @@ class CarMapRenderer(
         if (st.route !== turnRoute || st.nav.stepIndex != turnStep) {
             turnRoute = st.route; turnStep = st.nav.stepIndex
             turnPoint = app.vela.ui.map.NavTurnTarget.pointFor(st.route, st.nav.stepIndex)
+            // The engine distance is to its own step, never a later turn past a silent continue.
+            turnOffRamp = st.route?.maneuvers?.getOrNull(turnStep)?.offRamp == true
         }
         val target = turnPoint ?: run { turnYaw = 0.0; return speed }
         val area = framingArea()
@@ -775,23 +778,18 @@ class CarMapRenderer(
         // pad the view), and a tilted view reaches less ground above a row under its center.
         val belowPx = area.top + area.height() * PUCK_DOWN - height / 2.0
         val ground = from.distanceTo(target)
-        val solved = app.vela.ui.map.NavFraming.turnZoomFlattening(ground, upPx, height.toDouble(), CarFraming.NAV_TILT_DEG, from.lat, belowPx)
-        // The zoom is solved for the tilt the camera is heading for, and the tilt eases in over
-        // about two seconds (TILT_EASE). Until it arrives the camera is flatter and shows less road,
-        // so where the view tilts up from top-down, about a mile from a freeway turn, the turn slid
-        // off the top, under the turn card (#995). Framed for the flatter of the two, it stays in.
-        val raw = if (!solved.isNaN() && tilt < app.vela.ui.map.NavFraming.tiltAt(solved, CarFraming.NAV_TILT_DEG) - TILT_FRAME_SLACK_DEG) {
-            app.vela.ui.map.NavFraming.turnZoom(ground, upPx, height.toDouble(), tilt, from.lat, belowPx)
-        } else solved
-        turnYaw = app.vela.ui.map.NavFraming.turnYaw(heading, from.bearingTo(target), speed, raw)
-        val out = app.vela.ui.map.NavFraming.withTurn(speed, raw, app.vela.ui.map.NavFraming.turnFloor())
+        val approach = CarFraming.exitApproach(turnOffRamp && resultPins.isEmpty(), st, ground)
+        val frame = CarFraming.turnFrame(speed, approach, ground, upPx, height.toDouble(), tilt, from.lat,
+            belowPx, app.vela.ui.map.NavFraming.turnFloor())
+        wantedTilt = frame.wantedTilt
+        turnYaw = app.vela.ui.map.NavFraming.turnYaw(heading, from.bearingTo(target), speed, frame.raw)
         if (android.util.Log.isLoggable("VelaCar", android.util.Log.DEBUG)) android.util.Log.d(
             "VelaCar",
             "turn frame: ground=${ground.toInt()} m up=${upPx.toInt()} below=${belowPx.toInt()} px of ${height} vis=${area.toShortString()} " +
-                "solved=${"%.2f".format(java.util.Locale.US, solved)} raw=${"%.2f".format(java.util.Locale.US, raw)} " +
-                "speedZoom=${"%.2f".format(java.util.Locale.US, speed)} out=${"%.2f".format(java.util.Locale.US, out)} tilt=${tilt.toInt()} step=${st.nav.stepIndex}",
+                "solved=${"%.2f".format(java.util.Locale.US, frame.solved)} raw=${"%.2f".format(java.util.Locale.US, frame.raw)} " +
+                "speedZoom=${"%.2f".format(java.util.Locale.US, speed)} out=${"%.2f".format(java.util.Locale.US, frame.zoom)} tilt=${tilt.toInt()} step=${st.nav.stepIndex}",
         )
-        return out
+        return frame.zoom
     }
 
     private var styleLayerIds: List<String> = emptyList()
@@ -832,6 +830,7 @@ class CarMapRenderer(
         if (nav && overview) navSession.state.value.route?.let { r -> frameRoute(remainingRoute(r)); zoomTarget = zoom }
         val follow = following // false while the user has panned (until auto-recenter)
         // Zoom by speed whenever the view follows a moving car: a drive, or driving with no route.
+        wantedTilt = CarFraming.NAV_TILT_DEG
         zoomTarget = if (follow && !overview && previewRoute == null && (nav || driving)) followZoom(nav) else { turnYaw = 0.0; zoom }
         if (themed) applyOverlays(snap, nav)
         // FRAME INSIDE THE VISIBLE AREA. The camera target lands at the bitmap's center, but the host

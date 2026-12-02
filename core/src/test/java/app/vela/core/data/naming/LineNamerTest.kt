@@ -131,6 +131,7 @@ class LineNamerTest {
         assertEquals(ManeuverType.RAMP_LEFT, m.type)
         assertEquals("Interstate 80", m.road)
         assertTrue(m.instruction, m.instruction.contains("ramp"))
+        assertEquals(false, m.offRamp)
     }
 
     @Test fun aLinkWithARouteNumberStillMakesARamp() {
@@ -148,6 +149,7 @@ class LineNamerTest {
         // By the link: the exit where the line leaves the highway, then the turn where the link
         // meets the street, as Google says them ("Take exit 75", "Turn left onto Chiles Rd").
         val (exit, turn) = drive(back, listOf(second, link, highway(250.0)))
+        assertEquals(listOf(true, false), listOf(exit.offRamp, turn.offRamp))
         assertTrue(exit.instruction, exit.instruction.startsWith("Take the exit"))
         assertEquals("2nd Street", exit.road)
         assertTrue(exit.location.lat > o.lat + north(200.0))
@@ -167,6 +169,7 @@ class LineNamerTest {
         assertEquals("Take exit 75 toward Mace Blvd", exit.instruction)
         assertEquals(ManeuverType.RAMP_LEFT, exit.type)
         assertEquals("Take exit 75 toward Mace Blvd", exit.instructionNoRoad)
+        assertTrue(exit.offRamp)
         assertEquals("2nd Street", exit.road)
         assertEquals(ManeuverType.TURN_RIGHT, turn.type)
     }
@@ -185,6 +188,7 @@ class LineNamerTest {
         assertTrue(signed(straight, listOf(highway(-100.0))).isEmpty())
         val exit = signed(straight, listOf(highway(-100.0)), app.vela.core.model.ExitSign(pt(400.0, 500.0), "75", "Mace Blvd", left = false)).single()
         assertEquals(ManeuverType.RAMP_RIGHT, exit.type)
+        assertEquals("only a sign, no link leaving the highway", false, exit.offRamp)
         assertEquals("Take exit 75 toward Mace Blvd", exit.instruction)
         // Off the line it is another road's exit.
         assertTrue(signed(straight, listOf(highway(-100.0)), app.vela.core.model.ExitSign(pt(440.0, 500.0), "75", "Mace Blvd")).isEmpty())

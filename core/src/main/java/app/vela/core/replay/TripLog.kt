@@ -178,7 +178,9 @@ object TripLog {
             // Then the step's own time: the remaining-time figure is the sum of the steps ahead,
             // so without it a replay's ETA was made of zeros.
             val names = "\t${m.road.orEmpty().replace('\t', ' ')}\t${m.ref.orEmpty().replace('\t', ' ')}\t${m.durationSeconds}"
-            append("M,${m.type.name},${m.location.lat},${m.location.lng},${m.distanceMeters},$instr$names\n")
+            append("M,${m.type.name},${m.location.lat},${m.location.lng},${m.distanceMeters},$instr$names")
+            if (m.offRamp) append("\toffRamp")
+            append('\n')
         }
     }
 
@@ -258,6 +260,7 @@ object TripLog {
             // ("... onto 1st Street"), which is enough for the replay's road label and callout.
             road = text.getOrNull(1)?.ifBlank { null } ?: if (text.size == 1) ROAD_IN_TEXT.find(text[0])?.groupValues?.get(1)?.trim()?.ifBlank { null } else null,
             ref = text.getOrNull(2)?.ifBlank { null },
+            offRamp = text.getOrNull(4) == "offRamp",
         )
     }
 

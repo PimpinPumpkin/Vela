@@ -1,10 +1,66 @@
 package app.vela.car
 
+import app.vela.core.nav.NavSession
+import app.vela.core.nav.NavState
+import app.vela.ui.map.NavFraming
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarFramingTest {
+    private val davisLat = 38.54
+    private fun drive(alongM: Double) = NavSession.State(navigating = true, nav = NavState(stepIndex = 1, distanceToNextManeuver = alongM))
+
+    @Test fun `the speed zoom tightens only inside the exit approach and releases at the next step`() {
+        fun frame(m: Double, exit: Boolean) = CarFraming.turnFrame(CarFraming.navZoom(72.0),
+            CarFraming.exitApproach(exit, drive(m), m), m, 332 * 0.86 - 40, 480.0, 55.0, davisLat, 76 + 332 * 0.86 - 240, 12.0)
+        // 800x480, visible rows 76..408. Far targets still use the ordinary turn fit.
+        for ((m, z) in listOf(1500.0 to 13.382, 600.0 to 15.510, 400.0 to 15.760)) {
+            assertEquals(z, frame(m, true).zoom, 0.002)
+            assertEquals(z, frame(m, false).zoom, 0.002)
+            assertEquals(55.0, frame(m, true).wantedTilt, 0.0)
+        }
+        val ordinary = frame(95.0, false)
+        val start = frame(300.0, true)
+        val close = frame(95.0, true)
+        assertTrue(start.zoom > ordinary.zoom && close.zoom > start.zoom)
+        assertEquals(16.14, close.zoom, 0.01)
+        assertEquals(48.9, close.wantedTilt, 0.01)
+        assertEquals(15.76, ordinary.zoom, 0.01)
+        assertEquals(55.0, ordinary.wantedTilt, 0.0)
+    }
+
+    @Test fun `nearby asphalt or stale navigation progress does not start an exit approach`() {
+        val s = drive(95.0)
+        for (inactive in listOf(s.copy(paused = true), s.copy(navigating = false), s.copy(arrived = true),
+            s.copy(nav = s.nav.copy(offRoute = true)), s.copy(nav = s.nav.copy(reacquireHits = 1)),
+            s.copy(nav = s.nav.copy(offRouteHits = 1)), drive(1800.0), drive(0.0), drive(Double.NaN))) {
+            assertEquals(0.0, CarFraming.exitApproach(true, inactive, 95.0), 0.0)
+        }
+        assertEquals(0.0, CarFraming.exitApproach(true, s, 1800.0), 0.0)
+        assertEquals(0.0, CarFraming.exitApproach(true, s, Double.NaN), 0.0)
+        assertEquals(0.0, CarFraming.exitApproach(false, s, 95.0), 0.0)
+    }
+
+    @Test fun `the exit fits below the card with the arrow off center and the tilt still easing`() {
+        // 800x480 DHU with its 370 px map, 1280x720, and a 720x1280 portrait split.
+        for ((h, top, bottom) in listOf(Triple(370.0, 11.0, 359.0), Triple(720.0, 80.0, 660.0),
+            Triple(1280.0, 640.0, 1140.0), Triple(370.0, 140.0, 300.0))) {
+            val arrow = top + (bottom - top) * 0.86
+            val below = arrow - h / 2
+            for (m in listOf(390.0, 300.0, 200.0, 95.0, 25.0)) for (tilt in listOf(0.0, 20.0, 45.0, 55.0)) {
+                val f = CarFraming.turnFrame(CarFraming.navZoom(72.0), CarFraming.exitApproach(true, drive(m), m),
+                    m, arrow - top - 40.0, h, tilt, davisLat, below, 12.0)
+                // Project the turn back onto the snapshot, independently of the zoom solve.
+                for (p in listOf(tilt, NavFraming.tiltAt(f.zoom, f.wantedTilt))) {
+                    val cameraAhead = CarFraming.targetOffset(below, 0.0, p, h).first
+                    val row = h / 2 + CarFraming.screenDown(cameraAhead - m / NavFraming.metersPerDp(f.zoom, davisLat), p, h)
+                    assertTrue("h=$h top=$top tilt=$p distance=$m row=$row", row in (top + 39.5)..arrow)
+                }
+            }
+        }
+    }
+
     @Test fun `flat offsets are the screen offsets`() {
         val (ahead, left) = CarFraming.targetOffset(158.0, 40.0, 0.0, 720.0)
         assertEquals(158.0, ahead, 1e-9)
