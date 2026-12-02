@@ -7628,6 +7628,14 @@ The map:
 
 - The map is MapLibre's public `MapSnapshotter` rendered to a bitmap and drawn on the car
   surface. One `CarMapRenderer` lives for the session. A renderer per screen freezes the map.
+- The heading and the traffic overlay share cumulative meters along the active polyline.
+  `RouteTrafficGeometry` keeps one byte per segment for traffic. The first span containing
+  the segment midpoint wins, including its start and excluding its end. Gaps stay blue.
+  Replacing the spans on the same line rebuilds only the levels. Replacing the line drops
+  both arrays. A paused drive draws no traffic overlay. On a synthetic Davis route with
+  2,049 points and 48 spans, caching cut median `drawRoute` thread CPU from 4.63 to 4.12 ms
+  on a 1408 by 792 Android Automotive API 34 emulator. Median time between surface posts
+  stayed about 70.6 ms.
 - `onSurfaceAvailable` releases the `Surface` it held before taking the new one. A screen change
   delivers a new object for the same buffer queue, and the old object keeps the queue's CPU
   connection until it is released or collected. Until then `lockCanvas` fails on the new one

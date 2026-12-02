@@ -101,7 +101,8 @@ bitmap off screen. The renderer draws the bitmap on the car surface with a `Canv
 its own layers on top:
 
 - The route, gray behind the arrow and blue ahead, with Google's congestion spans in amber, red
-  and dark red.
+  and dark red. The renderer reuses the segment colors as the arrow moves
+  ([SPEC section 10.6](../../SPEC.md#106-android-auto)).
 - Dots for lights, stop signs, level crossings, speed humps and cameras, from zoom 13.5.
 - During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,

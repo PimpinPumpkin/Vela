@@ -21,6 +21,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.bearingTo
 import app.vela.core.model.destinationPoint
 import app.vela.core.nav.NavSession
+import app.vela.core.nav.RouteTrafficGeometry
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng as MLLatLng
@@ -225,7 +226,7 @@ class CarMapRenderer(
 
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
-    private var routeCum: Pair<app.vela.core.model.Route, DoubleArray>? = null // the route's cumulative meters, for the heading at its progress
+    private val routeGeometry = RouteTrafficGeometry()
 
     /** Whether the following view turns with the car: during a drive; on the map-only landing screen,
      *  standing still too, as Google Maps' car screen does; or moving with no route. With no route it
@@ -571,6 +572,7 @@ class CarMapRenderer(
         runCatching { snapshotter?.cancel() }
         snapshotter = null
         lastSnapshot = null
+        routeGeometry.retainOnly(null)
     }
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
@@ -819,6 +821,8 @@ class CarMapRenderer(
     }
 
     private fun requestRender() {
+        val state = navSession.state.value
+        routeGeometry.retainOnly(if (state.navigating) state.route else null)
         val snap = snapshotter
         val here = center
         if (snap == null || here == null) return
@@ -1073,16 +1077,10 @@ class CarMapRenderer(
 
         // Overlay per-span traffic color on the ahead portion (best-effort; the blue baseline shows
         // regardless if this finds nothing).
-        val spans = route.trafficSpans
-        if (spans.isEmpty() || route.distanceMeters <= 0) return
-        val cum = DoubleArray(poly.size)
-        for (i in 1 until poly.size) cum[i] = cum[i - 1] + haversine(poly[i - 1], poly[i])
-        fun levelAt(m: Double): Int {
-            for (sp in spans) if (m >= sp.startMeters && m < sp.startMeters + sp.lengthMeters) return sp.level.coerceIn(1, 3)
-            return 0
-        }
+        if (route.trafficSpans.isEmpty() || route.distanceMeters <= 0) return
+        val levels = routeGeometry.levelsFor(route)
         for (i in splitI until poly.lastIndex) {
-            val lvl = levelAt((cum[i] + cum[i + 1]) / 2.0)
+            val lvl = levels[i].toInt()
             if (lvl == 0) continue // free-flow already blue from the baseline
             val a = project(snap, poly[i], sx, sy) ?: continue
             val b = project(snap, poly[i + 1], sx, sy) ?: continue
@@ -1481,8 +1479,7 @@ class CarMapRenderer(
         // so a wide fix at a corner cannot flip it between the two streets. Off the route, or
         // before the first progress, the segment nearest the fix.
         if (!st.nav.offRoute && st.nav.traveledM > 0.0) {
-            val cum = routeCum?.takeIf { it.first === route }?.second
-                ?: (route to app.vela.core.nav.RouteProjection.cumulative(poly)).also { routeCum = it }.second
+            val cum = routeGeometry.metersFor(route)
             return app.vela.core.nav.RouteProjection.bearingAt(poly, cum, st.nav.traveledM.coerceAtMost(cum.last()))
         }
         var bestSeg = 0; var best = Double.MAX_VALUE
@@ -1530,14 +1527,6 @@ class CarMapRenderer(
         }
         if (best * 111_320.0 > SNAP_MAX_M) return null // too far from the route → keep the raw fix
         return LatLng(by, bx / cosLat) // unproject the equirectangular point back to lat/lng
-    }
-
-    private fun haversine(a: LatLng, b: LatLng): Double {
-        val R = 6371000.0
-        val dLat = Math.toRadians(b.lat - a.lat); val dLng = Math.toRadians(b.lng - a.lng)
-        val la = Math.toRadians(a.lat); val lb = Math.toRadians(b.lat)
-        val h = Math.sin(dLat / 2).let { it * it } + cos(la) * cos(lb) * Math.sin(dLng / 2).let { it * it }
-        return 2 * R * Math.asin(Math.min(1.0, Math.sqrt(h)))
     }
 }
 
