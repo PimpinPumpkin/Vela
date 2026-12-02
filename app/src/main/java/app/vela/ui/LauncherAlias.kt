@@ -44,28 +44,37 @@ object LauncherAlias {
             0,
         ).map { it.activityInfo.name }
 
+    /** The last face read or set in this process. Only this object changes the aliases, so the
+     *  Settings screen can draw from it without a PackageManager call on the main thread. */
+    @Volatile var known: LauncherFace? = null
+        private set
+
     /** One PackageManager query. The plain Vela entry when nothing matches. */
     fun current(context: Context): LauncherFace {
         val on = enabled(context)
-        return ALL.firstOrNull { it.alias in on } ?: LauncherFace(false, LauncherIcon.CLASSIC)
+        return (ALL.firstOrNull { it.alias in on } ?: LauncherFace(false, LauncherIcon.CLASSIC)).also { known = it }
     }
 
     /**
      * Enables [face], disables whatever else answers the launcher, and moves the "maps app" pair
-     * to the same name. Blocking IPC: call off the main thread. DONT_KILL_APP because this runs
+     * to the same name. Blocking IPC: call off the main thread. Synchronized so two quick picks
+     * never read the same "before" and leave two entries on. DONT_KILL_APP because this runs
      * from inside Settings; launchers pick the change up within a moment.
      */
+    @Synchronized
     fun set(context: Context, face: LauncherFace) {
         val before = enabled(context)
         // Enable the new face BEFORE disabling the old one so the app never has zero launcher
         // entries if the process dies between the calls.
         set(context, face.alias, true)
         before.filter { it != face.alias && ALL.any { f -> f.alias == it } }.forEach { set(context, it, false) }
+        known = face
         syncPanel(context, face.generic)
     }
 
     /** Puts the "maps app" pair on the launcher's name. Run at start too: an install that took
      *  the generic name before the pair existed still has the default one enabled. */
+    @Synchronized
     fun syncPanel(context: Context, generic: Boolean = current(context).generic) {
         val on = if (generic) PANEL_GENERIC else PANEL
         val off = if (generic) PANEL else PANEL_GENERIC

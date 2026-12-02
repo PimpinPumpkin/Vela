@@ -323,15 +323,25 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
 
         // Component state IS the persistence (survives reboots/updates); mirror it into compose
-        // state so the switch and the chips move without a restart. The write is two or three
-        // PackageManager calls, so it runs off the main thread.
-        val face = remember {
-            androidx.compose.runtime.mutableStateOf(app.vela.ui.LauncherAlias.current(context))
+        // state so the switch and the chips move without a restart. Reads and writes are
+        // PackageManager calls, so they run off the main thread. The start-up syncPanel has
+        // normally filled `known` already; null only until the read lands.
+        val face = remember { androidx.compose.runtime.mutableStateOf(app.vela.ui.LauncherAlias.known) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (face.value == null) {
+                face.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    app.vela.ui.LauncherAlias.current(context)
+                }
+            }
         }
         val faceScope = androidx.compose.runtime.rememberCoroutineScope()
         fun pickFace(next: app.vela.ui.LauncherFace) {
             face.value = next
-            faceScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.vela.ui.LauncherAlias.set(context, next) }
+            // Writes the newest pick, not this tap's: after quick taps the last job to run
+            // still lands on what the chips show.
+            faceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                face.value?.let { app.vela.ui.LauncherAlias.set(context, it) }
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -342,8 +352,8 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                     val iconFocus = remember { List(icons.size) { FocusRequester() } }
                     icons.forEachIndexed { i, icon ->
                         FilterChip(
-                            selected = face.value.icon == icon,
-                            onClick = { pickFace(face.value.copy(icon = icon)) },
+                            selected = face.value?.icon == icon,
+                            onClick = { face.value?.let { pickFace(it.copy(icon = icon)) } },
                             label = { Text(stringResource(icon.label)) },
                             leadingIcon = { LauncherIconPreview(icon.icon) },
                             shape = androidx.compose.foundation.shape.CircleShape,
@@ -361,8 +371,8 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         SettingsGroup(title = stringResource(R.string.settings_app_name_title)) {
             ToggleRow(
                 label = stringResource(R.string.settings_app_name_generic),
-                checked = face.value.generic,
-                onCheckedChange = { pickFace(face.value.copy(generic = it)) },
+                checked = face.value?.generic == true,
+                onCheckedChange = { on -> face.value?.let { pickFace(it.copy(generic = on)) } },
                 hint = stringResource(R.string.settings_app_name_generic_hint),
             )
         }
