@@ -296,9 +296,6 @@ off the list when it has been.
   Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
   says the turn ahead (SPEC 4.6, Pause): a session test; not yet driven.
-- A car in its lane short of a turn no longer counts as going straight on where the route turns
-  (SPEC 4.6, `STRAIGHT_AHEAD_SHARE`): unit tests and the engine inputs of a recorded drive replayed;
-  not yet driven.
 
 - A match whose road pieces came back late takes the tiles' street names and marks the route
   short of names, so a re-check renames it (SPEC 4.2, `StretchNamer`). A stand-in waits for
@@ -307,8 +304,6 @@ off the list when it has been.
   leaves Wi-Fi.
 - On a drive, no lane line for a turn made from the one lane at its own edge (SPEC 4.6): unit
   tests and a mock drive on a 4a; not yet heard on a drive.
-- Arrival in Google's words with no side known: "You will arrive at your destination" (SPEC
-  4.6): unit tests and a mock drive on a 4a; not yet heard on a drive.
 - Lane arrows when no lane has an arrow the way of the turn: the lane the data marks for it
   draws the turn's arrow, lit, on the card and the car (SPEC 10.2, `laneArrows`). Unit tests and
   the car's lane bitmap drawn through the app's code; not yet seen on a drive.
@@ -346,17 +341,11 @@ off the list when it has been.
   measured on a mock turn from a stop on a 4a. A real drive's nav trace would show how far a
   car's own stops overshoot with the accelerometer helping.
 
-
 - A paused drive that stays paused (route work in flight canceled, auto-resume only going the
   route's way), the "Continue on" opener for a start while already rolling, a drive off its route
   drawn where the car is, and straight-on-where-the-route-turns counted as off route two fixes
   past the corner (SPEC 4.6, Pause, Progress and off route): session and engine tests, and a mock
   drive past a corner on a Pixel 4a. Not yet seen on a drive.
-
-- A reroute whose first turn is too near to make shows at once and is swapped quietly once the
-  car is past that turn (`followLate`; SPEC 4.6, Rerouting): `LateTurnSessionTest`, and a mock
-  drive straight past a turn on a Pixel 4a (the route showed when the first answer landed and
-  was updated twice in 2.5 s). Not yet seen leaving a real parking lot.
 
 - Turns placed on the line's corners (`StepFit`; SPEC 4.2, Steps on the line): not yet heard on
   an arrival through a parking lot, or on a ramp's bare turn now said onto its road.
@@ -455,7 +444,6 @@ off the list when it has been.
 - A place's address takes Google's when it has a house number and the first fill did not:
   unit-tested. The race between the two fills was not reproduced on the 4a.
 
-
 - Unnamed car parks show their P under the open places layer and Google's dots (issue #935,
   `vela-osm-parking`): seen on the 4a at the reporter's lot; frame rate measured in Shinjuku.
   Not looked at in a city with many unnamed lots at z15 to z16, where clutter would show.
@@ -498,9 +486,6 @@ off the list when it has been.
   route that goes on. Not yet seen on a drive.
 - A re-drive (`replayLive`) of a real drive's file on a phone: tried on mock drives on the 4a
   only. A real drive's `N` lines have been replayed through the engine at a desk.
-- A missed exit on I 80 at Davis (mock drive on the 4a): every answer went on to the next exit,
-  none was flagged as turning round, and the reroute was adopted in 1.2 s; missing the next
-  exit too, the second in 1.0 s.
 
 - TalkBack on the turn card (#851, `TurnCardText`): the arrow's description was read from a UI
   dump only, not heard. Still unlike Google: the "Then" tab names the next step (Google shows
@@ -550,13 +535,9 @@ off the list when it has been.
 - A Google place asked for as the place, so the route ends at its entrance point
   (`DestinationPlaces`): checked live on twelve fixture stores, the built request answering the
   same route as the web client's own form. Not seen on a drive.
-- A recheck on the same roads never offered as a faster route (`RouteGeometry.sameRoad`):
-  unit-tested. Not seen on a drive.
 - A bare turn just past a ramp start said as a keep, and a lane clause on a ramp not saying the
   side twice: unit-tested, and a recorded loop ramp replayed says "Keep right". Not heard.
 - Arrival short of the last turn only after 10 stopped fixes: unit-tested. Not seen on a drive.
-- A fork on an exit ramp kept as its own step instead of folded into the exit: unit-tested with
-  a fork 60 m and 300 m past the exit. Not heard on a drive.
 - A bare exit worded "Take the ramp toward" the road after it, and a next step due at once said
   with the turn ("Take the ramp, then keep left"): unit-tested, and a recorded drive
   replayed through the voice went from 30 lines to 27 with none a second apart. Not heard on a
