@@ -2057,6 +2057,7 @@ fun VelaMapView(
             }
         }
         ovlGateKey[0] = "" // fresh layers -> stale verdict; next idle/render pass re-evaluates
+        applyBuildingFloor(StyleHost(style)) // a drive's far tiles keep the new layers' houses too
     }
 
     // Posted-speed-limit overlay (OSM maxspeed PMTiles, streamed): an INVISIBLE-but-queryable line layer.
@@ -2142,6 +2143,12 @@ fun VelaMapView(
     osmBusinessesOn = osmBusinesses
     // The exit callout's one feature (or none). Cheap enough to push on every change of the
     // maneuver; the layer itself is built with the rest of the nav labels.
+    // Houses in a drive's far, lower-detail tiles (applyBuildingFloor).
+    LaunchedEffect(navMode, styleRef) {
+        val style = styleRef ?: return@LaunchedEffect
+        navBuildingFloor = navMode
+        applyBuildingFloor(StyleHost(style))
+    }
     LaunchedEffect(navExitCallout, styleRef, navMode) {
         val style = styleRef ?: return@LaunchedEffect
         val src = style.getSourceAs<GeoJsonSource>(NAV_EXIT_SRC) ?: return@LaunchedEffect
@@ -9404,6 +9411,38 @@ private fun ambientLabelField(sooner: Int): Expression {
 }
 
 /**
+ * Buildings in a drive's far tiles. The footprints draw from zoom 16 (`building` and the
+ * `vela-ovl-*` overlay layers), and a layer's minzoom is also checked against each TILE's zoom:
+ * on a tilted drive the far part of the view loads at lower detail (tile LOD), so every tile
+ * there lost its houses, and they came and went a tile at a time ahead of the car (user drive
+ * 2026-12-02). While [navBuildingFloor] is set the layers take tiles from
+ * [NAV_BUILDING_TILE_FLOOR] up and stay hidden below camera zoom 16 by their opacity instead,
+ * so what the camera shows is unchanged. The basemap's building data is all from zoom 14 tiles
+ * either way (overzoomed past 14), so the lower tiles carry the same houses.
+ */
+@Volatile internal var navBuildingFloor = false
+private const val NAV_BUILDING_TILE_FLOOR = 14f
+private const val BUILDING_MIN_ZOOM = 16f
+
+internal fun applyBuildingFloor(style: StyleLayers) {
+    val ids = sequenceOf("building") + style.layers.asSequence().map { it.id }.filter { it.startsWith("vela-ovl-") }
+    for (id in ids) {
+        val l = style.getLayer(id) as? FillLayer ?: continue
+        runCatching {
+            if (navBuildingFloor) {
+                l.minZoom = NAV_BUILDING_TILE_FLOOR
+                l.setProperties(PropertyFactory.fillOpacity(
+                    Expression.step(Expression.zoom(), Expression.literal(0f), Expression.stop(BUILDING_MIN_ZOOM, 1f)),
+                ))
+            } else {
+                l.minZoom = BUILDING_MIN_ZOOM
+                l.setProperties(PropertyFactory.fillOpacity(1f))
+            }
+        }
+    }
+}
+
+/**
  * One-way pieces of the road classes that draw them narrower ([RoadWidths.ONEWAY_WIDTH_M]) go on a
  * twin layer, `<id>` + [ONEWAY_TWIN], so each layer's width depends on the zoom alone. A width
  * that reads both the zoom and the feature's `oneway` is worked out per tile at that tile's own
@@ -9679,6 +9718,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
         PropertyFactory.lineColor(borderInk),
     )
     syncOnewayTwins(style)
+    applyBuildingFloor(style)
 }
 
 /** Known-fragile GPU stacks start in compatibility (TextureView) rendering from the FIRST

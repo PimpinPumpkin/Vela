@@ -3394,6 +3394,18 @@ the threshold, tiles away from the view point load at lower zoom. The engine's d
 degrees never engages at the drive's 55. Zoom strokes over a tilted drive view in San Francisco
 ran 51 fps and about 190 map requests with it off, 55 and about 95 on.
 
+A layer's minzoom is also checked against each tile's zoom, so a far tile loaded at lower detail
+drops every layer whose minzoom is above it. Two follow from that:
+
+- Road widths read the zoom alone (the one-way twin layers, 6.2): a width that also read a
+  feature property came out narrower on a lower tile, with a step at its edge.
+- During guidance the building footprints (`building`, `vela-ovl-*`) take tiles from zoom 14
+  (`applyBuildingFloor`) and are hidden below camera zoom 16 by a step on their opacity, so the
+  far tiles keep their houses. At minzoom 16 they came and went a tile at a time ahead of the
+  car (user drive 2026-12-02). On the emulator with the drive's tiles forced three levels down
+  (`lodShift -3`) the houses were gone before and drawn as at full detail after. Outside
+  guidance the layers keep minzoom 16.
+
 #### Work beside the map
 
 The render thread shares the fast cores with the rest of the app, so background work that never
