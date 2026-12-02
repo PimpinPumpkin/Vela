@@ -2066,6 +2066,14 @@ penalty, and a jump over `REACQUIRE_JUMP_M` (1,500 m) must repeat for three fixe
 progress holds. Off-route distance is the distance of that projection, never the whole route's
 nearest point.
 
+Moving with a bearing to trust (at `headingMinMps` or faster, a fix rated `HEADING_MAX_ACC_M` or better), a window match more than
+`JUMP_COURSE_M` (80 m) ahead must run within `JUMP_COURSE_DEG` (60 degrees) of the car's course.
+A loop ramp passes back beside its own entrance: its far side, 3 m from the fix while the ramp
+the car was on was 10 m off, scored better, progress jumped 346 m, and the car read as driving
+against the route and was rerouted on the ramp it was told to take (user drive 2026-12-02;
+replayed on that drive's inputs, the jump and the reroute are gone and the loop and the merge
+after it raise no hit). A far match the car's way, as after a GPS gap, is still taken.
+
 A route whose start lies within `ARRIVE_PROX_M` (40 m) of its end, and under a third of its
 length from it, is a round trip (`NavEngine.loopGuardM`). Until progress is a third of the way
 round, at most `DEST_ZONE_M` (150 m), neither search matches anything in the last stretch of

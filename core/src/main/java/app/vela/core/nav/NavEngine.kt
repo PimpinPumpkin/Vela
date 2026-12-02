@@ -60,6 +60,10 @@ object NavEngine {
     private const val ON_ROUTE_M = 60.0       // within this of the windowed route → keep tracking progress
     private const val STOP_ON_ROUTE_M = 150.0 // a waypoint farther than this from the line isn't on this route
     private const val PASSED_SLACK_M = 75.0   // this far PAST a maneuver = it happened during a gap → advance silently
+    /** A window match this far ahead of the progress so far must agree with the car's course
+     *  (projectAlong): a fix moves progress 40 m at most at highway speed. */
+    private const val JUMP_COURSE_M = 80.0
+    private const val JUMP_COURSE_DEG = 60.0
     private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
     private const val REACQUIRE_JUMP_M = 1_500.0 // a global re-acquire jumping farther than this needs persistence
     private const val DEFAULT_ACC_M = 12.0    // assumed GPS accuracy when a fix carries none (dead-reckoning)
@@ -349,7 +353,8 @@ object NavEngine {
             // end of the trip, and the drive arrived as it set off.
             val guardM = loopGuardM(route.polyline, total)
             val capM = if (guardM > 0.0 && state.traveledM < guardM) total - guardM else Double.POSITIVE_INFINITY
-            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM)
+            val course = bearingDeg?.takeIf { (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) }
+            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
             if (wD <= ON_ROUTE_M && state.traveledM <= total) {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
@@ -1880,7 +1885,16 @@ object NavEngine {
      *  caller passes the window around the last known progress. Returns the clamped window
      *  start with a huge distance if no segment falls in the window. Nothing past [capM] is
      *  matched, not even the rest of a segment that crosses it. */
-    internal fun projectAlong(path: List<LatLng>, cum: DoubleArray, p: LatLng, loM: Double, hiM: Double, anchorM: Double? = null, capM: Double = Double.POSITIVE_INFINITY): Pair<Double, Double> {
+    internal fun projectAlong(
+        path: List<LatLng>, cum: DoubleArray, p: LatLng, loM: Double, hiM: Double, anchorM: Double? = null,
+        capM: Double = Double.POSITIVE_INFINITY,
+        // The car's course while it is moving with a bearing to trust: a match more than
+        // [JUMP_COURSE_M] ahead of [anchorM] must run within [JUMP_COURSE_DEG] of it. A loop ramp
+        // passes back beside its own entrance: its far side, 3 m from a fix whose own road was
+        // 10 m off, won the window, progress jumped 346 m and the drive rerouted on the ramp it
+        // was told to take, against a road it was not on (user drive 2026-12-02).
+        courseDeg: Double? = null,
+    ): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
         var bestD = Double.MAX_VALUE
@@ -1902,6 +1916,10 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0) {
+                val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
+                if (kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0) > JUMP_COURSE_DEG) continue
+            }
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on
