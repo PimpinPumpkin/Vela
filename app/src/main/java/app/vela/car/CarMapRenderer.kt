@@ -85,6 +85,7 @@ class CarMapRenderer(
     @Volatile private var targetPuck: LatLng? = null
     @Volatile private var speedMps: Double = 0.0
     @Volatile private var speedLimitKmh: Double? = null
+    private val speedRect = RectF()
     private var center: LatLng? = null
     private var zoom = 16.5
     private var showingWorld = false // the no-location placeholder view is up
@@ -1267,7 +1268,8 @@ class CarMapRenderer(
         // Without it the limit sign takes the badge's corner.
         val badge = app.vela.ui.CarSpeed.on.value
         if (badge) {
-            canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
+            speedRect.set(cx - rad, cy - rad, cx + rad, cy + rad)
+            canvas.drawRoundRect(speedRect, 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
             canvas.drawText(unit, cx, cy + 30f * k, badgeUnit)
         }
@@ -1277,21 +1279,60 @@ class CarMapRenderer(
             if (limit <= 0) return
             limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
             val ly = cy
+            val mainLeftEdge: Float
             if (imperial) {
                 val hw = 34f * k; val hh = 44f * k
                 val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 16f - hw
-                val sign = RectF(lx - hw, ly - hh, lx + hw, ly + hh)
-                canvas.drawRoundRect(sign, 9f * k, 9f * k, limitDisc)
-                canvas.drawRoundRect(sign, 9f * k, 9f * k, limitEdge)
+                speedRect.set(lx - hw, ly - hh, lx + hw, ly + hh)
+                canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitDisc)
+                canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitEdge)
                 canvas.drawText("SPEED", lx, ly - 24f * k, limitWord)
                 canvas.drawText("LIMIT", lx, ly - 10f * k, limitWord)
                 canvas.drawText(limit.toString(), lx, ly + 30f * k, limitNum)
+                mainLeftEdge = lx - hw
             } else {
                 val lr = 42f * k
                 val lx = if (badge) cx - rad - 14f * k - lr else vis.right - 16f - lr
                 canvas.drawCircle(lx, ly, lr, limitDisc)
                 canvas.drawCircle(lx, ly, lr, limitRing)
                 canvas.drawText(limit.toString(), lx, ly + 14f * k, limitNum)
+                mainLeftEdge = lx - lr
+            }
+            val up = if (navigating()) app.vela.car.CarBridge.upcomingSpeedLimit.value else null
+            if (app.vela.ui.SpeedDisplay.upcomingOn.value && up != null && up.second > 0.0) {
+                val upLimit = (if (imperial) up.first / 1.609344 else up.first).roundToInt()
+                if (upLimit > 0 && upLimit != limit) {
+                    val distText = app.vela.ui.formatDistance(up.second)
+                    limitNum.color = LIMIT_INK
+                    limitNum.textSize = 25f * k
+                    val upCy = ly - 8f * k
+                    val upX: Float
+                    if (imperial) {
+                        val uw = 25f * k; val uh = 24f * k
+                        upX = mainLeftEdge - 12f * k - uw
+                        speedRect.set(upX - uw, upCy - uh, upX + uw, upCy + uh)
+                        limitEdge.strokeWidth = 2.2f * k
+                        canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitDisc)
+                        canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitEdge)
+                        canvas.drawText(upLimit.toString(), upX, upCy + 9f * k, limitNum)
+                    } else {
+                        val ur = 28f * k
+                        upX = mainLeftEdge - 12f * k - ur
+                        limitRing.strokeWidth = 5f * k
+                        canvas.drawCircle(upX, upCy, ur, limitDisc)
+                        canvas.drawCircle(upX, upCy, ur, limitRing)
+                        canvas.drawText(upLimit.toString(), upX, upCy + 9f * k, limitNum)
+                    }
+                    badgeUnit.textSize = 15f * k
+                    val tw = badgeUnit.measureText(distText)
+                    val pillPadX = 6f * k
+                    speedRect.set(upX - tw * 0.5f - pillPadX, ly + 22f * k, upX + tw * 0.5f + pillPadX, ly + 44f * k)
+                    canvas.drawRoundRect(speedRect, 8f * k, 8f * k, badgeBg)
+                    val prevCol = badgeUnit.color
+                    badgeUnit.color = Color.WHITE
+                    canvas.drawText(distText, upX, ly + 38f * k, badgeUnit)
+                    badgeUnit.color = prevCol
+                }
             }
         }
     }
@@ -1314,8 +1355,16 @@ class CarMapRenderer(
         val k = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f // the speed badge's scale
         roadText.textSize = 26f * k
         val padX = 18f * k
-        // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at k = 1.
-        val reserve = 200f * k + 16f
+        // The speed corner: the badge (92), limit sign (up to 84), and optional upcoming sign (~68) with gaps.
+        val imperial = app.vela.ui.Units.imperial.value
+        val up = if (navigating()) app.vela.car.CarBridge.upcomingSpeedLimit.value else null
+        val curLimitDisp = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() } ?: 0
+        val upLimitDisp = up?.first?.let { (if (imperial) it / 1.609344 else it).roundToInt() } ?: 0
+        val hasUpcoming = app.vela.ui.SpeedDisplay.on.value &&
+            app.vela.ui.SpeedDisplay.upcomingOn.value &&
+            curLimitDisp > 0 && upLimitDisp > 0 && upLimitDisp != curLimitDisp &&
+            (up?.second ?: 0.0) > 0.0
+        val reserve = (if (hasUpcoming) 272f else 200f) * k + 16f
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
         var text = android.text.TextUtils.ellipsize(road, roadText, room, android.text.TextUtils.TruncateAt.END).toString()

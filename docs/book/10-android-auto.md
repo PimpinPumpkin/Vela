@@ -9,11 +9,12 @@ their times, and start the drive.
 
 The drive screen is the map with your arrow and the route, a turn card with lane arrows, the
 arrival estimate, and two round buttons, mute and end; pausing and the search along the route are
-done on the phone. A second row on the map recenters and shows the rest of the route. The posted limit sits in
-the bottom corner when Vela knows it; your speed sits beside it only if "Your speed on the car
-screen" is on under Settings > Navigation, since the car has a speedometer of its own. "Lane
-guidance on the car screen", there and in the car's settings, turns the lane arrows off. The turn
-card then does not grow as a turn comes near, which would make Zoom to the next turn pull back out.
+done on the phone. A second row on the map recenters and shows the rest of the route. The posted limit
+(and upcoming limit change from `CarBridge`, when enabled) sits in the bottom corner when Vela knows
+it; your speed sits beside it only if "Your speed on the car screen" is on under Settings >
+Navigation, since the car has a speedometer of its own. "Lane guidance on the car screen", there
+and in the car's settings, turns the lane arrows off. The turn card then does not grow as a turn
+comes near, which would make Zoom to the next turn pull back out.
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list

@@ -21,6 +21,9 @@ object LimitDrops {
         val key: Long get() = Math.round(atM / 10.0)
     }
 
+    /** Next posted-limit change ahead on the route: at [atM] meters along it the limit becomes [kmh]. */
+    data class Upcoming(val atM: Double, val kmh: Double)
+
     /** Spacing of the samples along the route when the route carries no limits of its own. */
     const val SAMPLE_STEP_M = 25.0
 
@@ -136,6 +139,34 @@ object LimitDrops {
 
     /** True when a driver at [speedKmh] needs no warning about [drop]: already at its new limit. */
     fun alreadySlow(drop: Drop, speedKmh: Double): Boolean = speedKmh <= drop.toKmh + SLOW_TOLERANCE_KMH
+
+    /**
+     * The first posted-limit change (up or down) starting in `(traveledM, traveledM + lookAheadM]`,
+     * ignoring spans shorter than [MIN_HOLD_M]. The active limit at [traveledM] is the span covering
+     * it, else the preceding span within [GAP_BRIDGE_M], else [currentKmh].
+     */
+    fun nextChange(
+        spans: List<LimitSpan>,
+        traveledM: Double,
+        lookAheadM: Double,
+        currentKmh: Double? = null,
+    ): Upcoming? {
+        if (lookAheadM <= 0.0) return null
+        val held = merge(spans).filter { it.lengthMeters >= MIN_HOLD_M }
+        val covering = held.firstOrNull { traveledM >= it.startMeters && traveledM <= it.startMeters + it.lengthMeters }
+        val bridged = if (covering == null) {
+            held.lastOrNull {
+                val end = it.startMeters + it.lengthMeters
+                end <= traveledM && traveledM - end <= GAP_BRIDGE_M
+            }
+        } else null
+        val baseKmh = covering?.kmh ?: bridged?.kmh ?: currentKmh ?: return null
+        val maxM = traveledM + lookAheadM
+        val next = held.firstOrNull {
+            it.startMeters > traveledM && it.startMeters <= maxM && kotlin.math.abs(it.kmh - baseKmh) >= 0.5
+        } ?: return null
+        return Upcoming(next.startMeters, next.kmh)
+    }
 
     /** Sorted, with touching or overlapping spans of the same limit joined. */
     internal fun merge(spans: List<LimitSpan>): List<LimitSpan> {

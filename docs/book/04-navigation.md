@@ -729,6 +729,12 @@ the badge. Three rules keep the warning from inventing drops (`core/nav/LimitDro
 A drop is measured from the highest limit in the 500 m before it, so a limit that steps from 100
 to 70 to 50 over a few hundred meters is one drop of 50.
 
+"Show upcoming speed limit changes" (under Settings > Navigation > "Show speed and speed limit",
+off by default) reuses the same route limits (`LimitDrops.nextChange`) to show the next limit
+change (up or down) and its distance beside the speed-limit sign within a configurable look-ahead
+distance (100 m to 1 km, default 300 m) on the phone and car screen.
+[SPEC section 4.6](../../SPEC.md#46-the-navigation-loop) holds the constants and rules.
+
 The voice has three settings: on, alerts only, and off. The speaker button during a drive opens
 the three with the current one filled, and Settings > Voice > Spoken directions holds the same
 choice. In
