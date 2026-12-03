@@ -7091,6 +7091,13 @@ when the feature ids match. Two requests at most.
   numbers, each with a decimal point, separated by a comma with any spaces around it or by
   spaces alone, and in range. Every space character counts as a space (a no-break space pasted
   from mail). "1451 W Covell Blvd 95616", "route 9 12" and three numbers stay searches.
+- A typed plus code drops a pin the same way (`PlusCodeQuery.of`, after the coordinates check in
+  `runSearch`). A full code needs nothing else. A short code alone counts from the map center, else the
+  user, else the search bias; with none of them it is searched as text. A short code with text after it
+  (`NearTown`) searches that text first, online or in the downloaded places, and counts the code from the
+  first hit (`searchPlusCodeNearTown`); if no town is found the whole entry is searched as text
+  (`runSearch(plusCode = false)`). A phone number, a count such as 55+ or a word with a plus is not a code
+  (`PlusCode.find` wants at least four digits before the plus and two after).
 
 #### Without Google
 
