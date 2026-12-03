@@ -3292,7 +3292,17 @@ class MapViewModel @Inject constructor(
      *  pasted one, a geo:/maps URL opens like a deep link, and anything else - an address, a
      *  place name - just searches. Share payloads are usually "Check out X! https://..." so the
      *  link is fished out of the prose first. */
+    /** A link opened while the finished drive's arrival card is still up closes that card first.
+     *  The card takes the bottom of the screen ahead of everything else (BottomOverlay), so the
+     *  place or search the link opened sat hidden under it, and opening the link again looked like
+     *  it did nothing. */
+    private fun closeArrivalForLink() {
+        val s = _state.value
+        if (s.arrived && !s.replaying) nav.finishNav()
+    }
+
     fun openSharedText(raw: String) {
+        closeArrivalForLink()
         if (raw.isNotBlank()) launchLink = true // read once, by openStartView
         val token = raw.trim().split(Regex("\\s+")).firstOrNull {
             MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true)
@@ -3315,6 +3325,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun openDeepLink(link: MapLink) {
+        closeArrivalForLink()
         launchLink = true
         linkMode = null
         // A trip still being looked up from an earlier link gives way to this one.
