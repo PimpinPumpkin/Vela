@@ -557,6 +557,8 @@
     <string name="place_temporarily_closed">Temporarily closed</string>
     <string name="place_address_copied">Address copied</string>
     <string name="place_copy_address">Copy address</string>
+    <string name="place_copy_plus_code">Copy plus code</string>
+    <string name="place_plus_code_copied">Plus code copied</string>
     <string name="place_directions">Directions</string>
     <string name="place_call">Call</string>
     <string name="place_website">Website</string>
