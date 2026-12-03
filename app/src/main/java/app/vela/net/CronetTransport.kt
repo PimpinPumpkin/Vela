@@ -99,7 +99,8 @@ object CronetHolder {
 }
 
 /** The API transport: an OkHttp interceptor that sends the request through Cronet, installed as
- *  `GoogleTransport.interceptor` (google.com hosts only). Cookies stay in OkHttp's jar, redirects
+ *  `GoogleTransport.interceptor` (google.com hosts, plus the TLS 1.3-only community routers on Android 9 and
+ *  older). Cookies stay in OkHttp's jar, redirects
  *  are followed like OkHttp does, Cronet decodes gzip/brotli. Throws IOException before answering
  *  when Cronet is off or broken, which GoogleTransport turns into a plain OkHttp request. */
 class CronetTransport(
@@ -108,6 +109,8 @@ class CronetTransport(
     private val agedCookies: CookieJar? = null,
 ) : Interceptor {
     private val logged = java.util.concurrent.atomic.AtomicInteger()
+    /** The community routers get their own log budget, so the Google lines cannot use it up. */
+    private val routerLogged = java.util.concurrent.atomic.AtomicInteger()
     private val agedLogged = java.util.concurrent.atomic.AtomicInteger()
     private val executor = Executors.newCachedThreadPool { r -> Thread(r, "cronet-cb").apply { isDaemon = true } }
 
@@ -169,7 +172,7 @@ class CronetTransport(
             if (AppTune.localOn("cookieLog")) Log.i("VelaCookies", "  set ${set.size}: " + set.joinToString(" ") { "${it.name}(${it.value.length})" })
             cookies.saveFromResponse(req.url, set)
         }
-        if ((if (aged) agedLogged else logged).getAndIncrement() < 5) Log.i("VelaCronet", "google over cronet: ${req.url.encodedPath.take(40)} ${i.negotiatedProtocol} ${i.httpStatusCode}${if (aged) " (aged session)" else ""}")
+        if ((if (aged) agedLogged else if (!app.vela.core.net.GoogleUsage.isGoogle(req.url.host)) routerLogged else logged).getAndIncrement() < 5) Log.i("VelaCronet", "over cronet: ${req.url.host}${req.url.encodedPath.take(40)} ${i.negotiatedProtocol} ${i.httpStatusCode}${if (aged) " (aged session)" else ""}")
         val proto = when {
             i.negotiatedProtocol.startsWith("h3") || i.negotiatedProtocol.contains("quic") -> Protocol.QUIC
             i.negotiatedProtocol == "h2" -> Protocol.HTTP_2

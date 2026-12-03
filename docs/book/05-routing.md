@@ -139,6 +139,8 @@ name and 1 a different name.
 Valhalla returns no lane arrows. For a matched stretch, `laneDetail` asks the open router to
 drive the matched path. It takes the open router's steps when the two paths agree to within
 8 m, and otherwise borrows its lanes turn by turn.
+The open routers accept TLS 1.3 only, which Android 9 and older do not have, so on those phones the
+requests go through Cronet (SPEC 3.6, Transport).
 
 The tiles do not wait for the match to fail. One second into a match that has not answered, the
 tiles under the stretch are read as well (0.3 s on a reroute), so the names are already there if
