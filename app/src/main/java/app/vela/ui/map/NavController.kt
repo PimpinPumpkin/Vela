@@ -1152,7 +1152,7 @@ internal class NavController(
             }
             val dt = ((now - drLastMs) / 1000.0).coerceIn(0.5, 3.0)
             drLastMs = now
-            drSpeed *= kotlin.math.exp(-dt / MapViewModel.DR_DECAY_S)
+            drSpeed = deadReckonSpeed(drSpeed, dt, sinceFix)
             if (drSpeed < MapViewModel.DR_MIN_SPEED || drTotalM > MapViewModel.DR_MAX_M) continue // hold position, stay honest
             if (drProgressM >= drCapM) continue // at the turn: hold
             val step = minOf(drSpeed * dt, (drCapM - drProgressM).coerceAtLeast(0.0))
@@ -1867,3 +1867,20 @@ private const val LIMIT_SAME_DROP_M = 100.0
 /** "Lights and stop signs in directions" is on until switched off. A switch already set either way
  *  keeps its value. */
 internal const val NAV_TRAFFIC_LIGHTS_DEFAULT = true
+
+/**
+ * The dead-reckoned speed after one tick of [dtS] seconds, [sinceFixMs] into the outage.
+ *
+ * It holds the last measured speed for [MapViewModel.DR_HOLD_S], then decays with tau
+ * [MapViewModel.DR_DECAY_S]. Decaying from the first second made the estimate fall behind any car
+ * that kept driving: a 96 s outage at about 16 mph showed 3 mph by the end, the arrow sat a
+ * quarter mile behind the car, and turns were announced after they had been passed. A car rarely
+ * stops in the first half minute of a tunnel or a stretch of trees; after that the decay still
+ * bounds a wrong guess. Pinned by DeadReckonSpeedTest.
+ */
+internal fun deadReckonSpeed(speed: Double, dtS: Double, sinceFixMs: Long): Double {
+    val holdEndS = MapViewModel.DR_HOLD_S + MapViewModel.DR_START_MS / 1000.0
+    val sinceS = sinceFixMs / 1000.0
+    val decayS = (sinceS - maxOf(holdEndS, sinceS - dtS)).coerceAtLeast(0.0)
+    return speed * kotlin.math.exp(-decayS / MapViewModel.DR_DECAY_S)
+}
