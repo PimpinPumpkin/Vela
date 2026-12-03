@@ -70,6 +70,11 @@ interface NavStrings {
      *  onto ...". Null (the default) says the distance instead. */
     fun atNextLight(instruction: String): String? = null
 
+    /** A turn at its own light with one light before it, on its far line: EN "Go past this light.
+     *  Then, at the next one, turn left onto 5th Ave", as Google says it. Null = the language says
+     *  the distance there. */
+    fun pastThenNextLight(instruction: String): String? = null
+
     /** The SPOKEN form of a sign instruction: the secondary sign destinations after a colon are
      *  dropped ("Take the ramp toward I 5 North: Vancouver British Columbia" -> "... toward I 5
      *  North"). The full sign stays on the banner; speaking it all took so long the next prompt
@@ -320,6 +325,8 @@ object EnNavStrings : NavStrings {
     override fun atNextStop(instruction: String): String = "At the next stop sign, " + instruction.replaceFirstChar { it.lowercaseChar() }
 
     override fun atNextLight(instruction: String): String = "At the next light, " + instruction.replaceFirstChar { it.lowercaseChar() }
+
+    override fun pastThenNextLight(instruction: String): String = "Go past this light. Then, at the next one, " + instruction.replaceFirstChar { it.lowercaseChar() }
 
     // Trailing SEMICOLON on purpose (spoken-only string — NavEngine Speak, never displayed): bare text
     // gives the Piper voice no final prosody contour and the callout ended oddly; the user A/B'd

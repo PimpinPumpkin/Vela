@@ -783,7 +783,7 @@ object NavEngine {
                     }
                     isArrive || (firstForStep && lane != null) -> instr
                     chainFirst -> withNext(withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr))
-                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && it != LightCue.NEXT_LIGHT }, instr)
+                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && !standsInForDistance(it) }, instr)
                 }
                 // "At the next stop sign, turn right onto ..." stands in for the distance, on a
                 // plain line only.
@@ -799,7 +799,7 @@ object NavEngine {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
                     // "At the next light, use the right two lanes to turn right" stands in for the
                     // distance as the stop sign's does, lanes and all.
-                    cue == LightCue.NEXT_LIGHT && !chainFirst && !(firstForStep && thenStopHere) -> withLight(LightCue.NEXT_LIGHT, instr)
+                    standsInForDistance(cue) && !chainFirst && !(firstForStep && thenStopHere) -> withLight(cue, instr)
                     quietCorner && nearLine && !mergedFar -> wrap(instr)
                     else -> nav().inThen(distancePhrase, wrap(instr))
                 }
@@ -1501,13 +1501,13 @@ object NavEngine {
                         val own = withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr)
                         joinNext(m, ms[nextIdx], own, d + gapTo(nextIdx), detail, cornerQuiet).first.also { if (it != own) joinedFirst = true }
                     }
-                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && it != LightCue.NEXT_LIGHT }, instr)
+                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && !standsInForDistance(it) }, instr)
                 }
                 val nextStop = cue == LightCue.NEXT_STOP && !(first && (lane != null || (nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)))) &&
                     !(quiet && cueLine == CueLine.NEAR && (quietNext >= 0 || arriveNext >= 0))
                 return when {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
-                    cue == LightCue.NEXT_LIGHT && !(first && nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)) -> withLight(LightCue.NEXT_LIGHT, instr)
+                    standsInForDistance(cue) && !(first && nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)) -> withLight(cue, instr)
                     quiet && cueLine == CueLine.NEAR &&
                         !(farSlot && mergedNeedsDistance(cue, first && lane != null, quietNext >= 0 || arriveNext >= 0)) -> wrapped
                     else -> nav().inThen(spokenDistance(sayM, imperial), wrapped)
@@ -1606,7 +1606,10 @@ object NavEngine {
     }
 
     /** The landmark cue a line gets ([lightCue]). */
-    internal enum class LightCue { GO_PAST, AT_LIGHT, AT_STOP, NEXT_STOP, NEXT_LIGHT }
+    internal enum class LightCue { GO_PAST, AT_LIGHT, AT_STOP, NEXT_STOP, NEXT_LIGHT, PAST_THEN_NEXT }
+
+    /** A far line's light cue that is said in place of the distance. */
+    private fun standsInForDistance(cue: LightCue?) = cue == LightCue.NEXT_LIGHT || cue == LightCue.PAST_THEN_NEXT
 
     /** Which of a step's lines a cue is asked for: an approach line said before the near one, the
      *  near approach line, the line at the turn, or the "then" of the line before. */
@@ -1619,7 +1622,10 @@ object NavEngine {
      * counts. Nothing on a line further out than [LIGHT_SPEAK_MAX_M], as far back as lights and
      * signs are marked.
      * - A turn at a light of its own (`Maneuver.lightAtTurn`): [LightCue.AT_LIGHT], "At the light,
-     *   turn left", on the near line, the line at the turn and a "then". Not on a far line.
+     *   turn left", on the near line, the line at the turn and a "then". On a far line
+     *   [LightCue.NEXT_LIGHT] with no light first, and [LightCue.PAST_THEN_NEXT], "Go past this
+     *   light. Then, at the next one, turn left", with exactly one, at most
+     *   [PAST_THEN_NEXT_MAX_M] ahead of the car.
      * - A turn at a stop sign (`Maneuver.stopAtTurn`): [LightCue.AT_STOP] on those same lines, and
      *   on a far line [LightCue.NEXT_STOP], "At the next stop sign, turn left", when no other stop
      *   sign comes first.
@@ -1636,8 +1642,14 @@ object NavEngine {
             if (line != CueLine.FAR) return LightCue.AT_LIGHT
             // Google's far line for a turn at the next light: "At the next light, use the right
             // two lanes to turn right". Not with a light before it: the distance then.
-            val lightFirst = m.lightsBeforeM.any { it <= dtn - LIGHT_AHEAD_MIN_M }
-            return if (!lightFirst && n.atNextLight("") != null) LightCue.NEXT_LIGHT else null
+            // With one light first, close ahead: "Go past this light. Then, at the next one, turn
+            // right", as Google says it. More lights, or one further off: the distance.
+            val first = m.lightsBeforeM.filter { it <= dtn - LIGHT_AHEAD_MIN_M }
+            return when {
+                first.isEmpty() -> if (n.atNextLight("") != null) LightCue.NEXT_LIGHT else null
+                first.size == 1 && dtn - first[0] <= PAST_THEN_NEXT_MAX_M && n.pastThenNextLight("") != null -> LightCue.PAST_THEN_NEXT
+                else -> null
+            }
         }
         if (m.stopAtTurn && !m.lightAtTurn) {
             if (line != CueLine.FAR) return if (n.atStop("") != null) LightCue.AT_STOP else null
@@ -1656,6 +1668,7 @@ object NavEngine {
         LightCue.AT_STOP -> nav().atStop(text) ?: text
         LightCue.NEXT_STOP -> nav().atNextStop(text) ?: text
         LightCue.NEXT_LIGHT -> nav().atNextLight(text) ?: text
+        LightCue.PAST_THEN_NEXT -> nav().pastThenNextLight(text) ?: text
         null -> text
     }
 
@@ -1666,6 +1679,9 @@ object NavEngine {
     private const val LIGHT_AHEAD_MIN_M = 20.0
     /** "Go past this light" only for a light this close before the turn. */
     const val GO_PAST_MAX_M = 200.0
+    /** A far line says "Go past this light. Then, at the next one" when that one light is at most
+     *  this far ahead of the car; Google said it with the light about 150 m ahead. */
+    const val PAST_THEN_NEXT_MAX_M = 400.0
     /** No light cue on a line spoken further out than this, how far back lights are marked
      *  (`RouteGeometry.LIGHT_APPROACH_M`). */
     const val LIGHT_SPEAK_MAX_M = 800.0

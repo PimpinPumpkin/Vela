@@ -214,8 +214,9 @@ not said again. A roundabout keeps its own lines.
 
 "Lights and stop signs in directions" (Settings > Navigation, on by default) names the light
 or stop sign at a turn, as Google does: the far prompt says "At the next light, turn left onto
-La Rue Road" in place of the distance when no other light comes first, and the distance when one
-does; then the near prompt and the line at the turn say "At the light, turn left onto La Rue
+La Rue Road" in place of the distance when no other light comes first. With exactly one light
+first, close ahead, it says "Go past this light. Then, at the next one, turn left onto La Rue
+Road", and with more, the distance. Then the near prompt and the line at the turn say "At the light, turn left onto La Rue
 Road", even with another light a block before it. A turn at a stop sign is "At the next stop sign, turn right onto Catalina Drive" from
 far out, in place of the distance, when no other sign comes first, then "At the stop sign, ...".
 A turn with no light of its own and one light just before it says "Go past this light, then turn
