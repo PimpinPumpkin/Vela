@@ -53,7 +53,20 @@ data class Maneuver(
     // too much to replace Google's turn (TurnBans): the turn card and the step list say it may not
     // be allowed.
     val mayBeBanned: Boolean = false,
+    // The compass letter ("N") Google's own step signs [ref] with here ("Turn right onto CA-1 N"),
+    // which the map data does not carry (HybridRoute.headRefs). Null when no Google step says.
+    val refHeading: String? = null,
 ) {
+    /** [ref] as the turn card's shield reads it: with [refHeading] after it ("CA 1 N"). */
+    val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }
+
+    /** The route number of the road you are on [traveledM] meters past this maneuver, as a shield
+     *  reads it: [refHeading] stays on while the road keeps this maneuver's number. */
+    fun shieldRefAt(traveledM: Double): String? {
+        val r = roadAt(traveledM).second ?: return null
+        return refHeading?.takeIf { sameRouteNumber(r, ref) }?.let { "$r $it" } ?: r
+    }
+
     /** What the VOICE should say for this maneuver, honoring the spoken-street-names preference. */
     fun spokenInstruction(): String =
         if (app.vela.core.nav.SpokenRoadNames.enabled) instruction else instructionNoRoad ?: instruction

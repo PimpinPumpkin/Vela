@@ -423,7 +423,10 @@ object HybridRoute {
                 m.instructionNoRoad != null && prev.instructionNoRoad != null && prev.instruction != prev.instructionNoRoad
             ) m.copy(instruction = m.instructionNoRoad) else m
         }
-        val numbered = numberOpenExits(said, kept.map { it.m }, kept.map { it.fromOpen }, google.exitSigns) { grid.along(it, SNAP_M) }
+        val numbered = headRefs(
+            numberOpenExits(said, kept.map { it.m }, kept.map { it.fromOpen }, google.exitSigns) { grid.along(it, SNAP_M) },
+            kept.map { it.m }, google.stepNames,
+        ) { grid.along(it, SNAP_M) }
         return google.copy(
             legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.exitTowardNext(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(numbered))))),
             provisional = false,
@@ -466,6 +469,43 @@ object HybridRoute {
             m.copy(instruction = text, instructionNoRoad = m.instructionNoRoad?.let { withExitNumber(it, number) ?: it })
         }
     }
+
+    /**
+     * A step onto a numbered road takes the compass letter Google's step at the same place signs
+     * that number with ("Turn right onto CA-1 N"), as `Maneuver.refHeading`: the turn card's shield
+     * then says "NORTH" beside the number, as Google's does. The map data has the number without a
+     * direction. A Google step counts from [HEADING_EARLY_M] before the step to [HEADING_LATE_M]
+     * after it, and only for the same route number. [at] is each step's place along Google's line,
+     * [along] places Google's steps there.
+     */
+    internal fun headRefs(
+        ms: List<Maneuver>, at: List<Double>, names: List<app.vela.core.model.StepName>, along: (LatLng) -> Double?,
+    ): List<Maneuver> {
+        data class Signed(val at: Double, val route: Pair<String, String>, val letter: String)
+        val placed = names.flatMap { n ->
+            n.road.orEmpty().split('/').mapNotNull { part ->
+                val letter = app.vela.core.nav.parseRouteRef(part).direction ?: return@mapNotNull null
+                val route = app.vela.core.nav.routeKey(part) ?: return@mapNotNull null
+                along(n.at)?.let { Signed(it, route, letter) }
+            }
+        }
+        if (placed.isEmpty()) return ms
+        return ms.mapIndexed { k, m ->
+            val ref = m.ref?.takeIf { it.isNotBlank() } ?: return@mapIndexed m
+            if (m.refHeading != null || app.vela.core.nav.parseRouteRef(ref).direction != null) return@mapIndexed m
+            val route = app.vela.core.nav.routeKey(ref) ?: return@mapIndexed m
+            val here = at.getOrNull(k) ?: return@mapIndexed m
+            val hit = placed.filter { it.route == route && it.at - here in -HEADING_EARLY_M..HEADING_LATE_M }
+                .minByOrNull { kotlin.math.abs(it.at - here) } ?: return@mapIndexed m
+            m.copy(refHeading = hit.letter)
+        }
+    }
+
+    /** How far before a step Google's step can sit and still sign its road: its ramp step starts
+     *  where the ramp leaves, the open router's merge where the ramp joins. */
+    private const val HEADING_EARLY_M = 400.0
+    /** ...and after it. */
+    private const val HEADING_LATE_M = 150.0
 
     /** [instruction], an exit or ramp step in the app's language, said as exit [number] with the
      *  same sign text; null when it is not one of those phrases. */

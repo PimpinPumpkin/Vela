@@ -1273,6 +1273,12 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     Google's exit from 150 m before it to 400 m after, and it keeps its own signs ("Take the
     exit toward X" becomes "Take exit 75 toward X"). Before, a faster route whose exit sat
     outside the stretches lost the number the first route had said (user drive 2026-12-02).
+  - `HybridRoute.headRefs` gives a step onto a numbered road the compass letter Google's step
+    signs that number with ("Turn left onto CA-1 N" sets `refHeading` "N" on the turn onto
+    19th Avenue in San Francisco). Google's step counts from `HEADING_EARLY_M` (400 m) before the
+    step to `HEADING_LATE_M` (150 m) after it, for the same route (`routeKey`). The map data has
+    the number with no direction. The turn card's shield and the step list read `shieldRef`
+    ("CA 1 N"), so the card says "NORTH" beside the number as Google's does.
 - Bare turns take Google's street (`Route.stepNames`, `DirectionsParser.stepNames`, the same
   `[7][2]` and `[14]` parts): every step's point, the name after "onto ", "stay on " or
   "becomes ", and the side from a name that is "left" or "right". A plain turn with no name
@@ -1405,6 +1411,11 @@ reply with no step list at all gets a start covering the trip and an arrival
   no geometry a "straight" is dropped.
 - `osrmPhrase` phrases "turn straight" as continue, and a `notification` step (a change of
   travel mode on the same way) as a continue, a silent CONTINUE when straight.
+- `RouteGeometry.sameRouteReclass`: a "turn straight" whose ref shares a route number with the
+  step before is a "new name", folded silently with its rename kept (CA 1 from Crossover Drive
+  onto Park Presidio Bypass Drive in San Francisco, where Google says "Stay on CA-1 N" and has
+  no step). Any other "turn straight" stays a spoken STRAIGHT, and a ferry stays a ferry.
+  `SameRouteStraightTest`.
 - `RouteGeometry.bentRenames`: a CONTINUE onto a road with another name, where the line turns
   `RENAME_TURN_DEG` (60) degrees or more within 10 m of the step (`StepAudit.bendAt`), is a turn,
   "Turn left onto 2nd Street" (sharp from 135). OSRM reads a rename's modifier at the node, so a
@@ -2430,7 +2441,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   fifth short (2026-10-10).
 - Turn card shields (`roadSigns`, `ui/nav/NavOverlays.kt`): the exit tab (`EXIT_RE`: a number with
   a digit after "exit" or the Romanian "ieșirea", so "the 1st exit onto" makes none), the
-  maneuver's own ref and every route number in the instruction text, deduplicated by `routeKey`
+  maneuver's own ref with Google's direction (`shieldRef`) and every route number in the
+  instruction text, deduplicated by `routeKey`
   (letters and number; spaces, dashes and a trailing direction dropped), three at most. A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
@@ -7541,8 +7553,10 @@ or last chip scrolls the row all the way to that end.
   `SIGN_LOOKBACK` (8) steps. The word before the number must be a route prefix. A router that
   sends "I 80 East" as the number or the name is read the same way, as is a name that restates
   the number with a direction. A sign that names both directions ("I 5 North, I 5 South") is
-  settled by the leg's bearing, which must be within `HEADING_PICK_DEG` (60) of one of them. No
-  letter shows after a plain turn onto a numbered road, or when the leg runs more than
+  settled by the leg's bearing, which must be within `HEADING_PICK_DEG` (60) of one of them.
+  With no sign, the letter is the one Google's step gave the road (`Maneuver.refHeading`, kept
+  while the road keeps that number: `shieldRefAt`). No letter shows after a plain turn onto a
+  numbered road that Google's step gives none for, or when the leg runs more than
   `HEADING_MAX_OFF_DEG` (135) from the one signed direction. Bearings are only read on a leg
   of `HEADING_CHECK_MIN_M` (300 m) or more. The letter is never taken from the bearing alone:
   a route signed east can run north. A name never gets a letter.
