@@ -1,6 +1,11 @@
 package app.vela.car
 
+import app.vela.core.data.TrafficControl
+import app.vela.core.model.LatLng
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,5 +108,71 @@ class CarFramingTest {
         assertTrue(split.first >= 174f && split.second <= 532f)
         // Too-tight vertical room returns null instead of drawing a cramped bar.
         assertEquals(null, CarFraming.routeBarBounds(200f, 250f, 320, 0.65f, leftColumn = false))
+    }
+
+    @Test fun `bridge corridor lists match active route and reject stale reroute lists`() {
+        val routeA = listOf(LatLng(38.5449, -121.7405), LatLng(38.5600, -121.7000))
+        val routeB = listOf(LatLng(38.5449, -121.7405), LatLng(38.5816, -121.4944))
+        val equalCopyA = ArrayList(routeA)
+        val healedA = listOf(routeA[0], LatLng(38.5520, -121.7200), routeA[1])
+        val ctrlA = listOf(TrafficControl(LatLng(38.5500, -121.7200), TrafficControl.Kind.SIGNAL))
+
+        val flow = MutableStateFlow<Pair<List<LatLng>?, List<TrafficControl>>>(routeA to ctrlA)
+        assertEquals(ctrlA, CarBridge.matchRouteData(flow.value, routeA))
+        assertEquals(ctrlA, CarBridge.matchRouteData(flow.value, equalCopyA))
+        assertNull(CarBridge.matchRouteData(flow.value, routeB))
+
+        CarBridge.rebindRoutePolyline(flow, healedA)
+        assertTrue(flow.value.first === healedA)
+        assertEquals(ctrlA, CarBridge.matchRouteData(flow.value, healedA))
+        assertNull(CarBridge.matchRouteData(null to ctrlA, routeA))
+    }
+
+    @Test fun `corridor fetch planner honors live guard, camera toggles, and independent retry`() {
+        // Recorded replay (!allowLive) never requests speed cameras even when SpeedCams is on.
+        val replay = CarFraming.planCorridorFetch(
+            key = "k1", controlsDoneKey = null, camsDoneKey = null,
+            controlsTryMs = 0L, camsTryMs = 0L, nowMs = 1_000L,
+            jobActive = false, allowLive = false, camsEnabled = true,
+        )
+        assertTrue(replay.fetchControls)
+        assertFalse(replay.fetchCams)
+
+        // Controls finished earlier while SpeedCams was off; flipping SpeedCams on fetches immediately.
+        val toggleOn = CarFraming.planCorridorFetch(
+            key = "k1", controlsDoneKey = "k1", camsDoneKey = null,
+            controlsTryMs = 1_000L, camsTryMs = 0L, nowMs = 5_000L,
+            jobActive = false, allowLive = true, camsEnabled = true,
+        )
+        assertFalse(toggleOn.fetchControls)
+        assertTrue(toggleOn.fetchCams)
+
+        // Camera failure (camsDoneKey == null) throttles for 60 s and then retries without re-fetching controls.
+        val beforeRetry = CarFraming.planCorridorFetch(
+            key = "k1", controlsDoneKey = "k1", camsDoneKey = null,
+            controlsTryMs = 1_000L, camsTryMs = 5_000L, nowMs = 64_999L,
+            jobActive = false, allowLive = true, camsEnabled = true,
+        )
+        assertFalse(beforeRetry.fetchControls)
+        assertFalse(beforeRetry.fetchCams)
+
+        val atRetry = CarFraming.planCorridorFetch(
+            key = "k1", controlsDoneKey = "k1", camsDoneKey = null,
+            controlsTryMs = 1_000L, camsTryMs = 5_000L, nowMs = 65_000L,
+            jobActive = false, allowLive = true, camsEnabled = true,
+        )
+        assertFalse(atRetry.fetchControls)
+        assertTrue(atRetry.fetchCams)
+    }
+
+    @Test fun `route bar mark cache survives same-polyline enrichment and resets on reroute`() {
+        val polyA = listOf(LatLng(38.5449, -121.7405), LatLng(38.5600, -121.7000))
+        val polyACopy = polyA.toList()
+        val polyB = listOf(LatLng(38.5449, -121.7405), LatLng(38.5816, -121.4944))
+
+        assertTrue(CarFraming.shouldResetRouteBarMarks(null, polyA))
+        assertFalse(CarFraming.shouldResetRouteBarMarks(polyA, polyA))
+        assertFalse(CarFraming.shouldResetRouteBarMarks(polyA, polyACopy))
+        assertTrue(CarFraming.shouldResetRouteBarMarks(polyA, polyB))
     }
 }

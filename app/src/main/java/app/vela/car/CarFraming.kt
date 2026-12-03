@@ -129,6 +129,39 @@ internal object CarFraming {
             topY to (topY + barH)
         }
     }
+
+    data class CorridorFetchPlan(
+        val fetchControls: Boolean,
+        val fetchCams: Boolean,
+    )
+
+    /** Decide which corridor datasets still need loading for [key], throttling retries independently
+     *  so a camera fetch failure or late toggle does not share or block controls completion. */
+    fun planCorridorFetch(
+        key: String,
+        controlsDoneKey: String?,
+        camsDoneKey: String?,
+        controlsTryMs: Long,
+        camsTryMs: Long,
+        nowMs: Long,
+        jobActive: Boolean,
+        allowLive: Boolean,
+        camsEnabled: Boolean,
+        retryMs: Long = 60_000L,
+    ): CorridorFetchPlan {
+        if (jobActive) return CorridorFetchPlan(fetchControls = false, fetchCams = false)
+        val needControls = controlsDoneKey != key
+        val needCams = camsEnabled && allowLive && camsDoneKey != key
+        val dueControls = needControls && (controlsTryMs == 0L || nowMs - controlsTryMs >= retryMs)
+        val dueCams = needCams && (camsTryMs == 0L || nowMs - camsTryMs >= retryMs)
+        return CorridorFetchPlan(fetchControls = dueControls, fetchCams = dueCams)
+    }
+
+    /** True when the active route's polyline actually changed and cached route-bar marks/key must be invalidated. */
+    fun shouldResetRouteBarMarks(
+        cachedPoly: List<app.vela.core.model.LatLng>?,
+        currentPoly: List<app.vela.core.model.LatLng>,
+    ): Boolean = cachedPoly == null || (cachedPoly !== currentPoly && cachedPoly != currentPoly)
 }
 
 /**

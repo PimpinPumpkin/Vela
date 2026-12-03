@@ -1041,7 +1041,7 @@ class CarMapRenderer(
                 runCatching { drawTurnArrows(canvas, snap, sx, sy) }
                 runCatching { drawCorridor(canvas, snap, sx, sy) }
             } else {
-                if (carCorridorKey != null || carCorridorPendingKey != null || carRouteBarKey != null) {
+                if (carCorridorActiveKey != null || carControlsDoneKey != null || carCamsDoneKey != null || carRouteBarKey != null || carRouteBarPoly != null) {
                     clearCarCorridor()
                 }
                 if (preview != null && preview.polyline.size >= 2) {
@@ -1419,7 +1419,13 @@ class CarMapRenderer(
             glyphRect.set(pt.x - w / 2f, pt.y - h / 2f, pt.x + w / 2f, pt.y + h / 2f)
             canvas.drawBitmap(bmp, null, glyphRect, glyphBlit)
         }
-        val controls = app.vela.car.CarBridge.controls.value.ifEmpty { carControls }
+        val route = navSession.state.value.route ?: return
+        val poly = route.polyline
+        val corridorKey = if (poly.size >= 2) routeCorridorKey(route) else null
+        val camsOn = app.vela.ui.SpeedCams.on.value && app.vela.car.CarBridge.liveCorridorAllowed
+        val controls = app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.controls.value, poly)
+            ?: carControls.takeIf { corridorKey != null && carControlsDoneKey == corridorKey }
+            ?: emptyList()
         controls.forEach { c ->
             when (c.kind) {
                 app.vela.core.data.TrafficControl.Kind.SIGNAL -> glyph(c.loc, lightGlyph, signPx * LIGHT_TALL)
@@ -1428,38 +1434,73 @@ class CarMapRenderer(
                 app.vela.core.data.TrafficControl.Kind.SPEED_HUMP -> dot(c.loc, COLOR_CORRIDOR_HUMP)
             }
         }
-        val speedCams = app.vela.car.CarBridge.speedCameras.value.ifEmpty { carSpeedCameras }
+        val speedCams = if (camsOn) {
+            app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.speedCameras.value, poly)
+                ?: carSpeedCameras.takeIf { corridorKey != null && carCamsDoneKey == corridorKey }
+                ?: emptyList()
+        } else emptyList()
         speedCams.forEach { dot(it, COLOR_CORRIDOR_CAM) }
         if (app.vela.ui.Flock.on.value) {
-            val route = navSession.state.value.route
             val key = System.identityHashCode(route)
-            if (route != null && key != flockRouteKey && app.vela.data.FlockCameras.isLoaded) {
+            if (key != flockRouteKey && app.vela.data.FlockCameras.isLoaded) {
                 flockRouteKey = key
-                flockAlong = runCatching { app.vela.data.FlockCameras.along(route.polyline).map { it.loc } }.getOrDefault(emptyList())
+                flockAlong = runCatching { app.vela.data.FlockCameras.along(poly).map { it.loc } }.getOrDefault(emptyList())
             }
             flockAlong.forEach { dot(it, COLOR_CAMERA) }
         }
     }
 
-    private var carCorridorKey: String? = null
-    private var carCorridorPendingKey: String? = null
-    private var carCorridorTryMs: Long = 0L
+    private var carCorridorActiveKey: String? = null
+    private var carControlsDoneKey: String? = null
+    private var carCamsDoneKey: String? = null
+    private var carControlsTryMs: Long = 0L
+    private var carCamsTryMs: Long = 0L
     private var carCorridorJob: Job? = null
     @Volatile private var carControls: List<app.vela.core.data.TrafficControl> = emptyList()
     @Volatile private var carSpeedCameras: List<LatLng> = emptyList()
 
+    private fun routeCorridorKey(route: Route): String {
+        val poly = route.polyline
+        val f = poly.first(); val l = poly.last()
+        return String.format(
+            java.util.Locale.US, "%.4f,%.4f|%.4f,%.4f|%d",
+            f.lat, f.lng, l.lat, l.lng, (route.distanceMeters / 500).toInt(),
+        )
+    }
+
+    private suspend fun clusterCarControls(
+        route: Route,
+        f: LatLng,
+        raw: List<app.vela.core.data.TrafficControl>,
+    ): List<app.vela.core.data.TrafficControl> = withContext(Dispatchers.Default) {
+        val onRoute = app.vela.ui.map.controlsOnRoute(route, raw)
+        val merged = onRoute.groupBy { it.kind }.flatMap { (kind, group) ->
+            app.vela.core.data.MapDeclutter.cluster(group, app.vela.ui.map.MapViewModel.CONTROLS_CLUSTER_M) { it.loc }
+                .map { c -> app.vela.core.data.TrafficControl(c.centroid, kind) }
+        }
+        if (merged.size <= app.vela.ui.map.MapViewModel.CONTROLS_ROUTE_CAP) merged else {
+            val lngScale = kotlin.math.cos(Math.toRadians(f.lat))
+            merged.sortedBy {
+                val dLat = it.loc.lat - f.lat; val dLng = (it.loc.lng - f.lng) * lngScale
+                dLat * dLat + dLng * dLng
+            }.take(app.vela.ui.map.MapViewModel.CONTROLS_ROUTE_CAP)
+        }
+    }
+
     private fun clearCarCorridor() {
         carCorridorJob?.cancel()
         carCorridorJob = null
-        carCorridorKey = null
-        carCorridorPendingKey = null
-        carCorridorTryMs = 0L
+        carCorridorActiveKey = null
+        carControlsDoneKey = null
+        carCamsDoneKey = null
+        carControlsTryMs = 0L
+        carCamsTryMs = 0L
         carControls = emptyList()
         carSpeedCameras = emptyList()
         carRouteBarJob?.cancel()
         carRouteBarJob = null
         carRouteBarKey = null
-        carRouteBarRouteId = 0
+        carRouteBarPoly = null
         carRouteBarMarks = emptyList()
         carRouteBarTotalM = null
         carRouteBarModelKey = null
@@ -1471,87 +1512,144 @@ class CarMapRenderer(
     private fun ensureCarCorridor(route: Route) {
         val poly = route.polyline
         if (poly.size < 2) return
-        val f = poly.first(); val l = poly.last()
-        val key = String.format(
-            java.util.Locale.US, "%.4f,%.4f|%.4f,%.4f|%d",
-            f.lat, f.lng, l.lat, l.lng, (route.distanceMeters / 500).toInt(),
-        )
-        if (key == carCorridorKey) return
-        val nowMs = android.os.SystemClock.elapsedRealtime()
-        if (key == carCorridorPendingKey && (carCorridorJob?.isActive == true || nowMs - carCorridorTryMs < 60_000L)) return
-        if (key != carCorridorPendingKey) {
+        val f = poly.first()
+        val key = routeCorridorKey(route)
+        if (key != carCorridorActiveKey) {
+            carCorridorJob?.cancel()
+            carCorridorJob = null
+            carCorridorActiveKey = key
+            carControlsDoneKey = null
+            carCamsDoneKey = null
+            carControlsTryMs = 0L
+            carCamsTryMs = 0L
             carControls = emptyList()
             carSpeedCameras = emptyList()
         }
-        carCorridorPendingKey = key
-        carCorridorTryMs = nowMs
+        val allowLive = app.vela.car.CarBridge.liveCorridorAllowed
+        val camsOn = app.vela.ui.SpeedCams.on.value
+        if (!camsOn || !allowLive) {
+            val hadCams = carSpeedCameras.isNotEmpty() || carCamsDoneKey != null
+            carSpeedCameras = emptyList()
+            carCamsDoneKey = null
+            carCamsTryMs = 0L
+            if (hadCams) requestRender()
+        }
+        app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.controls.value, poly)?.let { bridged ->
+            if (carControlsDoneKey != key || carControls !== bridged) {
+                carControls = bridged
+                carControlsDoneKey = key
+            }
+        }
+        if (camsOn && allowLive) {
+            app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.speedCameras.value, poly)?.let { bridged ->
+                if (carCamsDoneKey != key || carSpeedCameras !== bridged) {
+                    carSpeedCameras = bridged
+                    carCamsDoneKey = key
+                }
+            }
+        }
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        val plan = CarFraming.planCorridorFetch(
+            key = key,
+            controlsDoneKey = carControlsDoneKey,
+            camsDoneKey = carCamsDoneKey,
+            controlsTryMs = carControlsTryMs,
+            camsTryMs = carCamsTryMs,
+            nowMs = nowMs,
+            jobActive = carCorridorJob?.isActive == true,
+            allowLive = allowLive,
+            camsEnabled = camsOn,
+        )
+        if (!plan.fetchControls && !plan.fetchCams) return
+        if (plan.fetchControls) carControlsTryMs = nowMs
+        if (plan.fetchCams) carCamsTryMs = nowMs
         carCorridorJob?.cancel()
         carCorridorJob = scope.launch {
             // Give the phone's NavController a moment to populate CarBridge first if it is alive.
             kotlinx.coroutines.delay(400)
-            if (carCorridorPendingKey != key) return@launch
+            if (carCorridorActiveKey != key) return@launch
             val manifestUrl = app.vela.core.config.VelaLinks.roadFeaturesManifest()
             val covered = runCatching { app.vela.data.RoadFeatures.ensureAlong(carContext, manifestUrl, poly) }.getOrDefault(false)
-            var controlsOk = app.vela.car.CarBridge.controls.value.isNotEmpty() || covered
-            if (app.vela.car.CarBridge.controls.value.isEmpty()) {
-                val raw = if (covered) {
-                    withContext(Dispatchers.Default) { app.vela.data.RoadFeatures.controlsAlong(poly, 120.0) }
+            val currentAllowLive = app.vela.car.CarBridge.liveCorridorAllowed
+            val currentCamsOn = app.vela.ui.SpeedCams.on.value
+
+            var controlsDone = false
+            var loadedControls: List<app.vela.core.data.TrafficControl>? = null
+            if (plan.fetchControls) {
+                val bridgedControls = app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.controls.value, poly)
+                if (bridgedControls != null) {
+                    loadedControls = bridgedControls
+                    controlsDone = true
+                } else if (covered) {
+                    val raw = withContext(Dispatchers.Default) { app.vela.data.RoadFeatures.controlsAlong(poly, 120.0) }
+                    loadedControls = clusterCarControls(route, f, raw)
+                    controlsDone = true
+                } else if (!currentAllowLive) {
+                    // Recorded-trip replay without baked road features must stay free of live Overpass requests.
+                    loadedControls = emptyList()
+                    controlsDone = true
                 } else {
                     val hasRegion = runCatching { app.vela.data.RoadFeatures.hasRegion(carContext, manifestUrl, f.lat, f.lng) }.getOrDefault(false)
                     if (!hasRegion && http != null) {
-                        runCatching {
+                        val raw = runCatching {
                             withContext(Dispatchers.IO) {
                                 app.vela.core.data.OverpassTrafficSignals.fetchControlsAlongCorridor(http, poly)
                             }
                         }.getOrNull()
-                    } else null
-                }
-                if (raw != null && carCorridorPendingKey == key && app.vela.car.CarBridge.controls.value.isEmpty()) {
-                    controlsOk = true
-                    val kept = withContext(Dispatchers.Default) {
-                        val onRoute = app.vela.ui.map.controlsOnRoute(route, raw)
-                        val merged = onRoute.groupBy { it.kind }.flatMap { (kind, group) ->
-                            app.vela.core.data.MapDeclutter.cluster(group, app.vela.ui.map.MapViewModel.CONTROLS_CLUSTER_M) { it.loc }
-                                .map { c -> app.vela.core.data.TrafficControl(c.centroid, kind) }
-                        }
-                        if (merged.size <= app.vela.ui.map.MapViewModel.CONTROLS_ROUTE_CAP) merged else {
-                            val lngScale = kotlin.math.cos(Math.toRadians(f.lat))
-                            merged.sortedBy {
-                                val dLat = it.loc.lat - f.lat; val dLng = (it.loc.lng - f.lng) * lngScale
-                                dLat * dLat + dLng * dLng
-                            }.take(app.vela.ui.map.MapViewModel.CONTROLS_ROUTE_CAP)
+                        if (raw != null) {
+                            loadedControls = clusterCarControls(route, f, raw)
+                            controlsDone = true
                         }
                     }
-                    carControls = kept
-                    requestRender()
                 }
             }
-            if (app.vela.ui.SpeedCams.on.value && app.vela.car.CarBridge.speedCameras.value.isEmpty()) {
-                val cams = if (covered) {
-                    withContext(Dispatchers.Default) { app.vela.data.RoadFeatures.camerasAlong(poly, 150.0) }
+
+            var camsDone = false
+            var loadedCams: List<LatLng>? = null
+            if (plan.fetchCams && currentCamsOn && currentAllowLive) {
+                val bridgedCams = app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.speedCameras.value, poly)
+                if (bridgedCams != null) {
+                    loadedCams = bridgedCams
+                    camsDone = true
+                } else if (covered) {
+                    loadedCams = withContext(Dispatchers.Default) { app.vela.data.RoadFeatures.camerasAlong(poly, 150.0) }.map { it.loc }
+                    camsDone = true
                 } else {
                     val hasRegion = runCatching { app.vela.data.RoadFeatures.hasRegion(carContext, manifestUrl, f.lat, f.lng) }.getOrDefault(false)
                     if (!hasRegion && http != null) {
-                        runCatching {
+                        val cams = runCatching {
                             withContext(Dispatchers.IO) {
                                 app.vela.core.data.OverpassSpeedCameras.fetchAlongCorridor(http, poly)
                             }
                         }.getOrNull()
-                    } else null
-                }
-                if (cams != null && carCorridorPendingKey == key && app.vela.car.CarBridge.speedCameras.value.isEmpty()) {
-                    carSpeedCameras = cams.map { it.loc }
-                    requestRender()
+                        if (cams != null) {
+                            loadedCams = cams.map { it.loc }
+                            camsDone = true
+                        }
+                    }
                 }
             }
-            if (carCorridorPendingKey == key && (controlsOk || app.vela.car.CarBridge.controls.value.isNotEmpty())) {
-                carCorridorKey = key
+
+            withContext(Dispatchers.Main.immediate) {
+                if (carCorridorActiveKey != key) return@withContext
+                var changed = false
+                if (controlsDone) {
+                    carControls = loadedControls ?: emptyList()
+                    carControlsDoneKey = key
+                    changed = true
+                }
+                if (camsDone && app.vela.ui.SpeedCams.on.value && app.vela.car.CarBridge.liveCorridorAllowed) {
+                    carSpeedCameras = loadedCams ?: emptyList()
+                    carCamsDoneKey = key
+                    changed = true
+                }
+                if (changed) requestRender()
             }
         }
     }
 
     @Volatile private var carRouteBarKey: String? = null
-    private var carRouteBarRouteId: Int = 0
+    private var carRouteBarPoly: List<LatLng>? = null
     private var carRouteBarJob: Job? = null
     @Volatile private var carRouteBarMarks: List<Pair<app.vela.core.nav.RouteBar.Mark, Double>> = emptyList()
     @Volatile private var carRouteBarTotalM: Double? = null
@@ -1581,17 +1679,25 @@ class CarMapRenderer(
     private fun ensureRouteBarMarks(route: Route) {
         val poly = route.polyline
         if (poly.size < 2) return
-        val routeId = System.identityHashCode(route)
-        if (routeId != carRouteBarRouteId) {
-            carRouteBarRouteId = routeId
+        if (CarFraming.shouldResetRouteBarMarks(carRouteBarPoly, poly)) {
+            carRouteBarKey = null
             carRouteBarMarks = emptyList()
             carRouteBarTotalM = null
         }
-        val controls = app.vela.car.CarBridge.controls.value.ifEmpty { carControls }
-        val speedCams = app.vela.car.CarBridge.speedCameras.value.ifEmpty { carSpeedCameras }
+        carRouteBarPoly = poly
+        val corridorKey = routeCorridorKey(route)
+        val camsOn = app.vela.ui.SpeedCams.on.value && app.vela.car.CarBridge.liveCorridorAllowed
+        val controls = app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.controls.value, poly)
+            ?: carControls.takeIf { carControlsDoneKey == corridorKey }
+            ?: emptyList()
+        val speedCams = if (camsOn) {
+            app.vela.car.CarBridge.matchRouteData(app.vela.car.CarBridge.speedCameras.value, poly)
+                ?: carSpeedCameras.takeIf { carCamsDoneKey == corridorKey }
+                ?: emptyList()
+        } else emptyList()
         val flockOn = app.vela.ui.Flock.on.value && app.vela.data.FlockCameras.isLoaded
         val key = "${poly.first()}|${poly.last()}|${route.distanceMeters.toInt()}|" +
-            "${System.identityHashCode(controls)}|${System.identityHashCode(speedCams)}|$flockOn"
+            "${System.identityHashCode(controls)}|${System.identityHashCode(speedCams)}|$camsOn|$flockOn"
         if (key == carRouteBarKey) return
         carRouteBarKey = key
         carRouteBarJob?.cancel()
