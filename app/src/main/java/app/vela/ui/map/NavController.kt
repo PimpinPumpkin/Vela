@@ -1548,7 +1548,43 @@ internal class NavController(
     private var announcedDropPoints: List<LatLng> = emptyList()
     private var limitScanJob: Job? = null
 
+    /** Re-evaluate route-ahead speed limit alerts and upcoming preview when settings change. */
+    fun refreshRouteLimits() {
+        val ns = navSession.state.value
+        if (ns.navigating) maybeWarnLimitDrop(ns) else clearLimitDrops()
+    }
+
+    private fun clearUpcomingLimit() {
+        val st = _state.value
+        if (st.upcomingSpeedLimitKmh != null || st.upcomingSpeedLimitDistM != null) {
+            _state.update { it.copy(upcomingSpeedLimitKmh = null, upcomingSpeedLimitDistM = null) }
+        }
+        app.vela.car.CarBridge.upcomingSpeedLimit.value = null
+    }
+
+    private fun updateUpcomingLimit(traveledM: Double) {
+        if (!app.vela.ui.SpeedDisplay.on.value || !app.vela.ui.SpeedDisplay.upcomingOn.value) {
+            clearUpcomingLimit()
+            return
+        }
+        val vs = _state.value
+        val currentKmh = vs.speedLimitKmh ?: vs.speedLimitOverlayKmh
+        val next = app.vela.core.nav.LimitDrops.nextChange(
+            limitSpans,
+            traveledM,
+            app.vela.ui.SpeedDisplay.upcomingMeters.value.toDouble(),
+            currentKmh,
+        )
+        val distM = next?.let { (it.atM - traveledM).coerceAtLeast(1.0) }
+        if (next?.kmh != vs.upcomingSpeedLimitKmh || distM != vs.upcomingSpeedLimitDistM) {
+            _state.update { it.copy(upcomingSpeedLimitKmh = next?.kmh, upcomingSpeedLimitDistM = distM) }
+        }
+        app.vela.car.CarBridge.upcomingSpeedLimit.value =
+            if (next != null && distM != null) next.kmh to distM else null
+    }
+
     private fun clearLimitDrops() {
+        clearUpcomingLimit()
         if (limitPoly == null && limitScanJob == null) return
         limitScanJob?.cancel(); limitScanJob = null
         limitPoly = null; limitCum = DoubleArray(0); limitTurnsM = null
@@ -1556,13 +1592,15 @@ internal class NavController(
         limitDrops = emptyList(); announcedDrops = emptySet()
     }
 
-    /** Warn once before each sharp drop in the posted limit ahead (issue #857, opt-in). Where the
-     *  drops are and when one is due live in :core [app.vela.core.nav.LimitDrops]. */
+    /** Warn once before each sharp drop in the posted limit ahead (issue #857, opt-in) and keep the
+     *  upcoming speed-limit preview current along the route. Both share [limitSpans] and :core [app.vela.core.nav.LimitDrops]. */
     private fun maybeWarnLimitDrop(ns: NavSession.State) {
         val route = ns.route
         val vs = _state.value
+        val wantDrop = app.vela.ui.LimitDropAlert.on.value
+        val wantUpcoming = app.vela.ui.SpeedDisplay.on.value && app.vela.ui.SpeedDisplay.upcomingOn.value
         // Never in a recorded-trip replay: the samples are live lookups.
-        if (!app.vela.ui.LimitDropAlert.on.value || route == null || route.polyline.size < 2 || (vs.replaying && !vs.demoDriving)) {
+        if (!ns.navigating || (!wantDrop && !wantUpcoming) || route == null || route.polyline.size < 2 || (vs.replaying && !vs.demoDriving)) {
             clearLimitDrops()
             return
         }
@@ -1578,16 +1616,22 @@ internal class NavController(
                 limitScannedToM = total
             }
         }
-        val threshold = app.vela.ui.LimitDropAlert.thresholdKmh()
-        if (threshold != limitThresholdKmh) {
-            limitThresholdKmh = threshold
-            limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, threshold)
-        }
         val traveled = ns.nav.traveledM
         if (limitScanJob?.isActive != true && limitScannedToM < limitCum.last() &&
             traveled + LIMIT_SCAN_AHEAD_M > limitScannedToM
         ) {
             scanLimitsAhead(route, traveled)
+        }
+        if (wantUpcoming) updateUpcomingLimit(traveled) else clearUpcomingLimit()
+        if (!wantDrop) {
+            limitDrops = emptyList()
+            limitThresholdKmh = Double.NaN
+            return
+        }
+        val threshold = app.vela.ui.LimitDropAlert.thresholdKmh()
+        if (threshold != limitThresholdKmh) {
+            limitThresholdKmh = threshold
+            limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, threshold)
         }
         val speedMps = (vs.mySpeed ?: 0f).toDouble()
         val drop = app.vela.core.nav.LimitDrops.due(limitDrops, traveled, speedMps, announcedDrops) ?: return
@@ -1634,7 +1678,12 @@ internal class NavController(
                 limitTurnsM = turns
                 limitSpans = limitSpans + spans
                 limitScannedToM = to
-                limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, limitThresholdKmh)
+                if (app.vela.ui.LimitDropAlert.on.value) {
+                    limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, limitThresholdKmh)
+                }
+                if (app.vela.ui.SpeedDisplay.on.value && app.vela.ui.SpeedDisplay.upcomingOn.value) {
+                    updateUpcomingLimit(navSession.state.value.nav.traveledM)
+                }
                 android.util.Log.d("VelaLimitDrop", "read ${from.toInt()}-${to.toInt()} m: ${spans.size} spans, ${limitDrops.size} drops")
             }
         }
