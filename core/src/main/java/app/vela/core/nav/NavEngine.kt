@@ -1052,6 +1052,14 @@ object NavEngine {
     const val START_CONTINUE_M = 100.0
 
     /** The first step from [from] on that says something ([quiet] ones skipped). */
+    /** How far along [route] its first spoken step after the departure is; null with none. */
+    internal fun firstSpokenM(route: Route): Double? {
+        val ms = route.maneuvers
+        if (ms.size < 2) return null
+        val i = nextSpoken(ms, 1)
+        return (0 until i).sumOf { ms[it].distanceMeters }
+    }
+
     private fun nextSpoken(ms: List<Maneuver>, from: Int): Int {
         var j = from
         while (j < ms.lastIndex && quiet(ms, j)) j++

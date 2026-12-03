@@ -323,6 +323,17 @@ class NavEngineCornerQuietTest {
         assertTrue(drive(r, quiet = true).none { it.second.startsWith("Continue on") })
     }
 
+    @Test fun `the first spoken step's distance skips a quiet step`() {
+        assertEquals(1500.0, NavEngine.firstSpokenM(route())!!, 0.5)
+        val r = route()
+        val quiet = Maneuver(ManeuverType.CONTINUE, "Continue onto East Covell Boulevard", pt(700.0, 0.0), 800.0, 80.0)
+        val ms = r.legs[0].maneuvers.toMutableList().apply {
+            this[0] = this[0].copy(distanceMeters = 700.0)
+            add(1, quiet)
+        }
+        assertEquals(1500.0, NavEngine.firstSpokenM(r.copy(legs = listOf(r.legs[0].copy(maneuvers = ms))))!!, 0.5)
+    }
+
     /** East [m] meters on Covell Boulevard, then the arrival, with [renames] along the way. */
     private fun straightToArrival(m: Double, renames: List<app.vela.core.model.RoadRename>): Route {
         val poly = (0..(m / 10).toInt()).map { pt(it * 10.0, 0.0) }

@@ -2536,9 +2536,12 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   nothing when it names none, and the first turn's prompt comes when it is due. "Start your
   route" said at speed read as being told to start what the car was already doing.
 - Start at a standstill: the English opener is the first instruction alone, as Google's ("Head
-  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". A
-  drive started this way (`NavState.startContinue`, off for a rolling start, a track and every
-  route after a reroute) says Google's second line once, `START_CONTINUE_M` (100) to
+  northeast on Covell Boulevard"); the other languages lead with their "starting navigation".
+  When the first spoken step comes within `CONTINUE_MIN_M` (1.2 km) of the start
+  (`NavEngine.firstSpokenM`), there is no English opener (`NavStrings.openerNearStep`): Google
+  said no "Head ..." on such drives, and its first words were that step's own line, lanes
+  included. A drive started at a standstill (`NavState.startContinue`, off for a rolling start
+  and a track) says Google's second line once, `START_CONTINUE_M` (100) to
   `CONTINUE_WINDOW_M` (300) m along its first road while it is still short of the first step:
   "Continue on Covell Boulevard for three quarters of a mile" (`startContinueLine`; the road is
   the departure's route label or name, and the rule for the length is the one for
@@ -2547,7 +2550,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   mile." The next spoken step can be the arrival. A first road that takes another name before
   that step (`sameRoadTo`: the pill's label at the car against the one just before the step) is
   not named: "Continue for 10 miles" (`NavStrings.continueAhead`, English), as Google says it
-  on a road that changes its name on the way.
+  on a road that changes its name on the way. A route a reroute gives gets the same line by the
+  same rules, as Google said "Continue for" the distance just after its own reroute.
 
 - `NavSession.rerouteGate` allows one fetch at a time and enforces the cooldown. A job older
   than its deadline plus the grace is abandoned and a new one starts. The fetch runs on an

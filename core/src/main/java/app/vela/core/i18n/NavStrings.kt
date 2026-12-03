@@ -139,6 +139,10 @@ interface NavStrings {
     /** Spoken when navigation begins. EN is the first instruction alone, as Google's ("Head
      *  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". */
     fun startNav(firstInstruction: String): String
+
+    /** The opener of a drive whose first spoken step comes within `NavEngine.CONTINUE_MIN_M`:
+     *  EN none, as Google's (its first words are that step's own line); the others [startNav]. */
+    fun openerNearStep(firstInstruction: String): String? = startNav(firstInstruction)
     /** The opener of a drive started while already rolling along its route, on [road]
      *  (NavSession.rollingOpener). A language without its own says its "continue onto" phrase. */
     fun continueOn(road: String): String = phrase("continue", null, road, null, null, null)
@@ -337,6 +341,7 @@ object EnNavStrings : NavStrings {
     override fun destinationWillBe(left: Boolean?): String = left?.let { if (it) "Your destination will be on the left" else "Your destination will be on the right" } ?: destinationAhead()
 
     override fun startNav(firstInstruction: String): String = firstInstruction.ifBlank { "Starting navigation" }
+    override fun openerNearStep(firstInstruction: String): String? = null
     override fun continueOn(road: String) = "Continue on $road"
 
     override fun continueFor(road: String, length: String): String = "Continue on $road for $length"
