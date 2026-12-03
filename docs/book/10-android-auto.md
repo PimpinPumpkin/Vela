@@ -9,7 +9,8 @@ their times, and start the drive.
 
 The drive screen is the map with your arrow and the route, a turn card with lane arrows, the
 arrival estimate, and two round buttons, mute and end; pausing and the search along the route are
-done on the phone. A second row on the map recenters and shows the rest of the route. The posted limit sits in
+done on the phone. A second row on the map recenters, shows the rest of the route and offers the
+host's Pan control during heading-up guidance on supported units. The posted limit sits in
 the bottom corner when Vela knows it; your speed sits beside it only if "Your speed on the car
 screen" is on under Settings > Navigation, since the car has a speedometer of its own. "Lane
 guidance on the car screen", there and in the car's settings, turns the lane arrows off. The turn
@@ -172,7 +173,7 @@ or moving, and with no route elsewhere once the smoothed speed passes `DRIVE_LAT
 with a course known. The latch holds through a red light and lets go when the follow ends.
 Heading-up, the camera turns onto the arrow's heading, tilts to 55 degrees and puts the arrow
 `PUCK_DOWN` (0.86) of the way down, about where Google Maps keeps its car, so more road shows
-ahead. On the list card, after a pan, with the phone's "Keep north up" on, and with no route
+ahead. On the list card, after a no-route pan, with the phone's "Keep north up" on, and with no route
 while its "Turn the map as you drive" is off, the view is north up, flat and centered on the
 arrow, which still turns with the car. The camera's bearing and tilt ease in, so the switch rotates the map rather than
 snapping it.
@@ -199,10 +200,13 @@ view reaches less road above a low row than above the middle. A fix that reports
 fix over the time between them, because a fix read as parked held the zoom at its closest, and
 one with no bearing takes the direction from the last fix once it has moved a few meters. A pan,
 a pinch or a zoom button stops following until `RECENTER_MS` (6 s) has passed or you press
-recenter. A pan moves the center by the finger's travel in ground meters. Reading the new center
-off the last snapshot adds the framing offset to every scroll event. A pinch zooms about the
-fingers, and a fling glides to a stop. The overview button frames the remaining route north up and
-holds it until you press it again or recenter.
+recenter. Use the host's Pan control if the unit needs it. Dragging, pinching or flinging the heading-up map
+during guidance holds the direction you were looking and lays the map flat. A leftward swipe
+reveals the road to the right of that view, even when driving south. Pinch zoom uses the focus
+the head unit reports. If it differs from where you touched, the landmark can move under your
+fingers. A fling glides to a stop.
+When follow resumes, the map turns to the car's current direction. The overview button still
+frames the remaining route north up until you press it again or recenter.
 
 [SPEC section 10.6](../../SPEC.md) lists the rest of the car constants.
 
@@ -397,6 +401,10 @@ Turn on "Simulate my location" first. The car map centers on the phone's positio
 simulated one is the only way to keep a real address out of a screenshot. The console takes
 `tap <x> <y>`, `screenshot <file>`, `day` and `night`. After reinstalling Vela, quit the head
 unit and start it again.
+
+Use the touch-enabled display window for a drag or pinch. Google's
+[touch and touchpad guide](https://developer.android.com/training/cars/testing/dhu#test-touch)
+describes the mouse controls for two fingers. The console's `tap` command sends a single tap.
 
 A config with `instrumentcluster = true` makes Android Auto forward the turn data to the head
 unit's cluster. Version 2.0 of the head unit has no cluster display, so it never opens
