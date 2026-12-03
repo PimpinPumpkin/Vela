@@ -36,6 +36,9 @@ The spider is AllThePlaces' scraper for that chain. An OSM row's line links to i
 relation, so a wrong place can be fixed at its source. "Hide website & external links"
 removes the link.
 
+A plus code row follows the address row: the point's Open Location Code, worked out on the phone,
+shortened to the local part with the town beside it when the address names one. Its button copies it.
+
 While Google is asked, the rating, review tabs and photos pulse as gray bars. The listing then
 replaces the sheet in place. Where its photos, reviews and details come from is in
 [chapter 7](07-talking-to-google.md#a-place-tap-photos-reviews-and-details). A long press on the
