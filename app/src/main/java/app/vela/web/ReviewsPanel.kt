@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -128,7 +129,10 @@ fun GoogleReviewsPanel(
                     buildPanelWebView(
                         ctx, cid, dark,
                         onReady = { ready = true; loadedCb.value() },
-                        onFail = onFailed,
+                        // Drop the controller's reference too: the dead view is gone (its node is
+                        // removed by onFailed), so a later search, sort or chip call does nothing
+                        // instead of posting into a destroyed view.
+                        onFail = { controller?.webView = null; onFailed() },
                         onPhotos = { urls, caps, i -> photos.value(urls, caps, i) },
                         onOverscroll = { dy -> overscroll.value(dy) },
                         onOverscrollEnd = { v -> overscrollEnd.value(v) },
@@ -462,6 +466,16 @@ private fun buildPanelWebView(
     }
     wv.addJavascriptInterface(bridge, JsNames.panel)
     wv.webViewClient = object : WebViewClient() {
+        // An unhandled renderer crash kills the whole app. Contain it: return true so the framework
+        // never does, and take the ordinary failure path (a toast and the panel closes), which removes
+        // this node so onRelease destroys the dead view AFTER Compose detaches it (destroying it while
+        // attached can crash a later draw).
+        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+            android.util.Log.w("VelaPanel", "renderer gone (crash=${detail?.didCrash()}): closing the panel")
+            panelDiag("renderer gone", "crash=${detail?.didCrash()}")
+            onFail()
+            return WebRendererCrash.handled()
+        }
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
             // The review feed is a batchexecute RPC (rpcids=qv9Egd, 2026-09-13); one line per call
             // so a page that never fetches it (Google withholding the feed) shows in logcat.
