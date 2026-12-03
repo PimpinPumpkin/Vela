@@ -47,7 +47,8 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
 - Lights, stop signs, level crossings, speed humps and speed cameras along the route come from the
   phone's navigation controller through `CarBridge`. Plate cameras come from the bundled camera
   set ([chapter 3](03-cameras.md)).
-- The speed limit is read from a downloaded region's routing file ([chapter 8](08-offline.md)).
+- The speed limit is read from a downloaded region's routing file ([chapter 8](08-offline.md)),
+  falling back to the streamed speed-limit overlay online as the phone does.
 
 ## How it is decided
 
@@ -107,7 +108,7 @@ its own layers on top:
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of
   its arrow. Settings > Navigation "Turn arrows" turns them off here too.
-- The speed badge and the limit sign while navigating and on the map-only landing, unless Settings >
+- The speed badge and the limit sign while navigating, on the map-only landing, and in free-drive, unless Settings >
   Navigation "Show speed and speed limit" is off.
 - One credit line, `© OpenStreetMap`. `QuietSnapshotter` overrides the library's overlay, which
   prints every tile source's attribution and stays when the logo is turned off.
@@ -414,8 +415,6 @@ phone. It says nothing about the gate either.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
   it gets no corridor dots and no alert toasts, and it records no trip.
-- The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
-  and the car does not.
 - The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own
   speed yet.
 - Approximate location counts as granted on the car, but guidance takes only GPS fixes of 50 m or
