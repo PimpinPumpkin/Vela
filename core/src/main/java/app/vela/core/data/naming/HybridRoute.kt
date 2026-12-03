@@ -501,6 +501,21 @@ object HybridRoute {
         }
     }
 
+    /** [headRefs] for a whole route whose steps went out as the router gave them (Google's line ran
+     *  along the open route the whole way, so nothing was stitched): each step's place is the sum of
+     *  the steps before it, and Google's steps are placed on the route's own line. */
+    fun headRoute(route: Route, names: List<app.vela.core.model.StepName>): Route {
+        if (names.isEmpty() || route.polyline.size < 2) return route
+        val cum = cumulative(route.polyline)
+        val grid = RouteGeometry.SegmentGrid(route.polyline, cum)
+        var at = 0.0
+        val legs = route.legs.map { leg ->
+            val pos = leg.maneuvers.map { m -> at.also { at += m.distanceMeters } }
+            leg.copy(maneuvers = headRefs(leg.maneuvers, pos, names) { grid.along(it, SNAP_M) })
+        }
+        return if (legs == route.legs) route else route.copy(legs = legs)
+    }
+
     /** How far before a step Google's step can sit and still sign its road: its ramp step starts
      *  where the ramp leaves, the open router's merge where the ramp joins. */
     private const val HEADING_EARLY_M = 400.0

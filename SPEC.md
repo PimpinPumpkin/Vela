@@ -1277,8 +1277,10 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     signs that number with ("Turn left onto CA-1 N" sets `refHeading` "N" on the turn onto
     19th Avenue in San Francisco). Google's step counts from `HEADING_EARLY_M` (400 m) before the
     step to `HEADING_LATE_M` (150 m) after it, for the same route (`routeKey`). The map data has
-    the number with no direction. The turn card's shield and the step list read `shieldRef`
-    ("CA 1 N"), so the card says "NORTH" beside the number as Google's does.
+    the number with no direction. `HybridRoute.headRoute` does the same for an open route that
+    goes out with its own steps because Google's line runs along it the whole way (in
+    `applyTraffic`, steps placed by their summed lengths). The turn card's shield and the step
+    list read `shieldRef` ("CA 1 N"), so the card says "NORTH" beside the number as Google's does.
 - Bare turns take Google's street (`Route.stepNames`, `DirectionsParser.stepNames`, the same
   `[7][2]` and `[14]` parts): every step's point, the name after "onto ", "stay on " or
   "becomes ", and the side from a name that is "left" or "right". A plain turn with no name

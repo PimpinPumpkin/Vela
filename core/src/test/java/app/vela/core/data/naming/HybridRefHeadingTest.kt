@@ -56,6 +56,20 @@ class HybridRefHeadingTest {
         assertNull(m.shieldRefAt(1600.0))
     }
 
+    @Test fun `an open route sent as it was takes Google's direction too`() {
+        fun north(m: Double) = LatLng(corner.lat + m / 111_320.0, corner.lng)
+        val line = (0..15).map { north(it * 100.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head north", line[0], 500.0, 40.0),
+            onto("CA 1").copy(location = line[5], distanceMeters = 1000.0),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", line[15], 0.0, 0.0),
+        )
+        val route = app.vela.core.model.Route(line, listOf(app.vela.core.model.RouteLeg(1500.0, 120.0, 120.0, ms)), 1500.0, 120.0, 120.0)
+        val out = HybridRoute.headRoute(route, listOf(StepName(line[5], "CA-1 N", true)))
+        assertEquals(listOf(null, "N", null), out.maneuvers.map { it.refHeading })
+        assertSame(route, HybridRoute.headRoute(route, listOf(StepName(line[5], "CA-35 N", true))))
+    }
+
     @Test fun `the pill gives a number-only stretch Google's direction`() {
         val m = onto("CA 1", road = null).copy(refHeading = "N")
         val arrive = Maneuver(ManeuverType.ARRIVE, "Arrive", corner, 0.0, 0.0)
