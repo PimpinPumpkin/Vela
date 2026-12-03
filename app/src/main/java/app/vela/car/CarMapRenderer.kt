@@ -21,6 +21,9 @@ import app.vela.core.model.Route
 import app.vela.core.model.bearingTo
 import app.vela.core.model.destinationPoint
 import app.vela.core.nav.NavSession
+import app.vela.ui.MapLook
+import app.vela.ui.theme.AppTheme
+import app.vela.ui.theme.ThemeMode
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng as MLLatLng
@@ -38,6 +41,21 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.roundToInt
+
+/** The car map's appearance before the host's day/night signal. A look with its own palette
+ *  keeps it; on the Vela look, only the System theme leaves the choice to the host. */
+internal fun carMapNightOverride(): Boolean? {
+    val look = MapLook.style.value
+    if (!look.painted) return look.darkLook
+    return when (AppTheme.mode.value) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
+        ThemeMode.AUTO -> AppTheme.night.value
+        ThemeMode.SYSTEM -> null
+    }
+}
+
+internal fun carMapNight(hostNight: () -> Boolean): Boolean = carMapNightOverride() ?: hostNight()
 
 /**
  * Renders the REAL styled Vela map (OpenFreeMap Liberty vector — streets, labels, POIs) onto an
@@ -395,24 +413,7 @@ class CarMapRenderer(
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
 
-    // The HOST's day/night signal, not a wall-clock guess (a fixed 6/19 split is wrong across
-    // seasons and latitudes; the car host already computes this from location + time).
-    /** Whether the car map draws dark. The PHONE's theme choice decides when it is explicit
-     *  (Light, Dark, AMOLED; Auto follows the sun the phone already computes), and only the
-     *  "System" choice defers to the car's own day/night. A driver who set Vela to dark got a
-     *  light car map because the head unit said day (user 2026-09-22); Google's app follows the
-     *  car, but Vela has a theme setting and the car is one more screen it applies to. */
-    private fun isNight(): Boolean {
-        // A look Vela does not paint is as dark as it comes.
-        val look = app.vela.ui.MapLook.style.value
-        if (!look.painted) return look.darkLook
-        return when (app.vela.ui.theme.AppTheme.mode.value) {
-            app.vela.ui.theme.ThemeMode.LIGHT -> false
-            app.vela.ui.theme.ThemeMode.DARK, app.vela.ui.theme.ThemeMode.AMOLED -> true
-            app.vela.ui.theme.ThemeMode.AUTO -> app.vela.ui.theme.AppTheme.night.value
-            else -> runCatching { carContext.isDarkMode }.getOrDefault(false)
-        }
-    }
+    private fun isNight(): Boolean = carMapNight { runCatching { carContext.isDarkMode }.getOrDefault(false) }
 
     fun start() {
         collectJob?.cancel()

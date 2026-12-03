@@ -202,6 +202,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.TurnArrows.init(this) // arrows on the route at the turns ahead (issue #804)
         app.vela.ui.CarSpeed.init(this) // the car's speed badge, off by default
         app.vela.ui.CarLanes.init(this) // lane guidance on the car's turn card, on by default (issue #866)
+        app.vela.car.CarTurnColors.init(this)
         app.vela.ui.LiveReviews.init(this)
         app.vela.ui.ShowReviews.init(this)
         app.vela.ui.LoadPhotos.init(this)

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.vela.R
+import app.vela.car.CarTurnColors
 import app.vela.core.feedback.Haptics
 import app.vela.core.model.TravelMode
 import app.vela.ui.map.MapViewModel
@@ -366,6 +367,13 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             checked = app.vela.ui.CarLanes.on.value,
             onCheckedChange = { app.vela.ui.CarLanes.set(context, it) },
             hint = stringResource(R.string.settings_car_lanes_hint),
+        )
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_car_turn_colors),
+            checked = CarTurnColors.on.value,
+            onCheckedChange = { CarTurnColors.set(context, it) },
+            hint = stringResource(R.string.settings_car_turn_colors_hint),
         )
         // The speed + limit badge, phone and car (issue #625). On by default; a dash that shows
         // both already makes it clutter.
