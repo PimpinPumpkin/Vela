@@ -1649,6 +1649,59 @@ fun VelaMapView(
         // is a blocking render-thread round trip that materializes every loaded road name on the
         // main thread (4a at the nav zoom: 100-430 features, 14-58 ms, and a 50 ms frame each time),
         // and the three-tick warm-up ran it three times per 400 m on every Latin-script drive.
+        // One callout point per crossing street (the pass below, and again when the zoom moves
+        // the bubbles' distances, navXLabelScale).
+        suspend fun placeLabels(
+            feats: List<Feature>, window: List<LatLng>, avoidHere: List<LatLng>, exclude: List<String>, upcoming: List<String>, scale: Double,
+        ): LinkedHashMap<String, Feature> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val out = LinkedHashMap<String, Feature>()
+            for (f in feats) {
+                val name = runCatching { f.getStringProperty("name") }.getOrNull() ?: continue
+                if (name.isBlank() || name in out || name in exclude) continue
+                val ref = runCatching { f.getStringProperty("ref") }.getOrNull()
+                if (ref != null && ref in exclude) continue
+                val cls = runCatching { f.getStringProperty("class") }.getOrNull() ?: continue
+                val tier = when (cls) {
+                    in NAV_LABEL_MAJOR_CLASSES -> "major"
+                    in NAV_LABEL_SLOW_CLASSES -> "minor"
+                    else -> continue
+                }
+                val geom = f.geometry() ?: continue
+                val lines: List<List<org.maplibre.geojson.Point>> = when (geom) {
+                    is org.maplibre.geojson.LineString -> listOf(geom.coordinates())
+                    is org.maplibre.geojson.MultiLineString -> geom.coordinates()
+                    else -> emptyList()
+                }
+                // Proper crossings OR a T-junction endpoint on the route (arterials
+                // are T-heavy); a next-turn target gets a wider touch radius because
+                // it meets the route at a shared vertex the crossing test can miss.
+                val touch = if (name in upcoming) 60.0 else 25.0
+                val at = lines.firstNotNullOfOrNull { pts ->
+                    crossLabelPoint(pts.map { it.longitude() to it.latitude() }, window, touch, avoidHere, scale)
+                } ?: continue
+                // Null = the point did not project onto the route; leave the
+                // property OFF so the layer's coalesce keeps the callout rather
+                // than treating it as "already passed" (which hid whole streets).
+                val atM = app.vela.core.nav.RouteProjection.alongMeters(
+                    routePolyline, routeCum, LatLng(at.second, at.first), 400.0,
+                )
+                out[name] = Feature.fromGeometry(Point.fromLngLat(at.first, at.second)).apply {
+                    addStringProperty("name", name)
+                    addStringProperty("tier", tier)
+                    // Where this callout sits along the route, so the layer can drop it
+                    // the moment the puck is past it (user 2026-09-17: bubbles hung
+                    // behind the car and ran into the bottom bar).
+                    atM?.let { addNumberProperty(NAV_XLABEL_AT_PROP, it) }
+                    runCatching { f.getStringProperty("name:en") }.getOrNull()?.let { addStringProperty("name:en", it) }
+                    runCatching { f.getStringProperty("name:latin") }.getOrNull()?.let { addStringProperty("name:latin", it) }
+                }
+                if (out.size >= 60) break
+            }
+            out
+        }
+        class PlacedPass(val feats: List<Feature>, val window: List<LatLng>, val avoid: List<LatLng>, val exclude: List<String>, val upcoming: List<String>)
+        var placedPass: PlacedPass? = null
+        var placedScale = 1.0
         var dictStaleTicks = 0
         var emptyPassTicks = 0 // consecutive quantum passes that placed no label (tiles still loading)
         while (true) {
@@ -1707,52 +1760,10 @@ fun VelaMapView(
                             val avoidHere = navFurnitureHolder.value.filter { it.lat in wLatLo..wLatHi && it.lng in wLngLo..wLngHi }
                             val exclude = labelExcludeHolder.value
                             val upcoming = upcomingRoadsHolder.value
-                            val points = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                val out = LinkedHashMap<String, Feature>()
-                                for (f in feats) {
-                                    val name = runCatching { f.getStringProperty("name") }.getOrNull() ?: continue
-                                    if (name.isBlank() || name in out || name in exclude) continue
-                                    val ref = runCatching { f.getStringProperty("ref") }.getOrNull()
-                                    if (ref != null && ref in exclude) continue
-                                    val cls = runCatching { f.getStringProperty("class") }.getOrNull() ?: continue
-                                    val tier = when (cls) {
-                                        in NAV_LABEL_MAJOR_CLASSES -> "major"
-                                        in NAV_LABEL_SLOW_CLASSES -> "minor"
-                                        else -> continue
-                                    }
-                                    val geom = f.geometry() ?: continue
-                                    val lines: List<List<org.maplibre.geojson.Point>> = when (geom) {
-                                        is org.maplibre.geojson.LineString -> listOf(geom.coordinates())
-                                        is org.maplibre.geojson.MultiLineString -> geom.coordinates()
-                                        else -> emptyList()
-                                    }
-                                    // Proper crossings OR a T-junction endpoint on the route (arterials
-                                    // are T-heavy); a next-turn target gets a wider touch radius because
-                                    // it meets the route at a shared vertex the crossing test can miss.
-                                    val touch = if (name in upcoming) 60.0 else 25.0
-                                    val at = lines.firstNotNullOfOrNull { pts ->
-                                        crossLabelPoint(pts.map { it.longitude() to it.latitude() }, window, touch, avoidHere)
-                                    } ?: continue
-                                    // Null = the point did not project onto the route; leave the
-                                    // property OFF so the layer's coalesce keeps the callout rather
-                                    // than treating it as "already passed" (which hid whole streets).
-                                    val atM = app.vela.core.nav.RouteProjection.alongMeters(
-                                        routePolyline, routeCum, LatLng(at.second, at.first), 400.0,
-                                    )
-                                    out[name] = Feature.fromGeometry(Point.fromLngLat(at.first, at.second)).apply {
-                                        addStringProperty("name", name)
-                                        addStringProperty("tier", tier)
-                                        // Where this callout sits along the route, so the layer can drop it
-                                        // the moment the puck is past it (user 2026-09-17: bubbles hung
-                                        // behind the car and ran into the bottom bar).
-                                        atM?.let { addNumberProperty(NAV_XLABEL_AT_PROP, it) }
-                                        runCatching { f.getStringProperty("name:en") }.getOrNull()?.let { addStringProperty("name:en", it) }
-                                        runCatching { f.getStringProperty("name:latin") }.getOrNull()?.let { addStringProperty("name:latin", it) }
-                                    }
-                                    if (out.size >= 60) break
-                                }
-                                out
-                            }
+                            val scale = navXLabelScale(camZoom)
+                            val points = placeLabels(feats, window, avoidHere, exclude, upcoming, scale)
+                            placedPass = PlacedPass(feats, window, avoidHere, exclude, upcoming)
+                            placedScale = scale
                             val names = points.keys.toList()
                             navLabelFeatures = points.values.toList()
                             if (names != lastApplied) {
@@ -1782,7 +1793,24 @@ fun VelaMapView(
                     }
                 }
             }
-            kotlinx.coroutines.delay(2_000)
+            // Between passes: the camera's zoom moves the bubbles' distances (navXLabelScale), so
+            // they are placed again from the last pass's streets when it has moved enough.
+            repeat((2_000L / NAV_XLABEL_RESCALE_MS).toInt()) {
+                kotlinx.coroutines.delay(NAV_XLABEL_RESCALE_MS)
+                val pass = placedPass ?: return@repeat
+                val z = mapRef?.cameraPosition?.zoom ?: return@repeat
+                val sc = navXLabelScale(z)
+                if (kotlin.math.abs(sc - placedScale) < NAV_XLABEL_RESCALE_STEP) return@repeat
+                placedScale = sc
+                val pts = placeLabels(pass.feats, pass.window, pass.avoid, pass.exclude, pass.upcoming, sc)
+                if (pts.isEmpty()) return@repeat
+                navLabelFeatures = pts.values.toList()
+                runCatching {
+                    style.getSourceAs<GeoJsonSource>(NAV_XLABEL_SRC)?.setGeoJson(FeatureCollection.fromFeatures(pts.values.toList()))
+                    val names = pts.keys.toList()
+                    if (names != lastApplied) { lastApplied = names; resetNavLabelCut(style, navPuck.progressM) }
+                }
+            }
         }
     }
     // Accelerometer feed for the puck's speed Kalman — collected only during nav, written into a
@@ -7332,6 +7360,19 @@ private val NAV_XLABEL_OFFSETS = doubleArrayOf(1.0, 1.4, 1.8, 2.4, 3.0)
 // moved close to the route on purpose in 2026-09-16, because line-center placement had been putting
 // them a block away, and the fix for overlap is a few more meters, not the old behavior.
 private const val NAV_XLABEL_CLEAR_M = 44.0
+/** The cross-street bubbles' distances in meters ([NAV_XLABEL_OFFSET_M], [NAV_XLABEL_CLEAR_M],
+ *  [NAV_XLABEL_MIN_CLEAR_M], [NAV_XLABEL_AVOID_M]) fit the screen at town speed, about zoom 17.5.
+ *  Zoomed in past it they shrink with the zoom, to half at 18.5, so a bubble keeps its place on
+ *  screen: at fixed meters the camera's zoom-in before a turn pushed them off the sides (user
+ *  drive 2026-12-02). Zoomed out they stay as they are. */
+internal fun navXLabelScale(zoom: Double): Double =
+    if (app.vela.ui.AppTune.localOn("xlabelFixed")) 1.0 // dial: the fixed meters, for A/B
+    else Math.pow(2.0, NAV_XLABEL_REF_ZOOM - zoom).coerceIn(0.5, 1.0)
+private const val NAV_XLABEL_REF_ZOOM = 17.5
+/** The bubbles are placed again when [navXLabelScale] has moved this much, checked every
+ *  [NAV_XLABEL_RESCALE_MS]: the street shapes from the last pass are kept, so it is arithmetic. */
+private const val NAV_XLABEL_RESCALE_STEP = 0.08
+private const val NAV_XLABEL_RESCALE_MS = 500L
 private const val NAV_XLABEL_AVOID_M = 30.0 // a callout anchor no nearer a drawn light, stop sign or camera
 private const val NAV_XLABEL_MIN_CLEAR_M = 26.0 // below this the bubble would sit on the driven road
 
@@ -7654,7 +7695,7 @@ private val NAV_LABEL_SLOW_CLASSES = arrayOf("tertiary", "minor")
  *  T-junction endpoint within [touchM]), moved along the street by a rung of [NAV_XLABEL_OFFSETS] x
  *  [NAV_XLABEL_OFFSET_M], on whichever side gives the most clearance from the route, as (lng, lat). Null when the street does not meet the window.
  *  Planar maths at the window's latitude: at a few hundred meters the error is centimeters. */
-private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLng>, touchM: Double = 25.0, avoid: List<LatLng> = emptyList()): Pair<Double, Double>? {
+private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLng>, touchM: Double = 25.0, avoid: List<LatLng> = emptyList(), scale: Double = 1.0): Pair<Double, Double>? {
     if (line.size < 2 || window.size < 2) return null
     val k = Math.cos(Math.toRadians(window[0].lat)) * 111_320.0 // meters per degree of longitude
     val m = 111_320.0 // per degree of latitude
@@ -7713,23 +7754,23 @@ private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLn
     val ax = DoubleArray(avoid.size) { x(avoid[it].lng) }
     val ay = DoubleArray(avoid.size) { y(avoid[it].lat) }
     fun nearFurniture(qx: Double, qy: Double): Boolean {
-        for (i in ax.indices) if (Math.hypot(ax[i] - qx, ay[i] - qy) < NAV_XLABEL_AVOID_M) return true
+        for (i in ax.indices) if (Math.hypot(ax[i] - qx, ay[i] - qy) < NAV_XLABEL_AVOID_M * scale) return true
         return false
     }
     var best: Pair<Double, Double>? = null
     var bestClear = -1.0
     for (mult in NAV_XLABEL_OFFSETS) {
         for (side in intArrayOf(-1, 1)) {
-            val p = at(hitAt + side * NAV_XLABEL_OFFSET_M * mult)
+            val p = at(hitAt + side * NAV_XLABEL_OFFSET_M * mult * scale)
             if (nearFurniture(p.first, p.second)) continue
             val clear = distToWindow(p.first, p.second)
             if (clear > bestClear) { bestClear = clear; best = p }
         }
-        if (bestClear >= NAV_XLABEL_CLEAR_M) break
+        if (bestClear >= NAV_XLABEL_CLEAR_M * scale) break
     }
     // No room on either side: no callout. A bubble that clips the road you are driving is worse
     // than a missing street name (user 2026-09-17).
-    if (bestClear < NAV_XLABEL_MIN_CLEAR_M) return null
+    if (bestClear < NAV_XLABEL_MIN_CLEAR_M * scale) return null
     val pick = best ?: return null
     return (pick.first / k) to (pick.second / m)
 }

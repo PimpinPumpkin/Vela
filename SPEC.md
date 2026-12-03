@@ -3759,6 +3759,15 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - Clearance runs from the route to the bubble's anchor, the tip of its tail. The chip is wider
   than the anchor, so the gap on screen is under `NAV_XLABEL_CLEAR_M` (44 m). Below
   `NAV_XLABEL_MIN_CLEAR_M` (26 m) no callout is drawn.
+- Those meters (offset, clearance, its floor, the furniture gap) fit the screen at town speed,
+  about zoom 17.5 (`NAV_XLABEL_REF_ZOOM`). Zoomed in past it they shrink with the zoom
+  (`navXLabelScale`, down to half at 18.5), so a bubble keeps its place on screen. At fixed
+  meters the camera's zoom-in before a turn pushed them off the screen's sides (user drive
+  2026-12-02). Google Maps, on the same Davis streets, keeps its gray street bubbles right
+  beside the route at every zoom. The pass keeps its streets, and every
+  `NAV_XLABEL_RESCALE_MS` (500 ms) the bubbles are placed again from them when the scale has
+  moved by `NAV_XLABEL_RESCALE_STEP` (0.08). That is arithmetic, with no new map query.
+  Zoomed out they stay at the fixed meters. Dial `xlabelFixed` 1 keeps the fixed meters.
 - A callout covers nothing. A candidate within `NAV_XLABEL_AVOID_M` (30 m) of a drawn light,
   stop sign or camera is skipped (`crossLabelPoint(avoid=)`), and the cross-street layers sit
   below the camera badges, the controls' collision claim and the POI layer, so they yield.
