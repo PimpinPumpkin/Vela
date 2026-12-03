@@ -11,6 +11,36 @@ import org.junit.Test
 /** Directions links other apps hand to a maps app (issue #632). */
 class MapLinkDirectionsTest {
 
+    /** What Vela shares has to be a link a messaging app will make tappable, and one Vela reads back
+     *  as directions. It used to be a `geo:` URI: never linkified, and a point rather than a route. */
+    @Test fun aSharedRouteIsAnHttpsLinkThatParsesBackAsDirections() {
+        val url = MapLinkParser.directionsUrl(38.544907461782995, -121.74052355108655, TravelMode.DRIVE)
+        assertTrue(url.startsWith("https://"))
+        assertEquals("https://www.google.com/maps/dir/?api=1&destination=38.544907,-121.740524&travelmode=driving", url)
+        val back = MapLinkParser.parse(url)!!
+        assertTrue(back.directions)
+        assertEquals(38.544907, back.lat!!, 1e-9)
+        assertEquals(-121.740524, back.lng!!, 1e-9)
+        assertEquals(TravelMode.DRIVE, back.mode)
+        // The sender's own position is not in it.
+        assertNull(back.origin)
+    }
+
+    @Test fun aSharedRouteCarriesTheModeOnScreen() {
+        for ((mode, word) in listOf(TravelMode.WALK to "walking", TravelMode.BICYCLE to "bicycling", TravelMode.TRANSIT to "transit")) {
+            val url = MapLinkParser.directionsUrl(38.5449, -121.7405, mode)
+            assertTrue(url.endsWith("&travelmode=$word"))
+            assertEquals(mode, MapLinkParser.parse(url)!!.mode)
+        }
+        assertFalse(MapLinkParser.directionsUrl(38.5449, -121.7405, null).contains("travelmode"))
+    }
+
+    /** The negative control: the old share parses, but as a pin, not as directions. */
+    @Test fun theOldGeoShareWasNotDirections() {
+        val old = "geo:38.544907461782995,-121.74052355108655?q=38.544907461782995,-121.74052355108655(Davis%20Food%20Co-op)"
+        assertFalse(MapLinkParser.parse(old)!!.directions)
+    }
+
     @Test fun telegramDirectionsButton() {
         // Telegram's LocationActivity.openDirections, with and without a known position.
         val l = MapLinkParser.parse("http://maps.google.com/maps?saddr=38.550000,-121.760000&daddr=38.544900,-121.740500")!!
