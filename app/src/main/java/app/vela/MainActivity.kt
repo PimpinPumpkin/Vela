@@ -57,6 +57,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && handOffToOwnTask()) return
         enableEdgeToEdge()
+        // The volume keys set the guidance voice's volume while Vela is in front, whether or not a
+        // line is playing. With nothing playing, Android otherwise sends them to the ringer, so a
+        // driver who found the directions too quiet turned up the wrong slider. Both voices play as
+        // navigation guidance, which Android keeps on the media volume.
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         // A language change re-creates this Activity so the whole UI re-reads localized resources.
         AppLocale.onLocaleChanged = { recreate() }
         // Picture-in-picture mini map while navigating (user 2026-07-24, the Google Maps
