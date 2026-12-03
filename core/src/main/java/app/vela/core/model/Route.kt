@@ -61,10 +61,13 @@ data class Maneuver(
     val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }
 
     /** The route number of the road you are on [traveledM] meters past this maneuver, as a shield
-     *  reads it: [refHeading] stays on while the road keeps this maneuver's number. */
+     *  reads it: with the letter Google gave where that number began (the latest rename passed that
+     *  has one, else [refHeading]), kept while the road keeps that number. */
     fun shieldRefAt(traveledM: Double): String? {
         val r = roadAt(traveledM).second ?: return null
-        return refHeading?.takeIf { sameRouteNumber(r, ref) }?.let { "$r $it" } ?: r
+        val letter = renames.lastOrNull { it.atMeters <= traveledM && it.refHeading != null && sameRouteNumber(it.ref, r) }?.refHeading
+            ?: refHeading?.takeIf { sameRouteNumber(r, ref) }
+        return letter?.let { "$r $it" } ?: r
     }
 
     /** What the VOICE should say for this maneuver, honoring the spoken-street-names preference. */
@@ -102,8 +105,9 @@ data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val 
  *  "E 8th St"), and the side it turns ([left]; null when the step does not say). */
 data class StepName(val at: LatLng, val road: String?, val left: Boolean?)
 
-/** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref]. */
-data class RoadRename(val atMeters: Double, val road: String?, val ref: String?)
+/** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref].
+ *  [refHeading] is the compass letter Google signs [ref] with from there (HybridRoute.headRefs). */
+data class RoadRename(val atMeters: Double, val road: String?, val ref: String?, val refHeading: String? = null)
 
 /**
  * The shape of a roundabout maneuver, so its glyph can be DRAWN rather than picked from a fixed

@@ -132,8 +132,10 @@ A number gets a compass letter when the signs on the way onto the road gave one:
 a ramp signed "I 80 East". At an ordinary junction there is no sign in the data, so the letter
 comes from Google's own step there ("Turn left onto CA-1 N"): the turn card's shield then reads
 "1 NORTH", as Google's does, and the pill on a stretch known only by its number reads "CA 1 N".
-With neither, the number shows alone. The letter is not worked out from the direction of travel,
-since Interstate 80 East runs north along the bay. The direction of travel only chooses between
+A road that takes the number with no turn gets the letter from Google's step at that place, or,
+when Google has none there, from Google's name for the road at the destination if the route
+arrives on the same number. With neither, the number shows alone. The letter is not worked out
+from the direction of travel, since Interstate 80 East runs north along the bay. The direction of travel only chooses between
 the two when one sign names both.
 
 Where a route number goes straight on under a new name, as CA 1 does from Crossover Drive onto

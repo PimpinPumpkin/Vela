@@ -70,6 +70,37 @@ class HybridRefHeadingTest {
         assertSame(route, HybridRoute.headRoute(route, listOf(StepName(line[5], "CA-35 N", true))))
     }
 
+    @Test fun `a road that takes the number with no turn takes Google's letter there`() {
+        val m = onto(null, road = "Lincoln Way").copy(renames = listOf(RoadRename(500.0, null, "CA 1")))
+        val out = HybridRoute.headRefs(listOf(m), listOf(1000.0), listOf(StepName(corner, "CA-1 N", null))) { 1520.0 }.single()
+        assertEquals("N", out.renames.single().refHeading)
+        assertEquals("CA 1 N", out.shieldRefAt(600.0))
+        assertNull(out.shieldRefAt(400.0))
+    }
+
+    private fun intoArrival(arriveRef: String, leg: Maneuver? = null): List<Maneuver> {
+        val depart = leg ?: Maneuver(ManeuverType.DEPART, "Head north on Lincoln Way", corner, 2000.0, 120.0, road = "Lincoln Way",
+            renames = listOf(RoadRename(300.0, "Martin Luther King Jr Drive", null), RoadRename(800.0, null, "CA 1")))
+        val arrive = Maneuver(ManeuverType.ARRIVE, "Arrive", corner, 0.0, 0.0, ref = arriveRef)
+        return HybridRoute.headRefs(listOf(depart, arrive), listOf(0.0, 2000.0), listOf(StepName(corner, "${arriveRef.replace(' ', '-')} N", null))) { 1960.0 }
+    }
+
+    @Test fun `the stretch into an arrival on the number takes the arrival's letter`() {
+        val out = intoArrival("CA 1")
+        assertEquals("N", out[1].refHeading)
+        assertEquals(listOf(null, "N"), out[0].renames.map { it.refHeading })
+        assertEquals("CA 1 N", roadLabelAt(out, 1, 500.0))
+        assertNull(out[0].shieldRefAt(500.0))
+    }
+
+    @Test fun `an arrival on another number, or a stretch with its own letter, is left alone`() {
+        assertEquals(listOf(null, null), intoArrival("CA 35")[0].renames.map { it.refHeading })
+        val signed = onto("CA 1").copy(type = ManeuverType.DEPART, refHeading = "S")
+        assertEquals("S", intoArrival("CA 1", signed)[0].refHeading)
+        val whole = onto("CA 1").copy(type = ManeuverType.DEPART)
+        assertEquals("N", intoArrival("CA 1", whole)[0].refHeading)
+    }
+
     @Test fun `the pill gives a number-only stretch Google's direction`() {
         val m = onto("CA 1", road = null).copy(refHeading = "N")
         val arrive = Maneuver(ManeuverType.ARRIVE, "Arrive", corner, 0.0, 0.0)

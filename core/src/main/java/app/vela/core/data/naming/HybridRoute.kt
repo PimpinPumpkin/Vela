@@ -475,7 +475,9 @@ object HybridRoute {
      * that number with ("Turn right onto CA-1 N"), as `Maneuver.refHeading`: the turn card's shield
      * then says "NORTH" beside the number, as Google's does. The map data has the number without a
      * direction. A Google step counts from [HEADING_EARLY_M] before the step to [HEADING_LATE_M]
-     * after it, and only for the same route number. [at] is each step's place along Google's line,
+     * after it, and only for the same route number. A silent rename onto a number takes the letter
+     * the same way, as `RoadRename.refHeading`, and so does the stretch that leads into an arrival
+     * on the same number ([headIntoArrival]). [at] is each step's place along Google's line,
      * [along] places Google's steps there.
      */
     internal fun headRefs(
@@ -490,15 +492,52 @@ object HybridRoute {
             }
         }
         if (placed.isEmpty()) return ms
-        return ms.mapIndexed { k, m ->
-            val ref = m.ref?.takeIf { it.isNotBlank() } ?: return@mapIndexed m
-            if (m.refHeading != null || app.vela.core.nav.parseRouteRef(ref).direction != null) return@mapIndexed m
-            val route = app.vela.core.nav.routeKey(ref) ?: return@mapIndexed m
-            val here = at.getOrNull(k) ?: return@mapIndexed m
-            val hit = placed.filter { it.route == route && it.at - here in -HEADING_EARLY_M..HEADING_LATE_M }
-                .minByOrNull { kotlin.math.abs(it.at - here) } ?: return@mapIndexed m
-            m.copy(refHeading = hit.letter)
+        fun letterAt(ref: String?, p: Double): String? {
+            val r = ref?.takeIf { it.isNotBlank() } ?: return null
+            if (app.vela.core.nav.parseRouteRef(r).direction != null) return null
+            val route = app.vela.core.nav.routeKey(r) ?: return null
+            return placed.filter { it.route == route && it.at - p in -HEADING_EARLY_M..HEADING_LATE_M }
+                .minByOrNull { kotlin.math.abs(it.at - p) }?.letter
         }
+        val out = ms.mapIndexed { k, m ->
+            val here = at.getOrNull(k) ?: return@mapIndexed m
+            val head = m.refHeading ?: letterAt(m.ref, here)
+            val renames = m.renames.map { x ->
+                if (x.refHeading != null) x else letterAt(x.ref, here + x.atMeters)?.let { x.copy(refHeading = it) } ?: x
+            }
+            if (head == m.refHeading && renames == m.renames) m else m.copy(refHeading = head, renames = renames)
+        }
+        return headIntoArrival(out)
+    }
+
+    /**
+     * An arrival on a numbered road that has Google's letter gives it to the stretch leading into
+     * it, when that stretch has the same number and no letter of its own. Google names the road at
+     * the destination ("Arrive ... CA-1 N") but often has no step where a number begins with no
+     * turn. The letter goes on the rename that starts the stretch, or on the maneuver when the
+     * stretch is its whole leg.
+     */
+    private fun headIntoArrival(ms: List<Maneuver>): List<Maneuver> {
+        var out = ms
+        for (k in 1 until ms.size) {
+            val end = ms[k]
+            if (end.type != ManeuverType.ARRIVE) continue
+            val letter = end.refHeading ?: continue
+            val route = end.ref?.let { app.vela.core.nav.routeKey(it) } ?: continue
+            val m = out[k - 1]
+            fun on(ref: String?) = ref != null && app.vela.core.nav.routeKey(ref) == route
+            if (!on(m.roadAt(m.distanceMeters).second)) continue
+            if (m.shieldRefAt(m.distanceMeters)?.let { app.vela.core.nav.parseRouteRef(it).direction } != null) continue
+            var i = m.renames.size
+            while (i > 0 && on(m.renames[i - 1].ref)) i--
+            val led = if (i < m.renames.size && !(i == 0 && on(m.ref))) {
+                m.copy(renames = m.renames.mapIndexed { j, x -> if (j == i) x.copy(refHeading = letter) else x })
+            } else {
+                m.copy(refHeading = letter)
+            }
+            out = out.toMutableList().also { it[k - 1] = led }
+        }
+        return out
     }
 
     /** [headRefs] for a whole route whose steps went out as the router gave them (Google's line ran
