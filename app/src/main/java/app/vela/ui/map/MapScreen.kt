@@ -439,8 +439,11 @@ fun MapScreen(
     // composition, so the screen sleeps normally again everywhere else.
     // Not while the drive is paused: a car pulled over with the drive held kept the screen on
     // for as long as it sat there.
-    val keepAwakeOn = remember(state.navigating, state.navPaused) {
-        state.navigating && !state.navPaused &&
+    // Step-by-step transit guidance counts too: a rider watching the stops go by on the card had
+    // the screen go to sleep under them mid-ride.
+    val transitGuiding = state.transitNav?.arrived == false
+    val keepAwakeOn = remember(state.navigating, state.navPaused, transitGuiding) {
+        ((state.navigating && !state.navPaused) || transitGuiding) &&
             context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
                 .getBoolean("keep_screen_on_nav", true)
     }
@@ -2187,6 +2190,7 @@ fun MapScreen(
                 onBack = vm::backTransitNav,
                 onEnd = vm::endTransitNav,
                 onWalkDirections = vm::walkDirections,
+                here = state.myLocation,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
