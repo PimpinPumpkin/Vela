@@ -89,13 +89,18 @@ class CarMapRenderer(
     @Volatile private var targetPuck: LatLng? = null
     @Volatile private var speedMps: Double = 0.0
     @Volatile private var speedLimitKmh: Double? = null
+    @Volatile private var upcomingLimitKmh: Double? = null
+    @Volatile private var upcomingLimitDistM: Double? = null
     private var limitJob: Job? = null
     private var lastLimitLoc: LatLng? = null
     private var lastLimitMs: Long = 0L
+    private var lastWantUpcoming: Boolean = false
+    private var lastLookAheadM: Double = 0.0
     @Volatile private var lastLimitHitLoc: LatLng? = null
     private var lastMaxspeedCenter: LatLng? = null
     private var lastMaxspeedTryMs: Long = 0L
     @Volatile private var maxspeedUris: List<String> = emptyList()
+    private val speedRect = RectF()
     private var center: LatLng? = null
     private var zoom = 16.5
     private var showingWorld = false // the no-location placeholder view is up
@@ -525,8 +530,8 @@ class CarMapRenderer(
                 // fix at driving speed.
                 if (!following) driving = false
                 else if (!driving && driveSpeed > DRIVE_LATCH_MPS && courseKnown) driving = true
-                // Posted speed limit: offline obf graph first, then the streamed maxspeed PMTiles
-                // overlay when no offline graph covers the spot (matching the phone).
+                // Posted + upcoming speed limit: offline obf graph first, then the streamed
+                // maxspeed PMTiles overlay when no offline graph covers the spot (matching the phone).
                 if ((navigating() || driveScreen || driving) && app.vela.ui.SpeedDisplay.on.value) {
                     updateSpeedLimit(here, nowMs)
                 } else {
@@ -534,6 +539,8 @@ class CarMapRenderer(
                     lastLimitLoc = null
                     lastLimitHitLoc = null
                     speedLimitKmh = null
+                    upcomingLimitKmh = null
+                    upcomingLimitDistM = null
                 }
                 // Render once per fix too (not only from the ticker): draw() reads LIVE state, so a
                 // route swap / reroute / faster-route adoption, per-span traffic recolor, the speed
@@ -548,18 +555,34 @@ class CarMapRenderer(
 
     private fun updateSpeedLimit(here: LatLng, nowMs: Long) {
         if (limitJob?.isActive == true) return
+        val lookAheadM = app.vela.ui.SpeedDisplay.upcomingMeters.value.toDouble()
+        val wantUpcoming = app.vela.ui.SpeedDisplay.upcomingOn.value
+        val prefsChanged = wantUpcoming != lastWantUpcoming || (wantUpcoming && lookAheadM != lastLookAheadM)
         val last = lastLimitLoc
-        if (last != null && last.distanceTo(here) < 15.0 && nowMs - lastLimitMs < 2500L) return
+        if (!prefsChanged && last != null && last.distanceTo(here) < 15.0 && nowMs - lastLimitMs < 2500L) return
         lastLimitLoc = here
         lastLimitMs = nowMs
+        lastWantUpcoming = wantUpcoming
+        lastLookAheadM = lookAheadM
+        val ns = navSession.state.value
+        val brg = if (courseKnown) targetHeading else null
+        val route = ns.route
+        val poly = route?.polyline
         limitJob = scope.launch(Dispatchers.IO) {
+            val effectiveBrg = brg ?: if (ns.navigating && poly != null && poly.size >= 2) {
+                app.vela.core.nav.RouteProjection.bearingAt(
+                    poly,
+                    app.vela.core.nav.RouteProjection.cumulative(poly),
+                    ns.nav.traveledM,
+                )
+            } else null
             val streamOverride = app.vela.ui.AppTune.local("streamLimits") == 1.0
             val onDevice = !streamOverride && (
                 obfStore?.coversPoint(here.lat, here.lng)
                     ?: runCatching { routeEngine?.covers(here, here, app.vela.core.model.TravelMode.DRIVE) == true }.getOrDefault(false)
                 )
             val offlineCur = if (streamOverride) null
-            else runCatching { routeEngine?.currentRoadLimit(here.lat, here.lng) }.getOrNull()
+            else runCatching { routeEngine?.currentRoadLimit(here.lat, here.lng, effectiveBrg) }.getOrNull()
             if (!onDevice && offlineCur == null && maxspeedStore != null) {
                 val prevC = lastMaxspeedCenter
                 if (prevC == null || prevC.distanceTo(here) > 5000.0 || (maxspeedUris.isEmpty() && nowMs - lastMaxspeedTryMs >= 60_000L)) {
@@ -578,10 +601,42 @@ class CarMapRenderer(
             }
             val uris = if (onDevice) emptyList() else maxspeedUris
             val cur = offlineCur ?: if (uris.isNotEmpty()) {
-                runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, here.lat, here.lng) }.getOrNull()
+                runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, here.lat, here.lng, effectiveBrg) }.getOrNull()
             } else null
             // Keep the last resolved limit across brief untagged gaps: 300 m offline, 150 m online.
             val forgetM = if (onDevice) 300.0 else 150.0
+            val prevCur = speedLimitKmh
+            val prevHit = lastLimitHitLoc
+            val provisionalCur: Double? = cur ?: if (prevCur != null && prevHit != null && prevHit.distanceTo(here) <= forgetM) prevCur else null
+            val upPair = if (provisionalCur != null && wantUpcoming) {
+                when {
+                    ns.navigating && route != null && poly != null && poly.size >= 2 -> {
+                        val offlineUp = if (!streamOverride) {
+                            runCatching {
+                                routeEngine?.upcomingRoadLimit(poly, ns.nav.traveledM, lookAheadM, provisionalCur, route.limitSpans)
+                            }.getOrNull()
+                        } else null
+                        offlineUp ?: if (!onDevice && uris.isNotEmpty()) {
+                            runCatching {
+                                app.vela.data.StreamedSpeedLimit.upcomingLimitAlong(uris, poly, ns.nav.traveledM, lookAheadM, provisionalCur)
+                            }.getOrNull()
+                        } else null
+                    }
+                    effectiveBrg != null -> {
+                        val offlineUp = if (!streamOverride) {
+                            runCatching {
+                                routeEngine?.upcomingRoadLimitAhead(here.lat, here.lng, effectiveBrg, lookAheadM, provisionalCur)
+                            }.getOrNull()
+                        } else null
+                        offlineUp ?: if (!onDevice && uris.isNotEmpty()) {
+                            runCatching {
+                                app.vela.data.StreamedSpeedLimit.upcomingLimitAhead(uris, here.lat, here.lng, effectiveBrg, lookAheadM, provisionalCur)
+                            }.getOrNull()
+                        } else null
+                    }
+                    else -> null
+                }
+            } else null
             withContext(Dispatchers.Main.immediate) {
                 if (!isActive) return@withContext
                 val resolvedCur: Double? = if (cur != null) {
@@ -591,8 +646,11 @@ class CarMapRenderer(
                     val hit = lastLimitHitLoc
                     if (speedLimitKmh != null && hit != null && hit.distanceTo(here) <= forgetM) speedLimitKmh else null
                 }
-                val changed = resolvedCur != speedLimitKmh
+                val finalUp = if (resolvedCur != null) upPair else null
+                val changed = resolvedCur != speedLimitKmh || finalUp?.first != upcomingLimitKmh || finalUp?.second != upcomingLimitDistM
                 speedLimitKmh = resolvedCur
+                upcomingLimitKmh = finalUp?.first
+                upcomingLimitDistM = finalUp?.second
                 if (changed) requestRender()
             }
         }
@@ -657,11 +715,17 @@ class CarMapRenderer(
         limitJob = null
         lastLimitLoc = null
         lastLimitMs = 0L
+        lastWantUpcoming = false
+        lastLookAheadM = 0.0
         lastLimitHitLoc = null
         lastMaxspeedCenter = null
         lastMaxspeedTryMs = 0L
         maxspeedUris = emptyList()
         speedLimitKmh = null
+        upcomingLimitKmh = null
+        upcomingLimitDistM = null
+        app.vela.data.StreamedSpeedLimit.clearContinuity()
+        routeEngine?.clearRoadLimitContinuity()
         clearCarCorridor()
         // Session teardown: release the native snapshotter too (onSurfaceDestroyed may not fire on an
         // abnormal projection end). Safe here because stop() is session-scoped, not per-screen.
@@ -1373,7 +1437,8 @@ class CarMapRenderer(
         // Without it the limit sign takes the badge's corner.
         val badge = app.vela.ui.CarSpeed.on.value
         if (badge) {
-            canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
+            speedRect.set(cx - rad, cy - rad, cx + rad, cy + rad)
+            canvas.drawRoundRect(speedRect, 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
             canvas.drawText(unit, cx, cy + 30f * k, badgeUnit)
         }
@@ -1383,21 +1448,61 @@ class CarMapRenderer(
             if (limit <= 0) return
             limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
             val ly = cy
+            val mainLeftEdge: Float
             if (imperial) {
                 val hw = 34f * k; val hh = 44f * k
                 val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 16f - hw
-                val sign = RectF(lx - hw, ly - hh, lx + hw, ly + hh)
-                canvas.drawRoundRect(sign, 9f * k, 9f * k, limitDisc)
-                canvas.drawRoundRect(sign, 9f * k, 9f * k, limitEdge)
+                speedRect.set(lx - hw, ly - hh, lx + hw, ly + hh)
+                canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitDisc)
+                canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitEdge)
                 canvas.drawText("SPEED", lx, ly - 24f * k, limitWord)
                 canvas.drawText("LIMIT", lx, ly - 10f * k, limitWord)
                 canvas.drawText(limit.toString(), lx, ly + 30f * k, limitNum)
+                mainLeftEdge = lx - hw
             } else {
                 val lr = 42f * k
                 val lx = if (badge) cx - rad - 14f * k - lr else vis.right - 16f - lr
                 canvas.drawCircle(lx, ly, lr, limitDisc)
                 canvas.drawCircle(lx, ly, lr, limitRing)
                 canvas.drawText(limit.toString(), lx, ly + 14f * k, limitNum)
+                mainLeftEdge = lx - lr
+            }
+            val upKmh = upcomingLimitKmh
+            val upDist = upcomingLimitDistM
+            if (app.vela.ui.SpeedDisplay.upcomingOn.value && upKmh != null && upDist != null && upDist > 0.0) {
+                val upLimit = (if (imperial) upKmh / 1.609344 else upKmh).roundToInt()
+                if (upLimit > 0 && upLimit != limit) {
+                    val distText = app.vela.ui.formatDistance(upDist)
+                    limitNum.color = LIMIT_INK
+                    limitNum.textSize = 25f * k
+                    val upCy = ly - 8f * k
+                    val upX: Float
+                    if (imperial) {
+                        val uw = 25f * k; val uh = 24f * k
+                        upX = mainLeftEdge - 12f * k - uw
+                        speedRect.set(upX - uw, upCy - uh, upX + uw, upCy + uh)
+                        limitEdge.strokeWidth = 2.2f * k
+                        canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitDisc)
+                        canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitEdge)
+                        canvas.drawText(upLimit.toString(), upX, upCy + 9f * k, limitNum)
+                    } else {
+                        val ur = 28f * k
+                        upX = mainLeftEdge - 12f * k - ur
+                        limitRing.strokeWidth = 5f * k
+                        canvas.drawCircle(upX, upCy, ur, limitDisc)
+                        canvas.drawCircle(upX, upCy, ur, limitRing)
+                        canvas.drawText(upLimit.toString(), upX, upCy + 9f * k, limitNum)
+                    }
+                    badgeUnit.textSize = 15f * k
+                    val tw = badgeUnit.measureText(distText)
+                    val pillPadX = 6f * k
+                    speedRect.set(upX - tw * 0.5f - pillPadX, ly + 22f * k, upX + tw * 0.5f + pillPadX, ly + 44f * k)
+                    canvas.drawRoundRect(speedRect, 8f * k, 8f * k, badgeBg)
+                    val prevCol = badgeUnit.color
+                    badgeUnit.color = Color.WHITE
+                    canvas.drawText(distText, upX, ly + 38f * k, badgeUnit)
+                    badgeUnit.color = prevCol
+                }
             }
         }
     }
@@ -1420,8 +1525,15 @@ class CarMapRenderer(
         val k = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f // the speed badge's scale
         roadText.textSize = 26f * k
         val padX = 18f * k
-        // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at k = 1.
-        val reserve = 200f * k + 16f
+        // The speed corner: the badge (92), limit sign (up to 84), and optional upcoming sign (~68) with gaps.
+        val imperial = app.vela.ui.Units.imperial.value
+        val curLimitDisp = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() } ?: 0
+        val upLimitDisp = upcomingLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() } ?: 0
+        val hasUpcoming = app.vela.ui.SpeedDisplay.on.value &&
+            app.vela.ui.SpeedDisplay.upcomingOn.value &&
+            curLimitDisp > 0 && upLimitDisp > 0 && upLimitDisp != curLimitDisp &&
+            (upcomingLimitDistM ?: 0.0) > 0.0
+        val reserve = (if (hasUpcoming) 272f else 200f) * k + 16f
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
         var text = android.text.TextUtils.ellipsize(road, roadText, room, android.text.TextUtils.TruncateAt.END).toString()

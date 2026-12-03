@@ -201,7 +201,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The route line curves through a turn the way a car does instead of folding at the corner.
 - The route line is drawn down the middle of the map's roads, where Google's own line would sit a
   lane to one side.
-- Your speed and the posted limit. "Show speed and speed limit" hides them.
+- Your speed and the posted limit. "Show speed and speed limit" hides them, and "Show upcoming speed limit changes" previews the next speed limit and distance ahead on your route or current road (100 m to 1 km).
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
   only for now.
 - "Road ahead bar" is a strip with the traffic, lights, stop signs, crossings and cameras still
@@ -422,9 +422,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   results show their fuel price.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate, the posted
-  limit (from a downloaded region or streamed online), and the road ahead bar when turned on;
-  your speed too if you switch it on, since the car has its own speedometer. The map turns with the
-  car, tilts and zooms out with speed.
+  limit (from a downloaded region or streamed online, plus the upcoming limit change when turned
+  on), and the road ahead bar when turned on; your speed too if you switch it on, since the car
+  has its own speedometer. The map turns with the car, tilts and zooms out with speed.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   speed badge and limit sign in free drive too, Search, Saved and Settings. A list button brings
   up Home, Work, recents and nearby categories, and Search with nothing typed lists them too.

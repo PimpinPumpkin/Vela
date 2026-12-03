@@ -330,6 +330,11 @@ off the list when it has been.
   `CarFraming.routeBarBounds`; SPEC 10.2, 10.6): unit-tested only, not yet driven on a head unit
   to verify road-ahead bar clearance beside dynamic turn cards.
 
+- Upcoming speed-limit change preview (`SpeedDisplay.upcomingOn`), heading-aligned limit snapping
+  and free-drive road walk (`ObfRouteEngine`, `StreamedSpeedLimit`, `CarMapRenderer`; SPEC 4.5,
+  4.7b, 10.6): unit-tested only. Not yet driven on a road or head unit to verify the car road-name
+  pill clearance and free-drive fork/bend look-ahead.
+
 - Toll prices from the toll file (#954, from #965; SPEC 4.3): on the API 26 emulator a Vaughan to
   Markham drive showed "Toll about $8.94 + $5.30 fee" and "$10.00 + $5.30 fee" on its two 407
   routes (the overnight band, so one price each). Not yet seen: a range at rush hour, the

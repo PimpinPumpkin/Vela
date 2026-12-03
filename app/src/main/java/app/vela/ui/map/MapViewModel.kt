@@ -153,6 +153,8 @@ data class MapUiState(
     val speedLimitKmh: Double? = null, // posted limit of the current road (OSM maxspeed via the obf engine),
                                        // km/h; null = unknown/untagged/no offline graph → badge hidden.
                                        // Converted to the display unit at the badge.
+    val upcomingSpeedLimitKmh: Double? = null,
+    val upcomingSpeedLimitDistM: Double? = null,
     val navStarved: Boolean = false, // navigating but guidance hasn't received a usable (GPS, ≤50 m
                                      // accuracy) fix in a while — drives the "Searching for GPS" chip
                                      // when coarse fixes keep the ordinary stale timer from firing
@@ -540,6 +542,7 @@ class MapViewModel @Inject constructor(
                                                           // "forget a stale limit after driving far off it" clear
     @Volatile private var lastOverlayLimitHitLoc: LatLng? = null
     private var limitJob: Job? = null // single-flight the off-thread maxspeed snap
+    private var overlayUpcomingJob: Job? = null
     private val noticePrefs = appContext.getSharedPreferences("vela_notices", Context.MODE_PRIVATE)
 
     // The nav side (start/stop/demo/replay, the nav-state observer, dead reckoning, the corridor
@@ -1371,18 +1374,62 @@ class MapViewModel @Inject constructor(
      * (untagged road / no offline graph / pre-`max_speed` graph) hides the badge; a stale non-null is kept
      * until a new road resolves so it doesn't flicker off between snaps.
      */
+    private fun currentLimitHeading(): Double? {
+        val st = _state.value
+        val movingBrg = st.myBearing?.toDouble()?.takeIf {
+            (st.mySpeed ?: 0f) >= 1.5f || app.vela.ui.DrivingMode.on.value
+        }
+        if (movingBrg != null) return movingBrg
+        if (st.navigating) {
+            val poly = st.activeRoute?.polyline
+            if (poly != null && poly.size >= 2) {
+                return app.vela.core.nav.RouteProjection.bearingAt(
+                    poly,
+                    app.vela.core.nav.RouteProjection.cumulative(poly),
+                    st.nav.traveledM,
+                )
+            }
+        }
+        return null
+    }
+
     private fun updateSpeedLimit(here: LatLng) {
         val last = lastLimitLoc
         if (last != null && last.distanceTo(here) < 18.0) return
         if (limitJob?.isActive == true) return
         lastLimitLoc = here
         limitJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val kmh = runCatching { routeEngine.currentRoadLimit(here.lat, here.lng) }.getOrNull()
+            val headingDeg = currentLimitHeading()
+            val kmh = runCatching { routeEngine.currentRoadLimit(here.lat, here.lng, headingDeg) }.getOrNull()
+            val upcoming = if (kmh != null && app.vela.ui.SpeedDisplay.on.value && app.vela.ui.SpeedDisplay.upcomingOn.value) {
+                val lookAheadM = app.vela.ui.SpeedDisplay.upcomingMeters.value.toDouble()
+                val st = _state.value
+                val route = st.activeRoute
+                val routePoly = route?.polyline
+                when {
+                    st.navigating && routePoly != null && routePoly.size >= 2 ->
+                        runCatching { routeEngine.upcomingRoadLimit(routePoly, st.nav.traveledM, lookAheadM, kmh, route.limitSpans) }.getOrNull()
+                    headingDeg != null && ((st.mySpeed ?: 0f) >= 2.0f || app.vela.ui.DrivingMode.on.value) ->
+                        runCatching { routeEngine.upcomingRoadLimitAhead(here.lat, here.lng, headingDeg, lookAheadM, kmh) }.getOrNull()
+                    else -> null
+                }
+            } else null
             coroutineContext.ensureActive() // canceled mid-snap by clearSpeedLimit (stopNav/replay teardown)?
                                             // throw rather than resurrect the badge the teardown just cleared (audit 2026-07-06)
             if (kmh != null) {
                 lastLimitHitLoc = here
-                if (kmh != _state.value.speedLimitKmh) _state.update { it.copy(speedLimitKmh = kmh) }
+                if (kmh != _state.value.speedLimitKmh ||
+                    upcoming?.first != _state.value.upcomingSpeedLimitKmh ||
+                    upcoming?.second != _state.value.upcomingSpeedLimitDistM
+                ) {
+                    _state.update {
+                        it.copy(
+                            speedLimitKmh = kmh,
+                            upcomingSpeedLimitKmh = upcoming?.first,
+                            upcomingSpeedLimitDistM = upcoming?.second,
+                        )
+                    }
+                }
             } else if (_state.value.speedLimitKmh != null) {
                 // Untagged snap. Keep the last limit across a brief gap between tagged segments, but
                 // CLEAR it once we've driven far past where it was last resolved — else turning off a
@@ -1390,7 +1437,20 @@ class MapViewModel @Inject constructor(
                 // than blank, since it actively misinforms).
                 val hit = lastLimitHitLoc
                 if (hit == null || hit.distanceTo(here) > SPEED_LIMIT_FORGET_M) {
-                    _state.update { it.copy(speedLimitKmh = null) }
+                    _state.update {
+                        it.copy(
+                            speedLimitKmh = null,
+                            upcomingSpeedLimitKmh = null,
+                            upcomingSpeedLimitDistM = null,
+                        )
+                    }
+                } else if (_state.value.upcomingSpeedLimitKmh != null || _state.value.upcomingSpeedLimitDistM != null) {
+                    _state.update {
+                        it.copy(
+                            upcomingSpeedLimitKmh = null,
+                            upcomingSpeedLimitDistM = null,
+                        )
+                    }
                 }
             }
         }
@@ -7936,13 +7996,37 @@ class MapViewModel @Inject constructor(
     fun navOverview() = nav.navOverview()
     fun toggleNavNorthUp() = nav.toggleNavNorthUp()
 
+    fun refreshUpcomingSpeedLimit() {
+        lastLimitLoc = null
+        if (!app.vela.ui.SpeedDisplay.on.value || !app.vela.ui.SpeedDisplay.upcomingOn.value) {
+            overlayUpcomingJob?.cancel()
+            if (_state.value.upcomingSpeedLimitKmh != null || _state.value.upcomingSpeedLimitDistM != null) {
+                _state.update { it.copy(upcomingSpeedLimitKmh = null, upcomingSpeedLimitDistM = null) }
+            }
+            return
+        }
+        val here = _state.value.myLocation ?: return
+        if (!_state.value.replaying || _state.value.demoDriving) {
+            updateSpeedLimit(here)
+            if (_state.value.speedLimitKmh == null && _state.value.speedLimitOverlayKmh != null) {
+                onOverlayRoadLimit(_state.value.speedLimitOverlayKmh)
+            }
+        }
+    }
+
     /** Reset the speed-limit badge + its throttle state (shared by nav-stop and replay-teardown so the
      *  next drive/replay starts clean - else a stale limit could flash near the last drive's end point). */
     private fun clearSpeedLimit() {
         limitJob?.cancel()
+        overlayUpcomingJob?.cancel()
         lastLimitLoc = null
         lastLimitHitLoc = null
         lastOverlayLimitHitLoc = null
+        app.vela.data.StreamedSpeedLimit.clearContinuity()
+        routeEngine.clearRoadLimitContinuity()
+        if (_state.value.upcomingSpeedLimitKmh != null || _state.value.upcomingSpeedLimitDistM != null) {
+            _state.update { it.copy(upcomingSpeedLimitKmh = null, upcomingSpeedLimitDistM = null) }
+        }
     }
 
     /** VelaMapView reports romanized road names (local -> basemap Latin) as nav tiles load (issue
@@ -10224,17 +10308,27 @@ class MapViewModel @Inject constructor(
     private suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? {
         val uris = runCatching { maxspeedStore.sourcesFor(near, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
         return { p ->
-            if (limitsOnPhone(p)) runCatching { routeEngine.currentRoadLimit(p.lat, p.lng) }.getOrNull()
+            if (limitsOnPhone(p)) runCatching { routeEngine.currentRoadLimit(p.lat, p.lng, recordContinuity = false) }.getOrNull()
             else if (uris.isEmpty()) null
-            else runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, p.lat, p.lng) }.getOrNull()
+            else runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, p.lat, p.lng, recordContinuity = false) }.getOrNull()
         }
     }
 
     private fun refreshMaxspeedOverlay(center: LatLng? = mapCenter ?: _state.value.myLocation) {
         if (_state.value.replaying && !_state.value.demoDriving) {
-            if (_state.value.maxspeedOverlays.isNotEmpty() || _state.value.speedLimitOverlayKmh != null) {
+            if (_state.value.maxspeedOverlays.isNotEmpty() || _state.value.speedLimitOverlayKmh != null ||
+                _state.value.upcomingSpeedLimitKmh != null || _state.value.upcomingSpeedLimitDistM != null
+            ) {
+                overlayUpcomingJob?.cancel()
                 lastOverlayLimitHitLoc = null
-                _state.update { it.copy(maxspeedOverlays = emptyList(), speedLimitOverlayKmh = null) }
+                _state.update {
+                    it.copy(
+                        maxspeedOverlays = emptyList(),
+                        speedLimitOverlayKmh = null,
+                        upcomingSpeedLimitKmh = if (it.speedLimitKmh == null) null else it.upcomingSpeedLimitKmh,
+                        upcomingSpeedLimitDistM = if (it.speedLimitKmh == null) null else it.upcomingSpeedLimitDistM,
+                    )
+                }
             }
             return
         }
@@ -10247,11 +10341,16 @@ class MapViewModel @Inject constructor(
             val onDevice = limitsOnPhone(c)
             val uris = if (onDevice) emptyList() else runCatching { maxspeedStore.sourcesFor(c, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
             if (uris != _state.value.maxspeedOverlays || (uris.isEmpty() && _state.value.speedLimitOverlayKmh != null)) {
-                if (uris.isEmpty()) lastOverlayLimitHitLoc = null
+                if (uris.isEmpty()) {
+                    overlayUpcomingJob?.cancel()
+                    lastOverlayLimitHitLoc = null
+                }
                 _state.update {
                     it.copy(
                         maxspeedOverlays = uris,
                         speedLimitOverlayKmh = if (uris.isEmpty()) null else it.speedLimitOverlayKmh,
+                        upcomingSpeedLimitKmh = if (uris.isEmpty() && it.speedLimitKmh == null) null else it.upcomingSpeedLimitKmh,
+                        upcomingSpeedLimitDistM = if (uris.isEmpty() && it.speedLimitKmh == null) null else it.upcomingSpeedLimitDistM,
                     )
                 }
             }
@@ -10286,6 +10385,53 @@ class MapViewModel @Inject constructor(
         if (effectiveKmh != before.speedLimitOverlayKmh) {
             android.util.Log.i("VelaSpeedB", "overlay maxspeed=$effectiveKmh km/h (offline=${before.speedLimitKmh})")
             _state.update { it.copy(speedLimitOverlayKmh = effectiveKmh) }
+        }
+        overlayUpcomingJob?.cancel()
+        val st = _state.value
+        if (st.speedLimitKmh != null) return
+        if (effectiveKmh == null || !app.vela.ui.SpeedDisplay.on.value || !app.vela.ui.SpeedDisplay.upcomingOn.value) {
+            if (st.upcomingSpeedLimitKmh != null || st.upcomingSpeedLimitDistM != null) {
+                _state.update { it.copy(upcomingSpeedLimitKmh = null, upcomingSpeedLimitDistM = null) }
+            }
+            return
+        }
+        val uris = st.maxspeedOverlays
+        if (here == null || uris.isEmpty()) return
+        val lookAheadM = app.vela.ui.SpeedDisplay.upcomingMeters.value.toDouble()
+        val routePoly = st.activeRoute?.polyline?.takeIf { st.navigating && it.size >= 2 }
+        val canRoute = routePoly != null
+        val movingBrg = st.myBearing?.toDouble()?.takeIf {
+            (st.mySpeed ?: 0f) >= 1.5f || app.vela.ui.DrivingMode.on.value
+        }
+        val canFreeDrive = !canRoute && movingBrg != null && ((st.mySpeed ?: 0f) >= 2.0f || app.vela.ui.DrivingMode.on.value)
+        if (!canRoute && !canFreeDrive) {
+            if (st.upcomingSpeedLimitKmh != null || st.upcomingSpeedLimitDistM != null) {
+                _state.update { it.copy(upcomingSpeedLimitKmh = null, upcomingSpeedLimitDistM = null) }
+            }
+            return
+        }
+        overlayUpcomingJob = viewModelScope.launch(Dispatchers.IO) {
+            val upcoming = runCatching {
+                when {
+                    routePoly != null ->
+                        app.vela.data.StreamedSpeedLimit.upcomingLimitAlong(uris, routePoly, st.nav.traveledM, lookAheadM, effectiveKmh)
+                    movingBrg != null ->
+                        app.vela.data.StreamedSpeedLimit.upcomingLimitAhead(uris, here.lat, here.lng, movingBrg, lookAheadM, effectiveKmh)
+                    else -> null
+                }
+            }.getOrNull()
+            coroutineContext.ensureActive()
+            if (_state.value.speedLimitKmh == null &&
+                (upcoming?.first != _state.value.upcomingSpeedLimitKmh ||
+                    upcoming?.second != _state.value.upcomingSpeedLimitDistM)
+            ) {
+                _state.update {
+                    it.copy(
+                        upcomingSpeedLimitKmh = upcoming?.first,
+                        upcomingSpeedLimitDistM = upcoming?.second,
+                    )
+                }
+            }
         }
     }
 

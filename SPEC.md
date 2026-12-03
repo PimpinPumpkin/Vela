@@ -887,6 +887,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route or the road ahead on the phone and car screen |
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false; `RouteBarPref.carOn`, `car_route_bar_on`, true | the road-ahead strip on the phone, and on the car screen when "Road ahead bar on the car screen" is on |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
@@ -1919,6 +1920,20 @@ Android runtime requirements, all set before any OsmAnd class loads:
 - `PlatformUtil.setOsmandRegions(OsmandRegions(false))` and
   `RoutePlannerFrontEnd.CALCULATE_MISSING_MAPS = false`. Otherwise `searchRoute` loads a
   world-regions index from the working directory, which is read-only on Android.
+
+Offline speed-limit lookup (`ObfRouteEngine`):
+
+- `currentRoadLimit` snaps within `LIMIT_SNAP_M` (25 m) to a drivable road matching travel heading
+  within `SNAP_BEARING_TOL_DEG` (35 degrees), preferring a road connected to the last matched way
+  within `CONTINUITY_SNAP_M` (15 m) so skewed bridges and underpasses do not swap limits; reads the
+  directional `maxspeed` in the travel sense and blanks on `none` or 150 km/h and up. The UI holds
+  the last limit across untagged gaps up to `SPEED_LIMIT_FORGET_M` (300 m).
+- `upcomingRoadLimit` reads `Route.limitSpans` when present (requiring at least 20 m of changed
+  limit) or samples the route every 40 m (refined to 10 m on transition, confirmed 25 m past).
+- `upcomingRoadLimitAhead` walks connected drivable ways ahead within `lookAheadMeters` (100 to
+  1,000 m), stopping at bends over `FREE_DRIVE_MAX_TURN_DEG` (35 degrees) or
+  `FREE_DRIVE_NODE_TURN_DEG` (30 degrees), heading drift over `FREE_DRIVE_MAX_DRIFT_DEG` (45 degrees),
+  or ambiguous forks, requiring 20 m of changed limit.
 
 ### 4.6 The navigation loop
 
@@ -3404,10 +3419,15 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   `HiddenWebView.request` stops a page whose request was cancelled or timed out, and logs each
   page asked, answered, given up and destroyed under `VelaWeb`.
 - The streamed speed limit is read, not mounted (`data/StreamedSpeedLimit`): the tile under the
-  car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest tagged line within
-  20 m, twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
-  holds the last resolved streamed limit across brief untagged spans up to 150 m while moving or
-  navigating. Mounted as an invisible layer, every tile the tilted view covered was requested.
+  car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest heading-aligned
+  tagged line within `SNAP_M` (20 m, within `SNAP_BEARING_TOL_DEG` 35 degrees, preferring a road
+  connected to the last match within `CONTINUITY_SNAP_M` 12 m to hold over skewed bridges and
+  underpasses), twelve tiles kept, an empty tile asked again after 60 s. `upcomingLimitAlong`
+  samples every 40 m (refined to 10 m on transition, confirmed 25 m past); `upcomingLimitAhead`
+  walks connected lines across tile edges with the same 35/30/45 degree limits and 20 m span
+  minimum. `MapViewModel.onOverlayRoadLimit` holds the last resolved streamed limit across brief
+  untagged spans up to 150 m while moving or navigating. Mounted as an invisible layer, every tile
+  the tilted view covered was requested.
 - The streamed archive carries `maxspeed:conditional`. `OsmMaxspeed.conditionalKmh` applies its
   time rules at the phone's local time on every lookup: hour ranges, past midnight included,
   optionally after weekdays. The last rule in force wins. Weather, weight, date ranges and a rule
@@ -7866,11 +7886,16 @@ the same `:core` singletons as the phone (`CarDeps`).
   badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off, user 2026-10-15) draws the car's
   own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a
-  speedometer. `CarMapRenderer.updateSpeedLimit` reads offline `.obf` limits first
-  (`routeEngine.currentRoadLimit`) when an installed region's real boundary covers the fix
-  (`ObfStore.coversPoint`) and falls back to `MaxspeedOverlayStore` and `StreamedSpeedLimit` online
-  (retaining the last resolved limit across untagged gaps up to 300 m offline and 150 m online).
-  The spoken speeding alert is a separate setting. The car's limit sign follows the
+  speedometer. Also nested under it, "Show upcoming speed limit changes" (`SpeedDisplay.upcomingOn`,
+  `speed_upcoming_on`, default off) and its distance slider (`SpeedDisplay.upcomingMeters`,
+  `speed_upcoming_m`, 100 to 1,000 m, default 300 m) sample along the active route or walk the
+  connected road ahead in free drive and draw a compact secondary speed limit sign with distance
+  when the limit ahead differs. `CarMapRenderer.updateSpeedLimit` reads offline `.obf` limits
+  first (`routeEngine.currentRoadLimit`, `upcomingRoadLimit`, `upcomingRoadLimitAhead`) when an
+  installed region's real boundary covers the fix (`ObfStore.coversPoint`) and falls back to
+  `MaxspeedOverlayStore` and `StreamedSpeedLimit` online (retaining the last resolved limit
+  across untagged gaps up to 300 m offline and 150 m online). The spoken speeding alert is a
+  separate setting. The car's limit sign follows the
   phone's: the "SPEED LIMIT" rectangle in miles, the red-ring disc in kilometers, and a red
   number past 3 mph or 5 km/h over.
 - The guidance voice is band-limited by the protocol: the Android Auto guidance stream is 16 kHz

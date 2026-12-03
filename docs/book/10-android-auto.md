@@ -9,13 +9,14 @@ their times, and start the drive.
 
 The drive screen is the map with your arrow and the route, a turn card with lane arrows, the
 arrival estimate, and two round buttons, mute and end; pausing and the search along the route are
-done on the phone. A second row on the map recenters and shows the rest of the route. The posted limit sits in
-the bottom corner when Vela knows it; your speed sits beside it only if "Your speed on the car
-screen" is on under Settings > Navigation, since the car has a speedometer of its own. "Lane
-guidance on the car screen", there and in the car's settings, turns the lane arrows off. The turn
-card then does not grow as a turn comes near, which would make Zoom to the next turn pull back out.
-When "Road ahead bar" and "Road ahead bar on the car screen" are on, the strip along the left edge
-shows traffic and upcoming lights, stop signs, crossings, humps, cameras and limit drops.
+done on the phone. A second row on the map recenters and shows the rest of the route. The posted limit
+(and upcoming limit change, when enabled) sits in the bottom corner when Vela knows it; your speed
+sits beside it only if "Your speed on the car screen" is on under Settings > Navigation, since the
+car has a speedometer of its own. "Lane guidance on the car screen", there and in the car's
+settings, turns the lane arrows off. The turn card then does not grow as a turn comes near, which
+would make Zoom to the next turn pull back out. When "Road ahead bar" and "Road ahead bar on the
+car screen" are on, the strip along the left edge shows traffic and upcoming lights, stop signs,
+crossings, humps, cameras and limit drops.
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list
@@ -50,8 +51,9 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
   phone's navigation controller through `CarBridge`, or are loaded by the car renderer when the
   phone app was never opened. Plate cameras come from the bundled camera
   set ([chapter 3](03-cameras.md)).
-- The speed limit is read from a downloaded region's routing file ([chapter 8](08-offline.md)),
-  falling back to the streamed speed-limit overlay online as the phone does.
+- The speed limit (and upcoming speed limit change) is read from a downloaded region's routing file
+  ([chapter 8](08-offline.md)), falling back to the streamed speed-limit overlay online as the
+  phone does.
 
 ## How it is decided
 
