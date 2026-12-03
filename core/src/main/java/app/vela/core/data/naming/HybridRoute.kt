@@ -441,8 +441,9 @@ object HybridRoute {
     /**
      * Exit steps carried over from the open router ([fromOpen]) with no exit number take the
      * number of Google's exit at the same place ([signs], `Route.exitSigns`), and keep their own
-     * sign text. The router on the phone gives no number, and Google's exits were only applied
-     * inside the stretches (LineNamer): a faster route whose exit sat outside every stretch said
+     * sign text. The open router (the OSRM server) has a number only where OpenStreetMap marks
+     * the junction on its way, and Google's exits were only applied inside the stretches
+     * (LineNamer): a faster route whose exit sat outside every stretch said
      * "Take the exit toward ..." where the first route had said its number (user drive
      * 2026-12-02). [at] is each step's place along Google's line, [along] places a sign there.
      */

@@ -1267,8 +1267,9 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     are said once: 13 matched, 2 added where the tiles had no link (Denver exit 284, San
     Francisco exit 423A), 1 moved back 296 m. Two sides were wrong from the bend and are
     Google's now. The 39 lines without replies are unchanged.
-  - On a hybrid route, an exit step the open router gives outside every stretch has no number
-    (the phone's router gives none). `HybridRoute.numberOpenExits` gives it the number of
+  - On a hybrid route, an exit step the open router (the OSRM server) gives outside every
+    stretch can come without a number: OSRM has one only where OpenStreetMap marks the junction
+    on the way it takes. `HybridRoute.numberOpenExits` gives it the number of
     Google's exit from 150 m before it to 400 m after, and it keeps its own signs ("Take the
     exit toward X" becomes "Take exit 75 toward X"). Before, a faster route whose exit sat
     outside the stretches lost the number the first route had said (user drive 2026-12-02).
