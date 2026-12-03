@@ -2572,8 +2572,9 @@ fun VelaMapView(
     }
     val latestFix = rememberUpdatedState(myLocation)
     val latestMs = rememberUpdatedState(maxspeedOverlays)
-    LaunchedEffect(speedOverlayOn) {
-        if (!speedOverlayOn) { onRoadLimitKmh(null); return@LaunchedEffect }
+    val overlayActive = speedOverlayOn || app.vela.ui.DrivingMode.on.value
+    LaunchedEffect(overlayActive) {
+        if (!overlayActive) { onRoadLimitKmh(null); return@LaunchedEffect }
         while (true) {
             val fix = latestFix.value
             val uris = latestMs.value

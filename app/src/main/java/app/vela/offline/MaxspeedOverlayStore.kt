@@ -58,6 +58,8 @@ class MaxspeedOverlayStore @Inject constructor(
 
     /** The streamed `pmtiles://https://…` source URIs for the overlays covering [center] (smallest region
      *  first, so a state overlay wins over a whole-country one). Empty when no overlay covers the point. */
-    suspend fun sourcesFor(center: LatLng, manifestUrl: String): List<String> =
-        manifest(manifestUrl).filter { it.covers(center) }.sortedBy { it.area() }.map { "pmtiles://${it.url}" }
+    suspend fun sourcesFor(center: LatLng, manifestUrl: String): List<String> {
+        RegionPolys.ensureLoaded(context)
+        return manifest(manifestUrl).filter { it.covers(center) }.sortedBy { it.area() }.map { "pmtiles://${it.url}" }
+    }
 }

@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -61,6 +62,8 @@ class CarMapRenderer(
     private val locationProvider: LocationProvider,
     private val navSession: NavSession,
     private val routeEngine: RouteEngine? = null,
+    private val maxspeedStore: app.vela.offline.MaxspeedOverlayStore? = null,
+    private val obfStore: app.vela.offline.ObfStore? = null,
 ) : SurfaceCallback {
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
@@ -85,6 +88,13 @@ class CarMapRenderer(
     @Volatile private var targetPuck: LatLng? = null
     @Volatile private var speedMps: Double = 0.0
     @Volatile private var speedLimitKmh: Double? = null
+    private var limitJob: Job? = null
+    private var lastLimitLoc: LatLng? = null
+    private var lastLimitMs: Long = 0L
+    @Volatile private var lastLimitHitLoc: LatLng? = null
+    private var lastMaxspeedCenter: LatLng? = null
+    private var lastMaxspeedTryMs: Long = 0L
+    @Volatile private var maxspeedUris: List<String> = emptyList()
     private var center: LatLng? = null
     private var zoom = 16.5
     private var showingWorld = false // the no-location placeholder view is up
@@ -475,12 +485,6 @@ class CarMapRenderer(
                     zoom = 16.5; zoomTarget = 16.5
                     center = here
                 }
-                // Posted speed limit (offline graph's max_speed) while navigating — null off-graph/online.
-                // The graph LocationIndex snap runs OFF the main thread (this collector is on
-                // Main.immediate; a synchronous mmap snap every fix would jank the render loop).
-                speedLimitKmh = if ((navigating() || driveScreen) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
-                    withContext(Dispatchers.Default) { runCatching { routeEngine?.currentRoadLimit(here.lat, here.lng) }.getOrNull() }
-                else null
                 // The arrow's heading (the ticker eases toward this, so it never snap-rotates):
                 //  1. Moving with a TRUSTWORTHY GPS course → the actual travel direction (what the
                 //     phone nav uses; correct even when off-route). A stationary or low-confidence
@@ -500,6 +504,16 @@ class CarMapRenderer(
                 // fix at driving speed.
                 if (!following) driving = false
                 else if (!driving && driveSpeed > DRIVE_LATCH_MPS && courseKnown) driving = true
+                // Posted speed limit: offline obf graph first, then the streamed maxspeed PMTiles
+                // overlay when no offline graph covers the spot (matching the phone).
+                if ((navigating() || driveScreen || driving) && app.vela.ui.SpeedDisplay.on.value) {
+                    updateSpeedLimit(here, nowMs)
+                } else {
+                    limitJob?.cancel()
+                    lastLimitLoc = null
+                    lastLimitHitLoc = null
+                    speedLimitKmh = null
+                }
                 // Render once per fix too (not only from the ticker): draw() reads LIVE state, so a
                 // route swap / reroute / faster-route adoption, per-span traffic recolor, the speed
                 // badge, and the auto-recenter flip must repaint even when the puck is momentarily
@@ -509,6 +523,58 @@ class CarMapRenderer(
             }
         }
         startTicker()
+    }
+
+    private fun updateSpeedLimit(here: LatLng, nowMs: Long) {
+        if (limitJob?.isActive == true) return
+        val last = lastLimitLoc
+        if (last != null && last.distanceTo(here) < 15.0 && nowMs - lastLimitMs < 2500L) return
+        lastLimitLoc = here
+        lastLimitMs = nowMs
+        limitJob = scope.launch(Dispatchers.IO) {
+            val streamOverride = app.vela.ui.AppTune.local("streamLimits") == 1.0
+            val onDevice = !streamOverride && (
+                obfStore?.coversPoint(here.lat, here.lng)
+                    ?: runCatching { routeEngine?.covers(here, here, app.vela.core.model.TravelMode.DRIVE) == true }.getOrDefault(false)
+                )
+            val offlineCur = if (streamOverride) null
+            else runCatching { routeEngine?.currentRoadLimit(here.lat, here.lng) }.getOrNull()
+            if (!onDevice && offlineCur == null && maxspeedStore != null) {
+                val prevC = lastMaxspeedCenter
+                if (prevC == null || prevC.distanceTo(here) > 5000.0 || (maxspeedUris.isEmpty() && nowMs - lastMaxspeedTryMs >= 60_000L)) {
+                    lastMaxspeedTryMs = nowMs
+                    val fetched = runCatching {
+                        maxspeedStore.sourcesFor(here, app.vela.core.config.VelaLinks.maxspeedManifest())
+                    }.getOrDefault(emptyList())
+                    if (fetched.isNotEmpty()) {
+                        maxspeedUris = fetched
+                        lastMaxspeedCenter = here
+                    }
+                }
+            } else if (onDevice && (maxspeedUris.isNotEmpty() || lastMaxspeedCenter != null)) {
+                maxspeedUris = emptyList()
+                lastMaxspeedCenter = null
+            }
+            val uris = if (onDevice) emptyList() else maxspeedUris
+            val cur = offlineCur ?: if (uris.isNotEmpty()) {
+                runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, here.lat, here.lng) }.getOrNull()
+            } else null
+            // Keep the last resolved limit across brief untagged gaps: 300 m offline, 150 m online.
+            val forgetM = if (onDevice) 300.0 else 150.0
+            withContext(Dispatchers.Main.immediate) {
+                if (!isActive) return@withContext
+                val resolvedCur: Double? = if (cur != null) {
+                    lastLimitHitLoc = here
+                    cur
+                } else {
+                    val hit = lastLimitHitLoc
+                    if (speedLimitKmh != null && hit != null && hit.distanceTo(here) <= forgetM) speedLimitKmh else null
+                }
+                val changed = resolvedCur != speedLimitKmh
+                speedLimitKmh = resolvedCur
+                if (changed) requestRender()
+            }
+        }
     }
 
     /** Steady loop that eases the displayed puck/bearing toward the GPS targets, so the map glides
@@ -566,6 +632,15 @@ class CarMapRenderer(
         collectJob = null
         tickerJob?.cancel()
         tickerJob = null
+        limitJob?.cancel()
+        limitJob = null
+        lastLimitLoc = null
+        lastLimitMs = 0L
+        lastLimitHitLoc = null
+        lastMaxspeedCenter = null
+        lastMaxspeedTryMs = 0L
+        maxspeedUris = emptyList()
+        speedLimitKmh = null
         // Session teardown: release the native snapshotter too (onSurfaceDestroyed may not fire on an
         // abnormal projection end). Safe here because stop() is session-scoped, not per-screen.
         runCatching { snapshotter?.cancel() }
@@ -1028,9 +1103,9 @@ class CarMapRenderer(
             }
             if (!navigating()) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, snap, at, i + 1, sx, sy) } }
             runCatching { drawPuck(canvas, snap, sx, sy, camUsed) } // puck always drawn
-            // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
+            // The speed badge on the drive screen, in drive mode, and in free-drive, unless Settings > Navigation
             // "Show speed and speed limit" is off (issue #625).
-            if ((navigating() || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
+            if ((navigating() || driveScreen || driving) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
             if (navigating()) runCatching { drawRoadName(canvas) }
             runCatching { drawAttribution(canvas) }
         } finally {

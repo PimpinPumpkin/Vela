@@ -54,6 +54,15 @@ class ObfStore @Inject constructor(
     fun installedIds(): Set<String> =
         readIndex().keys.filter { File(root, "$it.obf").let { f -> f.exists() && f.length() > 0 } }.toSet()
 
+    /** Whether an installed `.obf` file's real boundary ([RegionPolys], else bbox) covers ([lat],[lng]). */
+    fun coversPoint(lat: Double, lng: Double): Boolean {
+        RegionPolys.ensureLoaded(context)
+        return readIndex().any { (id, b) ->
+            File(root, "$id.obf").let { f -> f.exists() && f.length() > 0 } &&
+                (RegionPolys.covers(id, lat, lng) ?: RegionPolys.boxCovers(b[0], b[1], b[2], b[3], lat, lng))
+        }
+    }
+
     /** Download [region]'s obf to `obf/<id>.obf` and register it. 0..100 progress. [active]
      *  false mid-stream aborts quietly (the cancel button's hook, same contract as
      *  the old graph download). */
