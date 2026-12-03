@@ -2239,6 +2239,12 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - On a drive an exit's near line keeps its lanes, as Google's: "Use the right lane to take exit
   519B". A turn's near line says none: Google's "At the light, turn right onto El Camino Avenue"
   followed "At the next light, use the right two lanes to turn right."
+- A step's lanes are OSRM's at its own intersection (`RouteGeometry.stepLanes`). Turning across
+  a divided road, OSRM puts the step on the first carriageway, where every lane goes straight
+  across and all are valid, and the turn's split at the second one: with every lane valid at the
+  first, the first intersection within `DIVIDED_LANES_M` (30 m) after it with the same number of
+  lanes and a split gives them (`DividedRoadLanesTest`). The second carriageway was 9 m on where
+  Google said "use the left two lanes to turn left" and Vela said none.
 - On a drive a turn made from the one lane at its own edge says no lanes (`spokenLanes`): "In a
   quarter mile, turn right onto Howe Avenue", not "use the right lane to". Google left the lane
   out at both such turns on the Davis and Sacramento fixture drives and said it for two lanes

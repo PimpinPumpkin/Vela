@@ -1198,13 +1198,7 @@ object RouteGeometry {
         // Per-lane turn guidance for the Google-style diagram: the maneuver's own intersection
         // (intersections[0]) carries the approach lanes — each lane's allowed arrows + whether it
         // serves this turn (`valid`). Absent on most steps (only turns/exits with mapped lanes).
-        val lanes = s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject
-            ?.get("lanes")?.jsonArray?.mapNotNull { el ->
-                val o = el.jsonObject
-                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
-                    ?: return@mapNotNull null
-                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
-            }.orEmpty()
+        val lanes = stepLanes(s, LatLng(lat, lng))
         // A ferry leg: the foot profile marks it with mode "ferry", the bicycle profile with the
         // intersection class "ferry" (its mode there is "pushing bike"). It is said as such, not as
         // a turn onto the ferry's name.
@@ -1232,6 +1226,38 @@ object RouteGeometry {
             lanes = lanes,
         )
     }
+
+    /**
+     * The lanes of step [s] for the lane diagram and the voice: its own intersection's
+     * (`intersections[0]`). Turning across a divided road, OSRM puts the step on the first
+     * carriageway, where every lane goes straight across and all count as valid, and gives the
+     * turn's own split at the second carriageway a few meters on. With every lane valid at the
+     * first, the first intersection within [DIVIDED_LANES_M] after it with the same number of
+     * lanes and a split is taken instead.
+     */
+    private fun stepLanes(s: JsonObject, at: LatLng): List<Lane> {
+        val ixs = s["intersections"]?.jsonArray ?: return emptyList()
+        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> =
+            ix.jsonObject["lanes"]?.jsonArray?.mapNotNull { el ->
+                val o = el.jsonObject
+                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?: return@mapNotNull null
+                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
+            }.orEmpty()
+        val own = ixs.firstOrNull()?.let(::lanesOf).orEmpty()
+        if (own.size < 2 || !own.all { it.valid }) return own
+        for (ix in ixs.drop(1)) {
+            val loc = ix.jsonObject["location"]?.jsonArray ?: break
+            val la = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: break
+            val lo = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: break
+            if (at.distanceTo(LatLng(la, lo)) > DIVIDED_LANES_M) break
+            val l = lanesOf(ix)
+            if (l.size == own.size && l.any { it.valid } && l.any { !it.valid }) return l
+        }
+        return own
+    }
+    /** How far past a step's first carriageway its second one is looked for, in meters. */
+    private const val DIVIDED_LANES_M = 30.0
 
     /** A SIGNLESS, DEAD-STRAIGHT "on ramp" is a divided-road transition, not a ramp (real-drive
      *  report 2026-07-21: "take the ramp" spoken while going straight on the same physical road

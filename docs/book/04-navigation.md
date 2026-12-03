@@ -125,7 +125,9 @@ The card moves to the next step when the car is at the turn: 2.5 s ahead at spee
 than 5 m ahead at a crawl. Waiting at a stop line before a turn, the card still shows that
 turn. The voice says "turn left" 25 m out either way.
 
-- The first prompt for a step leads with lane guidance when the step has lanes. A ramp on the
+- The first prompt for a step leads with lane guidance when the step has lanes. A left turn
+  across a divided road takes its lanes from the far carriageway, where the router marks which
+  lanes turn; at the near one it counts every lane. A ramp on the
   same side does not say the side again: "Use the right lane to take the ramp toward ...". On a
   drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
   as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
