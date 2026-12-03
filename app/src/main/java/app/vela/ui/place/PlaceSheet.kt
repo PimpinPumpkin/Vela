@@ -226,6 +226,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.vela.core.location.PlusCodeLabel
 import app.vela.core.model.AboutSection
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
@@ -1257,6 +1258,29 @@ fun PlaceSheet(
                     Text(addr, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
                     IconButton(onClick = { copyText(context, addr, R.string.place_address_copied) }) {
                         Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_address), tint = dim, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            // The plus code of the spot, worked out on the phone: "G7V5+XR Davis" when the address names
+            // the town, the whole code otherwise. A tap on the copy button puts it on the clipboard.
+            val plusCode = remember(place.location.lat, place.location.lng, place.address) {
+                PlusCodeLabel.label(place.location.lat, place.location.lng, place.address)
+            }
+            // Held back while the address is still loading, or the whole code turns into the short one under the finger.
+            if (plusCode.isNotEmpty() && !resolving && (!place.address.isNullOrBlank() || !detailsLoading)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Sym.Map, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(plusCode, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
+                    IconButton(onClick = {
+                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cb.setPrimaryClip(ClipData.newPlainText("plus code", plusCode))
+                        Toast.makeText(context, context.getString(R.string.place_plus_code_copied), Toast.LENGTH_SHORT).show()
+                    }) {
+                        Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_plus_code), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
             }

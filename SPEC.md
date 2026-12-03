@@ -1100,6 +1100,11 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- A plus code row follows the address row on every sheet, dropped pins included. `PlusCodeLabel.label`
+  encodes the point to ten digits (`PlusCode.encode`, the Open Location Code specification, no network)
+  and drops the first four characters when `townFromAddress` finds a town in a comma-separated address
+  of three or more parts: "G7V5+XR Davis". The row waits for the address while the details load; a
+  dropped pin shows the whole code until its address is known. Its button copies the text shown.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
