@@ -429,7 +429,7 @@
     <string name="settings_spoken_detail_brief">Kort</string>
     <string name="settings_spoken_detail_exits">Alleen snelwegafritten</string>
     <string name="settings_spoken_detail_hint">Kort meldt elke afslag één keer, zonder straatnaam. Alleen snelwegafritten blijft stil in de stad en meldt afritten, splitsingen en afslagen bij hoge snelheid.</string>
-    <string name="mapvm_voice_lang_missing">Gesproken instructies vereisen een %1$s-stem, voeg er een toe via Instellingen → Stem</string>
+    <string name="mapvm_voice_lang_missing">Gesproken instructies vereisen een stem voor %1$s. Voeg er een toe via Instellingen → Stem</string>
     <string name="mapvm_no_track_to_replay">Die rit heeft geen spoor om te herhalen</string>
     <string name="mapvm_replaying">%1$s herhalen…</string>
     <string name="mapvm_export_saved_subject">Vela opgeslagen plaatsen (%1$d)</string>
@@ -687,8 +687,8 @@
     <string name="settings_theme_amoled">AMOLED-zwart</string>
     <string name="place_review_more">Meer</string>
     <string name="place_review_less">Minder</string>
-    <string name="settings_traffic_lights">Stoplicht-aanwijzingen</string>
-    <string name="settings_traffic_lights_hint">Gesproken herkenningspunten: na het stoplicht afslaan. Alleen Engels, standaard uit.</string>
+    <string name="settings_traffic_lights">Verkeerslichten en stopborden in aanwijzingen</string>
+    <string name="settings_traffic_lights_hint">Gesproken herkenningspunten: \"bij het stoplicht, rechts afslaan\", \"bij het stopbord, links afslaan\". Niet in elke taal.</string>
     <string name="map_asr_downloading">Vela Voice-micro wordt gedownload · %1$d %%</string>
     <string name="map_asr_installing">Vela Voice-micro wordt geïnstalleerd…</string>
     <string name="map_asr_waiting">Vela Voice-micro · wacht op de Vela-stem</string>
@@ -788,7 +788,7 @@
     <string name="settings_building_debug">Debug gebouwenlaag</string>
     <string name="settings_building_debug_hint">Toont een klein label op de kaart met de status van het aanvullen van gebouwen (uit / niets hier / verborgen / tekenen). Hulpmiddel om te testen; zet uit voor normaal gebruik.</string>
     <string name="settings_nav_trace">Trace van navigatiesoepelheid</string>
-    <string name="settings_nav_trace_hint">Legt vast hoe de kaartcamera beweegt terwijl je navigeert, zodat een schokkende of zwevende kaart onderzocht kan worden. Bevat geen locatiegegevens, alleen richtingen, snelheden en tijden, dus je kunt het veilig aan een bugrapport toevoegen.</string>
+    <string name="settings_nav_trace_hint">Legt vast hoe de kaartcamera beweegt terwijl je navigeert, zodat een schokkende of zwevende kaart onderzocht kan worden. Het bevat geen locatiegegevens en ritten die je hieronder selecteert en deelt.</string>
     <string name="settings_nav_trace_export">Navigatietrace delen</string>
     <string name="settings_nav_trace_empty">Nog geen trace opgenomen. Navigeer eerst ergens naartoe.</string>
     <string name="settings_voice_vela_name">Vela-stem (%1$s)</string>
@@ -1611,4 +1611,15 @@
     <string name="settings_toll_option_hint">Vraagt bij het pannen van een rit, ook om dezelfde reis waarbij tol wordt vermeden. Als de snelste route verschilt, is deze gemarkeerd. Er kan tol worden geheven en de route zonder tol wordt ernaast vermeld, elk met zijn eigen tijd en afstand. Nog één routebeschrijving aanvraag per reis.</string>
     <string name="mapvm_gpx_matching">%1$s overeenstemmen met de wegen…</string>
     <string name="settings_car_lanes_hint">Uit, de afslagkaart van de auto vertoont geen rijstroken, waardoor deze niet inzoomt wanneer de afslag nadert. De telefoon blijft ze weergeven.</string>
+    <string name="mapscreen_vela_voice">Vela voice</string>
+    <string name="settings_smooth_zoom">Vloeiend zoomen</string>
+    <string name="settings_smooth_zoom_hint">Een knijpgebaar zoomt met elke snelheid en glijdt na een veeggebaar verder. Uit: de oudere gebaren.</string>
+    <string name="settings_limit_drop_alert">Waarschuwen voordat de snelheidslimiet daalt</string>
+    <string name="settings_limit_drop_alert_hint">Toont een kaart voordat de aangegeven limiet op de route scherp daalt, tot een kilometer verderop bij snelwegsnelheid, en markeert deze op de weg vooruit. Eén keer per daling, en niet als je al langzaam genoeg gaat.</string>
+    <string name="settings_limit_drop_min">Waarschuwen voor een daling van tenminste</string>
+    <string name="settings_limit_drop_voice">Luid uitspreken</string>
+    <string name="settings_limit_drop_voice_hint">Zegt ook de nieuwe limiet door de navigatiestem. Uit toont alleen de kaart.</string>
+    <string name="nav_limit_drop_card">Snelheidslimiet %1$d %2$s verderop</string>
+    <string name="nav_limit_drop_spoken_kmh">Verderop: Snelheidslimiet daalt naar %1$d kilometer per uur</string>
+    <string name="nav_limit_drop_spoken_mph">Verderop: Snelheidslimiet fagot naar %1$d miles per uur</string>
 </resources>

@@ -240,9 +240,6 @@ Small items, one pull request each.
 - A resumed drive keeps its stops. After the app is killed mid-drive, the resume offer restores
   the destination, label and mode only: the remaining stops and a saved route's hidden points
   are gone (`NavController.persistNav`).
-- On-street bike lanes. Painted lanes (`cycleway=lane`) are not in the OpenMapTiles schema and
-  need a baked layer, never a per-viewport Overpass query. The painted-roads test under
-  "Richer roads" draws them.
 - Street View: walking can step to a neighbor from a different year (the neighbor graph
   carries no date), higher-zoom tiles on pinch-in, and hiding the pill where there is no
   coverage.
@@ -279,9 +276,6 @@ off the list when it has been.
   Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
   says the turn ahead (SPEC 4.6, Pause): a session test; not yet driven.
-- A car in its lane short of a turn no longer counts as going straight on where the route turns
-  (SPEC 4.6, `STRAIGHT_AHEAD_SHARE`): unit tests and the engine inputs of a recorded drive replayed;
-  not yet driven.
 
 - A match whose road pieces came back late takes the tiles' street names and marks the route
   short of names, so a re-check renames it (SPEC 4.2, `StretchNamer`). A stand-in waits for
@@ -290,8 +284,6 @@ off the list when it has been.
   leaves Wi-Fi.
 - On a drive, no lane line for a turn made from the one lane at its own edge (SPEC 4.6): unit
   tests and a mock drive on a 4a; not yet heard on a drive.
-- Arrival in Google's words with no side known: "You will arrive at your destination" (SPEC
-  4.6): unit tests and a mock drive on a 4a; not yet heard on a drive.
 - Lane arrows when no lane has an arrow the way of the turn: the lane the data marks for it
   draws the turn's arrow, lit, on the card and the car (SPEC 10.2, `laneArrows`). Unit tests and
   the car's lane bitmap drawn through the app's code; not yet seen on a drive.
@@ -329,17 +321,11 @@ off the list when it has been.
   measured on a mock turn from a stop on a 4a. A real drive's nav trace would show how far a
   car's own stops overshoot with the accelerometer helping.
 
-
 - A paused drive that stays paused (route work in flight canceled, auto-resume only going the
   route's way), the "Continue on" opener for a start while already rolling, a drive off its route
   drawn where the car is, and straight-on-where-the-route-turns counted as off route two fixes
   past the corner (SPEC 4.6, Pause, Progress and off route): session and engine tests, and a mock
   drive past a corner on a Pixel 4a. Not yet seen on a drive.
-
-- A reroute whose first turn is too near to make shows at once and is swapped quietly once the
-  car is past that turn (`followLate`; SPEC 4.6, Rerouting): `LateTurnSessionTest`, and a mock
-  drive straight past a turn on a Pixel 4a (the route showed when the first answer landed and
-  was updated twice in 2.5 s). Not yet seen leaving a real parking lot.
 
 - Turns placed on the line's corners (`StepFit`; SPEC 4.2, Steps on the line): not yet heard on
   an arrival through a parking lot, or on a ramp's bare turn now said onto its road.
@@ -438,7 +424,6 @@ off the list when it has been.
 - A place's address takes Google's when it has a house number and the first fill did not:
   unit-tested. The race between the two fills was not reproduced on the 4a.
 
-
 - Unnamed car parks show their P under the open places layer and Google's dots (issue #935,
   `vela-osm-parking`): seen on the 4a at the reporter's lot; frame rate measured in Shinjuku.
   Not looked at in a city with many unnamed lots at z15 to z16, where clutter would show.
@@ -481,13 +466,14 @@ off the list when it has been.
   route that goes on. Not yet seen on a drive.
 - A re-drive (`replayLive`) of a real drive's file on a phone: tried on mock drives on the 4a
   only. A real drive's `N` lines have been replayed through the engine at a desk.
-- A missed exit on I 80 at Davis (mock drive on the 4a): every answer went on to the next exit,
-  none was flagged as turning round, and the reroute was adopted in 1.2 s; missing the next
-  exit too, the second in 1.0 s.
 
 - TalkBack on the turn card (#851, `TurnCardText`): the arrow's description was read from a UI
   dump only, not heard. Still unlike Google: the "Then" tab names the next step (Google shows
   the arrow only), and where Google's card knows more than the step text, Vela shows the text.
+- Settings backup file (#951, `SettingsBackup`): export without places and import with the
+  restart seen on a Pixel 5, a changed setting and one left at its default both restored. Not
+  yet checked: export with places and import on a fresh install (Home, Work, saved routes,
+  recents and the custom font coming across).
 - Data job fixes: the camera bake asks for CSV and tries again, the maxspeed bake skips a
   region with no tagged roads, a failed velamaps.org deploy no longer stops GitHub Pages, and
   the baseline profile run warns instead of failing when it may not open a pull request. Each
@@ -533,13 +519,12 @@ off the list when it has been.
 - A Google place asked for as the place, so the route ends at its entrance point
   (`DestinationPlaces`): checked live on twelve fixture stores, the built request answering the
   same route as the web client's own form. Not seen on a drive.
-- A recheck on the same roads never offered as a faster route (`RouteGeometry.sameRoad`):
-  unit-tested. Not seen on a drive.
 - A bare turn just past a ramp start said as a keep, and a lane clause on a ramp not saying the
   side twice: unit-tested, and a recorded loop ramp replayed says "Keep right". Not heard.
+- A tiles' exit, ramp or keep on the side the line first moves off the road to (`LineNamer`
+  link side): unit-tested with a lane beside the highway and a 270 degree loop, and 10 links on
+  the captured lines moved, none against OSRM. Not seen on a drive.
 - Arrival short of the last turn only after 10 stopped fixes: unit-tested. Not seen on a drive.
-- A fork on an exit ramp kept as its own step instead of folded into the exit: unit-tested with
-  a fork 60 m and 300 m past the exit. Not heard on a drive.
 - A bare exit worded "Take the ramp toward" the road after it, and a next step due at once said
   with the turn ("Take the ramp, then keep left"): unit-tested, and a recorded drive
   replayed through the voice went from 30 lines to 27 with none a second apart. Not heard on a
@@ -812,6 +797,32 @@ off the list when it has been.
   `ShownDistance`): on a Pixel 4a with mock fixes held in Davis and the map over San Francisco,
   coffee's first card and its sheet read 64.5 mi. Not yet checked: Open now, the Distance sort,
   a map dot's sheet, and a search along a route keeping its distance along the route.
+- Bike-share stations on the map (`BikeShareStations`, `BikeShareMapLayer`, SPEC 8): seen on a
+  Pixel through adb, light and dark, in English and Spanish, over Lyon (bikes only: its feed has
+  no dock counts) and over a feed that repeats one dock count under each bike model. Seen in the
+  log: a request a minute with the app on screen, none with the layer off, below z15, in the
+  background or during a simulated drive, and one at once on return. A Google bike rental listing
+  ("Estación de alquiler de bicicletas") opens with no departure board. Central Paris draws
+  Vélib's stations and no operator's parking spots. The box asks for the station systems'
+  stations only (`providerGroups`, SPEC 8): over central Paris at z16, one system and 19 stations
+  in 1.4 KB, where every operator's were 362 in 20.8 KB. On an Android 14 emulator's release
+  build: Lyon and central Paris, OK on a station through the D-pad map target opens it, and a
+  bike route preview keeps the stations. The operator rules sorted all twenty operators in ten
+  city centers' replies (SPEC 8). Not seen: the counts against a station's own display, a feed
+  that sends `numDocksAvailable` and the AMOLED theme.
+- Bike-share stations and stop icons keeping up while the map follows a moving fix (`ViewFetch`):
+  a request that is out is no longer canceled by the next view. Tested in units and on a still
+  phone; not seen on the move, where one run at about 26 km/h had asked for no stations in 2.5
+  minutes.
+- Bike-share trips on the Bike tab, with their stations' counts and guidance on the ride
+  (`BikeShareTripSearch`, `Transitous.planBikeShare`, SPEC 8): seen on a Pixel through adb in
+  Spanish and dark mode. Lyon, Part-Dieu to Vieux Lyon: two Vélov rides above "Your bike" in the
+  Google-style picker, the free bikes at each pickup (amber at one), one trip open at a time, and
+  the opened trip drawn in teal beside the bike route. Earlier, from the transit tab: the bike
+  router's steps, the spoken line for the ride in guidance, Vélib' rides only in central Paris,
+  and no bike-share request with the chip off. Not seen: a feed with dock counts, the guide moving
+  on at the return station with a real fix, the classic panel, English, the light theme, "Use
+  less data" and a D-pad device.
 
 ### Open from the October 2026 audit
 
@@ -931,6 +942,43 @@ Found reading everything since 0.4.1912 and not fixed yet.
   would be counted from the region's roads on the phone. Landmarks ("after the McDonald's") from
   the place packs need to know a place stands at the corner and is seen from the road, and a
   wrong one is worse than none. Not started.
+- Bike-share coverage past Transitous. The stations layer shows what Transitous carries: 428
+  rental providers on 2026-10-22, most in France, Norway, Germany and Switzerland. Capital
+  Bikeshare is listed and returned no stations in DC. A missing system is one entry in
+  Transitous's `feeds/<country>.json` (`"spec": "gbfs"`). Wider coverage means reading each
+  operator's GBFS directly (1,264 systems in MobilityData's catalog), which needs a bake of each
+  system's area. The CityBikes API (300 requests an hour, attribution required) is the last
+  resort. Not started.
+- Traffic controls, speed cameras, Flock cameras, transit lines and the satellite depth check
+  still cancel their request for each new view, so while the map follows a moving fix a reply
+  slower than the second between views never lands. They can ask through `ViewFetch` as the
+  stop icons and bike-share stations do.
+- Bike share in directions, the stations on the way. Bike-share trips are on the Bike tab
+  with their stations' counts and guidance on the ride (SPEC 8, Bike share in directions), and
+  the counts are the ones fetched with the trip. Still to do: a check of both stations on the
+  way that offers the nearest other one when the pickup runs out of bikes or the return fills. Most feeds on the
+  public instance give no dock counts (none for Lyon, Paris, Bordeaux, Berlin, Montreal or
+  Brussels on 2026-11-04), so the return check works only where one does. Not started.
+- Bike share on a trip with stops. Such a trip gets no bike-share trip today, only a line saying
+  so: the planner's `via` takes up to two transit stop ids and no coordinate. One plan per stretch
+  (start to the first stop, then on from each stop at the time the last stretch arrives), joined
+  into one trip, would give it: the bike goes back to a station near each stop and another is
+  taken after it. One more request per stop. Not started.
+- A bike lanes layer, and bike routes that show their lanes. The map draws separate cycleways
+  only (`vela-bikeroutes`, OSM `highway=cycleway`). Lanes and tracks along a road (`cycleway`,
+  `cycleway:left`, `cycleway:right` or `cycleway:both` set to `lane`, `track` or
+  `shared_lane`), bicycle streets (`bicycle_road`, `cyclestreet`) and signed routes
+  (`route=bicycle` relations) are not in the OpenMapTiles schema. They need a baked layer per
+  region, never a per-viewport Overpass query: a bake like the painted-roads one under "Richer
+  roads", streamed through `StreamedPmtiles`, part of a region download, behind a Layers switch.
+  Routing already prefers lanes: the on-phone bicycle profile and Valhalla at `use_roads` 0.1
+  read the same OSM tags. Two gaps remain. The fastest fallback (`routed-bike`, Google's bike
+  alternates) ignores lanes, and the route chooser never says how much of a route has one.
+  Valhalla's `trace_attributes`, which `ValhallaRouter` already calls for map matching, returns
+  `edge.cycle_lane` (none, shared, dedicated, separated) for each edge. A 2.6 km San Francisco
+  trip came back 10% separated path, 52% painted lane, 3% shared lane and 36% plain road. That
+  split goes on each bike route card and can color the line; offline, the baked layer gives
+  it. Not started.
 
 ## Big bets
 

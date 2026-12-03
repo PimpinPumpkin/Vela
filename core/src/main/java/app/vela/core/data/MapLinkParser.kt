@@ -27,8 +27,11 @@ data class MapLink(
     val heading: Double? = null,
     /** The panorama a Street View link names, when it names one. */
     val panoId: String? = null,
+    /** A `?cid=` link's place id (decimal), which says nothing about where the place is; the app
+     *  has Google's page rewrite it to the place's own URL (issue #1020). */
+    val cid: String? = null,
 ) {
-    val hasTarget: Boolean get() = !query.isNullOrBlank() || (lat != null && lng != null) || (streetView && panoId != null)
+    val hasTarget: Boolean get() = !query.isNullOrBlank() || (lat != null && lng != null) || (streetView && panoId != null) || cid != null
 
     /** What the link calls this place, for showing it before it is looked up: its name or
      *  address as the link spells it, else its coordinate. */
@@ -313,11 +316,16 @@ object MapLinkParser {
         // A place link's `data=...!3d<lat>!4d<lng>` is the PLACE's own coordinate; the `@lat,lng`
         // is where the sharer's map was centered, which can be a block or more away. Prefer it.
         val pin = Regex("""!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)""").find(raw)
+        // The older `ll=lat,lng` (embeds and other apps' links still send it) where nothing else
+        // says where.
+        val ll = queryParam(raw, "ll")?.let { COORD.matchEntire(decode(it).trim()) }
         val lat = pin?.groupValues?.get(1)?.toDoubleOrNull() ?: AT.find(raw)?.groupValues?.get(1)?.toDoubleOrNull()
+            ?: ll?.groupValues?.get(1)?.toDoubleOrNull()
         val lng = pin?.groupValues?.get(2)?.toDoubleOrNull() ?: AT.find(raw)?.groupValues?.get(2)?.toDoubleOrNull()
+            ?: ll?.groupValues?.get(2)?.toDoubleOrNull()
         // Google web links carry zoom after the @coords: /@38.5,-121.7,15z (sometimes fractional).
-        val zoom = Regex("""@-?\d{1,3}\.\d+,-?\d{1,3}\.\d+,(\d+(?:\.\d+)?)z""")
-            .find(raw)?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it in 1.0..21.0 }
+        val zoom = (Regex("""@-?\d{1,3}\.\d+,-?\d{1,3}\.\d+,(\d+(?:\.\d+)?)z""")
+            .find(raw)?.groupValues?.get(1) ?: queryParam(raw, "z"))?.toDoubleOrNull()?.takeIf { it in 1.0..21.0 }
         val place = Regex("""/place/([^/@?]+)""").find(raw)?.groupValues?.get(1)
         val search = Regex("""/search/([^/@?]+)""").find(raw)?.groupValues?.get(1)
         val q = queryParam(raw, "q") ?: queryParam(raw, "query")
@@ -327,7 +335,8 @@ object MapLinkParser {
         query?.trim()?.let { COORD.matchEntire(it) }?.let {
             return MapLink(lat = it.groupValues[1].toDoubleOrNull(), lng = it.groupValues[2].toDoubleOrNull(), zoom = zoom)
         }
-        return MapLink(query = query, lat = lat, lng = lng, zoom = zoom, featureId = featureId)
+        val cid = queryParam(raw, "cid")?.takeIf { it.length in 1..24 && it.all(Char::isDigit) }
+        return MapLink(query = query, lat = lat, lng = lng, zoom = zoom, featureId = featureId, cid = cid)
     }
 
     private val FEATURE_ID = Regex("""!1s(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)""")

@@ -90,8 +90,11 @@ and a near one without it ("At the light, turn left onto 5th Street"; "Take exit
 23 m/s that is "In 800 meters, take exit 10 toward El Camino Avenue" and "Take exit 10" 250 m
 out, as Google says them. A distance said 10 s out is out of date
 before the line ends. The near prompt names a turn close after it ("Turn left onto 5th Street,
-then take the ramp on the right"), and that turn still gets its own line once the corner is 15 m
-behind, if the line can end before the next corner at the car's speed. A car slowing for the light
+then take the ramp on the right"): up to 350 m past an exit or fork, and up to 200 m between two
+town turns, which take longer to drive. That turn still gets its own line once the corner is 15 m
+behind, if the line can end before the next corner at the car's speed. A turn further on has its
+own far prompt, with its distance. When one prompt stands for both, it keeps the distance unless
+it already says "At the light" or "At the stop sign". A car slowing for the light
 hears it there; one rolling through the second turn gets the buzz and no words. Recorded on two Davis drives, Google said its near line 93 to 160 m out and nothing
 after it; Vela's old line at the turn started 12 to 30 m out and played through the corner.
 On a numbered highway with nothing to do for a while the voice says so, as Google's does:
@@ -461,6 +464,10 @@ spoken line. Focus anywhere on the card stops the clock, which gives a phone dri
 time it needs. At zero the route is taken. With "Take faster routes automatically" off, the
 offer is dismissed at zero. It never stays on screen waiting for an answer.
 
+Taking it says "Taking the faster route." and the new route's first step, unless that step is
+the departure: the car is already on the road, so the line for the road ahead comes next instead
+(`fasterRouteLine`). A bare departure once said "Start your route" on a freeway.
+
 Turning off "Live traffic re-checks" stops all of this. Reroutes still happen.
 
 ### Losing GPS
@@ -536,7 +543,7 @@ LOT_DEST_BACK_M = 400   // the turn into a parking lot is looked for this far be
   at the near distance: "In 150 meters, Davis Food Co-op will be on your right". Either way it is
   said once, and never while off route.
 - The side is where the stop's pin sits against the road at the stop (`NavEngine.stopSide`). A
-  pin within 8 m of the line, or a line that bends more than 45 degrees there (a corner), gives
+  pin within 5 m of the line, or a line that bends more than 45 degrees there (a corner), gives
   "will be ahead" instead of a side that could be wrong.
 - A way into a lot ends with the turn off the street and often a turn or two between the
   aisles, all with no name. Vela looks at up to three such turns in the last 400 m before the

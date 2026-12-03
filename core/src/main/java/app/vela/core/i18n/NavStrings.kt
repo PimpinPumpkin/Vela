@@ -279,6 +279,9 @@ object EnNavStrings : NavStrings {
     override fun spokenDistance(meters: Double, imperial: Boolean): String = if (imperial) {
         val feet = meters * 3.28084
         if (feet < 800) "${(if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50)} feet"
+        // "A quarter mile" is 1,320 feet: nearer than about 1,150 it says too much. Google says
+        // "800 feet" and "1,000 feet" here. No comma: SpeechText splits a line at commas.
+        else if (feet < 1150) "${(feet / 100).roundToInt().coerceAtMost(10) * 100} feet"
         else {
             // Sub-mile distances SPEAK at quarter-mile granularity (user 2026-07-16: the voice
             // read "zero point five miles"; a human says "half a mile"). Google phrases the

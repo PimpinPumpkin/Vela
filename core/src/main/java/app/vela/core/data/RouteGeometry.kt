@@ -418,7 +418,10 @@ object RouteGeometry {
             // enter step and an exit step), so it is filled in a pass over the raw step objects
             // rather than inside osrmStep, which only ever sees one.
             val geoms = roundaboutGeometries(steps)
-            steps.mapIndexedNotNull { i, s -> osrmStep(s, geoms[i])?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m } }
+            steps.mapIndexedNotNull { i, s ->
+                val prevRef = steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull
+                osrmStep(s, geoms[i], prevRef)?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
+            }
         }
         // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
         // each via. Drop those so it reads as one continuous trip — keep only the first DEPART and
@@ -755,8 +758,36 @@ object RouteGeometry {
             inComplex = folded < EXIT_COMPLEX_GAP_M
             i = j
         }
+        return foldRepeatedExits(out)
+    }
+
+    /** A ramp step that says what the ramp step before it said (the same exit number or sign, on
+     *  the same side, within [REPEATED_EXIT_MAX_M]) is the same exit: OpenStreetMap can sign the
+     *  exit lane and the ramp past it alike, and the map matcher then says the exit twice, 400 m
+     *  apart. It folds into the first, which keeps its place and takes the second's length and
+     *  time. A bare ramp line is never folded: two of them can be two ramps. */
+    internal fun foldRepeatedExits(list: List<Maneuver>): List<Maneuver> {
+        val out = mutableListOf<Maneuver>()
+        for (m in list) {
+            val prev = out.lastOrNull()
+            val ramp = m.type == ManeuverType.RAMP_LEFT || m.type == ManeuverType.RAMP_RIGHT
+            val signed = m.instruction.any(Char::isDigit) || m.instruction.contains(" toward ")
+            if (ramp && signed && prev != null && prev.type == m.type && prev.distanceMeters <= REPEATED_EXIT_MAX_M &&
+                prev.instruction.equals(m.instruction, ignoreCase = true)
+            ) {
+                out[out.lastIndex] = prev.copy(
+                    distanceMeters = prev.distanceMeters + m.distanceMeters,
+                    durationSeconds = prev.durationSeconds + m.durationSeconds,
+                )
+            } else {
+                out += m
+            }
+        }
         return out
     }
+
+    /** The farthest a repeated exit sign is from the first ([foldRepeatedExits]). */
+    const val REPEATED_EXIT_MAX_M = 1000.0
 
     /** A bare turn this soon after a ramp starts is the ramp splitting ([consolidateExits]). */
     private const val RAMP_SPLIT_MAX_M = 200.0
@@ -818,6 +849,7 @@ object RouteGeometry {
                     durationSeconds = prev.durationSeconds + m.durationSeconds,
                     road = prev.road ?: m.road,
                     ref = prev.ref ?: m.ref,
+                    refHeading = if (prev.ref != null) prev.refHeading else m.refHeading,
                     renames = prev.renames + m.renames.map { it.copy(atMeters = it.atMeters + prev.distanceMeters) },
                 )
                 onRoads = onRoads + targets
@@ -839,7 +871,8 @@ object RouteGeometry {
      *  step lengths still tile the polyline (NavEngine locates each maneuver by a prefix-sum of step
      *  distances). A CONTINUE that is a GENUINE fork (lanes show an off-lane that also goes straight, "use the
      *  left 2 lanes to stay on I-80") is KEPT — it's a real decision and IS spoken. Never folds the first
-     *  maneuver, and STRAIGHT (a junction straight-through, a real intersection) is intentionally left alone. */
+     *  maneuver. STRAIGHT (a junction straight-through, a real intersection) is left alone; one that keeps
+     *  the route number arrives here as a CONTINUE already (sameRouteReclass). */
     /** A fork or keep whose sign's first route is the road the car is already on says so: "Keep
      *  left to stay on I 80 West". Read as "toward I 80 West" it sounded like a road to join, not
      *  the one being driven. The road the car is on is the one the step before it ends on (its last
@@ -1128,7 +1161,7 @@ object RouteGeometry {
     }
     private const val RB_STRAIGHT_DEG = 30.0
 
-    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null): Maneuver? {
+    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null): Maneuver? {
         val man = s["maneuver"]?.jsonObject ?: return null
         val type = man["type"]?.jsonPrimitive?.contentOrNull ?: return null
         val mod = roundaboutMod(type, man["modifier"]?.jsonPrimitive?.contentOrNull, rb)
@@ -1159,7 +1192,7 @@ object RouteGeometry {
         // a turn onto the ferry's name.
         val ferry = s["mode"]?.jsonPrimitive?.contentOrNull == "ferry" ||
             s["intersections"]?.jsonArray?.any { i -> i.jsonObject["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "ferry" } == true } == true
-        val effType = if (ferry) "ferry" else rampReclass(type, mod, dest)
+        val effType = if (ferry) "ferry" else sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef)
         return Maneuver(
             type = osrmType(effType, mod),
             instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
@@ -1197,6 +1230,18 @@ object RouteGeometry {
         if ((type == "on ramp" || type == "ramp") && dest == null && (mod == null || mod == "straight")) "new name"
         else type
 
+    /** A junction where the route number goes straight on under a new name ("turn" + "straight"
+     *  from Crossover Drive onto Park Presidio Bypass Drive, both CA 1, in San Francisco) is read
+     *  as a "new name": a silent rename that [foldRenames] folds into the step before, as Google's
+     *  "Stay on CA-1 N" has no step there. [ref] and [prevRef] are the step's own refs and the one
+     *  before it (OSRM's "CA 1;US 101" form); one route number in both is enough. */
+    internal fun sameRouteReclass(type: String, mod: String?, ref: String?, prevRef: String?): String {
+        if (type != "turn" || mod != "straight") return type
+        fun nums(s: String?) = s.orEmpty().split(';').mapNotNull { roadKey(it) }.toSet()
+        val here = nums(ref)
+        return if (here.isNotEmpty() && here.any { it in nums(prevRef) }) "new name" else type
+    }
+
     /** OSRM `maneuver.type` + `modifier` → Vela [ManeuverType] (for the arrow + haptic). */
     internal fun osrmType(type: String, mod: String?): ManeuverType {
         fun byMod() = when (mod) {
@@ -1219,7 +1264,8 @@ object RouteGeometry {
             // there too). Any real bend keeps byMod(): OSRM's "continue left" is a 90° bend that
             // keeps the name — that's a TURN_LEFT and must still be spoken. NB "turn"+"straight"
             // below stays STRAIGHT (spoken): OSRM emits type "turn" only where an instruction is
-            // warranted (going straight is an active choice at that junction).
+            // warranted (going straight is an active choice at that junction). The exception, a
+            // route number that carries straight on, is made a "new name" first (sameRouteReclass).
             // A "new name" step is JUST a road rename on the same physical road — OSRM often stamps a
             // few-degrees "slight left"/"slight right" bearing artifact on a dead-straight rename node, so
             // treat those as straight too → CONTINUE (silent, like Google). "Olive Dr becomes Richards

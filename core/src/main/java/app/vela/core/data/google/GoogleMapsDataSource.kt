@@ -1975,7 +1975,9 @@ class GoogleMapsDataSource @Inject constructor(
                 )
             },
         )
-        return calibrated.copy(
+        // Google's steps sign the route numbers with their direction ("Turn left onto CA-1 N"),
+        // which the open router's steps lack: a step on the same road takes it (HybridRoute.headRoute).
+        return app.vela.core.data.naming.HybridRoute.headRoute(calibrated, g.stepNames).copy(
             durationInTrafficSeconds = calibrated.durationSeconds * factor,
             // Google's per-leg times belong to its course too, stretched like its typical.
             legTimes = if (sameCourse && g.legTimes.isNotEmpty()) g.legTimes.map {

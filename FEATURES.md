@@ -20,6 +20,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Tap a place, a house number or a building to open it. Long-press to drop a pin.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
+- A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
+  Both keep zooming after a quick flick, and a touch stops them.
+- A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
+  "Smooth zoom" off goes back to the older gestures.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
@@ -29,6 +33,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   drive the route line carries the traffic and the overlay is hidden.
 - "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
+- "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap
+  one for its free docks. The counts come from Transitous and refresh every minute.
 - Traffic lights, stop signs, railway crossings and speed humps show at close zoom.
 - "House numbers" sets how far out numbers show. "Fill missing buildings" draws buildings the map
   lacks.
@@ -256,6 +262,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   list.
 - Offline, a stop shows the last board you saw there.
 - With Google off, or where Google's answer is only a walk, trips come from the open Transitous planner.
+- A "Bike share" chip on the Bike tab adds trips on docked bike-share bikes leaving now, alone or
+  with transit, from the open Transitous planner, with the free bikes at the pickup and the free
+  docks at the return. The guide names both stations, and the bike leg expands to turn-by-turn cycling steps.
 
 ## Cameras and road alerts
 
@@ -317,8 +326,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   from the phone, such as Google's or Samsung's.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
-- English voices say about 3,500 place names the local way. Street names in another script are read
-  romanized.
+- English voices say about 3,500 place names the local way. A street name in another script takes
+  OpenStreetMap's English name where it has one, on screen and aloud, Japanese and Chinese
+  included. Otherwise the voice reads it romanized, except kanji and kana.
 - 21 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian and Estonian are
   partly translated; Romanian has spoken directions and a voice.
 - "Follow system language", or pick one for Vela alone.
@@ -344,6 +354,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   editor. Import also reads GPX, KML and GeoJSON,
   and a list from Google Takeout's Saved folder (one CSV per list) becomes a list of the same name,
   each place looked up by its Google id.
+- Export Vela's settings to one file and import it on another phone (Settings > Settings
+  backup): every choice, the tips already seen, your interface font, and, when you
+  include them, Home and Work, saved routes, search history and the parking spot. Import
+  replaces what the file holds and restarts Vela.
 - Select several places in a list or in Saved places (long press one, or the select button), then
   remove them or move them to another list or a new one.
 - A list can have a sound. Driving past one of its places plays it and shows the place on a card.
@@ -387,8 +401,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Look and settings
 
 - Themes are follow the system, Light, Dark, "AMOLED black" and "Day and night". "Day and night
-  while navigating" applies it to drives only.
-- "Map" sets the map light, dark or "Day and night" apart from the app, so a dark app can sit
+  while navigating" applies it to drives only. "AMOLED black for dark" makes the dark that comes
+  on by itself (the system's, "Day and night", a night drive) true black.
+- "Map" sets the map light, dark, AMOLED black or "Day and night" apart from the app, so a dark app can sit
   over a map that follows the sun. "Map look" picks the basemap style: the Vela look on
   OpenFreeMap Liberty, or OpenFreeMap's Bright, Positron, Fiord or Black (its Dark style) as
   served, on the same tiles. "Map colors" is Modern, Classic or Contrast (a night palette with

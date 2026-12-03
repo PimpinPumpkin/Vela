@@ -80,6 +80,20 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
         Hint(stringResource(R.string.settings_theme_auto_hint))
         Hint(stringResource(R.string.settings_appearance_hint))
+        // Black for the dark that comes by itself, the app's and the map's. Hidden where nothing
+        // turns dark by itself, and on AMOLED, which is black every time. Its own card under the
+        // captions, which describe "Day and night" and would read as describing the switch.
+        if (app.vela.ui.theme.amoledDarkMatters(AppTheme.mode.value, AppTheme.mapMode.value, AppTheme.navDayNight.value)) {
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup {
+                ToggleRow(
+                    label = stringResource(R.string.settings_theme_amoled_for_dark),
+                    checked = AppTheme.amoledDark.value,
+                    onCheckedChange = { AppTheme.setAmoledDark(context, it) },
+                    hint = stringResource(R.string.settings_theme_amoled_for_dark_hint),
+                )
+            }
+        }
 
         // The map apart from the chrome (user 2026-09-28): a light map under dark settings, or
         // dark streets under a light app. Follow = the theme above.
@@ -102,6 +116,12 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 label = stringResource(R.string.settings_theme_dark),
                 selected = AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.DARK,
                 onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.DARK) },
+            )
+            GroupDivider()
+            SelectableRow(
+                label = stringResource(R.string.settings_theme_amoled),
+                selected = AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.AMOLED,
+                onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.AMOLED) },
             )
             GroupDivider()
             // The map by the sun under any app theme (issue #874): a dark app over a day and

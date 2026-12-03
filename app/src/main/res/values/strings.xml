@@ -119,6 +119,8 @@
     <string name="settings_live_traffic_hint">Shades roads by congestion while browsing. Navigation already colors your route by traffic.</string>
     <string name="settings_transit_layer">Highlight transit lines</string>
     <string name="settings_transit_layer_hint">Draws train and subway lines on the map, each line in its own color where the open transit data has one.</string>
+    <string name="settings_bike_share_layer">Bike-share stations</string>
+    <string name="settings_bike_share_layer_hint">Shows bike-share stations from street zoom with their free bikes, from the open Transitous service. Tap one for its free docks. The counts refresh every minute while Vela is open.</string>
     <string name="settings_transit_lines_metro">Subway, tram and light rail lines</string>
     <string name="settings_transit_lines_trains">Train lines</string>
     <string name="settings_transit_stops_bus">Bus stops</string>
@@ -263,6 +265,8 @@
     <string name="settings_auto_parking_bt">Also when the car\'s Bluetooth disconnects</string>
     <string name="settings_auto_parking_bt_hint">Asks for Nearby devices, to tell your car from headphones, and for location all the time, so it works with Vela closed.</string>
     <string name="settings_auto_parking_bt_denied">Without Nearby devices, Vela can\'t tell your car\'s Bluetooth from headphones.</string>
+    <string name="settings_smooth_zoom">Smooth zoom</string>
+    <string name="settings_smooth_zoom_hint">A pinch zooms at any speed and glides on after a flick. Off: the older gestures.</string>
     <string name="settings_two_finger_tilt">Tilt with two fingers</string>
     <string name="settings_two_finger_tilt_hint">Drag two fingers up or down to tilt the map into 3D. Off: a pinch only ever zooms.</string>
     <string name="settings_keep_north_up">Keep north up</string>
@@ -970,6 +974,9 @@
     <string name="transit_nav_towards">towards %1$s</string> <!-- format -->
     <string name="transit_nav_from">from %1$s</string> <!-- format -->
     <string name="transit_nav_get_off">Get off at %1$s</string> <!-- format -->
+    <!-- A bike-share leg, spoken: the station the bike is taken from, then the one it goes back to. -->
+    <string name="transit_nav_bike_take">Take a bike at %1$s.</string>
+    <string name="transit_nav_bike_return">Return it at %1$s.</string>
     <string name="transit_nav_next">Next</string>
     <string name="welcome_trips_title">Your drives</string>
     <string name="welcome_trips_intro">Kept on this phone so you can replay a drive or attach one to a bug report. Nothing leaves the phone unless you share it.</string>
@@ -1151,6 +1158,23 @@
     <string name="settings_voice_volume_hint">How loud spoken directions play over your media, with the Vela voice or a voice from your phone.</string>
     <string name="place_avoid_not_honored">These routes may still use tolls, highways, or ferries: Google could not be reached to route around them, and the open router cannot. In a downloaded area Vela avoids them offline.</string>
     <string name="settings_lists_export_hint">Back up your lists to a file, or restore them on another device. Import also takes a list from Google Takeout\'s Saved folder (one CSV per list); each place in it is looked up, so it needs a connection.</string>
+    <string name="settings_backup_title">Settings backup</string>
+    <string name="settings_backup_hint">Back up Vela\'s settings to a file, or restore them on another device: theme, map, units, navigation, voice, privacy, your interface font, and optionally Home, Work and your other places. Import replaces what the file holds and restarts Vela.</string>
+    <string name="settings_backup_export_title">Export settings</string>
+    <string name="settings_backup_places">Include places</string>
+    <string name="settings_backup_places_on_hint">Home and Work, saved routes, search history, the parking spot, where the map opens and trip shortcuts go in the file. Keep it to yourself: it shows where you live and go.</string>
+    <string name="settings_backup_places_off_hint">The file holds settings only, with no place in it.</string>
+    <string name="settings_backup_exported">Settings saved to the file.</string>
+    <string name="settings_backup_write_error">The settings could not be saved.</string>
+    <string name="settings_backup_empty">That file holds no settings.</string>
+    <string name="settings_backup_wrong_file">That is not a Vela settings file.</string>
+    <string name="settings_backup_too_new">That settings file is from a newer Vela. Update Vela, then import it.</string>
+    <string name="settings_backup_confirm_title">Replace your settings?</string>
+    <string name="settings_backup_confirm_ok">Replace and restart</string>
+    <plurals name="settings_backup_confirm_text">
+        <item quantity="one">Your settings become the ones in the file (%1$d saved setting). Any setting the file left at its default goes back to the default. Then Vela restarts.</item>
+        <item quantity="other">Your settings become the ones in the file (%1$d saved settings). Any setting the file left at its default goes back to the default. Then Vela restarts.</item>
+    </plurals>
     <string name="settings_lists_imported">Imported %1$d list(s)</string>
     <string name="settings_takeout_list_default">Imported list</string>
     <string name="settings_takeout_progress">Looking up place %1$d of %2$d</string> <!-- format -->
@@ -1284,6 +1308,33 @@
         <item quantity="one">Updated %d day ago</item>
         <item quantity="other">Updated %d days ago</item>
     </plurals>
+    <string name="place_bike_share_station">Bike-share station</string>
+    <plurals name="place_bike_share_bikes">
+        <item quantity="one">%d bike</item>
+        <item quantity="other">%d bikes</item>
+    </plurals>
+    <plurals name="place_bike_share_docks">
+        <item quantity="one">%d free dock</item>
+        <item quantity="other">%d free docks</item>
+    </plurals>
+    <string name="place_bike_share_no_rentals">No rentals now</string>
+    <string name="place_bike_share_no_returns">No returns now</string>
+    <string name="place_bike_share_closed">Out of service</string>
+    <string name="place_bike_share_ebike">E-bike</string>
+    <!-- A station's count and its name on a bike-share trip, "3 bikes at Part-Dieu". -->
+    <string name="place_bike_share_at">%1$s at %2$s</string>
+    <string name="place_bike_share_none">No bike-share trip for this one right now</string>
+    <!-- Shown on the Bike tab instead of bike-share trips when the trip has stops. -->
+    <string name="place_bike_share_no_stops">Bike share does not take stops yet</string>
+    <!-- Shown on the Bike tab instead of bike-share trips when the trip is set to leave or arrive at another time. -->
+    <string name="place_bike_share_now_only">Bike share is only for leaving now</string>
+    <!-- The Bike tab's heading over the routes for a bike of your own, below the bike-share trips. -->
+    <string name="place_bike_share_own_bike">Your bike</string>
+    <string name="place_bike_share_updated_now">Updated just now</string>
+    <plurals name="place_bike_share_updated_min">
+        <item quantity="one">Updated %d min ago</item>
+        <item quantity="other">Updated %d min ago</item>
+    </plurals>
     <string name="map_layers">Layers</string>
     <string name="map_layers_type">Map type</string>
     <string name="map_layers_details">Map details</string>
@@ -1291,9 +1342,10 @@
     <string name="map_layers_satellite">Satellite</string>
     <string name="map_layers_traffic">Traffic</string>
     <string name="map_layers_transit">Transit lines</string>
+    <string name="map_layers_bike_share">Bike share</string>
     <string name="map_layers_terrain">Terrain</string>
     <string name="settings_layers_button">Show layers button</string>
-    <string name="settings_layers_button_hint">The button on the map that picks the map look, flips satellite, traffic, transit, terrain, 3D buildings and place icons, and opens driving mode.</string>
+    <string name="settings_layers_button_hint">The button on the map that picks the map look, flips satellite, traffic, transit, bike share, terrain, 3D buildings and place icons, and opens driving mode.</string>
     <plurals name="topcard_more_stops">
         <item quantity="one">+%d more stop</item>
         <item quantity="other">+%d more stops</item>
@@ -1335,6 +1387,7 @@
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>
     <string name="settings_hub_diagnostics_sub">Crash reports, trips, demo mode, experiments</string>
+    <string name="settings_hub_backup_sub">Move your settings to another phone</string>
     <string name="settings_hub_about_sub">Version, updates, support</string>
     <string name="settings_theme_amoled">AMOLED black</string>
     <string name="settings_map_theme_title">Map</string>
@@ -1631,4 +1684,6 @@
     <string name="place_avoid_short_ferries">Ferries</string>
     <string name="place_avoid_short_cameras">Cameras</string>
     <string name="trip_shortcut_themed">Match themed icons</string>
+    <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
+    <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>
 </resources>

@@ -60,6 +60,10 @@ object NavEngine {
     private const val ON_ROUTE_M = 60.0       // within this of the windowed route → keep tracking progress
     private const val STOP_ON_ROUTE_M = 150.0 // a waypoint farther than this from the line isn't on this route
     private const val PASSED_SLACK_M = 75.0   // this far PAST a maneuver = it happened during a gap → advance silently
+    /** A window match this far ahead of the progress so far must agree with the car's course
+     *  (projectAlong): a fix moves progress 40 m at most at highway speed. */
+    private const val JUMP_COURSE_M = 80.0
+    private const val JUMP_COURSE_DEG = 60.0
     private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
     private const val REACQUIRE_JUMP_M = 1_500.0 // a global re-acquire jumping farther than this needs persistence
     private const val DEFAULT_ACC_M = 12.0    // assumed GPS accuracy when a fix carries none (dead-reckoning)
@@ -349,7 +353,8 @@ object NavEngine {
             // end of the trip, and the drive arrived as it set off.
             val guardM = loopGuardM(route.polyline, total)
             val capM = if (guardM > 0.0 && state.traveledM < guardM) total - guardM else Double.POSITIVE_INFINITY
-            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM)
+            val course = bearingDeg?.takeIf { (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) }
+            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
             if (wD <= ON_ROUTE_M && state.traveledM <= total) {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
@@ -628,9 +633,10 @@ object NavEngine {
         // when it ends before the corner at the car's pace ([endsBeforeCorner]).
         val saidAsThen = quietCorner && !isArrive && state.chainedStep == idxCur
         fun endsBeforeCorner(letters: Int) = dtn / v.coerceAtLeast(MIN_PACE_MPS) >= letters / SPEECH_CPS + SPEECH_LEAD_S
-        // The near line's "then": a step close after it, as Google's, which named a step 320 m on
-        // and not one 400 m on ([QUIET_THEN_M]); a step further on gets its own lines.
-        val chainIdx = if (nextIdx >= 0) nextIdx else laterIdx.takeIf { it >= 0 && manAlong[it] - manAlong[idxCur] <= QUIET_THEN_M } ?: -1
+        // The near line's "then": a step close after it ([quietThenM]); a step further on gets its
+        // own lines, the first with its distance.
+        val chainIdx = if (nextIdx >= 0) nextIdx
+            else laterIdx.takeIf { it >= 0 && manAlong[it] - manAlong[idxCur] <= quietThenM(maneuvers, idxCur, it) } ?: -1
         // The destination close after the last turn rides on its near line, as Google's does:
         // "Turn right onto Kadema Drive. Then your destination will be on the left".
         val arriveIdx = if (chainIdx < 0 && stop == null && idxCur < maneuvers.lastIndex) nextSpoken(maneuvers, idxCur + 1)
@@ -658,7 +664,7 @@ object NavEngine {
         }
         // The line at the turn, with the next turn on it when the two are chained ([joinAtTurn]).
         fun turnNowLine(plain: String): String {
-            val idx = if (nextIdx >= 0) nextIdx else laterIdx
+            val idx = if (quietCorner) chainIdx else if (nextIdx >= 0) nextIdx else laterIdx
             if (idx < 0) return plain
             val gap = manAlong[idx] - manAlong[idxCur]
             val j = joinAtTurn(target, maneuvers[idx], plain, dtn + gap, dtn + gap - turnNowM, v, detail, lotLine == null && !thenStopHere, cornerQuiet)
@@ -784,6 +790,9 @@ object NavEngine {
                 val nextStop = cue == LightCue.NEXT_STOP && !(firstForStep && (thenStopHere || lane != null)) && !chainFirst &&
                     !(quietCorner && nearLine && (chainIdx >= 0 || arriveIdx >= 0))
                 val distancePhrase = spokenDistance(sayM, imperial)
+                // A far line that says the near one too keeps its distance ([mergedNeedsDistance]).
+                val mergedFar = due.last().index == 0 &&
+                    mergedNeedsDistance(cue, firstForStep && (lane != null || thenStopHere), chainIdx >= 0 || arriveIdx >= 0)
                 // A quiet town turn's near line has no distance, as Google's: "At the light, turn
                 // left onto Elm Street". Said about 10 s out, the number was stale by its end.
                 fun say(instr: String) = when {
@@ -791,7 +800,7 @@ object NavEngine {
                     // "At the next light, use the right two lanes to turn right" stands in for the
                     // distance as the stop sign's does, lanes and all.
                     cue == LightCue.NEXT_LIGHT && !chainFirst && !(firstForStep && thenStopHere) -> withLight(LightCue.NEXT_LIGHT, instr)
-                    quietCorner && nearLine -> wrap(instr)
+                    quietCorner && nearLine && !mergedFar -> wrap(instr)
                     else -> nav().inThen(distancePhrase, wrap(instr))
                 }
                 // A drive's merge onto a highway with nothing to do for a while says Google's line
@@ -970,8 +979,9 @@ object NavEngine {
      *  many bare turns back from there are looked at for it. */
     const val LOT_DEST_BACK_M = 400.0
     const val LOT_DEST_TURNS = 3
-    /** A stop's pin this close to the route line is on the road: "ahead", not a side. */
-    private const val SIDE_MIN_OFF_M = 8.0
+    /** A pin this close to the route line is on the road: "ahead", not a side. OSRM
+     *  (`MINIMAL_RELATIVE_DISTANCE`) and Valhalla (`street_side_tolerance`) use the same 5 m. */
+    private const val SIDE_MIN_OFF_M = 5.0
     /** The line is read this far either side of the stop's mark for the side test. */
     private const val SIDE_SPAN_M = 25.0
     /** More bend than this through the mark and the side is not said (a corner, a U-turn). */
@@ -1011,8 +1021,23 @@ object NavEngine {
 
     private val FORK_KEEP_TYPES = setOf(ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT)
 
-    /** The furthest a quiet step's near line names the step after it ([update]). */
+    /** The furthest a quiet step's near line names the step after it ([update]): Google named a
+     *  fork 320 m past an exit, and not a turn 400 or 460 m past one. */
     const val QUIET_THEN_M = 350.0
+    /** The same between two town turns, where the distance takes longer to drive: Google named a
+     *  turn 65 and 148 m on, and gave a step 281 and 373 m on its own line. */
+    const val QUIET_THEN_TURN_M = 200.0
+
+    /** The furthest after quiet step [k] its near line names step [j]. */
+    private fun quietThenM(ms: List<Maneuver>, k: Int, j: Int): Double =
+        if (ms[k].type in TOWN_TURN_TYPES && ms[j].type in TOWN_TURN_TYPES) QUIET_THEN_TURN_M else QUIET_THEN_M
+
+    /** Whether a quiet step's far line that counts as its near line too says its distance: it is
+     *  said short of the near band, so without one it sounds like a turn right here. A light or
+     *  stop sign in it already says where. [plain]: the line takes no cue (lanes, a stop);
+     *  [then]: it names the step after, and takes "At the light" or "At the stop sign" only. */
+    private fun mergedNeedsDistance(cue: LightCue?, plain: Boolean, then: Boolean): Boolean =
+        plain || cue == null || (cue == LightCue.GO_PAST && then)
     /** The furthest after a quiet turn the destination rides on its near line: Google did so 20 m
      *  and about 100 m on, and gave one 180 m on its own line. */
     const val ARRIVE_THEN_M = 150.0
@@ -1429,7 +1454,7 @@ object NavEngine {
             // update's cornerQuiet: a town turn's near line names the turn after, and it says
             // nothing at the corner.
             val quiet = cornerQuiet && !trackRide && driveQuiet(ms, i)
-            val quietNext = if (nextIdx >= 0) nextIdx else laterIdx.takeIf { it >= 0 && gapTo(it) <= QUIET_THEN_M } ?: -1
+            val quietNext = if (nextIdx >= 0) nextIdx else laterIdx.takeIf { it >= 0 && gapTo(it) <= quietThenM(ms, i, it) } ?: -1
             // update's arriveIdx: the destination close after this turn, said as its "then".
             val arriveNext = if (quiet && quietNext < 0 && i < ms.lastIndex) nextSpoken(ms, i + 1)
                 .takeIf { ms[it].type == ManeuverType.ARRIVE && gapTo(it) <= ARRIVE_THEN_M } ?: -1 else -1
@@ -1445,7 +1470,7 @@ object NavEngine {
             // An approach line [d] out saying [sayM], as update's say() builds it: the step's first
             // line takes its lanes or the turn after it.
             var joinedFirst = false
-            fun say(d: Double, sayM: Double, cueLine: CueLine, first: Boolean, instr: String): String {
+            fun say(d: Double, sayM: Double, cueLine: CueLine, farSlot: Boolean, first: Boolean, instr: String): String {
                 val cue = lightCue(m, d, cueLine)
                 val wrapped = when {
                     quiet && cueLine == CueLine.NEAR && quietNext >= 0 -> {
@@ -1469,7 +1494,8 @@ object NavEngine {
                 return when {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
                     cue == LightCue.NEXT_LIGHT && !(first && nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)) -> withLight(LightCue.NEXT_LIGHT, instr)
-                    quiet && cueLine == CueLine.NEAR -> wrapped
+                    quiet && cueLine == CueLine.NEAR &&
+                        !(farSlot && mergedNeedsDistance(cue, first && lane != null, quietNext >= 0 || arriveNext >= 0)) -> wrapped
                     else -> nav().inThen(spokenDistance(sayM, imperial), wrapped)
                 }
             }
@@ -1497,10 +1523,11 @@ object NavEngine {
                     val nearLine = due.last().index == 1 || bands[1] < sayM && (sayM - bands[1]) / pace < BAND_MERGE_S
                     val cueLine = if (nearLine) CueLine.NEAR else CueLine.FAR
                     val mergeOn = if (cornerQuiet && !trackRide && m.type == ManeuverType.MERGE) mergeContinue(ms, manAlong, i, speedMps, imperial, far) else null
-                    var line = mergeOn ?: say(d, sayM, cueLine, first, if (first) full else nearBrief)
+                    val farSlot = due.last().index == 0
+                    var line = mergeOn ?: say(d, sayM, cueLine, farSlot, first, if (first) full else nearBrief)
                     // Still playing at the line at the turn: the short form, as update cuts it.
                     if (mergeOn == null && first && (d - turnNowM) / pace < line.length / SPEECH_CPS + SPEECH_LEAD_S) {
-                        line = say(d, sayM, cueLine, true, if (lane != null) nav().useLanesToDo(lane.side, lane.count, brief) else brief)
+                        line = say(d, sayM, cueLine, farSlot, true, if (lane != null) nav().useLanesToDo(lane.side, lane.count, brief) else brief)
                     }
                     lines += line
                     sp += bands.withIndex().filter { (slot, b) -> slot !in sp && b < sayM && (sayM - b) / pace < BAND_MERGE_S }.map { it.index }
@@ -1527,7 +1554,8 @@ object NavEngine {
                 short(m, m.spokenInstruction()).takeIf { saidSome },
                 nav().spokenSign(m.spokenInstruction()).takeIf { saidNone },
             ).map { withLight(lightCue(m, 0.0, CueLine.NOW), it) }.distinct()
-            val idxs = if (nextIdx >= 0) listOf(nextIdx) else listOf(laterIdx, laterSlow).distinct()
+            val idxs = if (nextIdx >= 0) listOf(nextIdx) else listOf(laterIdx, laterSlow)
+                .map { k -> if (quiet && k >= 0 && gapTo(k) > quietThenM(ms, i, k)) -1 else k }.distinct()
             val ringSaid = m.type == ManeuverType.ROUNDABOUT && nearAlways && !chainedHere && idxs.all { it < 0 }
             val mergeSaid = m.type == ManeuverType.MERGE && nearAlways && idxs.all { it < 0 }
             if (TURN_NOW_SLOT !in said && TURN_NOW_SAID_SLOT !in said && !ringSaid && !mergeSaid) {
@@ -1857,7 +1885,16 @@ object NavEngine {
      *  caller passes the window around the last known progress. Returns the clamped window
      *  start with a huge distance if no segment falls in the window. Nothing past [capM] is
      *  matched, not even the rest of a segment that crosses it. */
-    internal fun projectAlong(path: List<LatLng>, cum: DoubleArray, p: LatLng, loM: Double, hiM: Double, anchorM: Double? = null, capM: Double = Double.POSITIVE_INFINITY): Pair<Double, Double> {
+    internal fun projectAlong(
+        path: List<LatLng>, cum: DoubleArray, p: LatLng, loM: Double, hiM: Double, anchorM: Double? = null,
+        capM: Double = Double.POSITIVE_INFINITY,
+        // The car's course while it is moving with a bearing to trust: a match more than
+        // [JUMP_COURSE_M] ahead of [anchorM] must run within [JUMP_COURSE_DEG] of it. A loop ramp
+        // passes back beside its own entrance: its far side, 3 m from a fix whose own road was
+        // 10 m off, won the window, progress jumped 346 m and the drive rerouted on the ramp it
+        // was told to take, against a road it was not on (user drive 2026-12-02).
+        courseDeg: Double? = null,
+    ): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
         var bestD = Double.MAX_VALUE
@@ -1879,6 +1916,10 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0) {
+                val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
+                if (kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0) > JUMP_COURSE_DEG) continue
+            }
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on

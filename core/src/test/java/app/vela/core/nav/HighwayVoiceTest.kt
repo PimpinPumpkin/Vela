@@ -87,7 +87,7 @@ class HighwayVoiceTest {
         )
         val lines = drive(r, 1500.0, 3500.0, 22.0).map { it.second.text }
         assertEquals(lines.joinToString("\n"), 3, lines.size)
-        assertTrue(lines[0], lines[0].startsWith("In a quarter mile, Take the exit"))
+        assertTrue(lines[0], lines[0].startsWith("In 1000 feet, Take the exit"))
         assertEquals("Take the exit toward US 50 East, then use the left lane to keep slight left", lines[1])
         assertTrue(lines[2], lines[2].startsWith("Keep slight left toward US 50 East"))
     }
@@ -117,7 +117,7 @@ class HighwayVoiceTest {
         )
         val lines = drive(r, 500.0, 2000.0, 18.0).map { it.second.text }
         assertEquals(lines.joinToString("\n"), 2, lines.size)
-        assertTrue(lines[0], lines[0].startsWith("In a quarter mile, Use the left lane to take the ramp toward I 80"))
+        assertTrue(lines[0], lines[0].startsWith("In 800 feet, Use the left lane to take the ramp toward I 80"))
         assertEquals("Take the ramp on the left, then merge onto I 80", lines[1])
     }
 

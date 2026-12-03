@@ -96,6 +96,40 @@ class NavEngineCornerQuietTest {
         assertTrue("$said", own[0].first in 1515.0..1575.0)
     }
 
+    @Test fun `a town turn 300 m after another is not its then, and its first line says how far`() {
+        val said = drive(route(northM = 300.0, second = true), quiet = true)
+        assertEquals("$said", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road"),
+            said.filter { "North Road" in it.second }.map { it.second })
+        assertTrue("$said", said.none { "Then" in it.second && "turn right" in it.second })
+        val own = said.filter { "Elm Street" in it.second }
+        assertEquals("$said", listOf("In 280 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), own.map { it.second })
+        assertTrue("$said", own[0].first in 1515.0..1530.0)
+    }
+
+    @Test fun `a town turn 150 m after another is still its then`() {
+        val said = drive(route(northM = 150.0, second = true), quiet = true)
+        assertTrue("$said", said.any { it.second == "Turn left onto North Road. Then you'll turn right" })
+    }
+
+    @Test fun `one line for far and near keeps its distance`() {
+        // The near band, under 8 s on, counts as said by the line just past the corner.
+        val said = drive(route(northM = 230.0, second = true), quiet = true)
+        val own = said.filter { "Elm Street" in it.second }
+        assertEquals("$said", 1, own.size)
+        assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, Turn right onto Elm Street"))
+    }
+
+    @Test fun `the voice prepares the lines of a town turn too far on to be a then`() {
+        val r = route(northM = 300.0, second = true)
+        val lines = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, nearestFirst = false, cornerQuiet = true)
+        assertTrue("$lines", "Turn left onto North Road" in lines && lines.none { "Then you'll turn right" in it })
+        // What the drive says for that turn is among the lines made ready.
+        val close = route(northM = 230.0, second = true)
+        val one = NavEngine.upcomingPrompts(close, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, nearestFirst = false, cornerQuiet = true)
+        drive(r, quiet = true).filter { "Elm Street" in it.second }.forEach { assertTrue("${it.second} in $lines", it.second in lines) }
+        drive(close, quiet = true).filter { "Elm Street" in it.second }.forEach { assertTrue("${it.second} in $one", it.second in one) }
+    }
+
     @Test fun `a ramp says Google's two lines too and nothing at the turn`() {
         val said = drive(route(type = ManeuverType.RAMP_RIGHT), quiet = true)
         val ramp = said.filter { "ramp" in it.second }

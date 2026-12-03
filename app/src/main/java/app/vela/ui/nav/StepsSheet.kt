@@ -636,7 +636,7 @@ fun StepRow(
                                 color = ink,
                             )
                             if (m.mayBeBanned) TurnBanWarning(ink)
-                            val signs = roadSigns(m.instruction, m.ref)
+                            val signs = roadSigns(m.instruction, m.shieldRef)
                             if (signs.isNotEmpty()) {
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
