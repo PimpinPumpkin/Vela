@@ -323,6 +323,10 @@ off the list when it has been.
   and the arrow went round them. Not yet seen on a real drive: the puck through a tight turn, a
   corner hold on the curve, and a jog across a median.
 
+- Road-ahead bar and standalone car-corridor control loading on Android Auto (`CarMapRenderer`,
+  `CarFraming.routeBarBounds`; SPEC 10.2, 10.6): unit-tested only, not yet driven on a head unit
+  to verify road-ahead bar clearance beside dynamic turn cards.
+
 - Toll prices from the toll file (#954, from #965; SPEC 4.3): on the API 26 emulator a Vaughan to
   Markham drive showed "Toll about $8.94 + $5.30 fee" and "$10.00 + $5.30 fee" on its two 407
   routes (the overnight band, so one price each). Not yet seen: a range at rush hour, the
