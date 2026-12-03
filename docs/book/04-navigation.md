@@ -173,7 +173,8 @@ turn. The voice says "turn left" 25 m out either way.
 - The first instruction is spoken once by the drive's opener, in English as Google says it:
   "Head northeast on Covell Boulevard". The engine skips it. Once the car is 100 to 300 m along,
   a first road that runs on at least 1.2 km gets Google's second line, "Continue on Covell
-  Boulevard for three quarters of a mile".
+  Boulevard for three quarters of a mile", the arrival counting as the next step. When the road
+  takes another name before that step, the line names none: "Continue for 10 miles".
 - A drive started while the car is already rolling along the route, within 40 m of it and going
   its way, opens with "Continue on" the road instead, or says nothing until the first turn's
   prompt when the departure names no road.

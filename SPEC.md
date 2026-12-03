@@ -2530,7 +2530,10 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   the departure's route label or name, and the rule for the length is the one for
   `continueAfter`). Google, on the Sacramento fixture drive: "Head northeast on I-80 Business
   Loop East.", then 23 s later "Continue on I-80 Business Loop East for three quarters of a
-  mile."
+  mile." The next spoken step can be the arrival. A first road that takes another name before
+  that step (`sameRoadTo`: the pill's label at the car against the one just before the step) is
+  not named: "Continue for 10 miles" (`NavStrings.continueAhead`, English), as Google says it
+  on a road that changes its name on the way.
 
 - `NavSession.rerouteGate` allows one fetch at a time and enforces the cooldown. A job older
   than its deadline plus the grace is abandoned and a new one starts. The fetch runs on an

@@ -142,6 +142,10 @@ interface NavStrings {
      *  miles". [length] is from [spokenLength]. Null (the default) leaves it out. */
     fun continueFor(road: String, length: String): String? = null
 
+    /** [continueFor] with no road, for a road that takes another name before the next step: EN
+     *  "Continue for 10 miles", as Google says it. Null (the default) leaves it out. */
+    fun continueAhead(length: String): String? = null
+
     /** A stretch of road for [continueFor]: EN whole miles from 1.5 miles ("9 miles"), else
      *  [spokenDistance] ("three quarters of a mile"). Default = [spokenDistance]. */
     fun spokenLength(meters: Double, imperial: Boolean): String = spokenDistance(meters, imperial)
@@ -329,6 +333,7 @@ object EnNavStrings : NavStrings {
     override fun continueOn(road: String) = "Continue on $road"
 
     override fun continueFor(road: String, length: String): String = "Continue on $road for $length"
+    override fun continueAhead(length: String): String = "Continue for $length"
 
     override fun followSigns(places: List<String>): String? = when (places.size) {
         0 -> null

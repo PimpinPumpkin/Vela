@@ -705,7 +705,7 @@ object NavEngine {
         if (startContinue) {
             // Google's second line on a drive started at a standstill: "Head northeast on X", then
             // "Continue on X for three quarters of a mile" once rolling along it.
-            val line = if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide && !isArrive)
+            val line = if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide)
                 startContinueLine(maneuvers, manAlong, idxCur, traveled, v, imperial, farM) else null
             if (line != null) {
                 events += NavEvent.Speak(line)
@@ -1086,18 +1086,32 @@ object NavEngine {
 
     /** The "Continue on Covell Boulevard for three quarters of a mile" for a drive started at a
      *  standstill, [START_CONTINUE_M] to [CONTINUE_WINDOW_M] along its first road and still short
-     *  of its first step [idx], with the next spoken step [CONTINUE_MIN_M] away and its far line
-     *  8 s off. The road is the departure's route label or name. Null otherwise. */
+     *  of its first step [idx], with the next spoken step (the arrival included) [CONTINUE_MIN_M]
+     *  away and its far line 8 s off. The road is the departure's route label or name. A road
+     *  that takes another name before that step is not named: "Continue for 10 miles", as
+     *  Google says it ([sameRoadTo]). Null otherwise. */
     private fun startContinueLine(ms: List<Maneuver>, manAlong: DoubleArray, idx: Int, traveled: Double, v: Double, imperial: Boolean, farM: Double): String? {
         val dep = ms.firstOrNull()?.takeIf { it.type == ManeuverType.DEPART } ?: return null
         var p = idx - 1
         while (p > 0 && quiet(ms, p)) p--
         if (p != 0 || traveled < START_CONTINUE_M || traveled > CONTINUE_WINDOW_M) return null
         if (!SpokenRoadNames.enabled) return null
-        val road = highwayLabel(ms, 0) ?: (dep.road ?: dep.ref)?.takeIf { it.isNotBlank() } ?: return null
-        val left = manAlong[nextSpoken(ms, idx)] - traveled
+        val next = nextSpoken(ms, idx)
+        val left = manAlong[next] - traveled
         if (left < maxOf(CONTINUE_MIN_M, farM + v * BAND_MERGE_S)) return null
-        return nav().continueFor(road, nav().spokenLength(left, imperial))
+        val length = nav().spokenLength(left, imperial)
+        if (!sameRoadTo(ms, next, traveled)) return nav().continueAhead(length)
+        val road = highwayLabel(ms, 0) ?: (dep.road ?: dep.ref)?.takeIf { it.isNotBlank() } ?: return null
+        return nav().continueFor(road, length)
+    }
+
+    /** Whether the road the departure is on [traveled] meters in is still the road just before
+     *  step [next], as the road pill names it (a piece known only by the same number keeps it). */
+    private fun sameRoadTo(ms: List<Maneuver>, next: Int, traveled: Double): Boolean {
+        val here = ms[0].roadAt(traveled).let { (n, r) -> roadLabel(n, r) } ?: return false
+        val last = ms.getOrNull(next - 1) ?: return false
+        val there = last.roadAt(last.distanceMeters).let { (n, r) -> roadLabel(n, r) }
+        return here.equals(there, ignoreCase = true)
     }
 
     /** Merge [idx]'s line as Google says it when the highway it joins goes on a while: "Continue on
