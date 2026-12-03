@@ -235,6 +235,10 @@ Two wording rules live in the routers and are heard here:
 - The on-phone router sometimes labels a road's own bend as a turn. A turn it flags
   `skipToSpeak`, or a left or right that measures under `STRAIGHT_TURN_DEG = 20`, becomes a
   silent continue (`ObfRouteEngine.spokenType`). Roundabouts keep their type.
+- A turn is "sharp" from 135 degrees (`RouteGeometry.SHARP_TURN_DEG`), whichever router made it.
+  OSRM and OsmAnd say sharp from 120, where Google says "Turn right": on 75 fixture trips Google
+  said a plain turn at all 7 corners OSRM called sharp (`RouteGeometry.sharpMod`,
+  `ObfRouteEngine.spokenType`).
 - A roundabout is worded from its measured turn (`RouteGeometry.roundaboutMod`). OSRM's own
   modifier called a 140 degree left "straight". "Straight" is used only within
   `RB_STRAIGHT_DEG = 30`, and with no measured geometry it is dropped, leaving "take the 2nd

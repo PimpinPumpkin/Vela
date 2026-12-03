@@ -1416,6 +1416,12 @@ reply with no step list at all gets a start covering the trip and an arrival
 - `RouteGeometry.roundaboutMod` words an OSRM roundabout from `RoundaboutGeometry.exitAngleDeg`
   ("straight" within 30 degrees), because OSRM's modifier is not the entry-to-exit turn. With
   no geometry a "straight" is dropped.
+- `RouteGeometry.sharpMod` drops "sharp" from an OSRM modifier when the step's own
+  `bearing_before` and `bearing_after` turn less than `SHARP_TURN_DEG` (135). OSRM and OsmAnd
+  call a turn sharp from 120 degrees. Google, on 75 fixture trips (San Francisco 40, Sacramento
+  25, Davis 10), said "Sharp" at 10 of about 600 turns, "Turn" at 14 of 15 turns between 115 and
+  140 degrees, and "Turn" at all 7 corners OSRM called sharp. The same 135 is LineNamer's sharp
+  class and `bentRenames`' (`SharpTurnTest`). Roundabouts, departures and arrivals keep theirs.
 - `osrmPhrase` phrases "turn straight" as continue, and a `notification` step (a change of
   travel mode on the same way) as a continue, a silent CONTINUE when straight.
 - `RouteGeometry.sameRouteReclass`: a "turn straight" whose ref shares a route number with the
@@ -1922,8 +1928,9 @@ Engine rules:
 
 - `ObfRouteEngine.spokenType` maps a turn OsmAnd marks `skipToSpeak` to CONTINUE, which folds
   into the previous maneuver as a rename. The router emits such a turn where a road only bends.
-  A left or right with under `STRAIGHT_TURN_DEG` (20) of measured turn is a CONTINUE too.
-  Roundabouts keep their type.
+  A left or right with under `STRAIGHT_TURN_DEG` (20) of measured turn is a CONTINUE too, and a
+  sharp turn with under `RouteGeometry.SHARP_TURN_DEG` (135) is a plain left or right (OsmAnd
+  calls a turn sharp from 120). Roundabouts keep their type.
 - The departure heading reaches the engine as `RoutingConfiguration.initialDirection`, in
   compass radians.
 - A caller that waits a bounded time passes it as `route(maxMs =)`. Past it the engine sets

@@ -649,8 +649,14 @@ object RouteGeometry {
     }
 
     /** How far a rename's corner must turn the line to be said as a turn (degrees). */
+    /** A turn is said "sharp" from this many degrees of turn, whichever router made the step
+     *  ([sharpMod], `ObfRouteEngine.spokenType`, `LineNamer.classify`, [bentRenames]). OSRM and
+     *  OsmAnd call a turn sharp from 120. Google, on 75 fixture trips (San Francisco, Sacramento,
+     *  Davis), said "Turn" at 14 of 15 turns between 115 and 140 degrees, and "Turn" at all 7
+     *  corners OSRM called sharp. */
+    const val SHARP_TURN_DEG = 135.0
     const val RENAME_TURN_DEG = 60.0
-    private const val RENAME_SHARP_DEG = 135.0
+    private const val RENAME_SHARP_DEG = SHARP_TURN_DEG
     /** The corner is read this close to the rename's node. A road that changes its name and then
      *  curves (an underpass ramping onto a parkway, the bend 30 m on) is not a turn. */
     private const val RENAME_TURN_REACH_M = 10.0
@@ -1161,10 +1167,22 @@ object RouteGeometry {
     }
     private const val RB_STRAIGHT_DEG = 30.0
 
+    /** [mod] without "sharp" where OSRM's own bearings at the junction ([before], [after]) turn
+     *  less than [SHARP_TURN_DEG]. Roundabouts, departures and arrivals keep their modifier. */
+    internal fun sharpMod(type: String, mod: String?, before: Double?, after: Double?): String? {
+        if (mod == null || !mod.startsWith("sharp ") || type == "depart" || type == "arrive" || type in RB_ENTER || type in RB_EXIT) return mod
+        if (before == null || after == null) return mod
+        val turn = kotlin.math.abs(((after - before + 540.0) % 360.0) - 180.0)
+        return if (turn < SHARP_TURN_DEG) mod.removePrefix("sharp ") else mod
+    }
+
     private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null): Maneuver? {
         val man = s["maneuver"]?.jsonObject ?: return null
         val type = man["type"]?.jsonPrimitive?.contentOrNull ?: return null
-        val mod = roundaboutMod(type, man["modifier"]?.jsonPrimitive?.contentOrNull, rb)
+        val mod = sharpMod(
+            type, roundaboutMod(type, man["modifier"]?.jsonPrimitive?.contentOrNull, rb),
+            man["bearing_before"]?.jsonPrimitive?.doubleOrNull, man["bearing_after"]?.jsonPrimitive?.doubleOrNull,
+        )
         val loc = man["location"]?.jsonArray ?: return null
         val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return null
         val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return null
