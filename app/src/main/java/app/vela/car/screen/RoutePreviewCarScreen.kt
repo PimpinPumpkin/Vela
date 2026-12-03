@@ -146,11 +146,11 @@ class RoutePreviewCarScreen(
         lifecycleScope.launch {
             // The GPS fix may still be locking when this screen opens — poll up to ~15 s for a location
             // instead of giving up immediately (which left the screen stuck on "loading" forever).
-            var from = deps.locationProvider.lastKnown()
+            var from = deps.locationProvider.lastKnownFresh()
             var tries = 0
             while (from == null && tries < 30) {
                 kotlinx.coroutines.delay(500)
-                from = deps.locationProvider.lastKnown()
+                from = deps.locationProvider.lastKnownFresh()
                 tries++
             }
             origin = from
@@ -172,7 +172,7 @@ class RoutePreviewCarScreen(
     }
 
     private fun startNav() {
-        val from = origin ?: deps.locationProvider.lastKnown() ?: return
+        val from = origin ?: deps.locationProvider.lastKnownFresh() ?: return
         val picked = routes.getOrNull(selected) ?: routes.firstOrNull() ?: return
         lifecycleScope.launch {
             val named = if (picked.provisional) {
@@ -191,7 +191,7 @@ class RoutePreviewCarScreen(
                 else -> savedRaw
             }
             // Where the car is now: a drive started away from the route plans again quietly.
-            deps.navSession.start(named, dest, destName, engine, emptyList(), TravelMode.DRIVE, from = deps.locationProvider.lastKnown())
+            deps.navSession.start(named, dest, destName, engine, emptyList(), TravelMode.DRIVE, from = deps.locationProvider.lastKnownFresh())
             runCatching { NavigationService.start(carContext.applicationContext) }
             // VelaCarSession opens the drive screen when the session reports the drive.
         }

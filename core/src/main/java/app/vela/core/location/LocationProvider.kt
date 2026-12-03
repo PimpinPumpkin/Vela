@@ -77,6 +77,40 @@ class LocationProvider @Inject constructor(
     }
 
     /**
+     * Like [lastKnown], but only a position recent enough to stand for "where the phone is now":
+     * null when every candidate is older than [maxAgeMs] or its age cannot be told.
+     *
+     * [lastKnown] has no age limit, which is right for pointing the camera somewhere sensible on
+     * launch and wrong for anything that treats it as the user's position. A phone that had driven
+     * across several states since its last fix opened on the old city as "your location", and the
+     * next route was planned from there. Route origins and the location dot read this.
+     */
+    @SuppressLint("MissingPermission")
+    fun lastKnownFresh(maxAgeMs: Long = LastKnownAge.FRESH_MS): LatLng? {
+        pinned?.let { return it }
+        val nowRt = android.os.SystemClock.elapsedRealtimeNanos()
+        val nowWall = System.currentTimeMillis()
+        val cands = buildList {
+            lm?.let { mgr ->
+                PROVIDERS.filter { mgr.allProviders.contains(it) }
+                    .mapNotNull { runCatching { mgr.getLastKnownLocation(it) }.getOrNull() }
+                    .forEach { l ->
+                        // elapsedRealtimeNanos is monotonic and immune to a clock change; fall back
+                        // to the wall clock only when the fix does not carry it.
+                        val age = if (l.elapsedRealtimeNanos > 0) (nowRt - l.elapsedRealtimeNanos) / 1_000_000
+                        else if (l.time > 0) nowWall - l.time else null
+                        add(LastKnownAge.Candidate(LatLng(l.latitude, l.longitude), age))
+                    }
+            }
+            cachedLatLng()?.let { c ->
+                val at = prefs.getLong(KEY_AT, 0L)
+                add(LastKnownAge.Candidate(c, if (at > 0) nowWall - at else null))
+            }
+        }
+        return LastKnownAge.freshest(cands, maxAgeMs)
+    }
+
+    /**
      * Cold stream of fixes from GPS + NETWORK. Caller must hold
      * ACCESS_FINE_LOCATION (checked at the UI layer before collecting).
      */
@@ -237,6 +271,7 @@ class LocationProvider @Inject constructor(
         prefs.edit()
             .putFloat(KEY_LAT, loc.latitude.toFloat())
             .putFloat(KEY_LNG, loc.longitude.toFloat())
+            .putLong(KEY_AT, System.currentTimeMillis())
             .apply()
     }
 
@@ -267,5 +302,21 @@ class LocationProvider @Inject constructor(
         const val CACHE_MOVE_M = 100f
         const val KEY_LAT = "last_lat"
         const val KEY_LNG = "last_lng"
+        const val KEY_AT = "last_at"
     }
+}
+
+/** The age rule behind [LocationProvider.lastKnownFresh], kept pure so it is unit-tested. */
+object LastKnownAge {
+    /** Five minutes: a car covers a few kilometers in that time, a walker a few hundred meters. */
+    const val FRESH_MS = 5 * 60_000L
+
+    /** A last-known position and how old it is, in ms; null age means the age is unknown. */
+    data class Candidate(val at: LatLng, val ageMs: Long?)
+
+    /** The youngest candidate no older than [maxAgeMs]. An unknown age never counts as fresh, and
+     *  neither does a negative one (a fix stamped in the future is a clock fault). */
+    fun freshest(cands: List<Candidate>, maxAgeMs: Long): LatLng? =
+        cands.filter { val a = it.ageMs; a != null && a in 0..maxAgeMs }
+            .minByOrNull { it.ageMs!! }?.at
 }

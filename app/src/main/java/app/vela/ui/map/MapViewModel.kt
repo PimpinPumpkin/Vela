@@ -758,7 +758,11 @@ class MapViewModel @Inject constructor(
         }.getOrNull() ?: java.util.Locale.getDefault().country.takeIf { it.isNotBlank() }
         // A simulated location (Settings → demo) wins the seed so the app opens "there".
         val seed = app.vela.ui.SimLocation.point.value ?: locationProvider.lastKnown()
-        _state.update { it.copy(center = seed, myLocation = it.myLocation ?: seed) }
+        // The camera may open on any last-known point (better than an ocean), but the dot and
+        // "Your location" only take one recent enough to be true: an unaged last-known opened a
+        // phone on a city it had left days earlier, and routed from there.
+        val seedMe = app.vela.ui.SimLocation.point.value ?: locationProvider.lastKnownFresh()
+        _state.update { it.copy(center = seed, myLocation = it.myLocation ?: seedMe) }
         // Decide the offline basemap BEFORE the first style load: a process that starts with no
         // signal and loads the remote style first leaves the engine's glyph and sprite managers
         // with requests that never answer, and a local style loaded afterwards never completes a
@@ -1222,6 +1226,7 @@ class MapViewModel @Inject constructor(
                     _state.value.let { s -> !s.navigating && s.selected == null && !s.directionsOpen && s.results.isEmpty() }
                 startAwaitsFix = false
                 FixAge.set(here, loc.elapsedRealtimeNanos)
+                val firstFix = _state.value.myLocation == null
                 _state.update {
                     it.copy(
                         myLocation = here, myBearing = bearing, mySpeed = speed,
@@ -1240,6 +1245,13 @@ class MapViewModel @Inject constructor(
                     )
                 }
                 restartStaleTimer()
+                // Directions opened before the phone knew where it was found no origin and fetched
+                // nothing (a stale last-known no longer stands in for one). Fetch now.
+                if (firstFix) _state.value.let { s ->
+                    if (s.directionsOpen && !s.navigating && s.directionsOrigin == null && s.routes.isEmpty() && s.transit.isEmpty()) {
+                        route(s.travelMode)
+                    }
+                }
                 // Advance transit step-by-step guidance when we reach the current leg's end (no-op off transit).
                 maybeAdvanceTransitNav(here)
                 if (_state.value.transitNav != null) publishTransitNotice(here)
