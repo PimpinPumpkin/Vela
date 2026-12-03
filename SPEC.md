@@ -7518,7 +7518,13 @@ or last chip scrolls the row all the way to that end.
   whenever its top is above the readout's bottom: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row) and `OFF`.
-- What it says is `core/nav/roadLabelAt`, on the phone and in the car. `roadLabel(name, ref,
+- What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
+  renames (`Maneuver.roadAt`). A rename with no name and the same route number as the road in
+  effect is a piece the map data has only by its number, and the name stays: the router calls
+  it a new road, and the pill showed the bare number partway along a named state route (user
+  drive 2026-12-02). Google's card, voice and road label give such a road its name (19th Avenue
+  in San Francisco, which is CA 1), with the number only as a shield on the map.
+  `roadLabel(name, ref,
   heading)` picks the road's own name when it has one, and its number on an Interstate, on a
   named freeway (`isFreewayName`: the name ends in Freeway or Motorway, or starts with
   Autoroute, Autostrada, Autopista, Autovia or Autobahn), or where the name only says the

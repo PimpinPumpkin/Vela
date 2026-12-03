@@ -62,8 +62,21 @@ data class Maneuver(
      *  already passed, else the road the maneuver itself entered. */
     fun roadAt(traveledM: Double): Pair<String?, String?> {
         var name = road; var r = ref
-        for (x in renames) { if (x.atMeters <= traveledM) { name = x.road; r = x.ref } else break }
+        for (x in renames) {
+            if (x.atMeters > traveledM) break
+            // A piece the map data has only by the road's number, with no name, is the same road:
+            // its name stays. The router calls it a new road, and the pill showed the bare number
+            // partway along a named state route (user drive 2026-12-02). A real new name is taken.
+            if (!(x.road.isNullOrBlank() && !name.isNullOrBlank() && sameRouteNumber(x.ref, r))) name = x.road
+            r = x.ref
+        }
         return name to r
+    }
+
+    private fun sameRouteNumber(a: String?, b: String?): Boolean {
+        fun key(s: String?) = s?.uppercase()?.filter { it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() }
+        val ka = key(a) ?: return false
+        return ka == key(b)
     }
 }
 
