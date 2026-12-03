@@ -576,11 +576,16 @@ class GoogleMapsDataSource @Inject constructor(
             val regionPost = listOfNotNull(str("state"), str("postcode")).joinToString(" ").ifBlank { null }
             val addressLine = listOfNotNull(street, city, regionPost).joinToString(", ")
                 .ifBlank { (root["display_name"] as? JsonPrimitive)?.content }
+            // The house the lookup matched, for the arrival's side when the point is on the road.
+            val matched = runCatching {
+                LatLng((root["lat"] as JsonPrimitive).content.toDouble(), (root["lon"] as JsonPrimitive).content.toDouble())
+            }.getOrNull()
             Place(
                 id = "pin:${location.lat},${location.lng}",
                 name = street ?: city ?: "Dropped pin",
                 location = location,
                 address = addressLine,
+                addressAt = matched?.takeIf { str("house_number") != null && it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M },
             )
         }.getOrNull()
     }
@@ -2452,6 +2457,10 @@ class GoogleMapsDataSource @Inject constructor(
         private const val SPUR_TURN_NEAR_M = 150.0
     private const val SNAP_LENGTH_SLACK = 1.05
         private const val SNAP_LENGTH_SLACK_M = 400.0
+        /** A looked-up house counts as where an address stands from this far off the point... */
+        const val ADDRESS_AT_MIN_M = 5.0
+        /** ...to this far: further, the lookup matched another house. */
+        const val ADDRESS_AT_MAX_M = 150.0
         const val SNAP_REACH_M = 500.0 // the snapped route's last point must be within this of the destination
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings

@@ -2438,9 +2438,14 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   and a route named from Google's line do not, so `NavEngine.withArrivalSide` gives one where a
   route enters the session (`NavSession.start`, and `driveable` for every reroute, recheck and
   stops replan): the destination pin against the line's last `SIDE_SPAN_M` (25 m), as `stopSide`
-  reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (5 m) of the line, or
-  an arrive step that has a side, is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`) and
-  Valhalla (`street_side_tolerance`) use the same 5 m.
+  reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (5 m) of the line
+  reads `Place.addressAt` instead when it has one: where the pin's address stands, the house the
+  reverse lookup (Nominatim) matched, kept when the lookup has a house number and the house is
+  `ADDRESS_AT_MIN_M` (5) to `ADDRESS_AT_MAX_M` (150) m off the point. It is never saved, and the
+  session keeps it for reroutes (`NavSession.addressAt`). Google reads an address's own house
+  the same way: for a point on the road it said the side the house is on. With neither, or an
+  arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
+  and Valhalla (`street_side_tolerance`) use the same 5 m.
 - The destination's approach prompt reads the same side (`NavStrings.destinationWillBe`): "Your
   destination will be on the right", or with no side Google's "You will arrive at your
   destination" (English; "will be ahead" in the other tables). Said "ahead", it contradicted the

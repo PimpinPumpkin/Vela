@@ -126,6 +126,8 @@ class NavSession @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var destination: LatLng? = null
+    /** Where the destination's looked-up address stands, for the arrival's side (`Place.addressAt`). */
+    private var addressAt: LatLng? = null
     private var lastRecheckMs = 0L
     private var recheckSpread = app.vela.core.util.Jitter.factor()
     // Fast-heal pacing for a DEGRADED route (abbreviated steps / no live traffic): reference of
@@ -287,10 +289,12 @@ class NavSession @Inject constructor(
         destinationAddress: String = "",
         from: LatLng? = null,
         fromCourseDeg: Double? = null,
+        addressAt: LatLng? = null,
     ) {
         // The arrival says its side whichever router made the route (NavEngine.withArrivalSide).
-        @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination)
+        @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination, addressAt)
         this.destination = destination
+        this.addressAt = addressAt
         this.mode = mode
         plannedWayName = null
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
@@ -1896,7 +1900,7 @@ class NavSession @Inject constructor(
      */
     /** [driveableRaw], with the arrival's side filled in from the destination pin ([NavEngine.withArrivalSide]). */
     private suspend fun driveable(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? =
-        driveableRaw(routes, from, dest, nameWithinMs, departBearingDeg)?.let { NavEngine.withArrivalSide(it, destination ?: dest) }
+        driveableRaw(routes, from, dest, nameWithinMs, departBearingDeg)?.let { NavEngine.withArrivalSide(it, destination ?: dest, addressAt) }
 
     private suspend fun driveableRaw(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? {
         val top = routes.firstOrNull() ?: return null

@@ -1312,14 +1312,16 @@ object NavEngine {
      * one on their arrive step; the on-phone router and routes named from Google's line ended in a
      * bare arrival, so "Your destination is on the right" came on some drives and "You have
      * arrived" on others. The side is the destination pin [dest] against the line's last
-     * [SIDE_SPAN_M], as [stopSide] reads a stop, and the step's words say it too. A route with a
-     * side, or a pin on the line, comes back as it was.
+     * [SIDE_SPAN_M], as [stopSide] reads a stop, and the step's words say it too. A pin on the line
+     * says nothing of a side: then [addressAt], where the pin's looked-up address stands
+     * (`Place.addressAt`), is read the same way, as Google reads an address's own house. A route
+     * with a side, or with neither telling, comes back as it was.
      */
-    fun withArrivalSide(route: Route, dest: LatLng?): Route {
+    fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
         if (dest == null || last.type != ManeuverType.ARRIVE || last.side != null || route.legs.isEmpty()) return route
         val total = geomFor(route).cum.lastOrNull() ?: return route
-        val side = stopSide(route, dest, total) ?: return route
+        val side = stopSide(route, dest, total) ?: addressAt?.let { stopSide(route, it, total) } ?: return route
         val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", side, null, null, null, null)
         val arrive = last.copy(side = side, instruction = text, instructionNoRoad = text)
         val leg = route.legs.last()
