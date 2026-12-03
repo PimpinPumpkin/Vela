@@ -205,7 +205,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
   only for now.
 - "Road ahead bar" is a strip with the traffic, lights, stop signs, crossings and cameras still
-  ahead.
+  ahead, on the phone and in Android Auto ("Road ahead bar on the car screen").
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
   the part you have driven over disappears under the car.
@@ -421,9 +421,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   from the car's assistant opens the search on it. Gas stations in car
   results show their fuel price.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
-  half a mile out), the road you are on under the arrow, the arrival estimate and the posted
-  limit (from a downloaded region or streamed online); your speed too if you switch it on, since
-  the car has its own speedometer. The map turns with the car, tilts and zooms out with speed.
+  half a mile out), the road you are on under the arrow, the arrival estimate, the posted
+  limit (from a downloaded region or streamed online), and the road ahead bar when turned on;
+  your speed too if you switch it on, since the car has its own speedometer. The map turns with the
+  car, tilts and zooms out with speed.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   speed badge and limit sign in free drive too, Search, Saved and Settings. A list button brings
   up Home, Work, recents and nearby categories, and Search with nothing typed lists them too.

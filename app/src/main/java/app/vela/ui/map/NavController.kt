@@ -1280,7 +1280,7 @@ internal class NavController(
 
     /** Show or hide the route bar (pref `route_bar`). */
     fun setRouteBar(on: Boolean) {
-        settingsPrefs.edit().putBoolean("route_bar", on).apply()
+        app.vela.ui.RouteBarPref.set(appContext, on)
         _state.update { it.copy(routeBarEnabled = on, routeBar = if (on) it.routeBar else null) }
     }
 
@@ -1554,6 +1554,7 @@ internal class NavController(
         limitPoly = null; limitCum = DoubleArray(0); limitTurnsM = null
         limitSpans = emptyList(); limitScannedToM = 0.0; limitThresholdKmh = Double.NaN
         limitDrops = emptyList(); announcedDrops = emptySet()
+        app.vela.car.CarBridge.limitDrops.value = null to emptyList()
     }
 
     /** Warn once before each sharp drop in the posted limit ahead (issue #857, opt-in). Where the
@@ -1582,6 +1583,7 @@ internal class NavController(
         if (threshold != limitThresholdKmh) {
             limitThresholdKmh = threshold
             limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, threshold)
+            app.vela.car.CarBridge.limitDrops.value = limitPoly to limitDrops
         }
         val traveled = ns.nav.traveledM
         if (limitScanJob?.isActive != true && limitScannedToM < limitCum.last() &&
@@ -1635,6 +1637,7 @@ internal class NavController(
                 limitSpans = limitSpans + spans
                 limitScannedToM = to
                 limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, limitThresholdKmh)
+                app.vela.car.CarBridge.limitDrops.value = poly to limitDrops
                 android.util.Log.d("VelaLimitDrop", "read ${from.toInt()}-${to.toInt()} m: ${spans.size} spans, ${limitDrops.size} drops")
             }
         }

@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /**
  * What the phone-side nav controller knows and the car screens should show, without the car
  * reaching into the view model: spoken alerts as one-line toasts, and the corridor furniture
- * (lights, stop signs, speed cameras) the nav map already draws. A drive started from the car
- * with the phone UI closed has no controller and gets none of this, which is the same as before.
+ * (lights, stop signs, speed cameras, sharp limit drops) the nav map already draws. When a drive
+ * starts from the car with the phone UI closed, [CarMapRenderer] loads the corridor furniture itself.
  */
 object CarBridge {
     /** A car session is up ([VelaCarSession]): the phone's screen stays as the user left it. */
@@ -24,6 +24,12 @@ object CarBridge {
     val controls = MutableStateFlow<List<TrafficControl>>(emptyList())
     /** Fixed speed cameras along the driven route. */
     val speedCameras = MutableStateFlow<List<LatLng>>(emptyList())
+    /** Sharp speed limit drops along the driven route, paired with the polyline they belong to. */
+    val limitDrops = MutableStateFlow<Pair<List<LatLng>?, List<app.vela.core.nav.LimitDrops.Drop>>>(null to emptyList())
 
-    fun clear() { controls.value = emptyList(); speedCameras.value = emptyList() }
+    fun clear() {
+        controls.value = emptyList()
+        speedCameras.value = emptyList()
+        limitDrops.value = null to emptyList()
+    }
 }
