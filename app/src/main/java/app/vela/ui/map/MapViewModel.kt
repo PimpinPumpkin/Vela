@@ -10246,9 +10246,11 @@ class MapViewModel @Inject constructor(
             // the map was being dragged (Pixel 9 log, 2026-10-05).
             val onDevice = limitsOnPhone(c)
             val uris = if (onDevice) emptyList() else runCatching { maxspeedStore.sourcesFor(c, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
+            if (_state.value.replaying && !_state.value.demoDriving) return@launch
             if (uris != _state.value.maxspeedOverlays || (uris.isEmpty() && _state.value.speedLimitOverlayKmh != null)) {
                 if (uris.isEmpty()) lastOverlayLimitHitLoc = null
                 _state.update {
+                    if (it.replaying && !it.demoDriving) return@update it
                     it.copy(
                         maxspeedOverlays = uris,
                         speedLimitOverlayKmh = if (uris.isEmpty()) null else it.speedLimitOverlayKmh,
@@ -10258,31 +10260,28 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** The map reports the posted limit (km/h, or null) it read from the streaming overlay layer under the
-     *  puck. Only the online source; the offline graph fills [speedLimitKmh] directly. */
-    fun onOverlayRoadLimit(kmh: Double?) {
+    /** The map reports the posted limit (km/h, or null) it read from the streaming overlay layer at
+     *  [sampledAt]. Only the online source; the offline graph fills [speedLimitKmh] directly. */
+    fun onOverlayRoadLimit(kmh: Double?, sampledAt: LatLng? = null) {
         val before = _state.value
         if (before.replaying && !before.demoDriving) return
         val here = before.myLocation
-        val effectiveKmh = when {
-            before.maxspeedOverlays.isEmpty() -> {
-                lastOverlayLimitHitLoc = null
-                null
-            }
-            kmh != null -> {
-                if (here != null) lastOverlayLimitHitLoc = here
-                kmh
-            }
-            else -> {
-                val hit = lastOverlayLimitHitLoc
-                val keepForGap = before.speedLimitOverlayKmh != null &&
-                    here != null &&
-                    hit != null &&
-                    hit.distanceTo(here) <= 150.0 &&
-                    (before.navigating || app.vela.ui.DrivingMode.on.value || (before.mySpeed ?: 0f) >= 1.5f)
-                if (keepForGap) before.speedLimitOverlayKmh else null
-            }
+        val resolved = if (before.maxspeedOverlays.isEmpty()) {
+            app.vela.offline.MaxspeedOverlayStore.ResolvedLimit(null, null)
+        } else {
+            val keepAllowed = before.navigating || app.vela.ui.DrivingMode.on.value || (before.mySpeed ?: 0f) >= 1.5f
+            app.vela.offline.MaxspeedOverlayStore.resolveLimitSample(
+                sampledKmh = kmh,
+                sampledAt = sampledAt,
+                latestHere = here,
+                prevKmh = before.speedLimitOverlayKmh,
+                prevHitAt = lastOverlayLimitHitLoc,
+                keepForGapAllowed = keepAllowed,
+                forgetM = 150.0,
+            )
         }
+        lastOverlayLimitHitLoc = resolved.hitLoc
+        val effectiveKmh = resolved.kmh
         if (effectiveKmh != before.speedLimitOverlayKmh) {
             android.util.Log.i("VelaSpeedB", "overlay maxspeed=$effectiveKmh km/h (offline=${before.speedLimitKmh})")
             _state.update { it.copy(speedLimitOverlayKmh = effectiveKmh) }

@@ -541,15 +541,20 @@ class CarMapRenderer(
             else runCatching { routeEngine?.currentRoadLimit(here.lat, here.lng) }.getOrNull()
             if (!onDevice && offlineCur == null && maxspeedStore != null) {
                 val prevC = lastMaxspeedCenter
-                if (prevC == null || prevC.distanceTo(here) > 5000.0 || (maxspeedUris.isEmpty() && nowMs - lastMaxspeedTryMs >= 60_000L)) {
+                if (app.vela.offline.MaxspeedOverlayStore.shouldQuerySources(
+                        manifestReady = maxspeedStore.hasManifest,
+                        prevCenter = prevC,
+                        here = here,
+                        lastTryMs = lastMaxspeedTryMs,
+                        nowMs = nowMs,
+                    )
+                ) {
                     lastMaxspeedTryMs = nowMs
+                    lastMaxspeedCenter = here
                     val fetched = runCatching {
                         maxspeedStore.sourcesFor(here, app.vela.core.config.VelaLinks.maxspeedManifest())
                     }.getOrDefault(emptyList())
-                    if (fetched.isNotEmpty()) {
-                        maxspeedUris = fetched
-                        lastMaxspeedCenter = here
-                    }
+                    maxspeedUris = fetched
                 }
             } else if (onDevice && (maxspeedUris.isNotEmpty() || lastMaxspeedCenter != null)) {
                 maxspeedUris = emptyList()
@@ -563,13 +568,18 @@ class CarMapRenderer(
             val forgetM = if (onDevice) 300.0 else 150.0
             withContext(Dispatchers.Main.immediate) {
                 if (!isActive) return@withContext
-                val resolvedCur: Double? = if (cur != null) {
-                    lastLimitHitLoc = here
-                    cur
-                } else {
-                    val hit = lastLimitHitLoc
-                    if (speedLimitKmh != null && hit != null && hit.distanceTo(here) <= forgetM) speedLimitKmh else null
-                }
+                val latestHere = targetPuck ?: here
+                val resolved = app.vela.offline.MaxspeedOverlayStore.resolveLimitSample(
+                    sampledKmh = cur,
+                    sampledAt = here,
+                    latestHere = latestHere,
+                    prevKmh = speedLimitKmh,
+                    prevHitAt = lastLimitHitLoc,
+                    keepForGapAllowed = true,
+                    forgetM = forgetM,
+                )
+                lastLimitHitLoc = resolved.hitLoc
+                val resolvedCur = resolved.kmh
                 val changed = resolvedCur != speedLimitKmh
                 speedLimitKmh = resolvedCur
                 if (changed) requestRender()
