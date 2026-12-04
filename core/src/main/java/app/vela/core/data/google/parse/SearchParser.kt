@@ -107,8 +107,22 @@ object SearchParser {
      *  [branchSpanMeters], around [anchor]); otherwise [anchor], so a focus Google picked far
      *  away does not move the whole list there. */
     fun branchCenter(focus: LatLng, anchor: LatLng, spanMeters: Double?, branchSpanMeters: Double): LatLng {
-        val reach = maxOf((spanMeters ?: branchSpanMeters) / 2, branchSpanMeters / 2)
-        return if (anchor.distanceTo(focus) <= reach) focus else anchor
+        return if (anchor.distanceTo(focus) <= searchReach(spanMeters, branchSpanMeters)) focus else anchor
+    }
+
+    /** Whether [rows] hold a branch of [focus] near [anchor]: a place with exactly its name, more
+     *  than 50 m from it and within [reachM] of [anchor]. A second entry for a landmark under the
+     *  same name ("Golden Gate Bridge") is far from the user too, and is no such branch. */
+    fun hasBranchNear(focus: Place, rows: List<Place>, anchor: LatLng, reachM: Double): Boolean =
+        rows.any { nameKey(it.name) == nameKey(focus.name) && it.location.distanceTo(focus.location) > 50.0 && it.location.distanceTo(anchor) <= reachM }
+
+    /** How far from the user (or the view) a search reaches: half its window, at least half of [branchSpanMeters]. */
+    fun searchReach(spanMeters: Double?, branchSpanMeters: Double): Double = maxOf((spanMeters ?: branchSpanMeters) / 2, branchSpanMeters / 2)
+
+    /** [rows] with [focus] first: the row that is it (its feature id, or its name within 50 m). */
+    fun focusFirst(focus: Place, rows: List<Place>): List<Place> {
+        val i = rows.indexOfFirst { (focus.featureId != null && it.featureId == focus.featureId) || (nameKey(it.name) == nameKey(focus.name) && it.location.distanceTo(focus.location) < 50.0) }
+        return if (i <= 0) rows else listOf(rows[i]) + rows.filterIndexed { j, _ -> j != i }
     }
 
     /** [places] ordered by [NEAREST], from the distances they already carry. */

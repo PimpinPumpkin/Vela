@@ -366,6 +366,12 @@ class GoogleMapsDataSource @Inject constructor(
             }.toMap()
             merged = SearchParser.rankNearest(merged.map { p -> filled[p] ?: p }, anchor)
         }
+        // A chain with a branch near the user stays nearest first (#1030). Otherwise Google's pick is
+        // what was typed and leads, as on Google's site: "neptune oyster" from Atlanta is the Boston
+        // restaurant first, whatever else carries the words, and "golden gate bridge" the bridge.
+        if (!SearchParser.hasBranchNear(focus, merged, anchor, SearchParser.searchReach(spanMeters, BRANCH_SPAN_M))) {
+            merged = SearchParser.focusFirst(focus, merged)
+        }
         val around = if (center == focus.location) "focus" else "search"
         diag.record("search", "branches of \"$query\": had ${have.size}, near me ${listed.size} (around $around), now ${merged.size}, with address ${merged.count { !it.address.isNullOrBlank() }}")
         return merged

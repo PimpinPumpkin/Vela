@@ -119,4 +119,18 @@ class OtherBranchesTest {
         val r = SearchParser.parse("acme", root(cells.joinToString(",", "[", "]")))
         assertEquals(listOf("Acme"), r.places.map { it.name })
     }
+
+    @Test fun `Google's pick leads unless a branch of its exact name is near the user`() {
+        val reach = SearchParser.searchReach(20_000.0, branchSpan)
+        val far = Place(id = "bos", name = "Acme Oyster", location = losAngeles, featureId = "0x9:0x9")
+        val local = Place(id = "atl", name = "Acme Oyster Bar & Grill", location = davis)
+        val ranked = SearchParser.rankNearest(listOf(far, local), davis)
+        assertFalse(SearchParser.hasBranchNear(far, ranked, davis, reach))
+        assertEquals(listOf("bos", "atl"), SearchParser.focusFirst(far, ranked).map { it.id })
+        // A chain's branch 10 km from the user is near; a second entry of the same name beside the
+        // far focus (a landmark listed twice) is not.
+        assertTrue(SearchParser.hasBranchNear(far, listOf(local, Place(id = "n", name = "Acme Oyster", location = LatLng(38.6349, -121.7405)), far), davis, reach))
+        val twin = Place(id = "twin", name = "ACME OYSTER", location = LatLng(34.0600, -118.2437))
+        assertFalse(SearchParser.hasBranchNear(far, listOf(twin, far), davis, reach))
+    }
 }

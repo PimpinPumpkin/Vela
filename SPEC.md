@@ -381,7 +381,12 @@ had listed bakeries named for it. That answer also skips the nearby page (5.6) a
 4. The merged rows are ordered from the user, or the view's center without a fix
    (`SearchParser.rankNearest`): 120 m distance buckets, more reviews first within a bucket,
    then exact distance, the same order a results page gets. A focus far away stays in the list,
-   after the near branches.
+   after the near branches. That holds for a chain with a branch near the user: a row of the
+   focus's exact name, more than 50 m from it and within the search's reach of the user
+   (`SearchParser.hasBranchNear`, `searchReach`, at least 15 km). Otherwise the focus is the place
+   that was typed and leads (`focusFirst`), as on Google's site: "neptune oyster" from Atlanta is
+   the Boston restaurant first, before any local place whose name holds the words, and "golden gate
+   bridge" is the bridge, though Google lists a second entry of that name beside it.
 5. Up to 3 rows (`BRANCH_FILL_MAX`) still without an address, nearest first, are looked up by
    name at their own point (`searchOnce`, nearest within 60 m).
 
