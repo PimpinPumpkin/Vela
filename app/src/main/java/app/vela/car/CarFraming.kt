@@ -1,5 +1,7 @@
 package app.vela.car
 
+import app.vela.core.nav.NavSession
+import app.vela.ui.map.NavFraming
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin
@@ -21,6 +23,38 @@ internal object CarFraming {
     const val ZOOM_FAR_KMH = 110.0
 
     fun navZoom(kmh: Double): Double = ZOOM_NEAR - (kmh / ZOOM_FAR_KMH).coerceIn(0.0, 1.0) * (ZOOM_NEAR - ZOOM_FAR)
+
+    private const val EXIT_APPROACH_M = 400.0
+    private const val EXIT_ZOOM_IN = 0.5
+    private const val EXIT_TILT_LESS_DEG = 8.0
+    private const val TILT_FRAME_SLACK_DEG = 0.5
+
+    /** Use the engine's distance to the current step. The exit can be across a loop from the puck,
+     *  or the puck can still be catching up to a new route's progress. Both distances must be close. */
+    fun exitApproach(offRamp: Boolean, st: NavSession.State, groundM: Double): Double {
+        val nav = st.nav
+        val along = nav.distanceToNextManeuver
+        if (!offRamp || !st.navigating || st.paused || st.arrived || nav.arrived || nav.offRoute ||
+            nav.offRouteHits != 0 || nav.reacquireHits != 0 || !(along > 0.0 && groundM > 0.0)) return 0.0
+        return (1.0 - maxOf(along, groundM) / EXIT_APPROACH_M).coerceAtLeast(0.0)
+    }
+
+    class TurnFrame(val zoom: Double, val wantedTilt: Double, val solved: Double, val raw: Double)
+
+    fun turnFrame(
+        speedZoom: Double, exitApproach: Double, groundM: Double, upPx: Double, heightPx: Double,
+        currentTilt: Double, lat: Double, belowPx: Double, floor: Double,
+    ): TurnFrame {
+        val weight = if (upPx > 0.0 && heightPx > 0.0) exitApproach else 0.0
+        val wanted = NAV_TILT_DEG - weight * EXIT_TILT_LESS_DEG
+        val ceiling = minOf(ZOOM_NEAR, speedZoom + weight * EXIT_ZOOM_IN)
+        val solved = NavFraming.turnZoomFlattening(groundM, upPx, heightPx, wanted, lat, belowPx)
+        // While the tilt eases up from flat, only the ground visible at the current tilt fits.
+        val raw = if (!solved.isNaN() && currentTilt < NavFraming.tiltAt(solved, wanted) - TILT_FRAME_SLACK_DEG) {
+            NavFraming.turnZoom(groundM, upPx, heightPx, currentTilt, lat, belowPx)
+        } else solved
+        return TurnFrame(NavFraming.withTurn(ceiling, raw, floor), wanted, solved, raw)
+    }
 
     /** The camera's distance to the point it looks at, in pixels of a surface [heightPx] tall. */
     fun cameraDistancePx(heightPx: Double): Double = 0.5 * heightPx / tan(FOV_RAD / 2.0)

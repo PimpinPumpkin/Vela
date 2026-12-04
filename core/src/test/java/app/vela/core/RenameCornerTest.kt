@@ -37,6 +37,17 @@ class RenameCornerTest {
         return pts
     }
 
+    @Test fun `an unnumbered off ramp keeps its identity beside an entrance and a fork`() {
+        val types = listOf("depart", "on ramp", "off ramp", "fork", "arrive")
+        val poly = types.indices.map { at(300.0 * it, 0.0) }
+        val ms = parse(poly, types.mapIndexed { i, type ->
+            step(type, "slight right", poly[i], if (type == "arrive") 0.0 else 300.0, "")
+        }, 1200.0)
+        assertEquals(listOf(ManeuverType.RAMP_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.FORK_RIGHT),
+            ms.drop(1).dropLast(1).map { it.type })
+        assertEquals(listOf(poly[2]), ms.filter { it.offRamp }.map { it.location })
+    }
+
     @Test fun `a rename round a right-angle corner is a turn onto the new street`() {
         val poly = corner(90.0)
         val ms = parse(poly, listOf(

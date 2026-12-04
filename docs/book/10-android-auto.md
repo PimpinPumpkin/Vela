@@ -195,7 +195,10 @@ out until the next maneuver sits 40 px under the top of the visible area, no far
 phone's floor, turns the camera toward it up to 90 degrees as the phone does (chapter 11), and
 lies flatter that far out. The car's map keeps the view centered and moves the arrow low by
 moving the camera's target, so the zoom is worked out for an arrow under the center: a tilted
-view reaches less road above a low row than above the middle. A fix that reports no speed takes the distance since the last
+view reaches less road above a low row than above the middle. As you approach a known highway
+exit, the map comes a little closer and flatter so you can see where the ramp leaves the highway.
+It eases back to its usual view as the drive moves to the next step. Passing an exit on the
+main road leaves the view alone. A fix that reports no speed takes the distance since the last
 fix over the time between them, because a fix read as parked held the zoom at its closest, and
 one with no bearing takes the direction from the last fix once it has moved a few meters. A pan,
 a pinch or a zoom button stops following until `RECENTER_MS` (6 s) has passed or you press

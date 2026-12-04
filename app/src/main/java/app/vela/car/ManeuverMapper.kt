@@ -43,8 +43,8 @@ object ManeuverMapper {
             ManeuverType.MERGE -> Maneuver.TYPE_MERGE_SIDE_UNSPECIFIED
             ManeuverType.FORK_LEFT -> Maneuver.TYPE_FORK_LEFT
             ManeuverType.FORK_RIGHT -> Maneuver.TYPE_FORK_RIGHT
-            ManeuverType.RAMP_LEFT -> Maneuver.TYPE_ON_RAMP_NORMAL_LEFT
-            ManeuverType.RAMP_RIGHT -> Maneuver.TYPE_ON_RAMP_NORMAL_RIGHT
+            ManeuverType.RAMP_LEFT -> if (m.offRamp) Maneuver.TYPE_OFF_RAMP_NORMAL_LEFT else Maneuver.TYPE_ON_RAMP_NORMAL_LEFT
+            ManeuverType.RAMP_RIGHT -> if (m.offRamp) Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT else Maneuver.TYPE_ON_RAMP_NORMAL_RIGHT
             ManeuverType.KEEP_LEFT -> Maneuver.TYPE_KEEP_LEFT
             ManeuverType.KEEP_RIGHT -> Maneuver.TYPE_KEEP_RIGHT
             ManeuverType.ROUNDABOUT, ManeuverType.EXIT_ROUNDABOUT -> {

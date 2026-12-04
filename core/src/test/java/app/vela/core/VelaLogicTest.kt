@@ -937,6 +937,33 @@ class NavReplayTest {
  *  plain turn/ramp fell through to UNKNOWN — generic arrow + wrong haptic. */
 class DirectionsManeuverTest {
 
+    @Test fun `a directional exit code supplies its side unless the turn disagrees`() {
+        fun step(token: String, side: String? = null): Maneuver {
+            val turn = side?.let { "<turn side='$it'></turn>" }.orEmpty()
+            return DirectionsParser.parseStep("<step maneuver='$token' meters='95'>Take the exit$turn</step>")
+        }
+        val right = step("OFF_RAMP_RIGHT")
+        assertEquals(ManeuverType.RAMP_RIGHT, right.type)
+        assertTrue(right.offRamp)
+        assertEquals("Take the exit", right.instruction)
+        assertEquals(ManeuverType.RAMP_LEFT, step("OFF_RAMP_LEFT").type)
+        assertEquals(ManeuverType.RAMP_RIGHT, step("OFF_RAMP_RIGHT", "right").type)
+        assertEquals(ManeuverType.MERGE, step("OFF_RAMP_LEFT", "RIGHT").type)
+        assertEquals(ManeuverType.MERGE, step("OFF_RAMP_RIGHT", "LEFT").type)
+        assertEquals(ManeuverType.MERGE, step("OFF_RAMP_RIGHT", "UNKNOWN").type)
+        assertEquals(ManeuverType.MERGE, step("OFF_RAMP").type)
+        assertEquals(ManeuverType.RAMP_LEFT, step("OFF_RAMP", "LEFT").type)
+        assertEquals(ManeuverType.MERGE, step("ON_RAMP_RIGHT").type)
+        assertEquals(ManeuverType.MERGE, step("RAMP_LEFT").type)
+    }
+
+    @Test fun `only an explicit off ramp token identifies a highway exit`() {
+        for (token in listOf("OFF_RAMP", "OFF_RAMP_LEFT", "OFF_RAMP_RIGHT", "ON_RAMP", "RAMP_LEFT", "FORK", "KEEP", "OTHER", "")) {
+            val step = DirectionsParser.parseStep("<step maneuver='$token' meters='60'>Keep left past exit 9</step>")
+            assertEquals(token, token.startsWith("OFF_RAMP"), step.offRamp)
+        }
+    }
+
     @Test
     fun mapsRealKeylessTurnTokensAndKeepsRoadName() {
         val left = DirectionsParser.parseStep(
@@ -951,6 +978,7 @@ class DirectionsManeuverTest {
                 "onto the ramp to <signlist><sign lang='en'>Sacramento</sign></signlist></step>",
         )
         assertEquals(ManeuverType.RAMP_RIGHT, ramp.type)
+        assertEquals(false, ramp.offRamp)
         assertTrue("ramp instruction kept", ramp.instruction.contains("ramp to Sacramento"))
 
         val roundabout = DirectionsParser.parseStep(

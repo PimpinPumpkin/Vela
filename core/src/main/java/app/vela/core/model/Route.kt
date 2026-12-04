@@ -56,6 +56,8 @@ data class Maneuver(
     // The compass letter ("N") Google's own step signs [ref] with here ("Turn right onto CA-1 N"),
     // which the map data does not carry (HybridRoute.headRefs). Null when no Google step says.
     val refHeading: String? = null,
+    /** The source identifies the road taken as a highway exit. A ramp side or a sign alone is not enough. */
+    val offRamp: Boolean = false,
 ) {
     /** [ref] as the turn card's shield reads it: with [refHeading] after it ("CA 1 N"). */
     val shieldRef: String? get() = ref?.let { r -> refHeading?.let { "$r $it" } ?: r }

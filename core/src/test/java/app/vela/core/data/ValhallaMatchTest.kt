@@ -1,6 +1,7 @@
 package app.vela.core.data
 
 import app.vela.core.model.LatLng
+import app.vela.core.replay.TripLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,6 +12,19 @@ import org.junit.Test
  *  match really follows the line it was given. */
 class ValhallaMatchTest {
     private val reply = javaClass.getResource("/valhalla_trace_davis_sacramento.json")!!.readText()
+
+    @Test fun `only the two exits in the capture keep their marker on replay`() {
+        val route = ValhallaRouter.parse(reply).single()
+        val exits = route.maneuvers.filter { it.offRamp }
+        assertEquals(2, exits.size)
+        assertTrue(exits[0].instruction.contains("4A"))
+        assertTrue(exits[1].instruction.contains("519B"))
+        val lines = TripLog.encodeRoute(route).lines()
+        assertEquals(exits.map { it.location }, TripLog.parseRoute(lines)!!.maneuvers.filter { it.offRamp }.map { it.location })
+        val old = TripLog.parseRoute(lines.map { it.removeSuffix("\toffRamp") })!!
+        assertEquals(route.maneuvers.map { it.instruction }, old.maneuvers.map { it.instruction })
+        assertTrue(old.maneuvers.none { it.offRamp })
+    }
 
     @Test fun signsBecomeExitNumbersAndDestinations() {
         val r = ValhallaRouter.parse(reply).firstOrNull()

@@ -19,7 +19,8 @@ modes and situations differ, as described below. The full list of thresholds is 
   alternates. Its step list is shortened on longer trips (a 6-mile route came back with 2 of
   about 10 turns), so that list is driven only when nothing else answers. The reply still holds
   every step at its own point with its full text, and routes named from the map tiles take their
-  exit numbers, signs and some street names from it.
+  exit numbers, signs and some street names from it. On Google's own steps, a directional exit
+  code can give the arrow its side even when the instruction just says to take the exit.
 - The open router: OSRM on the FOSSGIS community server (`routing.openstreetmap.de`, fair use,
   no key), with a backend each for car, bike and foot. It returns every turn with street
   names, exit numbers, sign text and lanes. It knows nothing about traffic or closures.

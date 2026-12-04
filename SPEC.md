@@ -408,8 +408,10 @@ them one at a time.
 | `spans` | `route[3][5][0]` | `[level, startMeters, lengthMeters]`, congested stretches only |
 
 Steps are `<step maneuver='..' meters='..'>` markup strings anywhere under the route node. The
-turn side and severity are in the child `<turn side='..' type='..'>`. A leading "Use the ...
-lanes to" clause becomes `Maneuver.laneHint`.
+turn side and severity are in the child `<turn side='..' type='..'>`. `OFF_RAMP_LEFT` and
+`OFF_RAMP_RIGHT` supply the exit side when the child gives none. A conflicting or unrecognized
+child side leaves the exit's side unspecified. The code supplies no exit number. A leading
+"Use the ... lanes to" clause becomes `Maneuver.laneHint`.
 
 `placeManeuvers` puts each maneuver on the polyline at the fraction given by the summed
 distance of the steps before it over the sum of all step distances, and pins the last one
@@ -3886,6 +3888,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   ref, and the step's duration. A replay needs the first two for the callout and the shield.
   Remaining time is the sum of the step durations ahead; a file without them has the route's
   time shared out by step length at parse.
+  A known highway exit adds `offRamp` after the duration. Without the marker the car uses
+  ordinary turn framing (10.6).
 - A `T` line after `RD` carries the congestion spans (`level:startMeters:lengthMeters;...`), so
   a replay paints the traffic the drive was shown.
 - Every nav decision is a `K` line written through `NavSession.onNote`, never with a
@@ -7955,7 +7959,9 @@ the same `:core` singletons as the phone (`CarDeps`).
   changes, and at most once a second (`TRIP_MIN_GAP_MS`). The host drops faster updates.
   `ManeuverMapper` maps Vela maneuvers to car `Maneuver`, `Step` and `Trip`, sets the phone's
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
-  from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
+  from the route's geometry. A `RAMP_LEFT` or `RAMP_RIGHT` step marked `offRamp` keeps its
+  side and glyph and sends the host `TYPE_OFF_RAMP_NORMAL_LEFT` or `TYPE_OFF_RAMP_NORMAL_RIGHT`.
+  A step's cue is its short form (`NavStrings.cue`, 9.1) with street
   words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
   host cuts it to two lines and one. A step with up to eight lanes carries them as `Lane`s and a
   `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The bitmap draws the phone card's lane
@@ -8092,6 +8098,16 @@ The map:
   `NavFraming.turnYaw`, and the tilt flattens with the zoom (4.7, Framing). The maneuver is
   `NavTurnTarget.pointFor` on the session's route and step, cached per step. Otherwise the zoom
   is the user's.
+- With that setting on, a confirmed off-ramp lets the heading-up car map zoom in on the split.
+  In the last 400 m, the speed zoom ceiling rises by up to 0.5 levels (never above 17.2) and
+  the wanted tilt falls by up to 8 degrees. Both vary linearly with the greater of the engine's
+  distance along the road and the puck's distance to the exit. The same turn fit, floor and
+  easing apply. The next step, a pause, or uncertain or off-route progress releases the change.
+  `Maneuver.offRamp` comes from OSRM's `off ramp`, Valhalla's exit, Google's explicit `OFF_RAMP`
+  tokens, or a tile link leaving a highway for another known road. An exit sign without that
+  evidence, an entrance or a fork keeps the ordinary frame. On the 800x480 Davis fixture
+  (visible rows 76 to 408) at 72 km/h, the target 95 m before an exit is zoom 16.14 and
+  48.9 degrees; on the same approach to a fork it is 15.76 and 55 degrees.
 - The arrow lands on the wanted pixel two ways. Down the screen the camera target is moved:
   `CarFraming.targetOffset` gives the ground offset in pixels at the center's scale, the flat
   screen offset at tilt 0, and under tilt the solution of MapLibre's perspective (camera distance

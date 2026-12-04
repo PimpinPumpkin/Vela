@@ -698,6 +698,8 @@ off the list when it has been.
   freeway with the camera 19 to 31 degrees toward the junction, back to zoom 15.2 and 55
   degrees of tilt as it neared, the yaw fading from 43 to 23. Not seen: a real road, the yaw
   fading out through a turn in town at the speed zoom, and a head unit in portrait.
+- The closer car view on a confirmed highway exit (SPEC 10.6): still to check on a real
+  head unit through the split and back to the usual view.
 - Whisper base and small for voice search (#798): seen on a 4a, both in the picker under
   Search with their sizes, base downloaded and unpacked in half a minute, made active, and the
   mic opened on it. Unit-tested: the first download offered is tiny for English and base

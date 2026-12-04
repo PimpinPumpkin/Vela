@@ -168,7 +168,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
   turns the camera toward a turn off to the side, and back in as you near it. Off by default.
-  On the car screen too.
+  It works on the car screen too. Near a known highway exit, the car map zooms in and tilts less.
   "Zoom out as far as" sets how far out it may go: a town, a region or far.
 - Spoken directions with street names and lanes. "Say street names" off shortens them.
 - Two turns a block apart are said together: "Turn right onto Elm Street, then turn left onto Oak

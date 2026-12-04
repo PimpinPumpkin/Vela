@@ -1207,6 +1207,7 @@ object RouteGeometry {
         val effType = if (ferry) "ferry" else sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef)
         return Maneuver(
             type = osrmType(effType, mod),
+            offRamp = effType == "off ramp",
             instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
             // The same template with the road left out, for the spoken-street-names switch.
             instructionNoRoad = osrmPhrase(effType, mod, null, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),

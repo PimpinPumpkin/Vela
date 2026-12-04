@@ -457,6 +457,8 @@ object LineNamer {
                 RouteGeometry.osrmPhrase(e.osrm, e.mod, app.vela.core.nav.instructionRoad(e.road, run?.ref), e.dest, e.exitNo, null),
                 s[e.i].pt, b - a, share(a, b), road = e.road, ref = run?.ref,
                 renames = renamesIn(a, b),
+                // A link leaving a highway for another known road. A sign-only event has no road.
+                offRamp = e.osrm == "off ramp" && e.road != null,
                 instructionNoRoad = RouteGeometry.osrmPhrase(e.osrm, e.mod, null, e.dest, e.exitNo, null),
             )
         }
