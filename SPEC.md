@@ -851,7 +851,10 @@ the page fills it after load, and a small stub sits beside it.
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
-  summary card, About, related places). Selection is keyed by tab name. A pinned copy of
+  summary card, About, related places). A long press on an info row (the address, the phone
+  number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
+  toast, and OK held on a D-pad does the same (`copyOnLongPress`); a tap still dials, opens or
+  expands. The website copies as the full link, the hours as the whole week. Selection is keyed by tab name. A pinned copy of
   the tab row shows once the in-flow row scrolls under the sheet top. Over three tabs the row
   scrolls.
 - The tab set is decided from the first reply; a rated or reviewed place gets Photos up front.

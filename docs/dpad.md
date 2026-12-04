@@ -145,6 +145,7 @@ new view. The native moves never report camera idle, so the controller reports i
 | Tap the speaker button (`NavVoiceButton`, Pause in the bar) | OK slides the same three choices out; Left, Right and OK as above |
 | Photo viewer swipe | Left and right |
 | Long press on a suggestion row | The trailing overflow button opens the same menu |
+| Long press a place's address, phone, website, coordinates or hours to copy it | Hold OK on the row |
 | Drag to reorder stops (`StopsEditorSheet`) | Up and down buttons on each row in D-pad mode |
 | Swipe a list row to delete or edit, drag its handle to reorder (`ListsSheet`) | Right from the row reaches its handle and Left returns. On the handle, Up and Down move the list and OK opens the editor, which has Delete. Down from the row goes to the next row |
 | Drag a chip's handle to reorder (Settings > Search > Quick search buttons) | Right from the row's switch reaches its handle and Left returns. On the handle, Up and Down move the chip and OK flips the switch. Down from the switch goes to the next row's switch |
