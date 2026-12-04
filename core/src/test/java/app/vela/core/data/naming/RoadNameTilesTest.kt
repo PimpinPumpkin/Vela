@@ -88,4 +88,23 @@ class RoadNameTilesTest {
         assertTrue(2652 to 6288 in tiles)
         assertEquals(tiles.size, tiles.toSet().size)
     }
+
+    @Test fun theStreetNamesNearAPointComeFromTheTilesAroundIt() = kotlinx.coroutines.runBlocking {
+        val before = RoadNameTiles.fetch
+        val asked = mutableListOf<Pair<Int, Int>>()
+        try {
+            RoadNameTiles.clearCache()
+            RoadNameTiles.fetch = { _, x, y -> synchronized(asked) { asked += x to y }; if (x == 2651 && y == 6288) fixture() else null }
+            // Downtown Davis, in the fixture tile. Tiles that cannot be read are left out.
+            val names = RoadNameTiles.namesNear(LatLng(38.5449, -121.7405), 500.0)
+            assertTrue("3rd Street" in names && "B Street" in names)
+            assertTrue("never more than the 3 by 3 around the center", asked.size <= RoadNameTiles.NAMES_NEAR_TILES)
+            // A street outside the box is not a candidate.
+            val tight = RoadNameTiles.namesNear(LatLng(38.5449, -121.7405), 40.0)
+            assertTrue(tight.size < names.size)
+        } finally {
+            RoadNameTiles.fetch = before
+            RoadNameTiles.clearCache()
+        }
+    }
 }

@@ -323,6 +323,48 @@ class NavEngineCornerQuietTest {
         assertTrue(drive(r, quiet = true).none { it.second.startsWith("Continue on") })
     }
 
+    @Test fun `the first spoken step's distance skips a quiet step`() {
+        assertEquals(1500.0, NavEngine.firstSpokenM(route())!!, 0.5)
+        val r = route()
+        val quiet = Maneuver(ManeuverType.CONTINUE, "Continue onto East Covell Boulevard", pt(700.0, 0.0), 800.0, 80.0)
+        val ms = r.legs[0].maneuvers.toMutableList().apply {
+            this[0] = this[0].copy(distanceMeters = 700.0)
+            add(1, quiet)
+        }
+        assertEquals(1500.0, NavEngine.firstSpokenM(r.copy(legs = listOf(r.legs[0].copy(maneuvers = ms))))!!, 0.5)
+    }
+
+    /** East [m] meters on Covell Boulevard, then the arrival, with [renames] along the way. */
+    private fun straightToArrival(m: Double, renames: List<app.vela.core.model.RoadRename>): Route {
+        val poly = (0..(m / 10).toInt()).map { pt(it * 10.0, 0.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), m, m / 10, road = "Covell Boulevard", renames = renames),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(m, m / 10, null, ms)), m, m / 10, null)
+    }
+
+    @Test fun `a drive whose next step is the arrival says the continue line too`() {
+        val said = drive(straightToArrival(5000.0, emptyList()), quiet = true, start = true)
+        val cont = said.filter { it.second.startsWith("Continue on Covell Boulevard for ") }
+        assertEquals("$said", 1, cont.size)
+        assertTrue("$said", cont[0].first in NavEngine.START_CONTINUE_M..NavEngine.CONTINUE_WINDOW_M)
+    }
+
+    @Test fun `a road that takes another name on the way is not named in the continue line`() {
+        val renamed = straightToArrival(5000.0, listOf(app.vela.core.model.RoadRename(2000.0, "East Covell Boulevard", null)))
+        val said = drive(renamed, quiet = true, start = true)
+        assertEquals("$said", 1, said.count { it.second.startsWith("Continue for ") })
+        assertTrue("$said", said.none { it.second.startsWith("Continue on") })
+        // A piece known only by the road's own number is the same road: it is still named.
+        val numbered = straightToArrival(5000.0, emptyList()).let { r ->
+            val ms = r.legs[0].maneuvers.mapIndexed { i, m -> if (i == 0) m.copy(ref = "CA 113", renames = listOf(app.vela.core.model.RoadRename(2000.0, null, "CA 113"))) else m }
+            r.copy(legs = listOf(r.legs[0].copy(maneuvers = ms)))
+        }
+        val kept = drive(numbered, quiet = true, start = true)
+        assertTrue("$kept", kept.any { it.second.startsWith("Continue on CA 113 for ") })
+    }
+
     @Test fun `a fork more than half the lanes take says no lanes on a drive`() {
         fun lane(ind: String, valid: Boolean) = app.vela.core.model.Lane(listOf(ind), valid)
         fun fork(lanes: List<app.vela.core.model.Lane>) =

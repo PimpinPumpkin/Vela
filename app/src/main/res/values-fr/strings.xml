@@ -1512,4 +1512,26 @@
         <item quantity="many">Importé %1$d lieux dans %2$s.</item>
         <item quantity="other">Importé %1$d lieux dans %2$s.</item>
     </plurals>
+    <string name="settings_map_data_fuel_gb">Les prix de carburant au Royaume-Uni viennent du Fuel Finder gouvernemental, republié par matthewgall/fuelfinder-archive sur github. Contient des informations du secteur public licenciées sous la Open Government Licence v3.0.</string>
+    <string name="settings_map_data_ogl_button">Open Government Licence</string>
+    <string name="map_layers_type">Type de carte</string>
+    <string name="map_layers_details">Détails de la carte</string>
+    <string name="map_layers_places_title">Icônes de lieux</string>
+    <plurals name="link_trip_places_missing">
+        <item quantity="one">%1$d lieu introuvable</item>
+        <item quantity="many">%1$d lieux introuvables</item>
+        <item quantity="other">%1$d lieux introuvables</item>
+    </plurals>
+    <string name="settings_zoom_key_none">Indéfinie</string>
+    <string name="settings_map_key_pan_up">Touche de déplacement vers le haut</string>
+    <string name="settings_map_key_pan_down">Touche de déplacement vers le bas</string>
+    <string name="settings_map_key_pan_left">Touche de déplacement vers la gauche</string>
+    <string name="settings_map_key_pan_right">Touche de déplacement vers la droite</string>
+    <string name="settings_map_key_rotate_ccw">Touche de rotation anti-horaire</string>
+    <string name="settings_map_key_rotate_cw">Touche de rotation horaire</string>
+    <string name="settings_map_key_select">Touche de sélection</string>
+    <string name="settings_map_keys_keypad">Utiliser la disposition du pavé numérique</string>
+    <string name="settings_map_keys_crosshair">Afficher le curseur</string>
+    <string name="settings_theme_amoled_for_dark">Noir AMOLED pour le mode sombre</string>
+    <string name="settings_theme_amoled_for_dark_hint">Quand l\'application ou la carte passe au sombre d\'elle-même, avec le système, au coucher du soleil ou pour un trajet de nuit, elle passe au noir pur plutôt qu\'au gris foncé.</string>
 </resources>

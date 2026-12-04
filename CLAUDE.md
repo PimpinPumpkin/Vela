@@ -391,7 +391,11 @@ signed file the app fetches at launch (SPEC 11).
   mode. Name new ones.
 - `querySourceFeatures` and `queryRenderedFeatures` block on the render thread. Gate them by
   time and distance, never per frame or per idle event.
-- Camera-idle fires after every `moveCamera`, 60 times a second while a ticker follows.
+- Camera-idle fires after every `moveCamera`, 60 times a second while a ticker follows. A finger
+  drag fires none until the finger lifts, so a drag cannot stand in for a followed fix.
+- The view model hears the view once a second while the map follows a moving fix. A per-view
+  fetch that cancels its request for each new view never lands when the reply takes longer. Ask
+  through `ViewFetch`, which leaves a request that is out to land for up to 15 s.
 - A SurfaceView's window hole does not follow a Compose resize. Recreate the view.
 - An interceptor on MapLibre's HTTP client is installed after `MapLibre.getInstance`.
 - The pmtiles path never cold-fetches a tile two or more levels under the camera. A layer
@@ -515,6 +519,11 @@ signed file the app fetches at launch (SPEC 11).
   adds it to `StorageLocation.FOLDERS`.
 - A new preference file or user data file is not backed up until it is in both
   `res/xml/backup_rules.xml` and `data_extraction_rules.xml`.
+- The settings backup file (`core/data/SettingsBackup`) carries every key of the preference files
+  in `SETTINGS_FILES`. A new key that holds a place goes in `PLACE_KEYS` (it then follows the
+  "Include places" switch), and one that is machine state (a timestamp, a counter, a session or
+  simulator mark) goes in `SKIP`, or it ends up in a file people hand to each other. A new
+  preference file goes in `SETTINGS_FILES` or `PLACE_FILES`, or it is not backed up.
 - A change to a stored format reads the old key once and writes a new key. An older build
   then still finds its own data.
 - A list or saved place is matched with `ListPlace.matches` (id or Google feature id), never

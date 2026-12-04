@@ -62,7 +62,7 @@ class NavEngineLightCueTest {
     @Test fun `a turn at its own light says so near the turn and at it, even with a light before it`() {
         val said = spokenOnApproach(route(lightBeforeM = 80.0) { copy(lightAtTurn = true) })
         assertEquals("far, near, turn-now: $said", 3, said.size)
-        assertTrue("no light on the far line: ${said[0]}", !said[0].contains("light"))
+        assertEquals("the far line goes past the one before: ${said[0]}", "Go past this light. Then, at the next one, turn left onto North Road", said[0])
         assertTrue(said[1], said[1].contains("At the light, turn left onto North Road"))
         assertTrue(said[2], said[2].startsWith("At the light, turn left"))
     }

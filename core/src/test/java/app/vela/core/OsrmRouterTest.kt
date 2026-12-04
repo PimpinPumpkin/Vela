@@ -160,7 +160,8 @@ class OsrmRouterTest {
         val lead = { dtn: Double, line: app.vela.core.nav.NavEngine.CueLine -> app.vela.core.nav.NavEngine.lightLead(turn, dtn, turn.instruction, line) }
         assertEquals("At the light, turn left onto Main Street", lead(300.0, near))
         assertEquals("At the light, turn left onto Main Street", lead(120.0, near))
-        assertEquals("not from far out", "Turn left onto Main Street", lead(400.0, far))
+        // Far out, the one light before it is gone past first, as Google says it.
+        assertEquals("Go past this light. Then, at the next one, turn left onto Main Street", lead(400.0, far))
         assertEquals("At the light, turn left onto Main Street", lead(30.0, app.vela.core.nav.NavEngine.CueLine.NOW))
         assertEquals("At the light, turn left onto Main Street", lead(200.0, app.vela.core.nav.NavEngine.CueLine.THEN))
     }
@@ -403,5 +404,22 @@ class OsrmRouterTest {
             app.vela.core.data.RouteGeometry.osrmPhrase("turn", "uturn", "Main Street", null, null, null))
         assertEquals("Bear left onto Main Street",
             app.vela.core.data.RouteGeometry.osrmPhrase("continue", "left", "Main Street", null, null, null))
+    }
+
+    @Test fun anExitSignedTwiceOnTheLaneAndTheRampIsOneExit() {
+        fun ramp(text: String, d: Double, t: ManeuverType = ManeuverType.RAMP_RIGHT) =
+            app.vela.core.model.Maneuver(t, text, LatLng(0.0, 0.0), d, d / 25.0)
+        val sign = "Take exit 173 toward SR 613: Van Dorn Street, Franconia"
+        val out = RouteGeometry.consolidateExits(listOf(
+            man(ManeuverType.DEPART, 2000.0), ramp(sign, 419.0), ramp(sign, 383.0), man(ManeuverType.TURN_RIGHT, 100.0),
+        ))
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.RAMP_RIGHT, ManeuverType.TURN_RIGHT), out.map { it.type })
+        assertEquals("the first keeps its place and takes the second's length", 802.0, out[1].distanceMeters, 1e-9)
+        assertEquals(802.0 / 25.0, out[1].durationSeconds, 1e-9)
+        // Two exits that say different things, a far repeat and two bare ramps stay apart.
+        assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp(sign, 300.0), ramp("Take exit 174 toward Eisenhower Avenue", 300.0))).size)
+        assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp(sign, 1500.0), ramp(sign, 300.0))).size)
+        assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp("Take the exit", 300.0), ramp("Take the exit", 300.0))).size)
+        assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp(sign, 300.0), ramp(sign, 300.0, ManeuverType.RAMP_LEFT))).size)
     }
 }
