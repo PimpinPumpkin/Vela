@@ -70,6 +70,17 @@ class SearchSnapTest {
         assertEquals(null, places[1].fuelPrice)
     }
 
+    /** [88][0] is a fuel price on a gas station only: a vacation rental has its guest count there. */
+    @Test fun fuelPriceOnlyOnAGasStation() {
+        val gas = "SearchResult.TYPE_GAS_STATION"
+        assertEquals("${'$'}5.34/Regular", SearchParser.fuelPriceOf("${'$'}5.34/Regular", gas))
+        assertEquals("1,85 €/Super", SearchParser.fuelPriceOf("1,85 €/Super", null))
+        assertEquals(null, SearchParser.fuelPriceOf("Sleeps 6", "SearchResult.TYPE_VACATION_RENTAL"))
+        assertEquals(null, SearchParser.fuelPriceOf("Sleeps 6", null))
+        assertEquals(null, SearchParser.fuelPriceOf("${'$'}5.34/Regular", "SearchResult.TYPE_HOTEL"))
+        assertEquals(null, SearchParser.fuelPriceOf("Diesel fuel", gas))
+    }
+
     /** The same [88] block carries Google's language-independent type at [1] and the place's
      *  country at [2][1] (SPEC 5.8). The nodes are trimmed from a London petrol-station search
      *  and a bike-shop search; in the UK [88][0] is a fuel label, which the digit gate keeps out

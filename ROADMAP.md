@@ -272,6 +272,9 @@ off the list when it has been.
   seen on a drive.
 - The gray cross-street bubbles keep their side of the road as the drive camera zooms (SPEC
   4.9, Street callouts, `XLabelPick`): builds; not yet seen on a drive.
+- A result whose Google reply has other text where a gas station has its price (a vacation
+  rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
+  not yet seen on a phone.
 - A town turn's last line comes about 9 s before the corner on a drive, 60 m at the least,
   where it came no later than 150 m out (SPEC 4.6, `townNearBand`): unit tests, a replayed
   trip and a Davis mock drive on the emulator. Not yet heard on a drive.

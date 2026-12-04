@@ -189,6 +189,20 @@ object SearchParser {
         return entries.ifEmpty { null }
     }
 
+    private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
+
+    /** The fuel price at [88][0], for a gas station only. Other places put other text there: a
+     *  vacation rental its guest count ("Sleeps 6"), a UK station a fuel label. With no type in
+     *  the reply the text needs a currency sign. A digit and 24 letters at most either way. */
+    internal fun fuelPriceOf(text: String?, placeType: String?): String? {
+        val t = text?.trim()?.takeIf { it.any(Char::isDigit) && it.length <= 24 } ?: return null
+        return when (placeType) {
+            null -> t.takeIf { s -> s.any { Character.getType(it) == Character.CURRENCY_SYMBOL.toInt() } }
+            app.vela.core.data.FuelGb.GAS_STATION_TYPE -> t
+            else -> null
+        }
+    }
+
     private fun toPlace(entry: JsonElement, near: LatLng?, paths: Map<String, List<Int>>): Place? {
         fun field(key: String): JsonElement? = entry.atPath(pathOf(paths, key))
         val name = field("name").str() ?: return null
@@ -229,12 +243,11 @@ object SearchParser {
             // label (its lower bound, or the count of '$' for the "$$" symbol style) — the
             // price filter has nothing to compare against otherwise.
             priceLevel = priceLevelOf(field("priceText").str()),
-            // Gas stations carry a live fuel price ("$5.34/Regular"); sanity-gate on a digit so
-            // a shape drift can never put a stray label where the UI expects a price.
-            fuelPrice = field("fuelPrice").str()?.trim()?.takeIf { it.any(Char::isDigit) && it.length <= 24 },
+            // Gas stations carry a live fuel price ("$5.34/Regular") ([fuelPriceOf]).
+            fuelPrice = fuelPriceOf(field("fuelPrice").str(), placeTypeOf(field("placeType"))),
             // The reply's own type and country (SPEC 5.8): the same in every app language, so a
             // UK gas station is found as one whatever its category reads.
-            placeType = field("placeType").str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 },
+            placeType = placeTypeOf(field("placeType")),
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
             website = field("website").str(),
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a
