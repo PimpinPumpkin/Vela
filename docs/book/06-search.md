@@ -546,6 +546,18 @@ Mid-drive the car offers no typing. Its along-route list is the quick categories
 searches around the car, sorts by distance and adds the result as the next stop, with no
 corridor filter. [Chapter 10](10-android-auto.md) covers the rest.
 
+### Checking search against Google
+
+`SearchParityProbeTest` runs each of its cases twice from the same point and the same map window:
+Google's own first page in Google's order, and Vela's whole core search
+(`GoogleMapsDataSource.search`, with the nearby page, the ranking and other locations). Each case
+has expectations set from Google Maps' own site (a far place typed by name, a city that shares
+its name with a nearby town, a chain, a category, an address, a misspelling, another script).
+It writes `core/build/search-parity.md` with both lists side by side. It runs only with
+`-DvelaParity=true` (`-DvelaParityCase=<id>` for one case) and is not part of CI, since Google's
+answers move. The map screen's own steps (the geocoded address row, a name match near the user
+replacing a far view) are not run.
+
 ## Limits
 
 - Photon receives address-shaped typing even when Google answers. Its request starts in
