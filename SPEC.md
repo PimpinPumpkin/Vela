@@ -3885,10 +3885,11 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   when the deadline passed first, and `openNames=` for an open route whose names were checked.
   Counts and milliseconds only.
 - An `M` line's text may be followed by tab-separated fields: the road the turn enters, its
-  ref, the step's duration and, only for a known highway exit, `offRamp`. Without the marker
-  the car uses ordinary turn framing (10.6). A replay needs the first two for the callout and the shield.
+  ref, and the step's duration. A replay needs the first two for the callout and the shield.
   Remaining time is the sum of the step durations ahead; a file without them has the route's
   time shared out by step length at parse.
+  A known highway exit adds `offRamp` after the duration. Without the marker the car uses
+  ordinary turn framing (10.6).
 - A `T` line after `RD` carries the congestion spans (`level:startMeters:lengthMeters;...`), so
   a replay paints the traffic the drive was shown.
 - Every nav decision is a `K` line written through `NavSession.onNote`, never with a
