@@ -126,6 +126,8 @@ class NavSession @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var destination: LatLng? = null
+    /** Where the destination's looked-up address stands, for the arrival's side (`Place.addressAt`). */
+    private var addressAt: LatLng? = null
     private var lastRecheckMs = 0L
     private var recheckSpread = app.vela.core.util.Jitter.factor()
     // Fast-heal pacing for a DEGRADED route (abbreviated steps / no live traffic): reference of
@@ -287,10 +289,12 @@ class NavSession @Inject constructor(
         destinationAddress: String = "",
         from: LatLng? = null,
         fromCourseDeg: Double? = null,
+        addressAt: LatLng? = null,
     ) {
         // The arrival says its side whichever router made the route (NavEngine.withArrivalSide).
-        @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination)
+        @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination, addressAt)
         this.destination = destination
+        this.addressAt = addressAt
         this.mode = mode
         plannedWayName = null
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
@@ -381,7 +385,7 @@ class NavSession @Inject constructor(
             // no road, as Google does; "Starting navigation. Start your route" said at speed read
             // as being told to start what the car was already doing.
             val rolling = rollingOpener(route, from, fromCourseDeg, lastImperial)
-            if (rolling == null) voice.speakOpener(openerFor(route))
+            if (rolling == null) openerFor(route)?.let { voice.speakOpener(it) }
             else {
                 note("start: already going the route's way")
                 _state.update { s -> s.copy(nav = s.nav.copy(startContinue = false)) }
@@ -398,10 +402,14 @@ class NavSession @Inject constructor(
 
     /** The line [start] opens a drive of [route] with: the start phrase and the first instruction,
      *  with its compass heading and the spoken-street-names switch applied. */
-    fun openerFor(route: Route, imperial: Boolean = false): String {
+    fun openerFor(route: Route, imperial: Boolean = false): String? {
         if (app.vela.core.data.TrackRide.isTrack(route)) return trackStartLine(route, 0, 0.0, imperial).text
         val first = Heading.withCardinal(route.maneuvers.firstOrNull()?.spokenInstruction().orEmpty(), route.polyline)
-        return app.vela.core.i18n.NavStringsRegistry.current().startNav(first)
+        val words = app.vela.core.i18n.NavStringsRegistry.current()
+        // A drive whose first spoken step comes before its "Continue for" line could: Google says
+        // no "Head west on" there, and its first words are that step's own line.
+        val near = mode == TravelMode.DRIVE && (NavEngine.firstSpokenM(route) ?: Double.MAX_VALUE) < NavEngine.CONTINUE_MIN_M
+        return if (near) words.openerNearStep(first) else words.startNav(first)
     }
 
     /**
@@ -450,7 +458,7 @@ class NavSession @Inject constructor(
     fun prepareStart(route: Route, imperial: Boolean, onDone: () -> Unit = {}) {
         if (_state.value.navigating || route.maneuvers.isEmpty()) { onDone(); return }
         // In speaking order, so a start that cannot wait for all of them has the first ones.
-        val lines = listOf(openerFor(route, imperial)) + NavEngine.startPrompts(route, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE) +
+        val lines = listOfNotNull(openerFor(route, imperial)) + NavEngine.startPrompts(route, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE) +
             listOfNotNull(app.vela.core.i18n.NavStringsRegistry.current().toTrackStart().takeIf { app.vela.core.data.TrackRide.isTrack(route) })
         val left = java.util.concurrent.atomic.AtomicInteger(lines.size)
         lines.forEach { voice.prepare(it) { if (left.decrementAndGet() == 0) onDone() } }
@@ -1096,9 +1104,10 @@ class NavSession @Inject constructor(
                 fasterSavingSeconds = 0.0,
             )
         }
-        voice.speak(app.vela.core.i18n.NavStringsRegistry.current().fasterRoute(firstSpoken), interrupt = true)
+        voice.speak(fasterRouteLine(faster, firstSpoken), interrupt = true)
         note("accepted faster route (${faster.maneuvers.size} steps)")
     }
+
 
     fun dismissFasterRoute() {
         // Remember what was dismissed so the next recheck doesn't re-offer (and re-speak) the
@@ -1763,6 +1772,9 @@ class NavSession @Inject constructor(
                         distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                         remainingDistance = r.distanceMeters,
                         remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
+                        // Google's "Continue for" the distance once the car is rolling along the new
+                        // route, when its next step is a way off (NavEngine.startContinueLine).
+                        startContinue = !app.vela.core.data.TrackRide.isTrack(r),
                     ), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,
@@ -1878,7 +1890,7 @@ class NavSession @Inject constructor(
     private fun openQuietStart(route: Route?) {
         if (!quietStart) return
         quietStart = false
-        route?.let { voice.speakOpener(openerFor(it)) }
+        route?.let { r -> openerFor(r)?.let { voice.speakOpener(it) } }
     }
 
     /**
@@ -1895,7 +1907,7 @@ class NavSession @Inject constructor(
      */
     /** [driveableRaw], with the arrival's side filled in from the destination pin ([NavEngine.withArrivalSide]). */
     private suspend fun driveable(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? =
-        driveableRaw(routes, from, dest, nameWithinMs, departBearingDeg)?.let { NavEngine.withArrivalSide(it, destination ?: dest) }
+        driveableRaw(routes, from, dest, nameWithinMs, departBearingDeg)?.let { NavEngine.withArrivalSide(it, destination ?: dest, addressAt) }
 
     private suspend fun driveableRaw(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? {
         val top = routes.firstOrNull() ?: return null
@@ -2208,4 +2220,17 @@ class NavSession @Inject constructor(
             return primary to secondary
         }
     }
+}
+
+/**
+ * What the voice says on taking [faster]: "Taking the faster route." and its first step
+ * ([firstSpoken]), unless that step is the departure. The car is already on the road: a bare
+ * departure said "Taking the faster route. Start your route." on a freeway (user drive
+ * 2026-12-02), and the line the engine says next for the road ahead waited behind it.
+ */
+internal fun fasterRouteLine(faster: Route, firstSpoken: String): String {
+    val words = app.vela.core.i18n.NavStringsRegistry.current()
+    val first = faster.maneuvers.firstOrNull()
+    return if (first == null || first.type == ManeuverType.DEPART || firstSpoken.isBlank()) words.fasterRoute("").trim()
+    else words.fasterRoute(firstSpoken)
 }

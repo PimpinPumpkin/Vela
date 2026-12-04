@@ -43,4 +43,32 @@ class TurnCalloutTest {
         assertEquals(TurnCallout.CENTER, c.side)
         assertTrue("${c.at}", c.at.lng > pt(0.0, 300.0).lng)
     }
+
+    // The room check (user drive 2026-12-02): a 1080 px map, a 300 px bubble, 20 px to the edge.
+    private val R = TurnCallout.RIGHT
+    private val L = TurnCallout.LEFT
+    private fun side(own: String, shown: String, x: Float) = turnCalloutSide(own, shown, x, 1080f, 300f, 20f, 40f)
+
+    @Test fun `a left turn's bubble reaches right while it fits`() {
+        assertEquals(R, side(R, R, 500f))
+        assertEquals(R, side(R, R, 760f))
+    }
+
+    @Test fun `near the right edge it goes left, and comes back once there is room to spare`() {
+        assertEquals(L, side(R, R, 900f))
+        assertEquals(L, side(R, L, 740f)) // fits by 20 px, not by the 40 px slack: stays left
+        assertEquals(R, side(R, L, 700f))
+    }
+
+    @Test fun `a right turn's bubble near the left edge goes right`() {
+        assertEquals(L, side(L, L, 400f))
+        assertEquals(R, side(L, L, 150f))
+    }
+
+    @Test fun `no room either side, a corner off screen, or a centered bubble keeps what is shown`() {
+        assertEquals(R, turnCalloutSide(R, R, 500f, 600f, 590f, 20f, 40f))
+        assertEquals(L, side(R, L, 1200f))
+        assertEquals(L, side(R, L, -5f))
+        assertEquals(TurnCallout.CENTER, side(TurnCallout.CENTER, TurnCallout.CENTER, 1000f))
+    }
 }

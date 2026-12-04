@@ -628,6 +628,7 @@ internal class NavController(
         navSession.start(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,
+            addressAt = s.selected?.takeIf { it.location == dest }?.addressAt,
         )
         navSession.plannedWayName = route.savedName // a saved route: leaving it is said once (NavSession.reroute)
         beginDriveTrace(route)

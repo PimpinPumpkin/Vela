@@ -92,6 +92,7 @@ internal fun SettingsHub(
             SettingsSection.PRIVACY to stringResource(R.string.settings_privacy),
             SettingsSection.PERFORMANCE to stringResource(R.string.settings_performance),
             SettingsSection.DIAGNOSTICS to stringResource(R.string.settings_diagnostics),
+            SettingsSection.BACKUP to stringResource(R.string.settings_backup_title),
             SettingsSection.ABOUT to stringResource(R.string.settings_about),
         )
         if (searchQuery.isNotBlank()) {
@@ -218,6 +219,14 @@ internal fun SettingsHub(
             subtitle = stringResource(R.string.settings_hub_diagnostics_sub),
             modifier = rowModifier(SettingsSection.DIAGNOSTICS, first = false),
             onClick = { onOpen(SettingsSection.DIAGNOSTICS, null) },
+        )
+        // Its own row (#972): someone moving to a new phone looks for it here, not under Diagnostics.
+        HubRow(
+            icon = SymOutlined.SwapVert,
+            title = stringResource(R.string.settings_backup_title),
+            subtitle = stringResource(R.string.settings_hub_backup_sub),
+            modifier = rowModifier(SettingsSection.BACKUP, first = false),
+            onClick = { onOpen(SettingsSection.BACKUP, null) },
         )
         HubRow(
             icon = SymOutlined.Info,
@@ -403,6 +412,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_sim_location to SettingsSection.DIAGNOSTICS,
     R.string.settings_parking_history to SettingsSection.SAVED_PLACES,
     R.string.settings_saved_routes to SettingsSection.SAVED_PLACES,
+    R.string.settings_backup_title to SettingsSection.BACKUP,
     // Voice
     R.string.settings_spoken_directions to SettingsSection.VOICE,
     R.string.settings_spoken_road_names to SettingsSection.VOICE,

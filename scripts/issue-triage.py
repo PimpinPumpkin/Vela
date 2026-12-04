@@ -18,6 +18,7 @@ import math
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
@@ -168,5 +169,23 @@ def main():
     print(f"#{number}: {len(hits)} related, outdated={bool(stable)}")
 
 
+def rate_limited(e):
+    """True when GitHub refused for the token's request budget, which an Actions token shares
+    with every workflow in the repository. Waiting fixes that; nothing in the repository does."""
+    if e.code not in (403, 429):
+        return False
+    if e.headers.get("x-ratelimit-remaining") == "0" or e.headers.get("retry-after"):
+        return True
+    try:
+        return "rate limit" in e.read().decode("utf-8", "replace").lower()
+    except Exception:
+        return False
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except urllib.error.HTTPError as e:
+        if not rate_limited(e):
+            raise
+        print(f"::warning::GitHub API rate limit (HTTP {e.code}); this issue was not triaged.")

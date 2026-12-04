@@ -516,11 +516,16 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
          *  probed on a real state file, OsmAnd emitted `Turn left` with a turn angle of 0.7 and
          *  0.005 degrees where a one-way carriageway joins its two-way continuation under lane
          *  markings (`+TL|C|C|C`), `skipToSpeak` false, and the drive is dead straight. The
-         *  angle is what the router measured; a real left is tens of degrees. */
+         *  angle is what the router measured; a real left is tens of degrees.
+         *  A sharp turn (OsmAnd's, from 120 degrees) under [RouteGeometry.SHARP_TURN_DEG] of
+         *  measured turn is a plain left or right, as the online router's steps are. */
         internal fun spokenType(t: TurnType): ManeuverType = when {
             t.isRoundAbout -> obfType(t)
             t.isSkipToSpeak -> ManeuverType.CONTINUE
             (t.value == TurnType.TL || t.value == TurnType.TR) && kotlin.math.abs(t.turnAngle) < STRAIGHT_TURN_DEG -> ManeuverType.CONTINUE
+            (t.value == TurnType.TSHL || t.value == TurnType.TSHR) && t.turnAngle != 0f &&
+                kotlin.math.abs(t.turnAngle) < RouteGeometry.SHARP_TURN_DEG ->
+                if (t.value == TurnType.TSHL) ManeuverType.TURN_LEFT else ManeuverType.TURN_RIGHT
             else -> obfType(t)
         }
 

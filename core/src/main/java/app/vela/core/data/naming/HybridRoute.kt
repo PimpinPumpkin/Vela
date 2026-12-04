@@ -423,12 +423,163 @@ object HybridRoute {
                 m.instructionNoRoad != null && prev.instructionNoRoad != null && prev.instruction != prev.instructionNoRoad
             ) m.copy(instruction = m.instructionNoRoad) else m
         }
+        val numbered = headRefs(
+            numberOpenExits(said, kept.map { it.m }, kept.map { it.fromOpen }, google.exitSigns) { grid.along(it, SNAP_M) },
+            kept.map { it.m }, google.stepNames,
+        ) { grid.along(it, SNAP_M) }
         return google.copy(
-            legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.exitTowardNext(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(said))))),
+            legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.exitTowardNext(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(numbered))))),
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_HYBRID,
         )
+    }
+
+    /** Google's exit is the open router's exit seen this far later or earlier along the line
+     *  (the router's step sits where the ramp parts, Google's where the exit lane starts): the
+     *  same window LineNamer gives the tiles' exits. */
+    private const val EXIT_SIGN_EARLY_M = 150.0
+    private const val EXIT_SIGN_LATE_M = 400.0
+
+    /**
+     * Exit steps carried over from the open router ([fromOpen]) with no exit number take the
+     * number of Google's exit at the same place ([signs], `Route.exitSigns`), and keep their own
+     * sign text. The open router (the OSRM server) has a number only where OpenStreetMap marks
+     * the junction on its way, and Google's exits were only applied inside the stretches
+     * (LineNamer): a faster route whose exit sat outside every stretch said
+     * "Take the exit toward ..." where the first route had said its number (user drive
+     * 2026-12-02). [at] is each step's place along Google's line, [along] places a sign there.
+     */
+    internal fun numberOpenExits(
+        ms: List<Maneuver>, at: List<Double>, fromOpen: List<Boolean>,
+        signs: List<app.vela.core.model.ExitSign>, along: (LatLng) -> Double?,
+    ): List<Maneuver> {
+        val placed = signs.filter { !it.number.isNullOrBlank() }.mapNotNull { sg -> along(sg.at)?.let { it to sg } }
+        if (placed.isEmpty()) return ms
+        val used = HashSet<Int>()
+        return ms.mapIndexed { k, m ->
+            if (!fromOpen.getOrElse(k) { false } || (m.type != ManeuverType.RAMP_LEFT && m.type != ManeuverType.RAMP_RIGHT) ||
+                app.vela.core.nav.ExitLabel.of(m.instruction) != null) return@mapIndexed m
+            val here = at.getOrNull(k) ?: return@mapIndexed m
+            val best = placed.indices.filter { it !in used && here - placed[it].first in -EXIT_SIGN_EARLY_M..EXIT_SIGN_LATE_M }
+                .minByOrNull { kotlin.math.abs(here - placed[it].first) } ?: return@mapIndexed m
+            val number = placed[best].second.number!!
+            val text = withExitNumber(m.instruction, number) ?: return@mapIndexed m
+            used += best
+            m.copy(instruction = text, instructionNoRoad = m.instructionNoRoad?.let { withExitNumber(it, number) ?: it })
+        }
+    }
+
+    /**
+     * A step onto a numbered road takes the compass letter Google's step at the same place signs
+     * that number with ("Turn right onto CA-1 N"), as `Maneuver.refHeading`: the turn card's shield
+     * then says "NORTH" beside the number, as Google's does. The map data has the number without a
+     * direction. A Google step counts from [HEADING_EARLY_M] before the step to [HEADING_LATE_M]
+     * after it, and only for the same route number. A silent rename onto a number takes the letter
+     * the same way, as `RoadRename.refHeading`, and so does the stretch that leads into an arrival
+     * on the same number ([headIntoArrival]). [at] is each step's place along Google's line,
+     * [along] places Google's steps there.
+     */
+    internal fun headRefs(
+        ms: List<Maneuver>, at: List<Double>, names: List<app.vela.core.model.StepName>, along: (LatLng) -> Double?,
+    ): List<Maneuver> {
+        data class Signed(val at: Double, val route: Pair<String, String>, val letter: String)
+        val placed = names.flatMap { n ->
+            n.road.orEmpty().split('/').mapNotNull { part ->
+                val letter = app.vela.core.nav.parseRouteRef(part).direction ?: return@mapNotNull null
+                val route = app.vela.core.nav.routeKey(part) ?: return@mapNotNull null
+                along(n.at)?.let { Signed(it, route, letter) }
+            }
+        }
+        if (placed.isEmpty()) return ms
+        fun letterAt(ref: String?, p: Double): String? {
+            val r = ref?.takeIf { it.isNotBlank() } ?: return null
+            if (app.vela.core.nav.parseRouteRef(r).direction != null) return null
+            val route = app.vela.core.nav.routeKey(r) ?: return null
+            return placed.filter { it.route == route && it.at - p in -HEADING_EARLY_M..HEADING_LATE_M }
+                .minByOrNull { kotlin.math.abs(it.at - p) }?.letter
+        }
+        val out = ms.mapIndexed { k, m ->
+            val here = at.getOrNull(k) ?: return@mapIndexed m
+            val head = m.refHeading ?: letterAt(m.ref, here)
+            val renames = m.renames.map { x ->
+                if (x.refHeading != null) x else letterAt(x.ref, here + x.atMeters)?.let { x.copy(refHeading = it) } ?: x
+            }
+            if (head == m.refHeading && renames == m.renames) m else m.copy(refHeading = head, renames = renames)
+        }
+        return headIntoArrival(out)
+    }
+
+    /**
+     * An arrival on a numbered road that has Google's letter gives it to the stretch leading into
+     * it, when that stretch has the same number and no letter of its own. Google names the road at
+     * the destination ("Arrive ... CA-1 N") but often has no step where a number begins with no
+     * turn. The letter goes on the rename that starts the stretch, or on the maneuver when the
+     * stretch is its whole leg.
+     */
+    private fun headIntoArrival(ms: List<Maneuver>): List<Maneuver> {
+        var out = ms
+        for (k in 1 until ms.size) {
+            val end = ms[k]
+            if (end.type != ManeuverType.ARRIVE) continue
+            val letter = end.refHeading ?: continue
+            val route = end.ref?.let { app.vela.core.nav.routeKey(it) } ?: continue
+            val m = out[k - 1]
+            fun on(ref: String?) = ref != null && app.vela.core.nav.routeKey(ref) == route
+            if (!on(m.roadAt(m.distanceMeters).second)) continue
+            if (m.shieldRefAt(m.distanceMeters)?.let { app.vela.core.nav.parseRouteRef(it).direction } != null) continue
+            var i = m.renames.size
+            while (i > 0 && on(m.renames[i - 1].ref)) i--
+            val led = if (i < m.renames.size && !(i == 0 && on(m.ref))) {
+                m.copy(renames = m.renames.mapIndexed { j, x -> if (j == i) x.copy(refHeading = letter) else x })
+            } else {
+                m.copy(refHeading = letter)
+            }
+            out = out.toMutableList().also { it[k - 1] = led }
+        }
+        return out
+    }
+
+    /** [headRefs] for a whole route whose steps went out as the router gave them (Google's line ran
+     *  along the open route the whole way, so nothing was stitched): each step's place is the sum of
+     *  the steps before it, and Google's steps are placed on the route's own line. */
+    fun headRoute(route: Route, names: List<app.vela.core.model.StepName>): Route {
+        if (names.isEmpty() || route.polyline.size < 2) return route
+        val cum = cumulative(route.polyline)
+        val grid = RouteGeometry.SegmentGrid(route.polyline, cum)
+        var at = 0.0
+        val legs = route.legs.map { leg ->
+            val pos = leg.maneuvers.map { m -> at.also { at += m.distanceMeters } }
+            leg.copy(maneuvers = headRefs(leg.maneuvers, pos, names) { grid.along(it, SNAP_M) })
+        }
+        return if (legs == route.legs) route else route.copy(legs = legs)
+    }
+
+    /** How far before a step Google's step can sit and still sign its road: its ramp step starts
+     *  where the ramp leaves, the open router's merge where the ramp joins. */
+    private const val HEADING_EARLY_M = 400.0
+    /** ...and after it. */
+    private const val HEADING_LATE_M = 150.0
+
+    /** [instruction], an exit or ramp step in the app's language, said as exit [number] with the
+     *  same sign text; null when it is not one of those phrases. */
+    internal fun withExitNumber(instruction: String, number: String): String? {
+        val mark = "\u0001"
+        for (type in listOf("off ramp", "ramp")) for (mod in listOf(null, "right", "left", "slight right", "slight left")) {
+            if (instruction == RouteGeometry.osrmPhrase(type, mod, null, null, null, null)) {
+                return RouteGeometry.osrmPhrase("off ramp", mod, null, null, number, null)
+            }
+            val tmpl = RouteGeometry.osrmPhrase(type, mod, null, mark, null, null)
+            val i = tmpl.indexOf(mark)
+            if (i < 0) continue
+            val pre = tmpl.substring(0, i)
+            val post = tmpl.substring(i + mark.length)
+            if (instruction.length > pre.length + post.length && instruction.startsWith(pre) && instruction.endsWith(post)) {
+                val dest = instruction.substring(pre.length, instruction.length - post.length)
+                return RouteGeometry.osrmPhrase("off ramp", mod, null, dest, number, null)
+            }
+        }
+        return null
     }
 
     /** [m]'s renames inside [len], with [extra] added in order. A rename to the name already in

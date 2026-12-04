@@ -1,0 +1,43 @@
+name: New pull requests start as drafts
+
+# A pull request from outside the project opens as a draft, so "Ready for review" is the one
+# signal that it is finished: contributors kept pushing to pull requests already up for review,
+# and nobody could tell when one was done. The maintainer, collaborators, Weblate and Dependabot
+# are left alone. Already a draft: nothing to do.
+#
+# Safety: pull_request_target runs this file from the base branch with a token for this
+# repository. Nothing from the pull request is checked out or run; only its number and node id
+# are used, passed through the environment.
+
+on:
+  pull_request_target:
+    types: [ opened ]
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.user.type != 'Bot' &&
+      github.event.pull_request.user.login != 'weblate' &&
+      github.event.pull_request.author_association != 'OWNER' &&
+      github.event.pull_request.author_association != 'MEMBER' &&
+      github.event.pull_request.author_association != 'COLLABORATOR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Make it a draft and say why
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # shellcheck disable=SC2016 # $id is a GraphQL variable, not the shell's
+          gh api graphql \
+            -f query='mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }' \
+            -f id="$PR_ID"
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "This pull request starts as a draft, so it's clear when it is finished. Push everything it needs, then press **Ready for review** at the bottom of this page: that is when it gets reviewed. After that, please push again only when a review asks for a change."

@@ -129,10 +129,18 @@ road carries the change at its place, wherever on the route it was found (the op
 steps, or the map tiles on a stretch where Google's line leaves the open route).
 
 A number gets a compass letter when the signs on the way onto the road gave one: "I 80 E" after
-a ramp signed "I 80 East". The letter comes only from sign text in the route steps. A turn onto
-a numbered road at an ordinary junction has no sign in the data, so the number shows alone. It
-is not worked out from the direction of travel, since Interstate 80 East runs north along the
-bay. The direction of travel only chooses between the two when one sign names both.
+a ramp signed "I 80 East". At an ordinary junction there is no sign in the data, so the letter
+comes from Google's own step there ("Turn left onto CA-1 N"): the turn card's shield then reads
+"1 NORTH", as Google's does, and the pill on a stretch known only by its number reads "CA 1 N".
+A road that takes the number with no turn gets the letter from Google's step at that place, or,
+when Google has none there, from Google's name for the road at the destination if the route
+arrives on the same number. With neither, the number shows alone. The letter is not worked out
+from the direction of travel, since Interstate 80 East runs north along the bay. The direction of travel only chooses between
+the two when one sign names both.
+
+Where a route number goes straight on under a new name, as CA 1 does from Crossover Drive onto
+Park Presidio Bypass Drive in San Francisco, there is no step: the card counts down to the next
+real turn and the pill takes the new name, as Google's "Stay on CA-1 N" does.
 
 ### Street callouts
 

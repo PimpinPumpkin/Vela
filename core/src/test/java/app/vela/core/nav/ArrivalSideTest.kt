@@ -7,6 +7,7 @@ import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -53,6 +54,16 @@ class ArrivalSideTest {
         // No side known: the approach stays "ahead" and the arrival is the plain line.
         val none = said(route())
         assertTrue(none.toString(), none.any { it.endsWith("You will arrive at your destination") })
+    }
+
+    @Test fun `a pin on the road takes its side from where its address stands`() {
+        val onRoad = pt(400.0, 0.0)
+        assertNull(NavEngine.withArrivalSide(route(), onRoad).maneuvers.last().side)
+        val r = NavEngine.withArrivalSide(route(), onRoad, addressAt = pt(390.0, -35.0))
+        assertEquals("right", r.maneuvers.last().side)
+        assertEquals("Your destination is on the right", said(r).last())
+        // A pin off the road keeps its own side.
+        assertEquals("left", NavEngine.withArrivalSide(route(), pt(400.0, 30.0), addressAt = pt(390.0, -35.0)).maneuvers.last().side)
     }
 
     @Test fun `a pin north of an eastbound end is on the left`() {

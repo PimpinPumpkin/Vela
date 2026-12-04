@@ -85,6 +85,31 @@ class SpokenScriptTest {
         assertEquals("פנה אל רחוב הרצל", SpokenScript.forDisplay("פנה אל רחוב הרצל", "he", dict))
     }
 
+    // Japanese road names: Google's English directions keep them in kanji, and OpenStreetMap's
+    // name:en is the real English name. ICU still never touches kanji or kana.
+    private val tokyo = mapOf("丸の内室町線" to "Marunouchi-Muromachi Line", "日比谷通り" to "Hibiya Street")
+
+    @Test fun `an english reader gets the english name of a japanese road from the dict`() {
+        assertEquals(
+            "Turn left onto Marunouchi-Muromachi Line",
+            SpokenScript.forDisplay("Turn left onto 丸の内室町線", "en", tokyo),
+        )
+        assertEquals("Hibiya Street", SpokenScript.forDisplay("日比谷通り", "en", tokyo))
+    }
+
+    @Test fun `an unmapped japanese name keeps its kanji on display and in speech`() {
+        assertEquals("Turn right onto 鍛冶橋通り", SpokenScript.forDisplay("Turn right onto 鍛冶橋通り", "en", tokyo))
+        assertEquals(
+            "Turn onto Hibiya Street then 鍛冶橋通り",
+            SpokenScript.forVoice("Turn onto 日比谷通り then 鍛冶橋通り", "en", tokyo) { "<$it>" },
+        )
+    }
+
+    @Test fun `a japanese or chinese reader keeps the kanji`() {
+        assertEquals("丸の内室町線を左折", SpokenScript.forDisplay("丸の内室町線を左折", "ja", tokyo))
+        assertEquals("往 日比谷通り", SpokenScript.forDisplay("往 日比谷通り", "zh", tokyo))
+    }
+
     // The dict path (issue #251 stall, 2026-09-03): the road-name table can hold a whole region's
     // names, and the banner applies it twice per GPS fix on the main thread.
     @Test fun `display dict swaps a local name for its latin form, longest name first`() {

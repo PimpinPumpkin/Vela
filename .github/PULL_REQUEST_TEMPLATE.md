@@ -2,6 +2,7 @@
 
 
 **Checklist** (see CONTRIBUTING.md)
+- [ ] Opened as a draft, and marked Ready for review only once it is finished; after that I push only when a review asks for a change
 - [ ] Every real place in the diff (coordinates, addresses, business names, screenshots, commit messages) is there on purpose, not because it is near me; fixtures use the Davis / Sacramento box (CLAUDE.md, "Location hygiene")
 - [ ] Docs updated in this same PR where behavior changed (SPEC, the book chapter, FEATURES), or the description says why none were needed
 - [ ] New strings a user sees are in the English `values/strings.xml` with the right placeholder types
