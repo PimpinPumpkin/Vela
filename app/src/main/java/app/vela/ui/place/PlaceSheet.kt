@@ -5079,6 +5079,25 @@ private fun HoursSection(
                 tint = dim,
             )
         }
+        // Google's extra hour sets under the main line ("Kitchen: Open · Closes 8:30 p.m."); once the card is open
+        // the same sets are in the Departments list below.
+        if (!expanded) {
+            SecondaryHoursLines.forCard(departments).forEach { set ->
+                val st = set.statusText.orEmpty()
+                val sp = st.split(Regex("\\s*[·⋅]\\s*"), limit = 2)
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = ink)) { append(set.name + ": ") }
+                        withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = app.vela.ui.themedStatusColor(st, set.openNow))) { append(sp[0]) }
+                        if (sp.size > 1) withStyle(SpanStyle(color = dim)) { append(" · ${sp[1]}") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 26.dp),
+                )
+            }
+        }
         AnimatedVisibility(expanded) {
             Column {
                 Column(Modifier.padding(start = 26.dp, top = 2.dp, bottom = 2.dp)) {
