@@ -3473,6 +3473,20 @@ private fun ResultPlaceCard(
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
+        // A gas station's street address under its hours (with the live price on the line after);
+        // other rows tell branches apart by the distance above.
+        if (app.vela.core.search.CategoryRelevance.isFuelStation(place)) {
+            place.address?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }?.let { street ->
+                Text(
+                    street,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SheetPalette.dim(dark),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+        }
                     // The owner's note on a saved place - the whole point of putting it in a
         // list ("this restaurant's fish is better than its chicken"), so the list
         // view must show it, not just the place sheet.

@@ -120,6 +120,30 @@ class SearchSnapTest {
         assertEquals(listOf(1, 88, 1), moved.paths["placeType"])
     }
 
+    /** A hotel's nightly rate rides the same slot as a fuel price, without a grade after a slash.
+     *  It is a plain price, never a fuel price (the list drew a pump beside hotel rates). */
+    @Test fun hotelRateInTheFuelSlotIsAPlainPrice() {
+        fun node(name: String, p88: String) = "[null," + arr(
+            89,
+            9 to "[null,null,38.55,-121.74]",
+            11 to "\"$name\"",
+            88 to p88,
+        ) + "]"
+        val root = arr(
+            65,
+            64 to "[" + node("Example Inn", "[\"US${'$'}170\"]") + "," +
+                node("ARCO", "[\"${'$'}5.34/Regular\"]") + "," +
+                node("Lake Cottage", "[\"Sleeps 6\",\"SearchResult.TYPE_VACATION_RENTAL\"]") + "]",
+        )
+        val places = SearchParser.parse("hotels", Json.parseToJsonElement(root)).places
+        assertEquals(null, places[0].fuelPrice)
+        assertEquals("US${'$'}170", places[0].priceText)
+        assertEquals("${'$'}5.34/Regular", places[1].fuelPrice)
+        assertEquals(null, places[1].priceText)
+        assertEquals(null, places[2].fuelPrice)
+        assertEquals(null, places[2].priceText)
+    }
+
     /** "People also search for": the focused result's sibling list at root[2][11][0], each
      *  entry [featureId, name, [[_,_,lat,lng], …, rating@6]]. (Verified on-device against a
      *  real response: 8 related salons for a focused nail-salon search.) */
