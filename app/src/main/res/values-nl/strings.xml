@@ -429,7 +429,7 @@
     <string name="settings_spoken_detail_brief">Kort</string>
     <string name="settings_spoken_detail_exits">Alleen snelwegafritten</string>
     <string name="settings_spoken_detail_hint">Kort meldt elke afslag één keer, zonder straatnaam. Alleen snelwegafritten blijft stil in de stad en meldt afritten, splitsingen en afslagen bij hoge snelheid.</string>
-    <string name="mapvm_voice_lang_missing">Gesproken instructies vereisen een %1$s-stem, voeg er een toe via Instellingen → Stem</string>
+    <string name="mapvm_voice_lang_missing">Gesproken instructies vereisen een stem voor %1$s. Voeg er een toe via Instellingen → Stem</string>
     <string name="mapvm_no_track_to_replay">Die rit heeft geen spoor om te herhalen</string>
     <string name="mapvm_replaying">%1$s herhalen…</string>
     <string name="mapvm_export_saved_subject">Vela opgeslagen plaatsen (%1$d)</string>
@@ -664,7 +664,7 @@
     <string name="settings_topography_hint">Arceert heuvels en bergen op de kaart. Standaard uit.</string>
     <string name="map_layers">Lagen</string>
     <string name="settings_layers_button">Lagenknop tonen</string>
-    <string name="settings_layers_button_hint">De knop op de kaart die de kaartweergave selecteert, satelliet, verkeer, openbaar vervoer, terrein, 3D-gebouwen en plaatssymbolen wisselt, en de rijmodus opent.</string>
+    <string name="settings_layers_button_hint">De knop op de kaart die de kaartweergave selecteert, satelliet, verkeer, openbaar vervoer, fietsdelen, terrein, 3D-gebouwen en plaatssymbolen wisselt, en de rijmodus opent.</string>
     <plurals name="topcard_more_stops">
         <item quantity="one">+%d extra stop</item>
         <item quantity="other">+%d extra stops</item>
@@ -687,8 +687,8 @@
     <string name="settings_theme_amoled">AMOLED-zwart</string>
     <string name="place_review_more">Meer</string>
     <string name="place_review_less">Minder</string>
-    <string name="settings_traffic_lights">Stoplicht-aanwijzingen</string>
-    <string name="settings_traffic_lights_hint">Gesproken herkenningspunten: na het stoplicht afslaan. Alleen Engels, standaard uit.</string>
+    <string name="settings_traffic_lights">Verkeerslichten en stopborden in aanwijzingen</string>
+    <string name="settings_traffic_lights_hint">Gesproken herkenningspunten: \"bij het stoplicht, rechts afslaan\", \"bij het stopbord, links afslaan\". Niet in elke taal.</string>
     <string name="map_asr_downloading">Vela Voice-micro wordt gedownload · %1$d %%</string>
     <string name="map_asr_installing">Vela Voice-micro wordt geïnstalleerd…</string>
     <string name="map_asr_waiting">Vela Voice-micro · wacht op de Vela-stem</string>
@@ -788,7 +788,7 @@
     <string name="settings_building_debug">Debug gebouwenlaag</string>
     <string name="settings_building_debug_hint">Toont een klein label op de kaart met de status van het aanvullen van gebouwen (uit / niets hier / verborgen / tekenen). Hulpmiddel om te testen; zet uit voor normaal gebruik.</string>
     <string name="settings_nav_trace">Trace van navigatiesoepelheid</string>
-    <string name="settings_nav_trace_hint">Legt vast hoe de kaartcamera beweegt terwijl je navigeert, zodat een schokkende of zwevende kaart onderzocht kan worden. Bevat geen locatiegegevens, alleen richtingen, snelheden en tijden, dus je kunt het veilig aan een bugrapport toevoegen.</string>
+    <string name="settings_nav_trace_hint">Legt vast hoe de kaartcamera beweegt terwijl je navigeert, zodat een schokkende of zwevende kaart onderzocht kan worden. Het bevat geen locatiegegevens en ritten die je hieronder selecteert en deelt.</string>
     <string name="settings_nav_trace_export">Navigatietrace delen</string>
     <string name="settings_nav_trace_empty">Nog geen trace opgenomen. Navigeer eerst ergens naartoe.</string>
     <string name="settings_voice_vela_name">Vela-stem (%1$s)</string>
@@ -1007,7 +1007,7 @@
     <string name="nav_steps_handle_cd">Stappen tonen</string>
     <string name="settings_route_trail">Traject achter je</string>
     <string name="settings_route_trail_hint">Houdt het deel van de route dat je al hebt gereden in grijs achter de pijl getekend. Uit verbergt het, zodat alleen het komende traject wordt getekend.</string>
-    <string name="settings_bike_safe">Fietsroutes langs fietspaden en rustige straten</string>
+    <string name="settings_bike_safe">Fietsroutes bij voorkeur over fietspaden en rustige straten</string>
     <string name="settings_bike_safe_hint">Fietsroutes geven de voorkeur aan bewegwijzerde fietsroutes, fietspaden en woonstraten boven de snelste weg, zoals Google fietsroutes berekent. Gebruikt de offlinekaart indien gedownload, en anders online een open router. Uit geeft de gewone snelste fietsroute.</string>
     <string name="settings_route_picker">Routekiezer in Google-stijl</string>
     <string name="settings_route_picker_hint">Toont één route tegelijk, met de andere achter een tik en hun tijden op de kaart, en Start onderaan. Zet dit uit voor het klassieke paneel van Vela, dat alle routes tegelijk toont.</string>
@@ -1611,4 +1611,52 @@
     <string name="settings_toll_option_hint">Vraagt bij het pannen van een rit, ook om dezelfde reis waarbij tol wordt vermeden. Als de snelste route verschilt, is deze gemarkeerd. Er kan tol worden geheven en de route zonder tol wordt ernaast vermeld, elk met zijn eigen tijd en afstand. Nog één routebeschrijving aanvraag per reis.</string>
     <string name="mapvm_gpx_matching">%1$s overeenstemmen met de wegen…</string>
     <string name="settings_car_lanes_hint">Uit, de afslagkaart van de auto vertoont geen rijstroken, waardoor deze niet inzoomt wanneer de afslag nadert. De telefoon blijft ze weergeven.</string>
+    <string name="mapscreen_vela_voice">Vela voice</string>
+    <string name="settings_smooth_zoom">Vloeiend zoomen</string>
+    <string name="settings_smooth_zoom_hint">Een knijpgebaar zoomt met elke snelheid en glijdt na een veeggebaar verder. Uit: de oudere gebaren.</string>
+    <string name="settings_limit_drop_alert">Waarschuwen voordat de snelheidslimiet daalt</string>
+    <string name="settings_limit_drop_alert_hint">Toont een kaart voordat de aangegeven limiet op de route scherp daalt, tot een kilometer verderop bij snelwegsnelheid, en markeert deze op de weg vooruit. Eén keer per daling, en niet als je al langzaam genoeg gaat.</string>
+    <string name="settings_limit_drop_min">Waarschuwen voor een daling van tenminste</string>
+    <string name="settings_limit_drop_voice">Luid uitspreken</string>
+    <string name="settings_limit_drop_voice_hint">Zegt ook de nieuwe limiet door de navigatiestem. Uit toont alleen de kaart.</string>
+    <string name="nav_limit_drop_card">Snelheidslimiet %1$d %2$s verderop</string>
+    <string name="nav_limit_drop_spoken_kmh">Verderop: Snelheidslimiet daalt naar %1$d kilometer per uur</string>
+    <string name="nav_limit_drop_spoken_mph">Verderop: Snelheidslimiet fagot naar %1$d miles per uur</string>
+    <string name="settings_bike_share_layer">Deelfietsstations</string>
+    <string name="settings_bike_share_layer_hint">Toont deelfietsstations vanaf straatzoom met hun gratis fietsen, vanaf de open Transitous-service. Tik er één aan voor de gratis plaatsen. De tellingen vernieuwen elke minuut wanneer Vela open is.</string>
+    <string name="place_bike_share_station">Deelfietsstation</string>
+    <string name="map_layers_bike_share">Fietsdelen</string>
+    <string name="transit_nav_bike_take">Neem een fiets bij %1$s.</string>
+    <string name="transit_nav_bike_return">Lever hem weer in bij %1$s.</string>
+    <string name="settings_backup_title">Instellingen-backup</string>
+    <string name="settings_backup_hint">Maak een back-up van Vela’s instellingen naar een bestand, of herstel ze op een ander apparaat: thema, kaart, eenheden, navigatie, stem, privacy, je interfacelettertype, en optioneel Thuis, Werk en je andere locaties. Importeren vervangt wat het bestand bevat en start Vela opnieuw.</string>
+    <string name="settings_backup_export_title">Instellingen exporteren</string>
+    <string name="settings_backup_places">Inclusief plaatsen</string>
+    <string name="settings_backup_places_on_hint">Thuis en werk, opgeslagen routes, zoekgeschiedenis, de parkeerplek, waar de kaart opent en snelkoppelingen voor ritten staan in het bestand. Hou het voor jezelf: het laat zien waar je woont en naartoe gaat.</string>
+    <string name="settings_backup_places_off_hint">Het bestand bevat alleen instellingen, geen plaatsen.</string>
+    <string name="settings_backup_exported">Instellingen opgeslagen naar bestand.</string>
+    <string name="settings_backup_write_error">De instellingen zijn niet opgeslagen.</string>
+    <string name="settings_backup_empty">Dat bestand bevat geen instellingen.</string>
+    <string name="settings_backup_wrong_file">Dat is geen Vela-instellingenbestand.</string>
+    <string name="settings_backup_too_new">Dat instellingenbestand is van een nieuwere Vela. Werk Vela bij en importeer het daarna.</string>
+    <string name="settings_backup_confirm_title">Instellingen vervangen?</string>
+    <string name="settings_backup_confirm_ok">Vervangen en opnieuw starten</string>
+    <plurals name="settings_backup_confirm_text">
+        <item quantity="one">Je instellingen worden die uit het bestand (%1$d opgeslagen instelling). Alles wat het bestand op de standaardwaarde liet staan, gaat terug naar de standaard. Daarna start Vela opnieuw.</item>
+        <item quantity="other">Je instellingen worden die uit het bestand (%1$d opgeslagen instellingen). Alles wat het bestand op de standaardwaarde liet staan, gaat terug naar de standaard. Daarna start Vela opnieuw.</item>
+    </plurals>
+    <plurals name="place_bike_share_bikes">
+        <item quantity="one">%d fiets</item>
+        <item quantity="other">%d fietsen</item>
+    </plurals>
+    <plurals name="place_bike_share_docks">
+        <item quantity="one">%d vrije plaats</item>
+        <item quantity="other">%d vrije plaatsen</item>
+    </plurals>
+    <string name="place_bike_share_no_rentals">Momenteel geen verhuur</string>
+    <string name="place_bike_share_no_returns">Momenteel geen retour</string>
+    <string name="place_bike_share_closed">Buiten dienst</string>
+    <string name="place_bike_share_ebike">E-bike</string>
+    <string name="place_bike_share_at">%1$s bij %2$s</string>
+    <string name="place_bike_share_none">Even geen deelfietsrit voor deze op dit moment</string>
 </resources>

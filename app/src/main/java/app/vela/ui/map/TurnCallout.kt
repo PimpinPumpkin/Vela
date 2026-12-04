@@ -66,3 +66,22 @@ internal fun turnCalloutFor(m: Maneuver?, poly: List<LatLng>, label: String, fur
     val p = TURN_CALLOUT_STEPS_M.asSequence().map(::spot).firstOrNull { q -> furniture.none { it.distanceTo(q) < TURN_CALLOUT_CLEAR_M } } ?: corner
     return TurnCallout(p, label, side)
 }
+
+/**
+ * Which way a side bubble reaches now, from its corner at screen x [x] on a map [w] px wide: its
+ * own side ([own], [TurnCallout.RIGHT] or [TurnCallout.LEFT]) when the bubble ([bubbleW] px) fits
+ * there with [edge] px to spare, else the other side when that fits, else its own. Once moved
+ * ([shown] is the other side) it goes back only with [slack] more room, so it does not flap at
+ * the edge. A corner off the screen keeps what is shown.
+ */
+internal fun turnCalloutSide(own: String, shown: String, x: Float, w: Float, bubbleW: Float, edge: Float, slack: Float): String {
+    if (own == TurnCallout.CENTER || w <= 0f || x < 0f || x > w) return shown
+    val other = if (own == TurnCallout.RIGHT) TurnCallout.LEFT else TurnCallout.RIGHT
+    fun room(side: String) = if (side == TurnCallout.RIGHT) w - edge - x else x - edge
+    val need = if (shown == own) bubbleW else bubbleW + slack
+    return when {
+        room(own) >= need -> own
+        room(other) >= bubbleW -> other
+        else -> own
+    }
+}

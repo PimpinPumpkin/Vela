@@ -229,24 +229,29 @@ fun signedHeading(maneuvers: List<app.vela.core.model.Maneuver>, k: Int, ref: St
 
 /**
  * The label of the road being driven: `maneuvers[stepIndex]` is the next maneuver and
- * [toNextM] the distance to it. The leg's road, following its silent renames. On an unnamed
+ * [toNextM] the distance to it. The leg's road, following its silent renames. A number takes the
+ * letter a sign gave ([signedHeading]), else the one Google's step gave (`Maneuver.refHeading`). On an unnamed
  * stretch such as a ramp, with [orNext], the road the next maneuver enters; else null.
  */
 fun roadLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean = false): String? {
     maneuvers.getOrNull(stepIndex - 1)?.let { m ->
         val (name, ref) = m.roadAt(m.distanceMeters - toNextM)
-        roadLabel(name, ref, ref?.let { signedHeading(maneuvers, stepIndex - 1, it) })?.let { return it }
+        val google = m.shieldRefAt(m.distanceMeters - toNextM)?.let { parseRouteRef(it).direction }
+        roadLabel(name, ref, ref?.let { signedHeading(maneuvers, stepIndex - 1, it) ?: google })?.let { return it }
     }
     if (!orNext) return null
-    return maneuvers.getOrNull(stepIndex)?.let { next -> roadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) }) }
+    return maneuvers.getOrNull(stepIndex)?.let { next -> roadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) ?: next.refHeading }) }
 }
 
 private val FORK_NUMBER = Regex("""(?:Take\s+)?(\d{1,4}[A-Z]?)""", RegexOption.IGNORE_CASE)
-private val FORK_REF = Regex("""${ROUTE_KEY.pattern}(?:\s+((?i:[NSEW]|North|South|East|West)))?""")
+private val FORK_REF = Regex("""${ROUTE_KEY.pattern}(?:\s+((?i:Business(?: Loop| Spur)?|Bus\.?)))?(?:\s+((?i:[NSEW]|North|South|East|West)))?""")
 private fun forkNumber(text: String) = FORK_NUMBER.matchEntire(text.trim())?.groupValues?.get(1)?.uppercase()
 
+/** The cue and, when needed, the road/ref labels that reproduce it in the existing trip format. */
+internal class SparseFork(val text: String, val tripRef: String? = null, val tripRoad: String? = null)
+
 /** A number-only fork cue gets its side from the maneuver and its route from the road entered. */
-internal fun sparseForkInstruction(m: Maneuver): String? {
+internal fun resolveSparseFork(m: Maneuver): SparseFork? {
     val side = when (m.type) {
         ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT -> "left"
         ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT -> "right"
@@ -256,29 +261,35 @@ internal fun sparseForkInstruction(m: Maneuver): String? {
     val nav = NavStringsRegistry.current()
     val bare = m.instructionNoRoad
     if (!bare.isNullOrBlank() && forkNumber(bare) != number && bare != nav.phrase("fork", side, null, null, null, null)) return null
-    return nav.phrase("fork", side, enteredForkRef(m, number), null, null, null)
-}
-
-private fun enteredForkRef(m: Maneuver, number: String): String? {
-    val refs = listOfNotNull(m.ref, m.road).mapNotNull { label ->
+    fun phrase(target: String?) = nav.phrase("fork", side, target, null, null, null)
+    val refs = mutableMapOf<String, Pair<String, Char?>>()
+    for (label in listOfNotNull(m.ref, m.road)) {
         val text = label.trim()
-        if (text.isEmpty() || text.equals(number, ignoreCase = true)) return@mapNotNull null
+        if (text.isEmpty() || text.equals(number, ignoreCase = true)) continue
         val key = routeKey(text)
         if (key == null) {
             // A separate street name is fine. An unrecognized ref or a different number is not.
-            if (label == m.ref || FORK_NUMBER.matches(text)) return null
-            return@mapNotNull null
+            if (label == m.ref || FORK_NUMBER.matches(text)) return SparseFork(phrase(null))
+            continue
         }
-        val match = FORK_REF.matchEntire(text) ?: return null
-        if (key.second != number) return null
+        val match = FORK_REF.matchEntire(text) ?: return SparseFork(phrase(null))
+        if (key.second != number) return SparseFork(phrase(null))
         val base = when (key.first) {
             "I" -> "I-$number"
             "US" -> "US $number"
             else -> "${match.groupValues[1]} $number"
-        }
-        base to match.groups[3]?.value?.first()?.uppercaseChar()
+        } + match.groups[3]?.let { " ${it.value}" }.orEmpty()
+        refs[label] = base to match.groups[4]?.value?.first()?.uppercaseChar()
     }
-    val base = refs.map { it.first }.distinct().singleOrNull() ?: return null
-    val direction = refs.mapNotNull { it.second }.distinct().singleOrNull()
-    return if (direction == null) base else "$base $direction"
+    val base = refs.values.map { it.first }.distinctBy { it.lowercase() }.singleOrNull() ?: return SparseFork(phrase(null))
+    // refHeading belongs to the entered ref, never to a number or road name on its own.
+    val separate = m.refHeading?.singleOrNull()?.takeIf { it in "NSEW" && m.ref in refs }
+    val direction = (refs.values.mapNotNull { it.second } + listOfNotNull(separate)).distinct().singleOrNull()
+    val target = if (direction == null) base else "$base $direction"
+    if (separate == null) return SparseFork(phrase(target))
+    // A replay has no separate heading. If the sources disagreed, neither saved route label may
+    // put the discarded direction back. A street name that isn't a route label stays untouched.
+    return SparseFork(phrase(target),
+        tripRef = target.takeIf { direction != refs[m.ref]?.second },
+        tripRoad = base.takeIf { direction == null && refs[m.road]?.second != null })
 }

@@ -170,7 +170,8 @@ object TripLog {
         if (route.trafficSpans.isNotEmpty()) {
             append("T,").append(route.trafficSpans.joinToString(";") { "${it.level}:${it.startMeters.toInt()}:${it.lengthMeters.toInt()}" }).append('\n')
         }
-        for (m in route.maneuvers) {
+        for (step in route.maneuvers) {
+            val m = step.forTripLog()
             val instr = m.instruction.replace('\n', ' ').replace("\r", "").replace('\t', ' ')
             // The road entered and its ref ride after the text, tab-separated: a replay needs them
             // for the turn's own road bubble and the shield. They are words the text already

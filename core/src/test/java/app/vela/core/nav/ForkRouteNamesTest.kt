@@ -1,12 +1,15 @@
 package app.vela.core.nav
 
 import app.vela.core.data.RouteGeometry
+import app.vela.core.data.naming.HybridRoute
 import app.vela.core.i18n.NavStringsRegistry
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
+import app.vela.core.model.StepName
+import app.vela.core.replay.TripLog
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,6 +27,29 @@ class ForkRouteNamesTest {
 
     @After fun reset() = NavStringsRegistry.setLocale(Locale.US)
 
+    @Test fun `a sparse fork uses only the signed heading of its matching entered ref`() {
+        val raw = Maneuver(ManeuverType.KEEP_RIGHT, "Take 5", pt(0.0), 200.0, 10.0, road = "5", ref = "I-5")
+        val m = HybridRoute.headRefs(listOf(raw), listOf(0.0), listOf(StepName(raw.location, "I-5 N", null))) { 0.0 }.single()
+        assertEquals("N", m.refHeading)
+        assertEquals("Keep right onto I-5 N", m.spokenInstruction())
+        assertEquals("Keep right onto I-5 N", m.copy(ref = "I-5 N").spokenInstruction())
+        assertEquals("Keep right onto I-5", m.copy(ref = "I-5 S").spokenInstruction())
+        assertEquals("Keep right onto I-5", m.copy(road = "I-5 S").spokenInstruction())
+        assertEquals("Keep right onto I-5", m.copy(ref = null, road = "I-5").spokenInstruction())
+        assertEquals("Keep right", m.copy(road = "CA 5").spokenInstruction())
+        assertEquals("Keep right", m.copy(ref = "I-50").spokenInstruction())
+        assertEquals("Keep right onto I-5", m.copy(refHeading = "NE").spokenInstruction())
+        assertEquals("Keep right onto I-5 Business N", m.copy(ref = "I-5 Business").spokenInstruction())
+        assertEquals("Keep right", m.copy(road = "I-5 Business").spokenInstruction())
+        val branch = m.copy(instruction = "Take 35W", road = "35W", ref = "I-35W")
+        assertEquals("Keep right onto I-35W N", branch.spokenInstruction())
+        assertEquals("Keep right onto I-35W", branch.copy(refHeading = null).spokenInstruction())
+        assertEquals("Keep right", branch.copy(instruction = "Take 35").spokenInstruction())
+        for (t in listOf(ManeuverType.STRAIGHT, ManeuverType.CONTINUE, ManeuverType.RAMP_RIGHT)) {
+            assertEquals("Take 5", m.copy(type = t).spokenInstruction())
+        }
+    }
+
     @Test fun `a sparse fork never borrows a direction or reads the road number as an exit`() {
         val m = Maneuver(ManeuverType.KEEP_RIGHT, "Take 12", pt(0.0), 200.0, 10.0, road = "12")
         assertEquals("Keep right", m.spokenInstruction())
@@ -36,6 +62,24 @@ class ForkRouteNamesTest {
         assertEquals("Take exit 12 toward Davis", m.copy(instruction = "Take exit 12 toward Davis", ref = "CA 12 W").spokenInstruction())
         assertEquals("Take 12", m.copy(instructionNoRoad = "Take exit 12", ref = "CA 12 W").spokenInstruction())
         assertEquals("Take 12", m.copy(type = ManeuverType.UNKNOWN, ref = "CA 12 W").spokenInstruction())
+    }
+
+    @Test fun `a replay keeps the selected fork ref and cannot restore a discarded direction`() {
+        val m = Maneuver(ManeuverType.FORK_LEFT, "Take 5", pt(0.0), 200.0, 10.0, road = "5", ref = "I-5", refHeading = "N")
+        fun replay(step: Maneuver): Maneuver {
+            val r = Route(listOf(pt(0.0), pt(200.0)), listOf(RouteLeg(200.0, 10.0, null, listOf(step))), 200.0, 10.0, null)
+            return TripLog.parse(TripLog.encodeRoute(r)).route!!.maneuvers.single()
+        }
+        val saved = replay(m.copy(road = "Westside Freeway"))
+        assertEquals("I-5 N", saved.ref)
+        assertEquals("Westside Freeway", saved.road)
+        assertEquals("Take 5", saved.instruction)
+        for (conflict in listOf(m.copy(ref = "I-5 S"), m.copy(road = "I-5 S"), m.copy(ref = "I-5 S", road = "I-5 S"))) {
+            assertEquals("Keep left onto I-5", conflict.spokenInstruction())
+            assertEquals(conflict.spokenInstruction(), replay(conflict).spokenInstruction())
+        }
+        assertEquals("Keep left onto I-5", replay(m.copy(refHeading = null)).spokenInstruction())
+        assertEquals("I-5", replay(m.copy(type = ManeuverType.STRAIGHT)).ref)
     }
 
     @Test fun `a route on a sign is read whatever way it is written`() {

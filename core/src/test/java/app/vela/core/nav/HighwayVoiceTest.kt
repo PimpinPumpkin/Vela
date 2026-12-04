@@ -53,11 +53,12 @@ class HighwayVoiceTest {
         val mode = SpokenDetail.mode
         val names = SpokenRoadNames.enabled
         try {
-            for ((type, ref, expected) in listOf(
-                Triple(ManeuverType.FORK_LEFT, "I-5 N", "Keep left onto Interstate 5 North"),
-                Triple(ManeuverType.KEEP_RIGHT, "I-5 S", "Keep right onto Interstate 5 South"),
-            )) {
-                val fork = Maneuver(type, "Take 5", at(2000.0), 1000.0, 100.0, road = "5", ref = ref, instructionNoRoad = "5")
+            for ((type, heading, expected) in listOf(
+                Triple(ManeuverType.FORK_LEFT, "N", "Keep left onto Interstate 5 North"),
+                Triple(ManeuverType.KEEP_RIGHT, "S", "Keep right onto Interstate 5 South"),
+            )) for (separate in listOf(false, true)) {
+                val fork = Maneuver(type, "Take 5", at(2000.0), 1000.0, 100.0, road = "5",
+                    ref = if (separate) "I-5" else "I-5 $heading", refHeading = heading.takeIf { separate }, instructionNoRoad = "5")
                 val live = route(3000.0, listOf(fork))
                 val replay = TripLog.parse(TripLog.encodeRoute(live)).route!!
                 for (detail in SpokenDetail.Mode.entries) for (sayNames in listOf(true, false)) {

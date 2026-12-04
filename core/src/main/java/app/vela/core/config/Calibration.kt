@@ -121,6 +121,10 @@ data class Calibration(
     // contains "station", and boards now fetch by proximity, so a fuel stop next to a bus stop
     // showed that stop's departures (device report 2026-07-13). Multilingual like the gate itself.
     val transitExcludeWords: List<String>? = null,
+    // Bike-share operators never drawn as stations, by provider id or group name
+    // (`Transitous.bikeShareSkip`): the escape hatch for a free-floating operator whose parking
+    // spots get past the spacing and return rules. Absent or empty: none.
+    val bikeShareSkip: List<String>? = null,
     // Dishes and drinks that count as describing words in a search along a route
     // (`QueryNameFilter`): "boba" or "pho" there is a kind of place, never a brand to narrow to.
     // A present list REPLACES the compiled one; singular forms, any language.

@@ -60,6 +60,10 @@ object NavEngine {
     private const val ON_ROUTE_M = 60.0       // within this of the windowed route → keep tracking progress
     private const val STOP_ON_ROUTE_M = 150.0 // a waypoint farther than this from the line isn't on this route
     private const val PASSED_SLACK_M = 75.0   // this far PAST a maneuver = it happened during a gap → advance silently
+    /** A window match this far ahead of the progress so far must agree with the car's course
+     *  (projectAlong): a fix moves progress 40 m at most at highway speed. */
+    private const val JUMP_COURSE_M = 80.0
+    private const val JUMP_COURSE_DEG = 60.0
     private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
     private const val REACQUIRE_JUMP_M = 1_500.0 // a global re-acquire jumping farther than this needs persistence
     private const val DEFAULT_ACC_M = 12.0    // assumed GPS accuracy when a fix carries none (dead-reckoning)
@@ -349,7 +353,8 @@ object NavEngine {
             // end of the trip, and the drive arrived as it set off.
             val guardM = loopGuardM(route.polyline, total)
             val capM = if (guardM > 0.0 && state.traveledM < guardM) total - guardM else Double.POSITIVE_INFINITY
-            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM)
+            val course = bearingDeg?.takeIf { (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) }
+            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
             if (wD <= ON_ROUTE_M && state.traveledM <= total) {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
@@ -700,7 +705,7 @@ object NavEngine {
         if (startContinue) {
             // Google's second line on a drive started at a standstill: "Head northeast on X", then
             // "Continue on X for three quarters of a mile" once rolling along it.
-            val line = if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide && !isArrive)
+            val line = if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide)
                 startContinueLine(maneuvers, manAlong, idxCur, traveled, v, imperial, farM) else null
             if (line != null) {
                 events += NavEvent.Speak(line)
@@ -778,7 +783,7 @@ object NavEngine {
                     }
                     isArrive || (firstForStep && lane != null) -> instr
                     chainFirst -> withNext(withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr))
-                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && it != LightCue.NEXT_LIGHT }, instr)
+                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && !standsInForDistance(it) }, instr)
                 }
                 // "At the next stop sign, turn right onto ..." stands in for the distance, on a
                 // plain line only.
@@ -794,7 +799,7 @@ object NavEngine {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
                     // "At the next light, use the right two lanes to turn right" stands in for the
                     // distance as the stop sign's does, lanes and all.
-                    cue == LightCue.NEXT_LIGHT && !chainFirst && !(firstForStep && thenStopHere) -> withLight(LightCue.NEXT_LIGHT, instr)
+                    standsInForDistance(cue) && !chainFirst && !(firstForStep && thenStopHere) -> withLight(cue, instr)
                     quietCorner && nearLine && !mergedFar -> wrap(instr)
                     else -> nav().inThen(distancePhrase, wrap(instr))
                 }
@@ -1047,6 +1052,14 @@ object NavEngine {
     const val START_CONTINUE_M = 100.0
 
     /** The first step from [from] on that says something ([quiet] ones skipped). */
+    /** How far along [route] its first spoken step after the departure is; null with none. */
+    internal fun firstSpokenM(route: Route): Double? {
+        val ms = route.maneuvers
+        if (ms.size < 2) return null
+        val i = nextSpoken(ms, 1)
+        return (0 until i).sumOf { ms[it].distanceMeters }
+    }
+
     private fun nextSpoken(ms: List<Maneuver>, from: Int): Int {
         var j = from
         while (j < ms.lastIndex && quiet(ms, j)) j++
@@ -1081,18 +1094,32 @@ object NavEngine {
 
     /** The "Continue on Covell Boulevard for three quarters of a mile" for a drive started at a
      *  standstill, [START_CONTINUE_M] to [CONTINUE_WINDOW_M] along its first road and still short
-     *  of its first step [idx], with the next spoken step [CONTINUE_MIN_M] away and its far line
-     *  8 s off. The road is the departure's route label or name. Null otherwise. */
+     *  of its first step [idx], with the next spoken step (the arrival included) [CONTINUE_MIN_M]
+     *  away and its far line 8 s off. The road is the departure's route label or name. A road
+     *  that takes another name before that step is not named: "Continue for 10 miles", as
+     *  Google says it ([sameRoadTo]). Null otherwise. */
     private fun startContinueLine(ms: List<Maneuver>, manAlong: DoubleArray, idx: Int, traveled: Double, v: Double, imperial: Boolean, farM: Double): String? {
         val dep = ms.firstOrNull()?.takeIf { it.type == ManeuverType.DEPART } ?: return null
         var p = idx - 1
         while (p > 0 && quiet(ms, p)) p--
         if (p != 0 || traveled < START_CONTINUE_M || traveled > CONTINUE_WINDOW_M) return null
         if (!SpokenRoadNames.enabled) return null
-        val road = highwayLabel(ms, 0) ?: (dep.road ?: dep.ref)?.takeIf { it.isNotBlank() } ?: return null
-        val left = manAlong[nextSpoken(ms, idx)] - traveled
+        val next = nextSpoken(ms, idx)
+        val left = manAlong[next] - traveled
         if (left < maxOf(CONTINUE_MIN_M, farM + v * BAND_MERGE_S)) return null
-        return nav().continueFor(road, nav().spokenLength(left, imperial))
+        val length = nav().spokenLength(left, imperial)
+        if (!sameRoadTo(ms, next, traveled)) return nav().continueAhead(length)
+        val road = highwayLabel(ms, 0) ?: (dep.road ?: dep.ref)?.takeIf { it.isNotBlank() } ?: return null
+        return nav().continueFor(road, length)
+    }
+
+    /** Whether the road the departure is on [traveled] meters in is still the road just before
+     *  step [next], as the road pill names it (a piece known only by the same number keeps it). */
+    private fun sameRoadTo(ms: List<Maneuver>, next: Int, traveled: Double): Boolean {
+        val here = ms[0].roadAt(traveled).let { (n, r) -> roadLabel(n, r) } ?: return false
+        val last = ms.getOrNull(next - 1) ?: return false
+        val there = last.roadAt(last.distanceMeters).let { (n, r) -> roadLabel(n, r) }
+        return here.equals(there, ignoreCase = true)
     }
 
     /** Merge [idx]'s line as Google says it when the highway it joins goes on a while: "Continue on
@@ -1293,14 +1320,16 @@ object NavEngine {
      * one on their arrive step; the on-phone router and routes named from Google's line ended in a
      * bare arrival, so "Your destination is on the right" came on some drives and "You have
      * arrived" on others. The side is the destination pin [dest] against the line's last
-     * [SIDE_SPAN_M], as [stopSide] reads a stop, and the step's words say it too. A route with a
-     * side, or a pin on the line, comes back as it was.
+     * [SIDE_SPAN_M], as [stopSide] reads a stop, and the step's words say it too. A pin on the line
+     * says nothing of a side: then [addressAt], where the pin's looked-up address stands
+     * (`Place.addressAt`), is read the same way, as Google reads an address's own house. A route
+     * with a side, or with neither telling, comes back as it was.
      */
-    fun withArrivalSide(route: Route, dest: LatLng?): Route {
+    fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
         if (dest == null || last.type != ManeuverType.ARRIVE || last.side != null || route.legs.isEmpty()) return route
         val total = geomFor(route).cum.lastOrNull() ?: return route
-        val side = stopSide(route, dest, total) ?: return route
+        val side = stopSide(route, dest, total) ?: addressAt?.let { stopSide(route, it, total) } ?: return route
         val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", side, null, null, null, null)
         val arrive = last.copy(side = side, instruction = text, instructionNoRoad = text)
         val leg = route.legs.last()
@@ -1482,13 +1511,13 @@ object NavEngine {
                         val own = withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr)
                         joinNext(m, ms[nextIdx], own, d + gapTo(nextIdx), detail, cornerQuiet).first.also { if (it != own) joinedFirst = true }
                     }
-                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && it != LightCue.NEXT_LIGHT }, instr)
+                    else -> withLight(cue.takeIf { it != LightCue.NEXT_STOP && !standsInForDistance(it) }, instr)
                 }
                 val nextStop = cue == LightCue.NEXT_STOP && !(first && (lane != null || (nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)))) &&
                     !(quiet && cueLine == CueLine.NEAR && (quietNext >= 0 || arriveNext >= 0))
                 return when {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
-                    cue == LightCue.NEXT_LIGHT && !(first && nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)) -> withLight(LightCue.NEXT_LIGHT, instr)
+                    standsInForDistance(cue) && !(first && nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR)) -> withLight(cue, instr)
                     quiet && cueLine == CueLine.NEAR &&
                         !(farSlot && mergedNeedsDistance(cue, first && lane != null, quietNext >= 0 || arriveNext >= 0)) -> wrapped
                     else -> nav().inThen(spokenDistance(sayM, imperial), wrapped)
@@ -1587,7 +1616,10 @@ object NavEngine {
     }
 
     /** The landmark cue a line gets ([lightCue]). */
-    internal enum class LightCue { GO_PAST, AT_LIGHT, AT_STOP, NEXT_STOP, NEXT_LIGHT }
+    internal enum class LightCue { GO_PAST, AT_LIGHT, AT_STOP, NEXT_STOP, NEXT_LIGHT, PAST_THEN_NEXT }
+
+    /** A far line's light cue that is said in place of the distance. */
+    private fun standsInForDistance(cue: LightCue?) = cue == LightCue.NEXT_LIGHT || cue == LightCue.PAST_THEN_NEXT
 
     /** Which of a step's lines a cue is asked for: an approach line said before the near one, the
      *  near approach line, the line at the turn, or the "then" of the line before. */
@@ -1600,7 +1632,10 @@ object NavEngine {
      * counts. Nothing on a line further out than [LIGHT_SPEAK_MAX_M], as far back as lights and
      * signs are marked.
      * - A turn at a light of its own (`Maneuver.lightAtTurn`): [LightCue.AT_LIGHT], "At the light,
-     *   turn left", on the near line, the line at the turn and a "then". Not on a far line.
+     *   turn left", on the near line, the line at the turn and a "then". On a far line
+     *   [LightCue.NEXT_LIGHT] with no light first, and [LightCue.PAST_THEN_NEXT], "Go past this
+     *   light. Then, at the next one, turn left", with exactly one, at most
+     *   [PAST_THEN_NEXT_MAX_M] ahead of the car.
      * - A turn at a stop sign (`Maneuver.stopAtTurn`): [LightCue.AT_STOP] on those same lines, and
      *   on a far line [LightCue.NEXT_STOP], "At the next stop sign, turn left", when no other stop
      *   sign comes first.
@@ -1617,8 +1652,14 @@ object NavEngine {
             if (line != CueLine.FAR) return LightCue.AT_LIGHT
             // Google's far line for a turn at the next light: "At the next light, use the right
             // two lanes to turn right". Not with a light before it: the distance then.
-            val lightFirst = m.lightsBeforeM.any { it <= dtn - LIGHT_AHEAD_MIN_M }
-            return if (!lightFirst && n.atNextLight("") != null) LightCue.NEXT_LIGHT else null
+            // With one light first, close ahead: "Go past this light. Then, at the next one, turn
+            // right", as Google says it. More lights, or one further off: the distance.
+            val first = m.lightsBeforeM.filter { it <= dtn - LIGHT_AHEAD_MIN_M }
+            return when {
+                first.isEmpty() -> if (n.atNextLight("") != null) LightCue.NEXT_LIGHT else null
+                first.size == 1 && dtn - first[0] <= PAST_THEN_NEXT_MAX_M && n.pastThenNextLight("") != null -> LightCue.PAST_THEN_NEXT
+                else -> null
+            }
         }
         if (m.stopAtTurn && !m.lightAtTurn) {
             if (line != CueLine.FAR) return if (n.atStop("") != null) LightCue.AT_STOP else null
@@ -1637,6 +1678,7 @@ object NavEngine {
         LightCue.AT_STOP -> nav().atStop(text) ?: text
         LightCue.NEXT_STOP -> nav().atNextStop(text) ?: text
         LightCue.NEXT_LIGHT -> nav().atNextLight(text) ?: text
+        LightCue.PAST_THEN_NEXT -> nav().pastThenNextLight(text) ?: text
         null -> text
     }
 
@@ -1647,6 +1689,9 @@ object NavEngine {
     private const val LIGHT_AHEAD_MIN_M = 20.0
     /** "Go past this light" only for a light this close before the turn. */
     const val GO_PAST_MAX_M = 200.0
+    /** A far line says "Go past this light. Then, at the next one" when that one light is at most
+     *  this far ahead of the car; Google said it with the light about 150 m ahead. */
+    const val PAST_THEN_NEXT_MAX_M = 400.0
     /** No light cue on a line spoken further out than this, how far back lights are marked
      *  (`RouteGeometry.LIGHT_APPROACH_M`). */
     const val LIGHT_SPEAK_MAX_M = 800.0
@@ -1881,7 +1926,16 @@ object NavEngine {
      *  caller passes the window around the last known progress. Returns the clamped window
      *  start with a huge distance if no segment falls in the window. Nothing past [capM] is
      *  matched, not even the rest of a segment that crosses it. */
-    internal fun projectAlong(path: List<LatLng>, cum: DoubleArray, p: LatLng, loM: Double, hiM: Double, anchorM: Double? = null, capM: Double = Double.POSITIVE_INFINITY): Pair<Double, Double> {
+    internal fun projectAlong(
+        path: List<LatLng>, cum: DoubleArray, p: LatLng, loM: Double, hiM: Double, anchorM: Double? = null,
+        capM: Double = Double.POSITIVE_INFINITY,
+        // The car's course while it is moving with a bearing to trust: a match more than
+        // [JUMP_COURSE_M] ahead of [anchorM] must run within [JUMP_COURSE_DEG] of it. A loop ramp
+        // passes back beside its own entrance: its far side, 3 m from a fix whose own road was
+        // 10 m off, won the window, progress jumped 346 m and the drive rerouted on the ramp it
+        // was told to take, against a road it was not on (user drive 2026-12-02).
+        courseDeg: Double? = null,
+    ): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
         var bestD = Double.MAX_VALUE
@@ -1903,6 +1957,10 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0) {
+                val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
+                if (kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0) > JUMP_COURSE_DEG) continue
+            }
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on

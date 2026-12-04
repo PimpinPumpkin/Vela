@@ -16,12 +16,15 @@ interface StyleLayers {
     fun getLayer(id: String): Layer?
     fun getSource(id: String): Source?
     val layers: List<Layer>
+    /** Adds [layer] right above [above]; false where layers cannot be added. */
+    fun addLayerAbove(layer: Layer, above: String): Boolean = false
 }
 
 class StyleHost(private val style: Style) : StyleLayers {
     override fun getLayer(id: String): Layer? = style.getLayer(id)
     override fun getSource(id: String): Source? = style.getSource(id)
     override val layers: List<Layer> get() = style.layers
+    override fun addLayerAbove(layer: Layer, above: String): Boolean = runCatching { style.addLayerAbove(layer, above) }.isSuccess
 }
 
 /** A snapshotter exposes layers and sources by id only; the loops over the whole list (Vela's own

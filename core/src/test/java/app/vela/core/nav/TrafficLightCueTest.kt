@@ -64,10 +64,21 @@ class TrafficLightCueTest {
         assertTrue("$said", said.none { "light, turn left onto Oak Avenue" in it })
     }
 
-    @Test fun `with a light before the turn's own, the far line says the distance`() {
+    @Test fun `with one light before the turn's own, the far line says go past it, then at the next one`() {
         val said = drive(route(400.0, elm = { copy(lightAtTurn = true, lightsBeforeM = listOf(200.0)) }), 400.0)
-        val far = said.first { "Elm Street" in it }
-        assertTrue("$said", far.startsWith("In ") && "light" !in far)
+        val elm = said.filter { "Elm Street" in it }
+        assertEquals("$said", "Go past this light. Then, at the next one, turn right onto Elm Street", elm.first())
+        assertTrue("$said", elm.any { it.startsWith("At the light, turn right onto Elm Street") })
+    }
+
+    @Test fun `two lights first, or one far ahead, and the far line says the distance`() {
+        val two = drive(route(400.0, elm = { copy(lightAtTurn = true, lightsBeforeM = listOf(350.0, 200.0)) }), 400.0)
+        val far2 = two.first { "Elm Street" in it }
+        assertTrue("$two", far2.startsWith("In ") && "light" !in far2)
+        // At 20 m/s the far line comes 700 m out, the one light first 600 m ahead.
+        val distant = drive(route(400.0, elm = { copy(lightAtTurn = true, lightsBeforeM = listOf(100.0)) }), 400.0, mps = 20.0)
+        val far1 = distant.first { "Elm Street" in it }
+        assertTrue("$distant", far1.startsWith("In ") && "Go past" !in far1)
     }
 
     @Test fun `a turn too close to the one before says it in the then and again at its turn`() {
@@ -99,7 +110,8 @@ class TrafficLightCueTest {
 
     @Test fun `a turn at a light with a light before it says at the light`() {
         val said = drive(route(400.0, elm = { copy(lightsBeforeM = listOf(120.0), lightAtTurn = true) }), 400.0)
-        assertTrue("$said", said.none { "Go past" in it })
+        // The near line says the turn's own light, never "go past" the one before it.
+        assertTrue("$said", said.none { it.startsWith("Go past this light, then") })
         assertTrue("$said", said.any { "At the light, turn right onto Elm Street" in it })
     }
 
