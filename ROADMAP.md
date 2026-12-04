@@ -267,6 +267,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A left into a parking lot or driveway through a median's turn pocket, said as one "Turn left"
+  instead of "Turn slight left" and "Turn left" (`RouteGeometry.foldTurnLanes`): unit tests
+  only. Not yet heard on a drive.
 - A link or share that lands Vela in another app's task is handed to Vela's own
   (`MainActivity.handOffToOwnTask`, SPEC 5.6): builds. Not tried: adb cannot start an activity for a
   result, which is how such an app (Stayfree, Locus Map) starts it. A place-id link (`cid=`)

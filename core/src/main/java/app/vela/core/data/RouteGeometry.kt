@@ -488,8 +488,10 @@ object RouteGeometry {
      * the lane is taken, onto the second step's road, worded "Turn left" or "Turn right" by how far
      * the line turns across both. Only when the first step bends the line [TURN_LANE_PEEL_DEG] or
      * less and runs at most [TURN_LANE_MAX_M], and the line turns [TURN_LANE_MIN_DEG] to
-     * [TURN_LANE_MAX_DEG] across the two, so two real turns a block apart stay two. [poly] is the
-     * line the steps tile.
+     * [TURN_LANE_MAX_DEG] across the two, so two real turns a block apart stay two. A turn into a
+     * nameless way (a driveway, a parking lot) through a median's turn pocket folds the same way,
+     * to a plain "Turn left", when the pocket runs at most [TURN_LANE_POCKET_MAX_M] and bends the
+     * line at most [TURN_LANE_POCKET_PEEL_DEG]. [poly] is the line the steps tile.
      */
     internal fun foldTurnLanes(poly: List<LatLng>, list: List<Maneuver>): List<Maneuver> {
         if (poly.size < 2 || list.size < 3) return list
@@ -579,8 +581,12 @@ object RouteGeometry {
         val sameSide = if (right) b.type in RIGHT_TURNS else b.type in LEFT_TURNS
         // A slip lane that joins the street running straight on: the whole turn is in the lane.
         val joins = b.type == ManeuverType.STRAIGHT || b.type == ManeuverType.CONTINUE
-        val road = b.road ?: b.ref
-        if (!(sameSide || joins) || road.isNullOrBlank() || !a.road.isNullOrBlank() || !a.ref.isNullOrBlank()) return null
+        val road = (b.road ?: b.ref)?.takeIf { it.isNotBlank() }
+        if (!(sameSide || joins) || !a.road.isNullOrBlank() || !a.ref.isNullOrBlank()) return null
+        // A turn into a nameless way (a driveway, a parking lot) folds only from a turn pocket: a
+        // short lane that runs beside the road, as one in a median does.
+        val pocket = road == null
+        if (pocket && (joins || a.distanceMeters > TURN_LANE_POCKET_MAX_M)) return null
         if (a.distanceMeters > TURN_LANE_MAX_M || atA < TURN_LANE_LOOK_M || atB + TURN_LANE_LOOK_M > cum.last()) return null
         fun heading(from: Double, to: Double) = headingAlong(poly, cum, from, to)
         fun turn(h1: Double, h2: Double) = turnDeg(h1, h2)
@@ -590,7 +596,8 @@ object RouteGeometry {
         val sign = if (right) 1.0 else -1.0
         val peel = turn(before, lane) * sign
         val whole = turn(before, after) * sign
-        val fold = (joins || peel <= TURN_LANE_PEEL_DEG && peel >= -TURN_LANE_PEEL_DEG / 2) && whole >= TURN_LANE_MIN_DEG && whole <= TURN_LANE_MAX_DEG
+        val peelMax = if (pocket) TURN_LANE_POCKET_PEEL_DEG else TURN_LANE_PEEL_DEG
+        val fold = (joins || peel <= peelMax && peel >= -TURN_LANE_PEEL_DEG / 2) && whole >= TURN_LANE_MIN_DEG && whole <= TURN_LANE_MAX_DEG
         onTurnLane?.invoke(a, b, peel, whole, fold)
         if (!fold) return null
         val mod = if (right) "right" else "left"
@@ -675,6 +682,10 @@ object RouteGeometry {
     /** Across both steps the line turns at least this far, and at most [TURN_LANE_MAX_DEG]. */
     const val TURN_LANE_MIN_DEG = 60.0
     const val TURN_LANE_MAX_DEG = 135.0
+    /** A turn pocket before a turn into a nameless way is at most this long... */
+    const val TURN_LANE_POCKET_MAX_M = 90.0
+    /** ...and leaves the road at no more than this angle (degrees). */
+    const val TURN_LANE_POCKET_PEEL_DEG = 25.0
     /** The headings are read over this much line before the first step and after the second. */
     private const val TURN_LANE_LOOK_M = 30.0
 
