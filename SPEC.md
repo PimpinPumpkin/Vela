@@ -230,7 +230,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ReviewsOnTap`, `RoadLabel`,
-  `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
+  `RoadNumbers`, `RouteBarPref`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
@@ -886,6 +886,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false; `RouteBarPref.carOn`, `car_route_bar_on`, true | the road-ahead strip on the phone, and on the car screen when "Road ahead bar on the car screen" is on |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
@@ -7607,7 +7608,10 @@ or last chip scrolls the row all the way to that end.
   safe edge. The speed box and the Re-center pill sit just right of the bar's measured right edge
   (`navBarRightPx`). The step list's height floor is 64 dp (200 dp in portrait), so it stops
   under the banner.
-- The route bar (`RouteBarStrip`) draws in portrait only and never in PiP. It shows the next
+- The route bar (`RouteBarStrip` on the phone in portrait and never in PiP; `CarMapRenderer.drawRouteBar`
+  along the left edge of the car surface via `CarFraming.routeBarBounds`, anchoring above the
+  ETA card with 38 percent top clearance in full-screen left-column mode so the span label
+  clears the dynamic turn card, when `RouteBarPref.on` and `RouteBarPref.carOn` are on) shows the next
   `RouteBar.WINDOW_M` (5,000 m): scaled to a long trip, nearby marks collapse into one pixel.
   Congestion is painted on the track by level; a light and a stop sign are the map's own
   bitmaps (`trafficLightBitmap`, `stopSignBitmap`) on the track, `MINI` (16 dp) tall; cameras,
@@ -7998,8 +8002,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
 - `CarBridge` carries the phone controller's spoken alerts (cameras, speeding, closing soon) to a
-  `CarToast`, and the route's lights, stop signs and speed cameras to the renderer. A drive
-  started with the phone UI closed has no controller and gets neither.
+  `CarToast`, and the route's lights, stop signs, speed cameras and sharp limit drops to the
+  renderer. When a drive starts with the phone UI closed and `CarBridge` is empty,
+  `CarMapRenderer.ensureCarCorridor` loads the corridor controls and speed cameras from
+  `RoadFeatures` or Overpass into local fallback lists.
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
   badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off, user 2026-10-15) draws the car's

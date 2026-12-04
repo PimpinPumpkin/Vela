@@ -8138,7 +8138,7 @@ class MapViewModel @Inject constructor(
     /** Reflect the persisted route-bar flag into UI state (pref `route_bar`, default off - it is
      *  extra chrome on the nav screen, so it should be asked for, not imposed). */
     fun refreshRouteBar() =
-        _state.update { it.copy(routeBarEnabled = settingsPrefs.getBoolean("route_bar", false)) }
+        _state.update { it.copy(routeBarEnabled = app.vela.ui.RouteBarPref.on.value) }
 
     fun refreshTripRecording() =
         _state.update {

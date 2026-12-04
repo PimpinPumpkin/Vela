@@ -183,12 +183,14 @@ internal class NavController(
                     // as real nav and does live fetches (device-caught 2026-08-08: the bare !replaying
                     // guard silently skipped the fetch on every simulated drive).
                     val vs = _state.value
+                    val allowLive = !(vs.replaying && !vs.demoDriving)
+                    app.vela.car.CarBridge.liveCorridorAllowed = allowLive
                     // A replay draws the route's signs too, from the file on the phone: without
                     // them it fell back to every sign in view, which is not what the drive showed.
                     // It still makes no live request for them (no Overpass, no camera lookups).
-                    if (vs.replaying && !vs.demoDriving) refreshNavRouteControls(nsRoute, liveFetch = false)
+                    if (!allowLive) refreshNavRouteControls(nsRoute, liveFetch = false)
                     if (!vs.replaying) saveRouteStrip(nsRoute, first)
-                    if (!vs.replaying || vs.demoDriving) {
+                    if (allowLive) {
                         refreshNavRouteControls(nsRoute)
                         refreshRouteSpeedCams(nsRoute) // spoken camera warnings (issue #229)
                         refreshRouteFlock(nsRoute) // plate-camera card / voice alerts
@@ -290,6 +292,8 @@ internal class NavController(
             androidx.compose.runtime.snapshotFlow { app.vela.ui.SpeedCamWarn.on.value && app.vela.ui.SpeedCams.on.value }
                 .collect { on ->
                     val r = navSession.state.value.route ?: return@collect
+                    val vs = _state.value
+                    if (on && vs.replaying && !vs.demoDriving) return@collect
                     if (on) routeCamKey = null // force the fetch even for the same route
                     refreshRouteSpeedCams(r)
                 }
@@ -1281,7 +1285,7 @@ internal class NavController(
 
     /** Show or hide the route bar (pref `route_bar`). */
     fun setRouteBar(on: Boolean) {
-        settingsPrefs.edit().putBoolean("route_bar", on).apply()
+        app.vela.ui.RouteBarPref.set(appContext, on)
         _state.update { it.copy(routeBarEnabled = on, routeBar = if (on) it.routeBar else null) }
     }
 
@@ -1299,25 +1303,35 @@ internal class NavController(
     // before, the fetch only ran on a route change, so the toggle did nothing until the next
     // reroute (review 2026-09-12). Flipping it off clears the list through the same function.
 
+    private fun routeCorridorKey(poly: List<LatLng>, distanceMeters: Double): String {
+        val f = poly.first(); val l = poly.last()
+        return String.format(
+            java.util.Locale.US, "%.4f,%.4f|%.4f,%.4f|%d",
+            f.lat, f.lng, l.lat, l.lng, (distanceMeters / 500).toInt(),
+        )
+    }
+
     private fun refreshRouteSpeedCams(route: app.vela.core.model.Route) {
         if (!app.vela.ui.SpeedCams.on.value || !app.vela.ui.SpeedCamWarn.on.value) {
             routeCamKey = null; routeCamMeters = emptyList(); spokenCams = emptySet()
+            routeCamJob?.cancel(); routeCamJob = null
+            app.vela.car.CarBridge.speedCameras.value = null to emptyList()
             return
         }
         val poly = route.polyline
         if (poly.size < 2) return
-        val f = poly.first(); val l = poly.last()
-        val key = String.format(
-            java.util.Locale.US, "%.4f,%.4f|%.4f,%.4f|%d",
-            f.lat, f.lng, l.lat, l.lng, (route.distanceMeters / 500).toInt(),
-        )
-        if (key == routeCamKey) return
+        val key = routeCorridorKey(poly, route.distanceMeters)
+        if (key == routeCamKey) {
+            app.vela.car.CarBridge.rebindRoutePolyline(app.vela.car.CarBridge.speedCameras, poly)
+            return
+        }
         routeCamKey = key
         spokenCams = emptySet() // a genuinely new route: nothing has been announced on it yet
         // And nothing is KNOWN on it yet: a reroute resets traveledM to 0 on the new route, so
         // the old route's distances compared against it would announce a camera you left
         // kilometers behind, every tick until the fetch lands (or forever if it fails).
         routeCamMeters = emptyList()
+        app.vela.car.CarBridge.speedCameras.value = null to emptyList()
         routeCamJob?.cancel()
         routeCamJob = scope.launch {
             val cams = when (host.roadFeaturesCoverRoute(poly)) {
@@ -1338,11 +1352,12 @@ internal class NavController(
                 val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
                 cams.mapNotNull { app.vela.core.nav.RouteProjection.alongMeters(poly, cum, it.loc) }.sorted()
             }
-            if (routeCamKey == key) {
+            val activeRoute = navSession.state.value.route
+            if (routeCamKey == key && activeRoute != null && routeCorridorKey(activeRoute.polyline, activeRoute.distanceMeters) == key) {
                 // One warning per spot: a pair of cameras covering both directions of one road
                 // is 30 m apart along the line and warned twice, a second apart.
                 routeCamMeters = app.vela.core.nav.CameraAlerts.group(meters).map { it.atM }
-                app.vela.car.CarBridge.speedCameras.value = cams.map { it.loc }
+                app.vela.car.CarBridge.speedCameras.value = activeRoute.polyline to cams.map { it.loc }
                 diag.record("speedcam", "${meters.size} camera(s) on route", "corridor")
                 android.util.Log.i("VelaSpeedCam", "${meters.size} camera(s) on route in ${routeCamMeters.size} spot(s)")
             }
@@ -1555,6 +1570,7 @@ internal class NavController(
         limitPoly = null; limitCum = DoubleArray(0); limitTurnsM = null
         limitSpans = emptyList(); limitScannedToM = 0.0; limitThresholdKmh = Double.NaN
         limitDrops = emptyList(); announcedDrops = emptySet()
+        app.vela.car.CarBridge.limitDrops.value = null to emptyList()
     }
 
     /** Warn once before each sharp drop in the posted limit ahead (issue #857, opt-in). Where the
@@ -1583,6 +1599,7 @@ internal class NavController(
         if (threshold != limitThresholdKmh) {
             limitThresholdKmh = threshold
             limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, threshold)
+            app.vela.car.CarBridge.limitDrops.value = limitPoly to limitDrops
         }
         val traveled = ns.nav.traveledM
         if (limitScanJob?.isActive != true && limitScannedToM < limitCum.last() &&
@@ -1636,6 +1653,7 @@ internal class NavController(
                 limitSpans = limitSpans + spans
                 limitScannedToM = to
                 limitDrops = app.vela.core.nav.LimitDrops.find(limitSpans, limitThresholdKmh)
+                app.vela.car.CarBridge.limitDrops.value = poly to limitDrops
                 android.util.Log.d("VelaLimitDrop", "read ${from.toInt()}-${to.toInt()} m: ${spans.size} spans, ${limitDrops.size} drops")
             }
         }
@@ -1744,17 +1762,19 @@ internal class NavController(
     }
 
     private fun refreshNavRouteControls(route: app.vela.core.model.Route, liveFetch: Boolean = true) {
+        app.vela.car.CarBridge.liveCorridorAllowed = liveFetch
         val poly = route.polyline
         if (poly.size < 2) return
         // Key on endpoints + coarse length: a same-course heal (stepsUpgrade/trafficUpgrade swaps the
         // route OBJECT, not the drive) must not refetch; a real reroute moves the start point and an
         // accepted faster route changes the length.
-        val f = poly.first(); val l = poly.last()
-        val key = String.format(
-            java.util.Locale.US, "%.4f,%.4f|%.4f,%.4f|%d",
-            f.lat, f.lng, l.lat, l.lng, (route.distanceMeters / 500).toInt(),
-        )
-        if (key == navControlsKey) return
+        val f = poly.first()
+        val key = routeCorridorKey(poly, route.distanceMeters)
+        if (key == navControlsKey) {
+            app.vela.car.CarBridge.rebindRoutePolyline(app.vela.car.CarBridge.controls, poly)
+            return
+        }
+        app.vela.car.CarBridge.controls.value = null to emptyList()
         navControlsJob?.cancel()
         navControlsJob = scope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
@@ -1797,13 +1817,19 @@ internal class NavController(
                     dLat * dLat + dLng * dLng
                 }.take(MapViewModel.CONTROLS_ROUTE_CAP)
             }
+            val activeRoute = navSession.state.value.route
+            val activePoly = if (activeRoute != null && routeCorridorKey(activeRoute.polyline, activeRoute.distanceMeters) == key) {
+                activeRoute.polyline
+            } else {
+                return@launch
+            }
             android.util.Log.i("VelaControls", "route corridor fetched=${res.size} merged=${merged.size} kept=${kept.size}")
             navControlsKey = key
             app.vela.diag.TripNote.add("signs: route set, ${kept.size} on the route of ${res.size} near it")
             host.controlsBox = null // the box cache is superseded; the post-nav viewport refresh repaints fresh
             host.cancelViewportControls() // and kill a box fetch still inside its settle, or it lands on top of this
             _state.update { it.copy(trafficControls = kept) }
-            app.vela.car.CarBridge.controls.value = kept
+            app.vela.car.CarBridge.controls.value = activePoly to kept
         }
     }
 

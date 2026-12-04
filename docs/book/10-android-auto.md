@@ -14,6 +14,8 @@ the bottom corner when Vela knows it; your speed sits beside it only if "Your sp
 screen" is on under Settings > Navigation, since the car has a speedometer of its own. "Lane
 guidance on the car screen", there and in the car's settings, turns the lane arrows off. The turn
 card then does not grow as a turn comes near, which would make Zoom to the next turn pull back out.
+When "Road ahead bar" and "Road ahead bar on the car screen" are on, the strip along the left edge
+shows traffic and upcoming lights, stop signs, crossings, humps, cameras and limit drops.
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list
@@ -45,7 +47,8 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
 - Routes come from the phone's directions call ([chapter 5](05-routing.md)). Search and nearby
   places come from the phone's search ([chapter 6](06-search.md)).
 - Lights, stop signs, level crossings, speed humps and speed cameras along the route come from the
-  phone's navigation controller through `CarBridge`. Plate cameras come from the bundled camera
+  phone's navigation controller through `CarBridge`, or are loaded by the car renderer when the
+  phone app was never opened. Plate cameras come from the bundled camera
   set ([chapter 3](03-cameras.md)).
 - The speed limit is read from a downloaded region's routing file ([chapter 8](08-offline.md)).
 
@@ -102,7 +105,8 @@ its own layers on top:
 
 - The route, gray behind the arrow and blue ahead, with Google's congestion spans in amber, red
   and dark red.
-- Dots for lights, stop signs, level crossings, speed humps and cameras, from zoom 13.5.
+- Glyphs for lights and stop signs, and dots for level crossings, speed humps and cameras, from
+  zoom 13.5, plus the road-ahead bar on the left when turned on.
 - During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of
@@ -413,7 +417,7 @@ phone. It says nothing about the gate either.
 - Only typed search has an offline fallback. Nearby needs a connection.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
-  it gets no corridor dots and no alert toasts, and it records no trip.
+  it gets no alert toasts, and it records no trip.
 - The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
   and the car does not.
 - The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own
