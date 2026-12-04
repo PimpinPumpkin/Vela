@@ -189,6 +189,10 @@ Online, one search is up to four requests:
   wide, without the nearby pass. "pizza near sacramento" from Davis lists Sacramento's pizza, as
   Google's site does. "jack in the box" finds a business for "the box" and searches as typed.
 
+Google corrects most misspellings itself ("starbuks" comes back as Starbucks). Some come back
+with no place and only the corrected query at `root[0][0]` ("nepture oyster" read as "neptune
+oyster"); Vela then asks once more with Google's spelling, as Google's site does.
+
 Only a kind of place or a chain is put nearest first, with the nearby pass leading
 (`SearchKind.keepsGoogleOrder`). A kind of place is a category word or a query whose words are in
 more results' categories than names ("pizza", "thai food"); a chain is page one with three or more

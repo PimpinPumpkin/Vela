@@ -295,6 +295,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | Key | Path | Field |
 | --- | --- | --- |
 | `results` | `root[64]` | result list |
+| `echo` | `root[0][0]` | the query as Google read it; differs from the typed one when Google corrected it (`SearchResult.corrected`) |
 | `single` | `root[0][1][0][14]` | the one place node of a focused or geocoded reply |
 | `atThisPlace` | `root[0][1][0][14][68]` | businesses at a searched address, node at `[i][0]` |
 | `similar` | `root[2][11][0]` | "People also search for": `[featureId, name, [[_,_,lat,lng], ..., rating@6]]` |
@@ -4553,6 +4554,10 @@ when the feature ids match. Two requests at most.
   (`QueryNameFilter.isKindOfPlace`); a chain is page one holding three or more results of one name.
   Any other query is a name and keeps Google's order, as Google's site does: "cafe de flore" from
   central Paris lists Café de Flore before the nearer Flor de cafe.
+- A misspelled name can come back with no place and Google's spelling in `echo` ("nepture oyster"
+  read as "neptune oyster"). The search is asked once more with that spelling, over the same window,
+  as Google's site does. Most misspellings ("starbuks") already come back with places and are left
+  alone.
 - A query of the form "<what> near|in|around <place>" (`SearchKind.otherPlace`, English words)
   looks the place up first, one request. When Google answers it with a town, a postal code or an
   address (`Place.isAreaOrAddress`), the search runs over that point with a window of at least

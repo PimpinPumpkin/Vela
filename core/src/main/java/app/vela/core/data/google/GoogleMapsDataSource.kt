@@ -264,6 +264,7 @@ class GoogleMapsDataSource @Inject constructor(
         var focused = false
         var focusPlace: Place? = null
         var stripped = false
+        var corrected: String? = null
         val nearbyWanted = there == null && rankFrom != null &&
             (spanMeters == null || (rankFrom.distanceTo(viewport) <= spanMeters / 2 && spanMeters > NEARBY_SPAN_M * 1.5))
         val (nearby, first) = kotlinx.coroutines.coroutineScope {
@@ -271,7 +272,7 @@ class GoogleMapsDataSource @Inject constructor(
                 if (nearbyWanted) runCatching { searchPage(query, rankFrom!!, NEARBY_SPAN_M, rankFrom, 0, cal, lang, rank = false) }.getOrDefault(emptyList())
                 else emptyList()
             }
-            val f = async { searchPage(query, viewport, span, rankAt, 0, cal, lang, rank = false) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus } }
+            val f = async { searchPage(query, viewport, span, rankAt, 0, cal, lang, rank = false) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus; corrected = it.corrected } }
             n.await() to f.await()
         }.let { (n, f) ->
             byName = app.vela.core.search.SearchKind.keepsGoogleOrder(app.vela.core.search.SearchKind.otherPlace(query)?.first ?: query, f)
@@ -307,6 +308,12 @@ class GoogleMapsDataSource @Inject constructor(
         } else emptyList()
         // The nearby page leads a kind of place; after a name, its rows follow Google's pages.
         val places = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
+        // A misspelled name ("nepture oyster") can come back with no place and the query as Google
+        // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
+        corrected?.takeIf { places.isEmpty() && first.isEmpty() }?.let { fixed ->
+            diag.record("search", "\"$query\" read as \"$fixed\": asked again", firstUrl)
+            return@io search(fixed, near, spanMeters, rankFrom, lang).copy(corrected = fixed)
+        }
         // detail = the exact request URL so an opted-in user's export is replayable.
         diag.record("search", "\"$query\" near ${near?.lat ?: "?"},${near?.lng ?: "?"} → ${places.size} results (page1 ${first.size}, nearby ${if (nearbyWanted) nearby.size.toString() else "off"})", firstUrl)
         // open/closed diagnosis: what status + hours did we actually parse for each result? (compare

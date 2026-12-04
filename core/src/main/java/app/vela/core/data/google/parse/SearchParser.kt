@@ -17,6 +17,7 @@ import app.vela.core.model.Place
 import app.vela.core.model.PopularTimes
 import app.vela.core.model.SearchResult
 import app.vela.core.model.SimilarPlace
+import app.vela.core.util.PlaceNames
 import app.vela.core.model.distanceTo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -46,12 +47,14 @@ object SearchParser {
         // calibration problem; an otherwise-valid response with no matches is just
         // "no results" and must NOT be reported as a calibration error.
         if (root !is JsonArray) throw CalibrationNeededException("search: response not a JSON array")
+        val corrected = root.atPath(pathOf(paths, "echo")).str()?.trim()
+            ?.takeIf { it.isNotEmpty() && PlaceNames.normalized(it) != PlaceNames.normalized(query) }
         val entries: List<JsonElement> =
             root.atPath(pathOf(paths, "results")).arr()?.takeIf { it.isNotEmpty() }
                 ?: atThisPlaceEntries(root, paths) // an address → the business AT it
                 ?: singleResultEntry(root, paths)
                 ?: findResultsArray(root, paths)
-                ?: return SearchResult(query, emptyList())
+                ?: return SearchResult(query, emptyList(), corrected = corrected)
 
         val focused = root.atPath(pathOf(paths, "results")).arr().isNullOrEmpty()
         val places = entries.mapNotNull { entry -> toPlace(entry, near, paths) }
@@ -83,7 +86,7 @@ object SearchParser {
         val ranked = if (near == null || !rank) withSimilar else withSimilar.sortedWith(NEAREST)
         val stripped = focused && places.size == 1 && root.at(0, 1, 0, 14, 99).arr() == null
         return SearchResult(query, ranked, strippedFocus = stripped, focusedSingle = focused && places.size == 1,
-            focus = places.firstOrNull().takeIf { focused && places.size == 1 })
+            focus = places.firstOrNull().takeIf { focused && places.size == 1 }, corrected = corrected)
     }
 
     /** Nearest first in 120 m buckets, more reviews first within a bucket, then exact distance.
