@@ -81,7 +81,10 @@ streets abroad. For a bare number Vela keeps only the rows within `SUGGEST_NEAR_
 bias point when there are any.
 
 A suggestion with a location is a place row. One without is a query row ("Starbucks", "cvs
-pharmacy hours"), and tapping it runs that text as a search. At most eight place rows and three
+pharmacy hours"), and tapping it runs that text as a search. So is a row Google marks as a
+search or a chain (column 3, `kind` 2 or 3) that has no feature id: "Olive Garden" near a town
+carries the town's center as its location, and opened as a place it showed a page for the
+chain pinned there. Its title is the whole query, "Olive Garden near Sacramento, CA". At most eight place rows and three
 query rows show. Exact on-device address hits lead them when they are within `SUGGEST_NEAR_M`
 (80 km) of the bias point and no Google row within 120 m carries the same house number;
 approximate on-device estimates (interpolated positions, neighbor houses or street centerlines)

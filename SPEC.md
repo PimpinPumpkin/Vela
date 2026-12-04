@@ -4659,7 +4659,10 @@ when the feature ids match. Two requests at most.
 
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
   the keyless `/s?tbm=map&suggest=p` call biased to the viewport). A row without a location
-  runs as a search. When it fails or is empty, or Google is off, the search endpoint and
+  runs as a search, and so does a row of kind 2 (search) or 3 (chain) with no feature id
+  (`SuggestParser`, `suggestPaths.kind`): its location is a town's center and its title is the
+  whole query ("Olive Garden near Sacramento, CA"). Kind 0 rows are places and addresses, some
+  without a feature id. When it fails or is empty, or Google is off, the search endpoint and
   OpenStreetMap race answers.
 - A query that is only digits (a house number being typed) keeps Google's rows within
   `SUGGEST_NEAR_M` (80 km) of the view when there are any (issue #746): the keyless

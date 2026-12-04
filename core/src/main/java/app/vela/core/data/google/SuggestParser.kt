@@ -32,9 +32,11 @@ object SuggestParser {
     // and every suggestion is a row of nulls with its content at index 22:
     //   [[title, ...], [primary, matches], [secondary], ..., 11: [_, _, lat, lng], ...,
     //    13: [[featureId, title, _, [_, _, lat, lng], ..., 10: "/g/..."]]]
-    // A row without a location is a plain query ("Starbucks" + "See locations", "cvs pharmacy
-    // hours"). The block is the first array element whose first child is an array starting
-    // with a string.
+    // Column 3 is the row's kind: 0 a place or an address, 2 a search, 3 a chain. A row without
+    // a location is a plain query ("Starbucks" + "See locations", "cvs pharmacy hours"). So is a
+    // search or chain row with no feature id: its location is the center of a town ("Olive
+    // Garden" + "near Sacramento, CA"), and its title is the whole query. The block is the
+    // first array element whose first child is an array starting with a string.
     fun parse(body: String, paths: Map<String, List<Int>> = app.vela.core.config.Calibration.DEFAULT_SUGGEST_PATHS): Result {
         fun p(k: String): IntArray = (paths[k] ?: app.vela.core.config.Calibration.DEFAULT_SUGGEST_PATHS.getValue(k)).toIntArray()
         val payload = unwrap(body) ?: return Result(emptyList(), emptyList())
@@ -51,11 +53,12 @@ object SuggestParser {
             val secondary = block.at(*p("secondary")).str()
             val lat = block.at(*p("lat")).num() ?: block.at(*p("lat2")).num()
             val lng = block.at(*p("lng")).num() ?: block.at(*p("lng2")).num()
-            if (lat == null || lng == null) {
+            val fid = block.at(*p("featureId")).str()?.takeIf { FEATURE_ID.matches(it) }
+            val kind = block.at(*p("kind")).num()?.toInt()
+            if (lat == null || lng == null || (fid == null && kind != null && kind != PLACE_KIND)) {
                 queries.add(title)
                 continue
             }
-            val fid = block.at(*p("featureId")).str()?.takeIf { FEATURE_ID.matches(it) }
             places.add(
                 Place(
                     id = fid ?: "suggest:${"%.5f".format(lat)},${"%.5f".format(lng)}",
@@ -108,4 +111,5 @@ object SuggestParser {
     private fun JsonElement?.num(): Double? = (this as? JsonPrimitive)?.doubleOrNull
 
     private val FEATURE_ID = Regex("^0x[0-9a-f]+:0x[0-9a-f]+$")
+    private const val PLACE_KIND = 0
 }

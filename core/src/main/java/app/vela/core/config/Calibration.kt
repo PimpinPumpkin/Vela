@@ -254,6 +254,7 @@ data class Calibration(
             "lat2" to listOf(13, 0, 3, 2),
             "lng2" to listOf(13, 0, 3, 3),
             "featureId" to listOf(13, 0, 0),
+            "kind" to listOf(3),
         )
 
         val DEFAULT_PATHS: Map<String, List<Int>> = mapOf(
