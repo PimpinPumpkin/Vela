@@ -9669,6 +9669,17 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     )
 }
 
+/** Sea, lake and river names in a water ink in every palette. Liberty's river ink `#74aee9` was
+ *  1.5:1 on the light water, and the dark palettes gave water names every label's gray. */
+private const val WATER_LABEL_LIGHT = "#495e91"
+private const val WATER_LABEL_DARK = "#8fb8e6"
+private val WATER_LABEL_LAYERS = listOf("water_name_point_label", "water_name_line_label", "waterway_line_label")
+
+private fun applyWaterLabels(style: StyleLayers, dark: Boolean) {
+    val ink = if (dark) WATER_LABEL_DARK else WATER_LABEL_LIGHT
+    WATER_LABEL_LAYERS.forEach { style.getLayer(it)?.setProperties(PropertyFactory.textColor(ink)) }
+}
+
 internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = false) {
     val basemapSource = basemapSrc(style) ?: return
     // Two compiled color sets, picked in Settings -> Appearance (MapColors): "modern" is the
@@ -9683,6 +9694,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
         classic -> applyClassicLight(style)
         else -> applyLight(style) // Contrast by day draws as Modern
     }
+    applyWaterLabels(style, dark || amoled)
     widenStreets(style)
     if (!classic && !contrast && !amoled) applyRoadEdges(style, dark)
     // Country and city names in the reader's language (issue #598). Here rather than in the four
