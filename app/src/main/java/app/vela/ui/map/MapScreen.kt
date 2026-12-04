@@ -3630,12 +3630,7 @@ private fun ResultsSheet(
                     focusManager.clearFocus()
                     vm.directionsTo(p)
                 },
-                onActionCall = { p ->
-                    p.phone?.let { ph ->
-                        val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
-                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
-                    }
-                },
+                onActionCall = { p -> p.phone?.let { app.vela.ui.place.dialNumber(context, it) } },
                 onActionShare = { p -> app.vela.ui.place.sharePlace(context, p) },
                 onActionMenu = { p ->
                     focusManager.clearFocus()
