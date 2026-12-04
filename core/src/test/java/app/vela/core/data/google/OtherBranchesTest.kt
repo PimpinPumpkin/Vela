@@ -32,7 +32,8 @@ class OtherBranchesTest {
 
     private fun node(name: String, lat: Double, lng: Double, extra: String = ""): String {
         val cells = MutableList(100) { "null" }
-        cells[9] = "[null,null,$lat,$lng]"; cells[11] = "\"$name\""
+        // A business carries its category ([13][0]); without one the reply reads as an area.
+        cells[9] = "[null,null,$lat,$lng]"; cells[11] = "\"$name\""; cells[13] = "[\"Indian restaurant\"]"
         if (extra.isNotEmpty()) cells[99] = extra
         return cells.joinToString(",", "[", "]")
     }
@@ -67,5 +68,13 @@ class OtherBranchesTest {
         val other = Place(id = "c", name = "Acme Curry", location = LatLng(38.50, -121.70), address = "9 Elm St")
         val got = SearchParser.mergeBranches(listOf(focus, bare, full, other))
         assertEquals(listOf("g:1", "b", "c"), got.map { it.id })
+    }
+
+    @Test fun `a city answer keeps its related block out of the results`() {
+        val related = "[[[\"People also search for\",[[\"0x2:0x2\",${node("Acme Bakery", 38.56, -121.76)}]]]]]"
+        val cells = MutableList(100) { "null" }
+        cells[9] = "[null,null,38.5449,-121.7405]"; cells[11] = "\"Acme\""; cells[39] = "\"California\""; cells[99] = related
+        val r = SearchParser.parse("acme", root(cells.joinToString(",", "[", "]")))
+        assertEquals(listOf("Acme"), r.places.map { it.name })
     }
 }

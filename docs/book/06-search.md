@@ -218,7 +218,11 @@ search frames its first 12 results, leaving out a stray far from the rest.
 
 ### Other locations of a business
 
-Google answers a business name with one focused place wherever the map is. `SearchParser` adds
+Google answers a business name with one focused place wherever the map is. It answers a city, a
+country, a postal code or a street address the same way, and that answer is shown alone, as on
+Google's site: an entry with no category and no rating (`Place.isAreaOrAddress`) gets no related
+rows, no other locations and no nearby page. "paris" from Atlanta is the city, without the
+bakeries named for it. `SearchParser` adds
 the branches named in that place's related block whose names carry the query. With Settings >
 Search > "Find other locations automatically" on (the default), the search also asks for
 "<name> near me" over a `BRANCH_SPAN_M` (30 km) window around the focused place, which returns a

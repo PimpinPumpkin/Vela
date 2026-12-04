@@ -359,7 +359,11 @@ Shape rules:
 A business name focuses one branch. Entries of `alsoSearched` whose normalized name contains
 the normalized query (3 or more characters) and that sit more than 30 m from the focused place
 join the results (`SearchParser.otherBranches`). They carry no address and the list is partial.
-`MapDataSource.searchBranches` fetches the rest:
+`MapDataSource.searchBranches` fetches the rest. None of this runs when the focused place is an
+area or a street address (`Place.isAreaOrAddress`: no category, or "Postal code", and no rating),
+which has no branches: Google's site shows "paris" as the city alone, and the "near me" request
+had listed bakeries named for it. That answer also skips the nearby page (5.6) and carries no
+`SearchResult.focus`, so it is shown alone.
 
 1. One page-one request for `<query> near me` over a 30 km window (`BRANCH_SPAN_M`) around the
    focused place. Google answers with a list of branches with full cards. The view is not used,
@@ -4536,7 +4540,8 @@ when the feature ids match. Two requests at most.
 
 - A query runs three pages of 20 over the viewport window. When the user is inside the window
   and it is over 1.5 times `NEARBY_SPAN_M` (2.5 km), or no window size is known, one extra page
-  runs over a 2.5 km window around the user and leads the list.
+  runs over a 2.5 km window around the user and leads the list. Not when Google answers with an
+  area or an address (3.2, Other locations of a business), which is shown alone.
 - `SearchPb.build` stretches the template's window to the viewport span, floored at `MIN_SPAN_M`
   (1 km) and capped at 500 km.
 - Ranking uses `rankFrom`: the user's location within about 50 km of the viewport, else the

@@ -225,6 +225,7 @@ class SearchParityProbeTest {
 
     private fun row(p: Place, user: LatLng) =
         "${p.name} · ${"%.0f".format(km(p.location, user))} km" + (p.category?.let { " · $it" } ?: "") +
+            (p.address?.takeIf { it.isNotBlank() }?.let { " · ${it.take(40)}" } ?: "") +
             (p.placeType?.removePrefix("SearchResult.")?.let { " · $it" } ?: "")
 
     @Test

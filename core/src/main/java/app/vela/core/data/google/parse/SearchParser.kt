@@ -12,6 +12,7 @@ import app.vela.core.model.DayBusyness
 import app.vela.core.model.Department
 import app.vela.core.model.HourBusyness
 import app.vela.core.model.LatLng
+import app.vela.core.model.isAreaOrAddress
 import app.vela.core.model.Place
 import app.vela.core.model.PopularTimes
 import app.vela.core.model.SearchResult
@@ -63,7 +64,9 @@ object SearchParser {
         // branches sit in its "People also search for" row under their own names ("Khao Peeyo",
         // "Khao peeyo Restaurant & Banquet Hall"). Those whose name carries the whole query join the
         // results; the rest stay in the row.
-        val also = if (focused && places.size == 1)
+        // An area or an address (Place.isAreaOrAddress) has no branches, and Google's site shows it
+        // alone ("paris" opens the city, without bakeries named for it).
+        val also = if (focused && places.size == 1 && !places[0].isAreaOrAddress())
             root.atPath(pathOf(paths, "alsoSearched")).arr()?.mapNotNull { e -> if (e is JsonArray) toPlace(e, near, paths) else null }.orEmpty()
         else emptyList()
         val withSimilar = if (also.isNotEmpty()) withSimilar0 + otherBranches(query, also, places[0]) else withSimilar0

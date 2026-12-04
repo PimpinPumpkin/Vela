@@ -31,6 +31,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.RouteSource
 import app.vela.core.model.SearchResult
 import app.vela.core.model.TravelMode
+import app.vela.core.model.isAreaOrAddress
 import app.vela.core.model.destinationPoint
 import app.vela.core.model.distanceTo
 import kotlinx.coroutines.Dispatchers
@@ -261,6 +262,9 @@ class GoogleMapsDataSource @Inject constructor(
             // result carries [SearchResult.focus] and the app offers them on a tap.
             val focus = focusPlace
             if (!focused || focus == null || f.isEmpty()) { focusPlace = null; return@let n to f }
+            // An area or an address shows alone, as on Google's site: no other locations, and no
+            // nearby page, whose places named like it ("Paris Bistro" for "paris") would lead the city.
+            if (focus.isAreaOrAddress()) { focusPlace = null; return@let emptyList<Place>() to f }
             if (!app.vela.core.data.OtherLocations.auto) return@let n to f
             focusPlace = null
             n to branchesOf(query, focus, f, viewport, spanMeters, rankFrom, cal, lang, stripped)
