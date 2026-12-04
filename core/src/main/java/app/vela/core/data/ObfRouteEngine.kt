@@ -122,6 +122,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
             val startMs = System.currentTimeMillis()
             val progress = net.osmand.router.RouteCalculationProgress()
             try {
+                var snapMs = 0L
                 val segments = synchronized(routeLock) {
                     // The wait for the lock counts: a caller that has already given up gets nothing started.
                     val leftMs = maxMs?.let { it - (System.currentTimeMillis() - startMs) }
@@ -155,6 +156,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                     // A file without HH, or a trip across two files, falls back to the plain
                     // search inside searchRoute on its own.
                     if (mode == TravelMode.DRIVE || mode == TravelMode.BICYCLE) fe.setDefaultHHRoutingConfig()
+                    val lockedMs = System.currentTimeMillis()
                     val ctx = fe.buildRoutingContext(
                         config, null, readers.toTypedArray(),
                         RoutePlannerFrontEnd.RouteCalculationMode.NORMAL,
@@ -173,6 +175,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                             return emptyList()
                         }
                     }
+                    snapMs = System.currentTimeMillis() - lockedMs
                     val stop = leftMs?.let { ms -> stopper.schedule({ progress.isCancelled = true }, ms, java.util.concurrent.TimeUnit.MILLISECONDS) }
                     try {
                         fe.searchRoute(ctx, LatLon(origin.lat, origin.lng), LatLon(destination.lat, destination.lng), null)
@@ -181,7 +184,8 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                         stop?.cancel(false)
                     }
                 }
-                android.util.Log.d(TAG, "route over ${readers.size} file(s): ${segments.size} segments in ${System.currentTimeMillis() - startMs} ms")
+                val totalMs = System.currentTimeMillis() - startMs
+                android.util.Log.d(TAG, "route over ${readers.size} file(s): ${segments.size} segments in $totalMs ms (context and endpoint snap $snapMs ms, search ${totalMs - snapMs} ms incl. lock wait; hh=${mode == TravelMode.DRIVE || mode == TravelMode.BICYCLE})")
                 if (segments.isNotEmpty()) {
                     val route = toRoute(segments)
                     // The same rule on the answer, for an end the snap lookup could not place.

@@ -6280,6 +6280,9 @@ Tables: `poi(id, name, lat, lng, category, address, phone, website, hours)`,
 `streetpt(sid, lat, lng)`; `PRAGMA user_version` is 2. `sid` is the SHA-1 of the normalized
 street name truncated to a positive 63-bit integer, and a collision fails the build. A counter
 would renumber millions of rows on a rebuild and make the delta as large as the pack.
+`poi(lat)` is indexed, so the around-an-address lookup is a range read. Name search is still a
+scan of each pack; `OfflinePoiStore` runs the scans of the viewport db and every pack in
+parallel (3 threads).
 `TABLE_COLUMNS` in `PoiPackStore`, `poipack_build.py` and `poipack_delta.py` must stay in step.
 
 #### Archive patches
