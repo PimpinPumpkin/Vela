@@ -2763,6 +2763,14 @@ During a drive:
   stop's time, distance and arrival with "To <stop>" after them, and the car's travel estimate is
   the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
   and then the trip's end as destinations in order of arrival.
+- The arrival clock (`formatArrivalClock`, `core/util/ArrivalClock`) is read in the destination's own
+  time zone, as Google's does. `NavController.launchNav` sets `ArrivalClock.destination` from
+  `PlaceZones` (the picked place when it is within 1 km of the destination, else the nearest
+  described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
+  from the phone's offset now, the time carries a suffix: the platform's short zone name ("PST",
+  "EDT") where the locale has one, else "GMT+9", "GMT+5:30", "GMT-3". The phone's offset is read
+  at the call, the destination's at the arrival instant, so a daylight change on the way moves the
+  clock and the suffix. With no known zone the phone's clock is shown with no suffix.
 
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm

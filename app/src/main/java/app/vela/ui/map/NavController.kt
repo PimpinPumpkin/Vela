@@ -708,6 +708,10 @@ internal class NavController(
     private fun launchNav(route: app.vela.core.model.Route) {
         val dest = host.destination ?: route.polyline.lastOrNull() ?: return
         host.endLocationTest() // before the drive's trip starts, so it is the drive's own
+        // The arrival clock reads in the destination's zone: the picked place's own zone, else the nearest described place's.
+        app.vela.core.util.ArrivalClock.destination = app.vela.core.util.PlaceZones.zoneFor(
+            _state.value.selected?.takeIf { it.location.distanceTo(dest) < 1_000.0 }?.featureId, dest.lat, dest.lng,
+        )
         host.startLocation() // make sure live fixes are flowing - they drive the nav loop
         // Stops are stored in travel order (swapDirections reverses the list itself) → per-stop arrival
         // cues + reroute-through-remaining.
@@ -787,6 +791,7 @@ internal class NavController(
 
     private fun endNav() {
         NavigationService.stop(appContext)
+        app.vela.core.util.ArrivalClock.destination = null
         navSession.stop()
         app.vela.core.data.TrackRide.clear() // a GPX track's ride is over (see clearRoute)
         val recorded = tripStore.finishTrip() // close + persist the recorded trip (drops too-short ones)
