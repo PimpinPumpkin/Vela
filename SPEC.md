@@ -170,6 +170,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   net/            GoogleTransport (the Cronet hook, AgedSession)
   location/       LocationProvider (AOSP), HeadingProvider, MotionProvider, SpeedKalman,
                   AlongRouteFilter, DemoTrace
+  incident/       IncidentFeeds, IncidentParsers, RoadIncident (road incident readers; nothing calls them yet)
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
                   AheadAlerts, LimitDrops, ExitLabel
@@ -5584,6 +5585,29 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9a Road incident feeds
+
+`core/incident` reads the official road-incident feeds. Nothing in the app asks for them yet.
+
+- `IncidentFeeds.all` is the catalog: one `Feed` per source with its `Format`, a rough coverage box (a view
+  outside it never asks), its URLs and a cache time (5 minutes unless the entry says otherwise). `covering(view)`
+  gives the feeds whose box meets a map view. Open511 and the Korean traffic center take the view as a bounding
+  box (the Korean call only for a view under one degree across); the Castle Rock 511 sites take layer names;
+  every other feed is one fixed URL cached whole and cut to the view.
+- Formats: WZDx work zones, Open511, Castle Rock 511, Digitraffic, Transport for London, NSW Live Traffic,
+  NZTA, DATEX II (v2 and v3 GML), Quebec, South Australia, Taiwan TDX (keyless visitor access) and the Korean
+  UTIC. Each parser in `IncidentParsers` takes the raw reply and returns the `RoadIncident`s inside the box that
+  are active at the given time; a reply that does not parse gives an empty list.
+- `IncidentKind` ranks closure, lane closure, crash, construction and hazard. A feed's closure wording is read
+  with word boundaries, and a full closure wins over a mentioned lane.
+- `IncidentMath.onRoute` keeps the incidents within 40 m of a route (or whose own stretch crosses it), worst
+  kind first, at most 12. `boxesAlong` cuts a route into view boxes of at most 0.4 by 0.5 degrees, merged down
+  to 10 with the first and last kept. Both work across the antimeridian. `dedupe` drops a later incident of the
+  same kind within 120 m of an earlier one.
+- Aggregators that republish other sources are not in the catalog. `RegexScan` (`Regex.scan`) reads a long
+  reply through one matcher: `findAll` makes a new native matcher per match, and a DATEX reply of several MB
+  filled the native heap.
 
 ### 4.10 Trips, replay and demo mode
 
