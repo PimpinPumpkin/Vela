@@ -858,7 +858,6 @@
     <string name="mapvm_gpx_end">Điểm cuối của %1$s</string>
     <string name="mapvm_gpx_unreadable">Không tìm thấy vết nào trong tệp đó</string>
     <string name="mapvm_gpx_matching">Đang khớp %1$s vào đường phố…</string>
-    <string name="mapvm_no_mode_route_found">Không tìm thấy lộ trình %1$s</string>
     <string name="mapvm_directions_need_recalibration">Chỉ đường cần hiệu chỉnh lại: %1$s</string>
     <string name="mapvm_routing_failed_reason">Định tuyến thất bại: %1$s</string>
     <string name="mapvm_no_transit_routes">Không tìm thấy lộ trình công cộng</string>

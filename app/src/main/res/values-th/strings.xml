@@ -791,7 +791,6 @@
     <string name="mapvm_none_found_along_route">ไม่พบ \"%1$s\" ตามเส้นทางของคุณ</string>
     <string name="mapvm_search_failed">ค้นหาไม่สำเร็จ</string>
     <string name="mapvm_dropped_pin">หมุดที่ปักไว้</string>
-    <string name="mapvm_no_mode_route_found">ไม่พบเส้นทาง%1$s</string>
     <string name="mapvm_directions_need_recalibration">เส้นทางต้องปรับเทียบใหม่: %1$s</string>
     <string name="mapvm_routing_failed_reason">หาเส้นทางไม่สำเร็จ: %1$s</string>
     <string name="mapvm_no_transit_routes">ไม่พบเส้นทางขนส่งสาธารณะ</string>
