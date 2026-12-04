@@ -5947,7 +5947,10 @@ manifest.
 - Routing, place packs, road features, buildings, addresses and maxspeed replace rows by id in
   the existing manifest, serialized by a concurrency group (`obf-regions-manifest`,
   `poi-packs-manifest`, `road-features-manifest`, `building-overlays-manifest-merge`,
-  `address-overlays-manifest-merge`, `maxspeed-overlays-manifest-merge`).
+  `address-overlays-manifest-merge`, `maxspeed-overlays-manifest-merge`). Road features reads
+  that manifest through `gh_retry` and fails the merge when it cannot, so a dropped download
+  never publishes one run's rows alone; only a release with no manifest starts from an empty
+  list. The others start from an empty list whenever the download fails.
 - An address source whose rows carry no house number is skipped with a warning
   (`build-address-region.sh`), and the published overlay stays. Delaware is baked from every
   source under `us/de/` for that reason: OpenAddresses' statewide file has an empty `number` in
@@ -6380,10 +6383,12 @@ region's dated files from the listings, newest first and then the one before it.
 them in a folder of their own, `<parent>/<region>/<region>-YYMMDD.osm.pbf`, linked by full URLs
 (since 2026-11-19), and before that beside the `-latest` name, linked by name; both listings are
 read. This survives a mirror that redirects `-latest.osm.pbf` in a circle or to a path that is not
-there. A runner the mirror refuses outright (some GitHub runners on AWS addresses) fails the job,
-and the conductor's retry usually lands elsewhere; the script does not retry a refused connection
-from the same address. A `cut:` row's parent is downloaded the same way and the region
-cut out of it (7.2).
+there. A runner the mirror refuses outright fails the job, and the conductor's retry usually
+lands elsewhere; the script does not retry a refused connection from the same address. The
+refused runners are GitHub's AWS-hosted ones: of 232 refused build jobs read (road features
+2026-11-21 to 23, the other bakes 12-01 to 03), all ran on AWS and none on Azure, and a full
+shard lost 13 to 17% of its jobs that way. A `cut:` row's parent is downloaded the same way
+and the region cut out of it (7.2).
 
 ### 7.4 Download discipline
 
