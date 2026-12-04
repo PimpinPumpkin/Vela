@@ -70,6 +70,48 @@ class OtherBranchesTest {
         assertEquals(listOf("g:1", "b", "c"), got.map { it.id })
     }
 
+    // Issue #1030: Google can focus a branch far from the searched window.
+    private val davis = LatLng(38.5449, -121.7405)
+    private val sacramento = LatLng(38.5816, -121.4944)   // about 22 km from Davis
+    private val sanFrancisco = LatLng(37.7749, -122.4194) // about 105 km from Davis
+    private val losAngeles = LatLng(34.0522, -118.2437)   // about 580 km from Davis
+    private val branchSpan = 30_000.0
+
+    @Test fun `branches are asked around a focus inside the searched window`() {
+        assertEquals(sacramento, SearchParser.branchCenter(sacramento, davis, 60_000.0, branchSpan))
+    }
+
+    @Test fun `branches are asked around the user when the focus is far away`() {
+        assertEquals(davis, SearchParser.branchCenter(losAngeles, davis, 20_000.0, branchSpan))
+        assertEquals(davis, SearchParser.branchCenter(sanFrancisco, davis, null, branchSpan))
+    }
+
+    @Test fun `a small view still counts a focus within half the branch window as inside`() {
+        val near = LatLng(38.6349, -121.7405) // 10 km north of Davis
+        assertEquals(near, SearchParser.branchCenter(near, davis, 5_000.0, branchSpan))
+        assertEquals(near, SearchParser.branchCenter(near, davis, null, branchSpan))
+    }
+
+    @Test fun `the branch list puts near branches before a far focus`() {
+        val far = Place(id = "la", name = "Acme Curry", location = losAngeles, distanceMeters = 0.0)
+        val sac = Place(id = "sac", name = "Acme Curry", location = sacramento, distanceMeters = 0.0)
+        val home = Place(id = "davis", name = "Acme Curry", location = davis)
+        val got = SearchParser.rankNearest(listOf(far, sac, home), davis)
+        assertEquals(listOf("davis", "sac", "la"), got.map { it.id })
+        assertTrue(got.last().distanceMeters!! > 500_000.0)
+    }
+
+    @Test fun `branches at one spot rank by reviews`() {
+        val small = Place(id = "small", name = "Acme Curry Express", location = davis, reviewCount = 4)
+        val big = Place(id = "big", name = "Acme Curry", location = LatLng(38.5450, -121.7405), reviewCount = 900)
+        assertEquals(listOf("big", "small"), SearchParser.rankNearest(listOf(small, big), davis).map { it.id })
+    }
+
+    @Test fun `a far focus with no near branch is kept`() {
+        val far = Place(id = "la", name = "Acme Curry", location = losAngeles)
+        assertEquals(listOf("la"), SearchParser.rankNearest(listOf(far), davis).map { it.id })
+    }
+
     @Test fun `a city answer keeps its related block out of the results`() {
         val related = "[[[\"People also search for\",[[\"0x2:0x2\",${node("Acme Bakery", 38.56, -121.76)}]]]]]"
         val cells = MutableList(100) { "null" }

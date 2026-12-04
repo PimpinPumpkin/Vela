@@ -97,6 +97,20 @@ object SearchParser {
         { it.distanceMeters ?: Double.MAX_VALUE },
     )
 
+    /** [places] with their distance measured from [from], ordered by [NEAREST]. The branch list
+     *  merges pages ranked from different points, so it is measured again from one. */
+    fun rankNearest(places: List<Place>, from: LatLng): List<Place> =
+        places.map { it.copy(distanceMeters = from.distanceTo(it.location)) }.sortedWith(NEAREST)
+
+    /** Where a name search asks for the other branches of the place Google focused. The focus
+     *  itself when it is inside the searched window (half of [spanMeters], at least half of
+     *  [branchSpanMeters], around [anchor]); otherwise [anchor], so a focus Google picked far
+     *  away does not move the whole list there. */
+    fun branchCenter(focus: LatLng, anchor: LatLng, spanMeters: Double?, branchSpanMeters: Double): LatLng {
+        val reach = maxOf((spanMeters ?: branchSpanMeters) / 2, branchSpanMeters / 2)
+        return if (anchor.distanceTo(focus) <= reach) focus else anchor
+    }
+
     /** [places] ordered by [NEAREST], from the distances they already carry. */
     fun rankByDistance(places: List<Place>): List<Place> = places.sortedWith(NEAREST)
 

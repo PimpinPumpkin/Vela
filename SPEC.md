@@ -366,16 +366,24 @@ which has no branches: Google's site shows "paris" as the city alone, and the "n
 had listed bakeries named for it. That answer also skips the nearby page (5.6) and carries no
 `SearchResult.focus`, so it is shown alone.
 
-1. One page-one request for `<query> near me` over a 30 km window (`BRANCH_SPAN_M`) around the
-   focused place. Google answers with a list of branches with full cards. The view is not used,
-   because the list is capped and its contents change with the window.
+1. One page-one request for `<query> near me` over a 30 km window (`BRANCH_SPAN_M`). Google
+   answers with a list of branches with full cards. The list is capped and its contents change
+   with the window, so the window is centered on the focused place when that place is inside the
+   searched window: within half the search span of the user (`rankFrom`, else the view's
+   center), and never less than half of `BRANCH_SPAN_M`. A focus farther out is a branch Google
+   picked outside the area searched, and the window is centered on the user or the view instead
+   (`SearchParser.branchCenter`). Without this, the whole list moves to the far branch's city.
 2. The plain query again when the first reply had no `[99]` block
    (`SearchResult.strippedFocus`, a new session's first seconds).
 3. Rows that pass `SearchParser.isBranch` (the name contains the query, the query contains the
    name, or it is the focus's own name) are merged by `mergeBranches`: the same name within
    50 m is one row, and the copy with an address is kept.
-4. Up to 3 rows (`BRANCH_FILL_MAX`) still without an address are looked up by name at their own
-   point (`searchOnce`, nearest within 60 m).
+4. The merged rows are ordered from the user, or the view's center without a fix
+   (`SearchParser.rankNearest`): 120 m distance buckets, more reviews first within a bucket,
+   then exact distance, the same order a results page gets. A focus far away stays in the list,
+   after the near branches.
+5. Up to 3 rows (`BRANCH_FILL_MAX`) still without an address, nearest first, are looked up by
+   name at their own point (`searchOnce`, nearest within 60 m).
 
 This runs with the search when Settings > Search "Find other locations automatically" is on
 (`OtherLocationsAuto`, pref `other_locations_auto`, default on, mirrored into

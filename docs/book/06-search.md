@@ -239,11 +239,14 @@ rows, no other locations and no nearby page. "paris" from Atlanta is the city, w
 bakeries named for it. `SearchParser` adds
 the branches named in that place's related block whose names carry the query. With Settings >
 Search > "Find other locations automatically" on (the default), the search also asks for
-"<name> near me" over a `BRANCH_SPAN_M` (30 km) window around the focused place, which returns a
-list with full cards. Same-name rows within 50 m merge, and up to `BRANCH_FILL_MAX` (3) branches
-without an address are looked up one by one. That is one to five extra requests. With the
-setting off, the list ends in "Show other locations" and the requests run on a tap
-(`searchBranches`).
+"<name> near me" over a `BRANCH_SPAN_M` (30 km) window, which returns a list with full cards. The
+window is centered on the focused place when it lies inside the area searched (half the search
+span from you, at least 15 km). Google can focus a branch hundreds of kilometers away; then the
+window is centered on you, or on the view without a fix, so the list does not move to that city.
+Same-name rows within 50 m merge, the list is ordered nearest first from you, and up to
+`BRANCH_FILL_MAX` (3) of the nearest branches without an address are looked up one by one. That
+is one to five extra requests. With the setting off, the list ends in "Show other locations"
+and the requests run on a tap (`searchBranches`).
 
 ### A typed street address
 
