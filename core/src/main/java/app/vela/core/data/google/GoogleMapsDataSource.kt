@@ -1808,7 +1808,7 @@ class GoogleMapsDataSource @Inject constructor(
                 // — so a route only falls back to raw durationSeconds when there's genuinely no traffic signal
                 // for it, and then showing/sorting that free-flow time is the honest, self-consistent fallback.
                 // Dedupe by path (keeps the fastest of look-alikes) + cap so the picker stays short.
-                dedupeRoutes(
+                val offered = dedupeRoutes(
                     (listOf(primary.first()) + googleAlts + primary.drop(1))
                         .sortedWith(
                             compareBy(
@@ -1817,6 +1817,18 @@ class GoogleMapsDataSource @Inject constructor(
                             ),
                         ),
                 ).take(MAX_ROUTES)
+                // One route from every router leaves the
+                // picker without the similar-ETA alternate Google's app shows. The open Valhalla is asked
+                // once for driving alternates; they take the same traffic ratio and calibration as the open
+                // routes, go through dedupeRoutes, and follow the lead, never replace it.
+                val extra = if (app.vela.core.data.ValhallaRouter.wantsDriveAlternates(mode, offered.size, waypoints.isNotEmpty(), avoidWanted, urgent))
+                    app.vela.core.data.ValhallaRouter.driveAlternates(http, origin, destination, if (bounded) 2_500L else 3_000L)
+                        .map { applyTraffic(it, gTop, freeFlowCal) }
+                        .sortedBy { it.durationInTrafficSeconds ?: it.durationSeconds }
+                else emptyList()
+                (if (extra.isEmpty()) offered else dedupeRoutes(offered + extra).take(MAX_ROUTES)).also {
+                    runCatching { android.util.Log.i("VelaDirections", "alternates: google=${google.size} startOk=${googleAlts.size} open=${open.size} valhalla=${extra.size} offered=${it.size}") }
+                }
             }
         }
         // The open router's turn names, checked against the road pieces under its line: a turn
