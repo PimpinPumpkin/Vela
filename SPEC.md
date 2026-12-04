@@ -1450,6 +1450,14 @@ reply with no step list at all gets a start covering the trip and an arrival
   onto Park Presidio Bypass Drive in San Francisco, where Google says "Stay on CA-1 N" and has
   no step). Any other "turn straight" stays a spoken STRAIGHT, and a ferry stays a ferry.
   `SameRouteStraightTest`.
+- `RouteGeometry.joinReclass`: a "turn" that is slight or straight, right after a ramp or a fork,
+  onto the route number the ramp's sign named (whole words: "I 5" is not "I 580") or onto a
+  numbered road OSRM classes as motorway, is a "merge". OSRM labels some freeway connectors'
+  ends by angle alone, and a connector joining from the left was said "Turn slight left onto"
+  the freeway, twice. As a merge it folds into the exit (`foldSameRoadMerges`), Google's one
+  line ("take the exit to merge onto"). A left or right turn off a ramp stays a turn. On 60
+  captured Google lines (`NamingStudyTest.replayCapturedLines`) no step changed.
+  `RampJoinMergeTest`.
 - `RouteGeometry.bentRenames`: a CONTINUE onto a road with another name, where the line turns
   `RENAME_TURN_DEG` (60) degrees or more within 10 m of the step (`StepAudit.bendAt`), is a turn,
   "Turn left onto 2nd Street" (sharp from 135). OSRM reads a rename's modifier at the node, so a

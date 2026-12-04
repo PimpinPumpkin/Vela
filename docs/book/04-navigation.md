@@ -159,7 +159,8 @@ turn. The voice says "turn left" 25 m out either way.
   the left."
 - A fork on an exit ramp is its own step, said like any fork. One close to the exit rides on the
   exit's line: "Take the exit toward ..., then keep left". The merge at the ramp's end is folded
-  into the step before it.
+  into the step before it. So is the end of a ramp the open router calls a slight turn onto the
+  freeway the exit's sign named (`joinReclass`): it is a merge, not "Turn slight left".
 - A continue or a straight-on is silent unless its lanes show a real fork.
 - A roundabout is said on its approach, with the exit to take, and buzzes at its entry. A line
   at the entry would repeat the approach line while the driver is yielding, so it comes only

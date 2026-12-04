@@ -267,6 +267,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- The end of a freeway connector the open router calls a slight turn onto the signed freeway is a
+  merge folded into the exit (SPEC 4.1, `joinReclass`): unit tests, and no change on the captured
+  lines. Not yet driven through such a connector.
 - A store chain's name search asks for the other branches around you when Google focuses one
   outside the area searched, and lists them nearest first (SPEC 3.2, Other locations of a
   business; #1030): unit tests; not yet seen on a phone with a far focus.

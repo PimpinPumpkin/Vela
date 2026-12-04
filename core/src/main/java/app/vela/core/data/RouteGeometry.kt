@@ -420,7 +420,7 @@ object RouteGeometry {
             val geoms = roundaboutGeometries(steps)
             steps.mapIndexedNotNull { i, s ->
                 val prevRef = steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull
-                osrmStep(s, geoms[i], prevRef)?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
+                osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1))?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
             }
         }
         // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
@@ -1187,7 +1187,7 @@ object RouteGeometry {
         return if (turn < SHARP_TURN_DEG) mod.removePrefix("sharp ") else mod
     }
 
-    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null): Maneuver? {
+    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null, prev: JsonObject? = null): Maneuver? {
         val man = s["maneuver"]?.jsonObject ?: return null
         val type = man["type"]?.jsonPrimitive?.contentOrNull ?: return null
         val mod = sharpMod(
@@ -1215,7 +1215,12 @@ object RouteGeometry {
         // a turn onto the ferry's name.
         val ferry = s["mode"]?.jsonPrimitive?.contentOrNull == "ferry" ||
             s["intersections"]?.jsonArray?.any { i -> i.jsonObject["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "ferry" } == true } == true
-        val effType = if (ferry) "ferry" else sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef)
+        val motorway = s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject?.get("classes")?.jsonArray
+            ?.any { it.jsonPrimitive.contentOrNull == "motorway" } == true
+        val prevType = prev?.get("maneuver")?.jsonObject?.get("type")?.jsonPrimitive?.contentOrNull
+        val prevDest = prev?.get("destinations")?.jsonPrimitive?.contentOrNull
+        val effType = if (ferry) "ferry"
+        else joinReclass(sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef), mod, prevType, prevDest, ref, motorway)
         return Maneuver(
             type = osrmType(effType, mod),
             instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
@@ -1284,6 +1289,24 @@ object RouteGeometry {
     internal fun rampReclass(type: String, mod: String?, dest: String?): String =
         if ((type == "on ramp" || type == "ramp") && dest == null && (mod == null || mod == "straight")) "new name"
         else type
+
+    /** The end of a ramp onto the freeway it leads to is a merge, as Google says it ("Merge onto I 5
+     *  South"), where OSRM labels it a "turn" with a slight or straight modifier by the angle alone:
+     *  a freeway-to-freeway connector joining from the left was "Turn slight left". The step comes
+     *  right after a ramp or a fork ([prevType]) and is onto the route number the ramp's sign
+     *  named ([prevDest], as whole words: "I 5" is not "I 580") or onto a numbered motorway-class
+     *  road ([motorway]). A real turn ("left", "right") off a ramp stays a turn. */
+    internal fun joinReclass(type: String, mod: String?, prevType: String?, prevDest: String?, ref: String?, motorway: Boolean): String {
+        if (type != "turn" || mod !in JOIN_MODS || prevType !in AFTER_RAMP) return type
+        val refs = ref.orEmpty().split(';').map { words(it) }.filter { it.isNotEmpty() }
+        val sign = words(prevDest)
+        val signed = refs.any { r -> (0..sign.size - r.size).any { i -> sign.subList(i, i + r.size) == r } }
+        return if (signed || (motorway && refs.isNotEmpty())) "merge" else type
+    }
+    private val JOIN_MODS = setOf(null, "straight", "slight left", "slight right")
+    private val AFTER_RAMP = setOf("on ramp", "off ramp", "ramp", "fork")
+    private fun words(s: String?): List<String> =
+        s.orEmpty().lowercase().split(' ', ',', ';', ':', '-', '/', '(', ')').filter { it.isNotEmpty() }
 
     /** A junction where the route number goes straight on under a new name ("turn" + "straight"
      *  from Crossover Drive onto Park Presidio Bypass Drive, both CA 1, in San Francisco) is read
