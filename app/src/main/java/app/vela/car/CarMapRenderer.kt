@@ -253,17 +253,45 @@ class CarMapRenderer(
         previewRoute = null; previewBubbles = emptyList()
         previewOthers = emptyList()
         resultPins = emptyList()
+        val leavingTurn = turnPin != null
+        turnPin = null
+        if (overview || !following) turnBearing.clear()
         overview = false
         following = true
         if (driveSpeed > DRIVE_LATCH_MPS && courseKnown) driving = true // already moving: heading-up at once
+        if (leavingTurn) camBearing = if (headingUp()) heading else 0.0
         requestRender()
     }
 
     // OVERVIEW: the whole remaining route framed north-up; the auto-recenter leaves it alone until
     // the driver taps it off (or recenters). The phone has the same toggle.
-    @Volatile private var overview = false
+    @Volatile internal var overview = false
+        private set
+    private class TurnPin(val window: UpcomingTurns, val row: Int) {
+        val at = window.turns[row].location
+    }
+    private var turnPin: TurnPin? = null
+    private val turnBearing = TurnPreviewBearing()
+
+    /** A numbered maneuver on the drive overview. The live puck, course and route keep updating. */
+    internal fun showTurn(window: UpcomingTurns, row: Int) {
+        val drive = navSession.state.value
+        if (!window.isCurrent(drive)) return
+        flingVx = 0.0; flingVy = 0.0
+        overview = true
+        following = false
+        val pin = TurnPin(window, row)
+        turnPin = pin
+        camBearing = turnBearing.forTurn(drive, app.vela.ui.NorthLock.on.value)
+        framePoints(listOf(pin.at))
+        zoomTarget = zoom
+        requestRender()
+    }
+
     fun toggleOverview() {
         flingVx = 0.0; flingVy = 0.0
+        if (overview || !headingUp()) turnBearing.clear()
+        turnPin = null
         overview = !overview
         following = !overview
         if (!overview) lastPanMs = 0L
@@ -283,6 +311,8 @@ class CarMapRenderer(
      *  way each row of the list is. The numbers match [pinBitmap] on the rows. [follow] clears them. */
     fun showResults(points: List<LatLng>) {
         flingVx = 0.0; flingVy = 0.0
+        turnPin = null
+        turnBearing.clear()
         previewRoute = null; previewBubbles = emptyList()
         previewOthers = emptyList()
         resultPins = points
@@ -295,6 +325,8 @@ class CarMapRenderer(
      *  the routes not picked, drawn in gray under it so the choice can be seen on the map. */
     fun showPreview(route: Route?, others: List<Route> = emptyList()) {
         flingVx = 0.0; flingVy = 0.0
+        turnPin = null
+        turnBearing.clear()
         previewRoute = route
         previewOthers = others
         previewBubbles = previewBubblesFor(route, others)
@@ -533,9 +565,11 @@ class CarMapRenderer(
                 if (abs(db) > 0.2) { heading = normalizeAngle(heading + db * BEARING_EASE); moved = true }
                 // The camera turns onto the arrow's heading, or back to north, and once there it
                 // follows the heading exactly, so a turn is not eased twice.
-                val camTarget = if (headingUp()) normalizeAngle(heading + turnYaw) else 0.0
+                val selected = turnPin != null
+                val camTarget = if (selected) turnBearing.forTurn(navSession.state.value, app.vela.ui.NorthLock.on.value)
+                    else if (headingUp()) normalizeAngle(heading + turnYaw) else 0.0
                 val dc = shortestAngleDelta(camBearing, camTarget)
-                if (abs(dc) > 0.3) { camBearing = normalizeAngle(camBearing + dc * CAM_BEARING_EASE); moved = true }
+                if (!selected && abs(dc) > 0.3) { camBearing = normalizeAngle(camBearing + dc * CAM_BEARING_EASE); moved = true }
                 else if (dc != 0.0) { camBearing = camTarget; moved = true }
                 // Zoomed out to a far turn the camera lies flatter, as the phone's does.
                 val tiltTarget = if (headingUp()) app.vela.ui.map.NavFraming.tiltAt(zoomTarget, CarFraming.NAV_TILT_DEG) else 0.0
@@ -561,6 +595,8 @@ class CarMapRenderer(
     private fun normalizeAngle(a: Double): Double = ((a % 360.0) + 360.0) % 360.0
 
     fun stop() {
+        turnPin = null
+        turnBearing.clear()
         if (heldStill) { app.vela.core.location.Stillness.release(); heldStill = false }
         collectJob?.cancel()
         collectJob = null
@@ -691,6 +727,7 @@ class CarMapRenderer(
     }
 
     private fun stopPanning() {
+        turnBearing.clear()
         following = false
         flingVx = 0.0; flingVy = 0.0
         lastPanMs = android.os.SystemClock.uptimeMillis()
@@ -828,8 +865,10 @@ class CarMapRenderer(
         // The car flipped day/night since the palette went on: re-theme before this frame.
         if (themed && themedNight != isNight()) applyTheme(snap)
 
-        val nav = navigating()
-        if (nav && overview) navSession.state.value.route?.let { r -> frameRoute(remainingRoute(r)); zoomTarget = zoom }
+        val drive = navSession.state.value
+        val nav = drive.navigating
+        val pin = turnPin
+        if (nav && overview && pin == null) drive.route?.let { r -> frameRoute(remainingRoute(r)); zoomTarget = zoom }
         val follow = following // false while the user has panned (until auto-recenter)
         // Zoom by speed whenever the view follows a moving car: a drive, or driving with no route.
         zoomTarget = if (follow && !overview && previewRoute == null && (nav || driving)) followZoom(nav) else { turnYaw = 0.0; zoom }
@@ -857,7 +896,7 @@ class CarMapRenderer(
         // Camera padding puts the center of perspective on the arrow's column, so the target
         // offset is only the one down the screen.
         val (aheadPx, _) = CarFraming.targetOffset((wantY - height / 2f).toDouble(), 0.0, tilt, height.toDouble())
-        val bearingUsed = camBearing // eased onto the heading, or back to north, by the ticker
+        val bearingUsed = camBearing
         val anchor = if (follow && (nav || driving) && previewRoute == null) (puck ?: here) else here
         val target = anchor.destinationPoint(aheadPx * mpp, bearingUsed)
 
@@ -896,7 +935,11 @@ class CarMapRenderer(
                     return@start
                 }
                 lastSnapshot = result
-                draw(result, bearingUsed, clip)
+                val live = navSession.state.value
+                if (pin === turnPin && (pin == null || (pin.window.isCurrent(live) &&
+                        bearingUsed == turnBearing.forTurn(live, app.vela.ui.NorthLock.on.value)))) {
+                    if (draw(result, bearingUsed, clip) && up && nav && headingUp()) turnBearing.posted(drive, bearingUsed)
+                }
                 if (dirty) { dirty = false; requestRender() }
             }, { rendering = false })
         }.onFailure { rendering = false }
@@ -980,10 +1023,10 @@ class CarMapRenderer(
 
     /** Draws [snap], rendered with the camera bearing [camUsed], and the overlays on it. [clip]
      *  is the ground that camera can show. */
-    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip) {
+    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip): Boolean {
         frontClip = clip
-        val s = surface ?: return
-        if (!s.isValid || width <= 0 || height <= 0) return
+        val s = surface ?: return false
+        if (!s.isValid || width <= 0 || height <= 0) return false
         val bmp = runCatching { snap.bitmap }.getOrNull()
         val canvas: Canvas = try { s.lockCanvas(null) } catch (t: Throwable) {
             if (!lockFailed) {
@@ -994,10 +1037,11 @@ class CarMapRenderer(
                 mainHandler.postDelayed({ requestRender() }, STUCK_SURFACE_MS + 100)
             }
             askForNewSurface()
-            return
+            return false
         }
         lockFailed = false
         surfaceAsked = false
+        val posted: Boolean
         try {
             if (bmp != null) {
                 // The darkening filter was the night look before the palette could be applied; a
@@ -1017,6 +1061,7 @@ class CarMapRenderer(
                 // turn stays visible on top of its arrow.
                 runCatching { drawTurnArrows(canvas, snap, sx, sy) }
                 runCatching { drawCorridor(canvas, snap, sx, sy) }
+                turnPin?.let { drawResultPin(canvas, snap, it.at, it.row + 1, sx, sy) }
             } else if (preview != null && preview.polyline.size >= 2) {
                 // Preview screen: the whole route in blue, framed.
                 for (other in previewOthers) {
@@ -1034,8 +1079,9 @@ class CarMapRenderer(
             if (navigating()) runCatching { drawRoadName(canvas) }
             runCatching { drawAttribution(canvas) }
         } finally {
-            runCatching { s.unlockCanvasAndPost(canvas) }
+            posted = runCatching { s.unlockCanvasAndPost(canvas) }.isSuccess
         }
+        return posted
     }
 
     /** [p] on the surface, or null when it is behind the snapshot's camera: tilted, the

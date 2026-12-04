@@ -15,6 +15,8 @@ android.testOptions.unitTests.isReturnDefaultValues = true
 
 dependencies {
     testImplementation(libs.junit) // app-module unit tests (SearchGatesTest, DiagScrubTest)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestRuntimeOnly("androidx.test:runner:1.7.0")
     // Android's org.json is a STUB on the unit-test classpath: every method throws "not mocked",
     // so code that parses JSON (the delta patch header) cannot be tested without a real one.
     testImplementation("org.json:json:20260719")

@@ -1007,6 +1007,10 @@
     <string name="car_search_hint">Type to search for a destination</string>
     <string name="car_go">Go</string>
     <string name="car_map_reloading">Loading the map</string>
+    <string name="car_upcoming_turns">Upcoming turns</string>
+    <string name="car_turns">Turns</string>
+    <string name="car_numbered_turn">%1$d. %2$s</string>
+    <string name="car_turn_number">Step %1$d</string>
     <string name="car_end">End</string>
     <string name="car_mute">Mute</string>
     <string name="car_unmute">Unmute</string>

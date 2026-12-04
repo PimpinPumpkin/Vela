@@ -7997,6 +7997,18 @@ the same `:core` singletons as the phone (`CarDeps`).
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
+- On car API 5 and up, the drive's route overview offers "Turns", which opens "Upcoming turns".
+  The host owns the turn card and sends no banner swipe to the app. A native `MapTemplate` lists the live step and up to
+  two following steps, capped by the host's `CONTENT_LIMIT_TYPE_PLACE_LIST`. Each row uses the
+  step's cue, including its inline spans, and its maneuver icon. For a turn that may be banned,
+  the numbered title is the localized warning and the cue is a separate text field beneath it.
+  The turn card and cluster keep their inline warning. The first row opens on the map. Selecting a row centers
+  its numbered pin at that maneuver's location. The whole-route overview turns north up.
+  A selected junction uses the last displayed heading-up camera angle before overview, for the
+  same route and live step. It stays north up when opened from browse, with Keep north up on,
+  or without a matching heading-up frame. The trip sent to the cluster and the guidance voice
+  keep the live step. Back, recenter or the overview toggle restores live follow. Advancing a
+  step, replacing the route, going off route, pausing or ending the drive closes the list.
 - `CarBridge` carries the phone controller's spoken alerts (cameras, speeding, closing soon) to a
   `CarToast`, and the route's lights, stop signs and speed cameras to the renderer. A drive
   started with the phone UI closed has no controller and gets neither.

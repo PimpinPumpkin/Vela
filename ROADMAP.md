@@ -275,6 +275,8 @@ off the list when it has been.
 - An exit signed on its lane and again on the ramp past it, said once (`foldRepeatedExits`, SPEC
   4.2): unit-tested, and a captured line through such an exit replayed at the desk gives one exit
   step and every turn said. Not heard on a drive.
+- The upcoming-turn list in the car's route overview (SPEC 10.6): check a selection and the
+  return to guidance on a projected head unit during a drive.
 - A town turn 200 m or more after another has its own line with its distance instead of a "then"
   on the turn before it, a line that is both the far and the near one keeps its distance, 800 to
   1,150 feet is said in feet, and a destination 5 m or more off the line has a side (SPEC 4.6,

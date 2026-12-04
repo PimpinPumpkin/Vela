@@ -3,27 +3,32 @@ package app.vela.car.screen
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
+import androidx.car.app.model.ItemList
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import app.vela.car.CarMapRenderer
+import app.vela.R
 import app.vela.car.ManeuverMapper
+import app.vela.car.UpcomingTurns
+import app.vela.car.rows
+import app.vela.car.upcomingTurnsTemplate
+import app.vela.core.nav.NavSession
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The active-guidance car screen: renders [NavSession] state into a [NavigationTemplate]
  *  (route map surface + next-maneuver card + destination ETA). Voice already speaks from NavSession.
- *  The action strip is icon-only: the voice button, which steps on, alerts only and off (its slot
- *  goes to a titled "Faster -N min" offer when one is pending), and a red end button that stops
- *  the session. */
+ *  The voice button and End stay available with a faster-route offer and while inspecting turns. */
 class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     Screen(carContext), DefaultLifecycleObserver {
 
@@ -39,6 +44,11 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     private var lastTripKey = ""
     private var lastTripMs = 0L
     private var callbackSet = false
+    private val renderer by lazy { deps.mapRenderer(carContext) }
+    private var turnList: TurnList? = null
+    private val turnLimit by lazy {
+        carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
+    }
 
     init {
         lifecycle.addObserver(this)
@@ -49,13 +59,16 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
                 // The host can be gone a moment before this screen is (a car disconnecting). Its
                 // calls then throw, and a throw here ended the app on the phone.
                 try {
+                    val list = turnList
                     if (!left && (s.arrived || !s.navigating)) {
                         left = true
                         endNavDeclaration()
-                        screenManager.pop()
-                    } else {
+                        finish()
+                        list?.finish()
+                    } else if (!left) {
                         declareNavStartedIfNeeded()
-                        invalidate()
+                        if (list != null && !list.window.isCurrent(s)) list.finish()
+                        else (list ?: this@ActiveNavCarScreen).invalidate()
                     }
                 } catch (e: androidx.car.app.HostException) {
                     android.util.Log.i("VelaCar", "car host call failed: ${e.message}")
@@ -102,8 +115,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Claim the surface with the SHARED renderer + nav mode (route + puck, follow). Never clear it
         // on stop and never stop the collector here — the shared renderer lives for the session (a stop
         // here would race the next screen's start); VelaCarSession stops it on destroy.
-        val renderer = deps.mapRenderer(carContext)
-        renderer.follow() // nav mode: draws from NavSession.navigating
+        renderer.follow()
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         // Declare navigation to the host now (nav is active by the time this screen shows) so the
@@ -119,17 +131,17 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         endNavDeclaration()
     }
 
-    override fun onGetTemplate(): Template {
+    override fun onGetTemplate(): Template = driveTemplate(null)
+
+    private fun driveTemplate(list: TurnList?): Template {
         val s = deps.navSession.state.value
         val imperial = app.vela.ui.Units.imperial.value
-        val next = s.route?.maneuvers?.getOrNull(s.nav.stepIndex)
-        val then = s.route?.maneuvers?.getOrNull(s.nav.stepIndex + 1) // "then …" junction preview
+        val turns = s.route?.maneuvers
+        val next = turns?.getOrNull(s.nav.stepIndex)
+        val then = turns?.getOrNull(s.nav.stepIndex + 1)
 
         // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
         val currentRoad = app.vela.car.CarRoadName.of(s)
-        val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
-            if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
-            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial)
         val estimate = ManeuverMapper.destinationEstimate(
             s.remainingDistance, s.remainingDuration, System.currentTimeMillis(), imperial,
             trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
@@ -198,7 +210,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             strip.addAction(
                 Action.Builder()
                     .setTitle(carContext.getString(app.vela.R.string.car_faster_route, mins))
-                    .setOnClickListener { deps.navSession.acceptFasterRoute(); invalidate() }
+                    .setOnClickListener { deps.navSession.acceptFasterRoute(); (list ?: this).invalidate() }
                     .build(),
             )
         }
@@ -213,7 +225,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             else -> app.vela.R.drawable.ic_car_mute
         }
         strip.addAction(
-            carAction(glyph) { app.vela.car.CarVoice.step(carContext, voice); invalidate() },
+            carAction(glyph) { app.vela.car.CarVoice.step(carContext, voice); (list ?: this).invalidate() },
         )
         // Two buttons up here (user 2026-10-15, after a side-by-side with Google's car screen):
         // mute and end. Pause and the search along the route stay on the phone, where a drive is
@@ -229,15 +241,34 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
                 .build(),
         )
 
+        if (carContext.carAppApiLevel >= 5 && list == null && renderer.overview &&
+            UpcomingTurns.available(s) && next != null && turnLimit > 0) {
+            strip.addAction(
+                Action.Builder().setIcon(carIcon(R.drawable.ic_car_list))
+                    .setTitle(carContext.getString(R.string.car_turns))
+                    .setOnClickListener { openTurns(s) }.build(),
+            )
+        }
+
         // Map controls: recenter (re-follow the puck) and the overview. The zoom buttons came
         // with the phone-parity work (#749) and went with the clutter cut above; a pinch zooms
         // on units that take one, and the drive's zoom follows speed anyway.
         val mapStrip = ActionStrip.Builder()
-            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { deps.mapRenderer(carContext).follow() })
+            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) {
+                if (list != null) list.finish() else { renderer.follow(); invalidate() }
+            })
             // Overview: the whole remaining route framed, tap again (or recenter) to follow again.
-            .addAction(carAction(app.vela.R.drawable.ic_car_overview) { deps.mapRenderer(carContext).toggleOverview() })
+            .addAction(carAction(app.vela.R.drawable.ic_car_overview) {
+                if (list != null) list.finish() else { renderer.toggleOverview(); invalidate() }
+            })
             .build()
 
+        if (carContext.carAppApiLevel >= 5 && list != null) {
+            val rows = if (list.window.isCurrent(s)) list.rows else ItemList.Builder().build()
+            return upcomingTurnsTemplate(carContext.getString(R.string.car_upcoming_turns), rows, strip.build(), mapStrip)
+        }
+        val info = if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(R.string.car_paused)).build()
+            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial)
         return NavigationTemplate.Builder()
             .setNavigationInfo(info)
             .setBackgroundColor(ManeuverMapper.TURN_CARD)
@@ -245,6 +276,37 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .setActionStrip(strip.build())
             .setMapActionStrip(mapStrip)
             .build()
+    }
+
+    private fun openTurns(shown: NavSession.State) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !renderer.overview || turnList != null) return
+        val window = UpcomingTurns.open(shown, turnLimit) ?: return
+        if (!window.isCurrent(deps.navSession.state.value)) return
+        val list = TurnList(window)
+        turnList = list
+        screenManager.pushForResult(list) { turnList = null }
+    }
+
+    /** A native Back pops just the list. The drive retains its navigation declaration and Trip. */
+    private inner class TurnList(val window: UpcomingTurns) :
+        Screen(this@ActiveNavCarScreen.carContext), DefaultLifecycleObserver {
+        private var selected = 0
+        val rows = window.rows(carContext, ::show)
+        init { lifecycle.addObserver(this) }
+
+        private fun show(index: Int) {
+            if (turnList !== this || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) ||
+                !window.isCurrent(deps.navSession.state.value)) return
+            selected = index
+            renderer.showTurn(window, index)
+        }
+
+        override fun onStart(owner: LifecycleOwner) {
+            carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
+            show(selected)
+        }
+
+        override fun onGetTemplate(): Template = driveTemplate(this)
     }
 
     private fun carIcon(iconRes: Int): androidx.car.app.model.CarIcon =
