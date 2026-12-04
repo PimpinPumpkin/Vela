@@ -6893,7 +6893,10 @@ when the feature ids match. Two requests at most.
   whatever region word its query uses, and the groceries chip's is `Groceries` while it asks
   "Grocery store", Google's category name. Google ranks "Groceries" across the town whatever the
   window, and a store beside the user can miss every page, the nearby one included; it ranks
-  "Grocery store" around the window. The order rule is `QuickChipOrder.arrange`: the saved
+  "Grocery store" around the window. The fuel region is the country of the last position the units default
+  was read from (`Units.country`), else the locale's: English says "Petrol" in the UK, Ireland, Australia,
+  New Zealand and the other petrol regions and "Gas" elsewhere, so an en-GB phone in the US says "Gas"
+  (`CategoryQuery.fuelLabel`); any other language keeps its translated `cat_gas`. The order rule is `QuickChipOrder.arrange`: the saved
   keys first, in their order, then every other chip in its default place; a saved key with no
   chip is skipped. With a saved order, a chip that returns (Bars after "Hide adult categories"
   goes off) or arrives with an update takes the end; with no saved order (only switches
