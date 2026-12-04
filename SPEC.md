@@ -517,6 +517,13 @@ collapsing a label that repeats itself across a separator to one;
 `OpeningHours` strips the label before it parses the times. Google's live status string stays
 primary, because only it reflects an owner's one-off closure.
 
+The collapsed hours card also lists up to three of the place's other hour sets, one line each
+(`SecondaryHoursLines.forCard`, "Kitchen: Open · Closes 8:30 PM"). A department counts when its
+name is one of Google's labels for such a set (Kitchen, Delivery, Takeout, Pickup, Drive-through,
+Happy hours, Brunch, Breakfast, Lunch, Dinner, Senior hours, Access, Online service hours) and it has
+a status; a set whose status says Closed and ends in a weekday is left out. The status is
+Google's own text. Opening the card shows every department as before.
+
 ### 3.4 Directions response
 
 The keys are `Calibration.DEFAULT_DIRECTIONS_PATHS`; a bundle's `directionsPaths` overrides
