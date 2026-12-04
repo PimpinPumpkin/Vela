@@ -6958,6 +6958,16 @@ Guidance text comes from per-language `NavStrings` tables in `:core/i18n`, switc
 `NavStringsRegistry`. Both routers feed them: `RouteGeometry.osrmPhrase` and
 `OfflinePhrases.phrase` map maneuvers onto the OSRM `(type, mod)` pair.
 
+`NavStrings.cue` is the short on-screen form for the car's turn card, its "then" strip and the
+phone's "Then" tab, where the arrow already shows the side. English drops the secondary sign
+destinations (`spokenSign`), writes "Take the ramp ..." as "Ramp", "Take exit 72B" as
+"Exit 72B" and "Take the exit" as "Exit", and shortens the compass word after a route number in
+the sign (`signRef`): "Take exit 72B toward CA 113 North: Woodland" is "Exit 72B toward CA 113 N".
+Other heads keep their words. A language without its own `cue` gets `spokenSign`.
+
+Speech defaults to an in-process neural voice: the bundled sherpa-onnx runtime with a downloaded
+Piper model (`PiperSynth` behind the `:core` `NeuralSynth` seam). About 40 catalog voices install
+to `filesDir/piper/<id>/`; the installed set is derived from the filesystem, so a partial
 download self-heals. The selection is `voice_model`, the speaker per voice `voice_speaker_<id>`.
 
 - R8 must keep `com.k2fsa.sherpa.onnx.**`: JNI resolves classes by original name.
