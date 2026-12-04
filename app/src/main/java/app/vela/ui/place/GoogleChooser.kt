@@ -330,6 +330,8 @@ fun GoogleStyleDirectionsPanel(
                         val tolls = routeTollText(route) ?: route.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) }
                         // The same words the list of routes gives this route ([routeTimeWord]).
                         val word = if (routes.size > 1) routeTimeWord(isFastest, eta, fastest) else null
+                        val onFoot = currentMode == TravelMode.WALK || currentMode == TravelMode.BICYCLE
+                        if (onFoot) FootClimbLine(route.polyline)
                         Text(
                             when (word) {
                                 RouteTimeWord.FASTEST -> listOfNotNull(stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
@@ -476,6 +478,9 @@ fun GoogleStyleDirectionsPanel(
                             },
                     ) {
                         Column(Modifier.nestedScroll(conn).verticalScroll(bodyScroll).padding(top = 12.dp)) {
+                            if (currentMode == TravelMode.WALK || currentMode == TravelMode.BICYCLE) {
+                                FootElevationChart(route.polyline, Modifier.padding(bottom = 4.dp))
+                            }
                             Box(Modifier.padding(horizontal = 16.dp)) {
                                 DepartTimeChooser(route, dim, isTransit = false, onTimeSelected = onTimeSelected)
                             }
