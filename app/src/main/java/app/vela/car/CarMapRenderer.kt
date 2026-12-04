@@ -1454,6 +1454,7 @@ class CarMapRenderer(
             val span = Math.max(maxLat - minLat, (maxLng - minLng) * cos(Math.toRadians(c.lat))).coerceAtLeast(0.0015)
             (ln(360.0 / (span * 1.7)) / ln(2.0)).coerceIn(3.0, 16.0)
         }
+        zoomTarget = zoom // as in zoomBy: a framing made while a snapshot is out is not eased back
     }
 
     // What the last framing fitted, and into what size, so a change in the host's cards (the route

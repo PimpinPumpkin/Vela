@@ -8195,7 +8195,9 @@ The map:
   visible area, with the phone's floor, the camera turns toward the maneuver by
   `NavFraming.turnYaw`, and the tilt flattens with the zoom (4.7, Framing). The maneuver is
   `NavTurnTarget.pointFor` on the session's route and step, cached per step. Otherwise the zoom
-  is the user's.
+  is the user's. A zoom button, a pinch and a framing (`framePoints`) set the eased target
+  (`zoomTarget`) with the zoom, so one made while a snapshot is out holds instead of easing back
+  toward the old level (`requestRender` re-aims the target only between snapshots).
 - The arrow lands on the wanted pixel two ways. Down the screen the camera target is moved:
   `CarFraming.targetOffset` gives the ground offset in pixels at the center's scale, the flat
   screen offset at tilt 0, and under tilt the solution of MapLibre's perspective (camera distance
