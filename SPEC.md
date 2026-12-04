@@ -5877,6 +5877,12 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   as a closure, a lane closure or a hazard.
 - No feed needs a key or an account. `Feed.urlsFor` applies `openDataUrls` from the remote settings, so a feed
   that moves or asks Vela to stop is a push (11, Community services).
+- Japan's JARTIC regulations take two steps, so they are not a `Feed`: `target.json` names the current batch,
+  then one `d/301/<area>.json` file per area (a 404 for an area means no events there). `Jartic.areasFor(view)`
+  returns at most four of the 47 prefecture, 5 metro-expressway and 10 expressway-block areas that meet a view,
+  smallest box first with the smallest of each kind kept before the size fill, so a dense Tokyo view never loses
+  its expressway block. Only the `d/` files are read: the `s/` replies carry shifted coordinates. The parser builds
+  its labels from the structured fields, so the English wording needs no Japanese text.
 - CityAlert (`IncidentFeeds.cityAlertUrl`, `IncidentParsers.cityAlert`) republishes official 511 items worldwide, so it is
   not in the catalog: the app asks it when no official feed covers the view or has nothing in it. News and police rows are
   dropped, and `IncidentMath.credit` names it.

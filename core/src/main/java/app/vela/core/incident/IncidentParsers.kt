@@ -432,6 +432,8 @@ object IncidentParsers {
     private val UTIC_DATE = Regex("(\\d+)년\\s*(\\d+)월\\s*(\\d+)일\\s*(\\d+)시\\s*(\\d+)분")
     private val UTIC_NUMS = Regex("(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)")
 
+    private val UTIC_POTHOLE = Regex("포트홀|도로파손")
+
     private fun uticField(x: String, tag: String) =
         Regex("<$tag>(.*?)</$tag>", RegexOption.DOT_MATCHES_ALL).find(x)?.groupValues?.get(1)?.trim().orEmpty()
 
@@ -462,7 +464,8 @@ object IncidentParsers {
             val parts = uticField(x, "INCIDENT_TITLE").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&").split("::")
             val lanes = parts.getOrElse(4) { "" }
             val kind = when (parts.getOrNull(0)) {
-                "<사고>" -> IncidentKind.ACCIDENT
+                // Drivers' pothole reports are filed under "accident" too.
+                "<사고>" -> if (UTIC_POTHOLE.containsMatchIn(x)) IncidentKind.HAZARD else IncidentKind.ACCIDENT
                 "<공사>" -> if (lanes.contains("전체")) IncidentKind.CLOSURE else if (lanes.contains("차로")) IncidentKind.LANE_CLOSURE else IncidentKind.CONSTRUCTION
                 "<통제>" -> if (lanes.contains("전체")) IncidentKind.CLOSURE else if (lanes.contains("차로")) IncidentKind.LANE_CLOSURE else IncidentKind.HAZARD
                 "<행사>" -> IncidentKind.CLOSURE
