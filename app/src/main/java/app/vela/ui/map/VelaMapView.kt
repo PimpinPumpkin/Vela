@@ -999,7 +999,7 @@ fun VelaMapView(
     placesOverlays: List<String> = emptyList(),   // pmtiles:// URIs of the open-data places layer (Overture), file:// or streamed
     basemapArchive: String? = null,               // pmtiles://file:// of an installed offline basemap covering the view; swaps the style's tile source
     onOpenPlaceTap: (app.vela.core.model.Place) -> Unit = {}, // a tapped open-places feature, seeded from its tile attributes
-    onRoadLimitKmh: (Double?) -> Unit = {}, // reports the maxspeed (km/h) read from the overlay under the puck, or null
+    onRoadLimitKmh: (Double?, LatLng?) -> Unit = { _, _ -> }, // reports the maxspeed (km/h) read under the sampled fix, or null
     speedOverlayOn: Boolean = false, // only query the overlay while it can matter (driving / navigating)
     trafficControls: List<app.vela.core.data.TrafficControl> = emptyList(), // OSM lights + stop signs drawn at high zoom
     flockCameras: List<app.vela.core.data.AlprCamera> = emptyList(), // ALPR/Flock cameras drawn at high zoom
@@ -2632,8 +2632,9 @@ fun VelaMapView(
     }
     val latestFix = rememberUpdatedState(myLocation)
     val latestMs = rememberUpdatedState(maxspeedOverlays)
-    LaunchedEffect(speedOverlayOn) {
-        if (!speedOverlayOn) { onRoadLimitKmh(null); return@LaunchedEffect }
+    val overlayActive = speedOverlayOn || app.vela.ui.DrivingMode.on.value
+    LaunchedEffect(overlayActive) {
+        if (!overlayActive) { onRoadLimitKmh(null, null); return@LaunchedEffect }
         while (true) {
             val fix = latestFix.value
             val uris = latestMs.value
@@ -2641,7 +2642,7 @@ fun VelaMapView(
                 val kmh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { app.vela.data.StreamedSpeedLimit.limitAt(uris, fix.lat, fix.lng) }.getOrNull()
                 }
-                onRoadLimitKmh(kmh)
+                onRoadLimitKmh(kmh, fix)
             }
             kotlinx.coroutines.delay(2500)
         }
