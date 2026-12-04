@@ -1590,7 +1590,7 @@ class CarMapRenderer(
                     controlsDone = true
                 } else {
                     val hasRegion = runCatching { app.vela.data.RoadFeatures.hasRegion(carContext, manifestUrl, f.lat, f.lng) }.getOrDefault(false)
-                    if (!hasRegion && http != null) {
+                    if (!hasRegion && http != null && !app.vela.car.CarBridge.phoneNav) {
                         val raw = runCatching {
                             withContext(Dispatchers.IO) {
                                 app.vela.core.data.OverpassTrafficSignals.fetchControlsAlongCorridor(http, poly)
@@ -1616,7 +1616,7 @@ class CarMapRenderer(
                     camsDone = true
                 } else {
                     val hasRegion = runCatching { app.vela.data.RoadFeatures.hasRegion(carContext, manifestUrl, f.lat, f.lng) }.getOrDefault(false)
-                    if (!hasRegion && http != null) {
+                    if (!hasRegion && http != null && !app.vela.car.CarBridge.phoneNav) {
                         val cams = runCatching {
                             withContext(Dispatchers.IO) {
                                 app.vela.core.data.OverpassSpeedCameras.fetchAlongCorridor(http, poly)

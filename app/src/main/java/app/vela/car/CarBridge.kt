@@ -24,6 +24,11 @@ object CarBridge {
      *  do not cover the route (false during recorded-trip replay, true otherwise). */
     @Volatile var liveCorridorAllowed: Boolean = true
 
+    /** Phone navigation controllers alive in this process ([app.vela.ui.map.NavController.bind]).
+     *  While one is, it asks Overpass for the route's corridor and the car asks for none of its own. */
+    val phoneControllers = java.util.concurrent.atomic.AtomicInteger(0)
+    val phoneNav: Boolean get() = phoneControllers.get() > 0
+
     /** Lights and stop signs along the driven route, paired with the route polyline they belong to. */
     val controls = MutableStateFlow<Pair<List<LatLng>?, List<TrafficControl>>>(null to emptyList())
     /** Fixed speed cameras along the driven route, paired with the route polyline they belong to. */

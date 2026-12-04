@@ -8005,7 +8005,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   `CarToast`, and the route's lights, stop signs, speed cameras and sharp limit drops to the
   renderer. When a drive starts with the phone UI closed and `CarBridge` is empty,
   `CarMapRenderer.ensureCarCorridor` loads the corridor controls and speed cameras from
-  `RoadFeatures` or Overpass into local fallback lists.
+  `RoadFeatures` or Overpass into local fallback lists. It asks Overpass only while no phone
+  `NavController` is alive (`CarBridge.phoneNav`), so the same corridor is never asked for twice.
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
   badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off, user 2026-10-15) draws the car's

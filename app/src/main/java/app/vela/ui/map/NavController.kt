@@ -145,6 +145,11 @@ internal class NavController(
         // Tunnel dead reckoning: keeps nav estimating along the route when GPS drops (see the
         // loop's own comment). Runs for the process lifetime; every tick self-gates on nav state.
         scope.launch { tunnelDeadReckonLoop() }
+        // While this controller lives it fills CarBridge, so the car makes no Overpass request of its own.
+        scope.launch {
+            app.vela.car.CarBridge.phoneControllers.incrementAndGet()
+            try { kotlinx.coroutines.awaitCancellation() } finally { app.vela.car.CarBridge.phoneControllers.decrementAndGet() }
+        }
         scope.launch {
             navSession.state.collect { ns ->
                 // Persist the recorded trip the instant we arrive, so it survives even if
