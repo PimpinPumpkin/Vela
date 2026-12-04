@@ -84,6 +84,48 @@ class CarSignSpanTest {
         }
     }
 
+    @Test fun continueUsesEachStepsOwnSignedRefOnBothRows() {
+        val north = step.copy(type = ManeuverType.CONTINUE, instruction = "Continue on 5", road = "5", ref = "I-5", refHeading = "N")
+        val south = north.copy(type = ManeuverType.STRAIGHT, instruction = "Continue onto I-5", road = "I-5", refHeading = "S")
+        val networkOnly = north.copy(refHeading = null)
+        val bare = networkOnly.copy(ref = null)
+        for ((first, second) in listOf(north to south, south to north, north to networkOnly, networkOnly to bare, bare to networkOnly)) {
+            val info = ManeuverMapper.routingInfo(first, second, 120.0, true)
+            for ((native, source) in listOf(info.currentStep!! to first, info.nextStep!! to second)) {
+                val cue = native.cue!!
+                assertEquals(source.road, native.road.toString())
+                assertTrue(images(native.road!!).isEmpty())
+                if (source == bare) {
+                    assertEquals("Continue on 5", cue.toString())
+                    assertTrue(images(cue).isEmpty())
+                } else {
+                    val sign = source.shieldRef!!
+                    assertEquals(if (source == south) "Continue onto $sign" else "Continue on $sign", cue.toString())
+                    val signs = images(cue)
+                    assertEquals(setOf(sign), signs.keys)
+                    val image = signs.getValue(sign)
+                    val printed = ManeuverMapper.carStep(source.copy(instruction = "Continue on $sign"))
+                    assertTrue(image.sameAs(images(printed.cue!!).getValue(sign)))
+                }
+            }
+        }
+    }
+
+    @Test fun takenAndPassedExit9BAreNeverTheEnteredHighway() {
+        val take = step.copy(instruction = "Take exit 9B toward Davis", ref = "I-9B", refHeading = "N")
+        val past = take.copy(type = ManeuverType.KEEP_LEFT, instruction = "Keep left past exit 9B")
+        for ((first, second) in listOf(take to past, past to take)) {
+            val info = ManeuverMapper.routingInfo(first, second, 120.0, true)
+            for ((native, source) in listOf(info.currentStep!! to first, info.nextStep!! to second)) {
+                val cue = native.cue!!
+                assertEquals(if (source == take) "Exit 9B toward Davis" else "Keep left past exit 9B", cue.toString())
+                val signs = images(cue)
+                assertEquals(setOf(if (source == take) "Exit 9B" else "exit 9B"), signs.keys)
+                assertTrue(signs.values.single().count(0xFF1E7E34.toInt()) > 0)
+            }
+        }
+    }
+
     private fun images(text: CarText): Map<String, Bitmap> {
         val s = text.toCharSequence() as? Spanned ?: return emptyMap()
         return s.getSpans(0, s.length, CarIconSpan::class.java).associate {

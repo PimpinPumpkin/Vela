@@ -36,8 +36,8 @@ internal object CarSignSpan {
         MemoryPressure.register { level -> if (MemoryPressure.isSevere(level)) icons.evictAll() }
     }
 
-    fun on(text: String, maneuver: Maneuver): CharSequence {
-        val signs = CueSigns.inText(text, maneuver, NavStringsRegistry.current())
+    fun on(shortCue: String, maneuver: Maneuver): CharSequence {
+        val (text, signs) = CueSigns.cue(shortCue, maneuver, NavStringsRegistry.current())
         if (signs.isEmpty()) return text
         val cue = SpannableString(text)
         for ((range, sign) in signs) {

@@ -55,4 +55,39 @@ class CueSignsTest {
             assertEquals(Badge("9"), badge)
         }
     }
+
+    @Test fun `an entered signed road can fill just the road operand of a localized Continue`() {
+        val step = turn.copy(type = ManeuverType.CONTINUE, road = "5", ref = "I-5", refHeading = "N")
+        for (language in listOf("en", "fr", "ja", "zh")) {
+            val strings = NavStringsRegistry.forLanguage(language)
+            for (operand in listOf("5", "I-5")) {
+                val cue = CueSigns.cue(strings.continueOn(operand), step, strings)
+                assertEquals(strings.continueOn("I-5 N"), cue.text)
+                val (range, badge) = cue.signs.single()
+                assertEquals("I-5 N", cue.text.substring(range))
+                assertEquals(Badge("5", ShieldType.INTERSTATE, "N"), badge)
+            }
+        }
+        assertEquals("Continue onto I 5 N", CueSigns.cue("Continue onto I 5", step, EnNavStrings).text)
+        val numberOnly = CueSigns.cue("Continue on 5", step.copy(refHeading = null), EnNavStrings)
+        assertEquals("Continue on I-5", numberOnly.text)
+        assertEquals(Badge("5", ShieldType.INTERSTATE), numberOnly.signs.single().second)
+        assertEquals("I-5 S", CueSigns.cue("5", step.copy(ref = "I-5 S", refHeading = null), EnNavStrings).text)
+        assertEquals("Continue on I-35W N", CueSigns.cue("Continue on 35W", step.copy(road = "35W", ref = "I-35W"), EnNavStrings).text)
+    }
+
+    @Test fun `missing conflicting and incidental numbers do not add a heading`() {
+        val step = turn.copy(type = ManeuverType.CONTINUE, road = "5", ref = "I-5", refHeading = "N")
+        for (other in listOf(step.copy(ref = null, refHeading = null), step.copy(ref = "5"), step.copy(ref = null), step.copy(ref = "I-55"),
+            step.copy(ref = "I-5 / US 5"), step.copy(ref = "I-5 S"), step.copy(refHeading = "NE"),
+            step.copy(road = "I-5 S"), step.copy(road = "5th Street"), step.copy(type = ManeuverType.KEEP_RIGHT))) {
+            assertEquals("Continue on 5", CueSigns.cue("Continue on 5", other, EnNavStrings).text)
+        }
+        for (cue in listOf("Continue toward 5", "Continue past exit 5", "Continue on I-5 S", "Continue on US 5",
+            "Continue on 5th St", "Continue on 5 toward Davis", "Continue north", "Continue on 5 for 5 miles")) {
+            assertEquals(cue, CueSigns.cue(cue, step, EnNavStrings).text)
+        }
+        assertEquals("Continue on I-35W", CueSigns.cue("Continue on I-35W", step.copy(road = null, ref = "I-35", refHeading = "W"), EnNavStrings).text)
+        assertEquals("Continue on CA 5", CueSigns.cue("Continue on CA 5", step.copy(road = null, ref = "OR 5"), EnNavStrings).text)
+    }
 }

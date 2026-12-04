@@ -7961,7 +7961,13 @@ the same `:core` singletons as the phone (`CarDeps`).
   over the words they depict. A numbered exit gets a green tab, including a reference such as
   "Keep left past exit 9". A translated off-ramp clause can badge the number alone. A recognized
   Interstate, US, state or provincial route gets its shield, with any separate cardinal in the
-  same image. `I-35W` is route 35W; `I-35 W` is route 35 west. The source artwork is 52 px
+  same image. A continue or straight step can name just the road's number or unsigned ref.
+  When that is the whole road in the cue, its own `ref` supplies the label for the image and
+  text. A signed direction in `ref` or `refHeading` stays with it. Without a direction the
+  shield shows only the route number; without a known network a bare number stays text.
+  A different road, conflicting direction, destination or exit number never supplies a match.
+  `I-35W` is route 35W;
+  `I-35 W` is route 35 west. The source artwork is 52 px
   high. A label over 16 characters or a plate over 184 px wide stays text, as do roundabout
   exit counts, unknown identifiers and historic routes. The cue retains its words for hosts that
   omit images. The turn warning stays outside the spans, and `Step.road` is plain text.
