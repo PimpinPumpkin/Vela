@@ -8101,8 +8101,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
 - When a snapshot returns, the car splits the current route at the displayed arrow's projection
-  inside its segment. On repeated road, `NavState.traveledM` selects the pass. The gray stroke
-  ends and the ahead stroke starts at the same point. The remaining part of that segment keeps
+  inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
+  at that point, and the gray stroke ends and the ahead stroke starts there. The remaining part of that segment keeps
   its full segment's traffic grade (first span containing the midpoint, end exclusive), or
   lavender while paused. Off route, without a puck or without a match within `SNAP_MAX_M`
   (40 m), the cut stays at guidance progress and does not pull the arrow onto the route.
