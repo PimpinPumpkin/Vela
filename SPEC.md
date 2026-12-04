@@ -1990,6 +1990,11 @@ Android runtime requirements, all set before any OsmAnd class loads:
 - `PlatformUtil.setOsmandRegions(OsmandRegions(false))` and
   `RoutePlannerFrontEnd.CALCULATE_MISSING_MAPS = false`. Otherwise `searchRoute` loads a
   world-regions index from the working directory, which is read-only on Android.
+- The APK leaves out the jar's desktop files (`packaging.resources.excludes` in
+  `app/build.gradle.kts`): the x86-64 Linux native library, `net/osmand/map/regions.ocbf` and the
+  renderer styles under `net/osmand/render`. No code path from `ObfRouteEngine` loads them. The
+  router reads `net/osmand/router/routing.xml` and `net/osmand/osm/poi_types.xml` by class
+  loader at run time, so those folders stay. The exclusions take 15.2 MB off every APK.
 
 ### 4.6 The navigation loop
 

@@ -115,7 +115,7 @@ With the repository variable `ABI_SPLITS` set to `true`, a release carries one A
   the distinct code it needs for every APK.
 - GitHub lists assets by name, and updaters older than `ApkChoice` take the first `.apk`.
   `vela-maps-all.apk` sorts first, so an old build keeps getting a file that runs on every chip.
-- An arm64 phone downloads 74.3 MB. The all-in-one APK is 121.9 MB, because it keeps Cronet's x86
+- An arm64 phone downloads 68.6 MB. The all-in-one APK is 118.1 MB, because it keeps Cronet's x86
   libraries.
 
 ### Release notes
