@@ -168,7 +168,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
   turns the camera toward a turn off to the side, and back in as you near it. Off by default.
-  On the car screen too.
+  It works on the car screen too. Near a known highway exit, the car map zooms in and tilts less.
   "Zoom out as far as" sets how far out it may go: a town, a region or far.
 - Spoken directions with street names and lanes. "Say street names" off shortens them.
 - Two turns a block apart are said together: "Turn right onto Elm Street, then turn left onto Oak
@@ -429,8 +429,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
   limit; your speed too if you switch it on, since the car has its own speedometer. The map turns
-  with the car, tilts and zooms out with speed. With "Zoom to the next turn" on, it comes
-  closer and flatter as you approach a known highway exit.
+  with the car, tilts and zooms out with speed.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   speed badge, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
   categories, and Search with nothing typed lists them too.
