@@ -24,6 +24,8 @@ object CarBridge {
     val controls = MutableStateFlow<List<TrafficControl>>(emptyList())
     /** Fixed speed cameras along the driven route. */
     val speedCameras = MutableStateFlow<List<LatLng>>(emptyList())
+    /** Upcoming posted speed limit change ahead on the active route: `(kmh, distM)`, or null. */
+    val upcomingSpeedLimit = MutableStateFlow<Pair<Double, Double>?>(null)
 
-    fun clear() { controls.value = emptyList(); speedCameras.value = emptyList() }
+    fun clear() { controls.value = emptyList(); speedCameras.value = emptyList(); upcomingSpeedLimit.value = null }
 }

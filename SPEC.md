@@ -887,6 +887,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
+| Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -3770,6 +3771,12 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
     the new limit gets nothing. The warning is the card for 6 s, the voice when "Say it out loud"
     is on (a chime in Alerts only), a car toast, and a `K` note in the trip file. A recorded-trip
     replay reads nothing.
+  - Upcoming speed limit preview (`SpeedDisplay.upcomingOn`, off by default, routed navigation
+    only): shares `Route.limitSpans` and `NavController`'s chunked `LimitDrops.sample` pipeline.
+    `LimitDrops.nextChange` finds the first span starting within `SpeedDisplay.upcomingMeters`
+    (100 to 1,000 m, default 300 m) whose limit differs from the current limit (ignoring spans
+    under `MIN_HOLD_M` and bridging gaps up to `GAP_BRIDGE_M`), shown beside the main limit sign
+    on the phone and via `CarBridge.upcomingSpeedLimit` on the car screen.
 - The voice has three modes (issue 735), one state shared by Settings > Voice > Spoken
   directions and the drive's speaker button, which opens the three with the current one filled
   and steps On, Alerts only, Off, On on a long press
@@ -6951,16 +6958,6 @@ Guidance text comes from per-language `NavStrings` tables in `:core/i18n`, switc
 `NavStringsRegistry`. Both routers feed them: `RouteGeometry.osrmPhrase` and
 `OfflinePhrases.phrase` map maneuvers onto the OSRM `(type, mod)` pair.
 
-`NavStrings.cue` is the short on-screen form for the car's turn card, its "then" strip and the
-phone's "Then" tab, where the arrow already shows the side. English drops the secondary sign
-destinations (`spokenSign`), writes "Take the ramp ..." as "Ramp", "Take exit 72B" as
-"Exit 72B" and "Take the exit" as "Exit", and shortens the compass word after a route number in
-the sign (`signRef`): "Take exit 72B toward CA 113 North: Woodland" is "Exit 72B toward CA 113 N".
-Other heads keep their words. A language without its own `cue` gets `spokenSign`.
-
-Speech defaults to an in-process neural voice: the bundled sherpa-onnx runtime with a downloaded
-Piper model (`PiperSynth` behind the `:core` `NeuralSynth` seam). About 40 catalog voices install
-to `filesDir/piper/<id>/`; the installed set is derived from the filesystem, so a partial
 download self-heals. The selection is `voice_model`, the speaker per voice `voice_speaker_<id>`.
 
 - R8 must keep `com.k2fsa.sherpa.onnx.**`: JNI resolves classes by original name.
@@ -8126,7 +8123,8 @@ The map:
   scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 16 and 56 px; a light is
   `LIGHT_TALL` (1.4) times that tall.
 - The speed badge and the limit sign draw during a drive and on the map-only landing
-  (`setDriveScreen`), with `SpeedDisplay` on. They scale with the screen (issue #817): the
+  (`setDriveScreen`), with `SpeedDisplay` on, along with the upcoming limit change when
+  `SpeedDisplay.upcomingOn` is on during a drive. They scale with the screen (issue #817): the
   badge's radius is a 18th of the shorter side, 22 to 46 px, and the text, the sign and its
   strokes follow by the same factor, so on an 800 by 480 unit they are three fifths of the old
   fixed size and at 828 px and up the old size.
