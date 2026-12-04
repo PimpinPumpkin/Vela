@@ -2196,6 +2196,12 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - Prompt distances scale with speed v: far `max(400 m, v × 35 s)`, near `max(150 m, v × 10 s)`,
   each rounded to 50 m, and turn-now `v × 2.5 s` clamped to 25 to 90 m. `spoken` stores band
   slots, so each prompt speaks the true distance.
+- On a drive in the full voice a left or right (`NavEngine.townNear`: slight and sharp included)
+  has its near band at `v × TOWN_NEAR_S` (9 s), at least `TOWN_NEAR_MIN_M` (60 m), rounded to
+  10 m (`townNearBand`). That line is the last before the corner, and the 150 m floor put it 12 s
+  ahead at 28 mph and 17 s at 20 mph. A near line with a "then" runs about 6 s; at 8 s out it
+  ended at the corner on a Davis mock drive at 28 mph. Exits, forks, ramps and every walk or
+  ride keep `near`.
 - In `FULL`, any maneuver at `SpokenDetail.FAST_MPS` (22.2 m/s, 80 km/h) or more, and a ramp,
   fork, keep, U-turn (`SpokenDetail.exitLike`) or turn onto an on-ramp (`NavEngine.onRampTurn`: a
   nameless turn whose next spoken step, within 600 m, is a merge) at `EXIT_ONE_LINE_MPS` (15 m/s)

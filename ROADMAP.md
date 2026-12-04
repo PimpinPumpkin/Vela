@@ -267,6 +267,9 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A town turn's last line comes about 9 s before the corner on a drive, 60 m at the least,
+  where it came no later than 150 m out (SPEC 4.6, `townNearBand`): unit tests, a replayed
+  trip and a Davis mock drive on the emulator. Not yet heard on a drive.
 - The end of a freeway connector the open router calls a slight turn onto the signed freeway is a
   merge folded into the exit (SPEC 4.2, `joinReclass`): unit tests, and no change on the captured
   lines. Not yet driven through such a connector.

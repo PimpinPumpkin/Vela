@@ -51,7 +51,7 @@ class NavEngineCornerQuietTest {
     }
 
     /** Drives [r] at 10 m/s along its line, a fix every 5 m; each line with the meters driven. */
-    private fun drive(r: Route, quiet: Boolean, start: Boolean = false): List<Pair<Double, String>> {
+    private fun drive(r: Route, quiet: Boolean, start: Boolean = false, speed: Double = 10.0): List<Pair<Double, String>> {
         var st = NavState(startContinue = start)
         val said = ArrayList<Pair<Double, String>>()
         val poly = r.polyline
@@ -61,7 +61,7 @@ class NavEngineCornerQuietTest {
             val here = RouteProjection.pointAt(poly, cum, m)
             val ahead = RouteProjection.pointAt(poly, cum, m + 5.0)
             val brg = Math.toDegrees(Math.atan2((ahead.lng - here.lng) * mPerDegLng, (ahead.lat - here.lat) * 111_320.0)).let { (it + 360) % 360 }
-            val (s, ev) = NavEngine.update(r, st, here, speedMps = 10.0, bearingDeg = brg, cornerQuiet = quiet)
+            val (s, ev) = NavEngine.update(r, st, here, speedMps = speed, bearingDeg = brg, cornerQuiet = quiet)
             st = s
             ev.filterIsInstance<NavEvent.Speak>().forEach { said += m to it.text }
             if (st.arrived) break
@@ -113,10 +113,26 @@ class NavEngineCornerQuietTest {
 
     @Test fun `one line for far and near keeps its distance`() {
         // The near band, under 8 s on, counts as said by the line just past the corner.
-        val said = drive(route(northM = 230.0, second = true), quiet = true)
+        val said = drive(route(northM = 230.0, second = true), quiet = true, speed = 15.0)
         val own = said.filter { "Elm Street" in it.second }
         assertEquals("$said", 1, own.size)
         assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, Turn right onto Elm Street"))
+    }
+
+    @Test fun `a town turn's near line comes about 9 s out, not at 150 m`() {
+        // 12.5 m/s (28 mph): the near line at 110 m, where the 150 m floor said it 12 s early.
+        val said = drive(route(), quiet = true, speed = 12.5)
+        val near = said.single { it.second == "Turn left onto North Road" }
+        assertTrue("$said", near.first in 1385.0..1395.0)
+        // At 230 m on at 10 m/s the far line is 12 s before the near one, so both are said.
+        val two = drive(route(northM = 230.0, second = true), quiet = true).filter { "Elm Street" in it.second }
+        assertEquals("$two", listOf("In 210 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), two.map { it.second })
+        assertTrue("$two", two[1].first in 1635.0..1645.0)
+        // A crawl still hears it with time to spare.
+        assertEquals(60.0, NavEngine.townNearBand(3.0), 0.0)
+        // Walking and cycling keep the 150 m near band.
+        val walk = drive(route(), quiet = false, speed = 1.4)
+        assertTrue("$walk", walk.any { it.second == "In 150 meters, Turn left onto North Road" && it.first in 1345.0..1355.0 })
     }
 
     @Test fun `the voice prepares the lines of a town turn too far on to be a then`() {

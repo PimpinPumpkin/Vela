@@ -582,7 +582,8 @@ object NavEngine {
         fun bandsFor(i: Int): Pair<Double, Double> =
             if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(maneuvers, i, v)) {
                 maxOf(nearM, round50(v * FAST_APPROACH_S)).let { it to it }
-            } else farM to nearM
+            } else if (townNear(maneuvers, i, cornerQuiet, trackRide)) farM to townNearBand(v)
+            else farM to nearM
         // The line at the turn, ~2.5 s before it (the fixed 25 m fired ≤1 s before a 75 mph gore
         // point). Needed by the approach prompts too, which must end before it cuts in.
         val turnNowM = (v * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
@@ -794,7 +795,7 @@ object NavEngine {
                 val mergedFar = due.last().index == 0 &&
                     mergedNeedsDistance(cue, firstForStep && (lane != null || thenStopHere), chainIdx >= 0 || arriveIdx >= 0)
                 // A quiet town turn's near line has no distance, as Google's: "At the light, turn
-                // left onto Elm Street". Said about 10 s out, the number was stale by its end.
+                // left onto Elm Street". Said 9 to 10 s out, the number was stale by its end.
                 fun say(instr: String) = when {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
                     // "At the next light, use the right two lanes to turn right" stands in for the
@@ -1242,6 +1243,19 @@ object NavEngine {
     /** The near approach band at [v] m/s: about 10 s out, at least 150 m (a track ride: [TRACK_NEAR_MIN_M]). */
     internal fun nearBand(v: Double, trackRide: Boolean = false) = maxOf(if (trackRide) TRACK_NEAR_MIN_M else 150.0, round50(v * 10.0))
 
+    /** A drive's town turn: its near line is the last before the corner, so it comes
+     *  [TOWN_NEAR_S] out, at least [TOWN_NEAR_MIN_M]. The 150 m floor of [nearBand] put it 12 s
+     *  before the corner at 28 mph and 17 s at 20 mph. Google said town turns 93 to 160 m out on
+     *  the Davis fixture drives. A near line with a "then" runs about 6 s, and at 8 s out it
+     *  ended at the corner on a mock drive. */
+    const val TOWN_NEAR_S = 9.0
+    const val TOWN_NEAR_MIN_M = 60.0
+    internal fun townNearBand(v: Double) = maxOf(TOWN_NEAR_MIN_M, round10(v * TOWN_NEAR_S))
+
+    /** Step [i] takes [townNearBand]: a left or right on a drive in the full voice. */
+    private fun townNear(ms: List<Maneuver>, i: Int, cornerQuiet: Boolean, trackRide: Boolean) =
+        cornerQuiet && !trackRide && SpokenDetail.mode == SpokenDetail.Mode.FULL && i in ms.indices && ms[i].type in TOWN_TURN_TYPES
+
     /** A car's speed through a town turn, m/s: [upcomingPrompts] also places the next step's first
      *  line as if the turn before it were taken at this speed. */
     private const val TURN_PACE_MPS = 5.0
@@ -1396,6 +1410,7 @@ object NavEngine {
         val detail = SpokenDetail.mode
         fun bandsOf(k: Int): List<Double> =
             if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(ms, k, speedMps)) maxOf(near, round50(speedMps * FAST_APPROACH_S)).let { listOf(it, it) }
+            else if (townNear(ms, k, cornerQuiet, trackRide)) listOf(far, townNearBand(speedMps))
             else listOf(far, near)
         // A turn said as the "then" of the one before: the bands that line counts as said for it.
         // The drive's own ([NavState.chainedStep]) to begin with, then the ones predicted here.

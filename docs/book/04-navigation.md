@@ -79,6 +79,7 @@ reason.
 ```
 far prompt   = max(400 m, speed x 35 s)
 near prompt  = max(150 m, speed x 10 s)
+town near    = max(60 m, speed x 9 s)     // a left or right on a drive
 one prompt   = max(near, speed x 15 s)    // anything at 50 mph or more; exits from 34 mph
 turn now     = speed x 2.5 s, clamped 25..90 m   // also where the step advances
 PASSED_SLACK_M = 75    // a maneuver this far behind was passed in a gap: advance silently
@@ -86,7 +87,9 @@ PASSED_SLACK_M = 75    // a maneuver this far behind was passed in a gap: advanc
 
 A turn, exit or fork on a drive gets two lines, as Google's does: a far prompt with the distance
 and a near one without it ("At the light, turn left onto 5th Street"; "Take exit 10"), with the
-400 m and 150 m floors, and nothing at the corner or the gore, where the driver is turning. At
+400 m and 150 m floors, and nothing at the corner or the gore, where the driver is turning. A
+left or right has its near prompt 9 s out with a 60 m floor: it is the last line before the
+corner, and the 150 m floor put it 12 s ahead at 28 mph. At
 23 m/s that is "In 800 meters, take exit 10 toward El Camino Avenue" and "Take exit 10" 250 m
 out, as Google says them. A distance said 10 s out is out of date
 before the line ends. The near prompt names a turn close after it ("Turn left onto 5th Street,
