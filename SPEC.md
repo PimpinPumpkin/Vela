@@ -5605,6 +5605,12 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   kind first, at most 12. `boxesAlong` cuts a route into view boxes of at most 0.4 by 0.5 degrees, merged down
   to 10 with the first and last kept. Both work across the antimeridian. `dedupe` drops a later incident of the
   same kind within 120 m of an earlier one.
+- Japan's JARTIC regulations take two steps, so they are not a `Feed`: `target.json` names the current batch,
+  then one `d/301/<area>.json` file per area (a 404 for an area means no events there). `Jartic.areasFor(view)`
+  returns at most four of the 47 prefecture, 5 metro-expressway and 10 expressway-block areas that meet a view,
+  smallest box first with the smallest of each kind kept before the size fill, so a dense Tokyo view never loses
+  its expressway block. Only the `d/` files are read: the `s/` replies carry shifted coordinates. The parser builds
+  its labels from the structured fields, so the English wording needs no Japanese text.
 - Aggregators that republish other sources are not in the catalog. `RegexScan` (`Regex.scan`) reads a long
   reply through one matcher: `findAll` makes a new native matcher per match, and a DATEX reply of several MB
   filled the native heap.
