@@ -3869,6 +3869,10 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   `NAV_XLABEL_RESCALE_MS` (500 ms) the bubbles are placed again from them when the scale has
   moved by `NAV_XLABEL_RESCALE_STEP` (0.08). That is arithmetic, with no new map query.
   Zoomed out they stay at the fixed meters. Dial `xlabelFixed` 1 keeps the fixed meters.
+- Each street keeps the side and rung it was placed on (`XLabelPick`) for the rescales and the
+  next passes, while the bubble still clears the route by `NAV_XLABEL_MIN_CLEAR_M` and no
+  furniture: it slides along its street. Picked afresh each time, a bubble jumped to the other
+  side of the road, and MapLibre drew the moved one at once where a matched one fades.
 - A callout covers nothing. A candidate within `NAV_XLABEL_AVOID_M` (30 m) of a drawn light,
   stop sign or camera is skipped (`crossLabelPoint(avoid=)`), and the cross-street layers sit
   below the camera badges, the controls' collision claim and the POI layer, so they yield.

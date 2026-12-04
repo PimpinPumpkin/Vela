@@ -270,6 +270,8 @@ off the list when it has been.
 - On a drive the houses fade out over zoom 16 to 15.5 instead of vanishing at 16, and the
   footprint overlay fades in and out when its gate flips (SPEC 4.7b and 6.4): builds; not yet
   seen on a drive.
+- The gray cross-street bubbles keep their side of the road as the drive camera zooms (SPEC
+  4.9, Street callouts, `XLabelPick`): builds; not yet seen on a drive.
 - A town turn's last line comes about 9 s before the corner on a drive, 60 m at the least,
   where it came no later than 150 m out (SPEC 4.6, `townNearBand`): unit tests, a replayed
   trip and a Davis mock drive on the emulator. Not yet heard on a drive.

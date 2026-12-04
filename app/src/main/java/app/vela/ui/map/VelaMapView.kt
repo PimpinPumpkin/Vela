@@ -1651,10 +1651,16 @@ fun VelaMapView(
         // and the three-tick warm-up ran it three times per 400 m on every Latin-script drive.
         // One callout point per crossing street (the pass below, and again when the zoom moves
         // the bubbles' distances, navXLabelScale).
+        // Each street keeps the side and rung it was placed on ([XLabelPick]): a rescale or the next
+        // pass slides its bubble along the street. Picked afresh, a bubble could jump across the
+        // road, and a moved bubble pops where a matched one fades.
+        var keptPicks: Map<String, XLabelPick> = emptyMap()
         suspend fun placeLabels(
             feats: List<Feature>, window: List<LatLng>, avoidHere: List<LatLng>, exclude: List<String>, upcoming: List<String>, scale: Double,
         ): LinkedHashMap<String, Feature> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val out = LinkedHashMap<String, Feature>()
+            val keep = keptPicks
+            val picks = HashMap<String, XLabelPick>()
             for (f in feats) {
                 val name = runCatching { f.getStringProperty("name") }.getOrNull() ?: continue
                 if (name.isBlank() || name in out || name in exclude) continue
@@ -1676,9 +1682,11 @@ fun VelaMapView(
                 // are T-heavy); a next-turn target gets a wider touch radius because
                 // it meets the route at a shared vertex the crossing test can miss.
                 val touch = if (name in upcoming) 60.0 else 25.0
-                val at = lines.firstNotNullOfOrNull { pts ->
-                    crossLabelPoint(pts.map { it.longitude() to it.latitude() }, window, touch, avoidHere, scale)
+                val pick = lines.firstNotNullOfOrNull { pts ->
+                    crossLabelPoint(pts.map { it.longitude() to it.latitude() }, window, touch, avoidHere, scale, keep[name])
                 } ?: continue
+                picks[name] = pick
+                val at = pick.lng to pick.lat
                 // Null = the point did not project onto the route; leave the
                 // property OFF so the layer's coalesce keeps the callout rather
                 // than treating it as "already passed" (which hid whole streets).
@@ -1697,6 +1705,7 @@ fun VelaMapView(
                 }
                 if (out.size >= 60) break
             }
+            keptPicks = picks
             out
         }
         class PlacedPass(val feats: List<Feature>, val window: List<LatLng>, val avoid: List<LatLng>, val exclude: List<String>, val upcoming: List<String>)
@@ -7696,7 +7705,7 @@ private val NAV_LABEL_SLOW_CLASSES = arrayOf("tertiary", "minor")
  *  T-junction endpoint within [touchM]), moved along the street by a rung of [NAV_XLABEL_OFFSETS] x
  *  [NAV_XLABEL_OFFSET_M], on whichever side gives the most clearance from the route, as (lng, lat). Null when the street does not meet the window.
  *  Planar maths at the window's latitude: at a few hundred meters the error is centimeters. */
-private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLng>, touchM: Double = 25.0, avoid: List<LatLng> = emptyList(), scale: Double = 1.0): Pair<Double, Double>? {
+private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLng>, touchM: Double = 25.0, avoid: List<LatLng> = emptyList(), scale: Double = 1.0, keep: XLabelPick? = null): XLabelPick? {
     if (line.size < 2 || window.size < 2) return null
     val k = Math.cos(Math.toRadians(window[0].lat)) * 111_320.0 // meters per degree of longitude
     val m = 111_320.0 // per degree of latitude
@@ -7758,14 +7767,23 @@ private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLn
         for (i in ax.indices) if (Math.hypot(ax[i] - qx, ay[i] - qy) < NAV_XLABEL_AVOID_M * scale) return true
         return false
     }
+    // The side and rung the street had: kept while the bubble still clears the route.
+    if (keep != null && keep.rung in NAV_XLABEL_OFFSETS.indices) {
+        val p = at(hitAt + keep.side * NAV_XLABEL_OFFSET_M * NAV_XLABEL_OFFSETS[keep.rung] * scale)
+        if (!nearFurniture(p.first, p.second) && distToWindow(p.first, p.second) >= NAV_XLABEL_MIN_CLEAR_M * scale) {
+            return XLabelPick(p.first / k, p.second / m, keep.side, keep.rung)
+        }
+    }
     var best: Pair<Double, Double>? = null
     var bestClear = -1.0
-    for (mult in NAV_XLABEL_OFFSETS) {
+    var bestSide = 1
+    var bestRung = 0
+    for ((rung, mult) in NAV_XLABEL_OFFSETS.withIndex()) {
         for (side in intArrayOf(-1, 1)) {
             val p = at(hitAt + side * NAV_XLABEL_OFFSET_M * mult * scale)
             if (nearFurniture(p.first, p.second)) continue
             val clear = distToWindow(p.first, p.second)
-            if (clear > bestClear) { bestClear = clear; best = p }
+            if (clear > bestClear) { bestClear = clear; best = p; bestSide = side; bestRung = rung }
         }
         if (bestClear >= NAV_XLABEL_CLEAR_M * scale) break
     }
@@ -7773,8 +7791,12 @@ private fun crossLabelPoint(line: List<Pair<Double, Double>>, window: List<LatLn
     // than a missing street name (user 2026-09-17).
     if (bestClear < NAV_XLABEL_MIN_CLEAR_M * scale) return null
     val pick = best ?: return null
-    return (pick.first / k) to (pick.second / m)
+    return XLabelPick(pick.first / k, pick.second / m, bestSide, bestRung)
 }
+
+/** A placed cross-street bubble (lng, lat), with the side of the street (-1 or 1) and the rung of
+ *  [NAV_XLABEL_OFFSETS] it took. */
+private class XLabelPick(val lng: Double, val lat: Double, val side: Int, val rung: Int)
 
 
 /** The basemap's romanized alias for a road [name] (issue #184): its name:en (a real English name),
