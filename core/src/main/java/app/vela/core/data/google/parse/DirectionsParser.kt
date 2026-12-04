@@ -242,7 +242,9 @@ object DirectionsParser {
             "STRAIGHT", "CONTINUE", "NAME_CHANGE" -> ManeuverType.STRAIGHT
             "MERGE", "MERGE_LEFT", "MERGE_RIGHT" -> ManeuverType.MERGE
             "FORK", "FORK_LEFT", "FORK_RIGHT" -> lr(ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.STRAIGHT)
-            in OFF_RAMPS, "ON_RAMP", "RAMP", "RAMP_LEFT", "ON_RAMP_LEFT", "RAMP_RIGHT", "ON_RAMP_RIGHT" ->
+            "OFF_RAMP_LEFT" -> if (side == null || left) ManeuverType.RAMP_LEFT else ManeuverType.MERGE
+            "OFF_RAMP_RIGHT" -> if (side == null || right) ManeuverType.RAMP_RIGHT else ManeuverType.MERGE
+            "OFF_RAMP", "ON_RAMP", "RAMP", "RAMP_LEFT", "ON_RAMP_LEFT", "RAMP_RIGHT", "ON_RAMP_RIGHT" ->
                 lr(ManeuverType.RAMP_LEFT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE)
             "KEEP", "KEEP_LEFT", "KEEP_RIGHT" -> lr(ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT, ManeuverType.STRAIGHT)
             else -> when {

@@ -408,8 +408,10 @@ them one at a time.
 | `spans` | `route[3][5][0]` | `[level, startMeters, lengthMeters]`, congested stretches only |
 
 Steps are `<step maneuver='..' meters='..'>` markup strings anywhere under the route node. The
-turn side and severity are in the child `<turn side='..' type='..'>`. A leading "Use the ...
-lanes to" clause becomes `Maneuver.laneHint`.
+turn side and severity are in the child `<turn side='..' type='..'>`. `OFF_RAMP_LEFT` and
+`OFF_RAMP_RIGHT` supply the exit side when the child gives none. A conflicting or unrecognized
+child side leaves the exit's side unspecified. The code supplies no exit number. A leading
+"Use the ... lanes to" clause becomes `Maneuver.laneHint`.
 
 `placeManeuvers` puts each maneuver on the polyline at the fraction given by the summed
 distance of the steps before it over the sum of all step distances, and pins the last one
