@@ -24,6 +24,9 @@ object Units {
     @Volatile var region: String? = null
         private set
 
+    /** Country of the last position the units default was read from (null until a fix); words the fuel chip. */
+    val country = mutableStateOf<String?>(null)
+
     fun init(context: Context) {
         // The DEVICE's locale, not the JVM default: AppLocale.wrap runs before this (in
         // attachBaseContext) and sets the JVM default to the in-app language, which for the
@@ -67,7 +70,9 @@ object Units {
 
     /** Same, from coordinates (the directions board's route midpoint). */
     fun applyLocation(context: Context, lat: Double, lng: Double) {
-        applyMapRegion(context, countryForLatLng(lat, lng))
+        val c = countryForLatLng(lat, lng)
+        if (country.value != c) country.value = c
+        applyMapRegion(context, c)
     }
 
     /** Coarse country from coordinates for the units default only (borders are approximate:
