@@ -1580,8 +1580,9 @@ internal class NavController(
         if (next?.kmh != vs.upcomingSpeedLimitKmh || distM != vs.upcomingSpeedLimitDistM) {
             _state.update { it.copy(upcomingSpeedLimitKmh = next?.kmh, upcomingSpeedLimitDistM = distM) }
         }
+        val poly = limitPoly
         app.vela.car.CarBridge.upcomingSpeedLimit.value =
-            if (next != null && distM != null) next.kmh to distM else null
+            if (next != null && poly != null) app.vela.car.CarBridge.UpcomingLimit(poly, next.kmh, next.atM) else null
     }
 
     private fun clearLimitDrops() {

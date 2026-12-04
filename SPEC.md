@@ -3776,7 +3776,9 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
     `LimitDrops.nextChange` finds the first span starting within `SpeedDisplay.upcomingMeters`
     (100 to 1,000 m, default 300 m) whose limit differs from the current limit (ignoring spans
     under `MIN_HOLD_M` and bridging gaps up to `GAP_BRIDGE_M`), shown beside the main limit sign
-    on the phone and via `CarBridge.upcomingSpeedLimit` on the car screen.
+    on the phone and via `CarBridge.upcomingSpeedLimit` on the car screen. The car's copy carries
+    the route line and the change's place along it, and the car measures the distance itself, so
+    a value left by a phone screen that has closed shows on no other route.
 - The voice has three modes (issue 735), one state shared by Settings > Voice > Spoken
   directions and the drive's speaker button, which opens the three with the current one filled
   and steps On, Alerts only, Off, On on a long press

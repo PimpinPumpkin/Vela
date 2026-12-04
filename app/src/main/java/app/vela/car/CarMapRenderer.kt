@@ -224,6 +224,13 @@ class CarMapRenderer(
 
     private fun navigating() = navSession.state.value.navigating
 
+    /** The phone's next limit change on the route being driven, `(kmh, meters ahead)`, or null. */
+    private fun carUpcomingLimit(): Pair<Double, Double>? {
+        val st = navSession.state.value
+        val route = st.route ?: return null
+        return if (st.navigating) app.vela.car.CarBridge.upcomingFor(route.polyline, st.nav.traveledM) else null
+    }
+
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
     private var routeCum: Pair<app.vela.core.model.Route, DoubleArray>? = null // the route's cumulative meters, for the heading at its progress
@@ -1298,7 +1305,7 @@ class CarMapRenderer(
                 canvas.drawText(limit.toString(), lx, ly + 14f * k, limitNum)
                 mainLeftEdge = lx - lr
             }
-            val up = if (navigating()) app.vela.car.CarBridge.upcomingSpeedLimit.value else null
+            val up = carUpcomingLimit()
             if (app.vela.ui.SpeedDisplay.upcomingOn.value && up != null && up.second > 0.0) {
                 val upLimit = (if (imperial) up.first / 1.609344 else up.first).roundToInt()
                 if (upLimit > 0 && upLimit != limit) {
@@ -1357,7 +1364,7 @@ class CarMapRenderer(
         val padX = 18f * k
         // The speed corner: the badge (92), limit sign (up to 84), and optional upcoming sign (~68) with gaps.
         val imperial = app.vela.ui.Units.imperial.value
-        val up = if (navigating()) app.vela.car.CarBridge.upcomingSpeedLimit.value else null
+        val up = carUpcomingLimit()
         val curLimitDisp = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() } ?: 0
         val upLimitDisp = up?.first?.let { (if (imperial) it / 1.609344 else it).roundToInt() } ?: 0
         val hasUpcoming = app.vela.ui.SpeedDisplay.on.value &&
