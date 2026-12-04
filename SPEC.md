@@ -4829,6 +4829,12 @@ when the feature ids match. Two requests at most.
   namesake on another continent. A category near a point finds places close by and is kept.
 - A `geo:` link's `z=` sets the camera's zoom. It is applied after the pin is dropped, which
   clears it.
+- The `geo:` link a shared trip carries is `MapLinkParser.geoShareLink`:
+  `geo:<lat>,<lng>?q=<lat>,<lng>%28<name>%29`, the parentheses percent-encoded with the name, so
+  a mail or chat app that makes the link tappable keeps the closing one. Read back, the label
+  runs from the first "(" to the end of `q`, closed or not, so a link cut off before its ")"
+  still names the place. A pair with a label pasted into the search box
+  (`37.77,-122.42(Name`, with or without a space) drops the pin.
 - A whole Google Maps address in the search box (`MapLinkParser.isMapsUrl`: one token on a
   Google host with a maps path) opens as that link. It used to be searched as text.
 
