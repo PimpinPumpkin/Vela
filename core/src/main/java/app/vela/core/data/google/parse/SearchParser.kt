@@ -39,6 +39,8 @@ object SearchParser {
         root: JsonElement,
         near: LatLng? = null,
         paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS,
+        /** Sort nearest first ([NEAREST]). Off keeps Google's order and still measures distances. */
+        rank: Boolean = true,
     ): SearchResult {
         // A fundamentally wrong envelope (consent wall, error page) is a real
         // calibration problem; an otherwise-valid response with no matches is just
@@ -78,17 +80,22 @@ object SearchParser {
         // bucket and the whole list would re-sort by review count — but callers without a bias point
         // (PopularTimesParser's focused name+address lookup) rely on Google's RESPONSE ORDER, where the
         // FIRST entry is the focused result; re-ranking grafted a busier neighbor's data onto it.
-        val ranked = if (near == null) withSimilar else withSimilar.sortedWith(
-            compareBy<Place>(
-                { it.distanceMeters?.let { d -> (d / 120.0).toLong() } ?: Long.MAX_VALUE }, // 120 m distance buckets
-                { -(it.reviewCount ?: 0) },                                                 // within a bucket: more reviews first
-                { it.distanceMeters ?: Double.MAX_VALUE },                                   // then exact distance
-            ),
-        )
+        val ranked = if (near == null || !rank) withSimilar else withSimilar.sortedWith(NEAREST)
         val stripped = focused && places.size == 1 && root.at(0, 1, 0, 14, 99).arr() == null
         return SearchResult(query, ranked, strippedFocus = stripped, focusedSingle = focused && places.size == 1,
             focus = places.firstOrNull().takeIf { focused && places.size == 1 })
     }
+
+    /** Nearest first in 120 m buckets, more reviews first within a bucket, then exact distance.
+     *  Reads [Place.distanceMeters]; a place without one sorts last. */
+    private val NEAREST = compareBy<Place>(
+        { it.distanceMeters?.let { d -> (d / 120.0).toLong() } ?: Long.MAX_VALUE },
+        { -(it.reviewCount ?: 0) },
+        { it.distanceMeters ?: Double.MAX_VALUE },
+    )
+
+    /** [places] ordered by [NEAREST], from the distances they already carry. */
+    fun rankByDistance(places: List<Place>): List<Place> = places.sortedWith(NEAREST)
 
     private fun nameKey(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
 

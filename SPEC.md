@@ -4540,13 +4540,25 @@ when the feature ids match. Two requests at most.
 
 - A query runs three pages of 20 over the viewport window. When the user is inside the window
   and it is over 1.5 times `NEARBY_SPAN_M` (2.5 km), or no window size is known, one extra page
-  runs over a 2.5 km window around the user and leads the list. Not when Google answers with an
-  area or an address (3.2, Other locations of a business), which is shown alone.
+  runs over a 2.5 km window around the user. It leads the list for a kind of place or a chain and
+  follows Google's pages for a name (below). Not when Google answers with an area or an address
+  (3.2, Other locations of a business), which is shown alone, nor for a search over a named town.
 - `SearchPb.build` stretches the template's window to the viewport span, floored at `MIN_SPAN_M`
   (1 km) and capped at 500 km.
 - Ranking uses `rankFrom`: the user's location within about 50 km of the viewport, else the
   viewport center. The request bias stays the viewport. `plausibleBias()` discards a point near
-  `0,0`.
+  `0,0`. Only a kind of place or a chain is ranked (`SearchKind.keepsGoogleOrder`): nearest first in
+  120 m buckets, more reviews first within a bucket (`SearchParser.rankByDistance`). A kind of place
+  is a category word (`OfflineRank.isCategoryQuery`) or a query that reads as one over page one
+  (`QueryNameFilter.isKindOfPlace`); a chain is page one holding three or more results of one name.
+  Any other query is a name and keeps Google's order, as Google's site does: "cafe de flore" from
+  central Paris lists Café de Flore before the nearer Flor de cafe.
+- A query of the form "<what> near|in|around <place>" (`SearchKind.otherPlace`, English words)
+  looks the place up first, one request. When Google answers it with a town, a postal code or an
+  address (`Place.isAreaOrAddress`), the search runs over that point with a window of at least
+  `OTHER_PLACE_SPAN_M` (20 km), ranks from it, and skips the nearby page: "pizza near sacramento"
+  from a view over Davis lists Sacramento's, as Google's site does. Anything else ("jack in the
+  box", where "the box" is a business) searches as typed.
 - A name match "near you" that replaces a far view's results must not be permanently closed and
   must be within `HOME_NAME_MAX_M` (40 km) of the user.
 - The "more results" row pulls the next three pages. It goes when a pull adds fewer than five or

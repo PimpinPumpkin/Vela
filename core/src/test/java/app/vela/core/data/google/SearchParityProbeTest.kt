@@ -93,6 +93,9 @@ class SearchParityProbeTest {
     private fun onlyNear(point: LatLng, maxKm: Double, label: String) =
         Expect("no other place listed beside $label (Google shows it alone)") { v, _, _ -> v.size == 1 && km(v[0].location, point) <= maxKm }
 
+    private fun topNameHasText(text: String) =
+        Expect("first result's name has \"$text\"") { v, _, _ -> v.firstOrNull()?.name?.contains(text, ignoreCase = true) == true }
+
     private fun nearestFirst(n: Int) =
         Expect("the first $n are nearest first (within 1 km slack)") { v, _, u ->
             val d = v.take(n).map { km(it.location, u) }
@@ -130,6 +133,9 @@ class SearchParityProbeTest {
         Case("category", "pizza", At.davis, sameTop = false, note = "nearest first is deliberate", expect = listOf(inTopNear(1, At.davis, 5.0, "the user"))),
         Case("category-near-town", "pizza near sacramento", At.davis, spanM = 60_000.0, sameTop = false, note = "Google's site at 11z lists Sacramento's",
             expect = listOf(topNear(At.sacramento, 15.0, "Sacramento"))),
+        Case("category-in-town", "coffee in davis", At.sacramento, spanM = 20_000.0, sameTop = false, expect = listOf(topNear(At.davis, 8.0, "Davis"))),
+        Case("name-with-in", "jack in the box", At.davis, spanM = 20_000.0, sameTop = false, note = "a chain whose name holds \"in\"",
+            expect = listOf(topNameHasText("Jack in the Box"), inTopNear(1, At.davis, 15.0, "the user"))),
         Case("category-phrase", "nearest gas station", At.davis, sameTop = false, expect = listOf(inTopNear(1, At.davis, 5.0, "the user"))),
         // Addresses and codes.
         // Google answers a business's address with the business there; the map screen then puts the
@@ -249,8 +255,10 @@ class SearchParityProbeTest {
             val google = withRetry { if (c.suggest) googleSuggest(cal, c) else googleFirstPage(cal, c) }
             Thread.sleep(1_500)
             val rankFrom = c.user.takeIf { it.distanceTo(c.view) < 50_000.0 } // MapViewModel.rankBias
+            // The map searches what is left after the filler ("nearest gas station" -> "gas station").
+            val asked = (app.vela.core.search.QueryIntents.parse(c.query, "en") as? app.vela.core.search.QueryIntent.Search)?.query ?: c.query
             val vela = withRetry {
-                runBlocking { if (c.suggest) source.suggest(c.query, c.view, c.spanM, null).places else source.search(c.query, c.view, c.spanM, rankFrom).places }
+                runBlocking { if (c.suggest) source.suggest(c.query, c.view, c.spanM, null).places else source.search(asked, c.view, c.spanM, rankFrom).places }
             }
             Thread.sleep(2_500)
             val g = google.getOrDefault(emptyList())

@@ -181,10 +181,20 @@ Online, one search is up to four requests:
   The page size is the template's `!7i` token, 20 today. Google's keyless ranking favors
   prominence across the whole window, so a small place next to you can rank 21st to 60th for a
   category. A specific name returns a short page and costs nothing extra.
-- The nearby pass is one page over a `NEARBY_SPAN_M` (2.5 km) window centered on you, and its
-  results lead the list. It runs when you are within half the window's height of its center and
-  the window is more than 1.5 times `NEARBY_SPAN_M` tall. A search over another city keeps
-  Google's order.
+- The nearby pass is one page over a `NEARBY_SPAN_M` (2.5 km) window centered on you. It runs
+  when you are within half the window's height of its center and the window is more than 1.5
+  times `NEARBY_SPAN_M` tall. A search over another city keeps Google's order.
+- "<what> near <place>" (also "in" and "around") is one more request first: the place is looked
+  up, and when it is a town, a postal code or an address the search runs over it, at least 20 km
+  wide, without the nearby pass. "pizza near sacramento" from Davis lists Sacramento's pizza, as
+  Google's site does. "jack in the box" finds a business for "the box" and searches as typed.
+
+Only a kind of place or a chain is put nearest first, with the nearby pass leading
+(`SearchKind.keepsGoogleOrder`). A kind of place is a category word or a query whose words are in
+more results' categories than names ("pizza", "thai food"); a chain is page one with three or more
+results of one name ("starbucks"). Anything else is a name, which keeps Google's order with the
+nearby pass after Google's pages: "cafe de flore" from central Paris lists Café de Flore first,
+then the nearer Flor de cafe, as Google's site does.
 
 Two steps follow with no request:
 
