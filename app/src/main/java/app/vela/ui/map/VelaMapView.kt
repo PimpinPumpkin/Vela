@@ -2086,6 +2086,7 @@ fun VelaMapView(
             }
         }
         ovlGateKey[0] = "" // fresh layers -> stale verdict; next idle/render pass re-evaluates
+        overlayGateHidden = true // born hidden at opacity 0, so the gate's first reveal fades in
         applyBuildingFloor(StyleHost(style)) // a drive's far tiles keep the new layers' houses too
     }
 
@@ -4990,7 +4991,7 @@ fun VelaMapView(
                                 } else {
                                     val now = map.style
                                     if (now == null || now !== style || !now.isFullyLoaded) { ovlGateKey[0] = ""; return } // another style: ask again on it
-                                    runCatching { ovl.forEach { id -> now.getLayer(id)?.let { if (it.visibility.value != want) it.setProperties(PropertyFactory.visibility(want)) } } }
+                                    runCatching { fadeOverlay(now, ovl, osmDense, mv) { map.style } }
                                     overlayState.value(if (osmDense) "hidden" else "drawing")
                                 }
                                 android.util.Log.d("VelaOverlay", "osmCover=${"%.2f".format(cover)} (${hits[0]}/${points.size}) dense=$osmDense settled=${ovlRenderSettled[0]} z=${"%.1f".format(zoomNow)}")
@@ -9466,22 +9467,56 @@ private fun ambientLabelField(sooner: Int): Expression {
 private const val NAV_BUILDING_TILE_FLOOR = 14f
 private const val BUILDING_MIN_ZOOM = 16f
 
+/** On a drive the footprints fade over the half zoom under [BUILDING_MIN_ZOOM]: the drive camera
+ *  zooms out to [NavFraming.ZOOM_FLOOR] at speed, and a step at 16 dropped every house at once. */
+private const val BUILDING_FADE_FROM = 15.5f
+
+/** The footprint overlay gate's verdict fades in and out over this long. */
+private const val OVERLAY_FADE_MS = 400L
+
+/** Set by the footprint overlay gate when OSM covers the view: the `vela-ovl-*` layers fade out. */
+@Volatile internal var overlayGateHidden = false
+
+private fun buildingOpacity(overlay: Boolean): Expression = when {
+    overlay && overlayGateHidden -> Expression.literal(0f)
+    navBuildingFloor -> Expression.interpolate(
+        Expression.linear(), Expression.zoom(),
+        Expression.stop(BUILDING_FADE_FROM, 0f), Expression.stop(BUILDING_MIN_ZOOM, 1f),
+    )
+    else -> Expression.literal(1f)
+}
+
 internal fun applyBuildingFloor(style: StyleLayers) {
     val ids = sequenceOf("building") + style.layers.asSequence().map { it.id }.filter { it.startsWith("vela-ovl-") }
     for (id in ids) {
         val l = style.getLayer(id) as? FillLayer ?: continue
+        val overlay = id != "building"
         runCatching {
-            if (navBuildingFloor) {
-                l.minZoom = NAV_BUILDING_TILE_FLOOR
-                l.setProperties(PropertyFactory.fillOpacity(
-                    Expression.step(Expression.zoom(), Expression.literal(0f), Expression.stop(BUILDING_MIN_ZOOM, 1f)),
-                ))
-            } else {
-                l.minZoom = BUILDING_MIN_ZOOM
-                l.setProperties(PropertyFactory.fillOpacity(1f))
-            }
+            l.minZoom = if (navBuildingFloor) NAV_BUILDING_TILE_FLOOR else BUILDING_MIN_ZOOM
+            if (overlay) l.fillOpacityTransition = org.maplibre.android.style.layers.TransitionOptions(OVERLAY_FADE_MS, 0)
+            l.setProperties(PropertyFactory.fillOpacity(buildingOpacity(overlay)))
         }
     }
+}
+
+/** The overlay gate's verdict on [style], faded: the `vela-ovl-*` layers' opacity goes to 0 or back
+ *  over [OVERLAY_FADE_MS]. Once faded out they are hidden, so their tiles stop loading. */
+private fun fadeOverlay(style: Style, ids: List<String>, hide: Boolean, view: android.view.View, current: () -> Style?) {
+    val want = if (hide) Property.NONE else Property.VISIBLE
+    if (overlayGateHidden == hide && ids.all { style.getLayer(it)?.visibility?.value == want }) return
+    overlayGateHidden = hide
+    for (id in ids) {
+        val l = style.getLayer(id) as? FillLayer ?: continue
+        l.fillOpacityTransition = org.maplibre.android.style.layers.TransitionOptions(OVERLAY_FADE_MS, 0)
+        if (!hide) l.setProperties(PropertyFactory.visibility(Property.VISIBLE))
+        l.setProperties(PropertyFactory.fillOpacity(buildingOpacity(overlay = true)))
+    }
+    if (hide) view.postDelayed({
+        val now = current()
+        if (overlayGateHidden && now != null && now === style) {
+            runCatching { ids.forEach { now.getLayer(it)?.setProperties(PropertyFactory.visibility(Property.NONE)) } }
+        }
+    }, OVERLAY_FADE_MS + 50)
 }
 
 /**

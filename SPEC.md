@@ -3496,11 +3496,12 @@ drops every layer whose minzoom is above it. Two follow from that:
 - Road widths read the zoom alone (the one-way twin layers, 6.2): a width that also read a
   feature property came out narrower on a lower tile, with a step at its edge.
 - During guidance the building footprints (`building`, `vela-ovl-*`) take tiles from zoom 14
-  (`applyBuildingFloor`) and are hidden below camera zoom 16 by a step on their opacity, so the
-  far tiles keep their houses. At minzoom 16 they came and went a tile at a time ahead of the
-  car (user drive 2026-12-02). On the emulator with the drive's tiles forced three levels down
-  (`lodShift -3`) the houses were gone before and drawn as at full detail after. Outside
-  guidance the layers keep minzoom 16.
+  (`applyBuildingFloor`), so the far tiles keep their houses. At minzoom 16 they came and went a
+  tile at a time ahead of the car. On the emulator with the drive's tiles forced three levels
+  down (`lodShift -3`) the houses were gone before and drawn as at full detail after. Their
+  opacity ramps from 0 at camera zoom 15.5 (`BUILDING_FADE_FROM`) to 1 at 16, where the drive
+  camera zooms out at speed (`NavFraming.ZOOM_FLOOR` 15.5): a step at 16 dropped every house in
+  one frame. Outside guidance the layers keep minzoom 16 and full opacity.
 
 #### Work beside the map
 
@@ -5914,7 +5915,9 @@ viewport and shows the overlay only where OSM is sparse. Four rules:
    hides the overlay.
 3. Layers are born hidden and revealed only after a finished render
    (`addOnDidBecomeIdleListener`). A "sparse" verdict before tiles land looks the same as a real
-   gap, so it is discarded and asked again. Hiding is always safe at once. A call blocked by the
+   gap, so it is discarded and asked again. Hiding is always safe at once. A verdict fades
+   (`fadeOverlay`): the layers' opacity moves to 0 or back over `OVERLAY_FADE_MS` (400 ms), and
+   a hidden overlay is set invisible once faded, so its tiles stop loading. A call blocked by the
    time floor schedules one deferred retry, or an uncommitted verdict sticks forever on an idle
    map.
 4. One probe per animation frame (`ovlProbeRun`). Run back to back, the 12 probes stalled the main
