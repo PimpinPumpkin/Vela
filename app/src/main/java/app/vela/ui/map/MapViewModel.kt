@@ -6307,7 +6307,11 @@ class MapViewModel @Inject constructor(
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }
-    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
+    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
+        // The camera chip's ask for this trip ends with the directions.
+        viewModelScope.launch {
+            _state.map { it.directionsOpen }.distinctUntilChanged().collect { open -> if (!open) cameraRoutePlan.clearAsk() }
+        }
         // The Bike tab's bike-share trips leave with it: another tab, a closed sheet or a drive.
         viewModelScope.launch {
             _state.map { it.directionsOpen && it.travelMode == TravelMode.BICYCLE && !it.navigating }.distinctUntilChanged().collect { shown ->
@@ -7338,6 +7342,7 @@ class MapViewModel @Inject constructor(
     fun openSavedRoute(r: app.vela.core.model.SavedRoute) {
         val dest = Place(id = "saved-route:${r.id}", name = r.destLabel.ifBlank { r.name }, location = r.dest)
         linkMode = runCatching { TravelMode.valueOf(r.mode) }.getOrNull()
+        cameraRoutePlan.clearAsk()
         selectPlace(dest)
         routeToSelected()
         if (r.isRun) {
@@ -7446,6 +7451,7 @@ class MapViewModel @Inject constructor(
     ) {
         flockRouteJob?.cancel()
         if (!currentCameraPlan(epoch, mode)) return
+        cameraRoutePlan.bindAsk(dest)
         recountCameras = {
             refreshFlockOnRoute(_state.value.routes, cameraRoutePlan.epoch, origin, dest, mode, stops, avoidTolls, avoidHighways, avoidFerries)
         }
@@ -7473,7 +7479,9 @@ class MapViewModel @Inject constructor(
             val eta0 = shownDuration(cur) ?: return@launch
             if (!eta0.isFinite() || eta0 < 0) return@launch
             val cap = minOf(eta0 * 0.25, 600.0)
-            if (counts.any { it > 0 }) {
+            // A saved route keeps the lead and its row keeps its count (CameraRoutePlan.keepsSavedLead).
+            val keepSaved = cameraRoutePlan.keepsSavedLead(cur, dest)
+            if (counts.any { it > 0 } && !keepSaved) {
                 // One rule for the pick (`CameraDetour.choose`), shared with the side-street pass below
                 // so the two stages cannot disagree about what "better" means.
                 val best = app.vela.core.nav.CameraDetour.choose(cur.indices.map { app.vela.core.nav.CameraDetour.Option(counts[it], eta(cur[it])) }, eta0, cap)
@@ -7514,7 +7522,7 @@ class MapViewModel @Inject constructor(
                     val results = ArrayList<Pair<Route, Int>>()
                     for (i in routesNow.indices) {
                         if (cameraRoutePlan.detourRequestsLeft == 0) break
-                        if (countsNow[i] <= 0 || routesNow[i].detourPlan.isNotEmpty()) continue
+                        if (countsNow[i] <= 0 || routesNow[i].detourPlan.isNotEmpty() || (keepSaved && routesNow[i].savedName != null)) continue
                         val r = tryCameraDetour(routesNow[i], countsNow[i], eta0, cap, epoch, origin, dest, mode, stops, avoidTolls, avoidHighways, avoidFerries, tried)
                         if (!currentCameraPlan(epoch, mode)) return@launch
                         if (r != null) results += r
@@ -7527,8 +7535,15 @@ class MapViewModel @Inject constructor(
                         android.util.Log.i("VelaFlockRoute", "detour pick: ${results.size} result(s), cameras ${results.map { it.second }}, leader ${countsNow[0]} -> ${pick?.let { options[it].cameras } ?: countsNow[0]}")
                         if (pick != null && currentCameraPlan(epoch, mode) && app.vela.ui.FlockDetour.on.value) {
                             val (kept, n) = results[pick - 1]
-                            _state.update { it.copy(routes = listOf(kept) + it.routes, flockOnRoute = listOf(n) + it.flockOnRoute) }
-                            selectRoute(0)
+                            // Under a saved route that keeps the lead, the detour is the next row, not selected.
+                            val at = if (keepSaved) 1 else 0
+                            _state.update {
+                                it.copy(
+                                    routes = it.routes.toMutableList().apply { add(minOf(at, size), kept) },
+                                    flockOnRoute = it.flockOnRoute.toMutableList().apply { add(minOf(at, size), n) },
+                                )
+                            }
+                            if (!keepSaved) selectRoute(0)
                         }
                     }
                 }

@@ -74,7 +74,16 @@ with the fewest cameras among those that qualify, with ties going to the faster 
 comparison uses traffic ETAs where they exist.
 
 The winner moves to the top and is selected, and the "Fastest" tag stays on the fastest row.
-When nothing qualifies, the order stands and the counts still show. Vela counts again when
+When nothing qualifies, the order stands and the counts still show.
+
+A saved route that leads the list stays there. Someone saved that way on purpose, and the camera
+map has gaps that person may know about. Its row shows its count from today's camera data like
+every other row, so a route with fewer cameras is one tap away. The side-street pass leaves the
+saved route alone, and a detour it finds on another route goes in as the second row, not
+selected. Tapping the "Avoid cameras" chip on in the route picker is a fresh ask for that trip,
+and then the saved route is ranked like any other until directions close. The switch in
+Settings is a standing preference and never moves a saved route
+(`CameraRoutePlan.keepsSavedLead`). Vela counts again when
 a saved route moves to the front, a no-toll route joins the list, or naming turns changes
 a route's line. Starting a new search, closing directions, or starting a drive cancels pending
 camera comparisons and side-street trials.
@@ -95,7 +104,7 @@ The avoid rule only chooses among routes the routers offer. Try side streets aro
    avoid rule's cap, and the next cluster builds on it.
 4. Requests stop at `MAX_REQUESTS_PER_ROUTE` (4) per route and `MAX_REQUESTS` (6) per trip.
 5. The leader and each route's best result go through `CameraDetour.choose`, and the winner goes
-   to the top.
+   to the top, or second under a saved route that keeps the lead.
 
 The code has no road network and relies on the router's snap. A point that lands on the same
 road returns the same route and fails on its count. Each try is a multi-stop trip, so its time

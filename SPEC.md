@@ -3730,6 +3730,13 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   mapped cameras than the leader and add at most the lesser of 25 percent of the fastest
   route's ETA and 10 minutes. Among those routes the fewest cameras wins, with ties going to
   the faster route. A negative or nonfinite ETA cannot qualify.
+- A saved route that leads the list keeps the lead (`CameraRoutePlan.keepsSavedLead`): the
+  re-rank leaves the order alone, the side-street pass skips the saved route, and a kept detour
+  goes in as the second row, not selected. Every row, the saved one included, shows its count
+  from the current camera data. Tapping the "Avoid cameras" chip on is an ask for that trip:
+  the re-rank and the pass then treat the saved route like any other leader until directions
+  close, the chip turns off, a saved route is opened from the list, or the trip's end moves more
+  than `ASK_SAME_TRIP_M` (150 m). The Settings switch alone is not an ask.
 - "Try side streets around cameras" (off by default, under the re-rank, drive mode only):
   `CameraDetour` clusters each route's cameras (join 40 m, nearest first, at most 3) and tries
   the points 150 m left and right of the road at each. A candidate whose count drops within the
@@ -5117,7 +5124,7 @@ are not in the saved-places export.
   vias as its `detourPlan`, which the drive keeps as silent stops through every reroute.
 - A matching saved route leads the list, selected, with `SavedRouteChip`. The reorder
   recomputes the camera counts, and provisional naming replaces its route by identity, not
-  index.
+  index. Camera avoidance does not move it unless the chip asks (Cameras, above).
 - A run: saving a trip with stops and "Stop at these places" on stores `SavedRoute.stops`, at
   most `SavedRoutes.MAX_STOPS` (10). A run is never offered as an alternate. `openSavedRoute`
   starts it in its own mode from "Your routes" or the Settings list.

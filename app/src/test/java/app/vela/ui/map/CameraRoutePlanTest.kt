@@ -16,6 +16,48 @@ class CameraRoutePlanTest {
     private val second = route(-121.736)
     private val state = MapUiState(directionsOpen = true, travelMode = TravelMode.DRIVE, routes = listOf(first, second))
 
+    private val dest = LatLng(38.5449, -121.7405)
+    private val savedFirst = listOf(second.copy(savedName = "Davis fixture"), first)
+
+    @Test fun `a saved route keeps the lead under the avoid cameras setting`() {
+        val plan = CameraRoutePlan()
+        plan.bindAsk(dest)
+        assertTrue(plan.keepsSavedLead(savedFirst, dest))
+        assertFalse(plan.keepsSavedLead(listOf(first, second), dest))
+        assertFalse(plan.keepsSavedLead(emptyList(), dest))
+    }
+
+    @Test fun `the camera chip lets the re-rank move a saved route on that trip only`() {
+        val plan = CameraRoutePlan()
+        plan.chipTapped(on = true)
+        plan.bindAsk(dest)
+        assertFalse(plan.keepsSavedLead(savedFirst, dest))
+        // Your location as the end moves a little between counts; another trip is far away.
+        assertFalse(plan.keepsSavedLead(savedFirst, LatLng(38.5455, -121.7405)))
+        assertTrue(plan.keepsSavedLead(savedFirst, LatLng(38.5816, -121.4944)))
+        // A later count binds nothing new.
+        plan.bindAsk(LatLng(38.5816, -121.4944))
+        assertTrue(plan.keepsSavedLead(savedFirst, LatLng(38.5816, -121.4944)))
+    }
+
+    @Test fun `the ask ends when the chip turns cameras off or directions close`() {
+        val plan = CameraRoutePlan()
+        plan.chipTapped(on = true)
+        plan.bindAsk(dest)
+        plan.chipTapped(on = false)
+        plan.bindAsk(dest)
+        assertTrue(plan.keepsSavedLead(savedFirst, dest))
+        plan.chipTapped(on = true)
+        plan.bindAsk(dest)
+        plan.clearAsk()
+        assertTrue(plan.keepsSavedLead(savedFirst, dest))
+        // A tap whose count never came is dropped with the directions too.
+        plan.chipTapped(on = true)
+        plan.clearAsk()
+        plan.bindAsk(dest)
+        assertTrue(plan.keepsSavedLead(savedFirst, dest))
+    }
+
     @Test fun `a saved route matches by identity after an asynchronous reorder`() {
         val plan = CameraRoutePlan()
         assertEquals(0, plan.indexOfRoute(second, listOf(second.copy(savedName = "Davis fixture"), first)))
