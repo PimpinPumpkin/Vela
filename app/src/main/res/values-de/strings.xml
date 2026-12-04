@@ -1526,4 +1526,27 @@
     </plurals>
     <string name="settings_trip_batch_share_full">Vollständige Traces teilen</string>
     <string name="settings_trip_batch_saved">Vollstandige Traces abgespeichert</string>
+    <string name="settings_lock_screen_nav">Navigation auf dem Sperrbildschirm anzeigen</string>
+    <string name="settings_lock_screen_nav_hint">Der Ein-/Aus-Schalter aktiviert das Smartphone direkt mit der Routenanzeige statt mit dem Sperrbildschirm. In den Einstellungen werden Sie jedoch weiterhin aufgefordert, das Gerät zu entsperren.</string>
+    <string name="settings_wake_for_turns_hint">Wenn der Bildschirm während der Fahrt ausgeschaltet ist, wird die nächste Abbiegung in großer Schrift auf schwarzem Hintergrund angezeigt, sobald sie näher rückt. Durch Antippen oder Drücken der Ein-/Aus-Taste wird die Karte wieder eingeblendet.</string>
+    <string name="settings_bike_share_layer">Fahrradverleihstationen</string>
+    <string name="settings_bike_share_layer_hint">Zeigt Fahrradverleihstationen aus der Straßenansicht mit ihren freien Fahrrädern an, die vom kostenlosen Dienst „Transitous“ bereitgestellt werden. Tippen Sie auf eine Station, um die freien Stellplätze anzuzeigen. Die Zahlen werden während der Öffnungszeiten von Vela jede Minute aktualisiert.</string>
+    <string name="settings_gyro_turn">Drehe den Pfeil mit dem Gyroskop</string>
+    <string name="settings_gyro_turn_hint">Während der Fahrt dreht sich der Pfeil, sobald das Smartphone eine Kurve des Autos erkennt, und passt sich so dem Straßenverlauf an. Ist diese Funktion ausgeschaltet, folgt der Pfeil der Straße ein Stück voraus.</string>
+    <string name="settings_offline_route_strip">Speichere die Karte entlang der Route</string>
+    <string name="settings_offline_route_strip_hint">Eine Fahrt, die mit einem Signal beginnt, speichert die Karte entlang der Route, sodass sie auch ohne Signal weiterhin angezeigt wird. Der Kartenserver ruft alle Kacheln der Route auf einmal ab.</string>
+    <string name="settings_auto_parking">Speichere, wo ich parke</string>
+    <string name="settings_auto_parking_hint">Nach einer Fahrt wird der Standort automatisch gespeichert, sobald Sie sich vom Auto entfernen, Android Auto die Verbindung trennt oder Sie Vela an Ihrem Zielort zurücklassen.</string>
+    <string name="settings_auto_parking_bt">Auch wenn die Bluetooth-Verbindung des Autos unterbrochen wird</string>
+    <string name="settings_auto_parking_bt_hint">Fragt nach Geräten in der Nähe, um dein Auto von Kopfhörern zu unterscheiden, und benötigt ständig Zugriff auf den Standort, damit es auch bei geschlossenem Vela funktioniert.</string>
+    <string name="settings_auto_parking_bt_denied">Ohne Geräte in der Nähe kann Vela das Bluetooth Ihres Autos nicht von Kopfhörern unterscheiden.</string>
+    <string name="settings_smooth_zoom">Sanftes Zoomen</string>
+    <string name="settings_smooth_zoom_hint">Durch eine Pinch-Geste lässt sich bei jeder Geschwindigkeit zoomen, und nach einer Wischgeste gleitet die Ansicht weiter. Aus: die älteren Gesten.</string>
+    <string name="settings_turn_with_travel">Drehen Sie die Karte während der Fahrt</string>
+    <string name="settings_turn_with_travel_hint">Wenn keine Route ausgewählt ist, dreht sich die Karte in Ihre Fahrtrichtung, sobald Sie mit Fahrgeschwindigkeit losfahren. Ist diese Funktion deaktiviert, bleibt die Karte nach Norden ausgerichtet, bis Sie sie drehen.</string>
+    <string name="settings_car_lanes">Spurführung auf dem Fahrzeugdisplay</string>
+    <string name="settings_car_lanes_hint">Allerdings werden auf der Abbiegeanzeige des Autos die Spurpfeile nicht angezeigt, sodass sie sich nicht vergrößern, wenn eine Abbiegung näher rückt. Auf dem Handy sind sie weiterhin zu sehen.</string>
+    <string name="settings_house_numbers_furthest">Am weitesten außerhalb (in Großstädten langsamer)</string>
+    <string name="settings_place_names_more">Mehr</string>
+    <string name="settings_place_names_hint">„More“ und „Most“ zeigen die Namen und Symbole von Geschäften, Schulen und anderen Orten an, wenn man weiter herauszoomt. In belebten Gegenden wird es eng, und die Karte lässt sich dort möglicherweise nicht mehr so flüssig verschieben.</string>
 </resources>
