@@ -971,7 +971,7 @@ fun PlaceSheet(
                 val coords = "%.5f, %.5f".format(Locale.US, place.location.lat, place.location.lng)
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp))
-                        .dpadHighlight(RoundedCornerShape(8.dp)).copyOnLongPress(coords, R.string.place_coordinates_copied),
+                        .copyOnLongPress(coords, R.string.place_coordinates_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Sym.MyLocation, contentDescription = null, tint = dim, modifier = Modifier.size(16.dp))
@@ -1242,7 +1242,7 @@ fun PlaceSheet(
             place.fullAddress()?.let { addr ->
                 Row(
                     Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp))
-                        .dpadHighlight(RoundedCornerShape(8.dp)).copyOnLongPress(addr, R.string.place_address_copied),
+                        .copyOnLongPress(addr, R.string.place_address_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Sym.Place, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
@@ -1295,7 +1295,7 @@ fun PlaceSheet(
             place.phone?.let { ph ->
                 InfoDivider(dim)
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }.padding(vertical = 8.dp),
@@ -1309,7 +1309,7 @@ fun PlaceSheet(
             place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { site ->
                 InfoDivider(dim)
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).copyOnLongPress(site, R.string.place_link_copied) {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(site, R.string.place_link_copied) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -5026,7 +5026,6 @@ private fun HoursSection(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .dpadHighlight(RoundedCornerShape(8.dp))
                 .copyOnLongPress(hours.joinToString("\n"), R.string.place_hours_copied) { expanded = !expanded }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -5203,8 +5202,8 @@ private fun copyText(context: Context, text: String, copied: Int) {
 
 /**
  * A long press copies [text]: a tick, and the "copied" toast [copied] where [copyText] shows one. OK held
- * on a D-pad does the same (`dpadLongClick`). A tap runs [onClick] when the row has one. The row
- * still carries its own `dpadHighlight`.
+ * on a D-pad does the same (`dpadLongClick`). A tap runs [onClick] when the row has one. The row's
+ * focus ring comes with it, in the rows' 8 dp shape.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> Unit)? = null): Modifier = composed {
@@ -5215,7 +5214,8 @@ private fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> 
         copyText(context, text, copied)
     }
     val tap: () -> Unit = onClick ?: {}
-    this.dpadLongClick(onClick = tap, onLongClick = copy)
+    this.dpadHighlight(RoundedCornerShape(8.dp))
+        .dpadLongClick(onClick = tap, onLongClick = copy)
         .combinedClickable(onClick = tap, onLongClick = copy)
 }
 
