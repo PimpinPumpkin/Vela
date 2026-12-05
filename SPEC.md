@@ -4937,6 +4937,20 @@ when the feature ids match. Two requests at most.
   address lacks, is mended once at start (`SavedPlace.labelMended`). The row, Copy and Share
   keep the street. The listing's
   name is taken only when it agrees with the saved one.
+- Android offers Vela a Google Maps web link (`http` or `https`) through two `VIEW` and
+  `BROWSABLE` filters on `MainActivity`: `www.google.com`, `google.com` and `goo.gl` under
+  `/maps`, and `maps.google.com` and `maps.app.goo.gl` whole. Android matches every host in a filter
+  against every path in it, so the two kinds stay in separate filters. Vela cannot verify
+  Google's hosts (`autoVerify="false"`), so on Android 12 and up a link opens in Vela only once
+  its host is added on Vela's Open by default page. Android gives a host to one app. Google's
+  `assetlinks.json` lists Google Maps for all five hosts, and the Google app, Gmail and Maps Go
+  for `www.google.com` and `google.com`. While such an app is verified for a host and its own
+  "Open supported links" is on, Android refuses to select that host for Vela
+  (`ERROR_UNABLE_TO_APPROVE`, for the whole set in the request), and stock Settings grays the
+  host out with "Opens in" and the app's name. Settings > Privacy > Google Maps links reads
+  `DomainVerificationUserState` (none, some or all of the hosts, `mapsLinkState`), opens the
+  Open by default page, and while some host is not Vela's says that a held link needs that
+  app's "Open supported links" off first.
 - A location link's action is a setting (`LinkAction`, `link_action`): show the place
   (default), open the route chooser, or start navigation. Start also applies to directions
   links and passes the precise-location and notification gates.

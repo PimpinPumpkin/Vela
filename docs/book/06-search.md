@@ -478,6 +478,13 @@ chooser too. "Start navigation" starts the drive for both kinds once a route exi
 same checks the Start button makes (precise location, the notification permission). It suits
 delivery apps that hand over one stop after another.
 
+On Android 12 and up a Google Maps web link reaches Vela only after its address is added on
+Vela's Open by default page, because only Google can prove it owns Google's addresses. Settings >
+Privacy > Google Maps links shows whether none, some or all of the addresses are Vela's and
+opens that page. Android gives each address to one app. Google Maps, or the Google app, keeps
+the addresses it is verified for while its own "Open supported links" is on, so the row says to
+turn that off first ([SPEC 5.6](../../SPEC.md#56-search-and-results)).
+
 ### Search along a route
 
 With a route on screen, the chooser's chips, the place sheet's along-route chips and the in-nav
