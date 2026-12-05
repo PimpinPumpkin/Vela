@@ -92,6 +92,11 @@ data class Place(
      *  read back from a saved place would be stale, and the stored format stays as it was. */
     @kotlinx.serialization.Transient
     val bikeShare: BikeShareStatus? = null,
+    /** Where the address a dropped point was looked up to stands, when that is off the point
+     *  (the house the address lookup matched). The arrival's side is read from it when the
+     *  point itself is on the road (`NavEngine.withArrivalSide`). Never saved. */
+    @kotlinx.serialization.Transient
+    val addressAt: LatLng? = null,
 )
 
 /** A bike-share station's counts as the service gave them at [atMs] (wall clock, ms). [docks] is
@@ -236,6 +241,9 @@ data class SearchResult(
     val strippedFocus: Boolean = false,
     /** That focused place, before the related branches were added and the list ranked. */
     val focus: Place? = null,
+    /** The query as Google read it, when that is not what was typed ("nepture oyster" read as
+     *  "neptune oyster"). Google's site searches it again when the reply holds no place. */
+    val corrected: String? = null,
 )
 
 private val STREET_LINE = Regex("""^\d+[A-Za-z]?\s+\S""")

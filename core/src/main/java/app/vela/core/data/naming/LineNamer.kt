@@ -461,12 +461,15 @@ object LineNamer {
             )
         }
         out += Maneuver(ManeuverType.ARRIVE, RouteGeometry.osrmPhrase("arrive", null, null, null, null, null), poly.last(), 0.0, 0.0)
-        return route.copy(
+        val done = route.copy(
             legs = listOf(RouteLeg(route.distanceMeters, route.durationSeconds, route.durationInTrafficSeconds, out)),
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_LINE_NAMED,
         )
+        // Google's steps sign a route number with its direction ("Turn left onto CA-1 N"); the
+        // tiles have the number alone. A step on the same number takes the letter.
+        return if (drive) HybridRoute.headRoute(done, route.stepNames) else done
     }
 
     private enum class LinkKind { ON, OFF, STAY }
@@ -485,7 +488,7 @@ object LineNamer {
         val r = a > 0
         return when {
             abs(a) >= 165.0 -> ManeuverType.UTURN to "uturn"
-            abs(a) >= 135.0 -> (if (r) ManeuverType.SHARP_RIGHT else ManeuverType.SHARP_LEFT) to "sharp $side"
+            abs(a) >= app.vela.core.data.RouteGeometry.SHARP_TURN_DEG -> (if (r) ManeuverType.SHARP_RIGHT else ManeuverType.SHARP_LEFT) to "sharp $side"
             abs(a) >= 55.0 -> (if (r) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT) to side
             else -> (if (r) ManeuverType.SLIGHT_RIGHT else ManeuverType.SLIGHT_LEFT) to "slight $side"
         }

@@ -1950,7 +1950,7 @@ fun MapScreen(
                         val dest = state.selected
                         val body = listOfNotNull(
                             shareText,
-                            dest?.let { "geo:${it.location.lat},${it.location.lng}?q=${it.location.lat},${it.location.lng}(${android.net.Uri.encode(it.name)})" },
+                            dest?.let { app.vela.core.data.MapLinkParser.geoShareLink(it.location.lat, it.location.lng, it.name) },
                         ).joinToString("\n")
                         runCatching {
                             shareCtx.startActivity(
@@ -4127,7 +4127,7 @@ private fun BoxScope.ClassicDirectionsHost(
             val dest = state.selected
             val body = listOfNotNull(
                 destLabel,
-                dest?.let { "geo:${it.location.lat},${it.location.lng}?q=${it.location.lat},${it.location.lng}(${android.net.Uri.encode(it.name)})" },
+                dest?.let { app.vela.core.data.MapLinkParser.geoShareLink(it.location.lat, it.location.lng, it.name) },
             ).joinToString("\n")
             runCatching {
                 ctx.startActivity(
@@ -4374,7 +4374,7 @@ private fun BoxScope.NavTurnBanner(
         },
         type = if (toTrack != null) ManeuverType.DEPART else shown?.type ?: ManeuverType.STRAIGHT,
         roundabout = shown?.roundabout.takeIf { toTrack == null },
-        ref = shown?.ref.takeIf { toTrack == null },
+        ref = shown?.shieldRef.takeIf { toTrack == null },
         // The same road text the line above puts into `text` (shortened, then romanized), so the
         // card can set it on its own line.
         road = shown?.road?.takeIf { it.isNotBlank() && toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) },
@@ -4383,10 +4383,10 @@ private fun BoxScope.NavTurnBanner(
         nextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) },
         nextType = next?.type,
         nextRoundabout = next?.roundabout,
-        nextRef = next?.ref,
+        nextRef = next?.shieldRef,
         // The road being driven = the one entered by the LIVE maneuver last passed
         // (never the previewed one - previewing shouldn't change where you "are").
-        currentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.roadAt(m.distanceMeters - state.nav.distanceToNextManeuver).second },
+        currentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) },
         // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
         // the travel AFTER it, to the next maneuver — both OSRM and the Google parser use that
         // convention). Passing next.distanceMeters was the next→next-next gap: it made "then

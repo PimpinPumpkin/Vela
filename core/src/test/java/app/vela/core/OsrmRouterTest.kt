@@ -160,7 +160,8 @@ class OsrmRouterTest {
         val lead = { dtn: Double, line: app.vela.core.nav.NavEngine.CueLine -> app.vela.core.nav.NavEngine.lightLead(turn, dtn, turn.instruction, line) }
         assertEquals("At the light, turn left onto Main Street", lead(300.0, near))
         assertEquals("At the light, turn left onto Main Street", lead(120.0, near))
-        assertEquals("not from far out", "Turn left onto Main Street", lead(400.0, far))
+        // Far out, the one light before it is gone past first, as Google says it.
+        assertEquals("Go past this light. Then, at the next one, turn left onto Main Street", lead(400.0, far))
         assertEquals("At the light, turn left onto Main Street", lead(30.0, app.vela.core.nav.NavEngine.CueLine.NOW))
         assertEquals("At the light, turn left onto Main Street", lead(200.0, app.vela.core.nav.NavEngine.CueLine.THEN))
     }

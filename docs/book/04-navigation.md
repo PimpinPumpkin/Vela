@@ -79,6 +79,7 @@ reason.
 ```
 far prompt   = max(400 m, speed x 35 s)
 near prompt  = max(150 m, speed x 10 s)
+town near    = max(60 m, speed x 9 s)     // a left or right on a drive
 one prompt   = max(near, speed x 15 s)    // anything at 50 mph or more; exits from 34 mph
 turn now     = speed x 2.5 s, clamped 25..90 m   // also where the step advances
 PASSED_SLACK_M = 75    // a maneuver this far behind was passed in a gap: advance silently
@@ -86,7 +87,9 @@ PASSED_SLACK_M = 75    // a maneuver this far behind was passed in a gap: advanc
 
 A turn, exit or fork on a drive gets two lines, as Google's does: a far prompt with the distance
 and a near one without it ("At the light, turn left onto 5th Street"; "Take exit 10"), with the
-400 m and 150 m floors, and nothing at the corner or the gore, where the driver is turning. At
+400 m and 150 m floors, and nothing at the corner or the gore, where the driver is turning. A
+left or right has its near prompt 9 s out with a 60 m floor: it is the last line before the
+corner, and the 150 m floor put it 12 s ahead at 28 mph. At
 23 m/s that is "In 800 meters, take exit 10 toward El Camino Avenue" and "Take exit 10" 250 m
 out, as Google says them. A distance said 10 s out is out of date
 before the line ends. The near prompt names a turn close after it ("Turn left onto 5th Street,
@@ -125,7 +128,9 @@ The card moves to the next step when the car is at the turn: 2.5 s ahead at spee
 than 5 m ahead at a crawl. Waiting at a stop line before a turn, the card still shows that
 turn. The voice says "turn left" 25 m out either way.
 
-- The first prompt for a step leads with lane guidance when the step has lanes. A ramp on the
+- The first prompt for a step leads with lane guidance when the step has lanes. A left turn
+  across a divided road takes its lanes from the far carriageway, where the router marks which
+  lanes turn; at the near one it counts every lane. A ramp on the
   same side does not say the side again: "Use the right lane to take the ramp toward ...". On a
   drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
   as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
@@ -150,13 +155,15 @@ turn. The voice says "turn left" 25 m out either way.
 - The destination is said with its side, "Your destination is on the right", from the router or,
   when the router gives none, from where the destination's pin sits against the end of the line.
   Its approach prompt says the same side ("Your destination will be on the right"). A pin on the
-  line itself gives no side: the approach says "You will arrive at your destination" and the
-  arrival is "You have arrived". On a drive a destination just after the last turn is said on
+  line itself, such as a point dropped on the road, gives no side, so the house its address
+  lookup matched is read instead, as Google reads an address's own house. With neither, the
+  approach says "You will arrive at your destination" and the arrival is "You have arrived". On a drive a destination just after the last turn is said on
   that turn's near line instead: "Turn right onto Kadema Drive. Then your destination will be on
   the left."
 - A fork on an exit ramp is its own step, said like any fork. One close to the exit rides on the
   exit's line: "Take the exit toward ..., then keep left". The merge at the ramp's end is folded
-  into the step before it.
+  into the step before it. So is the end of a ramp the open router calls a slight turn onto the
+  freeway the exit's sign named (`joinReclass`): it is a merge, not "Turn slight left".
 - A continue or a straight-on is silent unless its lanes show a real fork.
 - A roundabout is said on its approach, with the exit to take, and buzzes at its entry. A line
   at the entry would repeat the approach line while the driver is yielding, so it comes only
@@ -171,9 +178,12 @@ turn. The voice says "turn left" 25 m out either way.
   straight and curves into the street is one turn said where the street begins: Russell
   Boulevard into B Street in Davis is one "Turn right onto B Street", as Google says it.
 - The first instruction is spoken once by the drive's opener, in English as Google says it:
-  "Head northeast on Covell Boulevard". The engine skips it. Once the car is 100 to 300 m along,
+  "Head northeast on Covell Boulevard". The engine skips it. When the first turn is under 1.2 km
+  away, English says no opener, as Google: the first words are that turn's own line. Once the car is 100 to 300 m along,
   a first road that runs on at least 1.2 km gets Google's second line, "Continue on Covell
-  Boulevard for three quarters of a mile".
+  Boulevard for three quarters of a mile", the arrival counting as the next step. When the road
+  takes another name before that step, the line names none: "Continue for 10 miles". A new
+  route after a reroute gets the same line.
 - A drive started while the car is already rolling along the route, within 40 m of it and going
   its way, opens with "Continue on" the road instead, or says nothing until the first turn's
   prompt when the departure names no road.
@@ -213,8 +223,9 @@ not said again. A roundabout keeps its own lines.
 
 "Lights and stop signs in directions" (Settings > Navigation, on by default) names the light
 or stop sign at a turn, as Google does: the far prompt says "At the next light, turn left onto
-La Rue Road" in place of the distance when no other light comes first, and the distance when one
-does; then the near prompt and the line at the turn say "At the light, turn left onto La Rue
+La Rue Road" in place of the distance when no other light comes first. With exactly one light
+first, close ahead, it says "Go past this light. Then, at the next one, turn left onto La Rue
+Road", and with more, the distance. Then the near prompt and the line at the turn say "At the light, turn left onto La Rue
 Road", even with another light a block before it. A turn at a stop sign is "At the next stop sign, turn right onto Catalina Drive" from
 far out, in place of the distance, when no other sign comes first, then "At the stop sign, ...".
 A turn with no light of its own and one light just before it says "Go past this light, then turn
@@ -235,6 +246,10 @@ Two wording rules live in the routers and are heard here:
 - The on-phone router sometimes labels a road's own bend as a turn. A turn it flags
   `skipToSpeak`, or a left or right that measures under `STRAIGHT_TURN_DEG = 20`, becomes a
   silent continue (`ObfRouteEngine.spokenType`). Roundabouts keep their type.
+- A turn is "sharp" from 135 degrees (`RouteGeometry.SHARP_TURN_DEG`), whichever router made it.
+  OSRM and OsmAnd say sharp from 120, where Google says "Turn right": on 75 fixture trips Google
+  said a plain turn at all 7 corners OSRM called sharp (`RouteGeometry.sharpMod`,
+  `ObfRouteEngine.spokenType`).
 - A roundabout is worded from its measured turn (`RouteGeometry.roundaboutMod`). OSRM's own
   modifier called a 140 degree left "straight". "Straight" is used only within
   `RB_STRAIGHT_DEG = 30`, and with no measured geometry it is dropped, leaving "take the 2nd
@@ -463,6 +478,10 @@ The offer is a card with a bar that drains for ten seconds, after a rising two-n
 spoken line. Focus anywhere on the card stops the clock, which gives a phone driven by keys the
 time it needs. At zero the route is taken. With "Take faster routes automatically" off, the
 offer is dismissed at zero. It never stays on screen waiting for an answer.
+
+Taking it says "Taking the faster route." and the new route's first step, unless that step is
+the departure: the car is already on the road, so the line for the road ahead comes next instead
+(`fasterRouteLine`). A bare departure once said "Start your route" on a freeway.
 
 Turning off "Live traffic re-checks" stops all of this. Reroutes still happen.
 

@@ -21,6 +21,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.bearingTo
 import app.vela.core.model.destinationPoint
 import app.vela.core.nav.NavSession
+import app.vela.core.nav.RouteProjection
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng as MLLatLng
@@ -225,7 +226,10 @@ class CarMapRenderer(
 
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
-    private var routeCum: Pair<app.vela.core.model.Route, DoubleArray>? = null // the route's cumulative meters, for the heading at its progress
+    private var routeCum: Pair<Route, DoubleArray>? = null
+
+    private fun cumulative(route: Route): DoubleArray = routeCum?.takeIf { it.first === route }?.second
+        ?: (route to RouteProjection.cumulative(route.polyline)).also { routeCum = it }.second
 
     /** Whether the following view turns with the car: during a drive; on the map-only landing screen,
      *  standing still too, as Google Maps' car screen does; or moving with no route. With no route it
@@ -274,6 +278,10 @@ class CarMapRenderer(
     fun zoomBy(delta: Double) {
         flingVx = 0.0; flingVy = 0.0
         zoom = (zoom + delta).coerceIn(2.0, 20.0)
+        // The ticker eases zoom toward zoomTarget, and requestRender only re-aims zoomTarget once no
+        // snapshot is in flight: a zoom made during one was eased back toward the old level until
+        // the next render, so the map zoomed and then crept part of the way back.
+        zoomTarget = zoom
         lastPanMs = android.os.SystemClock.uptimeMillis()
         following = false
         requestRender()
@@ -717,6 +725,7 @@ class CarMapRenderer(
         val here = center
         val before = here?.let { metersPerPixel(it.lat) }
         zoom = (zoom + ln(scaleFactor.toDouble()) / ln(2.0)).coerceIn(2.0, 20.0)
+        zoomTarget = zoom // see zoomBy: no easing back toward the pre-pinch level
         // A host with no focal point (a zoom knob or buttons, not fingers) reports a negative
         // focus; shifting toward it slid the map half a screen per zoom step.
         if (here != null && before != null && focusX >= 0f && focusY >= 0f) {
@@ -1011,11 +1020,19 @@ class CarMapRenderer(
             val sy = if (bmp != null) height.toFloat() / bmp.height else 1f
             // Each overlay guarded so a projection hiccup in one can't blank the rest.
             val preview = previewRoute
-            if (navigating()) {
-                runCatching { drawRoute(canvas, snap, sx, sy) }
+            val state = navSession.state.value
+            var here = puck
+            if (state.navigating) {
+                val route = state.route
+                if (route != null && route.polyline.size >= 2) {
+                    val cum = cumulative(route)
+                    val cut = CarRouteCut.at(route.polyline, cum, here, state.nav)
+                    here = cut.puck
+                    runCatching { drawRoute(canvas, snap, sx, sy, route, state.paused, cum, cut) }
+                }
                 // Under the light and sign glyphs, as on the phone: the stop sign or light at a
                 // turn stays visible on top of its arrow.
-                runCatching { drawTurnArrows(canvas, snap, sx, sy) }
+                runCatching { drawTurnArrows(canvas, snap, sx, sy, state) }
                 runCatching { drawCorridor(canvas, snap, sx, sy) }
             } else if (preview != null && preview.polyline.size >= 2) {
                 // Preview screen: the whole route in blue, framed.
@@ -1026,12 +1043,12 @@ class CarMapRenderer(
                 runCatching { drawDestination(canvas, snap, preview.polyline.last(), sx, sy) }
                 for (b in previewBubbles) runCatching { drawTimeBubble(canvas, snap, b, sx, sy) }
             }
-            if (!navigating()) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, snap, at, i + 1, sx, sy) } }
-            runCatching { drawPuck(canvas, snap, sx, sy, camUsed) } // puck always drawn
+            if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, snap, at, i + 1, sx, sy) } }
+            runCatching { drawPuck(canvas, snap, sx, sy, camUsed, here) }
             // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
             // "Show speed and speed limit" is off (issue #625).
-            if ((navigating() || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
-            if (navigating()) runCatching { drawRoadName(canvas) }
+            if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
+            if (state.navigating) runCatching { drawRoadName(canvas) }
             runCatching { drawAttribution(canvas) }
         } finally {
             runCatching { s.unlockCanvasAndPost(canvas) }
@@ -1050,43 +1067,39 @@ class CarMapRenderer(
         return PointF(px.x * sx, px.y * sy)
     }
 
-    private fun drawRoute(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
-        val route = navSession.state.value.route ?: return
+    private fun drawRoute(
+        canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float,
+        route: Route, paused: Boolean, cum: DoubleArray, cut: CarRouteCut,
+    ) {
         val poly = route.polyline
-        if (poly.size < 2) return
-        val here = puck
-        var splitI = 0
-        if (here != null) {
-            var best = Double.MAX_VALUE
-            for (i in poly.indices) {
-                val d = hypot(poly[i].lat - here.lat, poly[i].lng - here.lng)
-                if (d < best) { best = d; splitI = i }
-            }
+        val edge = cut.end - 1
+        if (cut.meters > 0.0) {
+            canvas.drawPath(pathOf(snap, poly, 0..cut.end, sx, sy, last = cut.point), drivenPaint)
         }
-        // Draw the WHOLE route ahead in blue first (robust baseline — always shows), gray behind.
-        // A paused drive is lavender ahead, as on the phone, with no traffic colors over it.
-        val paused = navSession.state.value.paused
-        if (splitI > 0) canvas.drawPath(pathOf(snap, poly, 0..splitI, sx, sy), drivenPaint)
-        if (splitI < poly.lastIndex) canvas.drawPath(pathOf(snap, poly, splitI..poly.lastIndex, sx, sy), if (paused) pausedPaint else trafficPaints[0]!!)
+        if (cut.meters < cum.last()) {
+            canvas.drawPath(pathOf(snap, poly, edge..poly.lastIndex, sx, sy, first = cut.point), if (paused) pausedPaint else trafficPaints[0]!!)
+        }
         runCatching { drawDestination(canvas, snap, poly.last(), sx, sy) }
-        if (paused) return
+        if (paused || cut.meters >= cum.last()) return
 
         // Overlay per-span traffic color on the ahead portion (best-effort; the blue baseline shows
         // regardless if this finds nothing).
         val spans = route.trafficSpans
         if (spans.isEmpty() || route.distanceMeters <= 0) return
-        val cum = DoubleArray(poly.size)
-        for (i in 1 until poly.size) cum[i] = cum[i - 1] + haversine(poly[i - 1], poly[i])
         fun levelAt(m: Double): Int {
             for (sp in spans) if (m >= sp.startMeters && m < sp.startMeters + sp.lengthMeters) return sp.level.coerceIn(1, 3)
             return 0
         }
-        for (i in splitI until poly.lastIndex) {
+        for (i in edge until poly.lastIndex) {
+            if (cum[i + 1] <= cut.meters) continue
             val lvl = levelAt((cum[i] + cum[i + 1]) / 2.0)
             if (lvl == 0) continue // free-flow already blue from the baseline
-            val a = project(snap, poly[i], sx, sy) ?: continue
-            val b = project(snap, poly[i + 1], sx, sy) ?: continue
-            canvas.drawLine(a.x, a.y, b.x, b.y, trafficPaints[lvl] ?: trafficPaints[0]!!)
+            val from = if (i == edge) cut.point else poly[i]
+            val a = project(snap, from, sx, sy)
+            val b = project(snap, poly[i + 1], sx, sy)
+            val paint = trafficPaints.getValue(lvl)
+            if (a != null && b != null) canvas.drawLine(a.x, a.y, b.x, b.y, paint)
+            else if (a != null || b != null) canvas.drawPath(pathOf(snap, poly, i..i + 1, sx, sy, first = from), paint)
         }
     }
 
@@ -1101,8 +1114,7 @@ class CarMapRenderer(
     private val headEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A1470"); style = Paint.Style.FILL }
     private val headBody = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
 
-    private fun drawTurnArrows(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
-        val st = navSession.state.value
+    private fun drawTurnArrows(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float, st: NavSession.State) {
         val route = st.route ?: return
         if (st.paused || !app.vela.ui.TurnArrows.on.value) return
         val step = st.nav.stepIndex
@@ -1159,15 +1171,23 @@ class CarMapRenderer(
 
     /** The line through [poly]'s [range], cut where it passes behind the snapshot's camera: a
      *  stretch back there is left out, and the line ends and picks up again at the crossing, so a
-     *  long segment with one end behind still draws its visible part. */
-    private fun pathOf(snap: MapSnapshot, poly: List<LatLng>, range: IntRange, sx: Float, sy: Float): Path {
+     *  long segment with one end behind still draws its visible part. [first] and [last] can
+     *  shorten an end segment without copying the line. */
+    private fun pathOf(
+        snap: MapSnapshot, poly: List<LatLng>, range: IntRange, sx: Float, sy: Float,
+        first: LatLng = poly[range.first], last: LatLng = poly[range.last],
+    ): Path {
         val p = Path()
         val clip = frontClip
         var penDown = false
         var prev: LatLng? = null
         var prevIn = false
         for (i in range) {
-            val cur = poly[i]
+            val cur = when (i) {
+                range.first -> first
+                range.last -> last
+                else -> poly[i]
+            }
             val curIn = clip?.inFront(cur.lat, cur.lng) != false
             val before = prev
             if (clip != null && before != null && prevIn != curIn) {
@@ -1203,9 +1223,9 @@ class CarMapRenderer(
         canvas.drawText(ATTRIBUTION, vis.left + 8f, vis.bottom - 8f, attributionPaint)
     }
 
-    private fun drawPuck(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float, camUsed: Double) {
+    private fun drawPuck(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float, camUsed: Double, here: LatLng?) {
         puckDrawn = false
-        val here = puck ?: return
+        if (here == null) return
         val pt = project(snap, here, sx, sy) ?: return
         // Sized to the SCREEN, not a fixed pixel count: a fixed 22 px radius was a fifth of the
         // height of a 480 px head unit (user 2026-09-19, "the puck on the car stereo is huge").
@@ -1436,6 +1456,7 @@ class CarMapRenderer(
             val span = Math.max(maxLat - minLat, (maxLng - minLng) * cos(Math.toRadians(c.lat))).coerceAtLeast(0.0015)
             (ln(360.0 / (span * 1.7)) / ln(2.0)).coerceIn(3.0, 16.0)
         }
+        zoomTarget = zoom // as in zoomBy: a framing made while a snapshot is out is not eased back
     }
 
     // What the last framing fitted, and into what size, so a change in the host's cards (the route
@@ -1483,9 +1504,8 @@ class CarMapRenderer(
         // so a wide fix at a corner cannot flip it between the two streets. Off the route, or
         // before the first progress, the segment nearest the fix.
         if (!st.nav.offRoute && st.nav.traveledM > 0.0) {
-            val cum = routeCum?.takeIf { it.first === route }?.second
-                ?: (route to app.vela.core.nav.RouteProjection.cumulative(poly)).also { routeCum = it }.second
-            return app.vela.core.nav.RouteProjection.bearingAt(poly, cum, st.nav.traveledM.coerceAtMost(cum.last()))
+            val cum = cumulative(route)
+            return RouteProjection.bearingAt(poly, cum, st.nav.traveledM.coerceAtMost(cum.last()))
         }
         var bestSeg = 0; var best = Double.MAX_VALUE
         for (i in 0 until poly.lastIndex) {
@@ -1534,13 +1554,6 @@ class CarMapRenderer(
         return LatLng(by, bx / cosLat) // unproject the equirectangular point back to lat/lng
     }
 
-    private fun haversine(a: LatLng, b: LatLng): Double {
-        val R = 6371000.0
-        val dLat = Math.toRadians(b.lat - a.lat); val dLng = Math.toRadians(b.lng - a.lng)
-        val la = Math.toRadians(a.lat); val lb = Math.toRadians(b.lat)
-        val h = Math.sin(dLat / 2).let { it * it } + cos(la) * cos(lb) * Math.sin(dLng / 2).let { it * it }
-        return 2 * R * Math.asin(Math.min(1.0, Math.sqrt(h)))
-    }
 }
 
 /** A [MapSnapshotter] that does not stamp the library's logo and attribution overlay onto the

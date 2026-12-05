@@ -254,10 +254,13 @@ data class Calibration(
             "lat2" to listOf(13, 0, 3, 2),
             "lng2" to listOf(13, 0, 3, 3),
             "featureId" to listOf(13, 0, 0),
+            "kind" to listOf(3),
         )
 
         val DEFAULT_PATHS: Map<String, List<Int>> = mapOf(
             "results" to listOf(64),
+            // The query as Google read it: "neptune oyster" for "nepture oyster" (SearchResult.corrected).
+            "echo" to listOf(0, 0),
             "single" to listOf(0, 1, 0, 14),
             // "At this place": the business(es) Google lists at a searched ADDRESS
             // (a sub-field of the single geocoded node). Lets an address snap to the

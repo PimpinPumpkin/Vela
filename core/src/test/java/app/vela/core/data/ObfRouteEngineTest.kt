@@ -38,6 +38,12 @@ class ObfRouteEngineTest {
         assertEquals(ManeuverType.CONTINUE, ObfRouteEngine.spokenType(t(TurnType.TR).apply { turnAngle = 12f }))
         assertEquals(ManeuverType.TURN_LEFT, ObfRouteEngine.spokenType(t(TurnType.TL).apply { turnAngle = -89.9f }))
         assertEquals(ManeuverType.SLIGHT_LEFT, ObfRouteEngine.spokenType(t(TurnType.TSLL).apply { turnAngle = -8f }))
+        // OsmAnd's sharp turn (from 120 degrees) is a plain turn under 135 degrees of turn; an
+        // unset angle keeps it sharp.
+        assertEquals(ManeuverType.TURN_RIGHT, ObfRouteEngine.spokenType(t(TurnType.TSHR).apply { turnAngle = 121f }))
+        assertEquals(ManeuverType.TURN_LEFT, ObfRouteEngine.spokenType(t(TurnType.TSHL).apply { turnAngle = -129f }))
+        assertEquals(ManeuverType.SHARP_RIGHT, ObfRouteEngine.spokenType(t(TurnType.TSHR).apply { turnAngle = 140f }))
+        assertEquals(ManeuverType.SHARP_RIGHT, ObfRouteEngine.spokenType(t(TurnType.TSHR)))
         // A roundabout is never silenced: the exit number is the instruction.
         val rb = TurnType.getExitTurn(2, 0f, false).apply { isSkipToSpeak = true }
         assertEquals(ManeuverType.ROUNDABOUT, ObfRouteEngine.spokenType(rb))

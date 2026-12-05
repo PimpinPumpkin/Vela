@@ -239,7 +239,8 @@ fun signedHeading(maneuvers: List<app.vela.core.model.Maneuver>, k: Int, ref: St
 
 /**
  * The label of the road being driven: `maneuvers[stepIndex]` is the next maneuver and
- * [toNextM] the distance to it. The leg's road, following its silent renames. On an unnamed
+ * [toNextM] the distance to it. The leg's road, following its silent renames. A number takes the
+ * letter a sign gave ([signedHeading]), else the one Google's step gave (`Maneuver.refHeading`). On an unnamed
  * stretch such as a ramp, with [orNext], the road the next maneuver enters; else null.
  */
 fun roadLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean = false): String? =
@@ -252,8 +253,9 @@ fun <T : Any> roadLabelAt(
 ): T? {
     maneuvers.getOrNull(stepIndex - 1)?.let { m ->
         val (name, ref) = m.roadAt(m.distanceMeters - toNextM)
-        selectRoadLabel(name, ref, ref?.let { signedHeading(maneuvers, stepIndex - 1, it) }, show)?.let { return it }
+        val google = m.shieldRefAt(m.distanceMeters - toNextM)?.let { parseRouteRef(it).direction }
+        selectRoadLabel(name, ref, ref?.let { signedHeading(maneuvers, stepIndex - 1, it) ?: google }, show)?.let { return it }
     }
     if (!orNext) return null
-    return maneuvers.getOrNull(stepIndex)?.let { next -> selectRoadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) }, show) }
+    return maneuvers.getOrNull(stepIndex)?.let { next -> selectRoadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) ?: next.refHeading }, show) }
 }

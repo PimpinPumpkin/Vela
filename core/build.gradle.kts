@@ -75,6 +75,8 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaCensus")?.let { systemProperty("velaCensus", it) }
     System.getProperty("velaNoSteps")?.let { systemProperty("velaNoSteps", it) }
     System.getProperty("velaFeedProbe")?.let { systemProperty("velaFeedProbe", it) }
+    System.getProperty("velaParity")?.let { systemProperty("velaParity", it) }
+    System.getProperty("velaParityCase")?.let { systemProperty("velaParityCase", it) }
     // Painted-roads bake (PaintedRoadsBakeTest): a whole state's streets need a big heap.
     System.getProperty("velaPaintIn")?.let { systemProperty("velaPaintIn", it); maxHeapSize = "20g" }
     System.getProperty("velaPaintOut")?.let { systemProperty("velaPaintOut", it) }

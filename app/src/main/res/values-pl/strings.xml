@@ -1574,7 +1574,7 @@
     <string name="welcome_trips_title">Twoje trasy</string>
     <string name="settings_place_names">Nazwy miejsc</string>
     <string name="settings_place_names_more">Więcej</string>
-    <string name="settings_place_names_most">WIększość</string>
+    <string name="settings_place_names_most">Większość</string>
     <string name="settings_place_names_hint">Po dalszym oddaleniu widoku na mapie „Więcej” i „Większość” wyświetlają nazwy i ikony sklepów, szkół oraz innych miejsc. W ruchliwych obszarach pojawia się duże natężenie ruchu przez co mapa może działać tam mniej płynnie.</string>
     <string name="settings_lock_screen_nav">Pokaż trasę na ekranie blokady</string>
     <string name="settings_lock_screen_nav_hint">Przycisk zasilania wybudza telefon bezpośrednio do nawigacji, a nie do ekranu blokady. W przypadku ustawień system nadal wymaga odblokowania urządzenia.</string>
@@ -1670,4 +1670,60 @@
     <string name="settings_limit_drop_min">Ostrzegaj przed ograniczeniem co najmniej</string>
     <string name="settings_smooth_zoom">Płynne powiększenie</string>
     <string name="settings_smooth_zoom_hint">Szybkie powiększenie za pomocą gestu „szczypania” działa przy dowolnej prędkości a po przesunięciu palcem obraz przesuwa się dalej. Wyłączone: starsze gesty.</string>
+    <string name="settings_bike_share_layer">Stacje wypożyczania rowerów</string>
+    <string name="settings_theme_amoled_for_dark_hint">Gdy aplikacja lub mapa automatycznie przełącza się na tryb ciemny – zgodnie z ustawieniami systemowymi, po zachodzie słońca lub podczas jazdy nocą – tło staje się całkowicie czarne a nie ciemnoszare.</string>
+    <string name="settings_theme_amoled_for_dark">Czerń AMOLED dla trybu ciemnego</string>
+    <string name="settings_hub_backup_sub">Przenieś swoje ustawienia na inny telefon</string>
+    <string name="map_layers_bike_share">Wypożyczalnia rowerów</string>
+    <plurals name="place_bike_share_updated_min">
+        <item quantity="one">Zaktualizowano %d min. temu</item>
+        <item quantity="few">Zaktualizowano %d min. temu</item>
+        <item quantity="many">Zaktualizowano %d min. temu</item>
+        <item quantity="other">Updated %d min ago</item>
+    </plurals>
+    <string name="place_bike_share_updated_now">Zaktualizowano przed chwilą</string>
+    <string name="place_bike_share_own_bike">Twój rower</string>
+    <string name="place_bike_share_now_only">Wypożyczanie rowerów służy teraz wyłącznie do oddawania rowerów</string>
+    <string name="place_bike_share_no_stops">Wypożyczania rowerów nie obsługuje jeszcze przystanków.</string>
+    <string name="place_bike_share_none">W tej chwili nie ma możliwości skorzystania z wypożyczalni rowerów</string>
+    <string name="place_bike_share_at">%1$s w %2$s</string>
+    <string name="place_bike_share_ebike">Rower elektryczny</string>
+    <string name="place_bike_share_closed">Niedostępne</string>
+    <string name="place_bike_share_no_returns">Obecnie nie przyjmujemy zwrotów</string>
+    <string name="place_bike_share_no_rentals">W tej chwili nie ma ofert wynajmu</string>
+    <plurals name="place_bike_share_docks">
+        <item quantity="one">%d wolne miejsce</item>
+        <item quantity="few">%d wolnych miejsc</item>
+        <item quantity="many">%d wolnych miejsc</item>
+        <item quantity="other">%d vrije plaatsen</item>
+    </plurals>
+    <plurals name="place_bike_share_bikes">
+        <item quantity="one">%d rower</item>
+        <item quantity="few">%d rowery</item>
+        <item quantity="many">%d rowerów</item>
+        <item quantity="other">%d fietsen</item>
+    </plurals>
+    <string name="place_bike_share_station">Stacja wypożyczalni rowerów</string>
+    <plurals name="settings_backup_confirm_text">
+        <item quantity="one">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
+        <item quantity="few">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
+        <item quantity="many">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
+        <item quantity="other">Je instellingen worden die uit het bestand (%1$d opgeslagen instellingen). Alles wat het bestand op de standaardwaarde liet staan, gaat terug naar de standaard. Daarna start Vela opnieuw.</item>
+    </plurals>
+    <string name="settings_backup_confirm_ok">Zastąp i uruchom ponownie</string>
+    <string name="settings_backup_confirm_title">Zastąpić ustawienia?</string>
+    <string name="settings_backup_too_new">Ten plik ustawień pochodzi z nowszej wersji programu Vela. Zaktualizuj program Vela a następnie zaimportuj plik.</string>
+    <string name="settings_backup_wrong_file">To nie jest plik ustawień Vela.</string>
+    <string name="settings_backup_empty">Ten plik nie zawiera żadnych ustawień.</string>
+    <string name="settings_bike_share_layer_hint">Wyświetla stacje wypożyczania rowerów miejskich (z dostępnymi jednośladami) w widoku ulicy, korzystając z otwartego serwisu Transitous. Stuknij wybraną stację, aby sprawdzić liczbę wolnych stanowisk. Dane są aktualizowane co minutę, gdy aplikacja Vela jest otwarta.</string>
+    <string name="transit_nav_bike_take">Wypożycz rower w %1$s.</string>
+    <string name="transit_nav_bike_return">Zwróć to w %1$s.</string>
+    <string name="settings_backup_title">Kopia zapasowa ustawień</string>
+    <string name="settings_backup_hint">Utwórz kopię zapasową ustawień urządzenia Vela w pliku lub przywróć je na innym urządzeniu. Kopia obejmuje: motyw, mapę, jednostki miar, nawigację, komunikaty głosowe, ustawienia prywatności, czcionkę interfejsu oraz – opcjonalnie – lokalizacje takie jak „Dom”, „Praca” i inne zapisane miejsca. Importowanie danych zastępuje bieżące ustawienia tymi zawartymi w pliku i powoduje ponowne uruchomienie aplikacji Vela.</string>
+    <string name="settings_backup_export_title">Eksportuj ustawienia</string>
+    <string name="settings_backup_places">Uwzględnij miejsca</string>
+    <string name="settings_backup_places_on_hint">Informacje takie jak „Dom” i „Praca”, zapisane trasy, historia wyszukiwania, miejsce zaparkowania pojazdu, punkt otwarcia mapy oraz skróty do tras są przechowywane w pliku. Zachowaj te dane dla siebie – pokazują one gdzie mieszkasz i dokąd się udajesz.</string>
+    <string name="settings_backup_places_off_hint">Plik zawiera wyłącznie ustawienia i nie ma w nim żadnego miejsca.</string>
+    <string name="settings_backup_exported">Ustawienia zapisano w pliku.</string>
+    <string name="settings_backup_write_error">Nie udało się zapisać ustawień.</string>
 </resources>

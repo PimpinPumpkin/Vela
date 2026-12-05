@@ -107,6 +107,9 @@ AI help is welcome, for code and for reports, as long as a person stands behind 
 ## Pull requests
 
 - Small and focused: one change each.
+- Open it as a draft. Push everything it needs, then press **Ready for review**: that is when it
+  gets reviewed. After that, push again only when a review asks for a change. A pull request
+  opened ready is made a draft automatically.
 - Say what changed and why. If it touches the interface or navigation, say which device you
   checked it on. If an AI assistant wrote part of it, say which model and version.
 - Anything merged reaches nightly users within a day and everyone else within about a week.

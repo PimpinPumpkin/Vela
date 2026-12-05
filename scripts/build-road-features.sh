@@ -57,10 +57,16 @@ ASSET_URL="https://github.com/$REPO/releases/download/$TAG/$ID.bin"
 UPDATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "→ $ID: $COUNT features, ${SIZE_KB} KB, bbox $BBOX"
 
-gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
-  gh release create "$TAG" --repo "$REPO" --prerelease --title "Road features" \
-    --notes "Baked per-region road features (traffic lights, stop signs, level crossings, speed humps, speed cameras) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
-gh release upload "$TAG" "$WORK/$ID.bin" --clobber --repo "$REPO"
+# Every GitHub call goes through gh_retry: the API budget is shared, and a 5xx on the upload
+# otherwise fails the region. A refused view reads as "no release", so view and create retry as a pair.
+source "$ROOT/scripts/gh-retry.sh"
+ensure_release() {
+  gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
+    gh release create "$TAG" --repo "$REPO" --prerelease --title "Road features" \
+      --notes "Baked per-region road features (traffic lights, stop signs, level crossings, speed humps, speed cameras) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
+}
+gh_retry ensure_release
+gh_retry gh release upload "$TAG" "$WORK/$ID.bin" --clobber --repo "$REPO"
 
 ENTRY="$(jq -nc --arg id "$ID" --arg name "$NAME" --arg url "$ASSET_URL" --argjson size "$SIZE_KB" --argjson bbox "$BBOX" \
   --argjson count "$COUNT" --arg updated "$UPDATED_AT" \
@@ -70,11 +76,8 @@ if [ "${MANIFEST_MODE:-merge}" = "emit" ]; then
   printf '%s\n' "$ENTRY" > "${ENTRY_OUT:?set ENTRY_OUT in emit mode}"
   echo "✓ built $ID, file uploaded, entry → $ENTRY_OUT (manifest merged separately)"
 else
-  gh release download "$TAG" --repo "$REPO" -p road-features-manifest.json -O "$WORK/manifest.json" 2>/dev/null \
-    || echo '{"regions":[]}' > "$WORK/manifest.json"
-  jq --argjson entry "$ENTRY" \
-    '.regions = ([.regions[] | select(.id != ($entry.id))] + [$entry])' \
-    "$WORK/manifest.json" > "$WORK/road-features-manifest.json"
-  gh release upload "$TAG" "$WORK/road-features-manifest.json" --clobber --repo "$REPO"
+  mkdir -p "$WORK/entries"
+  printf '%s\n' "$ENTRY" > "$WORK/entries/$ID.json"
+  bash "$ROOT/scripts/merge-road-features-manifest.sh" "$WORK/entries"
   echo "✓ published $ID"
 fi

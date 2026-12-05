@@ -70,6 +70,11 @@ interface NavStrings {
      *  onto ...". Null (the default) says the distance instead. */
     fun atNextLight(instruction: String): String? = null
 
+    /** A turn at its own light with one light before it, on its far line: EN "Go past this light.
+     *  Then, at the next one, turn left onto 5th Ave", as Google says it. Null = the language says
+     *  the distance there. */
+    fun pastThenNextLight(instruction: String): String? = null
+
     /** The SPOKEN form of a sign instruction: the secondary sign destinations after a colon are
      *  dropped ("Take the ramp toward I 5 North: Vancouver British Columbia" -> "... toward I 5
      *  North"). The full sign stays on the banner; speaking it all took so long the next prompt
@@ -134,6 +139,10 @@ interface NavStrings {
     /** Spoken when navigation begins. EN is the first instruction alone, as Google's ("Head
      *  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". */
     fun startNav(firstInstruction: String): String
+
+    /** The opener of a drive whose first spoken step comes within `NavEngine.CONTINUE_MIN_M`:
+     *  EN none, as Google's (its first words are that step's own line); the others [startNav]. */
+    fun openerNearStep(firstInstruction: String): String? = startNav(firstInstruction)
     /** The opener of a drive started while already rolling along its route, on [road]
      *  (NavSession.rollingOpener). A language without its own says its "continue onto" phrase. */
     fun continueOn(road: String): String = phrase("continue", null, road, null, null, null)
@@ -141,6 +150,10 @@ interface NavStrings {
     /** Google's line on a highway with nothing to do for a while: EN "Continue on I 80 East for 9
      *  miles". [length] is from [spokenLength]. Null (the default) leaves it out. */
     fun continueFor(road: String, length: String): String? = null
+
+    /** [continueFor] with no road, for a road that takes another name before the next step: EN
+     *  "Continue for 10 miles", as Google says it. Null (the default) leaves it out. */
+    fun continueAhead(length: String): String? = null
 
     /** A stretch of road for [continueFor]: EN whole miles from 1.5 miles ("9 miles"), else
      *  [spokenDistance] ("three quarters of a mile"). Default = [spokenDistance]. */
@@ -317,6 +330,8 @@ object EnNavStrings : NavStrings {
 
     override fun atNextLight(instruction: String): String = "At the next light, " + instruction.replaceFirstChar { it.lowercaseChar() }
 
+    override fun pastThenNextLight(instruction: String): String = "Go past this light. Then, at the next one, " + instruction.replaceFirstChar { it.lowercaseChar() }
+
     // Trailing SEMICOLON on purpose (spoken-only string — NavEngine Speak, never displayed): bare text
     // gives the Piper voice no final prosody contour and the callout ended oddly; the user A/B'd
     // punctuation and the semicolon's contour sounds best (period OK, semicolon better). 2026-07-06.
@@ -326,9 +341,11 @@ object EnNavStrings : NavStrings {
     override fun destinationWillBe(left: Boolean?): String = left?.let { if (it) "Your destination will be on the left" else "Your destination will be on the right" } ?: destinationAhead()
 
     override fun startNav(firstInstruction: String): String = firstInstruction.ifBlank { "Starting navigation" }
+    override fun openerNearStep(firstInstruction: String): String? = null
     override fun continueOn(road: String) = "Continue on $road"
 
     override fun continueFor(road: String, length: String): String = "Continue on $road for $length"
+    override fun continueAhead(length: String): String = "Continue for $length"
 
     override fun followSigns(places: List<String>): String? = when (places.size) {
         0 -> null

@@ -267,6 +267,31 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- On a drive the houses fade out over zoom 16 to 15.5 instead of vanishing at 16, and the
+  footprint overlay fades in and out when its gate flips (SPEC 4.7b and 6.4): builds; not yet
+  seen on a drive.
+- The gray cross-street bubbles keep their side of the road as the drive camera zooms (SPEC
+  4.9, Street callouts, `XLabelPick`): builds; not yet seen on a drive.
+- A route named from the map tiles gives an interstate, US or state route its shield and system
+  ("I 80", "CA 99"), and Google's compass letter beside it (SPEC 4.2, `tileRef`, `LineNamer`
+  calls `headRoute`): unit tests and the tile census. Not yet seen on a drive.
+- A creek's name breaks the stream line under it (SPEC 6.2, `applyWaterLabels`): checked on the
+  emulator. Not yet seen on a drive.
+- A result whose Google reply has other text where a gas station has its price (a vacation
+  rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
+  not yet seen on a phone.
+- A town turn's last line comes about 9 s before the corner on a drive, 60 m at the least,
+  where it came no later than 150 m out (SPEC 4.6, `townNearBand`): unit tests, a replayed
+  trip and a Davis mock drive on the emulator. Not yet heard on a drive.
+- The end of a freeway connector the open router calls a slight turn onto the signed freeway is a
+  merge folded into the exit (SPEC 4.2, `joinReclass`): unit tests, and no change on the captured
+  lines. Not yet driven through such a connector.
+- A store chain's name search asks for the other branches around you when Google focuses one
+  outside the area searched, and lists them nearest first (SPEC 3.2, Other locations of a
+  business; #1030): unit tests; not yet seen on a phone with a far focus.
+- A left into a parking lot or driveway through a median's turn pocket, said as one "Turn left"
+  instead of "Turn slight left" and "Turn left" (`RouteGeometry.foldTurnLanes`): unit tests
+  only. Not yet heard on a drive.
 - A link or share that lands Vela in another app's task is handed to Vela's own
   (`MainActivity.handOffToOwnTask`, SPEC 5.6): builds. Not tried: adb cannot start an activity for a
   result, which is how such an app (Stayfree, Locus Map) starts it. A place-id link (`cid=`)
@@ -277,6 +302,8 @@ off the list when it has been.
   step and every turn said. Not heard on a drive.
 - A complete route number in the current-road pill on a narrow car map (SPEC 10.6): still to
   check on a physical head unit.
+- The gray route ending at the car arrow (SPEC 10.6): check a long segment and the return pass
+  on a road driven twice on a physical head unit.
 - A town turn 200 m or more after another has its own line with its distance instead of a "then"
   on the turn before it, a line that is both the far and the near one keeps its distance, 800 to
   1,150 feet is said in feet, and a destination 5 m or more off the line has a side (SPEC 4.6,
@@ -500,6 +527,10 @@ off the list when it has been.
 - TalkBack on the turn card (#851, `TurnCardText`): the arrow's description was read from a UI
   dump only, not heard. Still unlike Google: the "Then" tab names the next step (Google shows
   the arrow only), and where Google's card knows more than the step text, Vela shows the text.
+- Settings backup file (#951, `SettingsBackup`): export without places and import with the
+  restart seen on a Pixel 5, a changed setting and one left at its default both restored. Not
+  yet checked: export with places and import on a fresh install (Home, Work, saved routes,
+  recents and the custom font coming across).
 - Data job fixes: the camera bake asks for CSV and tries again, the maxspeed bake skips a
   region with no tagged roads, a failed velamaps.org deploy no longer stops GitHub Pages, and
   the baseline profile run warns instead of failing when it may not open a pull request. Each

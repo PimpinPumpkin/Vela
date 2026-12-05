@@ -418,7 +418,10 @@ object RouteGeometry {
             // enter step and an exit step), so it is filled in a pass over the raw step objects
             // rather than inside osrmStep, which only ever sees one.
             val geoms = roundaboutGeometries(steps)
-            steps.mapIndexedNotNull { i, s -> osrmStep(s, geoms[i])?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m } }
+            steps.mapIndexedNotNull { i, s ->
+                val prevRef = steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull
+                osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1))?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
+            }
         }
         // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
         // each via. Drop those so it reads as one continuous trip — keep only the first DEPART and
@@ -485,8 +488,10 @@ object RouteGeometry {
      * the lane is taken, onto the second step's road, worded "Turn left" or "Turn right" by how far
      * the line turns across both. Only when the first step bends the line [TURN_LANE_PEEL_DEG] or
      * less and runs at most [TURN_LANE_MAX_M], and the line turns [TURN_LANE_MIN_DEG] to
-     * [TURN_LANE_MAX_DEG] across the two, so two real turns a block apart stay two. [poly] is the
-     * line the steps tile.
+     * [TURN_LANE_MAX_DEG] across the two, so two real turns a block apart stay two. A turn into a
+     * nameless way (a driveway, a parking lot) through a median's turn pocket folds the same way,
+     * to a plain "Turn left", when the pocket runs at most [TURN_LANE_POCKET_MAX_M] and bends the
+     * line at most [TURN_LANE_POCKET_PEEL_DEG]. [poly] is the line the steps tile.
      */
     internal fun foldTurnLanes(poly: List<LatLng>, list: List<Maneuver>): List<Maneuver> {
         if (poly.size < 2 || list.size < 3) return list
@@ -576,8 +581,12 @@ object RouteGeometry {
         val sameSide = if (right) b.type in RIGHT_TURNS else b.type in LEFT_TURNS
         // A slip lane that joins the street running straight on: the whole turn is in the lane.
         val joins = b.type == ManeuverType.STRAIGHT || b.type == ManeuverType.CONTINUE
-        val road = b.road ?: b.ref
-        if (!(sameSide || joins) || road.isNullOrBlank() || !a.road.isNullOrBlank() || !a.ref.isNullOrBlank()) return null
+        val road = (b.road ?: b.ref)?.takeIf { it.isNotBlank() }
+        if (!(sameSide || joins) || !a.road.isNullOrBlank() || !a.ref.isNullOrBlank()) return null
+        // A turn into a nameless way (a driveway, a parking lot) folds only from a turn pocket: a
+        // short lane that runs beside the road, as one in a median does.
+        val pocket = road == null
+        if (pocket && (joins || a.distanceMeters > TURN_LANE_POCKET_MAX_M)) return null
         if (a.distanceMeters > TURN_LANE_MAX_M || atA < TURN_LANE_LOOK_M || atB + TURN_LANE_LOOK_M > cum.last()) return null
         fun heading(from: Double, to: Double) = headingAlong(poly, cum, from, to)
         fun turn(h1: Double, h2: Double) = turnDeg(h1, h2)
@@ -587,7 +596,8 @@ object RouteGeometry {
         val sign = if (right) 1.0 else -1.0
         val peel = turn(before, lane) * sign
         val whole = turn(before, after) * sign
-        val fold = (joins || peel <= TURN_LANE_PEEL_DEG && peel >= -TURN_LANE_PEEL_DEG / 2) && whole >= TURN_LANE_MIN_DEG && whole <= TURN_LANE_MAX_DEG
+        val peelMax = if (pocket) TURN_LANE_POCKET_PEEL_DEG else TURN_LANE_PEEL_DEG
+        val fold = (joins || peel <= peelMax && peel >= -TURN_LANE_PEEL_DEG / 2) && whole >= TURN_LANE_MIN_DEG && whole <= TURN_LANE_MAX_DEG
         onTurnLane?.invoke(a, b, peel, whole, fold)
         if (!fold) return null
         val mod = if (right) "right" else "left"
@@ -646,8 +656,14 @@ object RouteGeometry {
     }
 
     /** How far a rename's corner must turn the line to be said as a turn (degrees). */
+    /** A turn is said "sharp" from this many degrees of turn, whichever router made the step
+     *  ([sharpMod], `ObfRouteEngine.spokenType`, `LineNamer.classify`, [bentRenames]). OSRM and
+     *  OsmAnd call a turn sharp from 120. Google, on 75 fixture trips (San Francisco, Sacramento,
+     *  Davis), said "Turn" at 14 of 15 turns between 115 and 140 degrees, and "Turn" at all 7
+     *  corners OSRM called sharp. */
+    const val SHARP_TURN_DEG = 135.0
     const val RENAME_TURN_DEG = 60.0
-    private const val RENAME_SHARP_DEG = 135.0
+    private const val RENAME_SHARP_DEG = SHARP_TURN_DEG
     /** The corner is read this close to the rename's node. A road that changes its name and then
      *  curves (an underpass ramping onto a parkway, the bend 30 m on) is not a turn. */
     private const val RENAME_TURN_REACH_M = 10.0
@@ -666,6 +682,10 @@ object RouteGeometry {
     /** Across both steps the line turns at least this far, and at most [TURN_LANE_MAX_DEG]. */
     const val TURN_LANE_MIN_DEG = 60.0
     const val TURN_LANE_MAX_DEG = 135.0
+    /** A turn pocket before a turn into a nameless way is at most this long... */
+    const val TURN_LANE_POCKET_MAX_M = 90.0
+    /** ...and leaves the road at no more than this angle (degrees). */
+    const val TURN_LANE_POCKET_PEEL_DEG = 25.0
     /** The headings are read over this much line before the first step and after the second. */
     private const val TURN_LANE_LOOK_M = 30.0
 
@@ -846,6 +866,7 @@ object RouteGeometry {
                     durationSeconds = prev.durationSeconds + m.durationSeconds,
                     road = prev.road ?: m.road,
                     ref = prev.ref ?: m.ref,
+                    refHeading = if (prev.ref != null) prev.refHeading else m.refHeading,
                     renames = prev.renames + m.renames.map { it.copy(atMeters = it.atMeters + prev.distanceMeters) },
                 )
                 onRoads = onRoads + targets
@@ -867,7 +888,8 @@ object RouteGeometry {
      *  step lengths still tile the polyline (NavEngine locates each maneuver by a prefix-sum of step
      *  distances). A CONTINUE that is a GENUINE fork (lanes show an off-lane that also goes straight, "use the
      *  left 2 lanes to stay on I-80") is KEPT — it's a real decision and IS spoken. Never folds the first
-     *  maneuver, and STRAIGHT (a junction straight-through, a real intersection) is intentionally left alone. */
+     *  maneuver. STRAIGHT (a junction straight-through, a real intersection) is left alone; one that keeps
+     *  the route number arrives here as a CONTINUE already (sameRouteReclass). */
     /** A fork or keep whose sign's first route is the road the car is already on says so: "Keep
      *  left to stay on I 80 West". Read as "toward I 80 West" it sounded like a road to join, not
      *  the one being driven. The road the car is on is the one the step before it ends on (its last
@@ -1156,10 +1178,22 @@ object RouteGeometry {
     }
     private const val RB_STRAIGHT_DEG = 30.0
 
-    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null): Maneuver? {
+    /** [mod] without "sharp" where OSRM's own bearings at the junction ([before], [after]) turn
+     *  less than [SHARP_TURN_DEG]. Roundabouts, departures and arrivals keep their modifier. */
+    internal fun sharpMod(type: String, mod: String?, before: Double?, after: Double?): String? {
+        if (mod == null || !mod.startsWith("sharp ") || type == "depart" || type == "arrive" || type in RB_ENTER || type in RB_EXIT) return mod
+        if (before == null || after == null) return mod
+        val turn = kotlin.math.abs(((after - before + 540.0) % 360.0) - 180.0)
+        return if (turn < SHARP_TURN_DEG) mod.removePrefix("sharp ") else mod
+    }
+
+    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null, prev: JsonObject? = null): Maneuver? {
         val man = s["maneuver"]?.jsonObject ?: return null
         val type = man["type"]?.jsonPrimitive?.contentOrNull ?: return null
-        val mod = roundaboutMod(type, man["modifier"]?.jsonPrimitive?.contentOrNull, rb)
+        val mod = sharpMod(
+            type, roundaboutMod(type, man["modifier"]?.jsonPrimitive?.contentOrNull, rb),
+            man["bearing_before"]?.jsonPrimitive?.doubleOrNull, man["bearing_after"]?.jsonPrimitive?.doubleOrNull,
+        )
         val loc = man["location"]?.jsonArray ?: return null
         val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return null
         val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return null
@@ -1175,19 +1209,18 @@ object RouteGeometry {
         // Per-lane turn guidance for the Google-style diagram: the maneuver's own intersection
         // (intersections[0]) carries the approach lanes — each lane's allowed arrows + whether it
         // serves this turn (`valid`). Absent on most steps (only turns/exits with mapped lanes).
-        val lanes = s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject
-            ?.get("lanes")?.jsonArray?.mapNotNull { el ->
-                val o = el.jsonObject
-                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
-                    ?: return@mapNotNull null
-                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
-            }.orEmpty()
+        val lanes = stepLanes(s, LatLng(lat, lng))
         // A ferry leg: the foot profile marks it with mode "ferry", the bicycle profile with the
         // intersection class "ferry" (its mode there is "pushing bike"). It is said as such, not as
         // a turn onto the ferry's name.
         val ferry = s["mode"]?.jsonPrimitive?.contentOrNull == "ferry" ||
             s["intersections"]?.jsonArray?.any { i -> i.jsonObject["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "ferry" } == true } == true
-        val effType = if (ferry) "ferry" else rampReclass(type, mod, dest)
+        val motorway = s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject?.get("classes")?.jsonArray
+            ?.any { it.jsonPrimitive.contentOrNull == "motorway" } == true
+        val prevType = prev?.get("maneuver")?.jsonObject?.get("type")?.jsonPrimitive?.contentOrNull
+        val prevDest = prev?.get("destinations")?.jsonPrimitive?.contentOrNull
+        val effType = if (ferry) "ferry"
+        else joinReclass(sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef), mod, prevType, prevDest, ref, motorway)
         return Maneuver(
             type = osrmType(effType, mod),
             instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
@@ -1210,6 +1243,38 @@ object RouteGeometry {
         )
     }
 
+    /**
+     * The lanes of step [s] for the lane diagram and the voice: its own intersection's
+     * (`intersections[0]`). Turning across a divided road, OSRM puts the step on the first
+     * carriageway, where every lane goes straight across and all count as valid, and gives the
+     * turn's own split at the second carriageway a few meters on. With every lane valid at the
+     * first, the first intersection within [DIVIDED_LANES_M] after it with the same number of
+     * lanes and a split is taken instead.
+     */
+    private fun stepLanes(s: JsonObject, at: LatLng): List<Lane> {
+        val ixs = s["intersections"]?.jsonArray ?: return emptyList()
+        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> =
+            ix.jsonObject["lanes"]?.jsonArray?.mapNotNull { el ->
+                val o = el.jsonObject
+                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?: return@mapNotNull null
+                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
+            }.orEmpty()
+        val own = ixs.firstOrNull()?.let(::lanesOf).orEmpty()
+        if (own.size < 2 || !own.all { it.valid }) return own
+        for (ix in ixs.drop(1)) {
+            val loc = ix.jsonObject["location"]?.jsonArray ?: break
+            val la = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: break
+            val lo = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: break
+            if (at.distanceTo(LatLng(la, lo)) > DIVIDED_LANES_M) break
+            val l = lanesOf(ix)
+            if (l.size == own.size && l.any { it.valid } && l.any { !it.valid }) return l
+        }
+        return own
+    }
+    /** How far past a step's first carriageway its second one is looked for, in meters. */
+    private const val DIVIDED_LANES_M = 30.0
+
     /** A SIGNLESS, DEAD-STRAIGHT "on ramp" is a divided-road transition, not a ramp (real-drive
      *  report 2026-07-21: "take the ramp" spoken while going straight on the same physical road
      *  through a rename, median and all). Where a dual carriageway continues straight and only
@@ -1224,6 +1289,36 @@ object RouteGeometry {
     internal fun rampReclass(type: String, mod: String?, dest: String?): String =
         if ((type == "on ramp" || type == "ramp") && dest == null && (mod == null || mod == "straight")) "new name"
         else type
+
+    /** The end of a ramp onto the freeway it leads to is a merge, as Google says it ("Merge onto I 5
+     *  South"), where OSRM labels it a "turn" with a slight or straight modifier by the angle alone:
+     *  a freeway-to-freeway connector joining from the left was "Turn slight left". The step comes
+     *  right after a ramp or a fork ([prevType]) and is onto the route number the ramp's sign
+     *  named ([prevDest], as whole words: "I 5" is not "I 580") or onto a numbered motorway-class
+     *  road ([motorway]). A real turn ("left", "right") off a ramp stays a turn. */
+    internal fun joinReclass(type: String, mod: String?, prevType: String?, prevDest: String?, ref: String?, motorway: Boolean): String {
+        if (type != "turn" || mod !in JOIN_MODS || prevType !in AFTER_RAMP) return type
+        val refs = ref.orEmpty().split(';').map { words(it) }.filter { it.isNotEmpty() }
+        val sign = words(prevDest)
+        val signed = refs.any { r -> (0..sign.size - r.size).any { i -> sign.subList(i, i + r.size) == r } }
+        return if (signed || (motorway && refs.isNotEmpty())) "merge" else type
+    }
+    private val JOIN_MODS = setOf(null, "straight", "slight left", "slight right")
+    private val AFTER_RAMP = setOf("on ramp", "off ramp", "ramp", "fork")
+    private fun words(s: String?): List<String> =
+        s.orEmpty().lowercase().split(' ', ',', ';', ':', '-', '/', '(', ')').filter { it.isNotEmpty() }
+
+    /** A junction where the route number goes straight on under a new name ("turn" + "straight"
+     *  from Crossover Drive onto Park Presidio Bypass Drive, both CA 1, in San Francisco) is read
+     *  as a "new name": a silent rename that [foldRenames] folds into the step before, as Google's
+     *  "Stay on CA-1 N" has no step there. [ref] and [prevRef] are the step's own refs and the one
+     *  before it (OSRM's "CA 1;US 101" form); one route number in both is enough. */
+    internal fun sameRouteReclass(type: String, mod: String?, ref: String?, prevRef: String?): String {
+        if (type != "turn" || mod != "straight") return type
+        fun nums(s: String?) = s.orEmpty().split(';').mapNotNull { roadKey(it) }.toSet()
+        val here = nums(ref)
+        return if (here.isNotEmpty() && here.any { it in nums(prevRef) }) "new name" else type
+    }
 
     /** OSRM `maneuver.type` + `modifier` → Vela [ManeuverType] (for the arrow + haptic). */
     internal fun osrmType(type: String, mod: String?): ManeuverType {
@@ -1247,7 +1342,8 @@ object RouteGeometry {
             // there too). Any real bend keeps byMod(): OSRM's "continue left" is a 90° bend that
             // keeps the name — that's a TURN_LEFT and must still be spoken. NB "turn"+"straight"
             // below stays STRAIGHT (spoken): OSRM emits type "turn" only where an instruction is
-            // warranted (going straight is an active choice at that junction).
+            // warranted (going straight is an active choice at that junction). The exception, a
+            // route number that carries straight on, is made a "new name" first (sameRouteReclass).
             // A "new name" step is JUST a road rename on the same physical road — OSRM often stamps a
             // few-degrees "slight left"/"slight right" bearing artifact on a dead-straight rename node, so
             // treat those as straight too → CONTINUE (silent, like Google). "Olive Dr becomes Richards

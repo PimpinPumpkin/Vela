@@ -170,6 +170,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadHighlight
+import app.vela.ui.dpadLongClick
+import androidx.compose.ui.composed
+import androidx.compose.foundation.combinedClickable
 import app.vela.ui.dpadFieldEscape
 import app.vela.ui.rememberDpadAutoFocus // D-pad-first initial focus (docs/dpad.md)
 import app.vela.ui.VelaMenu // D-pad-first menu (docs/dpad.md)
@@ -840,11 +843,7 @@ fun PlaceSheet(
                 // alternative the long-press gesture needs, docs/dpad.md).
                 var nameExpanded by remember(sheetKey) { mutableStateOf(false) }
                 fun copyName() {
-                    runCatching {
-                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText(place.name, place.name))
-                        Toast.makeText(context, context.getString(R.string.place_name_copied), Toast.LENGTH_SHORT).show()
-                    }
+                    copyText(context, place.name, R.string.place_name_copied)
                 }
                 Text(
                     place.name,
@@ -971,17 +970,14 @@ fun PlaceSheet(
             if (isDroppedPin && !snappedToAddress) {
                 val coords = "%.5f, %.5f".format(Locale.US, place.location.lat, place.location.lng)
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp))
+                        .copyOnLongPress(coords, R.string.place_coordinates_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Sym.MyLocation, contentDescription = null, tint = dim, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(coords, style = MaterialTheme.typography.bodyLarge, color = ink, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("coordinates", coords))
-                        Toast.makeText(context, context.getString(R.string.place_coordinates_copied), Toast.LENGTH_SHORT).show()
-                    }) {
+                    IconButton(onClick = { copyText(context, coords, R.string.place_coordinates_copied) }) {
                         Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_coordinates), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1245,17 +1241,14 @@ fun PlaceSheet(
             }
             place.fullAddress()?.let { addr ->
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 14.dp),
+                    Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp))
+                        .copyOnLongPress(addr, R.string.place_address_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Sym.Place, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(addr, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("address", addr))
-                        Toast.makeText(context, context.getString(R.string.place_address_copied), Toast.LENGTH_SHORT).show()
-                    }) {
+                    IconButton(onClick = { copyText(context, addr, R.string.place_address_copied) }) {
                         Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_address), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1302,7 +1295,7 @@ fun PlaceSheet(
             place.phone?.let { ph ->
                 InfoDivider(dim)
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }.padding(vertical = 8.dp),
@@ -1316,7 +1309,7 @@ fun PlaceSheet(
             place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { site ->
                 InfoDivider(dim)
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(site, R.string.place_link_copied) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -4724,26 +4717,18 @@ private fun SharePill(place: Place) {
         open = false
     }
 
-    // Copy the place's Google Maps link straight to the clipboard (a quiet toast confirms). The
+    // Copy the place's Google Maps link straight to the clipboard (copyText confirms it). The
     // same link Open-on-web uses: this used to copy a bare coordinate query, so the recipient got
     // a pin instead of the place (issue #359).
     fun copyLink() {
         val url = sharePlaceUrl(place)
-        runCatching {
-            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(place.name, url))
-            Toast.makeText(context, context.getString(R.string.place_link_copied), Toast.LENGTH_SHORT).show()
-        }
+        copyText(context, url, R.string.place_link_copied)
         open = false
     }
 
     // Copy the bare business name (issue #169) — also the D-pad path for the name's long-press.
     fun copyName() {
-        runCatching {
-            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(place.name, place.name))
-            Toast.makeText(context, context.getString(R.string.place_name_copied), Toast.LENGTH_SHORT).show()
-        }
+        copyText(context, place.name, R.string.place_name_copied)
         open = false
     }
 
@@ -5041,8 +5026,7 @@ private fun HoursSection(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .dpadHighlight(RoundedCornerShape(8.dp))
-                .clickable { expanded = !expanded }
+                .copyOnLongPress(hours.joinToString("\n"), R.string.place_hours_copied) { expanded = !expanded }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -5205,6 +5189,36 @@ private fun ReviewSummaryCard(place: Place, ink: Color, dim: Color, onOpen: () -
 }
 
 /** Hairline between the place's info rows, inset past the row icons. */
+
+/** Puts [text] on the clipboard. The "copied" toast [copied] shows below Android 13 only: from 13
+ *  the system shows its own preview of what was copied, and a toast would cover it. */
+private fun copyText(context: Context, text: String, copied: Int) {
+    runCatching {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(context.getString(copied), text))
+        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(copied), Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * A long press copies [text]: a tick, and the "copied" toast [copied] where [copyText] shows one. OK held
+ * on a D-pad does the same (`dpadLongClick`). A tap runs [onClick] when the row has one. The row's
+ * focus ring comes with it, in the rows' 8 dp shape.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> Unit)? = null): Modifier = composed {
+    val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val copy: () -> Unit = {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        copyText(context, text, copied)
+    }
+    val tap: () -> Unit = onClick ?: {}
+    this.dpadHighlight(RoundedCornerShape(8.dp))
+        .dpadLongClick(onClick = tap, onLongClick = copy)
+        .combinedClickable(onClick = tap, onLongClick = copy)
+}
+
 @Composable
 private fun InfoDivider(dim: Color) {
     HorizontalDivider(Modifier.padding(start = 26.dp, top = 4.dp, bottom = 4.dp), thickness = 0.5.dp, color = dim.copy(alpha = 0.25f))

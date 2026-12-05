@@ -58,7 +58,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Places
 
 - A place page with name, category, rating, review count, price level, address, phone, website and
-  distance.
+  distance. A long press on the address, phone, website, coordinates or hours copies it.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
@@ -269,8 +269,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Cameras and road alerts
 
 - "Surveillance cameras" draws mapped license plate readers and which way each faces. On by default.
-- "Avoid surveillance cameras" shows each route's camera count and prefers fewer cameras for a small
-  detour.
+- "Avoid surveillance cameras" shows the count of mapped cameras on each route and prefers the
+  fewest among routes within the detour limit. A saved route stays first unless the route
+  picker's "Avoid cameras" chip is tapped on for that trip.
 - "Try side streets around cameras" also tries the streets beside each camera.
 - "Plate camera heads-up" shows a card near a camera. "Say when a plate camera is ahead" speaks it.
 - "Speed cameras" draws fixed speed cameras. "Warn me out loud" announces one ahead and shows a
@@ -326,8 +327,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   from the phone, such as Google's or Samsung's.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
-- English voices say about 3,500 place names the local way. Street names in another script are read
-  romanized.
+- English voices say about 3,500 place names the local way. A street name in another script takes
+  OpenStreetMap's English name where it has one, on screen and aloud, Japanese and Chinese
+  included. Otherwise the voice reads it romanized, except kanji and kana.
 - 21 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian and Estonian are
   partly translated; Romanian has spoken directions and a voice.
 - "Follow system language", or pick one for Vela alone.
@@ -353,6 +355,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   editor. Import also reads GPX, KML and GeoJSON,
   and a list from Google Takeout's Saved folder (one CSV per list) becomes a list of the same name,
   each place looked up by its Google id.
+- Export Vela's settings to one file and import it on another phone (Settings > Settings
+  backup): every choice, the tips already seen, your interface font, and, when you
+  include them, Home and Work, saved routes, search history and the parking spot. Import
+  replaces what the file holds and restarts Vela.
 - Select several places in a list or in Saved places (long press one, or the select button), then
   remove them or move them to another list or a new one.
 - A list can have a sound. Driving past one of its places plays it and shows the place on a card.
@@ -396,8 +402,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Look and settings
 
 - Themes are follow the system, Light, Dark, "AMOLED black" and "Day and night". "Day and night
-  while navigating" applies it to drives only.
-- "Map" sets the map light, dark or "Day and night" apart from the app, so a dark app can sit
+  while navigating" applies it to drives only. "AMOLED black for dark" makes the dark that comes
+  on by itself (the system's, "Day and night", a night drive) true black.
+- "Map" sets the map light, dark, AMOLED black or "Day and night" apart from the app, so a dark app can sit
   over a map that follows the sun. "Map look" picks the basemap style: the Vela look on
   OpenFreeMap Liberty, or OpenFreeMap's Bright, Positron, Fiord or Black (its Dark style) as
   served, on the same tiles. "Map colors" is Modern, Classic or Contrast (a night palette with
@@ -429,6 +436,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   categories, and Search with nothing typed lists them too.
 - The car map has the phone's parking lot, plaza, field and trail fills, and shows the traffic
   layer when it is on.
+- On the car map the driven line ends at the arrow. The rest of the road keeps its traffic color.
 - Buttons for the voice and end over the map, plus recenter and overview; pause, zoom and the
   search along the route stay on the phone. The voice button steps on, alerts only and off, like
   the phone's.
