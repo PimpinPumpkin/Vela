@@ -68,6 +68,12 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
             onCheckedChange = { app.vela.ui.OpenNowDefault.set(context, it) },
             hint = stringResource(R.string.settings_open_now_default_hint),
         )
+        ToggleRow(
+            label = stringResource(R.string.settings_result_tap_zoom),
+            checked = app.vela.ui.ResultTapZoom.on.value,
+            onCheckedChange = { app.vela.ui.ResultTapZoom.set(context, it) },
+            hint = stringResource(R.string.settings_result_tap_zoom_hint),
+        )
         // Contacts-in-search (issue #243): READ_CONTACTS is asked HERE, at the point of use —
         // flipping the toggle on — never at install/onboarding. A denial leaves it off.
         val scope = rememberCoroutineScope()

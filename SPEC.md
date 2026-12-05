@@ -229,7 +229,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
-  `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ReviewsOnTap`, `RoadLabel`,
+  `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `Topography`, `Traffic`,
@@ -4819,6 +4819,22 @@ when the feature ids match. Two requests at most.
   state, a county, a city or a postal code with no bounds, so an entry with no category and no
   rating and no address at all is a country or a state (6.5), one whose address is only its
   region is a city or a county (11.5), and "Postal code" is 13. Anything else is a place.
+- A result pin tapped on the map keeps the zoom when Settings > Search > "Zoom in on a tapped
+  result" is off (`ResultTapZoom`, pref `result_tap_zoom`, default on). The map pans only until
+  the pin's point is inside `ResultCamera.clearBox`: `SIDE_DP` (32 dp) in from the sides and the
+  side panel, `BOTTOM_DP` (24 dp) above the sheet's inset, and `TOP_DP` (120 dp: the search bar
+  and the pin's own height) under the status bar, `TOP_LAND_DP` (56 dp) in landscape, where the
+  panel takes the bar's place. A pin already inside does not move. The sheet's camera padding
+  keeps the camera's center and so moves the map by itself; `ResultCamera.Tap.reveal` takes that
+  move back in the same pass, against the screen as the tap saw it. A row tapped in the list and
+  an area result fly as above, since a row's place can be off screen.
+- Closing a place opened from a results list (Back, the X or a swipe) returns the camera to the
+  center, zoom, bearing and tilt the results had just before it opened (`ResultCamera.pass`).
+  Places tapped through one after another return to the view from before the first. The camera
+  stays where it is when the map was moved by hand while the place was open (a finger, a map key
+  or the zoom buttons: `ResultCamera.movedByHand`), or when the results changed meanwhile (the
+  same `markerFitKey` test the results fit uses). The results fit is held while a place is open
+  (`holdMarkerFit`), so closing never frames the whole cluster again.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
   result order, and losers draw as small dots.
 - Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three

@@ -290,6 +290,10 @@ off the list when it has been.
 - A route named from the map tiles gives an interstate, US or state route its shield and system
   ("I 80", "CA 99"), and Google's compass letter beside it (SPEC 4.2, `tileRef`, `LineNamer`
   calls `headRoute`): unit tests and the tile census. Not yet seen on a drive.
+- Closing a place opened from a results list returns the camera to the results' view, and a
+  result pin tapped with "Zoom in on a tapped result" off keeps the zoom and pans only as far as
+  the sheet needs (#1003, SPEC 5.6, `ResultCamera`): unit tests and a release build. Not yet seen
+  on a phone in portrait, beside the landscape side panel, or with a D-pad.
 - A result whose Google reply has other text where a gas station has its price (a vacation
   rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
   not yet seen on a phone.

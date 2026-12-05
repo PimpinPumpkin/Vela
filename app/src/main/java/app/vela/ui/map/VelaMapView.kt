@@ -1116,6 +1116,11 @@ fun VelaMapView(
     val svMapTap = rememberUpdatedState(onSvMapTap)
     val svActive = rememberUpdatedState(svPose != null)
     val markerTap = rememberUpdatedState(onMarkerTap)
+    val markersNow = rememberUpdatedState(markers)
+    // The view to return to when a place opened from the results closes, and the tapped result
+    // pin that shows without a zoom (issue #1003).
+    // The results are the same when they would frame the same (a fuel price may land later).
+    val resultCam = remember { ResultCamera<MapMarker> { a, b -> markerFitKey(a) == markerFitKey(b) } }
     val savedPinTap = rememberUpdatedState(onSavedPinTap)
     val ambientTap = rememberUpdatedState(onAmbientTap)
     val transitStopTap = rememberUpdatedState(onTransitStopTap)
@@ -4569,7 +4574,9 @@ fun VelaMapView(
                     // Our own search-result pins take priority over basemap POI labels.
                     val pin = feats.filter { it.hasProperty(MARKER_INDEX_PROP) }.minByOrNull(::screenDist2)
                     if (pin != null) {
-                        markerTap.value(pin.getNumberProperty(MARKER_INDEX_PROP).toInt())
+                        val i = pin.getNumberProperty(MARKER_INDEX_PROP).toInt()
+                        markersNow.value.getOrNull(i)?.let { resultCam.tapped(map, it.location) }
+                        markerTap.value(i)
                         return@handleTap true
                     }
                     // A saved-place pin (issue #171): a deliberate user object, opens its place.
@@ -5051,6 +5058,7 @@ fun VelaMapView(
                     if (gestureMove[0] || keyMove[0]) {
                         gestureMove[0] = false
                         keyMove[0] = false
+                        resultCam.movedByHand()
                         map.cameraPosition.target?.let { t ->
                             cameraIdle.value(LatLng(t.latitude, t.longitude))
                         }
@@ -5384,6 +5392,7 @@ fun VelaMapView(
                     // A key turn reports what a finger turn does (the rotate listener above).
                     c.markRotate = {
                         if (!navModeHolder.value) userPan.value()
+                        resultCam.movedByHand() // the turn's own rest is not marked as a key move
                         turnEnded[0] = !navModeHolder.value
                     }
                     c.markZoom = { z ->
@@ -5926,6 +5935,12 @@ fun VelaMapView(
         // is open (holdMarkerFit): closing a result back to the list must not re-frame the whole
         // cluster under the user (the "zooms me out when I exit the POI" report, 2026-07-18).
         if (!frameMarkers && !holdMarkerFit) lastFittedMarkersKey = null
+        // A place opened from the results that closes back to them returns the camera to the view
+        // they had, unless the map was moved by hand meanwhile (issue #1003).
+        val resultsView = resultCam.pass(holdMarkerFit, markers) {
+            val cp = map.cameraPosition
+            cp.target?.let { t -> ResultCamera.View(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
+        }
         when {
             // A recenter TAP always wins — even if we're already on the target (the
             // `target != lastCameraTarget` guard below used to swallow it after a manual pan) or a
@@ -6141,6 +6156,21 @@ fun VelaMapView(
                 }
             }
 
+            resultsView != null && !navMode && svPose == null -> {
+                // The results are framed already: the view they had is the one coming back.
+                if (frameMarkers) lastFittedMarkersKey = markerFitKey(markers)
+                flightDepth[0]++
+                map.animateCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder(map.cameraPosition)
+                            .target(MLLatLng(resultsView.lat, resultsView.lng))
+                            .zoom(resultsView.zoom).bearing(resultsView.bearing).tilt(resultsView.tilt)
+                            .build(),
+                    ),
+                    flightCb(),
+                )
+            }
+
             frameMarkers && markers.isNotEmpty() && markerFitKey(markers) != lastFittedMarkersKey -> {
                 lastFittedMarkersKey = markerFitKey(markers)
                 // Consume the pending camera target: the results-sheet inset growing nulls
@@ -6230,8 +6260,19 @@ fun VelaMapView(
                     // snap. A fix that moved less than ~40 m is the same place: adopt it silently
                     // so the guard stays current, and never fly for it.
                     val prev = lastCameraTarget
+                    // A result pin tapped with "Zoom in on a tapped result" off (issue #1003): the
+                    // zoom stays and the map moves only as far as the pin needs to be seen.
+                    val pinTap = resultCam.takeTap(target, android.os.SystemClock.uptimeMillis())
+                        ?.takeIf { cameraTargetZoom == null && !app.vela.ui.ResultTapZoom.on.value }
                     if (cameraTarget == null && prev != null && target.distanceTo(prev) < 40.0) {
                         lastCameraTarget = target
+                    } else if (pinTap != null) {
+                        lastCameraTarget = target
+                        val box = ResultCamera.clearBox(
+                            map.width, map.height, cameraLeftInsetPx, cameraBottomInsetPx, statusBarTopPx,
+                            density.density, landscapeNow,
+                        )
+                        pinTap.reveal(map, box) { flightDepth[0]++; flightCb() }
                     } else {
                         lastCameraTarget = target
                         // Zoom in closer when a place sheet is up (focusing a single pin),

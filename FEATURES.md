@@ -100,6 +100,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
 - "Search this area" after a pan, and "More results" at the end of the list.
+- Closing a result returns the map to where the results were. "Zoom in on a tapped result" off
+  keeps your zoom when you tap a pin, and moves the map only if the pin would be hidden.
 - A name search lists the chain's other branches. "Find other locations automatically" turns that
   off.
 - "Category shortcuts" such as restaurants, gas and EV charging, as a row, one button, or hidden.
