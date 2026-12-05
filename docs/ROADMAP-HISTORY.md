@@ -11,6 +11,11 @@ says so.
 
 ### December 2026
 
+- Seen on a Pixel 4a (December 4): road widths matched to Google's (#862, SPEC 6.3), residential
+  streets drawn near their real width with their names inside them at z16.5 over Davis, and the
+  map panning downtown San Francisco at z17 at a median of 38 to 41 fps against 41 to 42 before,
+  three runs a side, inside the run-to-run spread; and a creek's name breaking the stream line
+  under it on the dark map (SPEC 6.2, `applyWaterLabels`).
 - Seen on five drives on a phone (November 28 to December 1, builds 0.5.2990 to 0.5.3019): left
   and right turns taken as told with no false reroute (`STRAIGHT_AHEAD_SHARE`); "Then you will
   arrive at your destination" where the side was not known; a fork just past an exit said as its

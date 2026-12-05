@@ -275,11 +275,12 @@ off the list when it has been.
 - A route named from the map tiles gives an interstate, US or state route its shield and system
   ("I 80", "CA 99"), and Google's compass letter beside it (SPEC 4.2, `tileRef`, `LineNamer`
   calls `headRoute`): unit tests and the tile census. Not yet seen on a drive.
-- A creek's name breaks the stream line under it (SPEC 6.2, `applyWaterLabels`): checked on the
-  emulator. Not yet seen on a drive.
 - A result whose Google reply has other text where a gas station has its price (a vacation
   rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
   not yet seen on a phone.
+- Road widths matched to Google's (#862, SPEC 6.3), the rest of the check: the route line on a
+  residential street, bridges and tunnels, and painted roads (`paintedRoads`) inside a minor
+  street. The widths and the frame rate were seen on a Pixel 4a.
 - A town turn's last line comes about 9 s before the corner on a drive, 60 m at the least,
   where it came no later than 150 m out (SPEC 4.6, `townNearBand`): unit tests, a replayed
   trip and a Davis mock drive on the emulator. Not yet heard on a drive.
@@ -650,10 +651,6 @@ off the list when it has been.
   compiled one. The status words need no push.
 - Takeout lists (#767): a real Takeout export, and the import carrying on after Settings is
   left with its outcome on the status card.
-- Road widths matched to Google's (#862, `RoadWidths`, SPEC 6.3): unit tests and a look on the
-  emulator. Not yet seen on a phone. Check the Davis and San Francisco fixtures at the 200 m, 100 m
-  and 50 m scales in each palette, the route line on a residential street, bridges and tunnels,
-  painted roads (`paintedRoads`) inside a minor street, and `scripts/map-fps.sh` before and after.
 - Timed speed limits from `maxspeed:conditional` (#728, Malse-Makker): the parser is
   unit-tested on the Dutch tags and the badge still reads the streamed tiles on a simulated
   drive. Nothing changes on a phone until the maxspeed tiles are rebaked with the tag kept, so
