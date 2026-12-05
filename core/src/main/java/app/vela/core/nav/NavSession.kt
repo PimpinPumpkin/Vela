@@ -504,6 +504,7 @@ class NavSession @Inject constructor(
     }
 
     fun stop() {
+        RoutingPrefs.tripAvoidTolls = false // "Avoid tolls this trip" ends with the drive
         quietStart = false
         openPending = false
         synchronized(walkAway) { walkAway.reset() }
@@ -590,7 +591,7 @@ class NavSession @Inject constructor(
         rerouteStartedMs = SystemClock.elapsedRealtime()
         rerouteDeadlineMs = REROUTE_FETCH_TIMEOUT_MS
         rerouteJob = scope.launch {
-            val r = runCatching { dataSource.directions(loc, dest, mode, newRemaining.map { it.location }, avoidTolls = RoutingPrefs.avoidTolls, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }
+            val r = runCatching { dataSource.directions(loc, dest, mode, newRemaining.map { it.location }, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }
                 .getOrNull()?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
             if (gen != sessionGen) return@launch
             if (r == null) {
@@ -1302,7 +1303,7 @@ class NavSession @Inject constructor(
         val remainingStops = synchronized(stopLock) { stops.drop(passedStops) }
         val gen = sessionGen
         recheckJob = scope.launch {
-            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTolls, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
+            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
                 .orEmpty()
             val candidate = replies.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
                 ?: run { note("recheck: no usable candidate"); return@launch }
@@ -1750,7 +1751,7 @@ class NavSession @Inject constructor(
                     runCatching {
                         dataSource.directions(
                             car, t.point, mode, emptyList(),
-                            avoidTolls = RoutingPrefs.avoidTolls,
+                            avoidTolls = RoutingPrefs.avoidTollsNow,
                             avoidHighways = RoutingPrefs.avoidHighways,
                             avoidFerries = RoutingPrefs.avoidFerries,
                             urgent = true,
@@ -1893,7 +1894,7 @@ class NavSession @Inject constructor(
         runCatching {
             dataSource.directions(
                 from, dest, mode, stops.map { it.location },
-                avoidTolls = RoutingPrefs.avoidTolls,
+                avoidTolls = RoutingPrefs.avoidTollsNow,
                 avoidHighways = RoutingPrefs.avoidHighways,
                 avoidFerries = RoutingPrefs.avoidFerries,
                 urgent = urgent,
@@ -2008,7 +2009,7 @@ class NavSession @Inject constructor(
     private suspend fun driveableRaw(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? {
         val top = routes.firstOrNull() ?: return null
         if (top.drivable) return top
-        suspend fun name(): Route? = runCatching { dataSource.nameRoute(top, from, dest, mode, RoutingPrefs.avoidTolls, RoutingPrefs.avoidHighways, RoutingPrefs.avoidFerries, departBearingDeg) }.getOrNull()
+        suspend fun name(): Route? = runCatching { dataSource.nameRoute(top, from, dest, mode, RoutingPrefs.avoidTollsNow, RoutingPrefs.avoidHighways, RoutingPrefs.avoidFerries, departBearingDeg) }.getOrNull()
         // A reroute names inside what is left of its deadline (issue #557): naming is an open-router
         // snap, the very call that may be hanging. Past the budget the full-stepped open-router
         // route from the same reply below is used instead. Unstructured for the usual reason: a

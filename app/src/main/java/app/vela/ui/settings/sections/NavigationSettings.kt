@@ -103,6 +103,13 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.TollTransponder.set(context, it) },
             hint = stringResource(R.string.settings_toll_transponder_hint),
         )
+        // Asks before a drive with tolls starts (issue #909), off by default.
+        ToggleRow(
+            label = stringResource(R.string.settings_toll_warning),
+            checked = app.vela.ui.TollWarning.on.value,
+            onCheckedChange = { app.vela.ui.TollWarning.set(context, it) },
+            hint = stringResource(R.string.settings_toll_warning_hint),
+        )
 
         // Route bar (issue #228). Off by default: it is extra chrome on the nav screen, and the
         // congestion color already on the route line covers some of the same ground.

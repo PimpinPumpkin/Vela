@@ -424,6 +424,16 @@ off the list when it has been.
   source. The A-25 and A-30 bridges are in it as `crossing` roads with written periods: not yet
   seen on a phone, and the A-30's period ends 2027-01-31, the A-25's 2027-05-31.
 
+- "Warn before a route with tolls" (#909, `TollWarning`, SPEC 4.3), off by default. Seen on an
+  emulator with the Google-style chooser on a Delaware to Baltimore drive: the question, "Avoid
+  tolls this trip" re-planning without tolls with the chip on and `avoid_tolls` unwritten, the
+  next trip opening on the saved choice, the one-tap Start asking and Continue starting, and a
+  drive killed and resumed keeping the no-toll route. Not yet seen: the classic chooser, a phone,
+  a priced toll (A-25/A-30), "Don't ask again", a link set to start a drive, D-pad focus in the
+  dialog, how long the no-toll check takes on a phone (about 10 s on the emulator, and a one-tap
+  Start waits for it), and whether Google's avoid flag steers around London's Congestion Charge
+  zone, which decides whether a route through it is marked at all.
+
 - Louder and Loudest for a voice from the phone's engine (`SystemVoiceBoost`, a
   `LoudnessEnhancer` on Vela's audio session, issue #979; SPEC 9.1): the step-to-gain mapping is
   unit-tested only. Not yet heard on a phone with Google TTS or Samsung TTS, through Bluetooth,

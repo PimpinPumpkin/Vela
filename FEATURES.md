@@ -147,6 +147,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   it reaches the bridge, with the A-25's administration fee when there is no transponder. The rates
   are a file Vela downloads and a weekly job refreshes; a rate that is not refreshed lapses instead
   of showing an old price.
+- "Warn before a route with tolls" (off by default): Start on a drive marked "May have tolls" or
+  with a toll price asks first. "Avoid tolls this trip" plans the trip again without them and
+  leaves the saved Avoid tolls choice alone; Continue starts the drive. A drive started from
+  Android Auto does not ask.
 - Walking uses the open foot router. "Bike routes prefer bike lanes and quiet streets" is on by
   default.
 - Ride a GPX track: open or share a `.gpx` file with Vela and the trip to its end follows the

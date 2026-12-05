@@ -232,7 +232,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
-  `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `Topography`, `Traffic`,
+  `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
 - `MemoryPressure`, `PipMode` and `ConstrainedNetwork` hold runtime state, not a pref.
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
@@ -910,6 +910,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
+| Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
 
@@ -1700,6 +1701,31 @@ through what the plan avoided. They apply to DRIVE.
   river pays nothing. The A-25 grid prices a holiday as a weekend day; Vela prices a weekday
   holiday as a weekday. `TollFile` loads the newer of the bundled copy and the one downloaded
   from the `tolls` release, and loads a download before keeping it.
+- Toll warning (`TollWarning`, off by default, issue #909). Start in either chooser goes through
+  `tollCheckedStart`. It asks first when `TollWarning.shouldAsk` holds: the setting is on, the
+  trip is a drive, the Avoid tolls chip is off, and the active route has `Route.tolls`
+  `MAY_HAVE_TOLLS` or a price from the toll file (`routeTollText`). The `VelaDialog` title is "This
+  route has tolls" with the price under it, or "This route may have tolls" when there is no price.
+  "Avoid tolls this trip" is `MapViewModel.avoidTollsThisTrip`: the chip shows on
+  (`MapUiState.avoidTollsTrip`), the trip is planned again and the chooser stays open, and the
+  saved `avoid_tolls` pref is not written. `NavController.startNav` hands the choice to the drive
+  as `RoutingPrefs.tripAvoidTolls`, which the drive's fetches read through
+  `RoutingPrefs.avoidTollsNow`; `NavSession.stop` clears it, a drive resumed after the process is
+  killed restores it from `trip_avoid_tolls`, and the next trip the chooser plans opens on the
+  saved pref. Tapping the chip while the trip's choice is on turns it off; tapping it on saves it
+  as before. Continue starts the drive through the usual location and notification gates. "Don't
+  ask again" turns the setting off, whichever button is pressed. The place sheet's one-tap Start
+  and a link set to start a drive ask too. The "May have tolls" note comes from a second
+  directions request (`offerNoTollRoute`), so MapScreen waits for it (`awaitTollNote`, at most
+  10 s, settled per route set by `tollNoteEpoch`) with the chooser showing the route, decides on
+  the live state with the price worked out (`routeTollPriced`), and either starts or sets
+  `TollWarning.askNow`, which makes the chooser's gate show the question; with no gate drawn
+  within 1.5 s the drive starts. A Start tapped or directions closed during the wait drops the
+  pending start. The re-plan from here that a chooser Start sets off does not ask again
+  (`autoStartAsksTolls`). A route with neither a note nor a price
+  starts without asking: an alternate the comparison did not mark, a route set the no-toll answer
+  did not reach, and every unpriced route while the no-toll option is off. Android Auto starts
+  without asking.
 
 #### Walking
 
@@ -7937,6 +7963,7 @@ or last chip scrolls the row all the way to that end.
 - In drive mode both pickers show one "Avoid" label and four chips: Tolls, Highways, Ferries,
   Cameras. Cameras is the `FlockRouteAlert` switch and refetches through
   `RouteActions.camerasChanged`.
+- Start in both pickers can ask about tolls first (4.3, Avoids, Toll warning).
 - The endpoints card (`RouteTopCard`) menu has "Add to home screen". Its dialog takes a name (24
   characters), a glyph (`PoiIcons.SHORTCUT_ICON_KEYS`) and a themed look that copies the
   launcher's themed icons (pref `trip_shortcut_themed`), then pins the trip through

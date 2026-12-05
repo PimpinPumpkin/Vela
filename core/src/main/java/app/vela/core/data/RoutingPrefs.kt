@@ -16,6 +16,14 @@ object RoutingPrefs {
      *  with the defaults, so a reroute on a drive planned with Avoid tolls could put the tolls
      *  straight back (found 2026-09-16). MapViewModel keeps them in step with the prefs. */
     @Volatile var avoidTolls: Boolean = false
+
+    /** Avoid tolls for this trip only: the toll warning's "Avoid tolls this trip" (issue #909).
+     *  The drive's own fetches avoid tolls; the saved toggle ([avoidTolls], `avoid_tolls`) is left
+     *  as it is. Cleared by the next trip the chooser plans and by [app.vela.core.nav.NavSession.stop]. */
+    @Volatile var tripAvoidTolls: Boolean = false
+
+    /** What a fetch for the current drive uses: the saved toggle or this trip's. */
+    val avoidTollsNow: Boolean get() = avoidTolls || tripAvoidTolls
     @Volatile var avoidHighways: Boolean = false
     @Volatile var avoidFerries: Boolean = false
 

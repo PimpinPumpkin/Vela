@@ -1064,6 +1064,7 @@ fun MapScreen(
     // location and notification gates still get their say - a one-tap Start must not be a way to
     // skip the permission prompts that the picker's Start button honors. Consumed once, so a
     // later refetch (mode change, added stop) cannot silently launch a drive.
+    val tollStartScope = rememberCoroutineScope()
     LaunchedEffect(state.activeRoute, state.navigating) {
         // The route's follow-up work (road features along it, the camera count and detours) runs
         // on the CPU right after the route lands; starting the fly-in on top of it dropped the map
@@ -1071,7 +1072,35 @@ fun MapScreen(
         // The flag is taken after the wait: the wait can end this effect, because the work it
         // waits for changes the route (a saved route, a camera re-rank, the naming), and a start
         // taken before it was then lost.
-        if (state.activeRoute != null && !state.navigating && vm.autoStartPending()) { vm.awaitRouteWork(); if (vm.consumeAutoStart()) onStartNav() }
+        if (state.activeRoute != null && !state.navigating && vm.autoStartPending()) {
+            vm.awaitRouteWork()
+            if (vm.consumeAutoStart()) {
+                // "Warn before a route with tolls" (issue #909): once the route's toll note is in,
+                // decide on the trip as it is now; the chooser's gate shows the question. Should no
+                // gate take it (no chooser drawn), the drive starts as before. In its own scope:
+                // the note changes the route, which ends this effect, and the start is already
+                // taken. A Start tapped, or directions closed, during the wait drops it.
+                if (app.vela.ui.TollWarning.on.value && vm.autoStartAsksTolls) tollStartScope.launch {
+                    fun stale() = vm.state.value.navigating || !vm.state.value.directionsOpen
+                    vm.awaitTollNote()
+                    if (stale()) return@launch
+                    val s = vm.state.value
+                    val r = s.activeRoute
+                    val priced = r != null && s.travelMode == app.vela.core.model.TravelMode.DRIVE && !s.avoidTolls &&
+                        app.vela.ui.place.routeTollPriced(r)
+                    if (!app.vela.ui.TollWarning.shouldAsk(app.vela.ui.TollWarning.on.value, s.travelMode, s.avoidTolls, r?.tolls, priced)) {
+                        onStartNav()
+                        return@launch
+                    }
+                    app.vela.ui.TollWarning.askNow.value = true
+                    kotlinx.coroutines.delay(1500)
+                    if (app.vela.ui.TollWarning.askNow.value) {
+                        app.vela.ui.TollWarning.askNow.value = false
+                        if (!stale()) onStartNav()
+                    }
+                } else onStartNav()
+            }
+        }
     }
     if (showPreciseNeeded) {
         app.vela.ui.VelaDialog(
@@ -1937,6 +1966,7 @@ fun MapScreen(
                     avoidHighways = state.avoidHighways,
                     avoidFerries = state.avoidFerries,
                     onAvoidTolls = vm::setAvoidTolls,
+        onAvoidTollsThisTrip = vm::avoidTollsThisTrip,
                     onAvoidHighways = vm::setAvoidHighways,
                     onAvoidFerries = vm::setAvoidFerries,
                     onStartNav = onStartNav,
@@ -4112,6 +4142,7 @@ private fun BoxScope.ClassicDirectionsHost(
         avoidHighways = state.avoidHighways,
         avoidFerries = state.avoidFerries,
         onAvoidTolls = vm::setAvoidTolls,
+        onAvoidTollsThisTrip = vm::avoidTollsThisTrip,
         onAvoidHighways = vm::setAvoidHighways,
         onAvoidFerries = vm::setAvoidFerries,
         onSelectRoute = vm::selectRoute,

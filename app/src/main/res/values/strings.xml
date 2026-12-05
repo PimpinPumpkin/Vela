@@ -1605,6 +1605,13 @@
     <string name="route_toll_range_fee">Toll about %1$s to %2$s + %3$s fee</string> <!-- format: amounts -->
     <string name="settings_toll_transponder">I have a toll transponder</string>
     <string name="settings_toll_transponder_hint">Without one, a toll shown on a route includes the fee for a trip billed to your plate.</string>
+    <string name="settings_toll_warning">Warn before a route with tolls</string>
+    <string name="settings_toll_warning_hint">Start asks first on a drive with tolls: avoid them this trip, or continue. Your saved Avoid tolls choice does not change, and Android Auto starts without asking.</string>
+    <string name="toll_warn_title">This route has tolls</string>
+    <string name="toll_warn_title_may">This route may have tolls</string>
+    <string name="toll_warn_avoid">Avoid tolls this trip</string>
+    <string name="toll_warn_continue">Continue</string>
+    <string name="toll_warn_dont_ask">Don\'t ask again</string>
     <string name="nav_hold_controls">Pause or mute</string>
     <string name="nav_stop_offer_add">Add stop</string>
     <string name="nav_stop_offer_ahead">%1$s ahead</string>

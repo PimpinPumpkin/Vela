@@ -625,6 +625,8 @@ internal class NavController(
         // usable fix only, and a course only while moving.
         val from = s.myLocation?.takeIf { !s.myLocationStale && (s.myAccuracyM ?: 0f) <= 50f }
         val course = s.myBearing?.toDouble()?.takeIf { (s.mySpeed ?: 0f) >= 3f }
+        // "Avoid tolls this trip" (issue #909) rides with this drive's reroutes; NavSession.stop clears it.
+        app.vela.core.data.RoutingPrefs.tripAvoidTolls = s.avoidTolls && s.avoidTollsTrip
         navSession.start(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,
@@ -1024,6 +1026,7 @@ internal class NavController(
         navResumePrefs.edit()
             .putFloat("lat", dest.lat.toFloat()).putFloat("lng", dest.lng.toFloat())
             .putString("label", label).putString("mode", mode.name)
+            .putBoolean("trip_avoid_tolls", app.vela.core.data.RoutingPrefs.tripAvoidTolls)
             .putLong("at", System.currentTimeMillis())
             .apply()
     }
@@ -1090,7 +1093,12 @@ internal class NavController(
             }
             val origin = fresh?.myLocation ?: _state.value.myLocation
             if (origin == null) { host.showStatus(appContext.getString(R.string.mapvm_resume_waiting_gps)); return@launch }
-            val routes = runCatching { dataSource.directions(origin, dest, mode, emptyList()) }.getOrDefault(emptyList())
+            // The killed drive's avoids: the saved toggles and "Avoid tolls this trip" (issue #909).
+            val prefs = app.vela.core.data.RoutingPrefs
+            prefs.tripAvoidTolls = navResumePrefs.getBoolean("trip_avoid_tolls", false)
+            val routes = runCatching {
+                dataSource.directions(origin, dest, mode, emptyList(), prefs.avoidTollsNow, prefs.avoidHighways, prefs.avoidFerries)
+            }.getOrDefault(emptyList())
             var route = routes.firstOrNull()
             if (route?.provisional == true) route = host.nameIfNeeded(route)
             if (route == null) { host.showStatus(appContext.getString(R.string.mapvm_resume_failed)); clearPersistedNav(); return@launch }

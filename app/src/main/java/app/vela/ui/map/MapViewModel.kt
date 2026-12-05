@@ -400,6 +400,8 @@ data class MapUiState(
     // Route preference toggles (drive): honored on-device where the region graph carries the
     // avoid profiles; online falls back to a normal route (the public OSRM can't exclude).
     val avoidTolls: Boolean = false,
+    // avoidTolls is on for this trip only ("Avoid tolls this trip", issue #909), not saved.
+    val avoidTollsTrip: Boolean = false,
     val avoidHighways: Boolean = false,
     val avoidFerries: Boolean = false,
     val styleName: String = MapStyle.DEFAULT.label,
@@ -694,7 +696,7 @@ class MapViewModel @Inject constructor(
                     app.vela.diag.TripNote.add("settings: " + app.vela.diag.SettingsDump.line(appContext))
                     app.vela.diag.TripNote.add(
                         app.vela.core.replay.TripLog.routingNote(
-                            app.vela.ui.Units.imperial.value, app.vela.core.data.RoutingPrefs.avoidTolls,
+                            app.vela.ui.Units.imperial.value, app.vela.core.data.RoutingPrefs.avoidTollsNow,
                             app.vela.core.data.RoutingPrefs.avoidHighways, app.vela.core.data.RoutingPrefs.avoidFerries,
                             app.vela.core.data.RoutingPrefs.googleTraffic, navSession.liveRechecks, _state.value.travelMode.name,
                         ),
@@ -3396,7 +3398,7 @@ class MapViewModel @Inject constructor(
         val action = app.vela.ui.LinkAction.mode.value
         val hasTarget = (link.lat != null && link.lng != null) || !link.query.isNullOrBlank()
         if (link.directions || (action != app.vela.ui.LinkAction.PLACE && hasTarget)) {
-            if (action == app.vela.ui.LinkAction.START) autoStartOnRoute = true
+            if (action == app.vela.ui.LinkAction.START) { autoStartOnRoute = true; autoStartAsksTolls = true }
             diag.record("search", "link: ${if (link.directions) "directions" else "location"}, action $action")
             openDirectionsLink(link)
             return
@@ -3638,7 +3640,7 @@ class MapViewModel @Inject constructor(
                 pickingOrigin = false, pickingDest = false, pickingStop = false, pickOnMap = null, alongRouteDest = null,
                 editingStops = false, showSteps = false, previewStepIndex = null,
                 routes = emptyList(), activeRoute = null, transit = emptyList(), transitLoading = false, modeEtas = emptyMap(),
-                travelMode = mode, avoidTolls = avTolls, avoidHighways = avHighways, avoidFerries = avFerries,
+                travelMode = mode, avoidTolls = avTolls, avoidTollsTrip = false, avoidHighways = avHighways, avoidFerries = avFerries,
                 routeTrafficRequested = false, openSavedRouteId = null,
             )
         }
@@ -5982,6 +5984,12 @@ class MapViewModel @Inject constructor(
         private set(v) { field = v; if (v) autoStartArmedAtMs = android.os.SystemClock.elapsedRealtime() }
     @Volatile private var autoStartArmedAtMs = 0L
 
+    /** The pending start came from the place sheet's Start or a link set to start a drive, so it
+     *  asks about tolls like the chooser's Start (issue #909). False for the re-plan from here that
+     *  a chooser Start, which already asked, sets off. */
+    @Volatile var autoStartAsksTolls = false
+        private set
+
     /** A start is waiting for its route. It lapses after [AUTO_START_TTL_MS]: a link that found
      *  no place, or a search that failed, must not start the next route the user opens. */
     fun autoStartPending(): Boolean =
@@ -5996,6 +6004,7 @@ class MapViewModel @Inject constructor(
     /** Directions for the selected place, launching guidance as soon as a route exists. */
     fun startNavToSelected() {
         autoStartOnRoute = true
+        autoStartAsksTolls = true
         routeToSelected()
     }
 
@@ -6040,7 +6049,7 @@ class MapViewModel @Inject constructor(
         // Walking back to the car is the parking spot's whole point — default to WALK there.
         // Otherwise every session opens on the STICKY last-used mode (user 2026-07-11).
         val (avTolls, avHighways, avFerries) = stickyAvoid()
-        _state.update { it.copy(avoidTolls = avTolls, avoidHighways = avHighways, avoidFerries = avFerries) }
+        _state.update { it.copy(avoidTolls = avTolls, avoidTollsTrip = false, avoidHighways = avHighways, avoidFerries = avFerries) }
         syncRoutingAvoid()
         val fromLink = linkMode.also { linkMode = null }
         val mode = fromLink ?: if (sel.id.startsWith("parking:")) TravelMode.WALK else stickyTravelMode()
@@ -7025,16 +7034,29 @@ class MapViewModel @Inject constructor(
      *  session's own fetches (reroutes, rechecks) honor them too. */
     private fun syncRoutingAvoid() {
         val st = _state.value
-        app.vela.core.data.RoutingPrefs.avoidTolls = st.avoidTolls
+        // The chip shows the saved toggle or this trip's; only the saved one is the pref. The
+        // trip's reaches the drive at its start (NavController.startNav).
+        app.vela.core.data.RoutingPrefs.avoidTolls = st.avoidTolls && !st.avoidTollsTrip
         app.vela.core.data.RoutingPrefs.avoidHighways = st.avoidHighways
         app.vela.core.data.RoutingPrefs.avoidFerries = st.avoidFerries
     }
 
+    /** "Avoid tolls this trip" ([app.vela.ui.place.tollCheckedStart], issue #909): the trip is
+     *  planned again without tolls and the drive's reroutes keep avoiding them, but the saved
+     *  Avoid tolls toggle is not written. The next trip opens on the saved toggle. */
+    fun avoidTollsThisTrip() {
+        if (_state.value.avoidTolls) return
+        _state.update { it.copy(avoidTolls = true, avoidTollsTrip = true) }
+        syncRoutingAvoid()
+        route(_state.value.travelMode)
+    }
+
     fun setAvoidTolls(on: Boolean) {
-        if (_state.value.avoidTolls == on) return
+        // The chip turned off while this trip avoids tolls ends the trip's choice; on, it saves.
+        if (_state.value.avoidTolls == on && !_state.value.avoidTollsTrip) return
         appContext.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("avoid_tolls", on).apply()
-        _state.update { it.copy(avoidTolls = on) }
+        _state.update { it.copy(avoidTolls = on, avoidTollsTrip = false) }
         syncRoutingAvoid()
         route(_state.value.travelMode) // re-route with the new preference
     }
@@ -7134,6 +7156,9 @@ class MapViewModel @Inject constructor(
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
                 ensureActive()
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
+                val compareTolls = routes.isNotEmpty() && plan == null && mode == TravelMode.DRIVE && !s.avoidTolls && app.vela.ui.TollOption.on.value
+                val noteEpoch = ++tollNoteEpoch
+                tollNoteSettled.value = !compareTolls
                 _state.update {
                     it.copy(
                         routes = routes,
@@ -7161,8 +7186,8 @@ class MapViewModel @Inject constructor(
                 // re-applied traffic), exactly as picking an alternate does, so preview == nav.
                 if (routes.firstOrNull()?.provisional == true) selectRoute(0)
                 if (routes.isNotEmpty() && stops.isEmpty() && plan == null) offerSavedRoutes(origin, dest, mode, s.avoidTolls, s.avoidHighways, s.avoidFerries, ::stillWanted)
-                if (routes.isNotEmpty() && plan == null && mode == TravelMode.DRIVE && !s.avoidTolls && app.vela.ui.TollOption.on.value) {
-                    offerNoTollRoute(origin, dest, mode, stops, s.avoidHighways, s.avoidFerries, ::stillWanted)
+                if (compareTolls) {
+                    offerNoTollRoute(origin, dest, mode, stops, s.avoidHighways, s.avoidFerries, ::stillWanted, noteEpoch)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer route()/cleared — don't touch state on a dead job
@@ -7288,6 +7313,19 @@ class MapViewModel @Inject constructor(
 
     private var noTollJob: kotlinx.coroutines.Job? = null
 
+    /** Whether the latest route set's no-toll comparison is done (or was never asked for), and
+     *  which route set it belongs to ([tollNoteEpoch]): a cancelled older comparison cannot
+     *  settle a newer one. */
+    private val tollNoteSettled = MutableStateFlow(true)
+    private var tollNoteEpoch = 0
+
+    /** Wait (at most [capMs]) for the no-toll comparison that marks a route "May have tolls", so a
+     *  one-tap Start asks about tolls on what the chooser will show (issue #909). It is a second
+     *  directions request and took about 10 s on an emulator; the chooser shows the route meanwhile. */
+    suspend fun awaitTollNote(capMs: Long = 10_000L) {
+        kotlinx.coroutines.withTimeoutOrNull(capMs) { tollNoteSettled.first { it } }
+    }
+
     /** Ask Google for the same trip with tolls avoided and set the answer beside the routes on
      *  offer: the fastest says it may have tolls, the avoiding route says it has none, and each
      *  row already shows its time and distance ([app.vela.core.nav.TollCompare]). The avoiding
@@ -7295,38 +7333,46 @@ class MapViewModel @Inject constructor(
      *  while this ran (a mode switch, an edit, a saved route lifted to the top) is left alone. */
     private fun offerNoTollRoute(
         origin: LatLng, dest: LatLng, mode: TravelMode, stops: List<LatLng>,
-        avoidHighways: Boolean, avoidFerries: Boolean, stillWanted: () -> Boolean,
+        avoidHighways: Boolean, avoidFerries: Boolean, stillWanted: () -> Boolean, noteEpoch: Int,
     ) {
         noTollJob?.cancel()
         noTollJob = viewModelScope.launch {
-            val avoiding = runCatching { dataSource.directions(origin, dest, mode, stops, true, avoidHighways, avoidFerries) }
-                .getOrDefault(emptyList()).firstOrNull() ?: return@launch
-            ensureActive()
-            val latest = _state.value.routes
-            if (latest.isEmpty() || !stillWanted()) return@launch
-            val plan = withContext(Dispatchers.Default) {
-                app.vela.core.nav.TollCompare.plan(latest, avoiding, app.vela.core.nav.SavedRoutes::sameWay)
-            } ?: return@launch
-            val out = app.vela.core.nav.TollCompare.apply(latest, plan, avoiding)
-            val appended = plan.avoidingIdx == null
-            _state.update { st ->
-                if (st.routes !== latest || !stillWanted()) st
-                else {
-                    val active = st.routes.indexOfFirst { it === st.activeRoute }.takeIf { it >= 0 }?.let { out[it] } ?: st.activeRoute
-                    st.copy(
-                        routes = out, activeRoute = active,
-                        flockOnRoute = if (appended) emptyList() else st.flockOnRoute,
-                    )
-                }
-            }
-            if (_state.value.routes !== out) return@launch
-            // The list grew: the camera counts are index-aligned, so count again.
-            if (appended) {
-                invalidateCameraPlan()
-                refreshFlockOnRoute(out, cameraRoutePlan.epoch, origin, dest, mode, stops, false, avoidHighways, avoidFerries)
-            }
-            android.util.Log.i("VelaToll", "tolls: fastest may have tolls, avoiding route ${if (plan.avoidingIdx == null) "added" else "already on offer"}")
+            try { compareNoToll(origin, dest, mode, stops, avoidHighways, avoidFerries, stillWanted) }
+            finally { if (tollNoteEpoch == noteEpoch) tollNoteSettled.value = true }
         }
+    }
+
+    private suspend fun compareNoToll(
+        origin: LatLng, dest: LatLng, mode: TravelMode, stops: List<LatLng>,
+        avoidHighways: Boolean, avoidFerries: Boolean, stillWanted: () -> Boolean,
+    ) {
+        val avoiding = runCatching { dataSource.directions(origin, dest, mode, stops, true, avoidHighways, avoidFerries) }
+            .getOrDefault(emptyList()).firstOrNull() ?: return
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val latest = _state.value.routes
+        if (latest.isEmpty() || !stillWanted()) return
+        val plan = withContext(Dispatchers.Default) {
+            app.vela.core.nav.TollCompare.plan(latest, avoiding, app.vela.core.nav.SavedRoutes::sameWay)
+        } ?: return
+        val out = app.vela.core.nav.TollCompare.apply(latest, plan, avoiding)
+        val appended = plan.avoidingIdx == null
+        _state.update { st ->
+            if (st.routes !== latest || !stillWanted()) st
+            else {
+                val active = st.routes.indexOfFirst { it === st.activeRoute }.takeIf { it >= 0 }?.let { out[it] } ?: st.activeRoute
+                st.copy(
+                    routes = out, activeRoute = active,
+                    flockOnRoute = if (appended) emptyList() else st.flockOnRoute,
+                )
+            }
+        }
+        if (_state.value.routes !== out) return
+        // The list grew: the camera counts are index-aligned, so count again.
+        if (appended) {
+            invalidateCameraPlan()
+            refreshFlockOnRoute(out, cameraRoutePlan.epoch, origin, dest, mode, stops, false, avoidHighways, avoidFerries)
+        }
+        android.util.Log.i("VelaToll", "tolls: fastest may have tolls, avoiding route ${if (plan.avoidingIdx == null) "added" else "already on offer"}")
     }
 
     /** Save the route picked in the chooser under [name]. [keepStops] makes it a RUN: the trip's
@@ -8020,6 +8066,7 @@ class MapViewModel @Inject constructor(
         val trackRide = app.vela.core.data.TrackRide.isTrack(s.activeRoute)
         if (!demo && !trackRide && start != null && me != null && me.distanceTo(start.location) > START_FROM_ME_M) {
             autoStartOnRoute = true
+            autoStartAsksTolls = false // the chooser's Start asked already
             _state.update { it.copy(directionsOrigin = null) }
             showStatus(appContext.getString(R.string.mapvm_start_from_here))
             route(_state.value.travelMode)
