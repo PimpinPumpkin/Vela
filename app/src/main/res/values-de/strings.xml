@@ -1638,7 +1638,7 @@
     <string name="settings_limit_drop_voice">Laut aussprechen</string>
     <string name="settings_limit_drop_voice_hint">Teilt das neue Tempolimit auch mit der Navigationssprache mit. Aus zeigt nur die Karte an.</string>
     <string name="nav_limit_drop_card">Tempolimit %1$d %2$s voraus</string>
-    <string name="nav_limit_drop_spoken_kmh">Tempolimit voraus fällt auf %1$d %2$s</string>
+    <string name="nav_limit_drop_spoken_kmh">Tempolimit voraus fällt auf %1$d Kilometer pro Stunde</string>
     <string name="nav_limit_drop_spoken_mph">Tempolimit voraus fällt auf %1$d Meilen pro Stunde</string>
     <string name="route_toll_about">Maut ca. %1$s</string>
     <string name="route_toll_range">Maut ca. von %1$s bis %2$s</string>
