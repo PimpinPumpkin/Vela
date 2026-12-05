@@ -363,6 +363,132 @@ class LineNamerTest {
         assertEquals(listOf(ManeuverType.SLIGHT_RIGHT), strict(bend, bendLines("Pall Mall"), googleFarOff).map { it.type })
     }
 
+    // A path walked from (e0, n0) heading h0: each leg is (meters, degrees turned over it, right
+    // positive), with a vertex every 4 m, the way a tile draws a curve.
+    private class Walk(e0: Double, n0: Double, var h: Double) {
+        val pts = arrayListOf(e0 to n0)
+        fun go(len: Double, turn: Double = 0.0): Walk {
+            val steps = (len / 4.0).toInt().coerceAtLeast(1)
+            var (e, n) = pts.last()
+            repeat(steps) {
+                val mid = Math.toRadians(h + turn / steps / 2)
+                e += Math.sin(mid) * len / steps; n += Math.cos(mid) * len / steps
+                h += turn / steps
+                pts += e to n
+            }
+            return this
+        }
+    }
+    private fun line(name: String, w: Walk) = NamedLine(name, null, "secondary", w.pts.map { pt(it.first, it.second) })
+    // A straight street through [at] running [heading], 200 m either side.
+    private fun across(name: String, at: Pair<Double, Double>, heading: Double): NamedLine {
+        val dx = 200.0 * Math.sin(Math.toRadians(heading)); val dy = 200.0 * Math.cos(Math.toRadians(heading))
+        return NamedLine(name, null, "secondary", listOf(pt(at.first - dx, at.second - dy), pt(at.first + dx, at.second + dy)))
+    }
+
+    /** North on A Street, which curves [turn] degrees left over 40 m on its own line and is named
+     *  B Street from the far side of Cross Street, crossed straight on 20 m past the curve's peak
+     *  (a left there would be onto Cross Street). 300 m on, a right onto D Street. With
+     *  [keepName] the road is A Street throughout. */
+    private fun curveThenCrossing(turn: Double, keepName: Boolean = false): Pair<List<LatLng>, List<NamedLine>> {
+        val a = Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -turn)
+        val c = a.pts.last()
+        val b = Walk(c.first, c.second, -turn).go(300.0)
+        val corner = b.pts.last()
+        val beyond = Walk(corner.first, corner.second, -turn).go(100.0)
+        val drive = Walk(0.0, 0.0, 0.0).go(400.0).go(40.0, -turn).go(296.0).go(8.0, 90.0).go(300.0)
+        val lines = if (keepName) listOf(line("A Street", Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -turn).go(400.0)))
+            else listOf(line("A Street", a), line("B Street", b), line("B Street", beyond))
+        return drive.pts.map { pt(it.first, it.second) } to lines + across("Cross Street", c, 90.0 - turn) + across("D Street", corner, 90.0 - turn)
+    }
+
+    @Test fun aCurveOnTheRoadThenAStraightCrossingIntoANewNameIsARename() {
+        for (turn in listOf(60.0, 68.0)) {
+            val (drive, lines) = curveThenCrossing(turn)
+            for (strict in listOf(false, true)) {
+                val m = LineNamer.name(route(drive), lines, TravelMode.DRIVE, strict)!!.maneuvers
+                val label = "$turn deg strict=$strict: ${m.map { it.type to it.road }}"
+                // No turn on the curve: the next step is the real right onto D Street.
+                assertEquals(label, listOf(ManeuverType.DEPART, ManeuverType.TURN_RIGHT, ManeuverType.ARRIVE), m.map { it.type })
+                assertEquals(label, "A Street", m[0].road)
+                assertEquals(label, listOf("B Street"), m[0].renames.map { it.road })
+                assertEquals(label, "D Street", m[1].road)
+            }
+        }
+    }
+
+    @Test fun aCurveThatKeepsTheNameIsStillQuiet() {
+        val (drive, lines) = curveThenCrossing(60.0, keepName = true)
+        for (strict in listOf(false, true)) {
+            val m = LineNamer.name(route(drive), lines, TravelMode.DRIVE, strict)!!.maneuvers
+            assertEquals("strict=$strict", listOf(ManeuverType.DEPART, ManeuverType.TURN_RIGHT, ManeuverType.ARRIVE), m.map { it.type })
+            assertTrue(m[0].renames.isEmpty())
+        }
+    }
+
+    @Test fun aRightAngleTurnOntoAStreetDrawnFromPastTheCornerIsATurn() {
+        // A Street runs on through the corner; B Street's tile line starts 15 m past it.
+        val a = NamedLine("A Street", null, "secondary", listOf(pt(0.0, -200.0), pt(0.0, 700.0)))
+        val b = NamedLine("B Street", null, "secondary", listOf(pt(-15.0, 400.0), pt(-700.0, 400.0)))
+        for (strict in listOf(false, true)) {
+            val m = LineNamer.name(route(path(0.0 to 0.0, 0.0 to 400.0, -500.0 to 400.0)), listOf(a, b), TravelMode.DRIVE, strict)!!.maneuvers
+                .filter { it.type != ManeuverType.DEPART && it.type != ManeuverType.ARRIVE }
+            assertEquals("strict=$strict", listOf(ManeuverType.TURN_LEFT to "B Street"), m.map { it.type to it.road })
+        }
+    }
+
+    @Test fun aSlightLeftForkOffAStraightRoadIsStillASlightLeft() {
+        // A Street goes straight on; the line bears off onto B Street at the junction.
+        val a = NamedLine("A Street", null, "secondary", listOf(pt(0.0, -100.0), pt(0.0, 1000.0)))
+        for (fork in listOf(37.0, 40.0)) {
+            val end = Walk(0.0, 400.0, -fork).go(500.0).pts.last()
+            val b = NamedLine("B Street", null, "secondary", listOf(pt(0.0, 400.0), pt(end.first, end.second)))
+            for (strict in listOf(false, true)) {
+                val m = LineNamer.name(route(path(0.0 to 0.0, 0.0 to 400.0, end)), listOf(a, b), TravelMode.DRIVE, strict)!!.maneuvers
+                    .filter { it.type != ManeuverType.DEPART && it.type != ManeuverType.ARRIVE }
+                assertEquals("$fork deg strict=$strict", listOf(ManeuverType.SLIGHT_LEFT to "B Street"), m.map { it.type to it.road })
+            }
+        }
+    }
+
+    @Test fun aCurveThatEndsAtAForkIsStillATurn() {
+        // A Street curves 50 degrees left and goes on; the line bears 15 degrees more onto B
+        // Street where it leaves. The bend is mostly A Street's own, and the fork is still said.
+        val a = Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -50.0)
+        val fork = a.pts.last()
+        a.go(400.0)
+        val b = Walk(fork.first, fork.second, -65.0).go(400.0)
+        val onB = Walk(0.0, 0.0, 0.0).go(400.0).go(40.0, -50.0).also { it.h = -65.0 }.go(300.0)
+        val m = LineNamer.name(route(onB.pts.map { pt(it.first, it.second) }), listOf(line("A Street", a), line("B Street", b)), TravelMode.DRIVE)!!.maneuvers
+            .filter { it.type != ManeuverType.DEPART && it.type != ManeuverType.ARRIVE }
+        assertEquals(listOf(ManeuverType.TURN_LEFT to "B Street"), m.map { it.type to it.road })
+    }
+
+    @Test fun aCurveWhoseRoadGoesOnPastTheCornerIsStillATurn() {
+        // A Street curves 45 degrees left and at its end turns away right; the line goes straight
+        // on onto B Street, leaving the road it was on at a fork.
+        val a = Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -45.0)
+        val corner = a.pts.last()
+        val away = Walk(corner.first, corner.second, 30.0).go(300.0)
+        val b = Walk(corner.first, corner.second, -45.0).go(400.0)
+        val drive = Walk(0.0, 0.0, 0.0).go(400.0).go(40.0, -45.0).go(300.0)
+        val m = LineNamer.name(route(drive.pts.map { pt(it.first, it.second) }), listOf(line("A Street", a), line("A Street", away), line("B Street", b)), TravelMode.DRIVE)!!.maneuvers
+            .filter { it.type != ManeuverType.DEPART && it.type != ManeuverType.ARRIVE }
+        assertEquals(listOf(ManeuverType.SLIGHT_LEFT to "B Street"), m.map { it.type to it.road })
+    }
+
+    @Test fun aCurveOntoARoadThatComesFromElsewhereIsStillATurn() {
+        // A Street curves 50 degrees left into a roundabout: the ring comes up from the south
+        // through the entry and goes on the way the line does.
+        val a = Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -50.0)
+        val entry = a.pts.last()
+        val ring = Walk(entry.first, entry.second, 200.0).go(40.0).pts.reversed() + Walk(entry.first, entry.second, -40.0).go(300.0).pts.drop(1)
+        val drive = Walk(0.0, 0.0, 0.0).go(400.0).go(40.0, -50.0).also { it.h = -40.0 }.go(300.0)
+        val m = LineNamer.name(route(drive.pts.map { pt(it.first, it.second) }), listOf(line("A Street", a), NamedLine("Ring Road", null, "secondary", ring.map { pt(it.first, it.second) })), TravelMode.DRIVE)!!.maneuvers
+            .filter { it.type != ManeuverType.DEPART && it.type != ManeuverType.ARRIVE }
+        assertEquals(listOf(ManeuverType.SLIGHT_LEFT to "Ring Road"), m.map { it.type to it.road })
+    }
+
     @Test fun anglesClassify() {
         assertEquals(ManeuverType.SLIGHT_LEFT, LineNamer.classify(-40.0).first)
         assertEquals(ManeuverType.TURN_RIGHT, LineNamer.classify(90.0).first)

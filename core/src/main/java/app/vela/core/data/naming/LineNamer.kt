@@ -263,6 +263,36 @@ object LineNamer {
         // A bend belongs to a link when the line is on it within a turn window either side.
         fun stretchAt(i: Int) = stretches.firstOrNull { i + w >= it.from && i - w <= it.to }
         val announced = HashSet<LinkStretch>()
+        // A bend at [i] that the line makes on the before-road's own line, then goes straight on
+        // where that road ends and the next begins: the road curving, and a rename. Strict naming
+        // leaves a junction's samples unsure and the runs give them to the road before, so the
+        // name may change up to two turn windows past the peak.
+        fun curveThenRename(i: Int, before: NameRun): Boolean {
+            if (runName[i]?.name != before.name) return false
+            var j = i + 1
+            while (j < s.size && j <= i + 2 * w && runName[j]?.name == before.name) j++
+            if (j >= s.size || j > i + 2 * w) return false
+            val onward = runName[j]?.name ?: return false
+            // On the before-road's own line from the peak to within half a turn window of the
+            // name change. A corner where that road runs straight on fails at the peak.
+            var k = i; var last = Double.NaN
+            while (k < j) { last = idx.alignedBearing(s[k].pt, s[k].brg, before.name, STRICT_MAX_OFF_M) ?: break; k++ }
+            if (k == i || j - k > w / 2) return false
+            // Then on within half the bend of that road's last heading (a fork off a straight
+            // road leaves at the whole bend).
+            val p = (j + w / 2).coerceAtMost(s.lastIndex)
+            val ahead = s[p].brg
+            if (abs(RouteGeometry.bearingDelta(last, ahead)) >= abs(delta[i]) / 2) return false
+            // End to end: the before-road goes no farther (it forks or turns away there), the next
+            // road comes from no farther back (a road the line joins, a roundabout), and no other
+            // street runs beside the line just past that point or just before it.
+            val x = s[k - 1].pt
+            val q = (k - 1 - w / 2).coerceAtLeast(i)
+            return !idx.reaches(x, before.name, last) &&
+                !idx.reaches(x, onward, (ahead + 180.0) % 360.0, except = last) &&
+                !idx.besideOther(s[p].pt, ahead, onward, LOOSE_OFF_M) &&
+                !idx.besideOther(s[q].pt, s[q].brg, before.name, LOOSE_OFF_M)
+        }
 
         for (i in turns) {
             // Names come from right at the turn; the look-around only finds the highway a ramp joins
@@ -302,6 +332,13 @@ object LineNamer {
                 }
             }
             if (same && abs(a) < TURN_SAME_NAME_DEG) continue
+            // A bend on the before-road's own line that goes straight on into a new name is held
+            // to the same-name rule: under TURN_SAME_NAME_DEG it is that road's curve, and the new
+            // name a rename.
+            if (before != null && abs(a) < TURN_SAME_NAME_DEG && curveThenRename(i, before)) {
+                onBend?.invoke("  curve of ${before.name}, then a rename")
+                continue
+            }
             if (before == null && after == null && abs(a) < 45.0) continue
             val bIn = drive && beforeFar?.cls in FAST; val aIn = drive && afterFar?.cls in FAST
             // A bend in a highway that leads onto no other road is a curve.
@@ -597,6 +634,55 @@ object LineNamer {
             }
             return bestD
         }
+        /** The heading of the street named [name] at [p], turned to [brg]'s way: its nearest
+         *  segment within [maxOff] running within ALIGN_DEG of [brg], or null when it has none. */
+        fun alignedBearing(p: LatLng, brg: Double, name: String, maxOff: Double): Double? {
+            val gx = (p.lng * kx / cell).toInt(); val gy = (p.lat * 111_320.0 / cell).toInt()
+            var bestD = maxOff; var best: Double? = null
+            for (dx in -1..1) for (dy in -1..1) for (seg in grid[key(gx + dx, gy + dy)].orEmpty()) {
+                if (seg.line.name != name) continue
+                val diff = abs(RouteGeometry.bearingDelta(brg, seg.brg))
+                if ((if (diff > 90.0) 180.0 - diff else diff) > ALIGN_DEG) continue
+                val d = segDist(p, seg.a, seg.b)
+                if (d < bestD) { bestD = d; best = if (diff > 90.0) (seg.brg + 180.0) % 360.0 else seg.brg }
+            }
+            return best
+        }
+        /** True when a street not named [except] runs [brg]'s way beside [p]: within [maxOff] and
+         *  ALIGN_DEG, with [p] abreast of one of its segments rather than past either end. */
+        fun besideOther(p: LatLng, brg: Double, except: String, maxOff: Double): Boolean {
+            val gx = (p.lng * kx / cell).toInt(); val gy = (p.lat * 111_320.0 / cell).toInt()
+            for (dx in -1..1) for (dy in -1..1) for (seg in grid[key(gx + dx, gy + dy)].orEmpty()) {
+                if (seg.line.name == except) continue
+                val diff = abs(RouteGeometry.bearingDelta(brg, seg.brg)).let { if (it > 90.0) 180.0 - it else it }
+                if (diff > ALIGN_DEG) continue
+                val t = segT(p, seg.a, seg.b)
+                if (t > 0.0 && t < 1.0 && segDist(p, seg.a, seg.b) < maxOff) return true
+            }
+            return false
+        }
+        /** True when a street named [name] has part of its line [HEADING_SPAN_M] to [TURN_WINDOW_M]
+         *  from [x] on the side [toward] points to, leaving out segments that run [except]'s way
+         *  (within ALIGN_DEG: the other carriageway of a divided road). */
+        fun reaches(x: LatLng, name: String, toward: Double, except: Double? = null): Boolean {
+            val gx = (x.lng * kx / cell).toInt(); val gy = (x.lat * 111_320.0 / cell).toInt()
+            val ox = x.lng * kx; val oy = x.lat * 111_320.0
+            for (dx in -1..1) for (dy in -1..1) for (seg in grid[key(gx + dx, gy + dy)].orEmpty()) {
+                if (seg.line.name != name) continue
+                if (except != null && abs(RouteGeometry.bearingDelta(except, seg.brg)).let { if (it > 90.0) 180.0 - it else it } <= ALIGN_DEG) continue
+                val ax = seg.a.lng * kx - ox; val ay = seg.a.lat * 111_320.0 - oy
+                val bx = seg.b.lng * kx - ox; val by = seg.b.lat * 111_320.0 - oy
+                val n = (hypot(bx - ax, by - ay) / 2.0).toInt().coerceAtLeast(1)
+                for (m in 0..n) {
+                    val px = ax + (bx - ax) * m / n; val py = ay + (by - ay) * m / n
+                    val d = hypot(px, py)
+                    if (d < HEADING_SPAN_M || d > TURN_WINDOW_M) continue
+                    val brg = (Math.toDegrees(atan2(px, py)) + 360.0) % 360.0
+                    if (abs(RouteGeometry.bearingDelta(toward, brg)) < 90.0) return true
+                }
+            }
+            return false
+        }
         private fun segDist(p: LatLng, a: LatLng, b: LatLng): Double {
             val ax = a.lng * kx; val ay = a.lat * 111_320.0
             val bx = b.lng * kx - ax; val by = b.lat * 111_320.0 - ay
@@ -604,6 +690,14 @@ object LineNamer {
             val l = bx * bx + by * by
             val t = if (l == 0.0) 0.0 else ((px * bx + py * by) / l).coerceIn(0.0, 1.0)
             return hypot(px - t * bx, py - t * by)
+        }
+        /** Where [p]'s foot falls along the segment, 0 at [a] and 1 at [b], not clamped. */
+        private fun segT(p: LatLng, a: LatLng, b: LatLng): Double {
+            val ax = a.lng * kx; val ay = a.lat * 111_320.0
+            val bx = b.lng * kx - ax; val by = b.lat * 111_320.0 - ay
+            val px = p.lng * kx - ax; val py = p.lat * 111_320.0 - ay
+            val l = bx * bx + by * by
+            return if (l == 0.0) 0.0 else (px * bx + py * by) / l
         }
     }
 }

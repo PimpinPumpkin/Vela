@@ -1222,6 +1222,28 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   of the line. Runs under 40 m are absorbed.
 - A turn is announced when the name changes across it or it bends 70 degrees or more. A name
   change without a turn is a rename folded into the step before.
+- A bend under 70 degrees that the line makes on the road it came from, going straight on
+  where that road ends and the next begins, keeps the road: it is that road's curve, and the
+  new name a rename, as in Google's directions, which give no step there. All of these hold:
+  - From the bend's peak to within 16 m of where the name changes, at most 64 m past the peak,
+    the line is on the old road's own tile line, within 35 degrees and `STRICT_MAX_OFF_M`
+    (12 m). A corner where that road runs straight on fails at the peak.
+  - From there the line goes on within half the bend of the old road's last heading. A fork off
+    a straight road leaves at the whole bend.
+  - The two roads meet end to end. No part of the old road is 16 to 32 m on past that point (it
+    forks or turns away there). No part of the new one is 16 to 32 m back (a road the line
+    joins, a roundabout's ring), other than a carriageway running the old road's way. No other
+    street runs the line's way beside it within 30 m just past that point or just before.
+  - Measured with `NamingStudyTest.tileStepCensus` on the 46 lines in `google_lines`, both
+    modes: 5 of 983 steps change. Three slight turns where the road curves through a crossing
+    into a new name are renames (`boston-2` lenient, `hospital-1` both modes). On `denver-1` and
+    `denver-2` (lenient) a left made of two bends 32 m apart, the first on the old road's curve,
+    is a slight left at the second; Google's step there has no side. `StepAudit` over the same
+    steps: no turn the other way before or after, stated turns with no bend 4 to 2, bends unsaid
+    27 both. The end-to-end test keeps 5 steps the bend tests alone would drop: two roundabout
+    entries (`mk-1`, `prague-2`), a fork where the old road goes on east (`london-2`, both
+    modes) and a bend where the old road is divided and its other carriageway goes on
+    (`boston-2`).
 - Driving phrases come from link roads (`ramp=1` in `transportation`, car classes only), said
   once each the way a router that reads junctions says them. A sample is on a link when a link
   running its way is within `LINK_OFF_M` (12 m) and no named street is more than `LINK_TIE_M`
