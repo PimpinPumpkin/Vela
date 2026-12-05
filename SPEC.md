@@ -4671,7 +4671,8 @@ when the feature ids match. Two requests at most.
   the old results and the map framed them before the new ones. The camera's remembered center
   becomes its own target after the pan, at the view's zoom (`centerZoom`), so the map does not
   move: a center alone flies at the browse zoom (15.5).
-- Filters are local to the fetched results and also drop the map pins. "Open now" also asks
+- Filters are local to the fetched results and also drop the map pins; the pins and a pin tap
+  read the same filtered list (`pinnedPlaces`), so a tapped pin opens its own place. "Open now" also asks
   again: the fetch is about 60 results, and late at night nearly all of them are closed, so
   the chip calls `MapViewModel.searchOpenNow` (through `SearchActions`), which searches the
   same words with `search_open_now_phrase` ("open now") added, and Google answers with open

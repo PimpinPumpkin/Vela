@@ -2676,11 +2676,14 @@ private fun ambientShownOf(state: MapUiState): List<Place> =
 private fun ambientMarkersOf(state: MapUiState): List<MapMarker> =
     ambientShownOf(state).map { MapMarker(it.name, it.location, it.category, AmbientStability.prominenceOf(it), houseNumber = app.vela.core.util.PlaceNames.houseNumber(it.address), placeType = it.placeType) }
 
+/** The places with a pin on the map: [displayedPlaces] less what the results sheet's filters
+ *  (Open now, rating, price) dropped, whose surviving ids come up as [filteredIds] (null: no
+ *  filter on). The pins and the pin tap both read this list, so a tap's index is its own pin's. */
+internal fun pinnedPlaces(state: MapUiState, filteredIds: Set<String>?): List<Place> =
+    displayedPlaces(state).let { list -> if (filteredIds == null) list else list.filter { it.id in filteredIds } }
+
 private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMarker> =
-    displayedPlaces(state)
-        // The results sheet's filters (Open now / rating / price) report the surviving ids up;
-        // pins the LIST dropped must drop off the MAP too (user 2026-07-11). null = no filter on.
-        .let { list -> if (filteredIds == null) list else list.filter { it.id in filteredIds } }
+    pinnedPlaces(state, filteredIds)
         // A custom map's markers draw as pins in their own icon and color (savedPinData); here they
         // only frame the view and keep the tap index, except the one that is selected. A bike-share
         // station's pin is drawn from PIN_CATEGORY: its own category is the translated label.
@@ -3955,7 +3958,7 @@ private fun MapSurface(
         onNavZoomOverride = onNavZoomOverride,
         onPuckScreen = { x, y -> puckScreen.set(Offset(x, y)) },
         onPoiTap = vm::onPoiTap,
-        onMarkerTap = { i -> if (!chooserUp) displayedPlaces(state).getOrNull(i)?.let(vm::selectPlace) },
+        onMarkerTap = { i -> if (!chooserUp) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
         parkingSpot = state.parkingSpot,
         onParkingTap = { vm.showParkedCar(context.getString(R.string.map_parked_car)) },
         // Saved places stick out while browsing (issue #171): every list place + quick-save
