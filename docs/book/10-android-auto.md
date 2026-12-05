@@ -312,7 +312,11 @@ session's place list is not allowed on that display and crashes the app there.
 - A step's text is its short form (`NavStrings.cue`): "Exit 72B toward CA 113 N" in place of
   "Take exit 72B toward CA 113 North: Woodland". The host cuts the turn card to two lines and the
   "then" strip to one, and the arrow already shows the side, so the words lead with the exit
-  number and the sign. The cluster gets the same text.
+  number and the sign. On a host that draws inline images, "Exit 72B" appears as a green tab
+  and "CA 113 N" as a shield with its direction. A tab in "Keep left past exit 9" stays after
+  "past". If "Continue on 5" names the road this step signs as I-5 N, the cue reads
+  "Continue on I-5 N", including on a text-only cluster. A step that gives just I-5 gets the
+  shield without a letter ([SPEC 10.6](../../SPEC.md#106-android-auto)).
 - Distances round to 10 below 100 ft or m and to 50 above, and switch to miles at 1,000 ft and to
   kilometers at 1,000 m. Zero is allowed so the host can say "now".
 

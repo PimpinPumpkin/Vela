@@ -54,16 +54,17 @@ private val HISTORIC = Regex("""\bHist(oric)?\b""", RegexOption.IGNORE_CASE)
  *  route ("CA 99", "SR 520", "Highway 1"). Null for a place name or a street ("NE 8th Street"). */
 fun routeKey(label: String): Pair<String, String>? {
     val m = ROUTE_KEY.find(label.trim()) ?: return null
-    val prefix = m.groupValues[1].uppercase().replace(".", "").replace(" ", "")
-    val family = when (prefix) {
-        "I", "INTERSTATE" -> "I"
-        "US", "USHWY" -> "US"
-        "SR", "STATEROUTE", "HWY", "HIGHWAY" -> "S"
-        else -> if (prefix in STATE_PROVINCE) "S" else return null
-    }
+    val family = routeFamily(m.groupValues[1]) ?: return null
     return family to m.groupValues[2].uppercase()
 }
 private val ROUTE_KEY = Regex("""^(I|Interstate|US|U\.S\.|SR|State Route|Hwy|Highway|[A-Z]{2})[\s-]*(\d{1,4}[A-Za-z]?)\b""")
+
+internal fun routeFamily(raw: String): String? = when (val prefix = raw.uppercase().filter(Char::isLetter)) {
+    "I", "INTERSTATE" -> "I"
+    "US", "USHWY", "USHIGHWAY", "USROUTE" -> "US"
+    "SR", "STATEROUTE", "HWY", "HIGHWAY" -> "S"
+    else -> if (prefix in STATE_PROVINCE) "S" else null
+}
 
 /** Words a road name is made of when it only says its route number again ("State Route 9"). */
 private val ROUTE_WORDS: Set<String> = setOf(
