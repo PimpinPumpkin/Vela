@@ -444,6 +444,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - The time left on the car is green, yellow or red by traffic, like the route line.
+- Distances on the car show feet or meters near a turn, then miles or kilometers to a tenth.
 - The car's settings cover spoken directions, lane guidance, avoiding tolls, highways and ferries,
   and the traffic layer. With lane guidance off the car's turn card does not grow near a turn;
   the switch is also under Settings > Navigation.

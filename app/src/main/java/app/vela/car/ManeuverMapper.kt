@@ -105,21 +105,28 @@ object ManeuverMapper {
             .build()
     }
 
-    /** Meters → a car [Distance], rounded Google-style, in the user's unit system. */
+    /** Meters as a car [Distance] in the user's unit system: feet under 1,000 ft and meters under
+     *  1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the turn so the
+     *  host can say "now"; then miles or kilometers to a tenth, sent as the `_P1` units, which
+     *  always show the tenth. A host may draw a plain [Distance.UNIT_MILES] without its decimal,
+     *  and a turn a quarter mile off read "0 mi" (issue #1091). */
     fun carDistance(meters: Double, imperial: Boolean): Distance {
+        val m = meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
         return if (imperial) {
-            val feet = meters * 3.28084
+            val feet = m * 3.28084
             if (feet < 1000) Distance.create(roundStep(feet, if (feet >= 100) 50.0 else 10.0), Distance.UNIT_FEET)
-            else Distance.create(meters / 1609.344, Distance.UNIT_MILES)
+            else Distance.create(tenth(m / 1609.344), Distance.UNIT_MILES_P1)
         } else {
-            if (meters < 1000) Distance.create(roundStep(meters, if (meters >= 100) 50.0 else 10.0), Distance.UNIT_METERS)
-            else Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS)
+            if (m < 1000) Distance.create(roundStep(m, if (m >= 100) 50.0 else 10.0), Distance.UNIT_METERS)
+            else Distance.create(tenth(m / 1000.0), Distance.UNIT_KILOMETERS_P1)
         }
     }
 
     // Round to the nearest step, but allow 0 (at the turn / arrival the host renders "Now"). The old
     // coerceAtLeast(step) floored every distance to 10 ft/10 m so it never showed 0.
     private fun roundStep(v: Double, step: Double): Double = (Math.round(v / step) * step).coerceAtLeast(0.0)
+
+    private fun tenth(v: Double): Double = Math.round(v * 10) / 10.0
 
     /** The next-turn card for the [NavigationTemplate]: the next turn and the distance to it, as on
      *  the phone however far off it is, plus the following maneuver as the "then" step (Google's

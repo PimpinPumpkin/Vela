@@ -110,14 +110,8 @@ class NearbyCarScreen(
             .build()
     }
 
-    private fun distance(meters: Double): Distance = if (app.vela.ui.Units.imperial.value) {
-        val miles = meters / 1609.344
-        if (miles < 0.1) Distance.create(meters * 3.28084, Distance.UNIT_FEET)
-        else Distance.create(miles, Distance.UNIT_MILES)
-    } else {
-        if (meters < 1000) Distance.create(meters, Distance.UNIT_METERS)
-        else Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS)
-    }
+    private fun distance(meters: Double): Distance =
+        app.vela.car.ManeuverMapper.carDistance(meters, app.vela.ui.Units.imperial.value)
 
     // Runs once, from init: the first template is the loading one, so only the answer invalidates.
     private fun search(c: QuickCategories.Chip) {

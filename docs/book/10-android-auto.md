@@ -315,8 +315,12 @@ session's place list is not allowed on that display and crashes the app there.
   "Take exit 72B toward CA 113 North: Woodland". The host cuts the turn card to two lines and the
   "then" strip to one, and the arrow already shows the side, so the words lead with the exit
   number and the sign. The cluster gets the same text.
-- Distances round to 10 below 100 ft or m and to 50 above, and switch to miles at 1,000 ft and to
-  kilometers at 1,000 m. Zero is allowed so the host can say "now".
+- Every distance on the car goes through one function: the turn card, the cluster, the time-left
+  estimate, the nearby list and the route preview. Distances round to 10 below 100 ft or m and to
+  50 above, and switch to miles at 1,000 ft and to kilometers at 1,000 m. Zero is allowed so the
+  host can say "now". Miles and kilometers go to the host as `UNIT_MILES_P1` and
+  `UNIT_KILOMETERS_P1`, which always show the tenth: a host may draw a plain `UNIT_MILES` without
+  its decimal, and a turn a quarter mile off read "0 mi".
 
 A paused drive shows "Paused" in place of the turn card.
 

@@ -8180,6 +8180,12 @@ the same `:core` singletons as the phone (`CarDeps`).
   color when the route has no live traffic or the traffic is stale (`NavSession.trafficStale`).
   With a stop ahead the stop's time takes the same color: it describes the route, as the line
   does.
+- Every distance on the car (the turn card, the cluster's step, the time-left estimates, the
+  nearby rows and the route preview rows) is `ManeuverMapper.carDistance`: feet under 1,000 ft or
+  meters under 1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the
+  turn; then miles or kilometers to a tenth, sent as `UNIT_MILES_P1` and `UNIT_KILOMETERS_P1`,
+  which always show the tenth. A host may draw a plain `UNIT_MILES` without its decimal, and a
+  turn a quarter mile off read "0 mi" (issue #1091).
 - On the drive screen a drive paused on the phone shows a `MessageInfo` ("Paused") in place of
   the turn card. The card leads with the next turn however far off it is, as the phone's does, and
   draws its lanes only within `LANE_SHOW_M` (800 m). The road you are on is a pill the car map
