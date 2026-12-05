@@ -8095,6 +8095,12 @@ the same `:core` singletons as the phone (`CarDeps`).
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
+- When a snapshot returns, the car splits the current route at the displayed arrow's projection
+  inside its segment. On repeated road, `NavState.traveledM` selects the pass. The gray stroke
+  ends and the ahead stroke starts at the same point. The remaining part of that segment keeps
+  its full segment's traffic grade (first span containing the midpoint, end exclusive), or
+  lavender while paused. Off route, without a puck or without a match within `SNAP_MAX_M`
+  (40 m), the cut stays at guidance progress and does not pull the arrow onto the route.
 - `CarBridge` carries the phone controller's spoken alerts (cameras, speeding, closing soon) to a
   `CarToast`, and the route's lights, stop signs and speed cameras to the renderer. A drive
   started with the phone UI closed has no controller and gets neither.
