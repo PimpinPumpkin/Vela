@@ -232,7 +232,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
-  `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `Topography`, `Traffic`,
+  `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
 - `MemoryPressure`, `PipMode` and `ConstrainedNetwork` hold runtime state, not a pref.
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
@@ -909,6 +909,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
+| Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start in the route chooser asks first on a drive with tolls (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
 
@@ -1671,6 +1672,18 @@ through what the plan avoided. They apply to DRIVE.
   river pays nothing. The A-25 grid prices a holiday as a weekend day; Vela prices a weekday
   holiday as a weekday. `TollFile` loads the newer of the bundled copy and the one downloaded
   from the `tolls` release, and loads a download before keeping it.
+- Toll warning (`TollWarning`, off by default, issue #909). Start in either chooser goes through
+  `tollCheckedStart`. It asks first when `TollWarning.shouldAsk` holds: the setting is on, the
+  trip is a drive, the Avoid tolls chip is off, and the active route has `Route.tolls`
+  `MAY_HAVE_TOLLS` or a price from the toll file (`routeTollText`). The `VelaDialog` title is "This
+  route has tolls" with the price under it, or "This route may have tolls" when there is no price.
+  Avoid tolls is the chip's own `setAvoidTolls(true)`, kept for later trips like the chip: the
+  trip is planned again and the chooser stays open. Continue starts the drive through the usual
+  location and notification gates. "Don't ask again" turns the setting off, whichever button is
+  pressed. A route with neither a note nor a price starts without asking: an alternate the
+  comparison did not mark, a route set the no-toll answer did not reach, and every unpriced route
+  while the no-toll option is off. The place sheet's one-tap Start, a link that starts a drive,
+  and Android Auto start without asking.
 
 #### Walking
 
@@ -7811,6 +7824,7 @@ or last chip scrolls the row all the way to that end.
 - In drive mode both pickers show one "Avoid" label and four chips: Tolls, Highways, Ferries,
   Cameras. Cameras is the `FlockRouteAlert` switch and refetches through
   `RouteActions.camerasChanged`.
+- Start in both pickers can ask about tolls first (4.3, Avoids, Toll warning).
 - The endpoints card (`RouteTopCard`) menu has "Add to home screen". Its dialog takes a name (24
   characters), a glyph (`PoiIcons.SHORTCUT_ICON_KEYS`) and a themed look that copies the
   launcher's themed icons (pref `trip_shortcut_themed`), then pins the trip through

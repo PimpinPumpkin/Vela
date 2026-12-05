@@ -1649,6 +1649,8 @@ fun DirectionsPanel(
     // Keyed to the destination so opening directions for a different place starts
     // expanded again instead of inheriting the previous session's collapsed state.
     val collapsed = remember(destinationName) { mutableStateOf(false) }
+    // Start asks first on a drive with tolls while "Warn before a route with tolls" is on (#909).
+    val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTolls, onStartNav)
     // The body height is HAND-DRIVEN, the place/results sheets' exact grammar (user 2026-07-11:
     // the old collapse was a 6px threshold flip - no finger tracking, no inertia): drags move it
     // 1:1, release projects the throw's decay to the nearest end (0 = minimized, bodyMax = open)
@@ -2044,7 +2046,7 @@ fun DirectionsPanel(
                 if (routes.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = onStartNav, modifier = Modifier.weight(1f)) {
+                        Button(onClick = startClick, modifier = Modifier.weight(1f)) {
                             Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                             Text(stringResource(R.string.place_start))
                         }
@@ -2075,7 +2077,7 @@ fun DirectionsPanel(
             // it at the first pixel of travel had two Start buttons on screen mid-drag.
             app.vela.ui.SheetFold(startComposed, { ((160f - dirH.value) / 160f).coerceIn(0f, 1f) }) {
                 Button(
-                    onClick = onStartNav,
+                    onClick = startClick,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp),
                 ) {
                     Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp))

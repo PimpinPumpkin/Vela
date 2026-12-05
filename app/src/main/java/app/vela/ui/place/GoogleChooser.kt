@@ -137,6 +137,8 @@ fun GoogleStyleDirectionsPanel(
     val dim = SheetPalette.dim(dark)
     val collapsed = remember { mutableStateOf(true) } // Google opens at the summary, not the list
     val firstFocus = app.vela.ui.rememberDpadAutoFocus() // D-pad: the panel opens on the Drive tab
+    // Start asks first on a drive with tolls while "Warn before a route with tolls" is on (#909).
+    val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTolls, onStartNav)
     // A third, smaller state below the summary (issue #616): the time and Start on one line, so a
     // small screen can see the route. Handle tap: summary <-> minimized (list -> summary); swipe
     // down from the summary minimizes, swipe up restores; a map pan minimizes.
@@ -243,7 +245,7 @@ fun GoogleStyleDirectionsPanel(
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        Button(onClick = onStartNav) {
+                        Button(onClick = startClick) {
                             Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.place_start))
@@ -567,7 +569,7 @@ fun GoogleStyleDirectionsPanel(
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = if (compact) 6.dp else 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(onClick = onStartNav) {
+                    Button(onClick = startClick) {
                         Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.place_start))

@@ -338,6 +338,16 @@ rates are written into the file by hand, each with the last day it is used: 31 J
 the A-30, whose rates end then, and 31 May 2027 for the A-25, whose grid changes each 1 June. A
 rate not renewed by then lapses the same way. The roads' lines come from OpenStreetMap.
 
+"Warn before a route with tolls" (Settings > Navigation, off by default) makes Start in the
+chooser ask first on a drive whose route says "May have tolls" or shows a toll price. The
+question gives the price when Vela has one. Avoid tolls turns on the chooser's Avoid tolls chip,
+which plans the trip again and, like the chip, stays on for later trips; the chooser stays open
+so the new routes can be compared. Continue starts the drive. "Don't ask again" turns the warning
+off. The warning knows only what the route rows know, so a route with no toll note and no price
+starts without a question: a charge Google's avoid flag does not route around, an alternate the
+comparison did not mark, and every route while the no-toll route option is off and no price
+applies. The place sheet's one-tap Start, a link set to start a drive, and Android Auto never ask.
+
 The open router cannot avoid anything. The FOSSGIS profiles were built without excludable
 classes and a request carrying `exclude=` is rejected whole, so `OSRM_SUPPORTS_EXCLUDE` is
 false and the parameter is never sent.

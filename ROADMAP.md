@@ -371,6 +371,13 @@ off the list when it has been.
   source. The A-25 and A-30 bridges are in it as `crossing` roads with written periods: not yet
   seen on a phone, and the A-30's period ends 2027-01-31, the A-25's 2027-05-31.
 
+- "Warn before a route with tolls" (#909, `TollWarning`, SPEC 4.3), off by default: unit tests for
+  when it asks, the D-pad audit and a release build. Not yet seen on a phone: the dialog in both
+  pickers, Avoid tolls coming back to the chooser with the new routes, Continue through the
+  location and notification prompts, "Don't ask again", D-pad focus in the dialog, and whether
+  Google's avoid flag steers around London's Congestion Charge zone, which decides whether a route
+  through it is marked at all.
+
 - Louder and Loudest for a voice from the phone's engine (`SystemVoiceBoost`, a
   `LoudnessEnhancer` on Vela's audio session, issue #979; SPEC 9.1): the step-to-gain mapping is
   unit-tested only. Not yet heard on a phone with Google TTS or Samsung TTS, through Bluetooth,
