@@ -2588,6 +2588,12 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   ("Continue on Covell Boulevard"; a language without its own says its "continue onto"), or
   nothing when it names none, and the first turn's prompt comes when it is due. "Start your
   route" said at speed read as being told to start what the car was already doing.
+- A drive whose start says nothing (a rolling start on a departure that names no road, or an
+  English start whose first spoken step is near) says that step on its first fix with its
+  distance ("In half a mile, Merge onto I 80 East"), unless that step's own first line is due
+  within `NavEngine.OPEN_DUE_S` (8 s): its far band, or a merge's near band
+  (`NavEngine.openingStepLine`). The line counts as the step's far line. A rolling start on an
+  on-ramp said nothing for 27 s, until the merge's line.
 - Start at a standstill: the English opener is the first instruction alone, as Google's ("Head
   northeast on Covell Boulevard"); the other languages lead with their "starting navigation".
   When the first spoken step comes within `CONTINUE_MIN_M` (1.2 km) of the start

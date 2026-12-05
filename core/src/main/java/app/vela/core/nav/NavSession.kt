@@ -191,6 +191,8 @@ class NavSession @Inject constructor(
      *  is: no chime, no "Rerouting", no turn prompts for the old line, and the opener is said for
      *  the route that lands (or for the old one if none does). */
     @Volatile private var quietStart = false
+    /** The drive's start said nothing: its first fix may open it ([NavEngine.openingStepLine]). */
+    @Volatile private var openPending = false
 
     /** The units of the last fix, for a line spoken outside the per-fix loop ([resumeLine]). */
     @Volatile private var lastImperial = false
@@ -308,6 +310,7 @@ class NavSession @Inject constructor(
         // Nor do the last drive's reroute timers: a cooldown from it would skip this start's replan.
         rerouteStartedMs = 0L; lastRerouteAdoptMs = 0L; lastRerouteSpokeMs = 0L
         quietStart = false
+        openPending = false
         // The last drive's road and course say nothing about this one.
         synchronized(trackLock) { track.clear() }
         movingCourse = null; movingCourseAt = null; lastAdoptQuick = false
@@ -385,12 +388,12 @@ class NavSession @Inject constructor(
             // no road, as Google does; "Starting navigation. Start your route" said at speed read
             // as being told to start what the car was already doing.
             val rolling = rollingOpener(route, from, fromCourseDeg, lastImperial)
-            if (rolling == null) openerFor(route)?.let { voice.speakOpener(it) }
-            else {
+            val opener = if (rolling == null) openerFor(route) else {
                 note("start: already going the route's way")
                 _state.update { s -> s.copy(nav = s.nav.copy(startContinue = false)) }
-                if (rolling.isNotEmpty()) voice.speakOpener(rolling)
+                rolling.takeIf { it.isNotEmpty() }
             }
+            if (opener != null) voice.speakOpener(opener) else openPending = mode == TravelMode.DRIVE
         }
         diag.record(
             "nav",
@@ -487,6 +490,7 @@ class NavSession @Inject constructor(
 
     fun stop() {
         quietStart = false
+        openPending = false
         synchronized(walkAway) { walkAway.reset() }
         _walkWatch.value = false
         // A reroute canceled here ends without its own FAILED/adopted line, which made an export
@@ -717,7 +721,21 @@ class NavSession @Inject constructor(
                 line.text
             }
         }
-        val events = when {
+        // A drive whose start said nothing: on its first fix, the first step with its distance when
+        // its own line is not due soon ([NavEngine.openingStepLine]), counted as that step's first line.
+        var openEvents: List<NavEvent> = emptyList()
+        if (openPending) {
+            openPending = false
+            if (toTrackM < 0 && engineEvents.none { it is NavEvent.Speak }) {
+                NavEngine.openingStepLine(route, next.traveledM, speedMps ?: 0.0, imperial)?.let { (line, k) ->
+                    openEvents = listOf(NavEvent.Speak(line))
+                    next = if (k == next.stepIndex) next.copy(spoken = next.spoken + 0)
+                    else next.copy(chainedStep = k, chainedBands = setOf(0))
+                    note("start: the first step said with its distance")
+                }
+            }
+        }
+        val events = openEvents + when {
             toTrackM >= 0 -> engineEvents.filter { it !is NavEvent.Speak && it !is NavEvent.Haptic }
             starting -> engineEvents.filter { it !is NavEvent.Speak }
             else -> engineEvents

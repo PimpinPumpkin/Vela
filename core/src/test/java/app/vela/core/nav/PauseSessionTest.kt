@@ -180,4 +180,37 @@ class PauseSessionTest {
         val bare = plan.copy(legs = plan.legs.map { leg -> leg.copy(maneuvers = leg.maneuvers.mapIndexed { i, m -> if (i == 0) m.copy(road = null, instruction = "Start your route") else m }) })
         assertTrue(s.rollingOpener(bare, at(100.0, 3.0), 90.0, false) == "")
     }
+
+    /** East 800 m on a ramp that names no road, then a merge onto I 80 East for 1.2 km. */
+    private fun onRamp(): Route {
+        val poly = (0..200).map { at(it * 10.0, 0.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Start your route", poly.first(), 800.0, 60.0),
+            Maneuver(ManeuverType.MERGE, "Merge onto I 80 East", poly[80], 1200.0, 50.0, road = "I 80 East", ref = "I 80"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(2000.0, 110.0, null, ms)), 2000.0, 110.0, null)
+    }
+
+    @Test fun `a drive started rolling on a ramp says the merge ahead with its distance at once`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 0, lines = lines)
+        s.start(onRamp(), at(2000.0, 0.0), "Davis Depot", from = at(10.0, 2.0), fromCourseDeg = 90.0)
+        s.onLocation(at(15.0, 0.0), speedMps = 14.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("$lines", lines.size == 1 && lines[0].startsWith("In ") && lines[0].contains("Merge onto I 80 East"))
+        // The merge's own line still comes near it, and nothing else before.
+        var x = 15.0
+        while (x < 790.0) { x += 14.0; s.onLocation(at(x, 0.0), speedMps = 14.0, accuracyM = 5.0, bearingDeg = 90.0) }
+        assertTrue("$lines", lines.size == 2)
+        s.stop()
+    }
+
+    @Test fun `a drive whose first step is said soon anyway opens with that step's own line`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val r = onRamp()
+        // 150 m from the merge at 14 m/s: its own line is due now, so no opening line of its own.
+        assertTrue(NavEngine.openingStepLine(r, 650.0, 14.0, false) == null)
+        assertTrue(NavEngine.openingStepLine(r, 0.0, 14.0, false)?.second == 1)
+    }
 }

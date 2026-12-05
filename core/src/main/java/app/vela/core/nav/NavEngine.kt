@@ -1054,6 +1054,28 @@ object NavEngine {
 
     /** The first step from [from] on that says something ([quiet] ones skipped). */
     /** How far along [route] its first spoken step after the departure is; null with none. */
+    /** A drive whose start said nothing ([NavSession] opens it with no line when the departure
+     *  names no road, or the first spoken step is near): the first spoken step's line with its
+     *  distance ("In half a mile, Merge onto I 80 East") and that step's index, when its own first
+     *  line is not due within [OPEN_DUE_S] at [speedMps]. A merge's first line is its near band,
+     *  anything else its far band. Null when that line comes soon enough by itself. A start on an
+     *  on-ramp, rolling, said nothing for 27 s until the merge's line. */
+    internal fun openingStepLine(route: Route, alongM: Double, speedMps: Double, imperial: Boolean): Pair<String, Int>? {
+        val ms = route.maneuvers
+        if (ms.size < 2) return null
+        val k = nextSpoken(ms, 1)
+        val m = ms.getOrNull(k) ?: return null
+        if (m.type == ManeuverType.ARRIVE) return null
+        val dtn = geomFor(route).manAlong[k] - alongM
+        if (dtn <= 0.0) return null
+        val first = if (m.type == ManeuverType.MERGE) nearBand(speedMps) else farBand(speedMps)
+        if (dtn - first <= speedMps.coerceAtLeast(MIN_PACE_MPS) * OPEN_DUE_S) return null
+        return nav().inThen(spokenDistance(round10(dtn), imperial), m.spokenInstruction()) to k
+    }
+
+    /** See [openingStepLine]. */
+    const val OPEN_DUE_S = 8.0
+
     internal fun firstSpokenM(route: Route): Double? {
         val ms = route.maneuvers
         if (ms.size < 2) return null

@@ -281,6 +281,9 @@ off the list when it has been.
 - Road widths matched to Google's (#862, SPEC 6.3), the rest of the check: the route line on a
   residential street, bridges and tunnels, and painted roads (`paintedRoads`) inside a minor
   street. The widths and the frame rate were seen on a Pixel 4a.
+- A drive whose start would say nothing says its first step with the distance on the first fix
+  (SPEC 4.6, `openingStepLine`): session tests and a Davis mock drive on the emulator (580 m to the
+  first turn). Not yet heard on a rolling start onto a freeway ramp.
 - A town turn's last line comes about 9 s before the corner on a drive, 60 m at the least,
   where it came no later than 150 m out (SPEC 4.6, `townNearBand`): unit tests, a replayed
   trip and a Davis mock drive on the emulator. Not yet heard on a drive.
