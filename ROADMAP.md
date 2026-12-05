@@ -608,6 +608,10 @@ off the list when it has been.
   the baseline profile run warns instead of failing when it may not open a pull request. Each
   ran locally against the live servers and files. They are on main and none has run on GitHub
   yet.
+- Region downloads retry a request with no answer and take the region from OpenStreetMap
+  France's extracts when Geofabrik refuses the runner (SPEC 7.3). Run locally against Geofabrik
+  and against a local copy of the mirror's files for Djibouti. Not yet run on GitHub, and not
+  known: whether `download.openstreetmap.fr` answers the AWS-hosted runners Geofabrik refuses.
 - The car's time left is colored by traffic (#928): seen on a real Android Auto connection on a
   debug build. Not seen on a release build, on the desktop head unit or in heavy traffic.
 - Android Automotive 10 and 11 keep Vela in the home screen's map pane (#879): on the

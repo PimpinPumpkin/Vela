@@ -131,9 +131,14 @@ and a last job publishes the manifest. The rules that keep a bake from failing:
 
 - A rebake overwrites the same asset names. A new generation is forked only when a file format
   changes.
-- Every OSM extract comes through `scripts/fetch-pbf.sh`, which survives a mirror that
-  redirects in a circle or to a path that is not there, reads the region's dated files from the
-  mirror's listings when it must, and cuts a region out of a bigger extract (below).
+- Every OSM extract comes through `scripts/fetch-pbf.sh`, which survives a Geofabrik that
+  redirects in a circle or to a path that is not there, reads the region's dated files from
+  Geofabrik's listings when it must, and cuts a region out of a bigger extract (below).
+- A request with no answer is tried four times with random waits. Geofabrik refuses GitHub's
+  AWS-hosted runners, so when it still does not answer, the region comes from OpenStreetMap
+  France's extracts, cut again with their polygon to give the file a box. That covers about
+  half the catalog; any other region fails and the conductor retries it on another runner
+  ([SPEC 7.3](../../SPEC.md)).
 - Tools are pinned: planetiler 0.10.2 for the basemap; tippecanoe 2.79.0, go-pmtiles 1.31.2 and
   DuckDB 1.5.4 for places.
 - The basemap bake does not transliterate names: a street with no English name keeps its local
