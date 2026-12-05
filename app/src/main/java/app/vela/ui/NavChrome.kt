@@ -190,13 +190,22 @@ object PauseInBar {
  * dismissed instead, for anyone who would rather keep the route they chose unless they say so.
  *
  * "Leave it on screen" is deliberately not one of the choices.
+ *
+ * With the switch on, [minSave] is the least saving an unanswered offer is taken for (issue #1029).
+ * A smaller one is still shown and a tap still takes it; at zero it is dismissed.
  */
 object FasterRouteAuto {
     /** True = take it, false = let it go. */
     val accept = mutableStateOf(true)
 
+    /** Minutes an unanswered offer must save to be taken, one of [MIN_SAVE_CHOICES]; 0 is any. */
+    val minSave = mutableStateOf(0)
+
+    val MIN_SAVE_CHOICES = listOf(0, 3, 5, 10)
+
     fun init(context: Context) {
         accept.value = prefs(context).getBoolean(KEY, true)
+        minSave.value = prefs(context).getInt(MIN_KEY, 0)
     }
 
     fun set(context: Context, value: Boolean) {
@@ -204,8 +213,22 @@ object FasterRouteAuto {
         prefs(context).edit().putBoolean(KEY, value).apply()
     }
 
+    fun setMinSave(context: Context, minutes: Int) {
+        minSave.value = minutes
+        prefs(context).edit().putInt(MIN_KEY, minutes).apply()
+    }
+
+    /**
+     * Whether an offer nobody answered is taken. [savingSeconds] is the saving the card shows, and
+     * it is compared in the whole minutes the card prints (`formatDuration` rounds half up), so a
+     * card that reads "3 min" meets a 3 minute minimum.
+     */
+    fun takes(switchOn: Boolean, savingSeconds: Double, minMinutes: Int): Boolean =
+        switchOn && (minMinutes <= 0 || Math.round(savingSeconds / 60.0) >= minMinutes)
+
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "faster_route_auto"
+    private const val MIN_KEY = "faster_route_min_save"
 }
 
 /** Drives start north-up and flat instead of heading-up (issue #612, pref `nav_north_up`, off).

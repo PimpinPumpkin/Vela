@@ -212,6 +212,32 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.FasterRouteAuto.set(context, it) },
             hint = stringResource(R.string.settings_faster_auto_hint),
         )
+        // The least saving an unanswered offer is taken for (issue #1029), hidden with the switch.
+        if (app.vela.ui.FasterRouteAuto.accept.value) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.settings_faster_auto_min), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    val minFocus = remember { List(app.vela.ui.FasterRouteAuto.MIN_SAVE_CHOICES.size) { FocusRequester() } }
+                    app.vela.ui.FasterRouteAuto.MIN_SAVE_CHOICES.forEachIndexed { i, minutes ->
+                        FilterChip(
+                            selected = app.vela.ui.FasterRouteAuto.minSave.value == minutes,
+                            onClick = { app.vela.ui.FasterRouteAuto.setMinSave(context, minutes) },
+                            // The minutes print as the offer card prints its saving.
+                            label = {
+                                Text(
+                                    if (minutes == 0) stringResource(R.string.settings_faster_auto_min_any)
+                                    else app.vela.ui.formatDuration(minutes * 60.0)
+                                )
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier.dpadHighlight(CircleShape).dpadRowSibling(minFocus, i),
+                        )
+                    }
+                }
+                Hint(stringResource(R.string.settings_faster_auto_min_hint))
+            }
+        }
         GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_pause_in_bar),

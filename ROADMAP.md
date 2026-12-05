@@ -299,6 +299,9 @@ off the list when it has been.
 - A store chain's name search asks for the other branches around you when Google focuses one
   outside the area searched, and lists them nearest first (SPEC 3.2, Other locations of a
   business; #1030): unit tests; not yet seen on a phone with a far focus.
+- "Only when it saves at least" under "Take faster routes automatically" (#1029, SPEC 4.6,
+  Rechecks and faster routes): an unanswered offer that saves less is dismissed at zero. Unit
+  tests only. Not yet seen in Settings on a phone or on a drive with an offer.
 - A left into a parking lot or driveway through a median's turn pocket, said as one "Turn left"
   instead of "Turn slight left" and "Turn left" (`RouteGeometry.foldTurnLanes`): unit tests
   only. Not yet heard on a drive.
