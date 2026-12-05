@@ -135,6 +135,12 @@ class NavSession @Inject constructor(
     // the route the counter was armed for + how many short-interval rechecks it has spent.
     private var degradedRouteRef: Route? = null
     private var degradedFastRechecks = 0
+    // Crawl watch (issue #973): the car's progress along the line, one (elapsed ms, traveled m)
+    // per trusted fix over the last [CRAWL_WINDOW_MS], kept for the line it was measured on.
+    private val crawlSamples = ArrayDeque<Pair<Long, Double>>()
+    private var crawlLine: List<LatLng>? = null
+    private var crawlFastRechecks = 0
+    private var crawlSeenMs = 0L
     private var tripStartMs = 0L
     private var recheckJob: Job? = null
     // Reroute discipline: SINGLE-FLIGHT (two racing fetches used to swap the route twice, last
@@ -1225,6 +1231,23 @@ class NavSession @Inject constructor(
         }
     }
 
+    /** Feeds the crawl watch with this fix's progress along [route] and says whether the car
+     *  is crawling over the last [CRAWL_WINDOW_MS] (`crawling`). A new line starts it over. */
+    private fun crawlNow(now: Long, traveledM: Double, route: Route): Boolean {
+        if (route.polyline !== crawlLine) {
+            crawlLine = route.polyline
+            crawlSamples.clear()
+        }
+        crawlSamples.addLast(now to traveledM)
+        // Keep one sample at least a window old; drop the ones before it.
+        while (crawlSamples.size > 2 && now - crawlSamples[1].first >= CRAWL_WINDOW_MS) crawlSamples.removeFirst()
+        val (t0, m0) = crawlSamples.first()
+        val age = now - t0
+        // Too short, or a gap in the fixes (a tunnel) stretched it: no judgment.
+        if (age < CRAWL_WINDOW_MS || age > CRAWL_WINDOW_MS * 3 / 2) return false
+        return crawling(route, m0, traveledM, age / 1000.0)
+    }
+
     private fun maybeRecheck(loc: LatLng, nav: NavState) {
         if (replayMode) return // hermetic replays never fetch live traffic/routes
         if (app.vela.core.data.TrackRide.isTrack(_state.value.route)) return // a track ride never looks for another route
@@ -1248,9 +1271,15 @@ class NavSession @Inject constructor(
         val offLine = currentRoute != null && mode == TravelMode.DRIVE && RouteHeal.offGoogleLine(currentRoute)
         val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute) || offLine)
         val fastHeal = degraded && degradedFastRechecks < DEGRADED_FAST_TRIES
+        // A car crawling where the route expected it to move is in traffic the route does not
+        // show yet: it asks again sooner, a few times per crawl, until the jam shows or the car
+        // moves on (`crawling`).
+        val crawl = currentRoute != null && mode == TravelMode.DRIVE && crawlNow(now, nav.traveledM, currentRoute)
+        if (crawl) crawlSeenMs = now else if (now - crawlSeenMs >= CRAWL_RESET_MS) crawlFastRechecks = 0
+        val fastCrawl = crawl && crawlFastRechecks < CRAWL_FAST_TRIES
         // Spread by +/-25%, redrawn after every recheck: an exact 120 s beat is a rhythm every
         // install shares (see Jitter).
-        val interval = ((if (fastHeal) DEGRADED_RECHECK_INTERVAL_MS else RECHECK_INTERVAL_MS) * recheckSpread).toLong()
+        val interval = ((when { fastHeal -> DEGRADED_RECHECK_INTERVAL_MS; fastCrawl -> CRAWL_RECHECK_INTERVAL_MS; else -> RECHECK_INTERVAL_MS }) * recheckSpread).toLong()
         // A stand-in that waited for a turn to pass asks again soon, whatever the cadence.
         val retryDue = standInRetryAtMs in 1..now
         if (!retryDue && now - lastRecheckMs < interval) return
@@ -1263,6 +1292,10 @@ class NavSession @Inject constructor(
         standInRetryAtMs = 0L
         recheckSpread = app.vela.core.util.Jitter.factor()
         if (fastHeal && !retryDue) degradedFastRechecks++
+        else if (fastCrawl && !retryDue) {
+            crawlFastRechecks++
+            note("recheck: crawling where the route expected to move, asking early (${crawlFastRechecks} of $CRAWL_FAST_TRIES)")
+        }
         // Named remainingStops (not `remaining`) — the launch body below declares `remaining` for the
         // remaining DURATION, which would shadow this and hand a future edit seconds instead of stops.
         val remainingStops = synchronized(stopLock) { stops.drop(passedStops) }
@@ -2037,6 +2070,48 @@ class NavSession @Inject constructor(
         /** May this fix start a recheck: the phone's own position, good enough ([RECHECK_MAX_ACC_M]),
          *  and not already counted as off the line. */
         fun recheckFrom(trustedFix: Boolean, offRouteHits: Int): Boolean = trustedFix && offRouteHits == 0
+
+        /**
+         * True when a car that went from [fromM] to [toM] along [route] in [seconds] is crawling
+         * where the route expected it to move: it covered under [CRAWL_FRACTION] of what the
+         * route's own pace for the step it is on would cover, that pace is [CRAWL_MIN_PACE_MPS]
+         * or more (a town street with lights and stop signs never counts), the route shows no
+         * heavy traffic (level 2 or worse) there, and no traffic light, stop sign or step of the
+         * route lies from [CRAWL_SIGNAL_BEHIND_M] behind the window's start to
+         * [CRAWL_SIGNAL_AHEAD_M] ahead of the car: a queue at a light or a turn is not a jam.
+         */
+        fun crawling(route: Route, fromM: Double, toM: Double, seconds: Double): Boolean {
+            val ms = route.maneuvers
+            if (ms.size < 2 || seconds <= 0.0) return false
+            val at = DoubleArray(ms.size)
+            for (i in 1 until ms.size) at[i] = at[i - 1] + ms[i - 1].distanceMeters
+            val mid = (fromM + toM) / 2
+            val step = (ms.indices.lastOrNull { at[it] <= mid } ?: 0).coerceAtMost(ms.size - 2)
+            val m = ms[step]
+            if (m.durationSeconds <= 0.0 || m.distanceMeters <= 0.0) return false
+            val pace = m.distanceMeters / m.durationSeconds
+            if (pace < CRAWL_MIN_PACE_MPS) return false
+            if (toM - fromM >= CRAWL_FRACTION * pace * seconds) return false
+            val lo = fromM - CRAWL_SIGNAL_BEHIND_M
+            val hi = toM + CRAWL_SIGNAL_AHEAD_M
+            if (route.trafficSpans.any { it.level >= 2 && it.startMeters < hi && it.startMeters + it.lengthMeters > fromM }) return false
+            for (k in 1 until ms.size) {
+                val mk = ms[k]
+                if (at[k] in lo..hi && mk.type != ManeuverType.ARRIVE) return false
+                if ((mk.lightsBeforeM + mk.stopsBeforeM).any { at[k] - it in lo..hi }) return false
+            }
+            return true
+        }
+
+        /** The crawl watch (`crawling`). Constants in SPEC 4.6, Rechecks and faster routes. */
+        const val CRAWL_WINDOW_MS = 60_000L
+        const val CRAWL_FRACTION = 0.35
+        const val CRAWL_MIN_PACE_MPS = 12.0
+        const val CRAWL_SIGNAL_AHEAD_M = 200.0
+        const val CRAWL_SIGNAL_BEHIND_M = 30.0
+        const val CRAWL_RECHECK_INTERVAL_MS = 45_000L
+        const val CRAWL_FAST_TRIES = 4
+        const val CRAWL_RESET_MS = 120_000L
 
         /**
          * The congestion spans of [current] with the stretch from [traveledM] to [untilM] taken

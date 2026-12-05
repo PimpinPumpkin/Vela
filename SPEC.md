@@ -2749,6 +2749,14 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 RECHECK_INTERVAL_MS          120_000   each wait drawn +/-25% (Jitter), redrawn per recheck
 DEGRADED_RECHECK_INTERVAL_MS  20_000   while the route is degraded, same spread
 DEGRADED_FAST_TRIES                6   then back to the normal interval
+CRAWL_RECHECK_INTERVAL_MS     45_000   while the car crawls (NavSession.crawling), same spread
+CRAWL_FAST_TRIES                   4   per crawl, then back to the normal interval
+CRAWL_RESET_MS               120_000   a crawl this long over starts the count again
+CRAWL_WINDOW_MS               60_000   progress along the line is judged over this
+CRAWL_FRACTION                  0.35   under this share of the step's own pace is a crawl
+CRAWL_MIN_PACE_MPS                12   a step timed slower than this never counts
+CRAWL_SIGNAL_AHEAD_M             200   a light, stop sign or step this far ahead excuses it
+CRAWL_SIGNAL_BEHIND_M             30   ... or this far behind where the window started
 NETWORK_BACK_MIN_GAP_MS       10_000   NavSession.onNetworkBack at most this often
 MIN_RECHECK_DISTANCE_M         1_500   no recheck this near the destination
 SAME_COURSE_M                    250   a candidate within this of the current line is the same course
@@ -2758,6 +2766,18 @@ STAND_IN_RETRY_MS             15_000   a stand-in whose new first turn was out o
 STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the car round asks again after this
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
 ```
+
+A car crawling where the route expected it to move rechecks on `CRAWL_RECHECK_INTERVAL_MS`, up
+to `CRAWL_FAST_TRIES` times per crawl (`NavSession.crawling`, issue #973). Each trusted fix adds
+its progress along the line to a one-minute window. Crawling is under `CRAWL_FRACTION` of the
+distance the route's own pace for the step the car is on would cover in that time, on a step
+timed at `CRAWL_MIN_PACE_MPS` or faster, with no heavy traffic (level 2 or worse) shown on the
+stretch and no traffic light, stop sign or route step from `CRAWL_SIGNAL_BEHIND_M` behind the
+window's start to `CRAWL_SIGNAL_AHEAD_M` ahead of the car. A town street and a queue at a light
+or a turn never count. A window stretched past 1.5 times its length by a gap in the fixes is not
+judged, and a new line starts it over. Once a recheck brings the jam onto the line, the stretch
+shows heavy traffic and the normal interval resumes. The trip notes each early ask
+(`recheck: crawling where the route expected to move`).
 
 A validated default network (the view model's network callback) calls `onNetworkBack`: on a
 degraded route it clears the recheck clock, so the next fix rechecks. A drive that starts on a

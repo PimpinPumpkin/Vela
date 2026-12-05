@@ -284,8 +284,9 @@ off the list when it has been.
 - Traffic on the road being driven follows each re-check (#973, SPEC 4.6): a same-course
   re-check's jams replace the line's ahead of the car; one that goes round reads the road being
   driven from Google's alternate on it (arrival time, colors, and the baseline for an offer), or
-  colors only the stretch the two share. Session tests; a jam that forms mid-drive cannot be
-  staged on the rigs. Not yet seen on a drive.
+  colors only the stretch the two share. A car crawling where the route expected it to move asks
+  every 45 s, four times per crawl (`crawling`). Unit and session tests; a jam that forms
+  mid-drive cannot be staged on the rigs. Not yet seen on a drive.
 - A drive whose start would say nothing says its first step with the distance on the first fix
   (SPEC 4.6, `openingStepLine`): session tests and a Davis mock drive on the emulator (580 m to the
   first turn). Not yet heard on a rolling start onto a freeway ramp.

@@ -453,6 +453,11 @@ starts on a degraded route asks on its first fix, since the network is usually b
   that formed after the route was fetched turns the line red, on the car screen and in the
   notification too, and one that cleared goes back to blue. The road behind you keeps what it
   had. The route itself is not swapped: the same line, with fresher colors.
+- Stuck in traffic the route does not show: the next recheck comes sooner. When the car has
+  covered under a third of what the route's pace expects over the last minute, on a road timed
+  at 12 m/s or faster, it asks every 45 seconds instead of two minutes, four times at most per
+  crawl. A town street, a queue at a light, a stop sign or a turn, and a jam already shown in
+  red do not count, so it stops once the jam is on the line.
 - Another course, with live traffic: it most often goes round a jam on your road. Google's
   reply also carries alternates, and the one that keeps to your road has your road's time and
   traffic now. That time corrects the arrival time, its jams color your line, and an offer is
