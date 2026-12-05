@@ -25,6 +25,11 @@ class RoadSignsTest {
         val signs = roadSigns("Turn right onto State Hwy 113", explicitRef = "SR 113")
         assertEquals(listOf("SR 113"), signs.map { it.label })
         assertEquals(listOf("CA 113"), roadSigns("Turn right onto State Hwy 113", explicitRef = "CA 113").map { it.label })
+        // A ref of another system with the same number: "SH 71" (Texas, New Zealand), "US 50".
+        assertEquals(listOf("SH 71"), roadSigns("Turn right onto W Hwy 71", explicitRef = "SH 71").map { it.label })
+        assertEquals(listOf("US 50"), roadSigns("Merge onto Hwy 50", explicitRef = "US 50").map { it.label })
+        // With no ref, the name's number is still a shield.
+        assertEquals(listOf("HWY 71"), roadSigns("Turn right onto W Hwy 71").map { it.label })
     }
 
     @Test fun `routes of different kinds with one number stay apart`() {

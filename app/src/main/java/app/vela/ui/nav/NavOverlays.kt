@@ -700,6 +700,11 @@ internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
         if (HIST_AFTER.matchesAt(text, m.range.last + 1)) return@forEach
         val label = m.value.trim().replace(WS_RUN, " ").uppercase()
         val k = routeKey(label)
+        // A bare "Hwy 71" in a name says no system: it is the route the card already shields with
+        // that number ("SH 71", "US 50"), not a second one.
+        val bareHwy = label.startsWith("HWY")
+        val number = app.vela.core.nav.parseRouteRef(label).number
+        if (bareHwy && number.isNotEmpty() && out.any { !it.isExit && app.vela.core.nav.parseRouteRef(it.label).number == number }) return@forEach
         if (seen.add(k)) out.add(Sign(isExit = false, label = label))
         else {
             val i = out.indexOfFirst { !it.isExit && routeKey(it.label) == k }
