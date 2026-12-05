@@ -710,6 +710,8 @@
     <string name="mapscreen_other_locations">Show other locations</string>
     <string name="settings_other_locations_auto">Find other locations automatically</string>
     <string name="settings_other_locations_auto_hint">When a name search lands on one place, also ask Google for its other locations. That is a few more requests to Google with each such search. Off, a \"Show other locations\" button does it when you tap it.</string>
+    <string name="settings_result_tap_zoom">Zoom in on a tapped result</string>
+    <string name="settings_result_tap_zoom_hint">Off, a result\'s pin tapped on the map keeps your zoom, and the map moves only if the pin would be hidden.</string>
     <string name="mapscreen_view_map">View map</string>
     <string name="intent_home_unset">Set Home first (search page, under the search bar)</string>
     <string name="intent_work_unset">Set Work first (search page, under the search bar)</string>

@@ -230,6 +230,14 @@ Otherwise, when the first result is a country, a state, a city or a postal code,
 it at that kind's own zoom (`areaZoom`), because Google sends an area with no bounds. Any other
 search frames its first 12 results, leaving out a stray far from the rest.
 
+Opening a result flies the map to it at the browse zoom (15.5), or keeps the zoom when the map
+is already closer. With Settings > Search > "Zoom in on a tapped result" off, a pin tapped on the
+map keeps the zoom whatever it is, and the map moves only when the pin would sit under the sheet,
+the side panel or the search bar, and only as far as it must (`ResultCamera`). A row tapped in the
+list still flies, because its place can be off screen. Closing the place, with Back, the X or a
+swipe, returns the map to the view the results had before it opened, also after tapping through
+several pins, unless you moved the map yourself while it was open.
+
 ### Other locations of a business
 
 Google answers a business name with one focused place wherever the map is. It answers a city, a
