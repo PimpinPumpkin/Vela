@@ -70,9 +70,21 @@ data class Maneuver(
         return letter?.let { "$r $it" } ?: r
     }
 
+    private val sparseFork = app.vela.core.nav.resolveSparseFork(this)
+
+    /** A fork's selected route is part of the decision, including in the form without street names. */
+    fun guidanceInstruction(withRoad: Boolean = true): String =
+        sparseFork?.text ?: if (withRoad) instruction else instructionNoRoad ?: instruction
+
+    /** A trip stores road and ref but no separate heading. Keep the fork's decision in those fields. */
+    internal fun forTripLog(): Maneuver {
+        val fork = sparseFork ?: return this
+        if (fork.tripRef == null && fork.tripRoad == null) return this
+        return copy(road = fork.tripRoad ?: road, ref = fork.tripRef ?: ref, refHeading = null)
+    }
+
     /** What the VOICE should say for this maneuver, honoring the spoken-street-names preference. */
-    fun spokenInstruction(): String =
-        if (app.vela.core.nav.SpokenRoadNames.enabled) instruction else instructionNoRoad ?: instruction
+    fun spokenInstruction(): String = guidanceInstruction(app.vela.core.nav.SpokenRoadNames.enabled)
 
     /** The road (name, ref) you are on [traveledM] meters past this maneuver: the last rename
      *  already passed, else the road the maneuver itself entered. */

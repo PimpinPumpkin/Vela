@@ -1,11 +1,13 @@
 package app.vela.core.nav
 
+import app.vela.core.i18n.EnNavStrings
 import app.vela.core.model.Lane
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
+import app.vela.core.replay.TripLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,18 +35,49 @@ class HighwayVoiceTest {
     }
 
     /** Drives [r] from [fromM] to [toM] at [mps], one fix a second; each spoken line with the step it belonged to. */
-    private fun drive(r: Route, fromM: Double, toM: Double, mps: Double, startStep: Int = 1): List<Pair<Int, NavEvent.Speak>> {
+    private fun drive(r: Route, fromM: Double, toM: Double, mps: Double, startStep: Int = 1, cornerQuiet: Boolean = false): List<Pair<Int, NavEvent.Speak>> {
         var state = NavState(stepIndex = startStep, traveledM = fromM)
         val out = ArrayList<Pair<Int, NavEvent.Speak>>()
         var m = fromM
         while (m <= toM) {
             val step = state.stepIndex
-            val (next, events) = NavEngine.update(r, state, at(m), imperial = true, speedMps = mps)
+            val (next, events) = NavEngine.update(r, state, at(m), imperial = true, speedMps = mps, cornerQuiet = cornerQuiet)
             events.filterIsInstance<NavEvent.Speak>().forEach { out += step to it }
             state = next
             m += mps
         }
         return out
+    }
+
+    @Test fun `the ordinary prompts for a number-only fork keep the selected arm`() {
+        val mode = SpokenDetail.mode
+        val names = SpokenRoadNames.enabled
+        try {
+            for ((type, heading, expected) in listOf(
+                Triple(ManeuverType.FORK_LEFT, "N", "Keep left onto Interstate 5 North"),
+                Triple(ManeuverType.KEEP_RIGHT, "S", "Keep right onto Interstate 5 South"),
+            )) for (separate in listOf(false, true)) {
+                val fork = Maneuver(type, "Take 5", at(2000.0), 1000.0, 100.0, road = "5",
+                    ref = if (separate) "I-5" else "I-5 $heading", refHeading = heading.takeIf { separate }, instructionNoRoad = "5")
+                val live = route(3000.0, listOf(fork))
+                val replay = TripLog.parse(TripLog.encodeRoute(live)).route!!
+                for (detail in SpokenDetail.Mode.entries) for (sayNames in listOf(true, false)) {
+                    SpokenDetail.mode = detail
+                    SpokenRoadNames.enabled = sayNames
+                    for (quiet in listOf(true, false)) {
+                        val r = if (quiet) live else replay
+                        val said = drive(r, 500.0, 2000.0, 10.0, cornerQuiet = quiet).map { it.second.text }
+                        assertEquals("$detail $said", if (detail != SpokenDetail.Mode.FULL) 1 else if (quiet) 2 else 3, said.size)
+                        assertTrue(said.toString(), said.all { expected in EnNavStrings.expandForSpeech(it) })
+                        val prepared = NavEngine.upcomingPrompts(r, 1, emptySet(), 10.0, true, count = 1, nearestFirst = false, cornerQuiet = quiet)
+                        assertEquals(said, prepared)
+                    }
+                }
+            }
+        } finally {
+            SpokenDetail.mode = mode
+            SpokenRoadNames.enabled = names
+        }
     }
 
     @Test fun `an exit, the fork on its ramp and the merge after it take four lines at highway pace`() {
@@ -65,6 +98,16 @@ class HighwayVoiceTest {
         assertTrue(forkFar.text, forkFar.text.startsWith("In a quarter mile, Use the right 2 lanes to keep slight right"))
         assertEquals("Keep slight right toward I 80 West, then merge onto I 80 West", forkNow.text)
         assertTrue(lines.none { it.first == 3 })
+    }
+
+    @Test fun `a tight then drops the next street without losing the signed fork`() {
+        val r = route(4000.0, listOf(
+            Maneuver(ManeuverType.FORK_LEFT, "Take 5", at(2000.0), 60.0, 3.0, ref = "I-5 N", instructionNoRoad = "5"),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Covell Boulevard", at(2060.0), 1940.0, 100.0,
+                road = "Covell Boulevard", instructionNoRoad = "Turn right"),
+        ))
+        val said = drive(r, 1400.0, 2120.0, 20.0).map { it.second.text }
+        assertTrue(said.toString(), "Keep left onto I-5 N, then turn right" in said)
     }
 
     @Test fun `the lines prepared for an exit at highway pace are the lines said`() {

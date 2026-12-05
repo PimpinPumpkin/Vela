@@ -2308,6 +2308,15 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - An English fork is "Keep left" or "Keep right" whatever its angle (`EnNavStrings.phrase`), as
   Google's voice and card say it; "slight" and "sharp" are dropped. The other languages keep
   their own words.
+- If a fork or keep says only a road number ("5" or "Take 5"), the voice
+  and Android Auto cue use its maneuver side and the matching route entered. `I-5 N`, or `I-5`
+  with `refHeading` set to `N`, gives "Keep left onto Interstate 5 North" in speech, including
+  repeats, Brief, Highway exits only and with street names off. The separate letter belongs only
+  to the step's own ref. A branch letter (`I-35W`) or business suffix stays part of the number's
+  label. A single route without a clear signed direction keeps that label without a compass letter.
+  An unrecognized or competing route leaves only the side. The number never supplies an exit or
+  a compass direction. A step with no known fork side or with other guidance in its street-free
+  instruction keeps its wording.
 - On a drive, a fork or keep whose sign names places only says them on its far line as Google's
   second sentence (`followSignsLine`, `NavStrings.followSigns`, English): "In half a mile, keep
   left. Follow signs for Sacramento and South Lake Tahoe". A sign with
@@ -3949,6 +3958,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   Counts and milliseconds only.
 - An `M` line's text may be followed by tab-separated fields: the road the turn enters, its
   ref, and the step's duration. A replay needs the first two for the callout and the shield.
+  A number-only fork saves its separately signed direction in the existing ref. If signs for
+  the same route disagree, the route labels in these fields stay unsigned. The raw instruction
+  and any street name are unchanged. An older recording without a direction stays unsigned.
   Remaining time is the sum of the step durations ahead; a file without them has the route's
   time shared out by step length at parse.
 - A `T` line after `RD` carries the congestion spans (`level:startMeters:lengthMeters;...`), so

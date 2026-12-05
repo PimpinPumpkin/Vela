@@ -85,7 +85,7 @@ object ManeuverMapper {
      *  within [app.vela.ui.nav.LANE_SHOW_M]. */
     fun carStep(m: VelaManeuver, lanes: Boolean = true): Step {
         val short = app.vela.core.util.RoadNameShort
-        val said = short.inText(app.vela.core.i18n.NavStringsRegistry.current().cue(m.instruction), m.road)
+        val said = short.inText(app.vela.core.i18n.NavStringsRegistry.current().cue(m.guidanceInstruction()), m.road)
             .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(short::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }
         // A turn OpenStreetMap bans that Google's route keeps (TurnBans) says so on the car too.
         val cue: CharSequence = if (m.mayBeBanned && bannedNote.isNotBlank()) "$said ($bannedNote)" else said
