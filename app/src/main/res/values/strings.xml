@@ -706,6 +706,9 @@
     <string name="mapscreen_filter_open_now">Open now</string>
     <!-- Not shown. Added to a search sent to Google when "Open now" is on, to ask for places open now. Use the words Google Maps understands in your language, lower case. -->
     <string name="search_open_now_phrase">open now</string>
+    <string name="search_open_now_none">Nothing is open now. Showing all results.</string>
+    <string name="settings_open_now_default">Open now on by default</string>
+    <string name="settings_open_now_default_hint">Searches for a kind of place, like coffee or pizza, start with the Open now filter on. Names and addresses show every result.</string>
     <string name="mapscreen_more_results">More results</string>
     <string name="mapscreen_other_locations">Show other locations</string>
     <string name="settings_other_locations_auto">Find other locations automatically</string>

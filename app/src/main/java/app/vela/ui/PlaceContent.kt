@@ -255,3 +255,22 @@ object ShapeActions {
 object SearchActions {
     @Volatile var openNow: ((on: Boolean) -> Unit)? = null
 }
+
+/** Settings > Search "Open now on by default" (#1027), default off. On, a search for a kind of
+ *  place ([app.vela.core.search.SearchKind.isKindQuery]) is asked the way the results list's Open
+ *  now chip asks it, and the list opens with the chip on. */
+object OpenNowDefault {
+    val on = mutableStateOf(false)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, false)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "open_now_default"
+}

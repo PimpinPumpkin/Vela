@@ -2811,6 +2811,7 @@ private fun SearchResults(
     moreBranches: Boolean = false, // the row reads "Show other locations" (a name search that landed on one place)
     mapLayers: MapLayers? = null, // an open custom map's layers, to show and hide (issue #669)
     bulk: ListBulk? = null, // an open list: its places can be selected, then removed or moved
+    openNowStart: Boolean = false, // the "Open now on by default" setting asked this search with Open now (#1027)
     onMore: () -> Unit = {},
     onActionDirections: (Place) -> Unit = {},
     onActionCall: (Place) -> Unit = {},
@@ -2824,7 +2825,9 @@ private fun SearchResults(
     // Drag the handle (or the list at its top) DOWN to shrink a detent, UP to grow
     // one; tap the handle to step up. The X exits the search entirely (results + query),
     // same as backing all the way out.
-    var openOnly by remember { mutableStateOf(false) }
+    // The Open now chip. A search the "Open now on by default" setting asked with Open now opens
+    // with it on (#1027); tapped off, the view model drops that mark, so it stays off.
+    var openOnly by remember(openNowStart) { mutableStateOf(openNowStart) }
     // The places picked in an open list (long press a card, or the header's select button); null
     // while not selecting. Forgotten when another list or a search takes the sheet.
     var picked by remember(listName, bulk != null) { mutableStateOf<Set<String>?>(null) }
@@ -3614,6 +3617,7 @@ private fun ResultsSheet(
                 moreBranches = state.resultsBranches,
                 mapLayers = mapLayersOf(state, vm),
                 bulk = listBulkOf(state, vm),
+                openNowStart = state.openNowAuto != null && state.openNowAuto == state.query.trim() && state.openListId == null && state.pendingImport == null,
                 onMore = vm::loadMoreResults,
                 onActionDirections = { p ->
                     focusManager.clearFocus()
