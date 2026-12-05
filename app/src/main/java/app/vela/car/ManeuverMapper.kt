@@ -1,7 +1,6 @@
 package app.vela.car
 
 import androidx.car.app.model.CarColor
-import androidx.car.app.model.CarText
 import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.RoutingInfo
@@ -156,12 +155,8 @@ object ManeuverMapper {
             .build()
     }
 
-    /** Destination ETA estimate: remaining distance, remaining time, and arrival wall-clock. */
-    /** [tripText] is a line the host shows with the estimate ("To Davis Food Co-op" while a stop
-     *  is ahead); it needs car API level 5, so the caller passes it only there. */
-    /** [trafficRatio] is the route's live time over its typical time; it colors the time left
-     *  as the phone colors the route line: green when traffic is light, yellow, then red. */
-    fun destinationEstimate(remainingMeters: Double, remainingSeconds: Double, nowEpochMillis: Long, imperial: Boolean, tripText: String? = null, trafficRatio: Double? = null): TravelEstimate {
+    /** Native duration and local arrival clock. [trafficRatio] applies to this destination. */
+    fun destinationEstimate(remainingMeters: Double, remainingSeconds: Double, nowEpochMillis: Long, imperial: Boolean, trafficRatio: Double? = null): TravelEstimate {
         // Clamp remaining ≥ 0 so a momentary NavEngine overshoot can't show a past arrival time.
         val remaining = remainingSeconds.coerceAtLeast(0.0)
         val arrivalMs = nowEpochMillis + (remaining * 1000).toLong()
@@ -169,7 +164,6 @@ object ManeuverMapper {
         val arrival = androidx.car.app.model.DateTimeWithZone.create(arrivalMs, zone)
         return TravelEstimate.Builder(carDistance(remainingMeters, imperial), arrival)
             .setRemainingTimeSeconds(remaining.toLong())
-            .apply { if (!tripText.isNullOrBlank()) setTripText(androidx.car.app.model.CarText.create(tripText)) }
             .apply { trafficColor(trafficRatio)?.let { setRemainingTimeColor(it) } }
             .build()
     }

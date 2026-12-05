@@ -1901,8 +1901,9 @@ During a drive:
   `NavLegFigures`, a holder the two composables read, because MapScreen takes no new parameter.
 - The ongoing notification and Android Auto show the same stop: the notification's line is the
   stop's time, distance and arrival with "To <stop>" after them, and the car's travel estimate is
-  the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
-  and then the trip's end as destinations in order of arrival.
+  the stop's. The car sends the stop and then the trip's end as named `Trip` destinations. Its
+  template uses the first destination's estimate. Only the native seconds supply the time left;
+  a host can show `tripText` in its place.
 
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm
@@ -8054,8 +8055,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   stays black.
 - The turn card needs `NavigationManager.navigationStarted()`, `updateTrip()`, and an icon on
   the step's `Maneuver`: Android Auto draws no card for a maneuver without one. `updateTrip()`
-  is sent when the step, its shown distance, the minutes left or the distance left (in 100 m)
-  changes, and at most once a second (`TRIP_MIN_GAP_MS`). The host drops faster updates.
+  is sent when the route, step, shown step distance, current road, units, or either destination's
+  name, half-minutes left (hosts can round or truncate), distance left (in 100 m) or traffic color
+  changes. Updates are at least `TRIP_MIN_GAP_MS` (1 s) apart. A change during that second is
+  sent when it ends, even while another screen covers the drive.
   `ManeuverMapper` maps Vela maneuvers to car `Maneuver`, `Step` and `Trip`, sets the phone's
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
   from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
@@ -8065,11 +8068,13 @@ the same `:core` singletons as the phone (`CarDeps`).
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
   shrinks the visible area that Zoom to the next turn frames the turn in, so the camera pulls
-  back out when it appears. The destination estimate's time left takes the route line's traffic colors from `Route.trafficRatio`: red over
-  1.4, yellow over 1.15 (the car API allows only its standard colors here), green below, and no
-  color when the route has no live traffic or the traffic is stale (`NavSession.trafficStale`).
-  With a stop ahead the stop's time takes the same color: it describes the route, as the line
-  does.
+  back out when it appears. For the end, Vela requests a remaining-time color from the reported
+  live time over the typical time: red over 1.4, yellow over 1.15, green otherwise. For a stop,
+  `EtaTraffic` sums the live and typical times of the legs still to drive to its matched boundary
+  (4.4), counting only the fraction left of the current leg. Without a match or a live time for
+  every contributing leg, the stop keeps the host's default. A live recheck on the same road
+  measures from its request fix. An offline route or stale traffic (`NavSession.trafficStale`)
+  leaves both estimates at the default. The host chooses how to draw the native fields.
 - On the drive screen a drive paused on the phone shows a `MessageInfo` ("Paused") in place of
   the turn card. The card leads with the next turn however far off it is, as the phone's does, and
   draws its lanes only within `LANE_SHOW_M` (800 m). The road you are on is a pill the car map

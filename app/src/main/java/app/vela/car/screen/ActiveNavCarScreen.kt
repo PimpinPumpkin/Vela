@@ -6,16 +6,25 @@ import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
+import androidx.car.app.model.Distance
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.Trip
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import app.vela.car.CarMapRenderer
+import app.vela.car.CarEtas
+import app.vela.car.CarRoadName
 import app.vela.car.ManeuverMapper
+import app.vela.core.model.Route
+import app.vela.core.nav.NavSession
 import app.vela.service.NavigationService
+import app.vela.ui.Units
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -36,25 +45,39 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     // is why the ETA appeared but the next-turn banner never did). navigationStarted/Ended must be
     // balanced (a second navigationStarted() before navigationEnded() throws), so gate on this flag.
     private var navDeclared = false
-    private var lastTripKey = ""
-    private var lastTripMs = 0L
+    private data class TripKey(
+        val step: Int, val distance: Distance, val road: String?, val imperial: Boolean,
+        val end: CarEtas.Key, val stop: CarEtas.Key?,
+    )
+    private var lastTripKey: TripKey? = null
+    private var lastTripRoute: Route? = null
+    private val tripRequests = Channel<Unit>(Channel.CONFLATED)
     private var callbackSet = false
 
     init {
         lifecycle.addObserver(this)
+        // The cluster is independent of template requests. Keep the last change during the host's
+        // quiet second, even when the screen is covered and no further fix follows.
+        lifecycleScope.launch {
+            for (request in tripRequests) {
+                if (sendChangedTrip()) delay(TRIP_MIN_GAP_MS)
+            }
+        }
         // Re-render on each nav-state change (state emits ~1 Hz during guidance); pop when the trip
         // ends. Voice already announces the arrival, so returning to the landing screen is enough.
         lifecycleScope.launch {
-            deps.navSession.state.collect { s ->
+            deps.navSession.state.combine(deps.navSession.trafficStale) { s, _ -> s }.collect { s ->
+                if (left) return@collect
                 // The host can be gone a moment before this screen is (a car disconnecting). Its
                 // calls then throw, and a throw here ended the app on the phone.
                 try {
-                    if (!left && (s.arrived || !s.navigating)) {
+                    if (s.arrived || !s.navigating) {
                         left = true
                         endNavDeclaration()
                         screenManager.pop()
                     } else {
                         declareNavStartedIfNeeded()
+                        tripRequests.trySend(Unit)
                         invalidate()
                     }
                 } catch (e: androidx.car.app.HostException) {
@@ -109,6 +132,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Declare navigation to the host now (nav is active by the time this screen shows) so the
         // first template already carries a rendered turn card, not just the ETA.
         declareNavStartedIfNeeded()
+        tripRequests.trySend(Unit)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -117,77 +141,19 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // nav state for the next session. onDestroy (not onStop) so a transient cover during nav
         // doesn't prematurely retract the turn card.
         endNavDeclaration()
+        tripRequests.close()
     }
 
     override fun onGetTemplate(): Template {
         val s = deps.navSession.state.value
-        val imperial = app.vela.ui.Units.imperial.value
+        val imperial = Units.imperial.value
         val next = s.route?.maneuvers?.getOrNull(s.nav.stepIndex)
         val then = s.route?.maneuvers?.getOrNull(s.nav.stepIndex + 1) // "then …" junction preview
 
-        // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
-        val currentRoad = app.vela.car.CarRoadName.of(s)
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
             else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial)
-        val estimate = ManeuverMapper.destinationEstimate(
-            s.remainingDistance, s.remainingDuration, System.currentTimeMillis(), imperial,
-            trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
-        )
-        // With a stop ahead the estimate on screen is the stop's, as on the phone's bar, named
-        // where the host can show a line with it (car API 5).
-        val toStop = s.nextStop
-        val stopName = toStop?.label?.ifBlank { carContext.getString(app.vela.R.string.nav_bar_your_stop) }
-        val stopEstimate = toStop?.let { ManeuverMapper.destinationEstimate(it.distanceM, it.seconds, System.currentTimeMillis(), imperial) }
-        val shownEstimate = toStop?.let {
-            ManeuverMapper.destinationEstimate(
-                it.distanceM, it.seconds, System.currentTimeMillis(), imperial,
-                tripText = if (carContext.carAppApiLevel >= 5) carContext.getString(app.vela.R.string.nav_bar_to_stop, stopName) else null,
-                trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
-            )
-        } ?: estimate
-
-        // Feed the host's navigation DATA channel (a Trip), separate from the template's RoutingInfo.
-        // Gearhead logged "No corresponding nav client source / Unable to send navigation status"
-        // without it — on this Honda the turn card appears gated on the Trip data, not just the
-        // template. Best-effort; guarded so a build/host hiccup can't blank the template.
-        // Sent when what it shows has changed, and at most about once a second: the host drops
-        // faster updates ("Rate limiting turn event message"), and the template is rebuilt on
-        // every navigation state, which can be several times a second.
-        val shownStep = ManeuverMapper.carDistance(s.nav.distanceToNextManeuver, imperial)
-        val tripKey = "${s.nav.stepIndex}|${shownStep.displayDistance}|${shownStep.displayUnit}|" +
-            "${(s.remainingDuration / 60).toInt()}|${(s.remainingDistance / 100).toInt()}|" +
-            "${toStop?.let { (it.seconds / 60).toInt() }}|${toStop?.let { (it.distanceM / 100).toInt() }}|${toStop?.label}|$currentRoad"
-        val nowMs = android.os.SystemClock.elapsedRealtime()
-        if (navDeclared && next != null && tripKey != lastTripKey && nowMs - lastTripMs >= TRIP_MIN_GAP_MS) {
-            lastTripKey = tripKey
-            lastTripMs = nowMs
-            runCatching {
-                val secsToStep = if (s.remainingDistance > 0.0)
-                    s.remainingDuration * (s.nav.distanceToNextManeuver / s.remainingDistance) else 0.0
-                val trip = androidx.car.app.navigation.model.Trip.Builder()
-                    .addStep(
-                        ManeuverMapper.carStep(next, lanes = s.nav.distanceToNextManeuver <= app.vela.ui.nav.LANE_SHOW_M),
-                        ManeuverMapper.stepEstimate(s.nav.distanceToNextManeuver, secsToStep, System.currentTimeMillis(), imperial),
-                    )
-                    .apply { currentRoad?.let { setCurrentRoad(it) } }
-                    // Destinations go in order of arrival: the next stop, then the trip's end.
-                    .apply {
-                        if (stopEstimate != null && stopName != null) addDestination(
-                            androidx.car.app.navigation.model.Destination.Builder().setName(stopName).build(),
-                            stopEstimate,
-                        )
-                    }
-                    .addDestination(
-                        androidx.car.app.navigation.model.Destination.Builder()
-                            .setName(s.destinationLabel.ifBlank { "Destination" })
-                            .build(),
-                        estimate,
-                    )
-                    .build()
-                navManager.updateTrip(trip)
-            }
-        }
+        val estimates = CarEtas(s, deps.navSession.trafficStale.value, imperial, System.currentTimeMillis())
 
         val strip = ActionStrip.Builder()
         // A faster-route offer (when present) comes first as a tappable "Faster −N min", beside the
@@ -241,10 +207,44 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         return NavigationTemplate.Builder()
             .setNavigationInfo(info)
             .setBackgroundColor(ManeuverMapper.TURN_CARD)
-            .setDestinationTravelEstimate(shownEstimate)
+            .setDestinationTravelEstimate(estimates.shown)
             .setActionStrip(strip.build())
             .setMapActionStrip(mapStrip)
             .build()
+    }
+
+    private fun sendChangedTrip(): Boolean {
+        val s = deps.navSession.state.value
+        if (left || !navDeclared || !s.navigating || s.arrived) return false
+        val route = s.route ?: return false
+        val next = route.maneuvers.getOrNull(s.nav.stepIndex) ?: return false
+        val imperial = Units.imperial.value
+        val now = System.currentTimeMillis()
+        val estimates = CarEtas(s, deps.navSession.trafficStale.value, imperial, now)
+        val meters = s.nav.distanceToNextManeuver
+        val road = CarRoadName.of(s)
+        val key = TripKey(s.nav.stepIndex, ManeuverMapper.carDistance(meters, imperial), road, imperial,
+            estimates.end.key, estimates.stop?.key)
+        if (route === lastTripRoute && key == lastTripKey) return false
+        val seconds = if (s.remainingDistance > 0.0) s.remainingDuration * (meters / s.remainingDistance) else 0.0
+        val trip = Trip.Builder()
+            .addStep(ManeuverMapper.carStep(next, lanes = meters <= app.vela.ui.nav.LANE_SHOW_M),
+                ManeuverMapper.stepEstimate(meters, seconds, now, imperial))
+            .apply { road?.let { setCurrentRoad(it) } }
+            .also { estimates.addTo(it, carContext) }
+            .build()
+        try {
+            navManager.updateTrip(trip)
+            lastTripRoute = route
+            lastTripKey = key
+        } catch (e: androidx.car.app.HostException) {
+            android.util.Log.i("VelaCar", "car host rejected the trip update")
+        } catch (e: IllegalStateException) {
+            android.util.Log.i("VelaCar", "car navigation ended before the trip update")
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.w("VelaCar", "car trip could not be serialized")
+        }
+        return true
     }
 
     private fun carIcon(iconRes: Int): androidx.car.app.model.CarIcon =

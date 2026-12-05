@@ -121,6 +121,31 @@ class NextStopFiguresTest {
         assertEquals("distance is not a time", plain.distanceM, scaled.distanceM, 0.01)
     }
 
+    @Test fun `a stop uses only the traffic on the way to it including a silent via`() {
+        val r = route().copy(legTimes = listOf(
+            LegTime(500.0, 100.0, 180.0), LegTime(500.0, 100.0, 100.0), LegTime(1000.0, 100.0, null),
+        ))
+        val report = EtaTraffic(r)
+        assertEquals(1.2, report.destinationRatio!!, 0.0001)
+        assertEquals(1.4, report.stopRatio(0.0, 1000.0, 2000.0)!!, 0.0001)
+        assertEquals(190.0 / 150.0, report.stopRatio(250.0, 750.0, 2000.0)!!, 0.0001)
+        assertEquals(1.0, report.stopRatio(500.0, 500.0, 2000.0)!!, 0.0001)
+        assertNull("no matching leg ends here", report.stopRatio(0.0, 1500.0, 2000.0))
+        val missing = EtaTraffic(r.copy(legTimes = r.legTimes.toMutableList().apply { set(0, first().copy(trafficSeconds = null)) }))
+        assertNull(missing.stopRatio(0.0, 1000.0, 2000.0))
+        assertEquals(1.0, missing.stopRatio(500.0, 500.0, 2000.0)!!, 0.0001)
+    }
+
+    @Test fun `a recheck covers only the road after its request and offline times give no color`() {
+        val r = route().copy(legTimes = listOf(LegTime(500.0, 100.0, 170.0), LegTime(1000.0, 100.0, 100.0)))
+        val refreshed = EtaTraffic(r, originM = 500.0)
+        assertNull(refreshed.stopRatio(0.0, 1000.0, 2000.0))
+        assertEquals(1.7, refreshed.stopRatio(650.0, 350.0, 2000.0)!!, 0.0001)
+        val offline = EtaTraffic(r.copy(offline = true))
+        assertNull(offline.destinationRatio)
+        assertNull(offline.stopRatio(0.0, 667.0, 2000.0))
+    }
+
     @Test fun `a route with no step times falls back to its average speed`() {
         val r = route(stepSeconds = 0.0 to 0.0, traffic = null)
         val stops = listOf(stop(1500.0))

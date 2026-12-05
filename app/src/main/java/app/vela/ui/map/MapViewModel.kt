@@ -2625,11 +2625,11 @@ class MapViewModel @Inject constructor(
                 if (off) {
                     staleJob = launch {
                         delay(TRAFFIC_STALE_MS)
-                        navSession.trafficStale = true
+                        navSession.trafficStale.value = true
                         _state.update { it.copy(trafficStale = true) }
                     }
-                } else if (navSession.trafficStale) {
-                    navSession.trafficStale = false
+                } else if (navSession.trafficStale.value) {
+                    navSession.trafficStale.value = false
                     _state.update { it.copy(trafficStale = false) }
                     navSession.onNetworkBack(staleTraffic = true)
                 }

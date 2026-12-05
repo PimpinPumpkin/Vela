@@ -595,8 +595,9 @@ off the list when it has been.
   (`debug.vela.tune.noMatch`), never with a late one.
 - The nudged route line on a street. It was seen on a phone over a parking-lot stretch, where
   Google's line was already near the middle. The totals line says `nudged=<meters>`.
-- The next stop on Android Auto, and the trip's own time beside it. Built, not run on the
-  Desktop Head Unit.
+- The next stop and final destination estimates on Android Auto. The Android Automotive 14
+  factory host shows one duration: 4 min to the stop and 10 min to the end on a Davis fixture.
+  Check the traffic color on a projected head unit and the named destinations on a car's cluster.
 - The car's lane guidance switch (`CarLanes`, #866), in the car's settings and Settings >
   Navigation: on the Desktop Head Unit the car's settings list shows all six rows, the two
   switches follow each other, and a demo drive's ramp step in Davis drew its lane strip with the
