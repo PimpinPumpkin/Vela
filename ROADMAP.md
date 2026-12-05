@@ -275,6 +275,8 @@ off the list when it has been.
 - A route named from the map tiles gives an interstate, US or state route its shield and system
   ("I 80", "CA 99"), and Google's compass letter beside it (SPEC 4.2, `tileRef`, `LineNamer`
   calls `headRoute`): unit tests and the tile census. Not yet seen on a drive.
+- A creek's name breaks the stream line under it (SPEC 6.2, `applyWaterLabels`): checked on the
+  emulator. Not yet seen on a drive.
 - A result whose Google reply has other text where a gas station has its price (a vacation
   rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
   not yet seen on a phone.

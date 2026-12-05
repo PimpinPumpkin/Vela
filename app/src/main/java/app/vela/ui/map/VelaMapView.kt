@@ -9726,15 +9726,18 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     )
 }
 
-/** Sea, lake and river names in a water ink in every palette. Liberty's river ink `#74aee9` was
- *  1.5:1 on the light water, and the dark palettes gave water names every label's gray. */
-private const val WATER_LABEL_LIGHT = "#495e91"
-private const val WATER_LABEL_DARK = "#8fb8e6"
-private val WATER_LABEL_LAYERS = listOf("water_name_point_label", "water_name_line_label", "waterway_line_label")
+/** A creek's or river's name along its line breaks the line under it: an opaque halo wider than a
+ *  stream line at street zoom (`waterway_other`, 1.2 to 2.4 px at z15 to z17), with the letters
+ *  close enough for the halos to meet. Liberty's halo is white at 0.7 and 1.5 px and its letters
+ *  0.2 em apart, and the line ran through the letters and showed between them. By night the
+ *  palette's halo, already opaque, takes the width. */
+private const val WATERWAY_LABEL_HALO_PX = 3f
+private const val WATERWAY_LABEL_SPACING_EM = 0.08f
 
 private fun applyWaterLabels(style: StyleLayers, dark: Boolean) {
-    val ink = if (dark) WATER_LABEL_DARK else WATER_LABEL_LIGHT
-    WATER_LABEL_LAYERS.forEach { style.getLayer(it)?.setProperties(PropertyFactory.textColor(ink)) }
+    val l = style.getLayer("waterway_line_label") as? SymbolLayer ?: return
+    l.setProperties(PropertyFactory.textHaloWidth(WATERWAY_LABEL_HALO_PX), PropertyFactory.textLetterSpacing(WATERWAY_LABEL_SPACING_EM))
+    if (!dark) l.setProperties(PropertyFactory.textHaloColor("#ffffff"))
 }
 
 internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = false) {

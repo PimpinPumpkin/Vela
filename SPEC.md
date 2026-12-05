@@ -5488,13 +5488,14 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 | Bike paths (`vela-bikeroutes`) | `#007b8b` | `#1f8f9c` | `#0D2D36` | `#007b8b` | `#1f8f9c` | `#35a7b8` |
 | Airport area (`aeroway_fill`) | Liberty's | `#1c2638` | `#0A0C0F` | Liberty's | `#31363f` | `#2f4256` |
 | Runways and taxiways (`aeroway_runway`, `aeroway_taxiway`) | Liberty's | `#2a4056` | `#1A1D22` | Liberty's | `#565b64` | `#5e5f55` |
-| Water names (`water_name_point_label`, `water_name_line_label`, `waterway_line_label`) | `#495e91` | `#8fb8e6` | `#8fb8e6` | `#495e91` | `#8fb8e6` | `#8fb8e6` |
 | Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
 | Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
-- Water names take a water ink in every palette (`applyWaterLabels`, after the palette function).
-  Liberty's river ink `#74aee9` was 1.5:1 on the light water; `#495e91`, Liberty's own lake ink,
-  is 4:1. The dark palettes' blanket label gray hid which names were water.
+- A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
+  and letters 0.08 em apart (`applyWaterLabels`, after the palette function): white by day, the
+  palette's halo by night. The stream line (`waterway_other`, 1.2 to 2.4 px at z15 to z17)
+  breaks under the name; with Liberty's halo (white at 0.7, 1.5 px) and spacing (0.2 em) it ran
+  through the letters and showed between them.
 - Road names (`highway-name-path`, `highway-name-minor`, `highway-name-major`) use the
   `Noto Sans Bold` stack and a 1.9 halo in every palette, white in the light ones, so a name stays
   legible over the route line. Other labels in the dark palettes get a 1.1 halo.
