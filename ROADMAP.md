@@ -300,6 +300,8 @@ off the list when it has been.
 - An exit signed on its lane and again on the ramp past it, said once (`foldRepeatedExits`, SPEC
   4.2): unit-tested, and a captured line through such an exit replayed at the desk gives one exit
   step and every turn said. Not heard on a drive.
+- A complete route number in the current-road pill on a narrow car map (SPEC 10.6): still to
+  check on a physical head unit.
 - The gray route ending at the car arrow (SPEC 10.6): check a long segment and the return pass
   on a road driven twice on a physical head unit.
 - A town turn 200 m or more after another has its own line with its distance instead of a "then"

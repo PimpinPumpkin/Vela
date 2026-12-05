@@ -96,6 +96,16 @@ private val FREEWAY_FIRST: Set<String> = setOf("autoroute", "autostrada", "autop
 private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 /** A route number and nothing else: "I 80", "US-50", "CA 113", "A7". */
 private val BARE_REF = Regex("""\p{L}{1,3}[ -]?\d+\p{L}?""")
+
+/** Whether the whole label looks like a route number, even when supplied as the road's name. */
+fun isBareRouteLabel(label: String): Boolean {
+    val t = HISTORIC.replace(label, "").trim()
+    val ref = if (t.substringAfterLast(' ') in CARDINALS.values) t.substringBeforeLast(' ') else t
+    if (BARE_REF.matches(ref) || ROUTE_KEY.matches(ref)) return true
+    val prefix = ref.substringBefore(' ')
+    return prefix.length in 1..3 && prefix.all(Char::isUpperCase) && BARE_REF.matches(ref.substringAfter(' ', "")) // CR E6, US Hwy 50
+}
+
 private fun words(text: String): List<String> = text.lowercase().split(NOT_WORD).filter { it.isNotEmpty() }
 
 /** True for "Capital City Freeway" and "Autoroute du Soleil". An expressway, a parkway or a
@@ -129,19 +139,22 @@ fun instructionRoad(name: String?, ref: String?): String? =
  * the name itself ends in ("US Highway 50 East"). A name is never given a letter. With
  * [RoadNumbers] on, the number whenever there is one.
  */
-fun roadLabel(name: String?, ref: String?, heading: String? = null): String? {
+fun roadLabel(name: String?, ref: String?, heading: String? = null): String? =
+    selectRoadLabel(name, ref, heading) { text, _ -> text }
+
+private inline fun <T> selectRoadLabel(name: String?, ref: String?, heading: String?, show: (text: String, fromRef: Boolean) -> T): T? {
     val n = name?.trim()?.takeIf { it.isNotEmpty() }
     val given = ref?.trim()?.takeIf { it.isNotEmpty() }
     // A router can send "I 80 East" as the number, as the name, or as both.
     if (given == null) {
         val (route, letter) = splitHeading(n)
-        return if (letter != null) "$route $letter" else n
+        return if (letter != null) show("$route $letter", true) else n?.let { show(it, false) }
     }
     val (route, own) = splitHeading(given)
-    val r = route ?: return n
+    val r = route ?: return n?.let { show(it, false) }
     val h = own ?: heading
-    if (n == null || n == given || RoadNumbers.preferred || parseRouteRef(r).type == ShieldType.INTERSTATE || isFreewayName(n)) return numbered(r, h)
-    return if (restatesRef(n, r)) numbered(r, h ?: CARDINALS[n.substringAfterLast(' ').lowercase()]) else n
+    if (n == null || n == given || RoadNumbers.preferred || parseRouteRef(r).type == ShieldType.INTERSTATE || isFreewayName(n)) return show(numbered(r, h), true)
+    return if (restatesRef(n, r)) show(numbered(r, h ?: CARDINALS[n.substringAfterLast(' ').lowercase()]), true) else show(n, false)
 }
 
 /** One part of a guide sign with its compass word as a letter: "US 50 West" -> "US 50 W". A
@@ -230,12 +243,19 @@ fun signedHeading(maneuvers: List<app.vela.core.model.Maneuver>, k: Int, ref: St
  * letter a sign gave ([signedHeading]), else the one Google's step gave (`Maneuver.refHeading`). On an unnamed
  * stretch such as a ramp, with [orNext], the road the next maneuver enters; else null.
  */
-fun roadLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean = false): String? {
+fun roadLabelAt(maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean = false): String? =
+    roadLabelAt(maneuvers, stepIndex, toNextM, orNext) { text, _ -> text }
+
+/** [show] also receives whether the selected label came from a route number. */
+fun <T : Any> roadLabelAt(
+    maneuvers: List<app.vela.core.model.Maneuver>, stepIndex: Int, toNextM: Double, orNext: Boolean,
+    show: (text: String, fromRef: Boolean) -> T,
+): T? {
     maneuvers.getOrNull(stepIndex - 1)?.let { m ->
         val (name, ref) = m.roadAt(m.distanceMeters - toNextM)
         val google = m.shieldRefAt(m.distanceMeters - toNextM)?.let { parseRouteRef(it).direction }
-        roadLabel(name, ref, ref?.let { signedHeading(maneuvers, stepIndex - 1, it) ?: google })?.let { return it }
+        selectRoadLabel(name, ref, ref?.let { signedHeading(maneuvers, stepIndex - 1, it) ?: google }, show)?.let { return it }
     }
     if (!orNext) return null
-    return maneuvers.getOrNull(stepIndex)?.let { next -> roadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) ?: next.refHeading }) }
+    return maneuvers.getOrNull(stepIndex)?.let { next -> selectRoadLabel(next.road, next.ref, next.ref?.let { signedHeading(maneuvers, stepIndex, it) ?: next.refHeading }, show) }
 }
