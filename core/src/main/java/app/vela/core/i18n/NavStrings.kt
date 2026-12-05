@@ -194,6 +194,11 @@ interface NavStrings {
      *  text. EN "Turn left into the parking lot". The clause [intoLotThen] opens with. */
     fun intoLot(turnLeft: Boolean): String
 
+    /** [intoLot] cut to the place, for a turn card with no room for the sentence (the car beside
+     *  media in split screen): EN "Parking lot". Null keeps the sentence: a language gives it
+     *  once someone who reads it has checked the word. */
+    fun intoLotShort(): String? = null
+
     /** Spoken when auto-switching to a faster route — EN "Taking the faster route. <first instruction>". */
     fun fasterRoute(firstInstruction: String): String
 
@@ -378,6 +383,8 @@ object EnNavStrings : NavStrings {
         "$instruction, then " + stopAhead(label.ifBlank { "your stop" }, left)
 
     override fun intoLot(turnLeft: Boolean): String = "Turn ${if (turnLeft) "left" else "right"} into the parking lot"
+
+    override fun intoLotShort(): String = "Parking lot"
 
     override fun thenNext(instruction: String, next: String): String = "$instruction, then " + next.replaceFirstChar { it.lowercase() }
 

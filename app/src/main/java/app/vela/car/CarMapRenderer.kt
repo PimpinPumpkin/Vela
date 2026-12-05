@@ -241,6 +241,14 @@ class CarMapRenderer(
     /** The map-only landing screen is up: no route, the speed badge drawn, tilted heading-up. */
     fun setDriveScreen(on: Boolean) { driveScreen = on; requestRender() }
 
+    /** The width in dp of the part of the map the host leaves visible, which split screen narrows
+     *  while the surface stays full width; the surface's width before the host reports it. */
+    fun visibleWidthDp(): Int {
+        val d = runCatching { carContext.resources.displayMetrics.density }.getOrDefault(1f).takeIf { it > 0f } ?: 1f
+        val v = visible
+        return if (v != null && v.width() > 0) (v.width() / d).toInt() else surfaceWidthDp()
+    }
+
     /** The map surface's width in dp, 0 before the host has handed it over. */
     fun surfaceWidthDp(): Int {
         val d = runCatching { carContext.resources.displayMetrics.density }.getOrDefault(1f).takeIf { it > 0f } ?: 1f

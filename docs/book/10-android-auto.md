@@ -315,6 +315,20 @@ session's place list is not allowed on that display and crashes the app there.
   "Take exit 72B toward CA 113 North: Woodland". The host cuts the turn card to two lines and the
   "then" strip to one, and the arrow already shows the side, so the words lead with the exit
   number and the sign. The cluster gets the same text.
+- On a map whose visible area is narrower than 600 dp (`NARROW_CUE_DP`), such as the map beside
+  media in split screen,
+  the card leads with where the turn goes: "Elm St" in place of "Turn right onto Elm St", "CA 113
+  N / Woodland" for an exit, "Parking lot" for the turn into the destination's lot (English
+  only). There the host draws the card one line high beside the distance and cuts the text at
+  the edge. It does not pick a shorter variant: the Desktop Head Unit cut "Turn left onto W
+  Covell Blvd" at 800 by 480 though the cue carried "W Covell Blvd" as one. A wider map keeps the
+  sentence. Split screen keeps the map's surface full width and narrows its visible area, so the
+  rule reads the visible area: 394 px at 800 by 480 and 414 px at 1280 by 720 in split screen,
+  754 to 834 px full width.
+- The shorter texts (`ManeuverMapper.cueTexts`) still go along as variants from car API 2, for a
+  host that picks the longest that fits. Depart and arrival keep the sentence, as on the phone,
+  and so do roundabouts: the car's roundabout arrow does not show which exit. The cluster always
+  gets the sentence first.
 - Distances round to 10 below 100 ft or m and to 50 above, and switch to miles at 1,000 ft and to
   kilometers at 1,000 m. Zero is allowed so the host can say "now".
 

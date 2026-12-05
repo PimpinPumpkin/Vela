@@ -616,6 +616,10 @@ off the list when it has been.
 - Short turn text on Android Auto and the phone's "Then" tab (#851, `NavStrings.cue`). Needs a
   freeway drive with the car screen: the turn card and the "then" strip should show the exit
   number and the route without being cut off.
+- The narrow-map turn text on Android Auto (#1090, `ManeuverMapper.NARROW_CUE_DP`): under 600 dp
+  the card leads with the street, the sign's destinations or "Parking lot". Unit-tested. Shorter
+  `CarText` variants alone did nothing on the Desktop Head Unit at 800 by 480 in split screen. The
+  visible widths behind the 600 dp line were read on the Desktop Head Unit; not yet seen in a car.
 - Side streets' stop signs left off a drive (#805): the bake's road for a sign from drivable ways
   and the most minor road at a junction, and the 10 m limit for a sign with no road. Needs a
   rebaked region driven down a main street, and one drive with no region (the Overpass path).
@@ -940,7 +944,9 @@ Found reading everything since 0.4.1912 and not fixed yet.
 
 - Short turn text (`NavStrings.cue`) in the other languages. English has its own; the rest show
   the spoken form, the full sentence without the secondary sign destinations. Each language
-  needs its ramp and exit heads, checked by someone who reads it.
+  needs its ramp and exit heads, checked by someone who reads it. The same holds for
+  `NavStrings.intoLotShort` ("Parking lot"), which only English has: elsewhere a narrow car card
+  keeps the cut "into the parking lot" sentence.
 - Both-mode twins across scripts. With place icons set to Both, the twin pass compares
   Google's English names with the archive's local names. Over Tokyo on an English phone 38%
   link (65% under `hl=ja`), so open icons draw beside their Google twin. Options: run the
