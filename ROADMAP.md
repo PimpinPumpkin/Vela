@@ -318,6 +318,10 @@ off the list when it has been.
 - A store chain's name search asks for the other branches around you when Google focuses one
   outside the area searched, and lists them nearest first (SPEC 3.2, Other locations of a
   business; #1030): unit tests; not yet seen on a phone with a far focus.
+- "Open now on by default" (#1027, SPEC 5.6): a search for a kind of place is asked with "open now"
+  and the list opens with the chip on, a name, a town or an address is left alone, and the plain
+  search runs with a toast when nothing is open. Unit tests for which searches count; builds. Not
+  yet seen on a phone.
 - A left into a parking lot or driveway through a median's turn pocket, said as one "Turn left"
   instead of "Turn slight left" and "Turn left" (`RouteGeometry.foldTurnLanes`): unit tests
   only. Not yet heard on a drive.

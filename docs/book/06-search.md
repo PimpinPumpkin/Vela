@@ -230,6 +230,23 @@ Otherwise, when the first result is a country, a state, a city or a postal code,
 it at that kind's own zoom (`areaZoom`), because Google sends an area with no bounds. Any other
 search frames its first 12 results, leaving out a stray far from the rest.
 
+### Open now
+
+The results list's Open now chip keeps the places that are open: Google's open or closed status,
+or the weekly hours when the reply has no status. A place with neither is left out. The chip also
+asks Google again with "open now" added to the words (`searchOpenNow`), since late at night most
+of a search's 60 or so results are closed. The box and the recents keep what was typed. A saved
+list, an offline search and Google off only filter.
+
+Settings > Search > "Open now on by default" (off by default) starts a search for a kind of place
+that way. `SearchKind.isKindQuery` reads the words before anything is asked. A category word or
+words that only describe a business count ("coffee", "thai food", "pizza near sacramento"). A name
+("Olive Garden"), a town, anything with a digit, and words that only name an area or a street
+("Union Square", "Park Avenue") do not, so a restaurant typed by name still shows when it is
+closed. The search is asked once, as "pizza open now near sacramento", and the list opens with the
+chip on. Tapping the chip off shows every result for that search. When nothing is open, the plain
+search runs with the chip off and a toast says so. SPEC 5.6 has the rules.
+
 ### Other locations of a business
 
 Google answers a business name with one focused place wherever the map is. It answers a city, a

@@ -210,6 +210,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
         app.vela.ui.OtherLocationsAuto.init(this)
+        app.vela.ui.OpenNowDefault.init(this) // kinds of places start with Open now on, off by default (issue #1027)
         app.vela.ui.RouteTrafficOnTap.init(this)
         app.vela.core.data.RoutingPrefs.googleTraffic = !app.vela.ui.RouteTrafficOnTap.on.value
         app.vela.ui.HideAdult.init(this)

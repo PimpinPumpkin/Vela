@@ -228,7 +228,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `FullPlaceLoad`, `GoogleFree`, `HideAdult`, `HideExternalLinks`, `HouseNumbers`,
   `LayersButton`, `LimitDropAlert`, `LinkAction`, `LiveReviews`, `LoadPhotos`, `LockScreenNav`,
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
-  `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
+  `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
@@ -4732,6 +4732,21 @@ when the feature ids match. Two requests at most.
   was made around (`moreSearch`), not the map's center, which moved when the results were framed;
   a view moved by hand is searched with "Search this area" first. A saved or imported list, an offline search and
   Google off keep the local filter only.
+- Settings > Search "Open now on by default" (`OpenNowDefault`, pref `open_now_default`, default
+  off, #1027) starts a search for a kind of place with Open now on. The kind is read from the words
+  alone, before any request (`SearchKind.isKindQuery`): a category word, or words that only describe
+  a business (`QueryNameFilter.isKindOfPlace` with no results: "coffee", "thai food", "ice cream"),
+  also before "near|in|around <place>". A query with a digit (an address, a store number, "Pho 99")
+  or made only of words that also name areas and streets ("Union Square", "North Beach", "Parks") is
+  not one, nor is a name or a town. Such a search is asked once, with the open now words after what
+  is wanted (`SearchKind.withOpenNow`: "pizza open now near sacramento", so the town is still looked
+  up alone), the box and the recents keep the user's words, and the list opens with the chip on
+  (`MapUiState.openNowAuto`). It applies to `search()` (typed, spoken, a recent, a query row, a
+  category chip), online with Google on, and not during a drive or for "Navigate to". Tapping the
+  chip off asks the plain search and drops the mark, so the chip stays off for that search, also
+  after a place is opened and closed. "Search this area" keeps Open now while the mark is on. When
+  Google answers the open now search with nothing, the plain search runs with the chip off and a
+  toast says nothing is open.
 - Search along a route (`MapViewModel.searchAlongWindows`): a route up to
   `RouteCorridor.ONE_WINDOW_MAX_M` (25 km) is one `search` at its middle vertex. A longer route gets
   `searchCenters`: a window every `WINDOW_SPACING_M` (20 km) from the start, at most `MAX_WINDOWS`

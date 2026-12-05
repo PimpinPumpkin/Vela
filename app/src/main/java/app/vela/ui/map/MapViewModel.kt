@@ -184,6 +184,9 @@ data class MapUiState(
     val drawing: DrawState? = null,
     /** "Show other locations" was tapped for this search: the map frames all of them. */
     val resultsBranchesLoaded: Boolean = false,
+    /** The search the "Open now on by default" setting asked with Open now (#1027), as typed,
+     *  while the list holds its answer: the results list opens with the chip on for it. */
+    val openNowAuto: String? = null,
     val ambientPois: List<Place> = emptyList(), // Google places for the visible area, shown on the bare browse map
     // True while the CURRENT viewport sits inside the area the ambient Google fetch covered —
     // the basemap OSM POIs hide only then, so panning/zooming past the fetched area blends the
@@ -1796,7 +1799,7 @@ class MapViewModel @Inject constructor(
         _state.update {
             it.copy(
                 query = "", results = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), selected = null,
-                resultsCollapsed = false, showSearchThisArea = false, openListId = null, pendingImport = null,
+                resultsCollapsed = false, showSearchThisArea = false, openListId = null, pendingImport = null, openNowAuto = null,
             )
         }
     }
@@ -2246,7 +2249,7 @@ class MapViewModel @Inject constructor(
         val q = _state.value.query.trim()
         val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation)
         if (handleQueryIntent(q, near)) return
-        runSearch(q, near)
+        runSearch(q, near, kindOpenNow = true)
     }
 
     // ---- Query intents (discussion #365, 2026-09-13) ------------------------------------------
@@ -2283,7 +2286,7 @@ class MapViewModel @Inject constructor(
             }
             is app.vela.core.search.QueryIntent.Search -> {
                 _state.update { it.copy(query = intent.query) }
-                runSearch(intent.query, near)
+                runSearch(intent.query, near, kindOpenNow = true)
             }
             is app.vela.core.search.QueryIntent.Route -> routeBetween(intent.from, intent.to, near)
             is app.vela.core.search.QueryIntent.Eta -> {
@@ -2375,6 +2378,8 @@ class MapViewModel @Inject constructor(
         if (query.length < 4 || app.vela.core.data.OfflineAddressStore.looksLikeAddress(query)) return emptyList()
         // The whole catalog: a chip switched off the rows is still a category when typed.
         if (app.vela.ui.QuickCategories.catalog().any { it.query.equals(query, ignoreCase = true) }) return emptyList()
+        // The Open now default's wording is only ever a kind of place's (#1027).
+        if (_state.value.openNowAuto?.let { openNowAsked(it) == query } == true) return emptyList()
         fun named(p: Place) = app.vela.core.util.PlaceNames.match(p.name, query).let {
             it == app.vela.core.util.PlaceNames.Match.EXACT || it == app.vela.core.util.PlaceNames.Match.VARIANT
         }
@@ -2397,6 +2402,8 @@ class MapViewModel @Inject constructor(
      * offline, or with Google off: there the chip filters what is shown, as before.
      */
     fun searchOpenNow(on: Boolean) {
+        // Off is off for this search, also where the chip only filters (#1027).
+        if (!on && _state.value.openNowAuto != null) _state.update { it.copy(openNowAuto = null) }
         val s = _state.value
         val base = openNowBase ?: s.query.trim()
         if (base.isEmpty() || googleOff() || s.openListId != null || s.pendingImport != null || s.navigating || s.results.isEmpty()) return
@@ -2404,7 +2411,7 @@ class MapViewModel @Inject constructor(
         // The same spot the search it narrows was made around (#916). The map center moved when
         // the results were framed, and searching there again lost the nearest places. "Search this
         // area" makes a new search, so a moved view is taken through that.
-        val near = moreSearch?.takeIf { it.first.startsWith(base) }?.second?.let { plausibleBias(it) }
+        val near = moreSearch?.takeIf { it.first.startsWith(base) || it.first == openNowAsked(base) }?.second?.let { plausibleBias(it) }
             ?: plausibleBias(mapCenter) ?: plausibleBias(s.myLocation)
         if (on) {
             runSearch(base + " " + appContext.getString(R.string.search_open_now_phrase), near, remember = false)
@@ -2417,6 +2424,20 @@ class MapViewModel @Inject constructor(
     /** The user's search while the list shows the "open now" wording of it, else null. */
     private var openNowBase: String? = null
     init { app.vela.ui.SearchActions.openNow = ::searchOpenNow }
+
+    /** The words the "Open now on by default" setting asks for [q] (#1027). */
+    private fun openNowAsked(q: String): String =
+        app.vela.core.search.SearchKind.withOpenNow(q, appContext.getString(R.string.search_open_now_phrase))
+
+    /**
+     * Whether a search of the user's own starts with Open now on: Settings > Search "Open now on
+     * by default" is on and [q] asks for a kind of place (`SearchKind.isKindQuery`). Only where the
+     * chip would ask Google again (online, Google on, no drive), and not for a "Navigate to"
+     * whose top hit opens directions.
+     */
+    private fun startsOpenNow(q: String): Boolean =
+        app.vela.ui.OpenNowDefault.on.value && !googleOff() && isOnline() && !_state.value.navigating &&
+            !openDirectionsOnResult && app.vela.core.search.SearchKind.isKindQuery(q)
 
     fun searchThisArea() {
         val here = plausibleBias(mapCenter)
@@ -2432,7 +2453,8 @@ class MapViewModel @Inject constructor(
         if (here != null) _state.update { it.copy(center = target, centerZoom = zoom) }
         // A list a pan minimized stays down until this search answers (#891): opened at once,
         // with the old results still in it, the map framed the old area first and then the new.
-        runSearch(_state.value.query.trim(), here, expand = false)
+        // A list the Open now default made keeps Open now in the new area (#1027).
+        runSearch(_state.value.query.trim(), here, expand = false, kindOpenNow = _state.value.openNowAuto != null)
         val job = searchJob
         viewModelScope.launch {
             job?.join()
@@ -2795,7 +2817,9 @@ class MapViewModel @Inject constructor(
     // Maps in two hidden views on the chance a place got tapped, two whole web apps per search.
     // A tap's photos and reviews are single RPCs now; the pages load only when actually needed.)
 
-    private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true) {
+    /** [kindOpenNow]: a search of the user's own, which the "Open now on by default" setting may
+     *  start with Open now on ([startsOpenNow]). Links, shares and other callers pass false. */
+    private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true, kindOpenNow: Boolean = false) {
         if (q.isEmpty()) return
         // Pasted coordinates ("37.77, -122.42" or a geo: string) drop a reverse-geocoded pin
         // there instead of going to the search endpoint as text - same handling a bare external
@@ -2831,7 +2855,16 @@ class MapViewModel @Inject constructor(
         if (remember) {
             openNowBase = null // a search of the user's own: the chip's reworded one is over
             recentStore.add(q)
-            _state.update { it.copy(recents = recentStore.recent()) }
+            // Settings > Search "Open now on by default" (#1027): a kind of place is asked the way
+            // the Open now chip asks it, and the list opens with the chip on. The box and the
+            // recents keep the user's words.
+            val openNow = kindOpenNow && !MapLinkParser.isShareLink(q) && startsOpenNow(q)
+            _state.update { it.copy(recents = recentStore.recent(), openNowAuto = if (openNow) q else null) }
+            if (openNow) {
+                openNowBase = q
+                runSearch(openNowAsked(q), near, remember = false, expand = expand)
+                return
+            }
         }
         // A search strongly predicts opening a place — warm the detail WebViews now so
         // popular times AND the photo gallery land faster when the user taps a result
@@ -3126,6 +3159,16 @@ class MapViewModel @Inject constructor(
                         if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top)
                     }
                 } else {
+                    // The Open now default found nothing open (#1027): the plain search instead, with
+                    // the chip off, so the list is not empty with no chip to turn off.
+                    val auto = _state.value.openNowAuto
+                    if (auto != null && openNowBase == auto && q == openNowAsked(auto)) {
+                        openNowBase = null
+                        _state.update { it.copy(openNowAuto = null) }
+                        android.widget.Toast.makeText(appContext, R.string.search_open_now_none, android.widget.Toast.LENGTH_LONG).show()
+                        runSearch(auto, near, remember = false, expand = expand)
+                        return@launch
+                    }
                     openDirectionsOnResult = false
                     linkMode = null
                     // Online SUCCEEDED but found nothing. Don't leave a blank screen (the "POI list just
@@ -3219,7 +3262,7 @@ class MapViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     openListId = null,
-                    query = query, searching = true, directionsOpen = false, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                    query = query, searching = true, directionsOpen = false, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), openNowAuto = null,
                     resultsCollapsed = false, recents = recentStore.recent(),
                     // Stash the trip's destination: browsing stop candidates must not lose the trip.
                     // While this is set, picking a result ADDS IT AS A STOP and returns to the panel.

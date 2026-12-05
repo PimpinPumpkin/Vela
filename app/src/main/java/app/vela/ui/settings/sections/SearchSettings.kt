@@ -61,6 +61,13 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
             switchModifier = topRow,
         )
         OtherLocationsRow()
+        // Kinds of places start with the results list's Open now chip on (issue #1027).
+        ToggleRow(
+            label = stringResource(R.string.settings_open_now_default),
+            checked = app.vela.ui.OpenNowDefault.on.value,
+            onCheckedChange = { app.vela.ui.OpenNowDefault.set(context, it) },
+            hint = stringResource(R.string.settings_open_now_default_hint),
+        )
         // Contacts-in-search (issue #243): READ_CONTACTS is asked HERE, at the point of use —
         // flipping the toggle on — never at install/onboarding. A denial leaves it off.
         val scope = rememberCoroutineScope()

@@ -95,6 +95,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   photos and action buttons. A card's Share sends the name, the address and a Google Maps link as
   text.
 - "Open now" asks Google for the places open now, so a late search finds what is still open.
+- "Open now on by default" starts a search for a kind of place, like coffee or pizza, with Open now
+  on. Names and addresses show every result.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
 - "Search this area" after a pan, and "More results" at the end of the list.
