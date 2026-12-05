@@ -8170,7 +8170,27 @@ the same `:core` singletons as the phone (`CarDeps`).
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
   from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
   words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
-  host cuts it to two lines and one. A step with up to eight lanes carries them as `Lane`s and a
+  host cuts it to two lines and one. `ManeuverMapper.cueTexts` lists the cue's texts, longest
+  first: the cue, then the text from the road's name on, then the name alone ("Turn right onto
+  Elm St", "Elm St"). A cue with a sign and no road name gives the cue with fewer destinations,
+  then the destinations alone joined with " / " ("Exit 72B toward CA 113 N", "CA 113 N /
+  Woodland", "CA 113 N"). Failing both, the text from the route number on, then the number
+  alone. A turn into the destination's parking lot gives the language's
+  `NavStrings.intoLotShort` ("Parking lot"; English only, other languages keep the sentence).
+  The road is matched as a whole word, so the road's texts work in any language that writes the
+  name. Depart, arrival and roundabouts have only the cue: the car's roundabout arrow does not
+  show the exit count. Each text is shorter than the one before, and a banned turn's note ends
+  every one. On a map whose visible area is narrower than `NARROW_CUE_DP` (600 dp, `narrowCue`
+  on `CarMapRenderer.visibleWidthDp`) the card and the "then" strip lead with the first text that names the place
+  (`CueTexts.forMap`), and the cue keeps the sentence when no text does. Beside media in split
+  screen the host draws the card one line high with the distance, and the Desktop Head Unit
+  (Android Auto 17) truncates the first text instead of choosing a shorter variant: at 800 by
+  480 in split screen 26 characters of cue fit after "0.9 mi". Split screen keeps the surface full
+  width and narrows the visible area: 394 px of a 750 px surface at 800 by 480, 414 px of 1190 px
+  at 1280 by 720, against 754 to 834 px full width there. From car API 2 the texts after the first go along as
+  `CarText` variants for hosts that pick one. The Trip step for the cluster always leads with the
+  cue. `VelaCar` logs the map's width and the rule when the rule changes. A step with up to
+  eight lanes carries them as `Lane`s and a
   `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The bitmap draws the phone card's lane
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
