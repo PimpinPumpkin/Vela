@@ -5823,7 +5823,10 @@ private fun FasterRouteCard(
     offerKey: Any = savingSeconds,
 ) {
     val left = remember(offerKey, autoMs, autoAccept) { androidx.compose.animation.core.Animatable(1f) }
-    val act = rememberUpdatedState(if (autoAccept) onSwitch else onDismiss)
+    // Issue #1029: an offer below the minimum picked under the switch is dismissed at zero, judged
+    // on the saving this card prints.
+    val take = app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
+    val act = rememberUpdatedState(if (take) onSwitch else onDismiss)
     // REACHING FOR IT STOPS THE CLOCK (benwiley4000 on #594). The first cut gave key-driven phones
     // a longer window because reaching a button takes more presses, and he pointed out that this
     // is backwards: a longer window mostly means the interruption sits on the screen longer, since

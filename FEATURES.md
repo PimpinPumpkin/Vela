@@ -199,6 +199,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   1, 5 or 15 minutes into a new trip, for sharing when the dot misbehaves.
 - A faster route is offered when traffic changes. "Take faster routes automatically" accepts an
   unanswered offer.
+- "Only when it saves at least" (Any, 3, 5 or 10 minutes) limits that to offers that save that
+  much. A smaller offer still shows and can be taken by a tap.
 - The route line is colored by congestion, and the colors ahead follow each traffic re-check
   during a drive. "Road behind you" keeps the driven part in gray.
 - The route line curves through a turn the way a car does instead of folding at the corner.

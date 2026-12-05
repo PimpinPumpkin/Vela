@@ -493,7 +493,11 @@ starts on a degraded route asks on its first fix, since the network is usually b
 The offer is a card with a bar that drains for ten seconds, after a rising two-note chime and a
 spoken line. Focus anywhere on the card stops the clock, which gives a phone driven by keys the
 time it needs. At zero the route is taken. With "Take faster routes automatically" off, the
-offer is dismissed at zero. It never stays on screen waiting for an answer.
+offer is dismissed at zero. Under that switch, "Only when it saves at least" (Any, 3, 5 or 10
+minutes) sets the least saving that is taken at zero. A smaller offer still shows and Switch
+still takes it; at zero it is dismissed. The saving is judged in the minutes the card shows,
+so a card that reads "3 min" meets a 3 minute minimum. It never stays on screen waiting for an
+answer.
 
 Taking it says "Taking the faster route." and the new route's first step, unless that step is
 the departure: the car is already on the road, so the line for the road ahead comes next instead

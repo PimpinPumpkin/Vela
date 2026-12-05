@@ -322,6 +322,9 @@ off the list when it has been.
   and the list opens with the chip on, a name, a town or an address is left alone, and the plain
   search runs with a toast when nothing is open. Unit tests for which searches count; builds. Not
   yet seen on a phone.
+- "Only when it saves at least" under "Take faster routes automatically" (#1029, SPEC 4.6,
+  Rechecks and faster routes): an unanswered offer that saves less is dismissed at zero. Unit
+  tests only. Not yet seen in Settings on a phone or on a drive with an offer.
 - A left into a parking lot or driveway through a median's turn pocket, said as one "Turn left"
   instead of "Turn slight left" and "Turn left" (`RouteGeometry.foldTurnLanes`): unit tests
   only. Not yet heard on a drive.
