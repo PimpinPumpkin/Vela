@@ -274,6 +274,10 @@ class CarMapRenderer(
     fun zoomBy(delta: Double) {
         flingVx = 0.0; flingVy = 0.0
         zoom = (zoom + delta).coerceIn(2.0, 20.0)
+        // The ticker eases zoom toward zoomTarget, and requestRender only re-aims zoomTarget once no
+        // snapshot is in flight: a zoom made during one was eased back toward the old level until
+        // the next render, so the map zoomed and then crept part of the way back.
+        zoomTarget = zoom
         lastPanMs = android.os.SystemClock.uptimeMillis()
         following = false
         requestRender()
@@ -717,6 +721,7 @@ class CarMapRenderer(
         val here = center
         val before = here?.let { metersPerPixel(it.lat) }
         zoom = (zoom + ln(scaleFactor.toDouble()) / ln(2.0)).coerceIn(2.0, 20.0)
+        zoomTarget = zoom // see zoomBy: no easing back toward the pre-pinch level
         // A host with no focal point (a zoom knob or buttons, not fingers) reports a negative
         // focus; shifting toward it slid the map half a screen per zoom step.
         if (here != null && before != null && focusX >= 0f && focusY >= 0f) {
