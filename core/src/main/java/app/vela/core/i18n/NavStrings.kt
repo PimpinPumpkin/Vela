@@ -1,6 +1,7 @@
 package app.vela.core.i18n
 
 import app.vela.core.model.LaneSide
+import app.vela.core.model.ManeuverType
 import app.vela.core.voice.SpeechText
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -122,6 +123,10 @@ interface NavStrings {
      *  exit number and the sign ("Take exit 72B toward CA 113 North: Woodland" -> "Exit 72B toward
      *  CA 113 N"). Default = [spokenSign]; a language overrides with its own phrase heads. */
     fun cue(instruction: String): String = spokenSign(instruction)
+
+    /** A shorter car-only form of an already formatted [cue], when the language recognizes
+     *  the whole exit action. The sign and its destinations stay in their original order. */
+    fun compactCarExit(cue: String, type: ManeuverType): String? = null
 
     /** A distance phrased for SPEECH, honoring the imperial/metric preference — "500 feet" / "150 mètres". */
     fun spokenDistance(meters: Double, imperial: Boolean): String
@@ -461,6 +466,21 @@ object EnNavStrings : NavStrings {
             else -> EN_EXIT_HEAD.matchEntire(head)?.let { "Exit " + it.groupValues[1] } ?: head
         }
         return "$short $word $sign"
+    }
+
+    override fun compactCarExit(cue: String, type: ManeuverType): String? {
+        val side = when (type) {
+            ManeuverType.RAMP_LEFT -> "left"
+            ManeuverType.RAMP_RIGHT -> "right"
+            else -> return null
+        }
+        val sign = signDestination(cue) ?: return null
+        if (app.vela.core.nav.routeKey(sign) == null) return null
+        val head = repeatShort(cue)
+        val number = app.vela.core.nav.ExitLabel.of(head) ?: return null
+        val exit = phrase("off ramp", null, null, null, number, null)
+        if (head != "$exit on the $side") return null
+        return "Exit $number $side: $sign"
     }
 
     override fun useLanesToDo(side: LaneSide, count: Int, instruction: String): String {
@@ -3124,6 +3144,7 @@ object FaNavStrings : NavStrings by EnNavStrings {
     override fun repeatWithRoute(instruction: String): String = instruction
     override fun signParts(instruction: String): List<String> = emptyList()
     override fun stayOn(instruction: String, route: String): String? = null
+    override fun compactCarExit(cue: String, type: ManeuverType): String? = null
 
     override fun useLanesToDo(side: LaneSide, count: Int, instruction: String): String =
         useLanes(side, count) + ". " + instruction

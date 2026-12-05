@@ -601,9 +601,9 @@ off the list when it has been.
   Navigation: on the Desktop Head Unit the car's settings list shows all six rows, the two
   switches follow each other, and a demo drive's ramp step in Davis drew its lane strip with the
   switch on and none with it off. Not yet in a car, where Zoom to the next turn meets it.
-- Short turn text on Android Auto and the phone's "Then" tab (#851, `NavStrings.cue`). Needs a
-  freeway drive with the car screen: the turn card and the "then" strip should show the exit
-  number and the route without being cut off.
+- Short turn text on Android Auto and the phone's "Then" tab (#851, `NavStrings.cue`). On a
+  freeway drive, check that the car's turn card and "then" strip show the exit number, side
+  and signed route together. The host can still cut a long list of towns.
 - Side streets' stop signs left off a drive (#805): the bake's road for a sign from drivable ways
   and the most minor road at a junction, and the 10 m limit for a sign with no road. Needs a
   rebaked region driven down a main street, and one drive with no region (the Overpass path).

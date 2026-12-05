@@ -124,12 +124,13 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val imperial = app.vela.ui.Units.imperial.value
         val next = s.route?.maneuvers?.getOrNull(s.nav.stepIndex)
         val then = s.route?.maneuvers?.getOrNull(s.nav.stepIndex + 1) // "then …" junction preview
+        val carApiLevel = carContext.carAppApiLevel
 
         // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
         val currentRoad = app.vela.car.CarRoadName.of(s)
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
-            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial)
+            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial, carApiLevel)
         val estimate = ManeuverMapper.destinationEstimate(
             s.remainingDistance, s.remainingDuration, System.currentTimeMillis(), imperial,
             trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
@@ -142,7 +143,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val shownEstimate = toStop?.let {
             ManeuverMapper.destinationEstimate(
                 it.distanceM, it.seconds, System.currentTimeMillis(), imperial,
-                tripText = if (carContext.carAppApiLevel >= 5) carContext.getString(app.vela.R.string.nav_bar_to_stop, stopName) else null,
+                tripText = if (carApiLevel >= 5) carContext.getString(app.vela.R.string.nav_bar_to_stop, stopName) else null,
                 trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
             )
         } ?: estimate
@@ -167,7 +168,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
                     s.remainingDuration * (s.nav.distanceToNextManeuver / s.remainingDistance) else 0.0
                 val trip = androidx.car.app.navigation.model.Trip.Builder()
                     .addStep(
-                        ManeuverMapper.carStep(next, lanes = s.nav.distanceToNextManeuver <= app.vela.ui.nav.LANE_SHOW_M),
+                        ManeuverMapper.carStep(next, carApiLevel, lanes = s.nav.distanceToNextManeuver <= app.vela.ui.nav.LANE_SHOW_M),
                         ManeuverMapper.stepEstimate(s.nav.distanceToNextManeuver, secsToStep, System.currentTimeMillis(), imperial),
                     )
                     .apply { currentRoad?.let { setCurrentRoad(it) } }
