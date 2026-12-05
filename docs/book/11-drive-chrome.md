@@ -197,7 +197,8 @@ yield in a collision. The white ones yield to cameras, lights, stop signs and pl
 
 "Road ahead bar" (Settings > Navigation, off by default) draws the next `WINDOW_M = 5_000` m of
 the route as a strip on the left edge (`RouteBarStrip`). Scaled to a whole long trip, everything
-nearby lands in one pixel. With under 400 m left there is no bar.
+nearby lands in one pixel. With under 400 m left there is no bar, and none while the next 5 km
+hold no traffic, light, sign, crossing, hump or camera (`RouteBar.Model.isEmpty`).
 
 - Congestion is painted on the track in amber, red and dark red.
 - Lights and stop signs sit on the track as the map's own glyphs, the light's housing and the

@@ -206,7 +206,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
   only for now.
 - "Road ahead bar" is a strip with the traffic, lights, stop signs, crossings and cameras still
-  ahead.
+  ahead. It hides while the next 5 km have none of them.
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
   the part you have driven over disappears under the car.
