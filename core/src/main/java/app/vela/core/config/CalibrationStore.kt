@@ -193,6 +193,14 @@ class CalibrationStore @Inject constructor(
             val stopBoardIndices = (o["stopBoardIndices"] as? JsonObject)?.mapNotNull { (k, v) ->
                 (v as? JsonPrimitive)?.content?.toIntOrNull()?.let { k to it }
             }?.toMap()?.takeIf { it.isNotEmpty() }
+            // Line colors per agency: a value that is not a color is skipped, and an agency left
+            // with none is absent, so a bad entry keeps the compiled colors.
+            val remoteLineColors = (o["transitLineColors"] as? JsonObject)?.mapNotNull { (agency, v) ->
+                val lines = (v as? JsonObject)?.mapNotNull { (line, c) ->
+                    (c as? JsonPrimitive)?.content?.takeIf { line.isNotBlank() && app.vela.core.data.transit.LineColors.parse(it) != null }?.let { line to it }
+                }?.toMap()
+                if (agency.isNotBlank() && !lines.isNullOrEmpty()) agency to lines else null
+            }?.toMap().orEmpty()
             Calibration(
                 version = version,
                 searchEndpoint = str("searchEndpoint", d.searchEndpoint),
@@ -236,6 +244,7 @@ class CalibrationStore @Inject constructor(
                 transitExcludeWords = wordList("transitExcludeWords"),
                 bikeShareSkip = wordList("bikeShareSkip"),
                 nameFilterFoodWords = wordList("nameFilterFoodWords"),
+                transitLineColors = Calibration.DEFAULT_TRANSIT_LINE_COLORS + remoteLineColors,
                 stopBoardIndices = stopBoardIndices,
                 directionsPaths = Calibration.DEFAULT_DIRECTIONS_PATHS + remoteDirPaths,
                 suggestEndpoint = str("suggestEndpoint", d.suggestEndpoint),

@@ -6802,6 +6802,20 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - Boards refresh every 30 s while the sheet is open. Google-fallback boards are one-shot: a
   refresh there is a whole page load.
 - A multi-bay center merges through its parent station.
+- A board row's pill takes the feed's `routeColor` and `routeTextColor`. A line with no color
+  takes one from `transitLineColors` (`LineColors.pick`), keyed by the reply's `agencyName`, then
+  the route short or long name, or `*` for the agency's other lines. The value is `rrggbb` or
+  `rrggbb/rrggbb` (fill, then text). With no text color the text is black or white, whichever has
+  the higher WCAG contrast (`LineColors.textOn`); the Bakerloo is given white, as on TfL's signs,
+  where the two are nearly tied. The compiled table
+  (`Calibration.DEFAULT_TRANSIT_LINE_COLORS`) holds the RGB values of TfL's color standard, Issue
+  11 (August 2026): the UK feed Transitous serves for London has no color for the Underground
+  (`London Underground (TfL)`), the DLR (`London Docklands Light Railway - TfL`), Tramlink
+  (`London Tramlink`) or the cable car (`IFS Cloud Cable Car`). The Overground and the Elizabeth
+  line come from the national rail feed with colors of their own, which win; the table has
+  theirs in case the feed drops them. A Central or Circle line of another agency keeps the theme
+  color. The same rule colors a run's stop list (`/trip`) and the planner's legs. The colored
+  lines on the map are not covered: `map/routes` names no agency.
 - `Transitous.mergeDirectionalPairs` folds same-name stops within `PAIR_MERGE_M` (160 m) to their
   midpoint with the other ids as siblings, because US GTFS names both curbs alike and has no
   direction field. The board merges stop times across siblings, fetched in parallel; its
@@ -8451,6 +8465,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   8), `nameFilterFoodWords` (the dishes and drinks a search along a route
   takes as describing words, SPEC 5.6), `reviewWords`, and the review scrape's CSS
   `reviewSelectors`.
+- `transitLineColors`: colors for transit lines whose feed has none, by agency and line (section
+  8, Stops and boards). An agency in the bundle replaces that agency's compiled lines; the other
+  agencies keep theirs. A value that is not a color is skipped.
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials read with `Calibration.tune(key, compiledDefault)`. View code

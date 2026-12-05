@@ -2929,7 +2929,7 @@ private fun DepartureLineRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (line.label != null) {
-                LinePill(TransitLine(name = line.label!!, mode = line.mode, colorHex = line.colorHex))
+                LinePill(TransitLine(name = line.label!!, mode = line.mode, colorHex = line.colorHex, textColorHex = line.textColorHex))
             } else {
                 Icon(modeIcon(line.mode), contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
             }
