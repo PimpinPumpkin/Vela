@@ -28,6 +28,8 @@ data class NavState(
     val chainedStep: Int = -1,         // the step already said as the "then ..." of the turn before it
     val chainedBands: Set<Int> = setOf(0, 1), // the approach bands of [chainedStep] that "then" said
     val stillFixes: Int = 0,           // fixes in a row under the moving speed
+    val endOffLine: Boolean = false,   // last seen in the destination zone off the route's line or driving
+                                       // against it: the arrival's side, read from the line, may be wrong
                                        // (NavEngine.chainedNext): its own approach is not said again
     val backToRoute: BackToRoute? = null, // off the route with no signal and no way back planned
                                           // (NavSession): where the route is, for the banner

@@ -2533,6 +2533,13 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   the same way: for a point on the road it said the side the house is on. With neither, or an
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
   and Valhalla (`street_side_tolerance`) use the same 5 m.
+- The side is the route's, and inside `DEST_ZONE_M` nothing reroutes, so a car that reaches the
+  destination another way there (another aisle of the lot, the far entrance) would hear a side
+  read from a line it did not drive. The arrival says "You have arrived" instead when the last
+  clear reading in the zone (`NavState.endOffLine`) had the car more than `SIDE_OFF_LINE_M` (20 m)
+  off the line, latched off route, or moving at `SIDE_COURSE_MPS` (2.5 m/s) or more over
+  `HEADING_OFF_DEG` (60) against the line's direction. Back on the line moving its way, the side
+  is said again.
 - The destination's approach prompt reads the same side (`NavStrings.destinationWillBe`): "Your
   destination will be on the right", or with no side Google's "You will arrive at your
   destination" (English; "will be ahead" in the other tables). Said "ahead", it contradicted the

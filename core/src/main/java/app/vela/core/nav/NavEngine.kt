@@ -57,6 +57,8 @@ object NavEngine {
     private const val END_PARK_ALONG_M = 60.0 // stopped this close to the end along the route, with turns still unsaid, is arrived
     private const val PARK_STILL_FIXES = 10    // ... once stopped this many fixes in a row (about 10 s)
     private const val DEST_ZONE_M = 150.0     // no rerouting this close to the destination (arrival territory)
+    private const val SIDE_OFF_LINE_M = 20.0  // farther than this off the line in the zone, the arrival's side is not said
+    private const val SIDE_COURSE_MPS = 2.5   // a course this fast or faster says which way the car drives the zone
     private const val ON_ROUTE_M = 60.0       // within this of the windowed route → keep tracking progress
     private const val STOP_ON_ROUTE_M = 150.0 // a waypoint farther than this from the line isn't on this route
     private const val PASSED_SLACK_M = 75.0   // this far PAST a maneuver = it happened during a gap → advance silently
@@ -483,6 +485,20 @@ object NavEngine {
             rerouteBlocked = false
         }
         if (!offRoute) rerouteBlocked = false
+        // In the destination zone a drive is never rerouted, so a car that goes another way there (a
+        // different aisle of the lot, the far entrance) keeps the route, and the route's side of the
+        // destination. The last clear reading decides: off the line or moving against it, the side
+        // is not said; back on the line moving its way, it is.
+        val sideCourse = (speedMps ?: 0.0) >= SIDE_COURSE_MPS && bearingDeg != null
+        val endOffLine = when {
+            outsideDestZone -> false
+            offRoute || offDist > SIDE_OFF_LINE_M -> true
+            sideCourse && routeBearingAt(route.polyline, cum, traveled)?.let { rb ->
+                kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) > HEADING_OFF_DEG
+            } == true -> true
+            sideCourse -> false
+            else -> state.endOffLine
+        }
 
         // Along-route position of each maneuver, resolved SEQUENTIALLY: each maneuver projects
         // onto the polyline strictly FORWARD of the previous one (maneuvers are ordered along
@@ -906,7 +922,7 @@ object NavEngine {
                 // ONE line, not two stacked (user 2026-07-15): when the route knows the side, the
                 // side IS the arrival ("Your destination is on the right"); "You have arrived"
                 // is the fallback for a side we can't resolve.
-                val side = route.maneuvers.lastOrNull()?.side
+                val side = route.maneuvers.lastOrNull()?.side?.takeUnless { endOffLine }
                 val line = side?.let { nav().destinationSide(left = it == "left") }
                     ?: nav().arrived().trim().trimEnd(';')
                 events += NavEvent.Speak(line, interrupt = true)
@@ -958,6 +974,7 @@ object NavEngine {
             rerouteBlocked = rerouteBlocked,
             stopCuedAtM = stopCuedAt,
             stillFixes = stillFixes,
+            endOffLine = endOffLine,
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
             startContinue = startContinue,

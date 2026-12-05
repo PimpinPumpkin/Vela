@@ -88,4 +88,33 @@ class ArrivalSideTest {
         assertSame(bare, NavEngine.withArrivalSide(bare, pt(400.0, 2.0)))
         assertSame(bare, NavEngine.withArrivalSide(bare, null))
     }
+
+    /** The lines said driving [path] (east, north in meters; speed m/s; course degrees) to the end. */
+    private fun drive(r: Route, path: List<DoubleArray>): List<String> {
+        var st = NavState()
+        val out = ArrayList<String>()
+        for (p in path) {
+            val (s, ev) = NavEngine.update(r, st, pt(p[0], p[1]), speedMps = p[2], bearingDeg = p[3])
+            st = s
+            ev.filterIsInstance<NavEvent.Speak>().forEach { out += it.text }
+            if (st.arrived) break
+        }
+        assertTrue(out.toString(), st.arrived)
+        return out
+    }
+
+    // Along the route at 10 m/s to 250 m, then 30 m north into the next aisle of the lot.
+    private val intoNextAisle = (0..25).map { doubleArrayOf(it * 10.0, 0.0, 10.0, 90.0) } +
+        listOf(doubleArrayOf(255.0, 15.0, 4.0, 0.0), doubleArrayOf(260.0, 30.0, 4.0, 0.0))
+
+    @Test fun `a car that reaches the destination another way in the zone is not told a side`() {
+        val r = NavEngine.withArrivalSide(route(), pt(395.0, -25.0))
+        // East along the next aisle, 30 m off the line, until it is within 40 m of the end.
+        val said = drive(r, intoNextAisle + (27..39).map { doubleArrayOf(it * 10.0, 30.0, 4.0, 90.0) })
+        assertEquals("You have arrived", said.last())
+        // The same car back on the route's line, moving its way, hears the side again.
+        val back = drive(r, intoNextAisle + listOf(doubleArrayOf(280.0, 15.0, 4.0, 180.0)) +
+            (29..40).map { doubleArrayOf(it * 10.0, 0.0, 5.0, 90.0) })
+        assertEquals("Your destination is on the right", back.last())
+    }
 }
