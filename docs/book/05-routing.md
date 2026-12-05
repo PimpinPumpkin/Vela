@@ -99,7 +99,9 @@ Where Google's line leaves the open route, the steps come from the first of thes
    intersection says "Turn left onto" it, and a gentle bend on a highway with no road leaving
    it says nothing. The tiles carry no exit numbers or signs, so an exit takes them from
    Google's own exit at the same place ("Take exit 4A toward I-5 N: Redding"), along with the
-   side it leaves on. Google's reply has every step at its exact point, even though its short
+   side it leaves on. Where Google gives no side, the side is the one the line first moves 3 m
+   off the highway to, which holds for a lane that runs on beside the highway and for a loop
+   that turns 270 degrees. Google's reply has every step at its exact point, even though its short
    step list does not. Where the tiles miss an exit, Google's is said. A turn the tiles leave
    bare, such as the short middle of a jog through a street grid, takes the street of Google's
    own step at the same corner when that step turns the same way, and a bare slight bend on
@@ -149,6 +151,10 @@ matched road pieces (`trace_attributes`) and checks every turn against them (`ch
   came out "straight" and was not said. A rename where its line turns 60 degrees or more within
   10 m is said as a turn. A nameless slip lane followed by "straight onto" a street is one turn
   onto that street, as Google says it.
+- The open map draws a turn lane as a way of its own, which splits one turn in two: "Turn slight
+  left", then "Turn left" onto the street. The pair is said as one turn when the lane is short
+  and leaves the road gently. A left into a parking lot through a median's turn pocket is one
+  "Turn left" too, from a pocket of up to 90 m that leaves the road at 25 degrees or less.
 - At a roundabout, Valhalla's enter step carries the ring's own name. Vela says the street you
   leave by.
 - A turn onto the street the driver was just told is said without the name. What counts is the

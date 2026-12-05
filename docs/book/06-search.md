@@ -81,7 +81,10 @@ streets abroad. For a bare number Vela keeps only the rows within `SUGGEST_NEAR_
 bias point when there are any.
 
 A suggestion with a location is a place row. One without is a query row ("Starbucks", "cvs
-pharmacy hours"), and tapping it runs that text as a search. At most eight place rows and three
+pharmacy hours"), and tapping it runs that text as a search. So is a row Google marks as a
+search or a chain (column 3, `kind` 2 or 3) that has no feature id: "Olive Garden" near a town
+carries the town's center as its location, and opened as a place it showed a page for the
+chain pinned there. Its title is the whole query, "Olive Garden near Sacramento, CA". At most eight place rows and three
 query rows show. Exact on-device address hits lead them when they are within `SUGGEST_NEAR_M`
 (80 km) of the bias point and no Google row within 120 m carries the same house number;
 approximate on-device estimates (interpolated positions, neighbor houses or street centerlines)
@@ -178,10 +181,24 @@ Online, one search is up to four requests:
   The page size is the template's `!7i` token, 20 today. Google's keyless ranking favors
   prominence across the whole window, so a small place next to you can rank 21st to 60th for a
   category. A specific name returns a short page and costs nothing extra.
-- The nearby pass is one page over a `NEARBY_SPAN_M` (2.5 km) window centered on you, and its
-  results lead the list. It runs when you are within half the window's height of its center and
-  the window is more than 1.5 times `NEARBY_SPAN_M` tall. A search over another city keeps
-  Google's order.
+- The nearby pass is one page over a `NEARBY_SPAN_M` (2.5 km) window centered on you. It runs
+  when you are within half the window's height of its center and the window is more than 1.5
+  times `NEARBY_SPAN_M` tall. A search over another city keeps Google's order.
+- "<what> near <place>" (also "in" and "around") is one more request first: the place is looked
+  up, and when it is a town, a postal code or an address the search runs over it, at least 20 km
+  wide, without the nearby pass. "pizza near sacramento" from Davis lists Sacramento's pizza, as
+  Google's site does. "jack in the box" finds a business for "the box" and searches as typed.
+
+Google corrects most misspellings itself ("starbuks" comes back as Starbucks). Some come back
+with no place and only the corrected query at `root[0][0]` ("nepture oyster" read as "neptune
+oyster"); Vela then asks once more with Google's spelling, as Google's site does.
+
+Only a kind of place or a chain is put nearest first, with the nearby pass leading
+(`SearchKind.keepsGoogleOrder`). A kind of place is a category word or a query whose words are in
+more results' categories than names ("pizza", "thai food"); a chain is page one with three or more
+results of one name ("starbucks"). Anything else is a name, which keeps Google's order with the
+nearby pass after Google's pages: "cafe de flore" from central Paris lists Café de Flore first,
+then the nearer Flor de cafe, as Google's site does.
 
 Two steps follow with no request:
 
@@ -215,14 +232,21 @@ search frames its first 12 results, leaving out a stray far from the rest.
 
 ### Other locations of a business
 
-Google answers a business name with one focused place wherever the map is. `SearchParser` adds
-the branches named in that place's related block whose names carry the query. With Settings >
-Search > "Find other locations automatically" on (the default), the search also asks for
-"<name> near me" over a `BRANCH_SPAN_M` (30 km) window around the focused place, which returns a
-list with full cards. Same-name rows within 50 m merge, and up to `BRANCH_FILL_MAX` (3) branches
-without an address are looked up one by one. That is one to five extra requests. With the
-setting off, the list ends in "Show other locations" and the requests run on a tap
-(`searchBranches`).
+Google answers a business name with one focused place wherever the map is. It answers a city, a
+country, a postal code or a street address the same way, and that answer is shown alone, as on
+Google's site: an entry with no category and no rating (`Place.isAreaOrAddress`) gets no related
+rows, no other locations and no nearby page. "paris" from Atlanta is the city, without the bakeries
+named for it. `SearchParser` adds the branches named in that place's related block whose names
+carry the query. With Settings > Search > "Find other locations automatically" on (the default),
+the search also asks for "<name> near me" over a `BRANCH_SPAN_M` (30 km) window, which returns a
+list with full cards. The window is centered on the focused place when it lies inside the area
+searched (half the search span from you, at least 15 km). Google can focus a branch hundreds of
+kilometers away; then the window is centered on you, or on the view without a fix, so the list does
+not move to that city. Same-name rows within 50 m merge, the list is ordered nearest first from you
+(Google's pick first unless a branch with its exact name is near you, since then it is the one
+place that was typed), and up to `BRANCH_FILL_MAX` (3) of the nearest branches without an address are looked up
+one by one. That is one to five extra requests. With the setting off, the list ends in "Show other
+locations" and the requests run on a tap (`searchBranches`).
 
 ### A typed street address
 
@@ -298,8 +322,9 @@ like a street within 3 km of the search center, Vela searches that street's name
 the box shows it. A spoken search with no results gets one more try (`VoiceStreetRetry`): the
 words that sound like a nearby street are replaced by its name, and the search runs again. "Sound
 like" means an equal Kölner Phonetik code (`core/search/SoundsLike`). The street names come from
-the map tiles already loaded and from downloaded regions. A match needs a code of five digits or
-more and one clear winner, or nothing is changed. The rules are in
+the map tiles already loaded, from the street tiles around the search center (read while you
+speak, so a map zoomed out to the whole town still knows its small streets), and from downloaded
+regions. A match needs a code of five digits or more and one clear winner, or nothing is changed. The rules are in
 [SPEC section 9.3](../../SPEC.md).
 
 Guards:
@@ -541,6 +566,18 @@ dozen requests behind the per-host connection limit.
 Mid-drive the car offers no typing. Its along-route list is the quick categories. A pick
 searches around the car, sorts by distance and adds the result as the next stop, with no
 corridor filter. [Chapter 10](10-android-auto.md) covers the rest.
+
+### Checking search against Google
+
+`SearchParityProbeTest` runs each of its cases twice from the same point and the same map window:
+Google's own first page in Google's order, and Vela's whole core search
+(`GoogleMapsDataSource.search`, with the nearby page, the ranking and other locations). Each case
+has expectations set from Google Maps' own site (a far place typed by name, a city that shares
+its name with a nearby town, a chain, a category, an address, a misspelling, another script).
+It writes `core/build/search-parity.md` with both lists side by side. It runs only with
+`-DvelaParity=true` (`-DvelaParityCase=<id>` for one case) and is not part of CI, since Google's
+answers move. The map screen's own steps (the geocoded address row, a name match near the user
+replacing a far view) are not run.
 
 ## Limits
 

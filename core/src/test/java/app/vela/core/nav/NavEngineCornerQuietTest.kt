@@ -51,7 +51,7 @@ class NavEngineCornerQuietTest {
     }
 
     /** Drives [r] at 10 m/s along its line, a fix every 5 m; each line with the meters driven. */
-    private fun drive(r: Route, quiet: Boolean, start: Boolean = false): List<Pair<Double, String>> {
+    private fun drive(r: Route, quiet: Boolean, start: Boolean = false, speed: Double = 10.0): List<Pair<Double, String>> {
         var st = NavState(startContinue = start)
         val said = ArrayList<Pair<Double, String>>()
         val poly = r.polyline
@@ -61,7 +61,7 @@ class NavEngineCornerQuietTest {
             val here = RouteProjection.pointAt(poly, cum, m)
             val ahead = RouteProjection.pointAt(poly, cum, m + 5.0)
             val brg = Math.toDegrees(Math.atan2((ahead.lng - here.lng) * mPerDegLng, (ahead.lat - here.lat) * 111_320.0)).let { (it + 360) % 360 }
-            val (s, ev) = NavEngine.update(r, st, here, speedMps = 10.0, bearingDeg = brg, cornerQuiet = quiet)
+            val (s, ev) = NavEngine.update(r, st, here, speedMps = speed, bearingDeg = brg, cornerQuiet = quiet)
             st = s
             ev.filterIsInstance<NavEvent.Speak>().forEach { said += m to it.text }
             if (st.arrived) break
@@ -94,6 +94,56 @@ class NavEngineCornerQuietTest {
         val own = said.filter { it.second.contains("Turn right onto Elm Street") && !it.second.contains("North Road") }
         assertEquals("$said", 1, own.size)
         assertTrue("$said", own[0].first in 1515.0..1575.0)
+    }
+
+    @Test fun `a town turn 300 m after another is not its then, and its first line says how far`() {
+        val said = drive(route(northM = 300.0, second = true), quiet = true)
+        assertEquals("$said", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road"),
+            said.filter { "North Road" in it.second }.map { it.second })
+        assertTrue("$said", said.none { "Then" in it.second && "turn right" in it.second })
+        val own = said.filter { "Elm Street" in it.second }
+        assertEquals("$said", listOf("In 280 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), own.map { it.second })
+        assertTrue("$said", own[0].first in 1515.0..1530.0)
+    }
+
+    @Test fun `a town turn 150 m after another is still its then`() {
+        val said = drive(route(northM = 150.0, second = true), quiet = true)
+        assertTrue("$said", said.any { it.second == "Turn left onto North Road. Then you'll turn right" })
+    }
+
+    @Test fun `one line for far and near keeps its distance`() {
+        // The near band, under 8 s on, counts as said by the line just past the corner.
+        val said = drive(route(northM = 230.0, second = true), quiet = true, speed = 15.0)
+        val own = said.filter { "Elm Street" in it.second }
+        assertEquals("$said", 1, own.size)
+        assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, Turn right onto Elm Street"))
+    }
+
+    @Test fun `a town turn's near line comes about 9 s out, not at 150 m`() {
+        // 12.5 m/s (28 mph): the near line at 110 m, where the 150 m floor said it 12 s early.
+        val said = drive(route(), quiet = true, speed = 12.5)
+        val near = said.single { it.second == "Turn left onto North Road" }
+        assertTrue("$said", near.first in 1385.0..1395.0)
+        // At 230 m on at 10 m/s the far line is 12 s before the near one, so both are said.
+        val two = drive(route(northM = 230.0, second = true), quiet = true).filter { "Elm Street" in it.second }
+        assertEquals("$two", listOf("In 210 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), two.map { it.second })
+        assertTrue("$two", two[1].first in 1635.0..1645.0)
+        // A crawl still hears it with time to spare.
+        assertEquals(60.0, NavEngine.townNearBand(3.0), 0.0)
+        // Walking and cycling keep the 150 m near band.
+        val walk = drive(route(), quiet = false, speed = 1.4)
+        assertTrue("$walk", walk.any { it.second == "In 150 meters, Turn left onto North Road" && it.first in 1345.0..1355.0 })
+    }
+
+    @Test fun `the voice prepares the lines of a town turn too far on to be a then`() {
+        val r = route(northM = 300.0, second = true)
+        val lines = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, nearestFirst = false, cornerQuiet = true)
+        assertTrue("$lines", "Turn left onto North Road" in lines && lines.none { "Then you'll turn right" in it })
+        // What the drive says for that turn is among the lines made ready.
+        val close = route(northM = 230.0, second = true)
+        val one = NavEngine.upcomingPrompts(close, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, nearestFirst = false, cornerQuiet = true)
+        drive(r, quiet = true).filter { "Elm Street" in it.second }.forEach { assertTrue("${it.second} in $lines", it.second in lines) }
+        drive(close, quiet = true).filter { "Elm Street" in it.second }.forEach { assertTrue("${it.second} in $one", it.second in one) }
     }
 
     @Test fun `a ramp says Google's two lines too and nothing at the turn`() {
@@ -287,6 +337,48 @@ class NavEngineCornerQuietTest {
         assertTrue("$said", said.any { it.second.contains("Turn left onto North Road") })
         // A drive that started rolling (or a reroute) has no such line.
         assertTrue(drive(r, quiet = true).none { it.second.startsWith("Continue on") })
+    }
+
+    @Test fun `the first spoken step's distance skips a quiet step`() {
+        assertEquals(1500.0, NavEngine.firstSpokenM(route())!!, 0.5)
+        val r = route()
+        val quiet = Maneuver(ManeuverType.CONTINUE, "Continue onto East Covell Boulevard", pt(700.0, 0.0), 800.0, 80.0)
+        val ms = r.legs[0].maneuvers.toMutableList().apply {
+            this[0] = this[0].copy(distanceMeters = 700.0)
+            add(1, quiet)
+        }
+        assertEquals(1500.0, NavEngine.firstSpokenM(r.copy(legs = listOf(r.legs[0].copy(maneuvers = ms))))!!, 0.5)
+    }
+
+    /** East [m] meters on Covell Boulevard, then the arrival, with [renames] along the way. */
+    private fun straightToArrival(m: Double, renames: List<app.vela.core.model.RoadRename>): Route {
+        val poly = (0..(m / 10).toInt()).map { pt(it * 10.0, 0.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), m, m / 10, road = "Covell Boulevard", renames = renames),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(m, m / 10, null, ms)), m, m / 10, null)
+    }
+
+    @Test fun `a drive whose next step is the arrival says the continue line too`() {
+        val said = drive(straightToArrival(5000.0, emptyList()), quiet = true, start = true)
+        val cont = said.filter { it.second.startsWith("Continue on Covell Boulevard for ") }
+        assertEquals("$said", 1, cont.size)
+        assertTrue("$said", cont[0].first in NavEngine.START_CONTINUE_M..NavEngine.CONTINUE_WINDOW_M)
+    }
+
+    @Test fun `a road that takes another name on the way is not named in the continue line`() {
+        val renamed = straightToArrival(5000.0, listOf(app.vela.core.model.RoadRename(2000.0, "East Covell Boulevard", null)))
+        val said = drive(renamed, quiet = true, start = true)
+        assertEquals("$said", 1, said.count { it.second.startsWith("Continue for ") })
+        assertTrue("$said", said.none { it.second.startsWith("Continue on") })
+        // A piece known only by the road's own number is the same road: it is still named.
+        val numbered = straightToArrival(5000.0, emptyList()).let { r ->
+            val ms = r.legs[0].maneuvers.mapIndexed { i, m -> if (i == 0) m.copy(ref = "CA 113", renames = listOf(app.vela.core.model.RoadRename(2000.0, null, "CA 113"))) else m }
+            r.copy(legs = listOf(r.legs[0].copy(maneuvers = ms)))
+        }
+        val kept = drive(numbered, quiet = true, start = true)
+        assertTrue("$kept", kept.any { it.second.startsWith("Continue on CA 113 for ") })
     }
 
     @Test fun `a fork more than half the lanes take says no lanes on a drive`() {

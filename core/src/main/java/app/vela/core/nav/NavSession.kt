@@ -7,6 +7,7 @@ import app.vela.core.feedback.Haptics
 import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
+import app.vela.core.model.TrafficSpan
 import app.vela.core.model.TravelMode
 import app.vela.core.model.distanceTo
 import app.vela.core.voice.VoiceGuide
@@ -126,12 +127,20 @@ class NavSession @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var destination: LatLng? = null
+    /** Where the destination's looked-up address stands, for the arrival's side (`Place.addressAt`). */
+    private var addressAt: LatLng? = null
     private var lastRecheckMs = 0L
     private var recheckSpread = app.vela.core.util.Jitter.factor()
     // Fast-heal pacing for a DEGRADED route (abbreviated steps / no live traffic): reference of
     // the route the counter was armed for + how many short-interval rechecks it has spent.
     private var degradedRouteRef: Route? = null
     private var degradedFastRechecks = 0
+    // Crawl watch (issue #973): the car's progress along the line, one (elapsed ms, traveled m)
+    // per trusted fix over the last [CRAWL_WINDOW_MS], kept for the line it was measured on.
+    private val crawlSamples = ArrayDeque<Pair<Long, Double>>()
+    private var crawlLine: List<LatLng>? = null
+    private var crawlFastRechecks = 0
+    private var crawlSeenMs = 0L
     private var tripStartMs = 0L
     private var recheckJob: Job? = null
     // Reroute discipline: SINGLE-FLIGHT (two racing fetches used to swap the route twice, last
@@ -189,6 +198,8 @@ class NavSession @Inject constructor(
      *  is: no chime, no "Rerouting", no turn prompts for the old line, and the opener is said for
      *  the route that lands (or for the old one if none does). */
     @Volatile private var quietStart = false
+    /** The drive's start said nothing: its first fix may open it ([NavEngine.openingStepLine]). */
+    @Volatile private var openPending = false
 
     /** The units of the last fix, for a line spoken outside the per-fix loop ([resumeLine]). */
     @Volatile private var lastImperial = false
@@ -259,22 +270,30 @@ class NavSession @Inject constructor(
      * reroute, a stops edit or the end of the drive got there first).
      */
     fun applyEnrichedRoute(base: Route, lit: Route) {
+        swapSameLine(base, lit)
+    }
+
+    /** Replace [base], the route being driven, with [next], a copy of it on the same line with
+     *  more on it (its lights, fresher traffic), with every reference to [base]; or not at all
+     *  when something else replaced [base] first. True when it was swapped. */
+    private fun swapSameLine(base: Route, next: Route): Boolean {
         // A reroute in flight was asked from [base] and compares against it when it lands; the
-        // route it brings gets its own lights.
-        if (rerouteJob?.isActive == true) return
+        // route it brings gets its own lights and traffic.
+        if (rerouteJob?.isActive == true) return false
         synchronized(stopLock) {
-            if (planRoute !== base) return
+            if (planRoute !== base) return false
             var swapped = false
             _state.update { s ->
                 swapped = s.navigating && s.route === base
-                if (swapped) s.copy(route = lit) else s
+                if (swapped) s.copy(route = next) else s
             }
-            if (!swapped) return
-            planRoute = lit
-            if (progressRoute === base) progressRoute = lit
-            if (skipHoldRoute === base) skipHoldRoute = lit
-            if (marksHeldOn === base) marksHeldOn = lit
+            if (!swapped) return false
+            planRoute = next
+            if (progressRoute === base) progressRoute = next
+            if (skipHoldRoute === base) skipHoldRoute = next
+            if (marksHeldOn === base) marksHeldOn = next
         }
+        return true
     }
 
     fun start(
@@ -287,10 +306,12 @@ class NavSession @Inject constructor(
         destinationAddress: String = "",
         from: LatLng? = null,
         fromCourseDeg: Double? = null,
+        addressAt: LatLng? = null,
     ) {
         // The arrival says its side whichever router made the route (NavEngine.withArrivalSide).
-        @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination)
+        @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination, addressAt)
         this.destination = destination
+        this.addressAt = addressAt
         this.mode = mode
         plannedWayName = null
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
@@ -304,6 +325,7 @@ class NavSession @Inject constructor(
         // Nor do the last drive's reroute timers: a cooldown from it would skip this start's replan.
         rerouteStartedMs = 0L; lastRerouteAdoptMs = 0L; lastRerouteSpokeMs = 0L
         quietStart = false
+        openPending = false
         // The last drive's road and course say nothing about this one.
         synchronized(trackLock) { track.clear() }
         movingCourse = null; movingCourseAt = null; lastAdoptQuick = false
@@ -381,12 +403,12 @@ class NavSession @Inject constructor(
             // no road, as Google does; "Starting navigation. Start your route" said at speed read
             // as being told to start what the car was already doing.
             val rolling = rollingOpener(route, from, fromCourseDeg, lastImperial)
-            if (rolling == null) voice.speakOpener(openerFor(route))
-            else {
+            val opener = if (rolling == null) openerFor(route) else {
                 note("start: already going the route's way")
                 _state.update { s -> s.copy(nav = s.nav.copy(startContinue = false)) }
-                if (rolling.isNotEmpty()) voice.speakOpener(rolling)
+                rolling.takeIf { it.isNotEmpty() }
             }
+            if (opener != null) voice.speakOpener(opener) else openPending = mode == TravelMode.DRIVE
         }
         diag.record(
             "nav",
@@ -398,10 +420,14 @@ class NavSession @Inject constructor(
 
     /** The line [start] opens a drive of [route] with: the start phrase and the first instruction,
      *  with its compass heading and the spoken-street-names switch applied. */
-    fun openerFor(route: Route, imperial: Boolean = false): String {
+    fun openerFor(route: Route, imperial: Boolean = false): String? {
         if (app.vela.core.data.TrackRide.isTrack(route)) return trackStartLine(route, 0, 0.0, imperial).text
         val first = Heading.withCardinal(route.maneuvers.firstOrNull()?.spokenInstruction().orEmpty(), route.polyline)
-        return app.vela.core.i18n.NavStringsRegistry.current().startNav(first)
+        val words = app.vela.core.i18n.NavStringsRegistry.current()
+        // A drive whose first spoken step comes before its "Continue for" line could: Google says
+        // no "Head west on" there, and its first words are that step's own line.
+        val near = mode == TravelMode.DRIVE && (NavEngine.firstSpokenM(route) ?: Double.MAX_VALUE) < NavEngine.CONTINUE_MIN_M
+        return if (near) words.openerNearStep(first) else words.startNav(first)
     }
 
     /**
@@ -450,7 +476,7 @@ class NavSession @Inject constructor(
     fun prepareStart(route: Route, imperial: Boolean, onDone: () -> Unit = {}) {
         if (_state.value.navigating || route.maneuvers.isEmpty()) { onDone(); return }
         // In speaking order, so a start that cannot wait for all of them has the first ones.
-        val lines = listOf(openerFor(route, imperial)) + NavEngine.startPrompts(route, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE) +
+        val lines = listOfNotNull(openerFor(route, imperial)) + NavEngine.startPrompts(route, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE) +
             listOfNotNull(app.vela.core.i18n.NavStringsRegistry.current().toTrackStart().takeIf { app.vela.core.data.TrackRide.isTrack(route) })
         val left = java.util.concurrent.atomic.AtomicInteger(lines.size)
         lines.forEach { voice.prepare(it) { if (left.decrementAndGet() == 0) onDone() } }
@@ -479,6 +505,7 @@ class NavSession @Inject constructor(
 
     fun stop() {
         quietStart = false
+        openPending = false
         synchronized(walkAway) { walkAway.reset() }
         _walkWatch.value = false
         // A reroute canceled here ends without its own FAILED/adopted line, which made an export
@@ -709,7 +736,21 @@ class NavSession @Inject constructor(
                 line.text
             }
         }
-        val events = when {
+        // A drive whose start said nothing: on its first fix, the first step with its distance when
+        // its own line is not due soon ([NavEngine.openingStepLine]), counted as that step's first line.
+        var openEvents: List<NavEvent> = emptyList()
+        if (openPending) {
+            openPending = false
+            if (toTrackM < 0 && engineEvents.none { it is NavEvent.Speak }) {
+                NavEngine.openingStepLine(route, next.traveledM, speedMps ?: 0.0, imperial)?.let { (line, k) ->
+                    openEvents = listOf(NavEvent.Speak(line))
+                    next = if (k == next.stepIndex) next.copy(spoken = next.spoken + 0)
+                    else next.copy(chainedStep = k, chainedBands = setOf(0))
+                    note("start: the first step said with its distance")
+                }
+            }
+        }
+        val events = openEvents + when {
             toTrackM >= 0 -> engineEvents.filter { it !is NavEvent.Speak && it !is NavEvent.Haptic }
             starting -> engineEvents.filter { it !is NavEvent.Speak }
             else -> engineEvents
@@ -1096,9 +1137,10 @@ class NavSession @Inject constructor(
                 fasterSavingSeconds = 0.0,
             )
         }
-        voice.speak(app.vela.core.i18n.NavStringsRegistry.current().fasterRoute(firstSpoken), interrupt = true)
+        voice.speak(fasterRouteLine(faster, firstSpoken), interrupt = true)
         note("accepted faster route (${faster.maneuvers.size} steps)")
     }
+
 
     fun dismissFasterRoute() {
         // Remember what was dismissed so the next recheck doesn't re-offer (and re-speak) the
@@ -1189,6 +1231,23 @@ class NavSession @Inject constructor(
         }
     }
 
+    /** Feeds the crawl watch with this fix's progress along [route] and says whether the car
+     *  is crawling over the last [CRAWL_WINDOW_MS] (`crawling`). A new line starts it over. */
+    private fun crawlNow(now: Long, traveledM: Double, route: Route): Boolean {
+        if (route.polyline !== crawlLine) {
+            crawlLine = route.polyline
+            crawlSamples.clear()
+        }
+        crawlSamples.addLast(now to traveledM)
+        // Keep one sample at least a window old; drop the ones before it.
+        while (crawlSamples.size > 2 && now - crawlSamples[1].first >= CRAWL_WINDOW_MS) crawlSamples.removeFirst()
+        val (t0, m0) = crawlSamples.first()
+        val age = now - t0
+        // Too short, or a gap in the fixes (a tunnel) stretched it: no judgment.
+        if (age < CRAWL_WINDOW_MS || age > CRAWL_WINDOW_MS * 3 / 2) return false
+        return crawling(route, m0, traveledM, age / 1000.0)
+    }
+
     private fun maybeRecheck(loc: LatLng, nav: NavState) {
         if (replayMode) return // hermetic replays never fetch live traffic/routes
         if (app.vela.core.data.TrackRide.isTrack(_state.value.route)) return // a track ride never looks for another route
@@ -1212,9 +1271,15 @@ class NavSession @Inject constructor(
         val offLine = currentRoute != null && mode == TravelMode.DRIVE && RouteHeal.offGoogleLine(currentRoute)
         val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute) || offLine)
         val fastHeal = degraded && degradedFastRechecks < DEGRADED_FAST_TRIES
+        // A car crawling where the route expected it to move is in traffic the route does not
+        // show yet: it asks again sooner, a few times per crawl, until the jam shows or the car
+        // moves on (`crawling`).
+        val crawl = currentRoute != null && mode == TravelMode.DRIVE && crawlNow(now, nav.traveledM, currentRoute)
+        if (crawl) crawlSeenMs = now else if (now - crawlSeenMs >= CRAWL_RESET_MS) crawlFastRechecks = 0
+        val fastCrawl = crawl && crawlFastRechecks < CRAWL_FAST_TRIES
         // Spread by +/-25%, redrawn after every recheck: an exact 120 s beat is a rhythm every
         // install shares (see Jitter).
-        val interval = ((if (fastHeal) DEGRADED_RECHECK_INTERVAL_MS else RECHECK_INTERVAL_MS) * recheckSpread).toLong()
+        val interval = ((when { fastHeal -> DEGRADED_RECHECK_INTERVAL_MS; fastCrawl -> CRAWL_RECHECK_INTERVAL_MS; else -> RECHECK_INTERVAL_MS }) * recheckSpread).toLong()
         // A stand-in that waited for a turn to pass asks again soon, whatever the cadence.
         val retryDue = standInRetryAtMs in 1..now
         if (!retryDue && now - lastRecheckMs < interval) return
@@ -1227,13 +1292,18 @@ class NavSession @Inject constructor(
         standInRetryAtMs = 0L
         recheckSpread = app.vela.core.util.Jitter.factor()
         if (fastHeal && !retryDue) degradedFastRechecks++
+        else if (fastCrawl && !retryDue) {
+            crawlFastRechecks++
+            note("recheck: crawling where the route expected to move, asking early (${crawlFastRechecks} of $CRAWL_FAST_TRIES)")
+        }
         // Named remainingStops (not `remaining`) — the launch body below declares `remaining` for the
         // remaining DURATION, which would shadow this and hand a future edit seconds instead of stops.
         val remainingStops = synchronized(stopLock) { stops.drop(passedStops) }
         val gen = sessionGen
         recheckJob = scope.launch {
-            val candidate = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTolls, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
-                ?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
+            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTolls, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
+                .orEmpty()
+            val candidate = replies.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
                 ?: run { note("recheck: no usable candidate"); return@launch }
             if (gen != sessionGen) return@launch // session ended/restarted while fetching
             // The waypointed directions call falls back to a DIRECT origin→dest route when the via
@@ -1275,6 +1345,18 @@ class NavSession @Inject constructor(
             if (sameCourse && remaining > 120.0 && trafficAware) {
                 etaScale = (etaScale * candidateEta / remaining).coerceIn(0.5, 2.5)
             }
+            // A candidate that goes another way most often goes round a jam on the road being
+            // driven. Google's own alternate in the same reply that keeps to this road carries
+            // this road's time and traffic now, jam included: the arrival time follows it, and a
+            // faster route is measured against it, both times from one answer. Without it the
+            // arrival time stayed at the last same-course re-check and the stale, shorter time
+            // could hide a faster way round the jam.
+            val courseAlt = if (!sameCourse && trafficAware) onCourseAlternate(replies, current, car, dest) else null
+            val courseEta = courseAlt?.let { it.durationInTrafficSeconds ?: it.durationSeconds }?.takeIf { it > 0.0 }
+            if (courseEta != null && remaining > 120.0) {
+                etaScale = (etaScale * courseEta / remaining).coerceIn(0.5, 2.5)
+            }
+            val baseline = courseEta ?: remaining
             // ABBREVIATED-STEPS SELF-HEAL: an OSRM blip mid-drive makes a reroute fall back to
             // Google's abbreviated steps (complete polyline, a fraction of the turns - the banner
             // and voice disagree with the blue line, user real-drive report 2026-07-14), and an
@@ -1343,7 +1425,29 @@ class NavSession @Inject constructor(
                 }
                 RouteHeal.StandIn.NO -> Unit
             }
-            val saving = remaining - candidateEta
+            // The traffic on the road being driven (issue #973): the congestion spans live on the
+            // route and colored the line, the car's line, the notification and the road-ahead
+            // bar with the traffic of the last fetch for the whole drive, so a jam that formed
+            // after it never showed. A same-course candidate with live traffic carries the
+            // jams of now: they are carried onto the current line ahead of the car.
+            // A candidate that goes another way gives its traffic to the stretch the two share,
+            // up to where it turns off, unless Google's alternate on this road gave all of it.
+            if (trafficAware) {
+                val traveled = _state.value.nav.traveledM
+                val spans = when {
+                    sameCourse -> liveSpans(current, candidate, traveled)
+                    courseAlt != null -> liveSpans(current, courseAlt, traveled)
+                    else -> partsAtM(current, candidate, traveled)?.let { liveSpans(current, candidate, traveled, it) }
+                }
+                val from = when { sameCourse -> "the re-check"; courseAlt != null -> "Google's alternate on this road"; else -> "the shared stretch" }
+                spans?.let {
+                    if (swapSameLine(current, current.copy(trafficSpans = it))) {
+                        note("recheck: traffic ahead updated from $from, ${it.count { sp -> sp.startMeters + sp.lengthMeters > traveled }} congestion stretches " +
+                            "(was ${current.trafficSpans.count { sp -> sp.startMeters + sp.lengthMeters > traveled }})")
+                    }
+                }
+            }
+            val saving = baseline - candidateEta
             // The same roads are not a faster route: a lower time for them is fresher traffic, and
             // the arrival time above has already taken it. Offered, it was the road being driven.
             if (sameCourse && app.vela.core.data.RouteGeometry.sameRoad(current.polyline, candidate.polyline)) {
@@ -1363,7 +1467,7 @@ class NavSession @Inject constructor(
             // the same trip to a fraction of the time left is a bad route, not a real faster path. And only
             // when its ETA is traffic-aware and its steps are real (never trade a healthy route for an
             // abbreviated one on the strength of an incomparable ETA).
-            val plausible = candidateEta in (remaining * MIN_PLAUSIBLE_ETA_FRACTION)..(remaining * 0.9)
+            val plausible = candidateEta in (baseline * MIN_PLAUSIBLE_ETA_FRACTION)..(baseline * 0.9)
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
@@ -1763,6 +1867,9 @@ class NavSession @Inject constructor(
                         distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                         remainingDistance = r.distanceMeters,
                         remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
+                        // Google's "Continue for" the distance once the car is rolling along the new
+                        // route, when its next step is a way off (NavEngine.startContinueLine).
+                        startContinue = !app.vela.core.data.TrackRide.isTrack(r),
                     ), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,
@@ -1878,7 +1985,7 @@ class NavSession @Inject constructor(
     private fun openQuietStart(route: Route?) {
         if (!quietStart) return
         quietStart = false
-        route?.let { voice.speakOpener(openerFor(it)) }
+        route?.let { r -> openerFor(r)?.let { voice.speakOpener(it) } }
     }
 
     /**
@@ -1895,7 +2002,7 @@ class NavSession @Inject constructor(
      */
     /** [driveableRaw], with the arrival's side filled in from the destination pin ([NavEngine.withArrivalSide]). */
     private suspend fun driveable(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? =
-        driveableRaw(routes, from, dest, nameWithinMs, departBearingDeg)?.let { NavEngine.withArrivalSide(it, destination ?: dest) }
+        driveableRaw(routes, from, dest, nameWithinMs, departBearingDeg)?.let { NavEngine.withArrivalSide(it, destination ?: dest, addressAt) }
 
     private suspend fun driveableRaw(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? {
         val top = routes.firstOrNull() ?: return null
@@ -1963,6 +2070,113 @@ class NavSession @Inject constructor(
         /** May this fix start a recheck: the phone's own position, good enough ([RECHECK_MAX_ACC_M]),
          *  and not already counted as off the line. */
         fun recheckFrom(trustedFix: Boolean, offRouteHits: Int): Boolean = trustedFix && offRouteHits == 0
+
+        /**
+         * True when a car that went from [fromM] to [toM] along [route] in [seconds] is crawling
+         * where the route expected it to move: it covered under [CRAWL_FRACTION] of what the
+         * route's own pace for the step it is on would cover, that pace is [CRAWL_MIN_PACE_MPS]
+         * or more (a town street with lights and stop signs never counts), the route shows no
+         * heavy traffic (level 2 or worse) there, and no traffic light, stop sign or step of the
+         * route lies from [CRAWL_SIGNAL_BEHIND_M] behind the window's start to
+         * [CRAWL_SIGNAL_AHEAD_M] ahead of the car: a queue at a light or a turn is not a jam.
+         */
+        fun crawling(route: Route, fromM: Double, toM: Double, seconds: Double): Boolean {
+            val ms = route.maneuvers
+            if (ms.size < 2 || seconds <= 0.0) return false
+            val at = DoubleArray(ms.size)
+            for (i in 1 until ms.size) at[i] = at[i - 1] + ms[i - 1].distanceMeters
+            val mid = (fromM + toM) / 2
+            val step = (ms.indices.lastOrNull { at[it] <= mid } ?: 0).coerceAtMost(ms.size - 2)
+            val m = ms[step]
+            if (m.durationSeconds <= 0.0 || m.distanceMeters <= 0.0) return false
+            val pace = m.distanceMeters / m.durationSeconds
+            if (pace < CRAWL_MIN_PACE_MPS) return false
+            if (toM - fromM >= CRAWL_FRACTION * pace * seconds) return false
+            val lo = fromM - CRAWL_SIGNAL_BEHIND_M
+            val hi = toM + CRAWL_SIGNAL_AHEAD_M
+            if (route.trafficSpans.any { it.level >= 2 && it.startMeters < hi && it.startMeters + it.lengthMeters > fromM }) return false
+            for (k in 1 until ms.size) {
+                val mk = ms[k]
+                if (at[k] in lo..hi && mk.type != ManeuverType.ARRIVE) return false
+                if ((mk.lightsBeforeM + mk.stopsBeforeM).any { at[k] - it in lo..hi }) return false
+            }
+            return true
+        }
+
+        /** The crawl watch (`crawling`). Constants in SPEC 4.6, Rechecks and faster routes. */
+        const val CRAWL_WINDOW_MS = 60_000L
+        const val CRAWL_FRACTION = 0.35
+        const val CRAWL_MIN_PACE_MPS = 12.0
+        const val CRAWL_SIGNAL_AHEAD_M = 200.0
+        const val CRAWL_SIGNAL_BEHIND_M = 30.0
+        const val CRAWL_RECHECK_INTERVAL_MS = 45_000L
+        const val CRAWL_FAST_TRIES = 4
+        const val CRAWL_RESET_MS = 120_000L
+
+        /**
+         * The congestion spans of [current] with the stretch from [traveledM] to [untilM] taken
+         * from [fresh], a route fetched from the car with live traffic, carried onto [current]'s
+         * line by where they lie (`RouteGeometry.transferSpans`). The driven part and the part
+         * past [untilM] keep their spans. Null when nothing in the stretch changed.
+         */
+        fun liveSpans(current: Route, fresh: Route, traveledM: Double, untilM: Double = Double.POSITIVE_INFINITY): List<TrafficSpan>? {
+            if (untilM <= traveledM) return null
+            val ahead = clip(app.vela.core.data.RouteGeometry.transferSpans(fresh, current), traveledM, untilM)
+            val oldAhead = clip(current.trafficSpans, traveledM, untilM)
+            val same = oldAhead.size == ahead.size && oldAhead.zip(ahead).all { (a, b) ->
+                a.level == b.level && kotlin.math.abs(a.startMeters - b.startMeters) < SPAN_SAME_M &&
+                    kotlin.math.abs((a.startMeters + a.lengthMeters) - (b.startMeters + b.lengthMeters)) < SPAN_SAME_M
+            }
+            if (same) return null
+            return clip(current.trafficSpans, Double.NEGATIVE_INFINITY, traveledM) + ahead +
+                clip(current.trafficSpans, untilM, Double.POSITIVE_INFINITY)
+        }
+
+        /** [spans] cut to the stretch from [fromM] to [toM]; what falls outside goes. */
+        private fun clip(spans: List<TrafficSpan>, fromM: Double, toM: Double): List<TrafficSpan> = spans.mapNotNull { sp ->
+            val s = maxOf(sp.startMeters, fromM)
+            val e = minOf(sp.startMeters + sp.lengthMeters, toM)
+            if (e - s < 1.0) null else if (s == sp.startMeters && e == sp.startMeters + sp.lengthMeters) sp else sp.copy(startMeters = s, lengthMeters = e - s)
+        }
+
+        /**
+         * Meters along [current] where [fresh], fetched from the car at [traveledM], leaves it:
+         * the last point read along [fresh] every [PART_STEP_M] that still lies within
+         * [PART_TOL_M] of [current]'s line. Null when it leaves at once.
+         */
+        fun partsAtM(current: Route, fresh: Route, traveledM: Double): Double? {
+            val cur = current.polyline
+            val fr = fresh.polyline
+            if (cur.size < 2 || fr.size < 2) return null
+            val grid = app.vela.core.data.RouteGeometry.SegmentGrid(cur, RouteProjection.cumulative(cur))
+            val cumFr = RouteProjection.cumulative(fr)
+            var last: Double? = null
+            var m = 0.0
+            while (m <= cumFr.last()) {
+                last = grid.along(RouteProjection.pointAt(fr, cumFr, m), PART_TOL_M) ?: break
+                m += PART_STEP_M
+            }
+            return last?.takeIf { it > traveledM + PART_STEP_M }
+        }
+
+        /**
+         * Google's own alternate among [replies] that keeps to [current]'s course from [car] to
+         * [dest], with live traffic: the road being driven, as Google times it now.
+         */
+        fun onCourseAlternate(replies: List<Route>, current: Route, car: LatLng, dest: LatLng): Route? = replies.firstOrNull { alt ->
+            alt.source == app.vela.core.model.RouteSource.GOOGLE_PROVISIONAL && alt.hasLiveTraffic &&
+                alt.polyline.size >= 2 && alt.polyline.last().distanceTo(dest) <= REACH_TOLERANCE_M &&
+                startsAtCar(alt.polyline, car) &&
+                !app.vela.core.data.RouteGeometry.divergent(current, alt, SAME_COURSE_M)
+        }
+
+        /** How finely, and how close, a fresh route is read against the current line for where
+         *  it parts from it ([partsAtM]); the same step and tolerance as `transferSpans`. */
+        private const val PART_STEP_M = 25.0
+        private const val PART_TOL_M = 35.0
+
+        /** Span ends this close (meters) are the same span: a fresh fetch moves them a little. */
+        private const val SPAN_SAME_M = 50.0
 
         /** The steps the car has to be in place for: a turn it slows down for, or a ramp, an exit
          *  or a fork it needs the right lane for. A slight bend needs neither. Without the ramps a
@@ -2208,4 +2422,17 @@ class NavSession @Inject constructor(
             return primary to secondary
         }
     }
+}
+
+/**
+ * What the voice says on taking [faster]: "Taking the faster route." and its first step
+ * ([firstSpoken]), unless that step is the departure. The car is already on the road: a bare
+ * departure said "Taking the faster route. Start your route." on a freeway (user drive
+ * 2026-12-02), and the line the engine says next for the road ahead waited behind it.
+ */
+internal fun fasterRouteLine(faster: Route, firstSpoken: String): String {
+    val words = app.vela.core.i18n.NavStringsRegistry.current()
+    val first = faster.maneuvers.firstOrNull()
+    return if (first == null || first.type == ManeuverType.DEPART || firstSpoken.isBlank()) words.fasterRoute("").trim()
+    else words.fasterRoute(firstSpoken)
 }

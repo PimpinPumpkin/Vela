@@ -7,6 +7,7 @@ import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -55,11 +56,29 @@ class ArrivalSideTest {
         assertTrue(none.toString(), none.any { it.endsWith("You will arrive at your destination") })
     }
 
+    @Test fun `a pin on the road takes its side from where its address stands`() {
+        val onRoad = pt(400.0, 0.0)
+        assertNull(NavEngine.withArrivalSide(route(), onRoad).maneuvers.last().side)
+        val r = NavEngine.withArrivalSide(route(), onRoad, addressAt = pt(390.0, -35.0))
+        assertEquals("right", r.maneuvers.last().side)
+        assertEquals("Your destination is on the right", said(r).last())
+        // A pin off the road keeps its own side.
+        assertEquals("left", NavEngine.withArrivalSide(route(), pt(400.0, 30.0), addressAt = pt(390.0, -35.0)).maneuvers.last().side)
+    }
+
     @Test fun `a pin north of an eastbound end is on the left`() {
         val r = NavEngine.withArrivalSide(route(), pt(400.0, 30.0))
         assertEquals("left", r.maneuvers.last().side)
         assertEquals("Your destination is on the left", r.maneuvers.last().instruction)
         assertEquals("right", NavEngine.withArrivalSide(route(), pt(395.0, -25.0)).maneuvers.last().side)
+    }
+
+    @Test fun `a pin at the curb, 5 m or more off the line, has a side`() {
+        // OSRM's and Valhalla's own limit.
+        assertEquals("right", NavEngine.withArrivalSide(route(), pt(400.0, -6.0)).maneuvers.last().side)
+        assertEquals("left", NavEngine.withArrivalSide(route(), pt(400.0, 6.0)).maneuvers.last().side)
+        val bare = route()
+        assertSame(bare, NavEngine.withArrivalSide(bare, pt(400.0, -4.0)))
     }
 
     @Test fun `a router's own side and a pin on the line are left alone`() {

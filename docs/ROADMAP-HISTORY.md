@@ -9,6 +9,20 @@ says so.
 
 ## Shipped
 
+### December 2026
+
+- Seen on a Pixel 4a (December 4): road widths matched to Google's (#862, SPEC 6.3), residential
+  streets drawn near their real width with their names inside them at z16.5 over Davis, and the
+  map panning downtown San Francisco at z17 at a median of 38 to 41 fps against 41 to 42 before,
+  three runs a side, inside the run-to-run spread; and a creek's name breaking the stream line
+  under it on the dark map (SPEC 6.2, `applyWaterLabels`).
+- Seen on five drives on a phone (November 28 to December 1, builds 0.5.2990 to 0.5.3019): left
+  and right turns taken as told with no false reroute (`STRAIGHT_AHEAD_SHARE`); "Then you will
+  arrive at your destination" where the side was not known; a fork just past an exit said as its
+  own step; two missed freeway exits rerouted onto the next exit in 0.8 and 1.6 s; a route
+  leaving a parking lot whose first turn was too close to make shown at once, not said, and asked
+  again past it (`followLate`); and the one faster route offered was a different route.
+
 ### November 2026
 
 - Two missed turns on a drive (November 30): "Rerouting" 2 to 3 s past each corner, a new route in

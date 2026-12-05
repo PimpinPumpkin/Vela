@@ -81,6 +81,51 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         Hint(stringResource(R.string.settings_theme_auto_hint))
         Hint(stringResource(R.string.settings_appearance_hint))
 
+        // Material You (issue #15): tint the app's buttons, chips and accents from the
+        // wallpaper palette. Android 12+ only - below S there is no dynamic palette, so
+        // the row is not shown at all rather than shown dead.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup {
+                ToggleRow(
+                    label = stringResource(R.string.settings_dynamic_color),
+                    checked = app.vela.ui.theme.DynamicColor.on.value,
+                    onCheckedChange = { app.vela.ui.theme.DynamicColor.set(context, it) },
+                    hint = stringResource(R.string.settings_dynamic_color_hint),
+                )
+            }
+        }
+
+        // Black for the dark that comes by itself, the app's and the map's. Hidden where nothing
+        // turns dark by itself, and on AMOLED, which is black every time. Its own card under the
+        // captions, which describe "Day and night" and would read as describing the switch.
+        if (app.vela.ui.theme.amoledDarkMatters(AppTheme.mode.value, AppTheme.mapMode.value, AppTheme.navDayNight.value)) {
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup {
+                ToggleRow(
+                    label = stringResource(R.string.settings_theme_amoled_for_dark),
+                    checked = AppTheme.amoledDark.value,
+                    onCheckedChange = { AppTheme.setAmoledDark(context, it) },
+                    hint = stringResource(R.string.settings_theme_amoled_for_dark_hint),
+                )
+            }
+        }
+
+        // Orthogonal to the modes above: keep the app dark by preference, but drive by a light map
+        // in daylight. Hidden where it would claim to do something already happening (the app on
+        // AUTO with the map following it or on AUTO too).
+        if (app.vela.ui.theme.navDayNightMatters(AppTheme.mode.value, AppTheme.mapMode.value)) {
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup {
+                ToggleRow(
+                    label = stringResource(R.string.settings_nav_day_night),
+                    checked = AppTheme.navDayNight.value,
+                    onCheckedChange = { AppTheme.setNavDayNight(context, it) },
+                    hint = stringResource(R.string.settings_nav_day_night_hint),
+                )
+            }
+        }
+
         // The map apart from the chrome (user 2026-09-28): a light map under dark settings, or
         // dark streets under a light app. Follow = the theme above.
         Spacer(Modifier.height(8.dp))
@@ -104,6 +149,12 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.DARK) },
             )
             GroupDivider()
+            SelectableRow(
+                label = stringResource(R.string.settings_theme_amoled),
+                selected = AppTheme.mapMode.value == app.vela.ui.theme.MapThemeMode.AMOLED,
+                onClick = { AppTheme.setMap(context, app.vela.ui.theme.MapThemeMode.AMOLED) },
+            )
+            GroupDivider()
             // The map by the sun under any app theme (issue #874): a dark app over a day and
             // night map.
             SelectableRow(
@@ -113,110 +164,6 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             )
         }
         Hint(stringResource(R.string.settings_map_theme_hint))
-
-        // Orthogonal to the modes above: keep the app dark by preference, but drive by a light map
-        // in daylight. Hidden where it would claim to do something already happening (the app on
-        // AUTO with the map following it or on AUTO too).
-        if (app.vela.ui.theme.navDayNightMatters(AppTheme.mode.value, AppTheme.mapMode.value)) {
-            Spacer(Modifier.height(8.dp))
-            SettingsGroup {
-                ToggleRow(
-                    label = stringResource(R.string.settings_nav_day_night),
-                    checked = AppTheme.navDayNight.value,
-                    onCheckedChange = { AppTheme.setNavDayNight(context, it) },
-                    hint = stringResource(R.string.settings_nav_day_night_hint),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        SettingsGroup {
-            ToggleRow(
-                label = stringResource(R.string.settings_page_transitions),
-                checked = app.vela.ui.PageTransitions.enabled.value,
-                onCheckedChange = { app.vela.ui.PageTransitions.set(context, it) },
-                hint = stringResource(R.string.settings_page_transitions_hint),
-            )
-        }
-
-        // FONT (issue #252). Bundled open-licensed families, the platform font, or a file the user supplies.
-        Spacer(Modifier.height(8.dp))
-        val fontBad = stringResource(R.string.settings_font_bad)
-        val fontScope = androidx.compose.runtime.rememberCoroutineScope()
-        val fontPicker = rememberLauncherForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            if (uri != null) {
-                // Off the main thread: the copy is up to 12 MB and a cloud documents provider
-                // downloads the file synchronously inside openInputStream (an ANR on Drive).
-                fontScope.launch {
-                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val name = queryDisplayName(context, uri) ?: context.getString(R.string.settings_font_custom)
-                        app.vela.ui.AppFont.setCustom(context, uri, name)
-                    }
-                    if (!ok) android.widget.Toast.makeText(context, fontBad, android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        SettingsGroup(title = stringResource(R.string.settings_font)) {
-            // The font's own name, not translated; open-licensed (OFL), so it ships in the app.
-            // First because it is the default.
-            SelectableRow(
-                label = "Google Sans Flex",
-                selected = app.vela.ui.AppFont.builtin.value,
-                onClick = { app.vela.ui.AppFont.setBuiltin(context) },
-            )
-            GroupDivider()
-            SelectableRow(
-                label = "Vazirmatn",
-                selected = app.vela.ui.AppFont.vazirmatn.value,
-                onClick = { app.vela.ui.AppFont.setVazirmatn(context) },
-            )
-            GroupDivider()
-            SelectableRow(
-                label = stringResource(R.string.settings_font_system),
-                selected = app.vela.ui.AppFont.customName.value == null && !app.vela.ui.AppFont.builtin.value && !app.vela.ui.AppFont.vazirmatn.value,
-                onClick = { app.vela.ui.AppFont.clear(context) },
-            )
-            GroupDivider()
-            SelectableRow(
-                label = app.vela.ui.AppFont.customName.value ?: stringResource(R.string.settings_font_choose),
-                selected = app.vela.ui.AppFont.customName.value != null,
-                // Picking the row re-opens the chooser, so swapping fonts is one tap either way -
-                // whether a custom font is already set or not.
-                onClick = {
-                    // Fonts arrive under a pile of MIME types (font/ttf, application/x-font-ttf,
-                    // application/octet-stream from some file managers), so accept anything and let
-                    // AppFont reject what will not load. A filter that hides the user's font file is
-                    // worse than a chooser that shows too much.
-                    fontPicker.launch(arrayOf("*/*"))
-                },
-            )
-        }
-        Hint(stringResource(R.string.settings_font_flex_hint))
-        Hint(stringResource(R.string.settings_font_vazirmatn_hint))
-
-        Spacer(Modifier.height(8.dp))
-        // Interface size: scales every control and sheet (not the map) - for car/tablet
-        // screens where buttons run small (user 2026-07-11). Numeric labels, no i18n needed.
-        SettingsGroup(title = stringResource(R.string.settings_ui_scale)) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp)) {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val scaleFocus = remember { List(4) { FocusRequester() } }
-                    listOf(0.9f, 1.0f, 1.15f, 1.3f).forEachIndexed { i, f ->
-                        FilterChip(
-                            selected = kotlin.math.abs(app.vela.ui.UiScale.factor.value - f) < 0.01f,
-                            onClick = { app.vela.ui.UiScale.set(context, f) },
-                            label = { Text("${(f * 100).toInt()}%") },
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            modifier = Modifier
-                                .dpadHighlight(androidx.compose.foundation.shape.CircleShape)
-                                .dpadRowSibling(scaleFocus, i),
-                        )
-                    }
-                }
-            }
-        }
 
         Spacer(Modifier.height(8.dp))
         // Map look: the Vela look on Liberty, or one of OpenFreeMap's other styles as served
@@ -304,37 +251,83 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
         }
 
-        // Material You (issue #15): tint the app's buttons, chips and accents from the
-        // wallpaper palette. Android 12+ only - below S there is no dynamic palette, so
-        // the row is not shown at all rather than shown dead.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            Spacer(Modifier.height(8.dp))
-            SettingsGroup {
-                ToggleRow(
-                    label = stringResource(R.string.settings_dynamic_color),
-                    checked = app.vela.ui.theme.DynamicColor.on.value,
-                    onCheckedChange = { app.vela.ui.theme.DynamicColor.set(context, it) },
-                    hint = stringResource(R.string.settings_dynamic_color_hint),
-                )
+        // FONT (issue #252). Bundled open-licensed families, the platform font, or a file the user supplies.
+        Spacer(Modifier.height(8.dp))
+        val fontBad = stringResource(R.string.settings_font_bad)
+        val fontScope = androidx.compose.runtime.rememberCoroutineScope()
+        val fontPicker = rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                // Off the main thread: the copy is up to 12 MB and a cloud documents provider
+                // downloads the file synchronously inside openInputStream (an ANR on Drive).
+                fontScope.launch {
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val name = queryDisplayName(context, uri) ?: context.getString(R.string.settings_font_custom)
+                        app.vela.ui.AppFont.setCustom(context, uri, name)
+                    }
+                    if (!ok) android.widget.Toast.makeText(context, fontBad, android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
+        SettingsGroup(title = stringResource(R.string.settings_font)) {
+            // The font's own name, not translated; open-licensed (OFL), so it ships in the app.
+            // First because it is the default.
+            SelectableRow(
+                label = "Google Sans Flex",
+                selected = app.vela.ui.AppFont.builtin.value,
+                onClick = { app.vela.ui.AppFont.setBuiltin(context) },
+            )
+            GroupDivider()
+            SelectableRow(
+                label = "Vazirmatn",
+                selected = app.vela.ui.AppFont.vazirmatn.value,
+                onClick = { app.vela.ui.AppFont.setVazirmatn(context) },
+            )
+            GroupDivider()
+            SelectableRow(
+                label = stringResource(R.string.settings_font_system),
+                selected = app.vela.ui.AppFont.customName.value == null && !app.vela.ui.AppFont.builtin.value && !app.vela.ui.AppFont.vazirmatn.value,
+                onClick = { app.vela.ui.AppFont.clear(context) },
+            )
+            GroupDivider()
+            SelectableRow(
+                label = app.vela.ui.AppFont.customName.value ?: stringResource(R.string.settings_font_choose),
+                selected = app.vela.ui.AppFont.customName.value != null,
+                // Picking the row re-opens the chooser, so swapping fonts is one tap either way -
+                // whether a custom font is already set or not.
+                onClick = {
+                    // Fonts arrive under a pile of MIME types (font/ttf, application/x-font-ttf,
+                    // application/octet-stream from some file managers), so accept anything and let
+                    // AppFont reject what will not load. A filter that hides the user's font file is
+                    // worse than a chooser that shows too much.
+                    fontPicker.launch(arrayOf("*/*"))
+                },
+            )
+        }
+        Hint(stringResource(R.string.settings_font_flex_hint))
+        Hint(stringResource(R.string.settings_font_vazirmatn_hint))
 
         Spacer(Modifier.height(8.dp))
-        SettingsGroup(title = stringResource(R.string.settings_app_name_title)) {
-            // Component state IS the persistence (survives reboots/updates); mirror it into
-            // compose state so the switch animates without a restart.
-            val generic = androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateOf(app.vela.ui.AppNameAlias.isGeneric(context))
+        // Interface size: scales every control and sheet (not the map) - for car/tablet
+        // screens where buttons run small (user 2026-07-11). Numeric labels, no i18n needed.
+        SettingsGroup(title = stringResource(R.string.settings_ui_scale)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val scaleFocus = remember { List(4) { FocusRequester() } }
+                    listOf(0.9f, 1.0f, 1.15f, 1.3f).forEachIndexed { i, f ->
+                        FilterChip(
+                            selected = kotlin.math.abs(app.vela.ui.UiScale.factor.value - f) < 0.01f,
+                            onClick = { app.vela.ui.UiScale.set(context, f) },
+                            label = { Text("${(f * 100).toInt()}%") },
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            modifier = Modifier
+                                .dpadHighlight(androidx.compose.foundation.shape.CircleShape)
+                                .dpadRowSibling(scaleFocus, i),
+                        )
+                    }
+                }
             }
-            ToggleRow(
-                label = stringResource(R.string.settings_app_name_generic),
-                checked = generic.value,
-                onCheckedChange = {
-                    generic.value = it
-                    app.vela.ui.AppNameAlias.setGeneric(context, it)
-                },
-                hint = stringResource(R.string.settings_app_name_generic_hint),
-            )
         }
 
         Spacer(Modifier.height(8.dp))
@@ -419,6 +412,35 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             }
         }
         Hint(stringResource(R.string.settings_directions_language_hint))
+
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup {
+            ToggleRow(
+                label = stringResource(R.string.settings_page_transitions),
+                checked = app.vela.ui.PageTransitions.enabled.value,
+                onCheckedChange = { app.vela.ui.PageTransitions.set(context, it) },
+                hint = stringResource(R.string.settings_page_transitions_hint),
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        SettingsGroup(title = stringResource(R.string.settings_app_name_title)) {
+            // Component state IS the persistence (survives reboots/updates); mirror it into
+            // compose state so the switch animates without a restart.
+            val generic = androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(app.vela.ui.AppNameAlias.isGeneric(context))
+            }
+            ToggleRow(
+                label = stringResource(R.string.settings_app_name_generic),
+                checked = generic.value,
+                onCheckedChange = {
+                    generic.value = it
+                    app.vela.ui.AppNameAlias.setGeneric(context, it)
+                },
+                hint = stringResource(R.string.settings_app_name_generic_hint),
+            )
+        }
+
         Spacer(Modifier.height(24.dp))
     }
 }

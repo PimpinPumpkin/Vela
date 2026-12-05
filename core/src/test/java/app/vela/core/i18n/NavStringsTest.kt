@@ -61,6 +61,12 @@ class NavStringsTest {
 
     @Test fun `spoken distance is unit-aware and localized`() {
         assertEquals("500 feet", EnNavStrings.spokenDistance(152.4, true))
+        // 820, 920, 1,000 and 1,120 feet are short of a quarter mile; 1,180 rounds to it.
+        assertEquals("800 feet", EnNavStrings.spokenDistance(250.0, true))
+        assertEquals("900 feet", EnNavStrings.spokenDistance(280.0, true))
+        assertEquals("1000 feet", EnNavStrings.spokenDistance(305.0, true))
+        assertEquals("1000 feet", EnNavStrings.spokenDistance(341.0, true))
+        assertEquals("a quarter mile", EnNavStrings.spokenDistance(360.0, true))
         assertEquals("150 meters", EnNavStrings.spokenDistance(150.0, false))
         assertEquals("500 pieds", FrNavStrings.spokenDistance(152.4, true))
         assertEquals("150 mètres", FrNavStrings.spokenDistance(150.0, false))
@@ -78,6 +84,9 @@ class NavStringsTest {
     @Test fun `session lines are localized`() {
         assertEquals("Head east on F St", EnNavStrings.startNav("Head east on F St"))
         assertEquals("Starting navigation", EnNavStrings.startNav(""))
+        // A first step close by: English opens on that step's own line, as Google does.
+        assertEquals(null, EnNavStrings.openerNearStep("Head east on F St"))
+        assertEquals(FrNavStrings.startNav("Prenez F St"), FrNavStrings.openerNearStep("Prenez F St"))
         assertEquals("Démarrage de la navigation. Prenez F St", FrNavStrings.startNav("Prenez F St"))
         assertEquals("You've reached Costco", EnNavStrings.reachedStop("Costco"))
         assertEquals("You've reached your stop", EnNavStrings.reachedStop(""))

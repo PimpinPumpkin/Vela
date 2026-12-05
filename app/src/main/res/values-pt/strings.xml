@@ -1492,4 +1492,6 @@
     <string name="settings_region_updated_on">actualizado %1$s</string>
     <string name="settings_start_view_drive">Modo de Condução</string>
     <string name="driving_mode">Mode de condução</string>
+    <string name="settings_lock_screen_nav">Mostrar a condução no ecrã de bloqueio</string>
+    <string name="settings_lock_screen_nav_hint">O botão de desbloqueio mostra a navegação em vez do ecrã de bloqueio. Continua a pedir desbloqueio.</string>
 </resources>

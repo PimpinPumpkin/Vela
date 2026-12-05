@@ -129,10 +129,18 @@ road carries the change at its place, wherever on the route it was found (the op
 steps, or the map tiles on a stretch where Google's line leaves the open route).
 
 A number gets a compass letter when the signs on the way onto the road gave one: "I 80 E" after
-a ramp signed "I 80 East". The letter comes only from sign text in the route steps. A turn onto
-a numbered road at an ordinary junction has no sign in the data, so the number shows alone. It
-is not worked out from the direction of travel, since Interstate 80 East runs north along the
-bay. The direction of travel only chooses between the two when one sign names both.
+a ramp signed "I 80 East". At an ordinary junction there is no sign in the data, so the letter
+comes from Google's own step there ("Turn left onto CA-1 N"): the turn card's shield then reads
+"1 NORTH", as Google's does, and the pill on a stretch known only by its number reads "CA 1 N".
+A road that takes the number with no turn gets the letter from Google's step at that place, or,
+when Google has none there, from Google's name for the road at the destination if the route
+arrives on the same number. With neither, the number shows alone. The letter is not worked out
+from the direction of travel, since Interstate 80 East runs north along the bay. The direction of travel only chooses between
+the two when one sign names both.
+
+Where a route number goes straight on under a new name, as CA 1 does from Crossover Drive onto
+Park Presidio Bypass Drive in San Francisco, there is no step: the card counts down to the next
+real turn and the pill takes the new name, as Google's "Stay on CA-1 N" does.
 
 ### Street callouts
 
@@ -337,7 +345,10 @@ the old one. The new icon replaces the map symbol's image in place, so the map d
 The camera follows the arrow, tilted 55 degrees, with the arrow 72.5 percent down the map. Its zoom
 runs from 18.5 at a standstill to 15.8 at 30 m/s. The bearing eases over 1.6 s for a small error and 0.35 s past 25 degrees, so noise in
 the line does not swing the map. A pinch sets a zoom that holds until a pan or Re-center. The
-camera lets go of the map as soon as a second finger touches it, and a slow pinch zooms.
+camera lets go of the map as soon as a second finger touches it, and a pinch zooms at any speed.
+The zoom gestures are Vela's own (`MapZoomGestures`): the fingers add to a pending zoom the camera
+takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera). With
+"Smooth zoom" off in Settings > Map they are MapLibre's.
 Pinching out flattens the camera, fully by zoom 12.5, and zooming back in past 15 tilts it
 again: tilted at 55 degrees, a view of a whole city reaches the horizon and stalled the map for
 up to a second on a Pixel 4a.

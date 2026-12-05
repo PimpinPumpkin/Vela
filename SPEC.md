@@ -65,13 +65,15 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: Google's own short steps, or the on-phone router | Yes | Downloaded `.obf` region |
 | Traffic and live ETA | Google directions | Yes | No |
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
-| Traffic layer; satellite past z19 | Google raster tiles, both off by default | Yes | No |
+| Traffic layer; satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, both off by default | Yes | No |
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
 | Bridge openings (Netherlands) | NDW open data, `planningsfeed_brugopeningen` | No | No |
 | Transit boards and stop icons | Transitous (open GTFS + GTFS-Realtime); a Google-listed stop Transitous does not cover falls back to the stop's Google page | Only as the fallback | Last board seen, cached areas |
 | Transit directions | Google's transit page; Transitous' planner (`/api/v1/plan`) when Google is off, answers nothing, or answers with walking only | Yes, unless Google is off | No |
+| Bike-share stations | Transitous (`/api/v1/rentals`, the operators' GBFS feeds), behind a layer that is off by default (section 8) | No | No |
+| Bike-share trips | Transitous' planner (`/api/v1/plan` with `RENTAL`), behind the Bike tab's "Bike share" chip, off by default (section 8) | No | No |
 | Street View | Google keyless pano metadata and tiles, rendered in-app | Yes | Viewed panoramas |
 | Reverse geocoding (pins, house-number and building taps) | Nominatim | No | No (the pin reads "Dropped pin"); a typed address geocodes offline from the region packs |
 
@@ -153,7 +155,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     OverpassPois, OverpassEndpoints, OverpassTrafficSignals, OverpassAlprCameras
     NdwBridgeOpenings     Dutch bridge openings (NDW open data); BridgeAlerts
     OfflinePoiStore, OfflineAddressStore, OfflinePacks, OfflineRank
-    transit/Transitous    MOTIS client: stops, boards, trips, plans
+    transit/Transitous    MOTIS client: stops, boards, trips, plans, bike-share stations and trips
     CategoryFilter        content gating
     tiles/                map style catalog
   net/            GoogleTransport (the Cronet hook, AgedSession)
@@ -229,7 +231,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ReviewsOnTap`, `RoadLabel`,
   `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
-  `SimLocation`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
+  `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
 - `MemoryPressure`, `PipMode` and `ConstrainedNetwork` hold runtime state, not a pref.
@@ -293,6 +295,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | Key | Path | Field |
 | --- | --- | --- |
 | `results` | `root[64]` | result list |
+| `echo` | `root[0][0]` | the query as Google read it; differs from the typed one when Google corrected it (`SearchResult.corrected`) |
 | `single` | `root[0][1][0][14]` | the one place node of a focused or geocoded reply |
 | `atThisPlace` | `root[0][1][0][14][68]` | businesses at a searched address, node at `[i][0]` |
 | `similar` | `root[2][11][0]` | "People also search for": `[featureId, name, [[_,_,lat,lng], ..., rating@6]]` |
@@ -305,7 +308,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `website` | `[1][7][0]` | |
 | `phone` | `[1][178][0][0]` | |
 | `priceText` | `[1][4][2]` | a range such as "$10-20"; `SearchParser.priceLevelOf` derives the 1 to 4 level |
-| `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price |
+| `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
@@ -357,18 +360,35 @@ Shape rules:
 A business name focuses one branch. Entries of `alsoSearched` whose normalized name contains
 the normalized query (3 or more characters) and that sit more than 30 m from the focused place
 join the results (`SearchParser.otherBranches`). They carry no address and the list is partial.
-`MapDataSource.searchBranches` fetches the rest:
+`MapDataSource.searchBranches` fetches the rest. None of this runs when the focused place is an
+area or a street address (`Place.isAreaOrAddress`: no category, or "Postal code", and no rating),
+which has no branches: Google's site shows "paris" as the city alone, and the "near me" request
+had listed bakeries named for it. That answer also skips the nearby page (5.6) and carries no
+`SearchResult.focus`, so it is shown alone.
 
-1. One page-one request for `<query> near me` over a 30 km window (`BRANCH_SPAN_M`) around the
-   focused place. Google answers with a list of branches with full cards. The view is not used,
-   because the list is capped and its contents change with the window.
+1. One page-one request for `<query> near me` over a 30 km window (`BRANCH_SPAN_M`). Google
+   answers with a list of branches with full cards. The list is capped and its contents change
+   with the window, so the window is centered on the focused place when that place is inside the
+   searched window: within half the search span of the user (`rankFrom`, else the view's
+   center), and never less than half of `BRANCH_SPAN_M`. A focus farther out is a branch Google
+   picked outside the area searched, and the window is centered on the user or the view instead
+   (`SearchParser.branchCenter`). Without this, the whole list moves to the far branch's city.
 2. The plain query again when the first reply had no `[99]` block
    (`SearchResult.strippedFocus`, a new session's first seconds).
 3. Rows that pass `SearchParser.isBranch` (the name contains the query, the query contains the
    name, or it is the focus's own name) are merged by `mergeBranches`: the same name within
    50 m is one row, and the copy with an address is kept.
-4. Up to 3 rows (`BRANCH_FILL_MAX`) still without an address are looked up by name at their own
-   point (`searchOnce`, nearest within 60 m).
+4. The merged rows are ordered from the user, or the view's center without a fix
+   (`SearchParser.rankNearest`): 120 m distance buckets, more reviews first within a bucket,
+   then exact distance, the same order a results page gets. A focus far away stays in the list,
+   after the near branches. That holds for a chain with a branch near the user: a row of the
+   focus's exact name, more than 50 m from it and within the search's reach of the user
+   (`SearchParser.hasBranchNear`, `searchReach`, at least 15 km). Otherwise the focus is the place
+   that was typed and leads (`focusFirst`), as on Google's site: "neptune oyster" from Atlanta is
+   the Boston restaurant first, before any local place whose name holds the words, and "golden gate
+   bridge" is the bridge, though Google lists a second entry of that name beside it.
+5. Up to 3 rows (`BRANCH_FILL_MAX`) still without an address, nearest first, are looked up by
+   name at their own point (`searchOnce`, nearest within 60 m).
 
 This runs with the search when Settings > Search "Find other locations automatically" is on
 (`OtherLocationsAuto`, pref `other_locations_auto`, default on, mirrored into
@@ -844,7 +864,10 @@ the page fills it after load, and a small stub sits beside it.
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
-  summary card, About, related places). Selection is keyed by tab name. A pinned copy of
+  summary card, About, related places). A long press on an info row (the address, the phone
+  number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
+  toast, and OK held on a D-pad does the same (`copyOnLongPress`); a tap still dials, opens or
+  expands. The website copies as the full link, the hours as the whole week. Selection is keyed by tab name. A pinned copy of
   the tab row shows once the in-flow row scrolls under the sheet top. Over three tabs the row
   scrolls.
 - The tab set is decided from the first reply; a rated or reviewed place gets Photos up front.
@@ -872,6 +895,7 @@ the page fills it after load, and a small stub sits beside it.
 | Places > Wait for popular times | `DetailsRetry`, `details_retry`, on | off makes `placeTries()` 1 |
 | Privacy > Live traffic only when I tap | `RouteTrafficOnTap`, `route_traffic_on_tap`, off | clears `RoutingPrefs.googleTraffic` for each new trip, so directions, reroutes and rechecks skip Google and the transit chip is not prefetched. The chooser's Show traffic (`requestRouteTraffic`) sets it for that trip and refetches |
 | Navigation > Start drives north-up | `NavNorthUp`, `nav_north_up`, off | sets `navNorthUp` at every drive start. The compass still toggles it per drive, and a tap while the camera is detached also re-centers |
+| Map > Smooth zoom | `SmoothZoom`, `smooth_zoom`, on | off, the zoom gestures and the fling are MapLibre's, with the pinch speeds in `res/values/map_gestures.xml` (4.7, Nav camera). The map view's touch effect is keyed on it, so it switches at once |
 | Map > Keep north up | `NorthLock`, `keep_north_up`, off | the rotation gesture is off (set after `setAllGesturesEnabled`, which turns it back on), a resting camera more than `NORTH_LOCK_SLACK_DEG` (0.05) off north is turned back at camera idle (a following drive camera is left to its ticker), drives start with `navNorthUp` and the compass toggle keeps it, `VelaMapView` treats `navNorthUp` as on whatever the state says, the free-drive follow stays north-up, the drive compass fades at north, and the car map is north-up, flat and centered while following |
 | Map > Turn the map as you drive | `TurnWithTravel`, `free_heading_up`, on | off, the free-drive follow and the car's no-route view stay north-up at any speed (issue #905). The rotation gesture stays on and drives still turn heading-up. Hidden while Keep north up is on |
 | Navigation > Navigation icon | `PuckStyle.shape`, `puck_shape`, arrow | see below |
@@ -1206,9 +1230,18 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   and a motorway or trunk is at one end; a shorter link is a slip lane. The roads at its ends are
   the nearest named runs off it within 128 m.
   - From a highway it is an exit ("Take the exit onto" the road it leads to), said where the
-    line moves onto the link: at the bend there, else at the link's start, on the side the
-    heading moves across 64 m either side. Back onto a highway of the same name it is a keep
-    (express and local lanes).
+    line moves onto the link: at the bend there, else at the link's start. Back onto a highway
+    of the same name it is a keep (express and local lanes).
+  - A link's side, for an exit, a ramp or a keep, is the side of the road it leaves that the
+    line first moves `SIDE_MIN_M` (3 m) off to within 128 m of the link's start. That road's
+    path is carried on past the start with its heading, and with its curve when the curve is
+    steady: the same way in both 64 m halves before the start, each under `ROAD_CURVE_DEG`
+    (20 degrees), at the lesser rate. A line that stays within 3 m takes the side the heading
+    moves across 64 m either side. The heading change reads a lane that peels off and runs on
+    beside the highway as about 0 degrees, either way, and a loop ramp that turns 270 degrees
+    right as 90 left. On the 46 lines in `google_lines` this moves 10 links to the other side:
+    8 to the side OSRM gives there, and 2 keeps to the side the line steps to where OSRM has
+    no match. None goes against OSRM.
   - Onto a highway from anything else it is "Take the ramp onto" the highway, at the bend onto
     the link. When the road just past that bend is a named street, the bend is a turn onto it
     and the ramp is its own step where the line moves onto the link.
@@ -1250,10 +1283,31 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   - With no step within 150 m, a tiles' exit up to `SIGN_LATE_M` (400 m) past it is the same
     exit seen late and moves back to Google's point. With none, Google's exit is added, unless
     it is within a turn window of an end of the line (a hybrid stretch's neighbor may say it).
+    An added exit whose icon has no side takes the link side rule above from Google's point.
   - On 7 lines kept with their replies (`google_lines/<name>.exits`), all 16 of Google's exits
     are said once: 13 matched, 2 added where the tiles had no link (Denver exit 284, San
     Francisco exit 423A), 1 moved back 296 m. Two sides were wrong from the bend and are
     Google's now. The 39 lines without replies are unchanged.
+  - On a hybrid route, an exit step the open router (the OSRM server) gives outside every
+    stretch can come without a number: OSRM has one only where OpenStreetMap marks the junction
+    on the way it takes. `HybridRoute.numberOpenExits` gives it the number of
+    Google's exit from 150 m before it to 400 m after, and it keeps its own signs ("Take the
+    exit toward X" becomes "Take exit 75 toward X"). Before, a faster route whose exit sat
+    outside the stretches lost the number the first route had said (user drive 2026-12-02).
+  - `HybridRoute.headRefs` gives a step onto a numbered road the compass letter Google's step
+    signs that number with ("Turn left onto CA-1 N" sets `refHeading` "N" on the turn onto
+    19th Avenue in San Francisco). Google's step counts from `HEADING_EARLY_M` (400 m) before the
+    step to `HEADING_LATE_M` (150 m) after it, for the same route (`routeKey`). The map data has
+    the number with no direction. A silent rename onto a number takes the letter the same way
+    (`RoadRename.refHeading`), and an arrival on a numbered road gives its letter to the stretch
+    leading into it when that stretch has the same number and no letter (`headIntoArrival`):
+    Google signs the road at the destination but often has no step where a number begins with no
+    turn. `shieldRefAt` reads the latest letter passed on the current number.
+    `HybridRoute.headRoute` does the same for an open route that goes out with its own steps
+    because Google's line runs along it the whole way (in
+    `applyTraffic`, steps placed by their summed lengths), and for a drive named whole from the
+    tiles (`LineNamer.name`). The turn card's shield and the step
+    list read `shieldRef` ("CA 1 N"), so the card says "NORTH" beside the number as Google's does.
 - Bare turns take Google's street (`Route.stepNames`, `DirectionsParser.stepNames`, the same
   `[7][2]` and `[14]` parts): every step's point, the name after "onto ", "stay on " or
   "becomes ", and the side from a name that is "left" or "right". A plain turn with no name
@@ -1291,6 +1345,13 @@ The source is `GOOGLE_LINE_NAMED` when it names a whole route. Names come from `
 the z14 tiles the line crosses (48 at most, 96 kept in an LRU), fetched by the app's
 `RoadNameTileSource`, a downloaded basemap archive first, else live OpenFreeMap tiles (template
 from its TileJSON, cached 6 h).
+
+- The tiles give a route's number bare (`ref` "80") and its system apart (`network`
+  "us-interstate", `route_1_network` "US:CA"). `RoadNameTiles.tileRef` writes it as a sign does:
+  "I 80", "US 50", "CA 99" (the state from `route_1_network`, "SR" without one), "ON 401". A
+  ref that already has letters ("CR J8", "I 80 Business") and other networks stay as they are. A
+  bare number had no shield, no compass letter, and was spoken as a number alone. On the
+  captured lines 18 of 983 steps changed, each a bare number taking its system.
 
 #### Traffic times and calibration
 
@@ -1371,6 +1432,12 @@ reply with no step list at all gets a start covering the trip and an arrival
   (200 m) is the ramp splitting inside its curve, and becomes a fork of the same side ("Keep
   right"). `ExitForkTest`, `OsrmRouterTest.aBareExitTakesTheRoadItLeadsTo`,
   `OsrmRouterTest.aBareTurnJustPastARampStartIsAKeep`.
+- `foldRepeatedExits`, the last pass of `consolidateExits`: a ramp step whose line repeats the
+  ramp step's just before it (the same number or sign, the same side, a signed line, within
+  `REPEATED_EXIT_MAX_M`, 1,000 m) is the same exit and folds into the first, which keeps its place
+  and takes the second's length and time. OpenStreetMap can sign an exit lane and the ramp past it
+  alike, and the map matcher then gives two "Take exit 173" steps 419 m apart. A bare ramp line is
+  never folded. `OsrmRouterTest.anExitSignedTwiceOnTheLaneAndTheRampIsOneExit`.
 - `RouteGeometry.foldSameRoadMerges` folds a merge onto the road the driver is already on into
   the step before, which takes its length, road and ref. "Already on" means the road or ref the
   earlier steps entered is the merge's, or the step before pointed toward it and has run more
@@ -1378,8 +1445,27 @@ reply with no step list at all gets a start covering the trip and an arrival
 - `RouteGeometry.roundaboutMod` words an OSRM roundabout from `RoundaboutGeometry.exitAngleDeg`
   ("straight" within 30 degrees), because OSRM's modifier is not the entry-to-exit turn. With
   no geometry a "straight" is dropped.
+- `RouteGeometry.sharpMod` drops "sharp" from an OSRM modifier when the step's own
+  `bearing_before` and `bearing_after` turn less than `SHARP_TURN_DEG` (135). OSRM and OsmAnd
+  call a turn sharp from 120 degrees. Google, on 75 fixture trips (San Francisco 40, Sacramento
+  25, Davis 10), said "Sharp" at 10 of about 600 turns, "Turn" at 14 of 15 turns between 115 and
+  140 degrees, and "Turn" at all 7 corners OSRM called sharp. The same 135 is LineNamer's sharp
+  class and `bentRenames`' (`SharpTurnTest`). Roundabouts, departures and arrivals keep theirs.
 - `osrmPhrase` phrases "turn straight" as continue, and a `notification` step (a change of
   travel mode on the same way) as a continue, a silent CONTINUE when straight.
+- `RouteGeometry.sameRouteReclass`: a "turn straight" whose ref shares a route number with the
+  step before is a "new name", folded silently with its rename kept (CA 1 from Crossover Drive
+  onto Park Presidio Bypass Drive in San Francisco, where Google says "Stay on CA-1 N" and has
+  no step). Any other "turn straight" stays a spoken STRAIGHT, and a ferry stays a ferry.
+  `SameRouteStraightTest`.
+- `RouteGeometry.joinReclass`: a "turn" that is slight or straight, right after a ramp or a fork,
+  onto the route number the ramp's sign named (whole words: "I 5" is not "I 580") or onto a
+  numbered road OSRM classes as motorway, is a "merge". OSRM labels some freeway connectors'
+  ends by angle alone, and a connector joining from the left was said "Turn slight left onto"
+  the freeway, twice. As a merge it folds into the exit (`foldSameRoadMerges`), Google's one
+  line ("take the exit to merge onto"). A left or right turn off a ramp stays a turn. On 60
+  captured Google lines (`NamingStudyTest.replayCapturedLines`) no step changed.
+  `RampJoinMergeTest`.
 - `RouteGeometry.bentRenames`: a CONTINUE onto a road with another name, where the line turns
   `RENAME_TURN_DEG` (60) degrees or more within 10 m of the step (`StepAudit.bendAt`), is a turn,
   "Turn left onto 2nd Street" (sharp from 135). OSRM reads a rename's modifier at the node, so a
@@ -1424,7 +1510,12 @@ step's place, onto the second step's road, with both lengths and times, the firs
 and lights, and the second's renames moved by the first's length. Only when the first step runs
 at most `TURN_LANE_MAX_M` (120 m), bends the line at most `TURN_LANE_PEEL_DEG` (45) degrees
 (the 30 m before it against the lane; any angle for a slip lane, which holds the whole turn),
-and the line turns `TURN_LANE_MIN_DEG` (60) to `TURN_LANE_MAX_DEG` (135) degrees across both. On the 39 stored Google lines it folds three
+and the line turns `TURN_LANE_MIN_DEG` (60) to `TURN_LANE_MAX_DEG` (135) degrees across both.
+A turn into a nameless way (a driveway or a parking lot) through a median's turn pocket folds
+too, to a plain "Turn left" or "Turn right", when the pocket runs at most
+`TURN_LANE_POCKET_MAX_M` (90 m) and bends the line at most `TURN_LANE_POCKET_PEEL_DEG` (25)
+degrees; a nameless way joined straight on never folds. The open map draws such a pocket as its
+own way, which made one left into a lot "Turn slight left", then "Turn left". On the 39 stored Google lines it folds three
 pairs, each a turn lane on the map: a 29 m connector off a dual carriageway, a left-turn lane
 mapped beside a one-way street, and a dual carriageway's approach to a junction
 (`NamingStudyTest.turnLanesOnCapturedLines`, and `replayCapturedLines` lists them). Every folded
@@ -1879,8 +1970,9 @@ Engine rules:
 
 - `ObfRouteEngine.spokenType` maps a turn OsmAnd marks `skipToSpeak` to CONTINUE, which folds
   into the previous maneuver as a rename. The router emits such a turn where a road only bends.
-  A left or right with under `STRAIGHT_TURN_DEG` (20) of measured turn is a CONTINUE too.
-  Roundabouts keep their type.
+  A left or right with under `STRAIGHT_TURN_DEG` (20) of measured turn is a CONTINUE too, and a
+  sharp turn with under `RouteGeometry.SHARP_TURN_DEG` (135) is a plain left or right (OsmAnd
+  calls a turn sharp from 120). Roundabouts keep their type.
 - The departure heading reaches the engine as `RoutingConfiguration.initialDirection`, in
   compass radians.
 - A caller that waits a bounded time passes it as `route(maxMs =)`. Past it the engine sets
@@ -1898,6 +1990,11 @@ Android runtime requirements, all set before any OsmAnd class loads:
 - `PlatformUtil.setOsmandRegions(OsmandRegions(false))` and
   `RoutePlannerFrontEnd.CALCULATE_MISSING_MAPS = false`. Otherwise `searchRoute` loads a
   world-regions index from the working directory, which is read-only on Android.
+- The APK leaves out the jar's desktop files (`packaging.resources.excludes` in
+  `app/build.gradle.kts`): the x86-64 Linux native library, `net/osmand/map/regions.ocbf` and the
+  renderer styles under `net/osmand/render`. No code path from `ObfRouteEngine` loads them. The
+  router reads `net/osmand/router/routing.xml` and `net/osmand/osm/poi_types.xml` by class
+  loader at run time, so those folders stay. The exclusions take 15.2 MB off every APK.
 
 ### 4.6 The navigation loop
 
@@ -2042,6 +2139,14 @@ penalty, and a jump over `REACQUIRE_JUMP_M` (1,500 m) must repeat for three fixe
 progress holds. Off-route distance is the distance of that projection, never the whole route's
 nearest point.
 
+Moving with a bearing to trust (at `headingMinMps` or faster, a fix rated `HEADING_MAX_ACC_M` or better), a window match more than
+`JUMP_COURSE_M` (80 m) ahead must run within `JUMP_COURSE_DEG` (60 degrees) of the car's course.
+A loop ramp passes back beside its own entrance: its far side, 3 m from the fix while the ramp
+the car was on was 10 m off, scored better, progress jumped 346 m, and the car read as driving
+against the route and was rerouted on the ramp it was told to take (user drive 2026-12-02;
+replayed on that drive's inputs, the jump and the reroute are gone and the loop and the merge
+after it raise no hit). A far match the car's way, as after a GPS gap, is still taken.
+
 A route whose start lies within `ARRIVE_PROX_M` (40 m) of its end, and under a third of its
 length from it, is a round trip (`NavEngine.loopGuardM`). Until progress is a third of the way
 round, at most `DEST_ZONE_M` (150 m), neither search matches anything in the last stretch of
@@ -2104,11 +2209,17 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - Prompt distances scale with speed v: far `max(400 m, v × 35 s)`, near `max(150 m, v × 10 s)`,
   each rounded to 50 m, and turn-now `v × 2.5 s` clamped to 25 to 90 m. `spoken` stores band
   slots, so each prompt speaks the true distance.
+- On a drive in the full voice a left or right (`NavEngine.townNear`: slight and sharp included)
+  has its near band at `v × TOWN_NEAR_S` (9 s), at least `TOWN_NEAR_MIN_M` (60 m), rounded to
+  10 m (`townNearBand`). That line is the last before the corner, and the 150 m floor put it 12 s
+  ahead at 28 mph and 17 s at 20 mph. A near line with a "then" runs about 6 s; at 8 s out it
+  ended at the corner on a Davis mock drive at 28 mph. Exits, forks, ramps and every walk or
+  ride keep `near`.
 - In `FULL`, any maneuver at `SpokenDetail.FAST_MPS` (22.2 m/s, 80 km/h) or more, and a ramp,
   fork, keep, U-turn (`SpokenDetail.exitLike`) or turn onto an on-ramp (`NavEngine.onRampTurn`: a
   nameless turn whose next spoken step, within 600 m, is a merge) at `EXIT_ONE_LINE_MPS` (15 m/s)
   or more, has one approach line instead of two (`oneApproach`): `bandsFor` gives both slots
-  `max(near, v × FAST_APPROACH_S)`, `FAST_APPROACH_S` 15 s ("In a quarter mile" from 50 to 80
+  `max(near, v × FAST_APPROACH_S)`, `FAST_APPROACH_S` 15 s (a quarter mile at 60
   mph), so they are said together. Then comes the turn-now line. Far, near and turn-now made
   eight lines of one exit, the fork on its ramp and the merge after it, and a car near 50 mph got
   far, near and turn-now or one line by turns. Walking, cycling and track rides only: a drive
@@ -2121,10 +2232,16 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   10"), and nothing at the turn or the gore once that near line is said: the buzz stays. U-turns,
   roundabouts and merges keep their lines. The near line names a step close after it, or one due
   at once (`chainedNext`, `dueNext`) within `QUIET_THEN_M` (350 m): "Take exit 4A. Then you'll
-  use the left lane to keep left". A step further on gets its own far and near lines.
+  use the left lane to keep left". Between two town turns it is `QUIET_THEN_TURN_M` (200 m): they
+  take longer to drive, and a "then" takes the place of the line with the turn's distance. A step
+  further on gets its own far and near lines. A far line that
+  counts as the near one too (`BAND_MERGE_S`) keeps its distance, unless a light or stop sign in
+  it already says where (`mergedNeedsDistance`): "In 250 meters, turn left onto Elm Street".
   Google, recorded at freeway speed on a Sacramento fixture drive: exits and forks far 800 to 900
   m out ("In half a mile"), near 200 to 280 m out with no distance and no sign tail ("Take exit
-  4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. A "then",
+  4A."), nothing at the gore, and a "then" for a step 320 m on but not 400 or 460 m on. In town, on the Davis and Sacramento
+  fixtures, it named a turn 65 and 148 m on, and gave a traffic circle 281 m on ("In 800 feet")
+  and a turn 373 m on their own lines. A "then",
   on any line, counts only as that next step's far line, so its near line is still said, and
   past a quiet turn or gore it waits until the car is `CORNER_CLEAR_M` (15 m) past it. A quiet
   turn said as a "then" says its own line (near or at the turn) only when that line ends before
@@ -2175,6 +2292,12 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - On a drive an exit's near line keeps its lanes, as Google's: "Use the right lane to take exit
   519B". A turn's near line says none: Google's "At the light, turn right onto El Camino Avenue"
   followed "At the next light, use the right two lanes to turn right."
+- A step's lanes are OSRM's at its own intersection (`RouteGeometry.stepLanes`). Turning across
+  a divided road, OSRM puts the step on the first carriageway, where every lane goes straight
+  across and all are valid, and the turn's split at the second one: with every lane valid at the
+  first, the first intersection within `DIVIDED_LANES_M` (30 m) after it with the same number of
+  lanes and a split gives them (`DividedRoadLanesTest`). The second carriageway was 9 m on where
+  Google said "use the left two lanes to turn left" and Vela said none.
 - On a drive a turn made from the one lane at its own edge says no lanes (`spokenLanes`): "In a
   quarter mile, turn right onto Howe Avenue", not "use the right lane to". Google left the lane
   out at both such turns on the Davis and Sacramento fixture drives and said it for two lanes
@@ -2211,7 +2334,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   stop's own line, as it says the arrival's.
 - The side is `NavEngine.stopSide`: where the stop's pin sits against the line's direction
   through its mark, read 25 m either way. It is null ("will be ahead") when the pin is within
-  `SIDE_MIN_OFF_M` (8 m) of the line or the line bends more than 45 degrees through the mark.
+  `SIDE_MIN_OFF_M` (5 m) of the line or the line bends more than 45 degrees through the mark.
 - The turn into the stop's parking lot. A way into a lot ends with the turn off the street and
   often a turn or two between the aisles, all bare. `NavEngine.lotTurnsBefore(route, mark)` lists
   the lefts and rights onto a road with no name and no number that run unbroken up to the
@@ -2278,6 +2401,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   14 m/s a pair 60 m apart loses the first street, at 16 m/s both (`NavEngineChainTest`). Which
   form is said depends on where the fix lands inside the turn-now point, so `upcomingPrompts`
   prepares the form at that point and the form one fix (1 s) inside it when the two differ.
+- English says an imperial distance in feet, to the nearest 50, under 800 feet; to the nearest
+  100 and at most 1000 from there to 1,150 feet (`EnNavStrings.spokenDistance`); then "a quarter
+  mile", "half a mile" and "three quarters of a mile", then miles. Google, on the same fixtures:
+  "800 feet" about 280 m out, "1,000 feet" 330 to 410 m out, "a quarter mile" from 480 m.
 - CONTINUE and STRAIGHT are silent unless their lanes show a real fork
   (`continueHasGenuineFork`). The DEPART maneuver is spoken once by `NavSession.start` and
   skipped by the engine.
@@ -2326,10 +2453,13 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   - A turn at its own light: "At the light, turn left onto ..." (`NavStrings.atLight`) on the
     near line, the line at the turn and the "then" of the line before, whatever lights come
     first. The far line says "At the next light, turn left onto ..." (`atNextLight`, English) in
-    place of the distance, lanes and all, when no other light comes first; with one first it says
-    the distance. Google, on the Sacramento fixture drive: "At the next light, use the right two
-    lanes to turn right." for the light at the end of an exit ramp, and the distance where lights
-    came before the turn's own.
+    place of the distance, lanes and all, when no other light comes first. With exactly one light
+    first, at most `PAST_THEN_NEXT_MAX_M` (400 m) ahead of the car, it says "Go past this light.
+    Then, at the next one, turn left onto ..." (`pastThenNextLight`, English), as Google says it
+    with that light about 150 m ahead. With more lights first, or the one further off, it says the
+    distance. Google, on the Sacramento fixture drive: "At the next light, use the right two lanes
+    to turn right." for the light at the end of an exit ramp, and the distance where lights came
+    before the turn's own.
   - A turn at a stop sign: "At the stop sign, turn left onto ..." (`atStop`) on those same lines.
     The far line says "At the next stop sign, turn left onto ..." (`atNextStop`) in place of the
     distance, when no other stop sign comes first; with one first it says the distance.
@@ -2367,8 +2497,14 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   and a route named from Google's line do not, so `NavEngine.withArrivalSide` gives one where a
   route enters the session (`NavSession.start`, and `driveable` for every reroute, recheck and
   stops replan): the destination pin against the line's last `SIDE_SPAN_M` (25 m), as `stopSide`
-  reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (8 m) of the line, or
-  an arrive step that has a side, is left as it was.
+  reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (5 m) of the line
+  reads `Place.addressAt` instead when it has one: where the pin's address stands, the house the
+  reverse lookup (Nominatim) matched, kept when the lookup has a house number and the house is
+  `ADDRESS_AT_MIN_M` (5) to `ADDRESS_AT_MAX_M` (150) m off the point. It is never saved, and the
+  session keeps it for reroutes (`NavSession.addressAt`). Google reads an address's own house
+  the same way: for a point on the road it said the side the house is on. With neither, or an
+  arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
+  and Valhalla (`street_side_tolerance`) use the same 5 m.
 - The destination's approach prompt reads the same side (`NavStrings.destinationWillBe`): "Your
   destination will be on the right", or with no side Google's "You will arrive at your
   destination" (English; "will be ahead" in the other tables). Said "ahead", it contradicted the
@@ -2386,7 +2522,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   fifth short (2026-10-10).
 - Turn card shields (`roadSigns`, `ui/nav/NavOverlays.kt`): the exit tab (`EXIT_RE`: a number with
   a digit after "exit" or the Romanian "ieșirea", so "the 1st exit onto" makes none), the
-  maneuver's own ref and every route number in the instruction text, deduplicated by `routeKey`
+  maneuver's own ref with Google's direction (`shieldRef`) and every route number in the
+  instruction text, deduplicated by `routeKey`
   (letters and number; spaces, dashes and a trailing direction dropped), three at most. A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
@@ -2451,16 +2588,29 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   ("Continue on Covell Boulevard"; a language without its own says its "continue onto"), or
   nothing when it names none, and the first turn's prompt comes when it is due. "Start your
   route" said at speed read as being told to start what the car was already doing.
+- A drive whose start says nothing (a rolling start on a departure that names no road, or an
+  English start whose first spoken step is near) says that step on its first fix with its
+  distance ("In half a mile, Merge onto I 80 East"), unless that step's own first line is due
+  within `NavEngine.OPEN_DUE_S` (8 s): its far band, or a merge's near band
+  (`NavEngine.openingStepLine`). The line counts as the step's far line. A rolling start on an
+  on-ramp said nothing for 27 s, until the merge's line.
 - Start at a standstill: the English opener is the first instruction alone, as Google's ("Head
-  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". A
-  drive started this way (`NavState.startContinue`, off for a rolling start, a track and every
-  route after a reroute) says Google's second line once, `START_CONTINUE_M` (100) to
+  northeast on Covell Boulevard"); the other languages lead with their "starting navigation".
+  When the first spoken step comes within `CONTINUE_MIN_M` (1.2 km) of the start
+  (`NavEngine.firstSpokenM`), there is no English opener (`NavStrings.openerNearStep`): Google
+  said no "Head ..." on such drives, and its first words were that step's own line, lanes
+  included. A drive started at a standstill (`NavState.startContinue`, off for a rolling start
+  and a track) says Google's second line once, `START_CONTINUE_M` (100) to
   `CONTINUE_WINDOW_M` (300) m along its first road while it is still short of the first step:
   "Continue on Covell Boulevard for three quarters of a mile" (`startContinueLine`; the road is
   the departure's route label or name, and the rule for the length is the one for
   `continueAfter`). Google, on the Sacramento fixture drive: "Head northeast on I-80 Business
   Loop East.", then 23 s later "Continue on I-80 Business Loop East for three quarters of a
-  mile."
+  mile." The next spoken step can be the arrival. A first road that takes another name before
+  that step (`sameRoadTo`: the pill's label at the car against the one just before the step) is
+  not named: "Continue for 10 miles" (`NavStrings.continueAhead`, English), as Google says it
+  on a road that changes its name on the way. A route a reroute gives gets the same line by the
+  same rules, as Google said "Continue for" the distance just after its own reroute.
 
 - `NavSession.rerouteGate` allows one fetch at a time and enforces the cooldown. A job older
   than its deadline plus the grace is abandoned and a new one starts. The fetch runs on an
@@ -2599,6 +2749,14 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 RECHECK_INTERVAL_MS          120_000   each wait drawn +/-25% (Jitter), redrawn per recheck
 DEGRADED_RECHECK_INTERVAL_MS  20_000   while the route is degraded, same spread
 DEGRADED_FAST_TRIES                6   then back to the normal interval
+CRAWL_RECHECK_INTERVAL_MS     45_000   while the car crawls (NavSession.crawling), same spread
+CRAWL_FAST_TRIES                   4   per crawl, then back to the normal interval
+CRAWL_RESET_MS               120_000   a crawl this long over starts the count again
+CRAWL_WINDOW_MS               60_000   progress along the line is judged over this
+CRAWL_FRACTION                  0.35   under this share of the step's own pace is a crawl
+CRAWL_MIN_PACE_MPS                12   a step timed slower than this never counts
+CRAWL_SIGNAL_AHEAD_M             200   a light, stop sign or step this far ahead excuses it
+CRAWL_SIGNAL_BEHIND_M             30   ... or this far behind where the window started
 NETWORK_BACK_MIN_GAP_MS       10_000   NavSession.onNetworkBack at most this often
 MIN_RECHECK_DISTANCE_M         1_500   no recheck this near the destination
 SAME_COURSE_M                    250   a candidate within this of the current line is the same course
@@ -2608,6 +2766,18 @@ STAND_IN_RETRY_MS             15_000   a stand-in whose new first turn was out o
 STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the car round asks again after this
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
 ```
+
+A car crawling where the route expected it to move rechecks on `CRAWL_RECHECK_INTERVAL_MS`, up
+to `CRAWL_FAST_TRIES` times per crawl (`NavSession.crawling`, issue #973). Each trusted fix adds
+its progress along the line to a one-minute window. Crawling is under `CRAWL_FRACTION` of the
+distance the route's own pace for the step the car is on would cover in that time, on a step
+timed at `CRAWL_MIN_PACE_MPS` or faster, with no heavy traffic (level 2 or worse) shown on the
+stretch and no traffic light, stop sign or route step from `CRAWL_SIGNAL_BEHIND_M` behind the
+window's start to `CRAWL_SIGNAL_AHEAD_M` ahead of the car. A town street and a queue at a light
+or a turn never count. A window stretched past 1.5 times its length by a gap in the fixes is not
+judged, and a new line starts it over. Once a recheck brings the jam onto the line, the stretch
+shows heavy traffic and the normal interval resumes. The trip notes each early ask
+(`recheck: crawling where the route expected to move`).
 
 A validated default network (the view model's network callback) calls `onNetworkBack`: on a
 degraded route it clears the recheck clock, so the next fix rechecks. A drive that starts on a
@@ -2627,6 +2797,28 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
 - Same course, with traffic: the shown arrival time is recalibrated. `etaScale` is multiplied by
   candidate ETA over time left, clamped 0.5 to 2.5, applied where the state is published, and
   reset to 1.0 on every route swap.
+- Same course, with traffic, nothing to heal: its congestion spans replace the current route's
+  ahead of the car (`NavSession.liveSpans`, issue #973), carried onto the current line by where
+  they lie (`RouteGeometry.transferSpans`); the driven part keeps its own, and a span the car is
+  in is cut at the car. Spans that moved less than 50 m at both ends are no change. The new
+  spans go out on a copy of the route on the same line, swapped in with every reference to the
+  old one (`swapSameLine`, as the traffic lights are), so it is not a route swap: no trip block,
+  no `etaScale` reset, no callout reset. The line, the car's line, the notification and the
+  road-ahead bar then show a jam that formed after the route was fetched. The trip notes
+  `recheck: traffic ahead updated from the re-check` with the count of stretches ahead, before
+  and after.
+- Different course, with traffic: the road being driven is read from Google's own alternate in
+  the same reply that keeps to it (`NavSession.onCourseAlternate`: `GOOGLE_PROVISIONAL`, live
+  traffic, ends within `REACH_TOLERANCE_M` of the destination, starts at the car, not
+  `divergent` from the current route at `SAME_COURSE_M`). Its time recalibrates `etaScale` as a
+  same-course candidate's does, its spans replace the current route's ahead of the car as above
+  (`from Google's alternate on this road`), and its time is the baseline the candidate is
+  measured against for an offer: saving and the 0.4 to 0.9 range both use it, so the two times
+  come from one answer. With no such alternate (a trip with stops gets none), the candidate's
+  spans replace the current route's only on the stretch the two share, from the car to where the
+  candidate leaves the line (`NavSession.partsAtM`: the last point read along the candidate
+  every 25 m that lies within 35 m of the current line); past it the current route keeps its
+  own (`from the shared stretch`).
 - Same course, better quality (`RouteHeal.gains`): the candidate replaces the current route
   silently. Full steps replace abbreviated ones, a named route replaces one short of names, and
   a traffic-carrying route replaces a trafficless one. None of the three is given up for
@@ -2664,7 +2856,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   up to `STAND_IN_TURN_WAITS` times per stand-in: a re-check asks without a heading, and from a
   corner its route can begin on the cross street the other way.
 - Different course: offered when it has traffic and real steps, covers every remaining stop,
-  saves more than `FASTER_THRESHOLD_S`, its ETA is between 0.4 and 0.9 of the time left, and in
+  saves more than `FASTER_THRESHOLD_S`, its ETA is between 0.4 and 0.9 of the time left (Google's
+  time for the current road when an alternate on it came back, above), and in
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
   it at once. Nor does a same-course gain take one. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears
@@ -2873,7 +3066,7 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   (two simulated drives, 400 seconds each), and about 48.5 at 546 dpi. The ticker records that
   ceiling the first time the eased tilt sits 0.3 degrees above the camera (`navTiltCeiling`,
   cleared when the drive ends), and the turn framing below uses it. The cap is applied during the
-  pinch itself (`onScale`), where the follow ticker stands aside, and by the ticker after it.
+  pinch itself (`onZoom`), where the follow ticker stands aside, and by the ticker after it.
   A view tilted 55 degrees at city-wide zoom reaches the horizon and loads the tiles for all
   of it. Pixel 4a, San Francisco, eight zoom sweeps between z16.7 and z10.6 in a drive:
   4,195 frames and 16 stalls over 250 ms (longest 943 ms) uncapped, 5,178 frames and none
@@ -2889,19 +3082,66 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   (`twoDown`, set by the map's touch listener), not from the pinch being recognized. Until
   then the fingers slid the map and the loop put it back every frame, which felt like the map
   holding on.
-- MapLibre starts a pinch zoom only above a span speed. `res/values/map_gestures.xml` lowers
-  `maplibre_minimum_scale_speed` from 0.6 dp to 0.15 dp per millisecond. On a Pixel 4a a pinch
-  closing at 990 px a second zoomed nothing at 0.6 dp, and one at 400 zooms at 0.15. A level
-  tilt drag, a diagonal one with uneven fingers and a two-finger pan still read as tilt and
-  pan. `scripts/touch/two-finger.sh` plays these gestures on a phone.
-- A pinch whose fingers also turn needs `maplibre_minimum_angled_scale_speed`, lowered from
-  0.9 dp to 0.15 dp. A hand's pinch always turns a little: on a Pixel 4a a pinch at 1,000 px a
-  second with a 20 degree twist zoomed nothing at 0.9 dp and 0.6 levels at 0.15.
+- The pinch and the one-finger zoom (tap, touch again and drag) are `ui/map/MapZoomGestures`,
+  with MapLibre's scale detector switched off. MapLibre starts a pinch only above a span speed
+  (0.6 dp per millisecond, 0.15 as Vela had it), so a slower pinch panned: on a 1,080 x 2,340 px
+  phone at 480 dpi a pinch opening at 0.1 dp per millisecond zoomed 0.00 levels, and 1.17 here.
+  MapLibre keeps the pan, the turn, the tilt, the double tap and the two-finger tap.
+- A pinch starts after `PINCH_START_INCH` (0.1 inch, from the screen's dpi) of span change at
+  any speed, twice that while the map is turning. A doubled span is one zoom level, about the
+  focal point. A step whose span ratio lies between 0.999 and 1.001001 is skipped and measured
+  again from the last span used, so a still pinch does not jitter. While tilt is on, the span must
+  also change by at least `TILT_GUARD` (0.5) of the fingers' vertical travel, or a tilt drag's
+  wobble would start a zoom. A pinch holds the tilt detector and the two-finger tap off until the
+  fingers lift.
+- The one-finger zoom moves `QUICK_LEVELS_PER_HEIGHT` (4) levels per map height of drag, down to
+  zoom in, about the screen center, counted from where the drag crosses `QUICK_DEAD_DP` (20 dp).
+  Google Maps measures the same on a 1,080 x 2,340 px screen at 480 dpi (Davis, z15): 0.168 to
+  0.170 levels per 100 px while the finger moves, the first 65 px ignored, the same at any speed
+  from 0.25 to 2.5 s per 800 px and from z11 to z15, and the center fixed wherever the drag starts.
+  Before the dead zone is crossed the touch is MapLibre's, so a double tap that does not move
+  still zooms in one level.
+- The fingers add to a pending zoom `a`. Each frame the camera takes `sign(a) min(|a|, 10 a^2)`
+  (`DRAIN_GAIN`), and all of it under `SNAP_LEVELS` (0.002): a large change goes through at once,
+  a small one eases in.
+- After the lift the map flings with Android's `Scroller`, the deceleration of a list fling on the
+  same phone: one fling for the pan and the zoom together. MapLibre keeps the drag
+  (`isFlingVelocityAnimationEnabled` off, so its own fling does not run). The pan flings at the
+  fingers' average velocity, uncapped and with no distance limit; with several fingers the
+  velocity is taken when the first one lifts if the last follows within `LIFT_SNAPSHOT_MS`
+  (100 ms). It does not fling during a tilt, after a pinch or a turn while the camera follows
+  (`Listener.following`), or after a one-finger zoom. Each channel travels what a `Scroller`
+  fling of its own speed would, and the fastest in pixels drives the shared curve, so both end
+  together. A zoom speed over `FLING_MAX_LEVELS_PER_S` scales the pan down by the same factor. The one-finger zoom flings at 4 x the finger's vertical speed / map height levels a
+  second, from `VelocityTracker`. A pinch flings at the span's rate projected 1 ms ahead, taken
+  when its first finger lifts so the finger left on the screen adds nothing, and starts when the
+  last one lifts, about the last focal point. `FLING_LEVEL_OF_SCREEN` (1/8 of the screen height)
+  is one level, at most `FLING_MAX_LEVELS_PER_S` (15) and `FLING_MAX_LEVELS` (4). While it runs the
+  pending zoom is applied in full. A touch stops it, and a new fling never adds to the last one's
+  speed. A finger that stopped before the lift has no
+  speed and does not fling. On a 1,080 x 2,340 px phone at 480 dpi a 300 px one-finger flick in
+  80 ms zooms 1.27 levels, 0.86 of them after the lift; Google Maps on the same phone ends the same
+  flick at about 1.2 by video, which reads a few percent low. Dials: `pinchStartInch`,
+  `quickZoomPerHeight`, `quickZoomDeadDp`.
+- "Smooth zoom" (Settings > Map, `SmoothZoom`, on) turns all of this off: MapLibre's scale
+  detector and fling run instead, and its scale listener calls the same hooks
+  (`MapZoomGestures.Listener`), so the drive's zoom, tilt cap and turn threshold do not depend on
+  the switch. `res/values/map_gestures.xml` then sets the pinch speeds:
+  `maplibre_minimum_scale_speed` and, for a pinch that also turns,
+  `maplibre_minimum_angled_scale_speed`, both 0.15 dp per millisecond in place of 0.6 and 0.9. On a
+  Pixel 4a a pinch closing at 990 px a second zoomed nothing at 0.6 dp, and one at 1,000 px a
+  second with a 20 degree twist zoomed nothing at 0.9 dp and 0.6 levels at 0.15. Flipping the
+  switch ends a zoom under way without its end callback, so the effect's dispose clears
+  `scaling`, or the follow camera would stand aside until the next pinch.
+  `scripts/touch/two-finger.sh` plays these gestures on a phone.
+- The camera moves by `MapLibreMap.setZoom`, which fires no camera idle. When a zoom and its fling
+  end, one `moveCamera` of 1e-6 levels fires the move-started and idle pair, and `zoomSettling`
+  marks that move as the user's so it neither drops the follow nor reads as a program's move.
 - A pinch and a turn work in one gesture (`isDisableRotateWhenScaling` and
   `isIncreaseScaleThresholdWhenRotating` off). MapLibre's defaults let whichever is recognized
   first shut the other out, and with the lower pinch speeds the pinch nearly always won, so
   the map would not turn. A turn starts after 3 degrees of twist (`TURN_START_DEG`), and after
-  15 once a pinch is under way (`TURN_START_PINCHING_DEG`, set in the scale listener). A turn
+  15 once a pinch is under way (`TURN_START_PINCHING_DEG`, set when the pinch begins). A turn
   of the browse map that rests within `BROWSE_TURN_KEEP_MIN_DEG` (12) of north goes back to
   north, checked at camera idle because the turn's fling runs on after the fingers lift.
   While a drive follows the car a pinch does not turn the map. With "Keep north up" (`NorthLock`)
@@ -3312,6 +3552,19 @@ the threshold, tiles away from the view point load at lower zoom. The engine's d
 degrees never engages at the drive's 55. Zoom strokes over a tilted drive view in San Francisco
 ran 51 fps and about 190 map requests with it off, 55 and about 95 on.
 
+A layer's minzoom is also checked against each tile's zoom, so a far tile loaded at lower detail
+drops every layer whose minzoom is above it. Two follow from that:
+
+- Road widths read the zoom alone (the one-way twin layers, 6.2): a width that also read a
+  feature property came out narrower on a lower tile, with a step at its edge.
+- During guidance the building footprints (`building`, `vela-ovl-*`) take tiles from zoom 14
+  (`applyBuildingFloor`), so the far tiles keep their houses. At minzoom 16 they came and went a
+  tile at a time ahead of the car. On the emulator with the drive's tiles forced three levels
+  down (`lodShift -3`) the houses were gone before and drawn as at full detail after. Their
+  opacity ramps from 0 at camera zoom 15.5 (`BUILDING_FADE_FROM`) to 1 at 16, where the drive
+  camera zooms out at speed (`NavFraming.ZOOM_FLOOR` 15.5): a step at 16 dropped every house in
+  one frame. Outside guidance the layers keep minzoom 16 and full opacity.
+
 #### Work beside the map
 
 The render thread shares the fast cores with the rest of the app, so background work that never
@@ -3453,7 +3706,12 @@ under the bridges.
   400 m cut piece (`ROUTE_CUT_LAYER`) on top. The split is geometry, with traffic spans
   remapped onto each piece: MapLibre bakes a `line-gradient` into 256 texels and has no line trim.
 - Per frame only paint changes: the cut piece's gradient carries the cut at 1.6 m per texel.
-  Route geometry is never moved per frame or on a short timer.
+  Route geometry is never moved per frame or on a short timer. The cut is a ramp a little over
+  a texel wide (`NAV_CUT_SOFT`, an `interpolate` on `line-progress`), not a hard `step`: a
+  hard cut can only sit on a texel's edge, so it moved in 1.6 m jumps behind the arrow (user
+  drive 2026-12-02). The ramp changes the texel it covers a little each frame, so the edge
+  glides. With the trail off it fades from the ahead color made clear. Traffic edges past the
+  ramp stay hard, and every other piece keeps its `step`.
 - The cut piece slides about every 300 m. A piece or window that already reaches the route's
   end does not slide or re-anchor, or the last `NAV_CUT_SLACK_M` and `NAV_WINDOW_SLACK_M` of
   every drive re-upload per frame.
@@ -3566,15 +3824,28 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   segment's bearing as undirected lines, `min(d, 180 - d) <= 50` degrees. A camera with no
   facing counts. Applied to route counts, the avoid re-rank, the alerts and the route bar.
 - "Avoid surveillance cameras" (`FlockRouteAlert`, also the pickers' "Avoid cameras" chip, which
-  refetches the routes) re-ranks the alternates on offer. The fewest-camera route leads within
-  a detour of at most the lesser of 25 percent of the ETA and 10 minutes. It does not route
-  around cameras.
+  refetches the routes) re-ranks the alternates on offer. It considers routes that pass fewer
+  mapped cameras than the leader and add at most the lesser of 25 percent of the fastest
+  route's ETA and 10 minutes. Among those routes the fewest cameras wins, with ties going to
+  the faster route. A negative or nonfinite ETA cannot qualify.
+- A saved route that leads the list keeps the lead (`CameraRoutePlan.keepsSavedLead`): the
+  re-rank leaves the order alone, the side-street pass skips the saved route, and a kept detour
+  goes in as the second row, not selected. Every row, the saved one included, shows its count
+  from the current camera data. Tapping the "Avoid cameras" chip on is an ask for that trip:
+  the re-rank and the pass then treat the saved route like any other leader until directions
+  close, the chip turns off, a saved route is opened from the list, or the trip's end moves more
+  than `ASK_SAME_TRIP_M` (150 m). The Settings switch alone is not an ask.
 - "Try side streets around cameras" (off by default, under the re-rank, drive mode only):
   `CameraDetour` clusters each route's cameras (join 40 m, nearest first, at most 3) and tries
   the points 150 m left and right of the road at each. A candidate whose count drops within the
-  same cap is kept and the next cluster builds on it. Per trip: at most 6 route requests, 4 on
-  one route; a cluster within 60 m of one already tried is skipped. `CameraDetour.choose` is
-  the one rule for both: fewest cameras, ties to the faster, beating the leader within the cap.
+  same cap is kept and the next cluster builds on it. Each directions request allows up to
+  6 side-street requests, including any needed after a recount. A pass tries up to 4 per
+  route and skips clusters within 60 m of one already tried in that pass.
+  `CameraDetour.choose` selects the leader from the retained results.
+- Each camera comparison belongs to the current directions request and route order. A
+  saved route moving to the front, a no-toll route joining the list, or a resnapped route line
+  triggers a recount. Closing directions or starting navigation discards pending comparison
+  and side-street results.
 - A kept route leads the list and carries its waypoint plan (`Route.detourPlan`). A drive on it
   holds the detour points as silent stops, which every recheck routes through and nothing speaks
   or lists. A reroute drops them (4.4): a driver who left the detour's way is taken on from there. `NavSession.withSilentVias` puts those still ahead back in after a
@@ -3651,6 +3922,19 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - Clearance runs from the route to the bubble's anchor, the tip of its tail. The chip is wider
   than the anchor, so the gap on screen is under `NAV_XLABEL_CLEAR_M` (44 m). Below
   `NAV_XLABEL_MIN_CLEAR_M` (26 m) no callout is drawn.
+- Those meters (offset, clearance, its floor, the furniture gap) fit the screen at town speed,
+  about zoom 17.5 (`NAV_XLABEL_REF_ZOOM`). Zoomed in past it they shrink with the zoom
+  (`navXLabelScale`, down to half at 18.5), so a bubble keeps its place on screen. At fixed
+  meters the camera's zoom-in before a turn pushed them off the screen's sides (user drive
+  2026-12-02). Google Maps, on the same Davis streets, keeps its gray street bubbles right
+  beside the route at every zoom. The pass keeps its streets, and every
+  `NAV_XLABEL_RESCALE_MS` (500 ms) the bubbles are placed again from them when the scale has
+  moved by `NAV_XLABEL_RESCALE_STEP` (0.08). That is arithmetic, with no new map query.
+  Zoomed out they stay at the fixed meters. Dial `xlabelFixed` 1 keeps the fixed meters.
+- Each street keeps the side and rung it was placed on (`XLabelPick`) for the rescales and the
+  next passes, while the bubble still clears the route by `NAV_XLABEL_MIN_CLEAR_M` and no
+  furniture: it slides along its street. Picked afresh each time, a bubble jumped to the other
+  side of the road, and MapLibre drew the moved one at once where a matched one fades.
 - A callout covers nothing. A candidate within `NAV_XLABEL_AVOID_M` (30 m) of a drawn light,
   stop sign or camera is skipped (`crossLabelPoint(avoid=)`), and the cross-street layers sit
   below the camera badges, the controls' collision claim and the POI layer, so they yield.
@@ -3663,7 +3947,12 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   on the corner and the bubble moves `NAV_TURN_NUDGE_DP` (32 dp) on screen along the new street's
   direction mirrored through the corner (`TurnCallout.nudgeDeg`, the layer's icon and text
   translate, anchored to the map), the same at every zoom. Stepped 20 m along the street instead,
-  the bubble left the screen at the zoom the camera takes at a stop. A roundabout's exit, bubble centered over its tail, steps into the new street
+  the bubble left the screen at the zoom the camera takes at a stop. A side bubble that would
+  run off the screen's edge reaches the other way while its own side has no room
+  (`turnCalloutSide`: its text measured bold at 13.5 dp, at most 12 em, plus 18 dp; 8 dp kept to
+  the edge; checked every 150 ms, the feature re-sent only when the side changes). It goes back
+  once its own side has 16 dp more than it needs, so it does not flap. Before, a left turn near
+  the right edge had its street name cut off (user drive 2026-12-02). A roundabout's exit, bubble centered over its tail, steps into the new street
   until 30 m clear (`TURN_CALLOUT_STEPS_M`, up to 60 m). That street leaves the white
   cross-street callouts.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge
@@ -3852,6 +4141,23 @@ Settings > Places > "Place icons on the map" (`MapPoiPrefs.placesSource`, pref
   ambient pool and the open layer.
 - `MapPoiPrefs.lookupTappedPlaces` (default on): whether a tapped open place is looked up on
   Google.
+
+#### Icon groups
+
+A Google place's icon group (`PoiIcons.groupFor`) comes from its type first: `Place.placeType`
+(path `placeType` = `[1][88][1]`, such as `SearchResult.TYPE_PARKING`), which is the same in every
+app language. Google answers a phone in a status language (`SearchParser.STATUS_LANGS`) in that
+language, and the category words the groups match are English. On 1,068 places around Davis and
+Sacramento under `hl=it`, 849 drew as `default` by category and 87 by type.
+
+- A type in `TYPE_GROUPS`, or one ending in `_RESTAURANT`, decides the group.
+- A broad type (`PERSONAL_CARE`, `SHOPPING`, `CONVENIENCE_STORE`) lets the category words decide
+  and falls back to `shop`: a beauty salon and a medical clinic share `PERSONAL_CARE`, and a
+  station's store can be `CONVENIENCE_STORE` with the category "Gas station".
+- No type, or an unknown one: the category words, then the name (`groupForName`).
+- The ambient icons, the result pins and their bubbles, the tap matching and the place sheet's
+  food check all use it. Under `hl=en` the type changed 51 of 1,067 places, mostly English words
+  inside other words: "Public library" had matched food, "Passport office" sport.
 
 #### Both mode
 
@@ -4332,12 +4638,29 @@ when the feature ids match. Two requests at most.
 
 - A query runs three pages of 20 over the viewport window. When the user is inside the window
   and it is over 1.5 times `NEARBY_SPAN_M` (2.5 km), or no window size is known, one extra page
-  runs over a 2.5 km window around the user and leads the list.
+  runs over a 2.5 km window around the user. It leads the list for a kind of place or a chain and
+  follows Google's pages for a name (below). Not when Google answers with an area or an address
+  (3.2, Other locations of a business), which is shown alone, nor for a search over a named town.
 - `SearchPb.build` stretches the template's window to the viewport span, floored at `MIN_SPAN_M`
   (1 km) and capped at 500 km.
 - Ranking uses `rankFrom`: the user's location within about 50 km of the viewport, else the
   viewport center. The request bias stays the viewport. `plausibleBias()` discards a point near
-  `0,0`.
+  `0,0`. Only a kind of place or a chain is ranked (`SearchKind.keepsGoogleOrder`): nearest first in
+  120 m buckets, more reviews first within a bucket (`SearchParser.rankByDistance`). A kind of place
+  is a category word (`OfflineRank.isCategoryQuery`) or a query that reads as one over page one
+  (`QueryNameFilter.isKindOfPlace`); a chain is page one holding three or more results of one name.
+  Any other query is a name and keeps Google's order, as Google's site does: "cafe de flore" from
+  central Paris lists Café de Flore before the nearer Flor de cafe.
+- A misspelled name can come back with no place and Google's spelling in `echo` ("nepture oyster"
+  read as "neptune oyster"). The search is asked once more with that spelling, over the same window,
+  as Google's site does. Most misspellings ("starbuks") already come back with places and are left
+  alone.
+- A query of the form "<what> near|in|around <place>" (`SearchKind.otherPlace`, English words)
+  looks the place up first, one request. When Google answers it with a town, a postal code or an
+  address (`Place.isAreaOrAddress`), the search runs over that point with a window of at least
+  `OTHER_PLACE_SPAN_M` (20 km), ranks from it, and skips the nearby page: "pizza near sacramento"
+  from a view over Davis lists Sacramento's, as Google's site does. Anything else ("jack in the
+  box", where "the box" is a business) searches as typed.
 - A name match "near you" that replaces a far view's results must not be permanently closed and
   must be within `HOME_NAME_MAX_M` (40 km) of the user.
 - The "more results" row pulls the next three pages. It goes when a pull adds fewer than five or
@@ -4455,7 +4778,10 @@ when the feature ids match. Two requests at most.
 
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
   the keyless `/s?tbm=map&suggest=p` call biased to the viewport). A row without a location
-  runs as a search. When it fails or is empty, or Google is off, the search endpoint and
+  runs as a search, and so does a row of kind 2 (search) or 3 (chain) with no feature id
+  (`SuggestParser`, `suggestPaths.kind`): its location is a town's center and its title is the
+  whole query ("Olive Garden near Sacramento, CA"). Kind 0 rows are places and addresses, some
+  without a feature id. When it fails or is empty, or Google is off, the search endpoint and
   OpenStreetMap race answers.
 - A query that is only digits (a house number being typed) keeps Google's rows within
   `SUGGEST_NEAR_M` (80 km) of the view when there are any (issue #746): the keyless
@@ -4503,6 +4829,10 @@ when the feature ids match. Two requests at most.
 
 #### Saved rows and links
 
+- A saved place opens the same way from the Saved list and from its pin on the map
+  (`MapViewModel.selectSaved`): `selectPlace` hands a place with no feature id whose id and point
+  are a saved place's to it, so the pin's bare name and point find their listing too (issue
+  #1039; the pin opened with no rating, hours or photos).
 - A saved pin or address is a point (`SavedPlace.isPoint`: `bare`, a `pin:` id, or a name that
   is the first line of its own address) and reopens as saved, with no search. Saving a place
   that is not a listing (`Place.isListing()` false) sets `bare`; so does a contact's address.
@@ -4564,6 +4894,20 @@ when the feature ids match. Two requests at most.
   intent. `MapLink.directions` routes `openDeepLink` to `openDirectionsLink`: a coordinate
   becomes a reverse-geocoded pin, a name runs the "navigate to" search
   (`openDirectionsOnResult`).
+- A place-id link `maps?cid=<n>` (Vela's own place shares are this form) says nothing about
+  where or what the place is: `MapLink.cid`. `openDeepLink` has `WebCidResolver` load it in a
+  hidden page, where Google rewrites the address to the place's own URL
+  (`/maps/place/<name>/@lat,lng,17z/data=...!1s<feature id>!8m2!3d<lat>!4d<lng>`), and opens that
+  like any place link: its name searched at its point, the hit with its feature id picked. 7 s
+  for a cold page on the emulator. Unresolved (Google's pages off, or no answer in 10 s), a link
+  with a point opens the point, and one without says it could not open. `ll=<lat>,<lng>` and
+  `z=<zoom>`, which embeds and other apps still send, are the point and zoom when nothing else
+  in the link gives them.
+- A link or share that lands the map in another app's task, as one started for a result does
+  (Android sets `singleTask` aside then, and a second map ran inside the other app), is handed to
+  Vela's own task with `FLAG_ACTIVITY_NEW_TASK` and that copy finishes
+  (`MainActivity.handOffToOwnTask`). A file (a GPX track) is not handed off: its read grant
+  belongs to the activity it was given to.
 - Street View links (issue #847, `MapLinkParser.parseStreetView`, asked before directions):
   `maps/@<lat>,<lng>,3a,...,<n>h,...` with the panorama as `!1s<pano>!2e0` in its `data=`,
   `maps/@?api=1&map_action=pano&viewpoint=&heading=&pano=`, and the old
@@ -4614,6 +4958,12 @@ when the feature ids match. Two requests at most.
   namesake on another continent. A category near a point finds places close by and is kept.
 - A `geo:` link's `z=` sets the camera's zoom. It is applied after the pin is dropped, which
   clears it.
+- The `geo:` link a shared trip carries is `MapLinkParser.geoShareLink`:
+  `geo:<lat>,<lng>?q=<lat>,<lng>%28<name>%29`, the parentheses percent-encoded with the name, so
+  a mail or chat app that makes the link tappable keeps the closing one. Read back, the label
+  runs from the first "(" to the end of `q`, closed or not, so a link cut off before its ")"
+  still names the place. A pair with a label pasted into the search box
+  (`37.77,-122.42(Name`, with or without a space) drops the pin.
 - A whole Google Maps address in the search box (`MapLinkParser.isMapsUrl`: one token on a
   Google host with a maps path) opens as that link. It used to be searched as text.
 
@@ -4896,7 +5246,7 @@ are not in the saved-places export.
   vias as its `detourPlan`, which the drive keeps as silent stops through every reroute.
 - A matching saved route leads the list, selected, with `SavedRouteChip`. The reorder
   recomputes the camera counts, and provisional naming replaces its route by identity, not
-  index.
+  index. Camera avoidance does not move it unless the chip asks (Cameras, above).
 - A run: saving a trip with stops and "Stop at these places" on stores `SavedRoute.stops`, at
   most `SavedRoutes.MAX_STOPS` (10). A run is never offered as an alternate. `openSavedRoute`
   starts it in its own mode from "Your routes" or the Settings list.
@@ -5034,8 +5384,8 @@ prices under the Open Government Licence v3.0.
   (`PoiIcons.fuelShort`, the text before the first '/', is the petrol price), the results row's
   pump line, and the place sheet's pump line, first in the Overview body. That line sits below the
   action pills, so a price that lands after the sheet opened moves nothing above them.
-- A result with a fuel price draws as a gas station's price bubble whatever language its
-  category is in (`PoiIcons.resultGroup`); the category words the map icons read are English.
+- A result with a fuel price draws as a gas station's price bubble whatever its category or
+  type says (`PoiIcons.resultGroup`).
 - The results camera fit keys on the markers without their prices (`markerFitKey`), so a late
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
@@ -5124,10 +5474,15 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
   night palettes are `DarkPalette` values (`MODERN_DARK`, `CONTRAST_DARK`) that `applyDark`
   paints; Contrast by day draws as Modern.
 - The map's light or dark is its own setting: `AppTheme.mapMode` (`MapThemeMode` FOLLOW / LIGHT /
-  DARK / AUTO, pref `theme_map_mode`, Settings > Appearance > Map). `isMapDark()` resolves the nav
+  DARK / AUTO / AMOLED, pref `theme_map_mode`, Settings > Appearance > Map). `isMapDark()` resolves the nav
   day/night override first, then the map mode, then the app theme (`mapDarkOwn`). AUTO ("Day and
-  night") is `AppTheme.night` under any app theme. `isMapAmoled()` is true only while the map
-  follows an app in `ThemeMode.AMOLED`. The map surface, its route colors and the scale bar take
+  night") is `AppTheme.night` under any app theme. AMOLED is a fixed dark map.
+- True black: `isAppInAmoled()` (`appBlackOwn`) is the app on `ThemeMode.AMOLED`, or, with
+  `AppTheme.amoledDark` (pref `theme_amoled_dark`, "AMOLED black for dark"), a dark that came by
+  itself: SYSTEM, AUTO or the nav day/night override. `isMapAmoled()` (`mapBlackOwn`) is a dark
+  painted map that is AMOLED, follows a black app, or is AUTO or LIGHT (dark only on a night
+  drive) under an AMOLED app or the switch. DARK stays gray. `amoledDarkMatters` hides the switch
+  where nothing turns dark by itself and on the AMOLED theme. The map surface, its route colors and the scale bar take
   these. Sheets, cards, bars and settings keep `isAppInDarkTheme()`. The car map reads the app
   theme alone (`CarMapRenderer.isNight`, 10.6).
 - `AppTheme.night` is recomputed once a minute while the app is in the foreground (`VelaRoot`),
@@ -5190,6 +5545,11 @@ white labels, set against a street-map night style on the Davis fixture at z12.5
 | Label text / halo, every symbol layer | Liberty's | `#c3cad6` / `#1a2230` | `#D0D4DC` / `#000000` | Liberty's | `#cdd0d6` / `#1e2228` | `#eef1f5` / `#293a4c` |
 | Hillshade exaggeration, then shadow / highlight / accent | 0.32, `#6b7280` / `#ffffff` / `#9aa0a6` | 0.45, `#0a1018` / `#3a4a68` / `#0a1018` | 0.3, `#000000` / `#1A2030` / `#000000` | as Modern light | 0.4, `#0b0d10` / `#4a4d55` / `#0b0d10` | 0.4, `#141c27` / `#5a7094` / `#141c27` |
 
+- A creek's or river's name along its line (`waterway_line_label`) has an opaque halo 3 px wide
+  and letters 0.08 em apart (`applyWaterLabels`, after the palette function): white by day, the
+  palette's halo by night. The stream line (`waterway_other`, 1.2 to 2.4 px at z15 to z17)
+  breaks under the name; with Liberty's halo (white at 0.7, 1.5 px) and spacing (0.2 em) it ran
+  through the letters and showed between them.
 - Road names (`highway-name-path`, `highway-name-minor`, `highway-name-major`) use the
   `Noto Sans Bold` stack and a 1.9 halo in every palette, white in the light ones, so a name stays
   legible over the route line. Other labels in the dark palettes get a 1.1 halo.
@@ -5379,33 +5739,51 @@ Liberty grows a road's line 1.2x per zoom level while the map doubles, so its st
 next to the buildings as the map zooms in. `widenStreets`, run for every palette, draws each
 class at the wider of its base curve and a real width in meters (`ui/map/RoadWidths`):
 
-    dp = min(cap, meters x roadWidthScale x 2^z / (78271.517 x cos 40))
+    dp = min(cap, meters x roadWidthScale x share x 2^z / (78271.517 x cos 40))
 
-An expression cannot read the latitude, so 40 degrees is fixed. Stops are every half level from z5
+An expression cannot read the latitude, so 40 degrees is fixed. `share` is 1, except for minor and
+secondary or tertiary roads (`REAL_FROM` z16), where it runs from 0 at z15 to 1 at z16: under z16
+they are lines on their base curve, as Google draws them. Stops are every half level from z5
 to z20. Roads, bridges and tunnels of a class share one curve.
 
 | Class | `WIDTH_M` | `ONEWAY_WIDTH_M` | `CAP_DP` |
 | --- | --- | --- | --- |
-| minor (`road_minor`, `bridge_street`, `tunnel_minor`, `tunnel_street`) | 7.5 | same | 26 |
-| service_track | 3.5 | same | 14 |
-| link, motorway_link | 8 | 6 | 28 |
-| secondary_tertiary | 13 | 9 | 42 |
-| trunk_primary | 17 | 11 | 52 |
-| motorway | 22 | 13 | 62 |
+| minor (`road_minor`, `bridge_street`, `tunnel_minor`, `tunnel_street`) | 11.5 | same | 64 |
+| service_track | 3.5 | same | 20 |
+| link, motorway_link | 8 | 6 | 40 |
+| secondary_tertiary | 16 | 9 | 90 |
+| trunk_primary | 20 | 10 | 110 |
+| motorway | 22 | 12 | 130 |
 
-- The base curve is Liberty's own, except minor roads. Fill: 0 at z12.5, 0.8 at z13, 1.6 at z14,
-  2.6 at z15, 4.2 at z16, 12 at z20. Casing: 0.5 at z12, 1.4 at z13, 2.5 at z14, 3.6 at z15, 5.2
+The widths are Google's, measured on its web map over the Davis fixture at the same scale as each
+zoom here. Residential (Antioch Drive), the drawn width from z14 to z18: 4, 5, 14, 27, 53 px;
+tertiary (West 8th Street): 3, 4, 17, 33, 65; secondary (Anderson Road): 5, 7, 21, 42, 82. One
+carriageway of a divided primary road (West Covell Boulevard) is about 10 m and of a freeway (CA
+113) about 12 m. From z16 Google draws streets near their real width, and main roads stand out by
+being wider: a residential street is 0.70 to 0.74 of a tertiary or secondary road there. The caps
+take effect past z18.
+
+- The base curve is Liberty's own, except minor roads. Fill: 0 at z12.5, 0.8 at z13, 2.4 at z14,
+  3.6 at z15, 4.2 at z16, 12 at z20. Casing: 0.5 at z12, 1.4 at z13, 3.4 at z14, 4.7 at z15, 5.2
   at z16, 13.5 at z20.
-- From z13.5 up a minor street's casing is at most 0.65 of a secondary or tertiary road's (about
-  0.55 to 0.62), so the main roads stand out from the residential grid. The classes keep their
-  order at every zoom: service and track, minor, secondary and tertiary, trunk and primary,
-  motorway. `RoadWidthsTest` checks both.
+- From z16 a minor street's casing is at most 0.76 of a secondary or tertiary road's, and within
+  10 percent of Google's at z16 to z18. The classes keep their order at every zoom: service and
+  track, minor, secondary and tertiary, trunk and primary, motorway. `RoadWidthsTest` checks all
+  three.
 - A casing keeps the style's border width around the wider fill, and at least the road-edge floor
   (6.2).
 - A piece whose tile `oneway` is set takes the one-way width: OSM draws a divided road as two
   ways, and at the whole road's width each the pair merged into one band about three times the
   route stripe. Minor and service roads keep their width, since a one-way street there is a whole
   street.
+- The one-way pieces draw on a twin layer (`<id>-1w`, filtered on `oneway`) so every road layer's
+  width reads the zoom alone. A width that reads the zoom and a feature property is worked out per
+  tile at the tile's own zoom: a far tile at lower detail on a tilted view, or a parent tile
+  standing in while its children load, drew its roads up to half as wide, with a step at the
+  tile's edge. The twins take their layer's look after each palette pass. On the emulator with
+  the tiles forced a level down (`lodShift -1`), the freeway measured 49 px with one layer and
+  62 px with the twins, the same as at full detail. Dial `onewayTwins` 0 for the single layer;
+  the car's map (a snapshotter, which cannot add layers) keeps it.
 - Browse pans at z16.6 on a Pixel 4a measure the same with Liberty's widths and these (51-59 fps).
   Repeated runs of one build on that phone vary by 5 to 7 fps of median, so a smaller gap is
   noise.
@@ -5457,8 +5835,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 - `routeWidth()` is the wider of a pixel curve (7 / 11.2 / 11.5 / 11 / 17 / 20.4 dp at z10 / 14 /
   15 / 16 / 17.5 / 18.5) and `ROUTE_REAL_M` (8.5 m), capped at `ROUTE_CAP_DP` (32). At 8.5 m it
-  covers one carriageway of a main road with a little road showing each side, and a minor street
-  edge to edge (from z18 it is about 2 dp wider on each side).
+  sits inside one carriageway of a main road and inside a residential street, with road showing
+  each side.
 - Alternates use `ALT_REAL_M` (7.65 m), capped at `ALT_CAP_DP` (30), with their edge
   (`vela-alt-route-edge`) inside that width. Both widths follow `roadWidthScale`.
 - Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0e326a` by day,
@@ -5547,14 +5925,23 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
   distance from the camera and expire as the car moves, so the colored bands along a highway
   grew, shrank and blinked (issue 733). It comes back when the drive ends.
-- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z17
+- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z16
   (`SAT_DEEP_PROBE_ZOOM`) `refreshSatDeep` probes Esri's availability index at the view center, 20
-  then 21 then 22, stopping at the first missing level. `ensureSatelliteDeep` adds one raster
-  layer above the base at the probed level, or Google's imagery to z21 where Esri stops at 19.
-  "Use Vela without Google" leaves that fallback out.
-- The deep layer cross-fades in, opacity 0 at z18.6 to 1 at z19.6, because the deeper tiles are a
-  different capture program. Its minzoom is `SAT_DEEP_MIN_ZOOM` (18.6), so it loads no tiles while
-  invisible.
+  then 21 then 22, stopping at the first missing level. Without 20 it asks for 19, then 18, and
+  takes 17 when both are missing: outside towns Esri's imagery often ends at 17 or 18, and past
+  its last level Esri serves a gray "Map data not yet available" tile, not a 404 (issue #1018).
+  `MapUiState.satDeep` holds the answer (`SatDeep`): 20 to 22 for Esri's own deeper level, -17 to
+  -19 for Google's imagery past Esri's last level.
+- `ensureSatelliteDeep` adds one raster layer above the base: Esri at the probed level, or
+  Google's imagery to z21. "Use Vela without Google" replaces Google with Esri's own last level
+  stretched where it ends at 17 or 18, and leaves the cover out where it ends at 19 (the base
+  stretches its own z19).
+- Over Esri's own deeper tiles and over Google where Esri ends at 19, the cover cross-fades in,
+  opacity 0 at z18.6 to 1 at z19.6, because the deeper tiles are a different capture program.
+  Where Esri ends at 17 or 18 (T) Google fades in from T-0.4 and is opaque by T+0.5, the zoom the
+  base asks for the missing level; Esri's own last level stretched shows from T+0.4 at once. The
+  layer's minzoom is the fade's first stop, so it loads no tiles while invisible. The credit under
+  the map (`SatelliteCredit`) names Google from the same stops.
 
 #### Attribution
 
@@ -5605,7 +5992,9 @@ viewport and shows the overlay only where OSM is sparse. Four rules:
    hides the overlay.
 3. Layers are born hidden and revealed only after a finished render
    (`addOnDidBecomeIdleListener`). A "sparse" verdict before tiles land looks the same as a real
-   gap, so it is discarded and asked again. Hiding is always safe at once. A call blocked by the
+   gap, so it is discarded and asked again. Hiding is always safe at once. A verdict fades
+   (`fadeOverlay`): the layers' opacity moves to 0 or back over `OVERLAY_FADE_MS` (400 ms), and
+   a hidden overlay is set invisible once faded, so its tiles stop loading. A call blocked by the
    time floor schedules one deferred retry, or an uncommitted verdict sticks forever on an idle
    map.
 4. One probe per animation frame (`ovlProbeRun`). Run back to back, the 12 probes stalled the main
@@ -5704,7 +6093,10 @@ manifest.
 - Routing, place packs, road features, buildings, addresses and maxspeed replace rows by id in
   the existing manifest, serialized by a concurrency group (`obf-regions-manifest`,
   `poi-packs-manifest`, `road-features-manifest`, `building-overlays-manifest-merge`,
-  `address-overlays-manifest-merge`, `maxspeed-overlays-manifest-merge`).
+  `address-overlays-manifest-merge`, `maxspeed-overlays-manifest-merge`). Road features reads
+  that manifest through `gh_retry` and fails the merge when it cannot, so a dropped download
+  never publishes one run's rows alone; only a release with no manifest starts from an empty
+  list. The others start from an empty list whenever the download fails.
 - An address source whose rows carry no house number is skipped with a warning
   (`build-address-region.sh`), and the published overlay stays. Delaware is baked from every
   source under `us/de/` for that reason: OpenAddresses' statewide file has an empty `number` in
@@ -6140,10 +6532,12 @@ region's dated files from the listings, newest first and then the one before it.
 them in a folder of their own, `<parent>/<region>/<region>-YYMMDD.osm.pbf`, linked by full URLs
 (since 2026-11-19), and before that beside the `-latest` name, linked by name; both listings are
 read. This survives a mirror that redirects `-latest.osm.pbf` in a circle or to a path that is not
-there. A runner the mirror refuses outright (some GitHub runners on AWS addresses) fails the job,
-and the conductor's retry usually lands elsewhere; the script does not retry a refused connection
-from the same address. A `cut:` row's parent is downloaded the same way and the region
-cut out of it (7.2).
+there. A runner the mirror refuses outright fails the job, and the conductor's retry usually
+lands elsewhere; the script does not retry a refused connection from the same address. The
+refused runners are GitHub's AWS-hosted ones: of 232 refused build jobs read (road features
+2026-11-21 to 23, the other bakes 12-01 to 03), all ran on AWS and none on Azure, and a full
+shard lost 13 to 17% of its jobs that way. A `cut:` row's parent is downloaded the same way
+and the region cut out of it (7.2).
 
 ### 7.4 Download discipline
 
@@ -6354,9 +6748,11 @@ Google plus Transitous (MOTIS over GTFS and GTFS-Realtime, `core/data/transit/Tr
 | Piece | Source |
 | --- | --- |
 | Departure boards | Transitous: every route at a stop, realtime lateness, agency colors. Google's place page, which embeds as little as one route at a hub, is the fallback. A realtime time more than `Transitous.EARLY_DOUBT_S` (180 s) before its timetable time is replaced by the timetable time and loses its realtime mark (`trustLive`), on boards, trip stop lists and planned legs: a vehicle waiting to start its run is predicted as already on its way. |
-| Stop icons | Transitous positions from z15; OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. |
+| Stop icons | Transitous positions from z15; OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. The box is asked through `ViewFetch` (bike-share stations below), so a request that is out lands before the next view is asked. |
 | Route stop list | The run's own stops (`/trip` by the tapped run); the Google itinerary as fallback. |
 | Directions | Google's page, for traffic-aware times; `Transitous.plan` when Google is off, answers nothing, or answers with walking only. After a walk-only answer the planner's itineraries that ride something are listed first and Google's walk last (`TransitOrder.ridesBeforeWalk`); Google's feed misses lines the open feeds carry (Niš's suburban lines). |
+| Bike-share stations | Transitous `/api/v1/rentals` from z15, behind the "Bike share" layer, off by default. A tapped station opens a sheet with its counts. |
+| Bike-share trips | Transitous `/api/v1/plan` with `RENTAL`, on the Bike tab above the bike routes, behind its "Bike share" chip, off by default. |
 
 #### Lines on the map
 
@@ -6468,6 +6864,89 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   search `<name> bus stop`, then `bus stop`, nearest live transit listing within 250 m (a real
   pair measured 89 m).
 
+#### Bike-share stations
+
+- `BikeShareLayer` (key `bike_share_layer_on`, off by default) is the "Bike share" switch in
+  Layers and Settings > Map. While it is on, `BikeShareStations` asks
+  `Transitous.bikeStationsInBox` for the view padded by half on each side (`padded`), from z15
+  (`MIN_ZOOM`, the stop icons' fetch zoom), after a 350 ms settle (`SETTLE_MS`). It asks again
+  when the view no longer fits in that box or its center leaves the box's middle half (`covers`),
+  and every 60 s (`REFRESH_MS`) for the box around the view while the app is on screen, timed on
+  the elapsed-time clock so a change of the phone's clock cannot stall it. A request that is out
+  is not canceled for a newer view (`ViewFetch`); when it lands, a view it no longer covers is
+  asked for next. One out longer than 15 s (`WIRE_DEADLINE_MS`, past the shared client's 12 s
+  call timeout) is canceled by the next view and its late reply dropped, since a socket read that
+  never returns outlives a cancel. While the map follows a moving fix the view comes once a second (`IDLE_WORK_GAP_MS`), and
+  canceling there meant a reply slower than that never landed: central Paris took 732 ms after
+  the settle. Nothing is asked during navigation, with "Use less data", or offline. A failure
+  keeps what is drawn and is never kept as "no stations".
+- Two requests, with `VELA_UA` and the app language, read from the stream. The systems with
+  stations come first (`Transitous.bikeShareGroupsInBox`, the groups-only `rentals` request of
+  Bike share in directions, 256 bytes over central Oslo), over the stations' box padded by half
+  on each side (`groupsBox`). They are kept for `GROUPS_TTL_MS` (10 minutes) and reused while their box holds
+  the stations' box. Then the stations:
+  `/api/v1/rentals?min=..&max=..&providerGroups=..&withProviders=false&withVehicles=false&withZones=false`.
+  Central Paris on 2026-11-04: 4,251 stations in 241 KB with every operator's, 176 in 9.2 KB with
+  `providerGroups=Paris`. Lyon center at z15 on a 411x923 dp screen, every operator's: 218
+  stations of every kind, 58 of them bike share, 13.7 KB on the wire (115 KB unpacked). With no
+  docked system in the box nothing is drawn and no stations are asked for. A failed systems
+  lookup is never kept as "none": that box is asked for without `providerGroups`, and the rules
+  below filter it.
+- A station counts when its `formFactors` include `BICYCLE` or `CARGO_BICYCLE`: car-share and
+  scooter stations come in the same reply. Free-floating operators publish their parking spots
+  as stations in it too, and two rules leave an operator out, with no list of brands:
+  - Its feed says its bikes may be left anywhere: every bike vehicle type's `returnConstraint`
+    is `NONE`. The reply is asked without providers, because a car-share operator's model list
+    made that part 900 KB in Oslo, so an operator not seen before this session is looked up once
+    (`learnReturnRules`: `providers=<ids>&withStations=false&withProviders=true`, 976 bytes for
+    two Oslo operators). A guessed `NONE` beside a guessed `ANY_STATION` decides nothing: the
+    guesses mark nextbike Berlin, Velospot and WienMobil Rad that way.
+  - More than half of its stations in the reply have another of its stations within
+    `SPOT_SPACING_M` (80 m), judged from `SPACING_MIN_STATIONS` (10) and kept for the session.
+    In the centers of ten cities on 2026-12-02 the free-floating operators had 64 to 98% of
+    their spots that close (Voi, Dott and Lime in Paris, Dott and Pony in Bordeaux, Ryde in Oslo,
+    Voi in Zurich) and the station systems 0 to 40% (Vélib', Vélo'v, Le Vélo, Call a Bike,
+    nextbike Berlin, Oslo Bysykkel, Bixi, Velospot, carvelo, WienMobil Rad). Lime and Bolt in
+    Zurich, too sparse for it, say `NONE` themselves.
+  A point with more than `MAX_BIKES_AT_STATION` (300) bikes is a whole area: one Paris operator
+  sent 5,887 bikes at one point. `bikeShareSkip` in the remote settings (SPEC 11) drops an
+  operator by provider id or group name, for one that gets past both rules. Bikes are
+  `numVehiclesAvailable`, so a docked station that also lists scooters counts them too. Free docks are `numDocksAvailable` when the reply has it,
+  else the largest value in `vehicleDocksAvailable`, else unknown. A feed that gives one count for
+  several vehicle types has it repeated under each type, so the sum would be several times too
+  many. The public instance sent no `numDocksAvailable` on 2026-11-04, and the Lyon reply no
+  per-type dock counts, so Lyon's stations show bikes only.
+- At most `MAX_STATIONS` (500), nearest the box's center.
+- `BikeShareMapLayer` draws them under the transit stops from z15: a teal badge (the cycleways'
+  color) with the free bikes beside it, gray with 0 when the station is empty, gray with no count
+  when it is not renting. The badge always draws and claims its space, like a stop's. Colors come
+  from the theme when the layer is made; a new theme or icon size makes it again. The layer is
+  off the map during navigation and a drive's route preview; a bike, walk or transit preview
+  keeps it.
+- Other copies of a drawn station step aside, within `TWIN_M` (40 m) of it: Google's places in
+  the `bike` icon group (`withoutTwins`, in the shown ambient list, so the tap index follows),
+  the open places of the classes "Bicycle rental", "Bicycle sharing location" and "Bike rentals"
+  (`hideBikeTwins`, by id through a native class filter on the loaded tiles, after each new
+  list, 2 s later, and on a camera rest at a new whole zoom or 3 s after the last pass), and the
+  basemap's `bicycle_rental` points, which leave the icon tiers while any station is drawn
+  (`poiTiersSkipBikeRental`): the tiers carry no id to hide one point by. A bike rental shop
+  that is not at a station stays. One central Lyon basemap tile holds 111 OSM bike rental
+  points, 102 of them named, which the places bake also takes.
+- A tap competes by screen distance with the businesses and the stop under the finger. It opens a
+  light place `bikeshare:<providerId>/<station id>` with no Google lookup and no board. Its
+  category is the translated label, and its pin is drawn from `PIN_CATEGORY` ("Bike-share
+  station") instead, because `PoiIcons.groupForCategory` reads English words. That function reads
+  bike share and bike rental before transit, since "Bike-share station" and Google's "Bike
+  sharing station" say "station". `Place.bikeShare` holds the counts and when they were fetched, and is never serialized, so a
+  saved station keeps no count. Each refresh that still holds the open station updates its sheet:
+  "7 bikes · 16 free docks · Updated 1 min ago", or "No rentals now", "No returns now" and "Out
+  of service".
+- `isTransitCategory` turns down any category with a bike word (`BikeShareStations.isBikeCategory`:
+  bike, bicycle, bici, vélo, Fahrrad, fiets, cykel, sykkel), so a Google bike-share listing gets
+  no departure board and is never taken for a stop. The words are compiled in: a published
+  `transitExcludeWords` replaces the compiled exclusions and would drop them.
+- Coverage is what Transitous carries: a system is one entry in its `feeds/<country>.json`.
+
 #### Directions
 
 - `WebDirectionsFetcher` loads Google's `maps/dir` page in a hidden WebView, in the app's
@@ -6532,6 +7011,100 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   (Done, End, closing the card) stops the service and clears it. Posting the arrival over the
   detached ongoing card lost the race on a 4a, hence the separate id. A refused start leaves
   guidance in the app as before.
+
+#### Bike share in directions
+
+- `BikeShareTrips` (key `transit_bike_share_on`, off by default) is the "Bike share" chip on the
+  Bike tab: under the time chooser in the classic panel, above the route summary in the
+  Google-style picker. While it is on and the trip leaves now, `MapViewModel.searchBikeShare`
+  runs `BikeShareTripSearch` beside the bike routes, so Transitous gets the trip's two ends. A
+  later departure gets none and says bike share is only for leaving now: the planner places
+  bikes and docks as of the request. Flipping the chip or changing the time on the Bike tab asks
+  for the trips again (`researchBikeShare`, from the last directions' ends) and leaves the bike
+  routes as they are. A newer search, or the chip turned off, drops the reply of a search that
+  is still out. Another tab asks nothing, and the mode chips' ETA prefetch never asks. Offline
+  nothing is asked.
+- The trips, the search's state and the expanded trip live in `BikeShareTripsShown`, read by the
+  sheet and by `VelaMapView`, which draws the expanded trip as it draws a transit preview:
+  MapScreen takes no new parameter. The view model empties it when the Bike tab leaves the
+  screen (another tab, a closed sheet, a drive).
+- The systems with stations come first. `Transitous.bikeShareGroups` asks `rentals` for the
+  provider groups alone (`withProviders=false&withStations=false&withVehicles=false&withZones=false`;
+  with providers, a car-share operator's model list made it 912 KB over central Oslo, against
+  256 bytes) over the box around both ends padded by 1 km (`GROUPS_PAD_M`). A group counts when
+  its `formFactors` include `BICYCLE` and the station rules have not found its operators
+  publishing parking spots (`isSpotsGroup`, Bike-share stations above). A group not seen before
+  this session has its stations in the box asked for once (`providerGroups=` those groups),
+  which teaches the rules about it. Central Paris: five groups, one with stations (Vélib',
+  group `Paris`). With no group, no plan is asked for. A group id with a comma is left out: the
+  planner reads its lists comma-separated. The groups are kept 10 min (`GROUPS_TTL_MS`) for the
+  same two ends on a 0.01 degree grid (`areaKey`). A failed lookup is not kept.
+- The plan request (`bikeSharePlanUrl`) asks for 3 itineraries (`BIKE_PLAN_MAX`) with
+  `directModes=RENTAL`, `WALK,RENTAL` as the pre- and post-transit modes, the `BICYCLE` form
+  factor, the groups in all three `*RentalProviderGroups`, no time, and raised time limits: a
+  bike alone up to 3600 s with its walks (`maxDirectTime`, `BIKE_MAX_DIRECT_S`), a walk and ride
+  before or after transit up to 1800 s (`maxPreTransitTime`, `maxPostTransitTime`,
+  `BIKE_MAX_PREPOST_S`). At the planner's defaults (1800 and 900) a trip a bike of your own rode
+  in 27 min had no bike-share trip alone; Lyon, Croix-Rousse to Gerland on 2026-11-07: none at
+  the default, two of 55 and 57 min at 3600. It is a request of its
+  own: with `RENTAL` among the direct modes the planner drops every transit trip slower than the
+  fastest direct one. Without the groups, central Paris on 2026-11-04 answered with Lime, Voi and
+  Dott bikes before its one Vélib' ride, and every trip with a metro ride used a Dott bike.
+- The reply's `direct` trips (a bike alone) and `itineraries` (a bike before or after transit)
+  parse together (`parseBikeSharePlan`). A `RENTAL` leg is a `BIKE_SHARE` step when its
+  `rental.formFactor` is a bicycle, both its ends are `BIKESHARE` vertices and its
+  `providerGroupId` is one of the groups. Any other rental leg drops the trip. Lime and Voi bikes
+  end at a `NORMAL` vertex. Dott's parking spots are `BIKESHARE` at both ends, so only the group
+  list keeps them out.
+- The step reads like a ride: `line` is the `systemName` (else the group id) in `rental.color`,
+  `boardStop` the pickup station (`fromStationName`), `alightStop` the return station, with the
+  leg's times and `legGeometry`. `TransitRental` keeps the provider, the group, and whether the
+  bike is electric (`ELECTRIC` or `ELECTRIC_ASSIST`).
+- A trip leaving more than 30 min after the search (`BIKE_LATE_START_S`) is dropped: its bikes
+  and docks are counted now. A night's search came back with the first bus of the morning.
+- Times read the clock of the places' time zone. The planner gives a bike-only trip's places no
+  zone, so a trip without one takes the first zone any place in the reply carries (`replyZone`);
+  without it a bike-only card read the phone's clock beside the transit trips' local one.
+- Trips sort by arrival, then by length. A later run of the same trip is the same choice, so the
+  first of each sequence of modes, lines and stations stays. Lyon, Part-Dieu to Vieux Lyon on
+  2026-11-04: seven answers, four distinct trips, the first three kept.
+- The Bike tab shows up to 2 of them (`BIKE_SHARE_ROWS`). In the Google-style picker each is a
+  two-line card (`BikeShareTripCards`): the pills and the times, then the free bikes at the
+  pickup. A tap selects it: the map draws that trip, the bike route, its alternates and their
+  time bubbles step aside, and Start guides the trip leg by leg. A second tap lets go. The cards'
+  height animates as they arrive, change or leave. The classic panel shows them as transit rows
+  under a "Bike share" heading, the bike routes under "Your bike". One row opens at a time and the
+  rows scroll within 32% of the screen's height (`BIKE_SHARE_MAX_HEIGHT`). A search that found
+  none says so in one line. A trip with stops asks for nothing and says bike share does not take
+  stops yet: the planner's `via` takes up to two transit stop ids and no coordinate, so its trips
+  would skip the stops. A system with no color draws its pill and its leg
+  on the map in the station badges' teal (`BikeShareMapLayer.FILL_LIGHT`, `FILL_DARK`), and an
+  electric bike's pill has "E-bike" beside it. `shapeTransitLegs` skips a bike leg, and guidance
+  frames it by its path.
+- Once the trips are on screen, `BikeShareTripSearch.counts` asks for their stations' free bikes
+  and docks, except with "Use less data": `bikeStationsInBox` with `providerGroups` set to the
+  trips' groups, one box per group of ends (`boxes`). An end joins the first group whose first end
+  is within 1.5 km (`CLUSTER_M`); each box is padded by 100 m (`COUNTS_PAD_M`); at most 4
+  (`MAX_BOXES`). Central Paris on 2026-11-04 with `providerGroups=Paris`: 176 stations in 9.2 KB,
+  against 4,251 in 241 KB with every operator's. A plan's station has no id, so
+  `Transitous.stationFor` takes the same provider's station of the same name, else its nearest
+  within 30 m (`STATION_MATCH_M`). `BikeShareCounts` holds the counts by provider and station
+  name, and a new search empties it first.
+- The collapsed row reads "3 bikes at <pickup>" under its pills. The bike leg shows the free bikes
+  under its pickup and the free docks under its return when the feed gives them. A count of 2 or
+  fewer (`BikeShareCounts.FEW`) is amber; none, or a station not renting or not returning, is red.
+- In guidance a bike leg is spoken as "Take a bike at <pickup>. Return it at <return>."
+  (`transit_nav_bike_take`, `transit_nav_bike_return`) and advances at the return station like a
+  ride at its stop. Its length opens to cycling steps from the bike router
+  (`RouteActions.bikeDirections`, `TravelMode.BICYCLE`), as a walk leg's open to the walk
+  router's. The counts are the ones fetched with the trip; they are not asked again on the way.
+  The guidance notification (`publishTransitNotice`) carries the same two lines and raises no
+  "next stop" heads-up for the return station.
+- MOTIS takes a bike only from a station that is renting and has one of the asked type, and
+  returns it only to a station that is returning and has a free dock for that type, or a free-dock
+  total where the station declares a capacity (`src/gbfs/osr_mapping.cc`). Where a feed gives no
+  dock counts, any returning station passes. The public instance gave none for Lyon, Paris,
+  Bordeaux, Berlin, Montreal or Brussels on 2026-11-04.
 
 ---
 
@@ -6699,8 +7272,10 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
 A road name can be in a different script than the guidance language.
 
 - `SpokenScript.forVoice(text, voiceLang, dict)` substitutes a real Latin name from the
-  dictionary first, then falls back to ICU transliteration. Each voice keeps its own script. CJK
-  is never romanized, because ICU reads Han as pinyin.
+  dictionary first, then falls back to ICU transliteration. Each voice keeps its own script. ICU
+  never romanizes CJK, because it reads Han as pinyin. The dictionary's real name does replace a
+  CJK name for a reader of another script (Google's English directions keep Japanese road names
+  in kanji); a Han reader (Chinese, Japanese) keeps kanji and kana.
 - `SpokenScript.forDisplay` does the same for the banner and step list with no ICU fallback: a
   vowel-less skeleton reads as broken, so an unmapped name keeps its local script.
 - The dictionary is the basemap's `name:en` and `name:latin` per road, collected by the pass that
@@ -6767,8 +7342,13 @@ spelled by sound ("Kur fürsten damm"). `MapViewModel.applyVoiceQuery` reads it 
 
 - Candidates are the street names within `RADIUS_M` (3,000 m, a box) of the search center: the
   `transportation_name` features of the basemap tiles the map has loaded (`name` and
-  `name:latin`, read once per retry, none below zoom 12), and the downloaded address index and
-  place packs (`OfflineAddressStore.streetNamesNear`, at most 5,000). The map's names are read on
+  `name:latin`, read once per retry, none below zoom 12), the z14 street tiles around the center
+  whatever the map's zoom (`RoadNameTiles.namesNear`, the `NAMES_NEAR_TILES` (9) nearest the
+  center, each given 1.5 s), and the downloaded address index and place packs
+  (`OfflineAddressStore.streetNamesNear`, at most 5,000). Zoomed out, the loaded tiles hold only
+  the major roads' names. The street tiles are read from a downloaded basemap, else OpenFreeMap,
+  and start loading when the capture opens (`VoiceStreetRetry.warm`), so they are in hand by
+  the time the words are. The map's names are read on
   the main thread, so each voice search pays that query once (timed in the `VelaSearch` "voice
   street names" line).
 - `core/search/SoundsLike.rewrite` compares Kölner Phonetik codes. Each word alone, runs of two
@@ -7156,7 +7736,13 @@ or last chip scrolls the row all the way to that end.
   whenever its top is above the readout's bottom: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row) and `OFF`.
-- What it says is `core/nav/roadLabelAt`, on the phone and in the car. `roadLabel(name, ref,
+- What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
+  renames (`Maneuver.roadAt`). A rename with no name and the same route number as the road in
+  effect is a piece the map data has only by its number, and the name stays: the router calls
+  it a new road, and the pill showed the bare number partway along a named state route (user
+  drive 2026-12-02). Google's card, voice and road label give such a road its name (19th Avenue
+  in San Francisco, which is CA 1), with the number only as a shield on the map.
+  `roadLabel(name, ref,
   heading)` picks the road's own name when it has one, and its number on an Interstate, on a
   named freeway (`isFreewayName`: the name ends in Freeway or Motorway, or starts with
   Autoroute, Autostrada, Autopista, Autovia or Autobahn), or where the name only says the
@@ -7173,8 +7759,10 @@ or last chip scrolls the row all the way to that end.
   `SIGN_LOOKBACK` (8) steps. The word before the number must be a route prefix. A router that
   sends "I 80 East" as the number or the name is read the same way, as is a name that restates
   the number with a direction. A sign that names both directions ("I 5 North, I 5 South") is
-  settled by the leg's bearing, which must be within `HEADING_PICK_DEG` (60) of one of them. No
-  letter shows after a plain turn onto a numbered road, or when the leg runs more than
+  settled by the leg's bearing, which must be within `HEADING_PICK_DEG` (60) of one of them.
+  With no sign, the letter is the one Google's step gave the road (`Maneuver.refHeading`, kept
+  while the road keeps that number: `shieldRefAt`). No letter shows after a plain turn onto a
+  numbered road that Google's step gives none for, or when the leg runs more than
   `HEADING_MAX_OFF_DEG` (135) from the one signed direction. Bearings are only read on a leg
   of `HEADING_CHECK_MIN_M` (300 m) or more. The letter is never taken from the bearing alone:
   a route signed east can run north. A name never gets a letter.
@@ -7372,6 +7960,31 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   what the map draws for places, then the place-page toggles (10.8).
 - No blocking IPC or IO runs in a composable body. A `PackageManager` query in composition
   re-runs on every recomposition. Load such data with `produceState` plus `withContext(IO)`.
+- Settings backup (its own row on the Settings list, above About: `BackupSettingsScreen`,
+  `SettingsBackupGroup`, `core/data/SettingsBackup`):
+  Export writes JSON (`format` `vela-settings`, `version` 1) through the system save dialog, each
+  value with its type (`b`, `i`, `l`, `f`, `s`, `ss`) so an Int stays an Int. Always in it: the
+  preference files in `SETTINGS_FILES` (`vela_settings`, `vela_units`, `vela_onboarding`,
+  `vela_notices`, `vela_voice_level`) and the custom font (`fonts/ui.ttf` as base64, at most
+  `MAX_FONT_BYTES`, 12 MB, the font picker's own limit). With "Include places" (on by default,
+  `places` in the file): `PLACE_FILES` (`vela_shortcuts`, `vela_saved_routes`, `vela_recents`,
+  `vela_recent_places`) and `PLACE_KEYS` of `vela_settings` (the parking spot, `start_view_loc`,
+  the trip shortcuts). `SettingsBackup.skip` never writes or reads machine state: timestamps and
+  update-checker marks, map crash counters, the popular-times miss count, speech model strikes,
+  the simulators, the Google session (`google_session_started`, `browser_viewport`,
+  `google_limited_session`), the cached sun position, and the
+  location and notification permission prompts. Import applies the same rules, so a
+  hand-edited file cannot set a skipped key and a file made without places sets none. It reads
+  at most 17 MB, asks before writing, writes with `commit`, puts the font beside its target and
+  renames it over (`AppFont.init` drops it at launch if the platform cannot build it), and
+  restarts the process, since the settings holders read their values once in `VelaApp`. Import
+  makes what the file covers match it: a setting at its default is not stored, so the file leaves
+  it out, and `SettingsBackup.resets` removes every such key the phone has (skipped keys never;
+  places only when the file has them), or a setting changed after the export would keep its new
+  value. With no font in the file the font choice resets and `fonts/ui.ttf` is deleted. A file
+  from a newer `version` is refused. Saved places and
+  lists (`vela_saved`, `vela_lists`), recorded trips, the last position and the drive-resume
+  record are not in it; places and lists have their own export.
 
 #### Page transitions and predictive back
 
@@ -7525,8 +8138,15 @@ the same `:core` singletons as the phone (`CarDeps`).
   draws centered on the bottom of the stable area, level with the speed badge (`drawRoadName`,
   `CarRoadName`: the phone pill's `roadLabelAt` rule, shortened, white or #303134 by day or night,
   off when the phone's road label is off; where it would touch the arrow's drawn box it moves to
-  the side of the arrow with more room, cut to fit, and is left out when neither side fits a short
-  name), and goes to the cluster as `Trip.currentRoad`. The
+  the side of the arrow with more room). Street names can end in an ellipsis. A route number can
+  shift left of center, up to the 16 px margin, to fit whole without covering the speed corner.
+  At either position the pill can close the gap between a known route prefix and its number,
+  then show one complete sign from a list of known signs. A signed direction stays separate
+  from a letter in the number (`I-35 W`, `I-35W`). A ref that still does not fit is left out.
+  The minimum text room at either position is 60 px times the speed badge scale. On an 800 by
+  480 surface, a 319 px stable area falls below the floor; 320 px leaves 35.25 px centered
+  or 151.19 px for a whole ref with the arrow clear. The cluster gets the full label as
+  `Trip.currentRoad`. The
   turn after the next is the next step only by the phone's "then" rule
   (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within
   `LANE_SHOW_M`, 800 m). The card's color is `ManeuverMapper.TURN_CARD` (#008A8B, which the host
@@ -7549,6 +8169,12 @@ the same `:core` singletons as the phone (`CarDeps`).
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
+- When a snapshot returns, the car splits the current route at the displayed arrow's projection
+  inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
+  at that point, and the gray stroke ends and the ahead stroke starts there. The remaining part of that segment keeps
+  its full segment's traffic grade (first span containing the midpoint, end exclusive), or
+  lavender while paused. Off route, without a puck or without a match within `SNAP_MAX_M`
+  (40 m), the cut stays at guidance progress and does not pull the arrow onto the route.
 - `CarBridge` carries the phone controller's spoken alerts (cameras, speeding, closing soon) to a
   `CarToast`, and the route's lights, stop signs and speed cameras to the renderer. A drive
   started with the phone UI closed has no controller and gets neither.
@@ -7643,7 +8269,9 @@ The map:
   visible area, with the phone's floor, the camera turns toward the maneuver by
   `NavFraming.turnYaw`, and the tilt flattens with the zoom (4.7, Framing). The maneuver is
   `NavTurnTarget.pointFor` on the session's route and step, cached per step. Otherwise the zoom
-  is the user's.
+  is the user's. A zoom button, a pinch and a framing (`framePoints`) set the eased target
+  (`zoomTarget`) with the zoom, so one made while a snapshot is out holds instead of easing back
+  toward the old level (`requestRender` re-aims the target only between snapshots).
 - The arrow lands on the wanted pixel two ways. Down the screen the camera target is moved:
   `CarFraming.targetOffset` gives the ground offset in pixels at the center's scale, the flat
   screen offset at tilt 0, and under tilt the solution of MapLibre's perspective (camera distance
@@ -7822,7 +8450,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `stopBoardIndices`.
 - The browser identity fields.
 - Word tables: `statusClosedWords`, `statusOpenWords`, `transitCategoryWords`,
-  `transitExcludeWords`, `nameFilterFoodWords` (the dishes and drinks a search along a route
+  `transitExcludeWords`, `bikeShareSkip` (bike-share operators never drawn as stations, section
+  8), `nameFilterFoodWords` (the dishes and drinks a search along a route
   takes as describing words, SPEC 5.6), `reviewWords`, and the review scrape's CSS
   `reviewSelectors`.
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
@@ -8012,8 +8641,8 @@ recomposition. Neither can be parallelized, so the rules send each less work.
 
 `PRIVACY.md` is the user-facing accounting and must agree with section 1.4. In the default
 configuration browsing the map does not contact Google. Search, opening a place, a driving route
-and transit directions do. Routes also reach FOSSGIS, transit boards Transitous, reverse
-geocoding Nominatim. A UK gas station without a price makes the phone fetch the fuel price file
+and transit directions do. Routes also reach FOSSGIS, transit boards Transitous (and the
+bike-share stations while that layer is on), reverse geocoding Nominatim. A UK gas station without a price makes the phone fetch the fuel price file
 from GitHub (5.8). With "Use Vela without Google" on, only the open services are asked.
 
 ### 14.1a State files
@@ -8285,8 +8914,13 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
 - The canary publish step checks that `canary` still points at the commit it built. An overtaken
   build skips the publish. When the newer push changed a workflow file GitHub refused the older
   run's tag with HTTP 403 on every retry.
+- `pr-draft.yml` makes a new pull request from outside the project a draft and comments that
+  "Ready for review" is when it gets reviewed, so the maintainer can tell a finished one from one
+  still being pushed to. The maintainer's, collaborators', Weblate's and Dependabot's are left
+  alone. It runs from the pull request's base branch.
 - `issue-triage.yml` comments on a new issue with earlier ones that share its wording and labels
-  a bug report from an outdated build `incomplete`. It never closes one.
+  a bug report from an outdated build `incomplete`. It never closes one. Refused for the
+  repository's API rate limit, it ends green with a warning and the issue goes untriaged.
 - `download-stats.yml` snapshots release download counts, repository traffic and per-region
   asset counts weekly into `docs/stats` (`scripts/download-stats.sh`). They are byproducts of
   hosting and they expire. `docs/stats/README.md` says how to read them.

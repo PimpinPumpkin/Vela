@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Used with Settings > Map "Smooth zoom" off, when the pinch is MapLibre's. -->
     <!-- Overrides MapLibre's own value (0.6dp). A pinch zooms only once the fingers close or open
          faster than this, per millisecond. At 0.6dp a pinch at an ordinary pace did nothing until it
          sped up: on a Pixel 4a, 990 px a second zoomed nothing and 1,770 did. -->

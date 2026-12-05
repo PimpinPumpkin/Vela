@@ -161,7 +161,7 @@
     <string name="settings_building_debug">Depanare suprapunere clădiri</string>
     <string name="settings_building_debug_hint">Afișează o mică insignă pe hartă care raportează starea clădirilor de umplere (dezactivat / niciuna aici / ascuns / desenat). Ajutor de testare; dezactivează pentru utilizare normală.</string>
     <string name="settings_nav_trace">Urmărirea fluidității navigației</string>
-    <string name="settings_nav_trace_hint">Înregistrează modul în care se mișcă camera hărții în timp ce navighezi, astfel încât să se poată diagnostica o hartă tremurândă sau „plutirea” hărții. Nu conține date despre locație, ci doar direcții, viteze și temporizări, deci poate fi atașată în siguranță la un raport de eroare.</string>
+    <string name="settings_nav_trace_hint">Înregistrează mișcările camerei hărții în timpul navigării, astfel încât să se poată identifica o hartă tremurată sau care se mișcă neregulat. Nu stochează date de localizare, iar traseele pe care le selectezi și le partajezi mai jos includ această funcție.</string>
     <string name="settings_nav_trace_export">Partajează traseul de navigare</string>
     <string name="settings_nav_trace_empty">Nu s-a înregistrat încă niciun traseu. Navighează undeva mai întâi.</string>
     <string name="settings_voice_vela_name">Voce Vela (%1$s)</string>
@@ -791,7 +791,7 @@
     <string name="settings_spoken_detail_brief">Pe scurt</string>
     <string name="settings_spoken_detail_exits">Numai ieșiri de pe autostradă</string>
     <string name="settings_spoken_detail_hint">Instrucțiunile precizează că se spune o singură dată la fiecare viraj, fără a menționa numele străzii. În ceea ce privește ieșirile de pe autostradă, se păstrează tăcerea în interiorul localității și se anunță doar ieșirile, bifurcațiile și virajele efectuate la viteză mare.</string>
-    <string name="mapvm_voice_lang_missing">Instrucțiunile vocale necesită o voce %1$s. Poți alege una din Setări → Voce</string>
+    <string name="mapvm_voice_lang_missing">Instrucțiunile vocale necesită o voce pentru %1$s. Poți alege una din Setări → Voce</string>
     <string name="mapvm_voice_lang_system">Instrucțiunile pentru limba %1$s utilizează vocea telefonului. Adaug-o în setările de sistem pentru voce.</string>
     <string name="mapvm_resume_waiting_gps">Se așteaptă reluarea navigației prin GPS…</string>
     <string name="mapvm_resume_failed">Nu s-a putut relua navigarea</string>
@@ -1169,7 +1169,7 @@
     </plurals>
     <string name="map_layers">Straturi</string>
     <string name="settings_layers_button">Afișează butonul Straturi</string>
-    <string name="settings_layers_button_hint">Butonul de pe hartă care permite selectarea aspectului hărții, comută între modurile satelit, trafic, transport public, relief, clădiri 3D și pictogramele locațiilor și deschide modul de navigare.</string>
+    <string name="settings_layers_button_hint">Butonul de pe hartă care permite selectarea aspectului hărții, comută între modurile satelit, trafic, transport public, serviciu de închiriere de biciclete, relief, clădiri 3D și pictogramele locațiilor și deschide modul de navigare.</string>
     <plurals name="topcard_more_stops">
         <item quantity="one">+%d oprire</item>
         <item quantity="few">+%d opriri</item>
@@ -1287,8 +1287,8 @@
     <string name="settings_font_flex_hint">Google Sans Flex este varianta cu licență deschisă a fontului propriu al Google. Acesta acoperă literele latine; pentru celelalte alfabete se utilizează fontul de sistem.</string>
     <string name="settings_font_bad">Fișierul respectiv nu a putut fi citit ca font.</string>
     <string name="settings_font_custom">Font personalizat</string>
-    <string name="settings_traffic_lights">Ghidaj pe baza semafoarelor</string>
-    <string name="settings_traffic_lights_hint">Indicații vocale privind punctele de reper: treci de semafor, apoi virează. Doar în engleză, opțiune dezactivată implicit.</string>
+    <string name="settings_traffic_lights">Semafoare și semne de oprire pe sensurile de circulație</string>
+    <string name="settings_traffic_lights_hint">Indică semaforul sau semnul de oprire la o intersecție: „la semafor, virează la dreapta”, „la semnul de oprire, virează la stânga”. Nu este disponibil în toate limbile.</string>
     <string name="settings_speeding_alert">Avertisment privind depășirea vitezei</string>
     <string name="settings_speeding_alert_hint">Spune „Ai depășit viteza” dacă conduci cu o viteză mai mare decât cea permisă timp de câteva secunde și repetă mesajul atunci când ai redus viteza și ai depășit-o din nou. Funcționează doar acolo unde se cunoaște limita de viteză, adică cea afișată de pictograma de viteză. În mod implicit, această funcție este dezactivată.</string>
     <string name="nav_speeding_alert">Ai depășit limita de viteză</string>
@@ -1599,4 +1599,71 @@
     <string name="nav_reached_stop">Ai ajuns la %1$s</string>
     <string name="nav_reached_your_stop">Ai ajuns la destinație</string>
     <string name="settings_fused_position">FreeFused</string>
+    <string name="mapscreen_vela_voice">Voce Vela</string>
+    <string name="settings_limit_drop_alert">Avertizează înainte ca limita de viteză să scadă</string>
+    <string name="settings_limit_drop_alert_hint">Afișează un card înainte ca limita afișată pe traseu să scadă brusc, cu până la un kilometru înainte, la viteza de autostradă, și o marchează pe bara care indică drumul din față. O singură dată la fiecare scădere, și nu atunci când ai încetinit deja suficient.</string>
+    <string name="settings_limit_drop_min">Avertizează în cazul unei scăderi de cel puțin</string>
+    <string name="settings_limit_drop_voice">Spune cu voce tare</string>
+    <string name="settings_limit_drop_voice_hint">De asemenea, noua limită este anunțată prin vocea sistemului de navigație. În modul „Oprit”, se afișează doar cardul.</string>
+    <string name="nav_limit_drop_card">Limită de viteză %1$d %2$s în față</string>
+    <string name="nav_limit_drop_spoken_kmh">Limita de viteză scade la %1$d kilometri pe oră în față</string>
+    <string name="nav_limit_drop_spoken_mph">Limita de viteză scade la %1$d mile pe oră în față</string>
+    <string name="settings_smooth_zoom">Zoom lin</string>
+    <string name="settings_smooth_zoom_hint">O mișcare de ciupire permite mărirea imaginii la orice viteză și continuă să deruleze după o mișcare rapidă. Dezactivat: gesturile vechi.</string>
+    <string name="settings_bike_share_layer">Stații de biciclete în sistem de partajare</string>
+    <string name="settings_bike_share_layer_hint">Afișează stațiile de biciclete în comun din vederea mărită a străzii, împreună cu bicicletele disponibile, din cadrul serviciului gratuit Transitous. Atinge una dintre ele pentru a vedea locurile de parcare disponibile. Numărul se actualizează la fiecare minut cât timp Vela este deschisă.</string>
+    <string name="transit_nav_bike_take">Închiriază o bicicletă la %1$s.</string>
+    <string name="transit_nav_bike_return">Returnat la %1$s.</string>
+    <string name="settings_backup_title">Copie de rezervă a setărilor</string>
+    <string name="settings_backup_hint">Salvează setările aplicației Vela într-un fișier sau restaurează-le pe un alt dispozitiv: tema, harta, unitățile de măsură, navigarea, vocea, confidențialitatea, fontul interfeței și, opțional, locațiile „Acasă”, „Serviciu” și celelalte locații. Importul înlocuiește conținutul actual cu cel din fișier și repornește aplicația Vela.</string>
+    <string name="settings_backup_export_title">Setări export</string>
+    <string name="settings_backup_places">Include locurile</string>
+    <string name="settings_backup_places_on_hint">Adresa de acasă și cea de la serviciu, traseele salvate, istoricul căutărilor, locul de parcare, locul în care se deschide harta și scurtăturile călătoriilor sunt stocate în fișier. Păstrează aceste informații pentru tine: ele arată unde locuiești și unde mergi.</string>
+    <string name="settings_backup_places_off_hint">Fișierul conține doar setări, fără a include niciun spațiu de stocare.</string>
+    <string name="settings_backup_exported">Setările au fost salvate în fișier.</string>
+    <string name="settings_backup_write_error">Setările nu au putut fi salvate.</string>
+    <string name="settings_backup_empty">Fișierul respectiv nu conține setări.</string>
+    <string name="settings_backup_wrong_file">Acesta nu este un fișier de setări Vela.</string>
+    <string name="settings_backup_too_new">Fișierul de setări provine de la o versiune mai nouă a Vela. Actualizează Vela, apoi importă-l.</string>
+    <string name="settings_backup_confirm_title">Înlocuiești setările?</string>
+    <string name="settings_backup_confirm_ok">Înlocuiește și repornește</string>
+    <plurals name="settings_backup_confirm_text">
+        <item quantity="one">Setările vor fi cele din fișier (%1$d setare salvată). Orice setare pe care fișierul a lăsat-o la valoarea implicită va reveni la valoarea implicită. Apoi, Vela se va reporni.</item>
+        <item quantity="few">Setările vor fi cele din fișier (%1$d setări salvate). Orice setare pe care fișierul a lăsat-o la valoarea implicită va reveni la valoarea implicită. Apoi, Vela se va reporni.</item>
+        <item quantity="many">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
+        <item quantity="other">Setările vor fi cele din fișier (%1$d de setări salvate). Orice setare pe care fișierul a lăsat-o la valoarea implicită va reveni la valoarea implicită. Apoi, Vela se va reporni.</item>
+    </plurals>
+    <string name="place_bike_share_station">Stație de biciclete în sistem de partajare</string>
+    <plurals name="place_bike_share_bikes">
+        <item quantity="one">%d bicicletă</item>
+        <item quantity="few">%d biciclete</item>
+        <item quantity="many">%d rowerów</item>
+        <item quantity="other">%d de biciclete</item>
+    </plurals>
+    <plurals name="place_bike_share_docks">
+        <item quantity="one">%d doc liber</item>
+        <item quantity="few">%d docuri libere</item>
+        <item quantity="many">%d wolnych miejsc</item>
+        <item quantity="other">%d de docuri libere</item>
+    </plurals>
+    <string name="place_bike_share_no_rentals">Nu sunt închirieri în acest moment</string>
+    <string name="place_bike_share_no_returns">Nu sunt returnări în acest moment</string>
+    <string name="place_bike_share_closed">În afara serviciului</string>
+    <string name="place_bike_share_ebike">E-bike</string>
+    <string name="place_bike_share_at">%1$s la %2$s</string>
+    <string name="place_bike_share_none">Deocamdată nu se poate face o cursă cu bicicleta de la serviciul de bike-sharing</string>
+    <string name="place_bike_share_no_stops">Serviciul de biciclete în comun nu are încă stații</string>
+    <string name="place_bike_share_now_only">Serviciul de biciclete în comun este disponibil doar pentru plecări în acest moment</string>
+    <string name="place_bike_share_own_bike">Bicicleta ta</string>
+    <string name="place_bike_share_updated_now">Actualizat chiar acum</string>
+    <plurals name="place_bike_share_updated_min">
+        <item quantity="one">Actualizat acum %d minut</item>
+        <item quantity="few">Actualizat acum %d minute</item>
+        <item quantity="many">Zaktualizowano %d min. temu</item>
+        <item quantity="other">Actualizat acum %d de minute</item>
+    </plurals>
+    <string name="map_layers_bike_share">Serviciu de închiriere biciclete</string>
+    <string name="settings_hub_backup_sub">Mută setările pe un alt telefon</string>
+    <string name="settings_theme_amoled_for_dark">AMOLED negru pentru fundal întunecat</string>
+    <string name="settings_theme_amoled_for_dark_hint">Când aplicația sau harta se întunecă automat, odată cu sistemul, la apusul soarelui sau în timpul unei călătorii nocturne, culoarea devine negru pur în loc de gri închis.</string>
 </resources>

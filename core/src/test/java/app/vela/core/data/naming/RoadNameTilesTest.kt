@@ -27,6 +27,21 @@ class RoadNameTilesTest {
         assertTrue(links.all { it.name.isEmpty() && !it.bridge })
     }
 
+    @Test fun aRouteNumberTakesItsSystemFromTheTile() {
+        // I 80 in this tile: ref "80", network "us-interstate", route_1_network "US:I".
+        val i80 = RoadNameTiles.decode(fixture(), 14, 2651, 6288).filter { it.cls == "motorway" && it.ref?.endsWith("80") == true }
+        assertTrue(i80.isNotEmpty())
+        assertTrue(i80.all { it.ref == "I 80" })
+        assertEquals("US 50", RoadNameTiles.tileRef("50", "us-highway", "US:US"))
+        assertEquals("CA 99", RoadNameTiles.tileRef("99", "us-state", "US:CA"))
+        assertEquals("SR 16", RoadNameTiles.tileRef("16", "us-state", null))
+        assertEquals("ON 401", RoadNameTiles.tileRef("401", "ca-provincial-arterial", "CA:ON"))
+        // Letters already there, a county road, an exit number with no network: as they are.
+        assertEquals("I 80 Business", RoadNameTiles.tileRef("I 80 Business", "road", "US:I:Business:Loop"))
+        assertEquals("CR J8", RoadNameTiles.tileRef("CR J8", "road", "US:CA:CR"))
+        assertEquals("72A", RoadNameTiles.tileRef("72A", null, null))
+    }
+
     @Test fun thirdStreetRunsEastWest() {
         val third = RoadNameTiles.decode(fixture(), 14, 2651, 6288).filter { it.name == "3rd Street" }.flatMap { it.points }
         val latSpan = third.maxOf { it.lat } - third.minOf { it.lat }
@@ -87,5 +102,24 @@ class RoadNameTilesTest {
         assertTrue(2651 to 6288 in tiles)
         assertTrue(2652 to 6288 in tiles)
         assertEquals(tiles.size, tiles.toSet().size)
+    }
+
+    @Test fun theStreetNamesNearAPointComeFromTheTilesAroundIt() = kotlinx.coroutines.runBlocking {
+        val before = RoadNameTiles.fetch
+        val asked = mutableListOf<Pair<Int, Int>>()
+        try {
+            RoadNameTiles.clearCache()
+            RoadNameTiles.fetch = { _, x, y -> synchronized(asked) { asked += x to y }; if (x == 2651 && y == 6288) fixture() else null }
+            // Downtown Davis, in the fixture tile. Tiles that cannot be read are left out.
+            val names = RoadNameTiles.namesNear(LatLng(38.5449, -121.7405), 500.0)
+            assertTrue("3rd Street" in names && "B Street" in names)
+            assertTrue("never more than the 3 by 3 around the center", asked.size <= RoadNameTiles.NAMES_NEAR_TILES)
+            // A street outside the box is not a candidate.
+            val tight = RoadNameTiles.namesNear(LatLng(38.5449, -121.7405), 40.0)
+            assertTrue(tight.size < names.size)
+        } finally {
+            RoadNameTiles.fetch = before
+            RoadNameTiles.clearCache()
+        }
     }
 }

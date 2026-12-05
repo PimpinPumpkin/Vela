@@ -31,6 +31,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.RouteSource
 import app.vela.core.model.SearchResult
 import app.vela.core.model.TravelMode
+import app.vela.core.model.isAreaOrAddress
 import app.vela.core.model.destinationPoint
 import app.vela.core.model.distanceTo
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +173,8 @@ class GoogleMapsDataSource @Inject constructor(
     /** Branches still without an address after the "near me" list, looked up one by one. */
     private val BRANCH_FILL_MAX = 3
     private val BRANCH_SPAN_M = 30_000.0
+    /** The window a search over a named town gets at least ("pizza near sacramento"). */
+    private val OTHER_PLACE_SPAN_M = 20_000.0
 
     private val ambientFanout = kotlinx.coroutines.sync.Semaphore(
         calibration.current().tune("ambientFanoutPermits", 4.0).toInt().coerceIn(1, 13),
@@ -180,7 +183,7 @@ class GoogleMapsDataSource @Inject constructor(
     /** One result page: [offset] rows in, over a [viewport]-centered window [spanMeters] tall. A
      *  parse drift on page 0 is thrown (and recorded) so the caller can surface it; on any later
      *  page it yields an empty list, because a later page drifting must never kill page 0. */
-    private suspend fun searchPage(query: String, viewport: LatLng, spanMeters: Double?, rankFrom: LatLng?, offset: Int, cal: app.vela.core.config.Calibration, lang: String? = null, onMeta: ((SearchResult) -> Unit)? = null): List<Place> {
+    private suspend fun searchPage(query: String, viewport: LatLng, spanMeters: Double?, rankFrom: LatLng?, offset: Int, cal: app.vela.core.config.Calibration, lang: String? = null, rank: Boolean = true, onMeta: ((SearchResult) -> Unit)? = null): List<Place> {
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, viewport, cal.searchPb, spanMeters, offset).enc()}".localized(lang)
         val raw = get(url)
         // A remote transforms.js can fully re-parse a reshaped response (searchOverride);
@@ -188,7 +191,7 @@ class GoogleMapsDataSource @Inject constructor(
         // hook gets the last word. No hook / any error → pure compiled path.
         return try {
             jsTransforms.searchOverride(raw)
-                ?: SearchParser.parse(query, GoogleResponse.parse(raw), rankFrom ?: viewport, cal.paths)
+                ?: SearchParser.parse(query, GoogleResponse.parse(raw), rankFrom ?: viewport, cal.paths, rank)
                     .also { onMeta?.invoke(it) }.places
         } catch (e: CalibrationNeededException) {
             if (offset == 0) {
@@ -232,10 +235,24 @@ class GoogleMapsDataSource @Inject constructor(
         session.ensure()
         // Results are viewport-driven, so a location is required; callers
         // normally pass the user's location, with a fallback for the rare null.
-        val viewport = near ?: DEFAULT_VIEWPORT
         val cal = calibration.current()
-        val firstUrl = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, viewport, cal.searchPb, spanMeters).enc()}".localized(lang)
-        suspend fun page(offset: Int): List<Place> = searchPage(query, viewport, spanMeters, rankFrom, offset, cal, lang)
+        // "pizza near sacramento" (SearchKind.otherPlace): the place is looked up first and the search
+        // runs over it, with no nearby page around the user, as Google's site shows Sacramento's
+        // pizza from a view over Davis. Only a town, a postal code or an address counts, so a name
+        // that holds the words ("Jack in the Box") searches as before.
+        val there = app.vela.core.search.SearchKind.otherPlace(query)?.let { (_, place) ->
+            runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }.getOrNull()
+                ?.firstOrNull()?.takeIf { it.isAreaOrAddress() }?.location
+        }
+        val viewport = there ?: near ?: DEFAULT_VIEWPORT
+        val span = if (there != null) maxOf(spanMeters ?: 0.0, OTHER_PLACE_SPAN_M) else spanMeters
+        val rankAt = there ?: rankFrom
+        val firstUrl = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, viewport, cal.searchPb, span).enc()}".localized(lang)
+        // A name keeps Google's order (SearchKind.keepsGoogleOrder); a kind of place or a chain is
+        // shown nearest first. Page one and the nearby page are read in Google's order until the
+        // first page says which, and the later pages follow it.
+        var byName = false
+        suspend fun page(offset: Int): List<Place> = searchPage(query, viewport, span, rankAt, offset, cal, lang, rank = !byName)
         // NEARBY PASS (2026-09-13): Google's keyless ranking is prominence-heavy over the WHOLE
         // window, so at town zoom the outlet next to the user loses its slot to better-known
         // places across the visible area and misses all three pages; the ambient merge below
@@ -247,23 +264,30 @@ class GoogleMapsDataSource @Inject constructor(
         var focused = false
         var focusPlace: Place? = null
         var stripped = false
-        val nearbyWanted = rankFrom != null &&
+        var corrected: String? = null
+        val nearbyWanted = there == null && rankFrom != null &&
             (spanMeters == null || (rankFrom.distanceTo(viewport) <= spanMeters / 2 && spanMeters > NEARBY_SPAN_M * 1.5))
         val (nearby, first) = kotlinx.coroutines.coroutineScope {
             val n = async {
-                if (nearbyWanted) runCatching { searchPage(query, rankFrom!!, NEARBY_SPAN_M, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
+                if (nearbyWanted) runCatching { searchPage(query, rankFrom!!, NEARBY_SPAN_M, rankFrom, 0, cal, lang, rank = false) }.getOrDefault(emptyList())
                 else emptyList()
             }
-            val f = async { searchPage(query, viewport, spanMeters, rankFrom, 0, cal, lang) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus } }
+            val f = async { searchPage(query, viewport, span, rankAt, 0, cal, lang, rank = false) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus; corrected = it.corrected } }
             n.await() to f.await()
+        }.let { (n, f) ->
+            byName = app.vela.core.search.SearchKind.keepsGoogleOrder(app.vela.core.search.SearchKind.otherPlace(query)?.first ?: query, f)
+            if (byName) n to f else SearchParser.rankByDistance(n) to SearchParser.rankByDistance(f)
         }.let { (n, f) ->
             // OTHER BRANCHES (discussion #656). Automatic only with the setting on; otherwise the
             // result carries [SearchResult.focus] and the app offers them on a tap.
             val focus = focusPlace
             if (!focused || focus == null || f.isEmpty()) { focusPlace = null; return@let n to f }
+            // An area or an address shows alone, as on Google's site: no other locations, and no
+            // nearby page, whose places named like it ("Paris Bistro" for "paris") would lead the city.
+            if (focus.isAreaOrAddress()) { focusPlace = null; return@let emptyList<Place>() to f }
             if (!app.vela.core.data.OtherLocations.auto) return@let n to f
             focusPlace = null
-            n to branchesOf(query, focus, f, viewport, spanMeters, rankFrom, cal, lang, stripped)
+            n to branchesOf(query, focus, f, viewport, span, rankAt, cal, lang, stripped)
         }
         // PAGINATE like the Google app: a page is !7iN results (20 today) and a FULL first page
         // means the viewport holds more. Google's keyless web ranking is prominence-heavy over
@@ -282,7 +306,14 @@ class GoogleMapsDataSource @Inject constructor(
                 p2.await() + p3.await()
             }
         } else emptyList()
-        val places = (nearby + first + more).distinctBy(::placeKey)
+        // The nearby page leads a kind of place; after a name, its rows follow Google's pages.
+        val places = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
+        // A misspelled name ("nepture oyster") can come back with no place and the query as Google
+        // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
+        corrected?.takeIf { places.isEmpty() && first.isEmpty() }?.let { fixed ->
+            diag.record("search", "\"$query\" read as \"$fixed\": asked again", firstUrl)
+            return@io search(fixed, near, spanMeters, rankFrom, lang).copy(corrected = fixed)
+        }
         // detail = the exact request URL so an opted-in user's export is replayable.
         diag.record("search", "\"$query\" near ${near?.lat ?: "?"},${near?.lng ?: "?"} → ${places.size} results (page1 ${first.size}, nearby ${if (nearbyWanted) nearby.size.toString() else "off"})", firstUrl)
         // open/closed diagnosis: what status + hours did we actually parse for each result? (compare
@@ -304,10 +335,14 @@ class GoogleMapsDataSource @Inject constructor(
      *  a wide view; a one-location business answers with itself). A branch still without an
      *  address is asked for by name at its own spot. */
     private suspend fun branchesOf(query: String, focus: Place, have: List<Place>, viewport: LatLng, spanMeters: Double?, rankFrom: LatLng?, cal: app.vela.core.config.Calibration, lang: String?, stripped: Boolean): List<Place> {
-        // Asked over a fixed window around the FOCUSED place, not the view: the list is capped
-        // (4 for a 5-branch chain) and which ones it holds changes with the window, and a city-wide
-        // one around the business holds its neighbors whatever the map is showing.
-        val listed = runCatching { searchPage("$query near me", focus.location, BRANCH_SPAN_M, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
+        // Asked over a fixed window around the focused place when it is inside the searched window:
+        // the list is capped (4 for a 5-branch chain) and which ones it holds changes with the
+        // window, and a city-wide one around the business holds its neighbors. A focus outside the
+        // searched window (issue #1030) is asked around the user instead, or the whole list moves to
+        // the far city.
+        val anchor = rankFrom ?: viewport
+        val center = SearchParser.branchCenter(focus.location, anchor, spanMeters, BRANCH_SPAN_M)
+        val listed = runCatching { searchPage("$query near me", center, BRANCH_SPAN_M, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
             .filter { SearchParser.isBranch(query, focus, it) }
         // A new session's first seconds answer with the focused place and none of its related
         // block (seen on the 4a: the same request carries it seconds later). Only then is the
@@ -315,7 +350,9 @@ class GoogleMapsDataSource @Inject constructor(
         val again = if (!stripped) emptyList()
         else runCatching { searchPage(query, viewport, spanMeters, rankFrom, 0, cal, lang) }.getOrDefault(emptyList())
             .filter { SearchParser.isBranch(query, focus, it) }
-        var merged = SearchParser.mergeBranches(have + listed + again)
+        // Nearest first from the user (or the view), so the branches with an address filled in
+        // below are the near ones and a far focus goes to the end of the list.
+        var merged = SearchParser.rankNearest(SearchParser.mergeBranches(have + listed + again), anchor)
         val bare = merged.filter { it.address.isNullOrBlank() && SearchParser.isBranch(query, focus, it) }.take(BRANCH_FILL_MAX)
         if (bare.isNotEmpty()) {
             val filled = coroutineScope {
@@ -327,9 +364,16 @@ class GoogleMapsDataSource @Inject constructor(
                     }
                 }.awaitAll()
             }.toMap()
-            merged = merged.map { p -> filled[p] ?: p }
+            merged = SearchParser.rankNearest(merged.map { p -> filled[p] ?: p }, anchor)
         }
-        diag.record("search", "branches of \"$query\": had ${have.size}, near me ${listed.size}, now ${merged.size}, with address ${merged.count { !it.address.isNullOrBlank() }}")
+        // A chain with a branch near the user stays nearest first (#1030). Otherwise Google's pick is
+        // what was typed and leads, as on Google's site: "neptune oyster" from Atlanta is the Boston
+        // restaurant first, whatever else carries the words, and "golden gate bridge" the bridge.
+        if (!SearchParser.hasBranchNear(focus, merged, anchor, SearchParser.searchReach(spanMeters, BRANCH_SPAN_M))) {
+            merged = SearchParser.focusFirst(focus, merged)
+        }
+        val around = if (center == focus.location) "focus" else "search"
+        diag.record("search", "branches of \"$query\": had ${have.size}, near me ${listed.size} (around $around), now ${merged.size}, with address ${merged.count { !it.address.isNullOrBlank() }}")
         return merged
     }
 
@@ -576,11 +620,16 @@ class GoogleMapsDataSource @Inject constructor(
             val regionPost = listOfNotNull(str("state"), str("postcode")).joinToString(" ").ifBlank { null }
             val addressLine = listOfNotNull(street, city, regionPost).joinToString(", ")
                 .ifBlank { (root["display_name"] as? JsonPrimitive)?.content }
+            // The house the lookup matched, for the arrival's side when the point is on the road.
+            val matched = runCatching {
+                LatLng((root["lat"] as JsonPrimitive).content.toDouble(), (root["lon"] as JsonPrimitive).content.toDouble())
+            }.getOrNull()
             Place(
                 id = "pin:${location.lat},${location.lng}",
                 name = street ?: city ?: "Dropped pin",
                 location = location,
                 address = addressLine,
+                addressAt = matched?.takeIf { str("house_number") != null && it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M },
             )
         }.getOrNull()
     }
@@ -1968,7 +2017,9 @@ class GoogleMapsDataSource @Inject constructor(
                 )
             },
         )
-        return calibrated.copy(
+        // Google's steps sign the route numbers with their direction ("Turn left onto CA-1 N"),
+        // which the open router's steps lack: a step on the same road takes it (HybridRoute.headRoute).
+        return app.vela.core.data.naming.HybridRoute.headRoute(calibrated, g.stepNames).copy(
             durationInTrafficSeconds = calibrated.durationSeconds * factor,
             // Google's per-leg times belong to its course too, stretched like its typical.
             legTimes = if (sameCourse && g.legTimes.isNotEmpty()) g.legTimes.map {
@@ -2450,6 +2501,10 @@ class GoogleMapsDataSource @Inject constructor(
         private const val SPUR_TURN_NEAR_M = 150.0
     private const val SNAP_LENGTH_SLACK = 1.05
         private const val SNAP_LENGTH_SLACK_M = 400.0
+        /** A looked-up house counts as where an address stands from this far off the point... */
+        const val ADDRESS_AT_MIN_M = 5.0
+        /** ...to this far: further, the lookup matched another house. */
+        const val ADDRESS_AT_MAX_M = 150.0
         const val SNAP_REACH_M = 500.0 // the snapped route's last point must be within this of the destination
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings

@@ -14,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /**
  * Turn-by-turn for a route whose LINE is right but whose steps are not (issue #478): Google's
@@ -41,13 +42,22 @@ object LineNamer {
      *  named street is more than [LINK_TIE_M] nearer (a numbered link is in the names too). A
      *  run of such samples, gaps of [LINK_GAP] samples bridged, is a ramp when it is
      *  [RAMP_MIN_M] long and a highway is at one end; a shorter link is a slip lane at an
-     *  at-grade junction. The roads at its ends are looked for within twice [LINK_LOOK_M], and
-     *  the side of an exit with no bend is the heading change across [LINK_LOOK_M] either side. */
+     *  at-grade junction. The roads at its ends are looked for within twice [LINK_LOOK_M]. */
     private const val LINK_OFF_M = 12.0
     private const val LINK_TIE_M = 1.0
     private const val LINK_LOOK_M = 64.0
     private const val LINK_GAP = 2
     private const val RAMP_MIN_M = 80.0
+    /** A link's side is the side of the road it leaves that the line first moves [SIDE_MIN_M] off
+     *  to, within twice [LINK_LOOK_M] of the link's start. The road's path past the start is
+     *  carried on with its heading, and with its curve when that curve is steady (the same way in
+     *  both [LINK_LOOK_M] halves before the start, each under [ROAD_CURVE_DEG], at the lesser
+     *  rate). The heading change across the start reads a lane that peels off and runs on beside
+     *  the highway as about 0 degrees, and a loop ramp that turns 270 degrees right as 90 left;
+     *  where the loop ends, under or over the highway, is the far side. A line that stays within
+     *  [SIDE_MIN_M] of the road's path takes its side from the heading change. */
+    private const val SIDE_MIN_M = 3.0
+    private const val ROAD_CURVE_DEG = 20.0
     /** A bend under this on a highway with no other road after it is a curve, and a link that
      *  merges onto a highway under this is a merge: both quiet (Organic Maps: one way out and
      *  under 50 degrees says nothing). */
@@ -181,11 +191,35 @@ object LineNamer {
         fun runAround(i: Int, dir: Int): NameRun? = runAroundAt(i, dir)?.let { runName[it] }
         val drive = mode == TravelMode.DRIVE
         val near = (LINK_LOOK_M / STEP_M).toInt()
+        // The heading along the line, unwrapped: a loop that turns 270 degrees reads 270, not -90.
+        val heading = DoubleArray(s.size).also { h -> for (k in 1 until s.size) h[k] = h[k - 1] + RouteGeometry.bearingDelta(s[k - 1].brg, s[k].brg) }
+        // True when the line first moves off to the right of the road it is on at [from], before
+        // [to] (see SIDE_MIN_M), false to the left, null when it stays on that road's path.
+        fun sideAfter(from: Int, to: Int): Boolean? {
+            val a = from.coerceIn(0, s.lastIndex); val b = to.coerceIn(a, s.lastIndex)
+            if (b - a < 2) return null
+            // The road's own curve, when it is steady: the same way in both halves of the 2 x near
+            // before, at the lesser rate. A bend in one half only is the link peeling off early.
+            val b1 = (a - near).coerceAtLeast(0); val b2 = (b1 - near).coerceAtLeast(0)
+            fun rate(x: Int, y: Int) = if (y > x && abs(heading[y] - heading[x]) <= ROAD_CURVE_DEG) (heading[y] - heading[x]) / (s[y].m - s[x].m) else Double.NaN
+            val r1 = rate(b1, a); val r2 = rate(b2, b1)
+            val perM = if (r1 * r2 > 0.0) (if (abs(r1) < abs(r2)) r1 else r2) else 0.0
+            var off = 0.0
+            for (k in a + 1..b) {
+                off += (s[k].m - s[k - 1].m) * sin(Math.toRadians(heading[k] - heading[a] - perM * (s[k].m - s[a].m)))
+                if (abs(off) >= SIDE_MIN_M) return off > 0
+            }
+            return null
+        }
         fun ramp(a: Double) = if (a > 0) ManeuverType.RAMP_RIGHT else ManeuverType.RAMP_LEFT
-        fun linkEvent(i: Int, a: Double, ls: LinkStretch) = when (ls.kind) {
-            LinkKind.ON -> Ev(i, ramp(a), classify(a).second, ls.road, "on ramp")
-            LinkKind.OFF -> Ev(i, ramp(a), classify(a).second, ls.road, "off ramp")
-            LinkKind.STAY -> Ev(i, if (a > 0) ManeuverType.KEEP_RIGHT else ManeuverType.KEEP_LEFT, if (a > 0) "slight right" else "slight left", ls.road, "fork")
+        fun linkEvent(i: Int, bend: Double, ls: LinkStretch): Ev {
+            val right = sideAfter(ls.from - w, ls.from + 2 * near) ?: (bend > 0)
+            val a = abs(bend).coerceAtLeast(1.0).let { if (right) it else -it }
+            return when (ls.kind) {
+                LinkKind.ON -> Ev(i, ramp(a), classify(a).second, ls.road, "on ramp")
+                LinkKind.OFF -> Ev(i, ramp(a), classify(a).second, ls.road, "off ramp")
+                LinkKind.STAY -> Ev(i, if (a > 0) ManeuverType.KEEP_RIGHT else ManeuverType.KEEP_LEFT, if (a > 0) "slight right" else "slight left", ls.road, "fork")
+            }
         }
         // The named road the line is on just past a link's end in [dir], skipping the link's own
         // name when it carries one.
@@ -376,6 +410,7 @@ object LineNamer {
                             events[next] = signed(events[next], sg, k); signedAt += next; "moved back from ${s[events[next].i].m.toInt()} m"
                         } else {
                             val a = sg.left?.let { if (it) -1.0 else 1.0 }
+                                ?: sideAfter(k - w, k + 2 * near)?.let { if (it) 1.0 else -1.0 }
                                 ?: RouteGeometry.bearingDelta(s[(k - near).coerceAtLeast(0)].brg, s[(k + near).coerceAtMost(s.lastIndex)].brg).let { if (it == 0.0) 1.0 else it }
                             events += Ev(k, ramp(a), if (a > 0) "slight right" else "slight left", null, "off ramp", sg.number, sg.dest)
                             events.sortBy { it.i }
@@ -426,12 +461,15 @@ object LineNamer {
             )
         }
         out += Maneuver(ManeuverType.ARRIVE, RouteGeometry.osrmPhrase("arrive", null, null, null, null, null), poly.last(), 0.0, 0.0)
-        return route.copy(
+        val done = route.copy(
             legs = listOf(RouteLeg(route.distanceMeters, route.durationSeconds, route.durationInTrafficSeconds, out)),
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_LINE_NAMED,
         )
+        // Google's steps sign a route number with its direction ("Turn left onto CA-1 N"); the
+        // tiles have the number alone. A step on the same number takes the letter.
+        return if (drive) HybridRoute.headRoute(done, route.stepNames) else done
     }
 
     private enum class LinkKind { ON, OFF, STAY }
@@ -450,7 +488,7 @@ object LineNamer {
         val r = a > 0
         return when {
             abs(a) >= 165.0 -> ManeuverType.UTURN to "uturn"
-            abs(a) >= 135.0 -> (if (r) ManeuverType.SHARP_RIGHT else ManeuverType.SHARP_LEFT) to "sharp $side"
+            abs(a) >= app.vela.core.data.RouteGeometry.SHARP_TURN_DEG -> (if (r) ManeuverType.SHARP_RIGHT else ManeuverType.SHARP_LEFT) to "sharp $side"
             abs(a) >= 55.0 -> (if (r) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT) to side
             else -> (if (r) ManeuverType.SLIGHT_RIGHT else ManeuverType.SLIGHT_LEFT) to "slight $side"
         }

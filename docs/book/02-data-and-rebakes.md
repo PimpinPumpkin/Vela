@@ -201,7 +201,9 @@ uploaded after the row's `rev`), builds a new row for anything else, and lets th
 entries win. Running it twice changes nothing, and the next run repairs a merge that never ran.
 
 The other workflows still replace rows by id in the old manifest, serialized by a concurrency
-group.
+group. Road features reads the old manifest through `gh_retry` and fails the merge when it
+cannot, so a dropped download never publishes one run's rows alone; the others start from an
+empty list whenever the download fails.
 
 ### UK fuel prices
 

@@ -246,7 +246,8 @@ In short, Google goes from knowing who you are and everywhere you go to answerin
 anonymous questions now and then. With the default place source your map browsing
 never reaches Google, and your GPS trace is never uploaded anywhere. While you
 navigate, Vela asks Google for fresh traffic from your current position every
-couple of minutes, which is what powers the faster-route offers and the live
+couple of minutes (a little more often while you are stuck in traffic the route
+did not show), which is what powers the faster-route offers and the live
 arrival time. **Settings → Navigation → "Live traffic re-checks while
 navigating"** turns that off. Reroutes when you leave the route stay, because
 turn-by-turn cannot work without them.
