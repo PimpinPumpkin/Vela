@@ -267,6 +267,10 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- Settings > Privacy > Google Maps links says that a link Google Maps or the Google app holds
+  needs that app's "Open supported links" off first (#614, SPEC 5.6). Seen on the emulator with
+  a stand-in app verified for two of the hosts. Not yet seen on a phone with Google Maps
+  installed, nor in a Settings app that shows a switch per link.
 - On a drive the houses fade out over zoom 16 to 15.5 instead of vanishing at 16, and the
   footprint overlay fades in and out when its gate flips (SPEC 4.7b and 6.4): builds; not yet
   seen on a drive.
