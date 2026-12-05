@@ -711,7 +711,7 @@ internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
                     // "toward I 5 N, I 5 S": the ramp serves both ways, so the shield has none.
                     bothWays.add(k)
                     out[i] = Sign(isExit = false, label = had.replace(ROUTE_DIR, "").trimEnd())
-                } else if (label.length > had.length) {
+                } else if (dirNew != null && dirHad == null) {
                     // The same route from the ref, without its direction: the text's "I 80 E" keeps the E.
                     out[i] = Sign(isExit = false, label = label)
                 }
@@ -721,10 +721,18 @@ internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
     return out.take(3)
 }
 
-/** One route however it is written: the maneuver's ref "I 5" and the sign text's "I-5 N" are the
- *  same shield (two I-5 badges on an on-ramp card, real drive 2026-10-03). Letters and number
- *  only, spaces, dashes and a trailing direction dropped. */
+/** One route however it is written: the maneuver's ref "I 5" and the sign text's "I-5 N" are one
+ *  shield, and so are a state route's "SR 113", "CA 113" and the name's "Hwy 113" (the card
+ *  shortens "State Highway 113" to "State Hwy 113"). The shield's kind and number, a trailing
+ *  direction dropped; a label of no known kind keeps its letters and number. */
 internal fun routeKey(label: String): String {
+    val ref = app.vela.core.nav.parseRouteRef(label)
+    if (ref.number.isNotEmpty()) when (ref.type) {
+        app.vela.core.nav.ShieldType.INTERSTATE -> return "I" + ref.number
+        app.vela.core.nav.ShieldType.US_ROUTE -> return "US" + ref.number
+        app.vela.core.nav.ShieldType.STATE -> return "S" + ref.number
+        app.vela.core.nav.ShieldType.GENERIC -> Unit
+    }
     val compact = label.uppercase().replace(Regex("[\\s-]"), "")
     return Regex("^([A-Z]*?)(\\d+)").find(compact)?.let { it.groupValues[1] + it.groupValues[2] } ?: compact
 }

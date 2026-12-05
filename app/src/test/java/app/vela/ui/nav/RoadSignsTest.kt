@@ -16,7 +16,19 @@ class RoadSignsTest {
 
     @Test fun `a direction letter does not make a second shield`() {
         assertEquals(routeKey("I-80 E"), routeKey("I 80"))
-        assertEquals("CA99", routeKey("CA-99"))
+        assertEquals(routeKey("CA-99"), routeKey("SR 99"))
+        assertEquals(routeKey("US 50"), routeKey("US-50 W"))
+    }
+
+    @Test fun `a state route named in the text is the ref's one badge`() {
+        // The card shortens "State Highway 113" to "State Hwy 113"; "Hwy 113" is the ref's SR 113.
+        val signs = roadSigns("Turn right onto State Hwy 113", explicitRef = "SR 113")
+        assertEquals(listOf("SR 113"), signs.map { it.label })
+        assertEquals(listOf("CA 113"), roadSigns("Turn right onto State Hwy 113", explicitRef = "CA 113").map { it.label })
+    }
+
+    @Test fun `routes of different kinds with one number stay apart`() {
+        assertEquals(listOf("I 80", "US 80"), roadSigns("Keep left toward US 80", explicitRef = "I 80").map { it.label })
     }
 
     @Test fun `the text's direction letter stays on the ref's shield`() {

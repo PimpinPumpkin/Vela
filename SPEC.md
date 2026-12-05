@@ -2561,8 +2561,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - Turn card shields (`roadSigns`, `ui/nav/NavOverlays.kt`): the exit tab (`EXIT_RE`: a number with
   a digit after "exit" or the Romanian "ieșirea", so "the 1st exit onto" makes none), the
   maneuver's own ref with Google's direction (`shieldRef`) and every route number in the
-  instruction text, deduplicated by `routeKey`
-  (letters and number; spaces, dashes and a trailing direction dropped), three at most. A
+  instruction text, deduplicated by `routeKey` (the shield's kind from `parseRouteRef` and its
+  number: "SR 113", "CA 113" and a name's "Hwy 113" are one state route; a label of no known kind
+  keeps its letters and number; a trailing direction is dropped), three at most. The card text
+  writes "State Highway" as "State Hwy", so without the kind a state route showed two badges. A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed
@@ -7767,8 +7769,8 @@ or last chip scrolls the row all the way to that end.
   reach past their lane to the side, inside the row's 8 dp
   ends. The card's strip has 26 above the glyphs and 25 under the foot, where a dim dash 5 wide
   parts the lanes: 56 dp in all. No two heads of one lane touch (`LaneGlyphTest`).
-- `roadSigns` keeps the longer of two labels for one route, so the text's "I 80 E" wins over the
-  ref's "I 80" and the shield shows its direction. A sign toward both directions of one route
+- `roadSigns` keeps the ref's label for one route unless the text's has a direction the ref's
+  lacks, so the text's "I 80 E" wins over the ref's "I 80" and the shield shows its direction. A sign toward both directions of one route
   ("toward I 5 N, I 5 S") gets one shield with no direction, and the card's line drops both.
 - Route shields (`RouteShield`) grow with the font scale up to `SHIELD_MAX_SCALE` (1.6), badge and
   number together, so a number fits its badge at any text size. A fixed badge with font-scaled
