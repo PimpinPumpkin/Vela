@@ -95,6 +95,11 @@ direction, sorted by next departure.
 - Green is the feed's own realtime flag, so a tracked vehicle that is on time is green too.
 - Two departures on one row at the same time are one vehicle. A stop can arrive through two
   agencies' feeds or a merged curb pair, and the trip ids differ between the copies.
+- The route's pill takes the feed's color and text color. Some feeds have none: the UK feed has
+  no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors from a table keyed by agency name and line name
+  (`LineColors`), which the remote settings can extend to other networks (SPEC 8, Stops and
+  boards). The agency is what matches, so a Central line in another city keeps the plain pill.
+  A run's stop list and the planner's trips use the same table.
 
 The sheet shows up to 24 rows, each with five more times and an expander. While it is open the
 board is fetched again every 30 seconds. The loop waits while the app is in the background and
@@ -385,3 +390,5 @@ again on the way. Its notification names the same two stations, with no "next st
 - A scheduled trip is sent to Google in the phone's time zone, which is wrong for a trip planned
   in another zone.
 - The colored-lines endpoint is experimental upstream. A changed reply reads as no lines.
+- The colored lines on the map name no agency, so a line its feed leaves uncolored (London's
+  Underground) draws in the plain subway color there, while its board pill has TfL's color.

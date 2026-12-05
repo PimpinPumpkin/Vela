@@ -129,6 +129,10 @@ data class Calibration(
     // (`QueryNameFilter`): "boba" or "pho" there is a kind of place, never a brand to narrow to.
     // A present list REPLACES the compiled one; singular forms, any language.
     val nameFilterFoodWords: List<String>? = null,
+    // Colors for transit lines whose feed has none (`LineColors`, SPEC 8): agency name, then line
+    // name (`*` for the agency's other lines), then "rrggbb" or "rrggbb/rrggbb" (fill, then text).
+    // A remote agency replaces that agency's compiled lines; the others stay.
+    val transitLineColors: Map<String, Map<String, String>> = DEFAULT_TRANSIT_LINE_COLORS,
     // Field-index paths of the DIRECTIONS response (2026-09-13): the route list, the per-route
     // summary and its distance / typical / in-traffic / typical-range / endpoint fields, and
     // the congestion spans. Remote keys merge over [DEFAULT_DIRECTIONS_PATHS] one at a time, like
@@ -344,6 +348,44 @@ data class Calibration(
             // [_, placeNode] like the results list, so they parse with the same paths. A chain's other
             // branches sit here when a name search focuses one branch (discussion #656).
             "alsoSearched" to listOf(0, 1, 0, 14, 99, 0, 0, 1),
+        )
+
+        /**
+         * London's lines in TfL's own colors, for the feeds that leave them out (#1025): the RGB
+         * values of TfL's color standard, Issue 11 (August 2026, content.tfl.gov.uk). Keyed by the
+         * agency names Transitous gives: the UK bus and light rail feed has no color for the
+         * Underground, the DLR, Tramlink or the cable car. The Overground and the Elizabeth line
+         * come from the national rail feed with colors of their own and are here in case it drops
+         * them. The standard names no text colors, so `LineColors.textOn` picks black or white, except
+         * on the Bakerloo, where the two are nearly tied and TfL's signs use white.
+         */
+        val DEFAULT_TRANSIT_LINE_COLORS: Map<String, Map<String, String>> = mapOf(
+            "London Underground (TfL)" to mapOf(
+                "Bakerloo" to "b26300/ffffff",
+                "Central" to "dc241f",
+                "Circle" to "ffc80a",
+                "District" to "007d32",
+                "Hammersmith & City" to "f589a6",
+                "Jubilee" to "838d93",
+                "Metropolitan" to "9b0058",
+                "Northern" to "000000",
+                "Piccadilly" to "0019a8",
+                "Victoria" to "039be5",
+                "Waterloo & City" to "76d0bd",
+            ),
+            "London Overground" to mapOf(
+                "Liberty" to "5d6061",
+                "Lioness" to "faa61a",
+                "Mildmay" to "0077ad",
+                "Suffragette" to "5bbd72",
+                "Weaver" to "823a62",
+                "Windrush" to "ed1b00",
+                "*" to "fa7b05",
+            ),
+            "Elizabeth line" to mapOf("*" to "60399e"),
+            "London Docklands Light Railway - TfL" to mapOf("*" to "00afad"),
+            "London Tramlink" to mapOf("*" to "5fb526"),
+            "IFS Cloud Cable Car" to mapOf("*" to "dc241f"),
         )
 
         val DEFAULT = Calibration(

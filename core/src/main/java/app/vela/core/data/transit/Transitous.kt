@@ -69,7 +69,10 @@ object Transitous {
         val realTime: Boolean = false,
         val headsign: String? = null,
         val routeShortName: String? = null,
+        val routeLongName: String? = null,
         val routeColor: String? = null,
+        val routeTextColor: String? = null,
+        val agencyName: String? = null,   // picks a line's color when the feed has none (LineColors)
         val tripId: String? = null,       // keys the /trip stop-sequence fetch
         val cancelled: Boolean = false,   // this stop's call is canceled (MOTIS spells the wire field with two Ls - do not Americanize these four)
         val tripCancelled: Boolean = false, // the whole run is canceled
@@ -671,11 +674,14 @@ object Transitous {
                 // on, so collapse on the epoch (tripIds differ across agency copies - can't key
                 // on those).
                 .distinctBy { it.epochSec }
+            val first = ts.firstOrNull()
+            val (fill, text) = LineColors.pick(first?.routeColor, first?.routeTextColor, first?.agencyName, listOf(first?.routeShortName, first?.routeLongName))
             StopDepartureLine(
                 label = k.label,
-                mode = modeOf(ts.firstOrNull()?.mode),
+                mode = modeOf(first?.mode),
                 headsign = k.headsign,
-                colorHex = ts.firstOrNull()?.routeColor?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("#")) it else "#$it" },
+                colorHex = fill,
+                textColorHex = text,
                 headwayText = null,
                 upcoming = deps,
             )
@@ -702,6 +708,7 @@ object Transitous {
         val displayName: String? = null,
         val routeColor: String? = null,
         val routeTextColor: String? = null,
+        val agencyName: String? = null,
         val realTime: Boolean = false,
         val cancelled: Boolean = false,
     )
@@ -765,13 +772,14 @@ object Transitous {
         val lapEnd = passes.firstOrNull { it > idx }?.let { it + 1 } ?: all.size
         val prior = all.subList(lapStart, idx).map { st -> stopTime(st, legCanceled = leg.cancelled) }
         val mapped = all.subList(idx, lapEnd).map { st -> stopTime(st, legCanceled = leg.cancelled) }
+        val (fill, text) = LineColors.pick(leg.routeColor, leg.routeTextColor, leg.agencyName, listOf(leg.routeShortName, leg.displayName))
         return TransitStep(
             mode = modeOf(leg.mode),
             line = TransitLine(
                 name = leg.routeShortName ?: leg.displayName ?: "",
                 mode = modeOf(leg.mode),
-                colorHex = leg.routeColor?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("#")) it else "#$it" },
-                textColorHex = leg.routeTextColor?.takeIf { it.isNotBlank() }?.let { if (it.startsWith("#")) it else "#$it" },
+                colorHex = fill,
+                textColorHex = text,
             ),
             headsign = leg.headsign,
             boardStop = mapped.first(),
@@ -1080,11 +1088,15 @@ object Transitous {
                 continue
             }
             val tz = from?.optString("tz", null) ?: zone
+            val (fill, text) = LineColors.pick(
+                leg.optString("routeColor", ""), leg.optString("routeTextColor", ""), leg.optString("agencyName", ""),
+                listOf(leg.optString("routeShortName", ""), leg.optString("displayName", ""), leg.optString("routeLongName", "")),
+            )
             val line = TransitLine(
                 name = leg.optString("routeShortName", "").ifBlank { leg.optString("displayName", "") }.ifBlank { leg.optString("routeLongName", "") },
                 mode = modeOf(mode),
-                colorHex = leg.optString("routeColor", "").takeIf { it.isNotBlank() }?.let { "#" + it.removePrefix("#") },
-                textColorHex = leg.optString("routeTextColor", "").takeIf { it.isNotBlank() }?.let { "#" + it.removePrefix("#") },
+                colorHex = fill,
+                textColorHex = text,
             )
             val board = from?.let { stopTime(it, "departure", "scheduledDeparture", tz) }
             val alight = to?.let { stopTime(it, "arrival", "scheduledArrival", to.optString("tz", null) ?: tz) }

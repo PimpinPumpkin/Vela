@@ -307,6 +307,10 @@ off the list when it has been.
 - The end of a freeway connector the open router calls a slight turn onto the signed freeway is a
   merge folded into the exit (SPEC 4.2, `joinReclass`): unit tests, and no change on the captured
   lines. Not yet driven through such a connector.
+- London's Underground, DLR, tram and cable car lines in TfL's colors on departure boards, a run's
+  stop list and the planner's trips, where the feed has none (#1025, SPEC 8, `LineColors`): unit
+  tests, matched on the fields of live Transitous replies for Oxford Circus, Stratford, East
+  Croydon and Greenwich Peninsula. Not yet seen on a phone.
 - A store chain's name search asks for the other branches around you when Google focuses one
   outside the area searched, and lists them nearest first (SPEC 3.2, Other locations of a
   business; #1030): unit tests; not yet seen on a phone with a far focus.
