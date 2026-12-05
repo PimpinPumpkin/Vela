@@ -3961,14 +3961,23 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   than the anchor, so the gap on screen is under `NAV_XLABEL_CLEAR_M` (44 m). Below
   `NAV_XLABEL_MIN_CLEAR_M` (26 m) no callout is drawn.
 - Those meters (offset, clearance, its floor, the furniture gap) fit the screen at town speed,
-  about zoom 17.5 (`NAV_XLABEL_REF_ZOOM`). Zoomed in past it they shrink with the zoom
-  (`navXLabelScale`, down to half at 18.5), so a bubble keeps its place on screen. At fixed
-  meters the camera's zoom-in before a turn pushed them off the screen's sides (user drive
-  2026-12-02). Google Maps, on the same Davis streets, keeps its gray street bubbles right
-  beside the route at every zoom. The pass keeps its streets, and every
-  `NAV_XLABEL_RESCALE_MS` (500 ms) the bubbles are placed again from them when the scale has
-  moved by `NAV_XLABEL_RESCALE_STEP` (0.08). That is arithmetic, with no new map query.
-  Zoomed out they stay at the fixed meters. Dial `xlabelFixed` 1 keeps the fixed meters.
+  about zoom 17.5. At fixed meters the camera's zoom-in before a turn or at a stop pushes the
+  bubbles off the screen's sides. Google Maps, on the same Davis streets, keeps its gray street
+  bubbles right beside the route at every zoom.
+- The meters are multiplied by a level picked from the camera's zoom (`XLabelScale`): `LEVELS`
+  1, 0.7 and 0.5 for `ZOOMS` 17.5, 18.0 and 18.5, about 2^(17.5 - zoom); 1 below 17.5 and 0.5
+  above 18.5. The level changes only after the zoom has stayed `MARGIN` (0.15) past the
+  midpoint to another level for `SETTLE_MS` (1.5 s). It then takes the level nearest the zoom,
+  so braking to a stop goes from 1 to 0.5 in one move.
+- The drive zoom rides with speed across these levels (18.5 at a stop, 17.3 at 13 m/s, 4.7), and
+  every new scale places every bubble again, which MapLibre fades in as new symbols. A scale
+  that followed the zoom, placed again on each 0.08 of change, did that 19 to 27 times on a
+  four-minute town trace (`XLabelScaleTest`: the speed drifting between 4 and 12 m/s with swings
+  that last seconds, and one stop); the levels do it 5 or 6 times.
+- The pass keeps its streets. Every `NAV_XLABEL_RESCALE_MS` (500 ms) the loop hands the zoom to
+  `XLabelScale`, and on a new level the bubbles are placed again from those streets: arithmetic,
+  with no new map query. A pass places at the level in force, so a pass alone does not change
+  the distances. Dial `xlabelFixed` 1 keeps the fixed meters at every zoom.
 - Each street keeps the side and rung it was placed on (`XLabelPick`) for the rescales and the
   next passes, while the bubble still clears the route by `NAV_XLABEL_MIN_CLEAR_M` and no
   furniture: it slides along its street. Picked afresh each time, a bubble jumped to the other

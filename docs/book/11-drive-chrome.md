@@ -159,6 +159,17 @@ the crossing, or further out, up to 105 m, until its anchor is `NAV_XLABEL_CLEAR
 of the route. A spot within 30 m of a drawn light, stop sign or camera is skipped. With less
 than `NAV_XLABEL_MIN_CLEAR_M = 26` m of room the street gets no callout.
 
+Those meters fit the screen at town speed, about zoom 17.5. The drive camera zooms in as the car
+slows, to 18.5 at a stop, where fixed meters would put the bubbles twice as far out on the
+screen and off its sides. So they shrink in three steps (`XLabelScale`): 1 at zoom 17.5, 0.7 at
+18.0 and 0.5 at 18.5. A new step places every bubble again, and MapLibre fades a moved bubble in
+as if it were new, so the step changes only once the zoom has stayed 0.15 past the midpoint to
+another step for 1.5 seconds, and then goes to the step nearest the zoom. The zoom's ride with
+speed between steps moves nothing. A scale that followed the zoom smoothly placed the bubbles
+again 19 to 27 times in a four-minute town trace (`XLabelScaleTest`); the steps do it 5 or 6
+times. Each street keeps the side of the road it was first placed on (`XLabelPick`), so its
+bubble slides along the street and never jumps across.
+
 Main roads draw from z14. Tertiary and minor streets fade in over z15.2 to 15.7, so they do not
 pop in and out as speed moves the zoom.
 

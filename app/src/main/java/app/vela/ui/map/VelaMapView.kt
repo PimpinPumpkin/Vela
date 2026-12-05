@@ -1649,8 +1649,8 @@ fun VelaMapView(
         // is a blocking render-thread round trip that materializes every loaded road name on the
         // main thread (4a at the nav zoom: 100-430 features, 14-58 ms, and a 50 ms frame each time),
         // and the three-tick warm-up ran it three times per 400 m on every Latin-script drive.
-        // One callout point per crossing street (the pass below, and again when the zoom moves
-        // the bubbles' distances, navXLabelScale).
+        // One callout point per crossing street (the pass below, and again when the camera's zoom
+        // settles at another distance level, XLabelScale).
         // Each street keeps the side and rung it was placed on ([XLabelPick]): a rescale or the next
         // pass slides its bubble along the street. Picked afresh, a bubble could jump across the
         // road, and a moved bubble pops where a matched one fades.
@@ -1711,6 +1711,7 @@ fun VelaMapView(
         class PlacedPass(val feats: List<Feature>, val window: List<LatLng>, val avoid: List<LatLng>, val exclude: List<String>, val upcoming: List<String>)
         var placedPass: PlacedPass? = null
         var placedScale = 1.0
+        val xScale = XLabelScale()
         var dictStaleTicks = 0
         var emptyPassTicks = 0 // consecutive quantum passes that placed no label (tiles still loading)
         while (true) {
@@ -1769,7 +1770,8 @@ fun VelaMapView(
                             val avoidHere = navFurnitureHolder.value.filter { it.lat in wLatLo..wLatHi && it.lng in wLngLo..wLngHi }
                             val exclude = labelExcludeHolder.value
                             val upcoming = upcomingRoadsHolder.value
-                            val scale = navXLabelScale(camZoom)
+                            // The level in force, so a pass alone does not change the distances.
+                            val scale = if (xlabelFixed()) 1.0 else xScale.current(camZoom)
                             val points = placeLabels(feats, window, avoidHere, exclude, upcoming, scale)
                             placedPass = PlacedPass(feats, window, avoidHere, exclude, upcoming)
                             placedScale = scale
@@ -1802,14 +1804,14 @@ fun VelaMapView(
                     }
                 }
             }
-            // Between passes: the camera's zoom moves the bubbles' distances (navXLabelScale), so
-            // they are placed again from the last pass's streets when it has moved enough.
+            // Between passes: the camera's zoom picks the bubbles' distance level (XLabelScale), and
+            // they are placed again from the last pass's streets when the level changes.
             repeat((2_000L / NAV_XLABEL_RESCALE_MS).toInt()) {
                 kotlinx.coroutines.delay(NAV_XLABEL_RESCALE_MS)
                 val pass = placedPass ?: return@repeat
                 val z = mapRef?.cameraPosition?.zoom ?: return@repeat
-                val sc = navXLabelScale(z)
-                if (kotlin.math.abs(sc - placedScale) < NAV_XLABEL_RESCALE_STEP) return@repeat
+                val sc = if (xlabelFixed()) 1.0 else xScale.update(z, android.os.SystemClock.uptimeMillis())
+                if (sc == placedScale) return@repeat
                 placedScale = sc
                 val pts = placeLabels(pass.feats, pass.window, pass.avoid, pass.exclude, pass.upcoming, sc)
                 if (pts.isEmpty()) return@repeat
@@ -7371,18 +7373,12 @@ private val NAV_XLABEL_OFFSETS = doubleArrayOf(1.0, 1.4, 1.8, 2.4, 3.0)
 // them a block away, and the fix for overlap is a few more meters, not the old behavior.
 private const val NAV_XLABEL_CLEAR_M = 44.0
 /** The cross-street bubbles' distances in meters ([NAV_XLABEL_OFFSET_M], [NAV_XLABEL_CLEAR_M],
- *  [NAV_XLABEL_MIN_CLEAR_M], [NAV_XLABEL_AVOID_M]) fit the screen at town speed, about zoom 17.5.
- *  Zoomed in past it they shrink with the zoom, to half at 18.5, so a bubble keeps its place on
- *  screen: at fixed meters the camera's zoom-in before a turn pushed them off the sides (user
- *  drive 2026-12-02). Zoomed out they stay as they are. */
-internal fun navXLabelScale(zoom: Double): Double =
-    if (app.vela.ui.AppTune.localOn("xlabelFixed")) 1.0 // dial: the fixed meters, for A/B
-    else Math.pow(2.0, NAV_XLABEL_REF_ZOOM - zoom).coerceIn(0.5, 1.0)
-private const val NAV_XLABEL_REF_ZOOM = 17.5
-/** The bubbles are placed again when [navXLabelScale] has moved this much, checked every
- *  [NAV_XLABEL_RESCALE_MS]: the street shapes from the last pass are kept, so it is arithmetic. */
-private const val NAV_XLABEL_RESCALE_STEP = 0.08
+ *  [NAV_XLABEL_MIN_CLEAR_M], [NAV_XLABEL_AVOID_M]) are multiplied by a level [XLabelScale] picks
+ *  from the camera's zoom, checked every [NAV_XLABEL_RESCALE_MS]. On a new level the bubbles are
+ *  placed again from the street shapes of the last pass, so it is arithmetic. */
 private const val NAV_XLABEL_RESCALE_MS = 500L
+/** The `xlabelFixed` dial: the bubbles at the fixed meters at every zoom, for A/B. */
+private fun xlabelFixed() = app.vela.ui.AppTune.localOn("xlabelFixed")
 private const val NAV_XLABEL_AVOID_M = 30.0 // a callout anchor no nearer a drawn light, stop sign or camera
 private const val NAV_XLABEL_MIN_CLEAR_M = 26.0 // below this the bubble would sit on the driven road
 
