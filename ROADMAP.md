@@ -343,6 +343,9 @@ off the list when it has been.
   Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
   says the turn ahead (SPEC 4.6, Pause): a session test; not yet driven.
+- Miles and kilometers on the car go as units that always show the tenth, so a turn a quarter
+  mile off reads "0.3 mi", not "0 mi" (#1091, SPEC 10.6): unit tests. Not yet seen on a car or
+  the Desktop Head Unit.
 
 - A match whose road pieces came back late takes the tiles' street names and marks the route
   short of names, so a re-check renames it (SPEC 4.2, `StretchNamer`). A stand-in waits for

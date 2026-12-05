@@ -9,7 +9,6 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarText
-import androidx.car.app.model.Distance
 import androidx.car.app.model.DistanceSpan
 import androidx.car.app.model.DurationSpan
 import androidx.car.app.model.ItemList
@@ -124,7 +123,7 @@ class RoutePreviewCarScreen(
         val text = SpannableString("  ·  ")
         text.setSpan(DurationSpan.create(secs), 0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
         text.setSpan(
-            DistanceSpan.create(Distance.create(distanceValue(r.distanceMeters), distanceUnit())),
+            DistanceSpan.create(app.vela.car.ManeuverMapper.carDistance(r.distanceMeters, app.vela.ui.Units.imperial.value)),
             text.length - 1, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE,
         )
         return Row.Builder()
@@ -132,12 +131,6 @@ class RoutePreviewCarScreen(
             .addText(text)
             .build()
     }
-
-    private fun distanceUnit(): Int =
-        if (app.vela.ui.Units.imperial.value) Distance.UNIT_MILES else Distance.UNIT_KILOMETERS
-
-    private fun distanceValue(meters: Double): Double =
-        if (app.vela.ui.Units.imperial.value) meters / 1609.344 else meters / 1000.0
 
     private fun fetchRoutes() {
         // Don't invalidate() here — this runs during onGetTemplate (which already returns the loading
