@@ -422,8 +422,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Vela can appear in the car's launcher, depending on how it was installed. See the [Android Auto
   guide](docs/ANDROID-AUTO.md).
-- The home list has Home, Work, recent and saved places, then nearby gas, charging, food, coffee and
-  parking. Nearby results are numbered on the list and on the map.
+- Nearby gas, charging, food, coffee and parking results are numbered on the list and on the map.
 - Search from the car, preview up to three routes, and start the drive. "Navigate to Starbucks"
   from the car's assistant opens the search on it. Gas stations in car
   results show their fuel price.
@@ -432,8 +431,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   limit; your speed too if you switch it on, since the car has its own speedometer. The map turns
   with the car, tilts and zooms out with speed.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
-  speed badge, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
-  categories, and Search with nothing typed lists them too.
+  speed badge, Search, Saved and Settings. The list button and empty Search offer Home, Work,
+  bookmarks and recents in that order. Pinned bookmarks come first among bookmarks.
 - The car map has the phone's parking lot, plaza, field and trail fills, and shows the traffic
   layer when it is on.
 - On the car map the driven line ends at the arrow. The rest of the road keeps its traffic color.
