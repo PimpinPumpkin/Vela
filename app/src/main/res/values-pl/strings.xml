@@ -1726,4 +1726,6 @@
     <string name="settings_backup_places_off_hint">Plik zawiera wyłącznie ustawienia i nie ma w nim żadnego miejsca.</string>
     <string name="settings_backup_exported">Ustawienia zapisano w pliku.</string>
     <string name="settings_backup_write_error">Nie udało się zapisać ustawień.</string>
+    <string name="place_phone_copied">Numer telefonu skopiowany</string>
+    <string name="place_hours_copied">Godziny skopiowane</string>
 </resources>
