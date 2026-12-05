@@ -30,11 +30,23 @@ class RoadWidthsTest {
         }
     }
 
-    @Test fun `minor streets stay under two thirds of a secondary road`() {
-        for (edges in listOf(true, false)) for (z in zooms.filter { it >= 13.5 }) {
+    @Test fun `minor streets stay about three quarters of a secondary road, as Google's do`() {
+        // Google at z16, z17 and z18: a residential street 14, 27 and 53 px, a tertiary street 17, 33
+        // and 65, a secondary road 21, 42 and 82 (0.70 to 0.74 of their mean).
+        // From z16, where both are drawn at their real width. Under it the class order holds.
+        for (edges in listOf(true, false)) for (z in zooms.filter { it >= 16.0 }) {
             val ratio = casing("minor", z, edges) / casing("secondary_tertiary", z, edges)
-            assertTrue("minor/secondary casing $ratio at z$z edges=$edges", ratio <= 0.65)
+            assertTrue("minor/secondary casing $ratio at z$z edges=$edges", ratio <= 0.76)
         }
+        for ((z, google) in listOf(16.0 to 14.0, 17.0 to 27.0, 18.0 to 53.0)) {
+            assertEquals("minor casing at z$z", google, casing("minor", z, true), google * 0.1)
+        }
+        for ((z, google) in listOf(16.0 to 19.0, 17.0 to 37.5, 18.0 to 73.5)) {
+            assertEquals("secondary casing at z$z", google, casing("secondary_tertiary", z, true), google * 0.1)
+        }
+        // At z15 streets are still lines, as on Google (5 px, and 4 to 7 for a secondary road).
+        assertEquals(5.0, casing("minor", 15.0, true), 1.0)
+        assertEquals(6.0, casing("secondary_tertiary", 15.0, true), 1.5)
     }
 
     @Test fun `widths never shrink as the map zooms in`() {

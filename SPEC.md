@@ -5690,27 +5690,37 @@ Liberty grows a road's line 1.2x per zoom level while the map doubles, so its st
 next to the buildings as the map zooms in. `widenStreets`, run for every palette, draws each
 class at the wider of its base curve and a real width in meters (`ui/map/RoadWidths`):
 
-    dp = min(cap, meters x roadWidthScale x 2^z / (78271.517 x cos 40))
+    dp = min(cap, meters x roadWidthScale x share x 2^z / (78271.517 x cos 40))
 
-An expression cannot read the latitude, so 40 degrees is fixed. Stops are every half level from z5
+An expression cannot read the latitude, so 40 degrees is fixed. `share` is 1, except for minor and
+secondary or tertiary roads (`REAL_FROM` z16), where it runs from 0 at z15 to 1 at z16: under z16
+they are lines on their base curve, as Google draws them. Stops are every half level from z5
 to z20. Roads, bridges and tunnels of a class share one curve.
 
 | Class | `WIDTH_M` | `ONEWAY_WIDTH_M` | `CAP_DP` |
 | --- | --- | --- | --- |
-| minor (`road_minor`, `bridge_street`, `tunnel_minor`, `tunnel_street`) | 7.5 | same | 26 |
-| service_track | 3.5 | same | 14 |
-| link, motorway_link | 8 | 6 | 28 |
-| secondary_tertiary | 13 | 9 | 42 |
-| trunk_primary | 17 | 11 | 52 |
-| motorway | 22 | 13 | 62 |
+| minor (`road_minor`, `bridge_street`, `tunnel_minor`, `tunnel_street`) | 11.5 | same | 64 |
+| service_track | 3.5 | same | 20 |
+| link, motorway_link | 8 | 6 | 40 |
+| secondary_tertiary | 16 | 9 | 90 |
+| trunk_primary | 20 | 10 | 110 |
+| motorway | 22 | 12 | 130 |
 
-- The base curve is Liberty's own, except minor roads. Fill: 0 at z12.5, 0.8 at z13, 1.6 at z14,
-  2.6 at z15, 4.2 at z16, 12 at z20. Casing: 0.5 at z12, 1.4 at z13, 2.5 at z14, 3.6 at z15, 5.2
+The widths are Google's, measured on its web map over the Davis fixture at the same scale as each
+zoom here. Residential (Antioch Drive), the drawn width from z14 to z18: 4, 5, 14, 27, 53 px;
+tertiary (West 8th Street): 3, 4, 17, 33, 65; secondary (Anderson Road): 5, 7, 21, 42, 82. One
+carriageway of a divided primary road (West Covell Boulevard) is about 10 m and of a freeway (CA
+113) about 12 m. From z16 Google draws streets near their real width, and main roads stand out by
+being wider: a residential street is 0.70 to 0.74 of a tertiary or secondary road there. The caps
+take effect past z18.
+
+- The base curve is Liberty's own, except minor roads. Fill: 0 at z12.5, 0.8 at z13, 2.4 at z14,
+  3.6 at z15, 4.2 at z16, 12 at z20. Casing: 0.5 at z12, 1.4 at z13, 3.4 at z14, 4.7 at z15, 5.2
   at z16, 13.5 at z20.
-- From z13.5 up a minor street's casing is at most 0.65 of a secondary or tertiary road's (about
-  0.55 to 0.62), so the main roads stand out from the residential grid. The classes keep their
-  order at every zoom: service and track, minor, secondary and tertiary, trunk and primary,
-  motorway. `RoadWidthsTest` checks both.
+- From z16 a minor street's casing is at most 0.76 of a secondary or tertiary road's, and within
+  10 percent of Google's at z16 to z18. The classes keep their order at every zoom: service and
+  track, minor, secondary and tertiary, trunk and primary, motorway. `RoadWidthsTest` checks all
+  three.
 - A casing keeps the style's border width around the wider fill, and at least the road-edge floor
   (6.2).
 - A piece whose tile `oneway` is set takes the one-way width: OSM draws a divided road as two
@@ -5776,8 +5786,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 - `routeWidth()` is the wider of a pixel curve (7 / 11.2 / 11.5 / 11 / 17 / 20.4 dp at z10 / 14 /
   15 / 16 / 17.5 / 18.5) and `ROUTE_REAL_M` (8.5 m), capped at `ROUTE_CAP_DP` (32). At 8.5 m it
-  covers one carriageway of a main road with a little road showing each side, and a minor street
-  edge to edge (from z18 it is about 2 dp wider on each side).
+  sits inside one carriageway of a main road and inside a residential street, with road showing
+  each side.
 - Alternates use `ALT_REAL_M` (7.65 m), capped at `ALT_CAP_DP` (30), with their edge
   (`vela-alt-route-edge`) inside that width. Both widths follow `roadWidthScale`.
 - Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0e326a` by day,
