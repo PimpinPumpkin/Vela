@@ -27,6 +27,21 @@ class RoadNameTilesTest {
         assertTrue(links.all { it.name.isEmpty() && !it.bridge })
     }
 
+    @Test fun aRouteNumberTakesItsSystemFromTheTile() {
+        // I 80 in this tile: ref "80", network "us-interstate", route_1_network "US:I".
+        val i80 = RoadNameTiles.decode(fixture(), 14, 2651, 6288).filter { it.cls == "motorway" && it.ref?.endsWith("80") == true }
+        assertTrue(i80.isNotEmpty())
+        assertTrue(i80.all { it.ref == "I 80" })
+        assertEquals("US 50", RoadNameTiles.tileRef("50", "us-highway", "US:US"))
+        assertEquals("CA 99", RoadNameTiles.tileRef("99", "us-state", "US:CA"))
+        assertEquals("SR 16", RoadNameTiles.tileRef("16", "us-state", null))
+        assertEquals("ON 401", RoadNameTiles.tileRef("401", "ca-provincial-arterial", "CA:ON"))
+        // Letters already there, a county road, an exit number with no network: as they are.
+        assertEquals("I 80 Business", RoadNameTiles.tileRef("I 80 Business", "road", "US:I:Business:Loop"))
+        assertEquals("CR J8", RoadNameTiles.tileRef("CR J8", "road", "US:CA:CR"))
+        assertEquals("72A", RoadNameTiles.tileRef("72A", null, null))
+    }
+
     @Test fun thirdStreetRunsEastWest() {
         val third = RoadNameTiles.decode(fixture(), 14, 2651, 6288).filter { it.name == "3rd Street" }.flatMap { it.points }
         val latSpan = third.maxOf { it.lat } - third.minOf { it.lat }

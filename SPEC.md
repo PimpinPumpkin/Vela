@@ -1305,7 +1305,8 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     turn. `shieldRefAt` reads the latest letter passed on the current number.
     `HybridRoute.headRoute` does the same for an open route that goes out with its own steps
     because Google's line runs along it the whole way (in
-    `applyTraffic`, steps placed by their summed lengths). The turn card's shield and the step
+    `applyTraffic`, steps placed by their summed lengths), and for a drive named whole from the
+    tiles (`LineNamer.name`). The turn card's shield and the step
     list read `shieldRef` ("CA 1 N"), so the card says "NORTH" beside the number as Google's does.
 - Bare turns take Google's street (`Route.stepNames`, `DirectionsParser.stepNames`, the same
   `[7][2]` and `[14]` parts): every step's point, the name after "onto ", "stay on " or
@@ -1344,6 +1345,13 @@ The source is `GOOGLE_LINE_NAMED` when it names a whole route. Names come from `
 the z14 tiles the line crosses (48 at most, 96 kept in an LRU), fetched by the app's
 `RoadNameTileSource`, a downloaded basemap archive first, else live OpenFreeMap tiles (template
 from its TileJSON, cached 6 h).
+
+- The tiles give a route's number bare (`ref` "80") and its system apart (`network`
+  "us-interstate", `route_1_network` "US:CA"). `RoadNameTiles.tileRef` writes it as a sign does:
+  "I 80", "US 50", "CA 99" (the state from `route_1_network`, "SR" without one), "ON 401". A
+  ref that already has letters ("CR J8", "I 80 Business") and other networks stay as they are. A
+  bare number had no shield, no compass letter, and was spoken as a number alone. On the
+  captured lines 18 of 983 steps changed, each a bare number taking its system.
 
 #### Traffic times and calibration
 

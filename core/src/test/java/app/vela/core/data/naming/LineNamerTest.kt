@@ -44,6 +44,20 @@ class LineNamerTest {
         assertEquals(r.polyline, lShape()) // the line itself is never moved
     }
 
+    @Test fun aDriveOntoARouteNumberTakesGooglesCompassLetter() {
+        // Main Street is CA 1 in the tiles; Google's step at the corner signs it "CA-1 E".
+        val ca1 = NamedLine("Main Street", "CA 1", "primary", main.points)
+        val corner = LatLng(o.lat + north(400.0), o.lng)
+        val r = route(lShape(offset = 0.0)).copy(stepNames = listOf(app.vela.core.model.StepName(corner, "CA-1 E", false)))
+        val m = LineNamer.name(r, listOf(aStreet, ca1), TravelMode.DRIVE)!!.maneuvers
+        val turn = m.single { it.type == ManeuverType.TURN_RIGHT }
+        assertEquals("CA 1", turn.ref)
+        assertEquals("E", turn.refHeading)
+        // On foot the letter is not looked up.
+        val walk = LineNamer.name(r, listOf(aStreet, ca1), TravelMode.WALK)!!.maneuvers
+        assertNull(walk.single { it.type == ManeuverType.TURN_RIGHT }.refHeading)
+    }
+
     @Test fun aLineAwayFromAnyNamedStreetIsNotNamed() {
         val far = lShape().map { LatLng(it.lat + north(300.0), it.lng + east(300.0)) }
         assertNull(LineNamer.name(route(far), listOf(aStreet, main), TravelMode.WALK))
