@@ -1,0 +1,916 @@
+package app.vela.car
+
+import android.app.Presentation
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.os.Handler
+import android.os.Looper
+import android.os.Parcel
+import android.os.SystemClock
+import android.util.DisplayMetrics
+import android.util.Log
+import android.view.Choreographer
+import android.view.Surface
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.car.app.CarContext
+import app.vela.core.model.LatLng
+import app.vela.core.model.Route
+import app.vela.core.nav.TurnArrowGeometry
+import app.vela.ui.map.place
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.Layer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+import org.maplibre.android.geometry.LatLng as MLLatLng
+
+/**
+ * The live car map: a MapLibre [MapView] in a [Presentation] on a [VirtualDisplay] whose surface
+ * is the host's map surface, so the map renders at the display's rate. [CarMapRenderer] keeps the
+ * state, the camera and the overlay code; this class owns the display, steps the renderer once
+ * per display frame while anything moves, and draws the route, the turn arrows, the pins and the
+ * corridor furniture as style layers. The puck, the badges, the road pill and the credit are an
+ * overlay view drawn with the renderer's canvas code.
+ *
+ * Lifecycle: the first surface is probed for a dead process's connection, then gets the display.
+ * A new surface object (each screen change) moves the display onto it; a new size resizes the
+ * display and builds a new presentation, which Android dismisses when its display's metrics
+ * change. A destroyed surface pauses the map and detaches the display; [release] ends it all.
+ * The renderer falls back to snapshots on an exception, on no frame within [FIRST_FRAME_MS] of
+ * the style loading, or on a render error ([CarMapRenderer.liveFailed]).
+ */
+internal class CarLiveMap(private val carContext: CarContext, private val r: CarMapRenderer) {
+
+    companion object {
+        /** A map that has loaded its style and drawn no frame by then is not drawing. */
+        const val FIRST_FRAME_MS = 6_000L
+        /** How long a style may take to load before the missing frame counts anyway. */
+        const val STYLE_WAIT_MS = 20_000L
+        /** Frames with nothing moving before the frame loop stops. */
+        const val IDLE_FRAMES = 3
+        /** The map's frame cap while the phone is hot (the phone's [app.vela.ui.map.HeatCap]). */
+        const val HOT_FPS = 30
+        private const val TAG = "VelaCar"
+        private const val DISPLAY_NAME = "vela-car-map"
+        private const val PROBE_RETRY_MS = 500L
+        private const val PATCHED_CHECK_MS = 2_000L
+        /** Presentations Android may dismiss in a session before the live map gives up. */
+        private const val DISMISSALS_MAX = 3
+        // The arrow moving less than this on the screen does not draw the overlay again.
+        private const val POSE_PX = 0.3f
+        private const val POSE_DEG = 0.3
+        private val BG = Color.parseColor("#0f1420")
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val choreographer = Choreographer.getInstance()
+
+    private var display: VirtualDisplay? = null
+    private var presentation: Presentation? = null
+    private var mapView: MapView? = null
+    private var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var styleHost: app.vela.ui.map.StyleLayers? = null
+    private var layers: CarLiveLayers? = null
+    private var overlay: OverlayView? = null
+    private var memory: AutoCloseable? = null
+
+    private var w = 0
+    private var h = 0
+    private var dpi = 0
+    // The surface the display draws into; null while the host has none for it.
+    private var target: Surface? = null
+    // MapView started and resumed.
+    private var running = false
+    private var released = false
+    private var dismissals = 0
+
+    // A first surface that would not lock: the time of the first failure, and whether the session
+    // was asked for a new surface ([CarMapRenderer.onSurfaceStuck]).
+    private var pending: Surface? = null
+    private var probeFailedAt = 0L
+    private var stuckAsked = false
+
+    private var createdAt = 0L
+    private var framesSeen = 0
+    private var styleLoaded = false
+    private var loadedPlain = false
+    private var reloadedPatched = false
+    private var patchedCheckedAt = 0L
+
+    // The frame loop.
+    private var looping = false
+    private var lastStepNs = 0L
+    private var idleFrames = 0
+    private var cap = 60
+    private var capSet = -1
+    private var shown: CarCam? = null
+    private var glideFrom: CarCam? = null
+    private var glideAt = 0L
+    private var scene: CarMapRenderer.LiveScene? = null
+    private var overlayDirty = true
+    // The arrow's pose on the screen when the overlay last drew.
+    private var drawnPose: FloatArray? = null
+
+    // The fps log (`setprop log.tag.VelaCar DEBUG`), read once a second.
+    private var fpsLog = false
+    private var fpsCheckedAt = 0L
+    private var fpsSince = 0L
+    private var fpsFrames = 0
+    private var fpsLastFrame = 0L
+    private var fpsWorst = 0L
+    private var libFps = Double.NaN
+    private var loopSince = 0L
+    private var loopSteps = 0
+    private var loopMoves = 0
+    // Until the palette is on, the overlay covers the map: a JSON style can draw a frame of
+    // stock Liberty before its load callback runs.
+    private var covered = true
+
+    /** The host's surface [s], [width] by [height] at [density] dpi. */
+    fun attach(s: Surface, width: Int, height: Int, density: Int) {
+        if (released) return
+        val resized = width != w || height != h || density != dpi
+        w = width; h = height; dpi = density
+        val vd = display
+        if (vd == null || target == null) {
+            // No display on a surface: a dead Vela process can hold this buffer queue's one
+            // connection, and a display on it would draw nothing, with no error to see.
+            if (!probe(s)) { stuckWait(s); return }
+            pending = null; probeFailedAt = 0L; stuckAsked = false
+        }
+        if (vd == null) {
+            create(s)
+            return
+        }
+        if (resized) {
+            vd.resize(w, h, dpi)
+            vd.surface = s
+            target = s
+            rebuildPresentation("resized to ${w}x$h")
+            return
+        }
+        // A screen change: a new object for the same buffer queue. The display moves onto it.
+        vd.surface = s
+        target = s
+        if (presentation == null) rebuildPresentation("no presentation") else resume()
+        overlayDirty = true
+        map?.triggerRepaint()
+        wake()
+    }
+
+    /** The host destroyed the surface: the map pauses and the display lets go of it. */
+    fun detach() {
+        pending = null
+        main.removeCallbacks(retryProbe)
+        pause()
+        runCatching { display?.surface = null }
+        target = null
+    }
+
+    /** Ends the live map: the map, the presentation and the display. */
+    fun release() {
+        if (released) return
+        released = true
+        main.removeCallbacks(watchdog)
+        main.removeCallbacks(retryProbe)
+        choreographer.removeFrameCallback(frame)
+        looping = false
+        runCatching { memory?.close() }
+        memory = null
+        tearDownPresentation()
+        runCatching { display?.release() }
+        display = null
+        target = null
+    }
+
+    /** Something changed: step the map on the next display frame, and again while anything moves. */
+    fun wake() {
+        overlayDirty = true
+        if (released || !running || looping) return
+        looping = true
+        idleFrames = 0
+        choreographer.postFrameCallback(frame)
+    }
+
+    /** The camera glides from where it is to where the next frames put it ([CarLiveMath.GLIDE_MS]). */
+    fun glide() {
+        val from = shown ?: return
+        glideFrom = from
+        glideAt = SystemClock.elapsedRealtime()
+    }
+
+    /** A finger moves the map at once. */
+    fun endGlide() { glideFrom = null }
+
+    // ---- The display and the presentation ----
+
+    /** Whether [s] takes a lock, on a copy of the object so the copy's release frees the
+     *  connection again: a lock on [s] itself would hold it, and the display could not connect. */
+    private fun probe(s: Surface): Boolean {
+        if (!s.isValid) return false
+        val copy = runCatching {
+            val p = Parcel.obtain()
+            try {
+                s.writeToParcel(p, 0)
+                p.setDataPosition(0)
+                Surface.CREATOR.createFromParcel(p)
+            } finally {
+                p.recycle()
+            }
+        }.getOrNull() ?: return true // nothing to probe with: let the display try
+        return try {
+            val c = copy.lockCanvas(null)
+            c.drawColor(BG)
+            copy.unlockCanvasAndPost(c)
+            true
+        } catch (t: Throwable) {
+            if (probeFailedAt == 0L) Log.w(TAG, "car surface would not lock: ${t.javaClass.simpleName}")
+            false
+        } finally {
+            runCatching { copy.release() }
+        }
+    }
+
+    private val retryProbe = Runnable {
+        val s = pending
+        if (s != null && !released && s.isValid) {
+            runCatching { attach(s, w, h, dpi) }.onFailure { fail("attach: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
+
+    /** The surface would not lock: try again, and after [CarMapRenderer.STUCK_SURFACE_MS] ask
+     *  the session for a new one, once until a lock works. */
+    private fun stuckWait(s: Surface) {
+        val now = SystemClock.elapsedRealtime()
+        if (probeFailedAt == 0L) probeFailedAt = now
+        pending = s
+        if (!stuckAsked && now - probeFailedAt >= CarMapRenderer.STUCK_SURFACE_MS) {
+            stuckAsked = true
+            Log.w(TAG, "car surface stuck; rebuilding it")
+            runCatching { r.onSurfaceStuck?.invoke() }
+        }
+        main.removeCallbacks(retryProbe)
+        main.postDelayed(retryProbe, PROBE_RETRY_MS)
+    }
+
+    private fun create(s: Surface) {
+        val dm = carContext.getSystemService(DisplayManager::class.java) ?: error("no display manager")
+        val vd = dm.createVirtualDisplay(DISPLAY_NAME, w, h, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
+            ?: error("no virtual display")
+        display = vd
+        target = s
+        cap = CarLiveMath.capFor(vd.display.refreshRate)
+        memory = app.vela.ui.MemoryPressure.register { level ->
+            if (app.vela.ui.MemoryPressure.isSevere(level)) runCatching { mapView?.onLowMemory() }
+        }
+        Log.i(TAG, "live car map on a ${w}x$h display at $dpi dpi, $cap fps cap")
+        buildPresentation(vd)
+    }
+
+    private fun buildPresentation(vd: VirtualDisplay) {
+        createdAt = SystemClock.elapsedRealtime()
+        framesSeen = 0
+        styleLoaded = false
+        covered = true
+        val p = Presentation(carContext, vd.display)
+        p.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(BG))
+        val root = FrameLayout(p.context)
+        val prefs = carContext.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
+        // Pixel ratio 1, as the snapshots drew: the camera math and every size here are in surface pixels.
+        val opts = MapLibreMapOptions.createFromAttributes(p.context)
+            .pixelRatio(1f)
+            .textureMode(prefs.getBoolean("texture_render", app.vela.ui.map.fragileGpuDefault()))
+            .compassEnabled(false).logoEnabled(false).attributionEnabled(false)
+            .rotateGesturesEnabled(false).scrollGesturesEnabled(false).tiltGesturesEnabled(false)
+            .zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)
+            .foregroundLoadColor(BG)
+        r.liveCamera()?.let { opts.camera(it.toPosition()) }
+        val mv = MapView(p.context, opts)
+        mv.isFocusable = false
+        root.addView(mv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val ov = OverlayView(p.context)
+        root.addView(ov, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        p.setContentView(root)
+        p.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        // Android dismisses a presentation whose display changes under it: build it again.
+        p.setOnDismissListener {
+            if (!released && presentation === p) main.post {
+                if (!released && presentation === p) {
+                    if (++dismissals > DISMISSALS_MAX) fail("presentation dismissed $dismissals times")
+                    else runCatching { rebuildPresentation("dismissed") }.onFailure { fail("rebuild: ${it.javaClass.simpleName}: ${it.message}") }
+                }
+            }
+        }
+        presentation = p
+        mapView = mv
+        overlay = ov
+        p.show()
+        mv.onCreate(null)
+        mv.onStart()
+        mv.onResume()
+        running = true
+        mv.addOnDidFinishRenderingFrameListener { _, _, _ -> onRendered() }
+        mv.addOnRenderErrorListener { fail("render error") }
+        mv.addOnShaderCompileFailedListener { _, _, _ -> fail("shader compile failed") }
+        mv.addOnDidFailLoadingMapListener { msg -> Log.w(TAG, "live car map style failed: $msg") }
+        mv.getMapAsync { m -> onMap(m) }
+        armWatchdog(FIRST_FRAME_MS)
+    }
+
+    private fun rebuildPresentation(why: String) {
+        val vd = display ?: return
+        Log.i(TAG, "live car map: new presentation ($why)")
+        tearDownPresentation()
+        if (target != null) buildPresentation(vd)
+    }
+
+    private fun tearDownPresentation() {
+        choreographer.removeFrameCallback(frame)
+        looping = false
+        val mv = mapView
+        val p = presentation
+        presentation = null
+        mapView = null
+        overlay = null
+        map = null
+        style = null
+        styleHost = null
+        layers = null
+        shown = null
+        glideFrom = null
+        runCatching { if (running) { mv?.onPause(); mv?.onStop() } }
+        running = false
+        runCatching { mv?.onDestroy() }
+        runCatching { p?.dismiss() }
+        r.forgetStyle()
+    }
+
+    private fun pause() {
+        if (!running) return
+        running = false
+        choreographer.removeFrameCallback(frame)
+        looping = false
+        runCatching { mapView?.onPause(); mapView?.onStop() }
+    }
+
+    private fun resume() {
+        val mv = mapView ?: return
+        if (running) return
+        runCatching { mv.onStart(); mv.onResume() }
+        running = true
+        if (framesSeen == 0) { createdAt = SystemClock.elapsedRealtime(); armWatchdog(FIRST_FRAME_MS) }
+    }
+
+    // ---- Failure ----
+
+    private val watchdog = Runnable {
+        if (released || framesSeen > 0 || !running) return@Runnable
+        val waited = SystemClock.elapsedRealtime() - createdAt
+        if (!styleLoaded && waited < STYLE_WAIT_MS) armWatchdog(1_000L) else fail("no frame in $waited ms")
+    }
+
+    private fun armWatchdog(ms: Long) {
+        main.removeCallbacks(watchdog)
+        main.postDelayed(watchdog, ms)
+    }
+
+    private fun fail(reason: String) {
+        main.post { if (!released) r.liveFailed(reason) }
+    }
+
+    // ---- The map and its style ----
+
+    private fun onMap(m: MapLibreMap) {
+        if (released || mapView == null) return
+        map = m
+        m.uiSettings.setAllGesturesEnabled(false)
+        m.uiSettings.isCompassEnabled = false
+        m.uiSettings.isLogoEnabled = false
+        m.uiSettings.isAttributionEnabled = false
+        applyCap()
+        m.setOnFpsChangedListener { fps -> libFps = fps }
+        loadStyle(m)
+    }
+
+    /** The same style as the snapshots: the phone's patched style file with the car layers
+     *  written in ([CarStyle.inject]), else the look's plain URL until that file exists. */
+    private fun loadStyle(m: MapLibreMap) {
+        val look = app.vela.ui.MapLook.style.value
+        val effective = app.vela.ui.map.MapFonts.effective(look.uri)
+        val json = if (effective.startsWith("file://")) {
+            runCatching { java.io.File(effective.removePrefix("file://")).readText() }
+                .getOrNull()?.takeIf { it.isNotBlank() }
+                ?.let { CarStyle.inject(it, app.vela.core.config.CalibrationStore.latest.trafficTileUrl, twins = look.painted) }
+        } else null
+        loadedPlain = json == null
+        styleLoaded = false
+        layers = null
+        style = null
+        styleHost = null
+        r.forgetStyle()
+        val b = if (json != null) Style.Builder().fromJson(json) else Style.Builder().fromUri(look.uri)
+        m.setStyle(b) { st -> onStyle(st) }
+    }
+
+    private fun onStyle(st: Style) {
+        if (released || map == null) return
+        style = st
+        styleLoaded = true
+        val host = app.vela.ui.map.StyleHost(st)
+        styleHost = host
+        r.applyTheme(host)
+        covered = false
+        overlayDirty = true
+        layers = runCatching { CarLiveLayers(st, r).also { it.install() } }
+            .onFailure { Log.w(TAG, "live car map layers failed: $it") }.getOrNull()
+        r.applyOverlays(host, r.nav())
+        wake()
+    }
+
+    private fun applyCap() {
+        val want = if (app.vela.ui.map.HeatCap.hot.value) minOf(cap, HOT_FPS) else cap
+        if (want == capSet) return
+        if (runCatching { mapView?.setMaximumFps(want) }.isSuccess) capSet = want
+    }
+
+    // ---- The frame loop ----
+
+    private val frame = Choreographer.FrameCallback { t -> onFrame(t) }
+
+    private fun onFrame(frameNs: Long) {
+        looping = false
+        if (released || !running) return
+        if (!CarLiveMath.frameDue(frameNs, lastStepNs, capSet.takeIf { it > 0 } ?: cap)) {
+            looping = true
+            choreographer.postFrameCallback(frame)
+            return
+        }
+        val dt = if (lastStepNs == 0L) 1.0 / cap else ((frameNs - lastStepNs) / 1e9).coerceIn(0.0, 0.5)
+        lastStepNs = frameNs
+        val now = SystemClock.elapsedRealtime()
+        var busy = runCatching { step(dt, now) }.onFailure { Log.w(TAG, "live car map frame failed: $it") }.getOrDefault(false)
+        if (glideFrom != null) busy = true
+        if (busy) idleFrames = 0 else idleFrames++
+        if (idleFrames < IDLE_FRAMES) {
+            looping = true
+            choreographer.postFrameCallback(frame)
+        } else {
+            lastStepNs = 0L // the next wake starts with one frame's step
+        }
+    }
+
+    /** One map frame. True when anything moved. */
+    private fun step(dt: Double, now: Long): Boolean {
+        val sc = r.liveFrame(dt, now) ?: return false
+        scene = sc
+        var busy = sc.moved
+        val m = map ?: return busy
+        var cam = sc.cam
+        glideFrom?.let { g ->
+            val t = (now - glideAt).toDouble() / CarLiveMath.GLIDE_MS
+            if (t >= 1.0) glideFrom = null else cam = CarCam.blend(g, cam, CarLiveMath.glide(t))
+        }
+        loopSteps++
+        if (!cam.near(shown)) {
+            m.moveCamera(CameraUpdateFactory.newCameraPosition(cam.toPosition()))
+            shown = cam
+            busy = true
+            // Bubbles and pins move with the map; with neither, only the arrow's pose counts.
+            if (r.liveOverlayFollowsCamera()) overlayDirty = true
+            loopMoves++
+        }
+        if (fpsLog && now - loopSince >= 1_000L) {
+            if (loopSince != 0L) Log.d(TAG, "live map loop: $loopSteps steps, $loopMoves camera moves, z=${"%.2f".format(java.util.Locale.US, cam.zoom)} tilt=${cam.tilt.toInt()} brg=${cam.bearing.toInt()}")
+            loopSince = now; loopSteps = 0; loopMoves = 0
+        }
+        val st = style
+        val host = styleHost
+        if (st != null && host != null) {
+            if (r.themeStale()) r.applyTheme(host)
+            r.applyOverlays(host, r.nav())
+            if (layers?.update(sc) == true) busy = true
+            reloadIfPatched(m, now)
+        }
+        applyCap()
+        val proj = m.projection
+        val pose = r.livePuckPose(CarProjector { lat, lng -> runCatching { proj.toScreenLocation(MLLatLng(lat, lng)) }.getOrNull() }, cam, sc.puck)
+        val was = drawnPose
+        if ((pose == null) != (was == null) || (pose != null && was != null &&
+                (kotlin.math.abs(pose[0] - was[0]) > POSE_PX || kotlin.math.abs(pose[1] - was[1]) > POSE_PX ||
+                    kotlin.math.abs(CarLiveMath.angleDelta(was[2].toDouble(), pose[2].toDouble())) > POSE_DEG))
+        ) {
+            drawnPose = pose
+            overlayDirty = true
+        }
+        if (overlayDirty) {
+            overlayDirty = false
+            overlay?.invalidate()
+        }
+        return busy
+    }
+
+    /** The plain style loaded because the patched file did not exist yet; once it does, the
+     *  style loads again, so the car layers do not wait for the next connection. */
+    private fun reloadIfPatched(m: MapLibreMap, now: Long) {
+        if (!loadedPlain || reloadedPatched || now - patchedCheckedAt < PATCHED_CHECK_MS) return
+        patchedCheckedAt = now
+        if (!r.patchedStyleReady()) return
+        reloadedPatched = true
+        loadStyle(m)
+    }
+
+    private fun onRendered() {
+        if (framesSeen++ == 0) {
+            main.removeCallbacks(watchdog)
+            Log.i(TAG, "live car map: first frame ${SystemClock.elapsedRealtime() - createdAt} ms after start")
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - fpsCheckedAt > 1_000L) {
+            fpsCheckedAt = now
+            fpsLog = Log.isLoggable(TAG, Log.DEBUG)
+        }
+        if (!fpsLog) return
+        if (fpsSince == 0L) { fpsSince = now; fpsFrames = 0; fpsWorst = 0L; fpsLastFrame = now }
+        fpsFrames++
+        if (fpsLastFrame != 0L) fpsWorst = maxOf(fpsWorst, now - fpsLastFrame)
+        fpsLastFrame = now
+        if (now - fpsSince >= 1_000L) {
+            Log.d(TAG, "live map ${fpsFrames * 1000L / (now - fpsSince)} fps ($fpsFrames frames, worst gap $fpsWorst ms, MapLibre ${"%.0f".format(java.util.Locale.US, libFps)}, cap $capSet)")
+            fpsSince = now; fpsFrames = 0; fpsWorst = 0L
+        }
+    }
+
+    private fun CarCam.toPosition(): CameraPosition = CameraPosition.Builder()
+        .target(MLLatLng(lat, lng))
+        .zoom(zoom)
+        .bearing(bearing)
+        .tilt(tilt)
+        .padding(padLeft, 0.0, padRight, 0.0)
+        .build()
+
+    /** The puck, the bubbles and pins, the badges, the road pill and the credit, over the map. */
+    private inner class OverlayView(ctx: android.content.Context) : View(ctx) {
+        init { setWillNotDraw(false) }
+
+        override fun onDraw(canvas: Canvas) {
+            if (covered) { canvas.drawColor(BG); return }
+            val m = map ?: return
+            val cam = shown ?: return
+            val proj = m.projection
+            r.drawLiveOverlay(canvas, CarProjector { lat, lng -> runCatching { proj.toScreenLocation(MLLatLng(lat, lng)) }.getOrNull() }, cam, scene?.puck)
+        }
+    }
+}
+
+/**
+ * The live car map's style layers: the drive's route, the preview's routes, the turn arrows, the
+ * destination and the corridor furniture, in the snapshot path's colors and pixel widths. Their
+ * order is the map's draw-order table ([app.vela.ui.map.MapLayerOrder.CAR_ROUTE], `CAR_ARROWS`,
+ * `CAR_MARKS`): the route and the arrows under every label, the marks over everything. Data
+ * goes up only when it changes. The drive's line is three pieces: the whole route in the driven
+ * gray, the line ahead from a piece start in its traffic colors, and a [CarLiveMath.PIECE_M]
+ * piece over it whose gradient paints the driven part gray up to the arrow. The arrow moving is
+ * a paint change on that piece; the line ahead goes up again when the piece moves on.
+ */
+internal class CarLiveLayers(private val style: Style, private val r: CarMapRenderer) {
+
+    private companion object {
+        const val P = "vela-car-"
+        const val SRC_OTHERS = P + "others-src"
+        const val SRC_PREVIEW = P + "preview-src"
+        const val SRC_FULL = P + "route-src"
+        const val SRC_AHEAD = P + "ahead-src"
+        const val SRC_PIECE = P + "piece-src"
+        const val SRC_ARROW_LINES = P + "arrow-lines-src"
+        const val SRC_ARROW_HEADS = P + "arrow-heads-src"
+        const val SRC_DEST = P + "dest-src"
+        const val SRC_CORRIDOR = P + "corridor-src"
+        // Layer ids in full, so MapLayerOrderTest's scan of the code reads them.
+        const val L_OTHERS = "vela-car-others"
+        const val L_PREVIEW = "vela-car-preview"
+        const val L_DRIVEN = "vela-car-driven"
+        const val L_AHEAD = "vela-car-ahead"
+        const val L_PIECE = "vela-car-piece"
+        const val L_ARROW_EDGE = "vela-car-arrow-edge"
+        const val L_ARROW_HEAD_EDGE = "vela-car-arrow-head-edge"
+        const val L_ARROW_BODY = "vela-car-arrow-body"
+        const val L_ARROW_HEAD = "vela-car-arrow-head"
+        const val L_CORRIDOR_DOTS = "vela-car-corridor-dots"
+        const val L_LIGHTS = "vela-car-lights"
+        const val L_STOPS = "vela-car-stops"
+        const val L_DEST_RING = "vela-car-dest-ring"
+        const val L_DEST_DOT = "vela-car-dest-dot"
+        const val IMG_HEAD = P + "arrow-head-img"
+        const val IMG_HEAD_EDGE = P + "arrow-head-edge-img"
+        const val IMG_LIGHT = P + "light-img"
+        const val IMG_STOP = P + "stop-img"
+        const val ARROW_EDGE = "#1A1470"
+        const val TEXELS = 256
+        const val HEAD_PAD = 2
+        const val DEST_R = 13f
+        const val DEST_RING = 4f
+        const val DEST_DOT = 4.5f
+
+        val DRIVE = listOf(L_DRIVEN, L_AHEAD, L_PIECE)
+        val PREVIEW = listOf(L_OTHERS, L_PREVIEW)
+        val ARROWS = listOf(L_ARROW_EDGE, L_ARROW_HEAD_EDGE, L_ARROW_BODY, L_ARROW_HEAD)
+        val CORRIDOR = listOf(L_CORRIDOR_DOTS, L_LIGHTS, L_STOPS)
+        val DEST = listOf(L_DEST_RING, L_DEST_DOT)
+    }
+
+    private val k = r.badgeScale()
+    private val shortSide = minOf(r.surfaceWidth(), r.surfaceHeight())
+
+    // What is up, by identity.
+    private var mode = -1 // 0 none, 1 drive, 2 preview
+    private var route: Route? = null
+    private var levels: IntArray = IntArray(0)
+    private var preview: Route? = null
+    private var others: List<Route>? = null
+    private var pieceStart = Double.NaN
+    private var pieceEnd = 0.0
+    private var paused: Boolean? = null
+    private var texel = Int.MIN_VALUE
+    private var arrowList: List<TurnArrowGeometry.Arrow>? = null
+    private var corridorKey: List<Any?>? = null
+
+    fun install() {
+        listOf(SRC_OTHERS, SRC_PREVIEW, SRC_FULL, SRC_AHEAD, SRC_ARROW_LINES, SRC_ARROW_HEADS, SRC_DEST, SRC_CORRIDOR)
+            .forEach { style.addSource(GeoJsonSource(it)) }
+        style.addSource(GeoJsonSource(SRC_PIECE, GeoJsonOptions().withLineMetrics(true)))
+        style.addImage(IMG_HEAD, headBitmap(edge = false))
+        style.addImage(IMG_HEAD_EDGE, headBitmap(edge = true))
+        style.addImage(IMG_LIGHT, atOneX(r.lightBitmap()))
+        style.addImage(IMG_STOP, atOneX(r.stopBitmap()))
+
+        fun hidden(l: Layer) = l.apply { setProperties(PropertyFactory.visibility(Property.NONE)) }
+        val dotR = (shortSide / 90f).coerceIn(4f, 9f)
+        val made: Map<String, Layer> = mapOf(
+            L_OTHERS to line(L_OTHERS, SRC_OTHERS, CarMapRenderer.OTHER_ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.OTHER_GRAY)),
+            L_PREVIEW to line(L_PREVIEW, SRC_PREVIEW, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.ROUTE_BLUE)),
+            L_DRIVEN to line(L_DRIVEN, SRC_FULL, CarMapRenderer.DRIVEN_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.DRIVEN_GRAY)),
+            L_AHEAD to line(L_AHEAD, SRC_AHEAD, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(trafficColor())),
+            L_PIECE to line(L_PIECE, SRC_PIECE, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(cover(0f))),
+            L_ARROW_EDGE to line(L_ARROW_EDGE, SRC_ARROW_LINES, CarMapRenderer.ARROW_EDGE_PX * k).withProperties(PropertyFactory.lineColor(ARROW_EDGE)),
+            L_ARROW_HEAD_EDGE to head(L_ARROW_HEAD_EDGE, IMG_HEAD_EDGE, CarMapRenderer.ARROW_HEAD_GROW_PX * k + HEAD_PAD),
+            L_ARROW_BODY to line(L_ARROW_BODY, SRC_ARROW_LINES, CarMapRenderer.ARROW_BODY_PX * k).withProperties(PropertyFactory.lineColor("#FFFFFF")),
+            L_ARROW_HEAD to head(L_ARROW_HEAD, IMG_HEAD, HEAD_PAD.toFloat()),
+            L_CORRIDOR_DOTS to CircleLayer(L_CORRIDOR_DOTS, SRC_CORRIDOR).withProperties(
+                PropertyFactory.circleRadius(dotR),
+                PropertyFactory.circleColor(Expression.toColor(Expression.get("c"))),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(1.5f),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
+            ).withFilter(Expression.eq(Expression.get("k"), CarMapRenderer.KIND_DOT)).also { it.minZoom = CarMapRenderer.CORRIDOR_MIN_ZOOM.toFloat() },
+            L_STOPS to glyph(L_STOPS, CarMapRenderer.KIND_STOP, IMG_STOP, r.stopBitmap().height, 1f),
+            L_LIGHTS to glyph(L_LIGHTS, CarMapRenderer.KIND_LIGHT, IMG_LIGHT, r.lightBitmap().height, CarMapRenderer.LIGHT_TALL),
+            // The destination: a red dot with a white ring and a white center, the ring centered on its edge.
+            L_DEST_RING to CircleLayer(L_DEST_RING, SRC_DEST).withProperties(
+                PropertyFactory.circleRadius(DEST_R - DEST_RING / 2f),
+                PropertyFactory.circleColor("#ea4335"),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(DEST_RING),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
+            ),
+            L_DEST_DOT to CircleLayer(L_DEST_DOT, SRC_DEST).withProperties(
+                PropertyFactory.circleRadius(DEST_DOT),
+                PropertyFactory.circleColor("#FFFFFF"),
+                PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
+            ),
+        )
+        val order = app.vela.ui.map.MapLayerOrder
+        check(made.keys == (order.CAR_ROUTE + order.CAR_ARROWS + order.CAR_MARKS).toSet()) { "car layers and the order table differ" }
+        // The route lines and the arrows under every label, each above the one before, where the
+        // phone seats its route (MapLayerOrder.route); the marks over everything.
+        var slot = order.route(app.vela.ui.map.StyleStack(style))
+        for (id in order.CAR_ROUTE + order.CAR_ARROWS) {
+            style.place(hidden(made.getValue(id)), slot)
+            if (slot is app.vela.ui.map.MapLayerOrder.Slot.Above) slot = app.vela.ui.map.MapLayerOrder.Slot.Above(id)
+        }
+        for (id in order.CAR_MARKS) style.addLayer(hidden(made.getValue(id)))
+    }
+
+    /** Brings the layers up to [sc]. True when anything was set. */
+    fun update(sc: CarMapRenderer.LiveScene): Boolean {
+        var changed = false
+        val want = when { sc.route != null -> 1; sc.preview != null -> 2; else -> 0 }
+        if (want != mode) {
+            mode = want
+            show(DRIVE + CORRIDOR, want == 1)
+            show(PREVIEW, want == 2)
+            show(DEST, want != 0)
+            show(ARROWS, false)
+            // The destination source is shared: everything goes up again for the new mode.
+            route = null; preview = null; others = null; arrowList = null; corridorKey = null; paused = null
+            changed = true
+        }
+        when (want) {
+            1 -> changed = drive(sc) or changed
+            2 -> changed = previewRoutes(sc) or changed
+        }
+        return changed
+    }
+
+    private fun drive(sc: CarMapRenderer.LiveScene): Boolean {
+        val rt = sc.route ?: return false
+        val cum = sc.cum ?: return false
+        val cut = sc.cut ?: return false
+        var changed = false
+        if (rt !== route) {
+            route = rt
+            levels = CarLiveMath.segmentLevels(cum, rt.trafficSpans)
+            set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(rt.polyline)))
+            set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(rt.polyline.last())))
+            pieceStart = Double.NaN
+            texel = Int.MIN_VALUE
+            changed = true
+        }
+        val total = cum.last()
+        val start = CarLiveMath.pieceStart(cut.meters, pieceStart, total)
+        if (start != pieceStart) {
+            pieceStart = start
+            pieceEnd = minOf(total, start + CarLiveMath.PIECE_M)
+            val ahead = CarLiveMath.runs(cum, levels, start, total).mapNotNull { run ->
+                CarLiveMath.slice(rt.polyline, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
+                    ?.let { lineFeature(it).apply { addNumberProperty("lvl", run.level) } }
+            }
+            set(SRC_AHEAD, FeatureCollection.fromFeatures(ahead))
+            val piece = CarLiveMath.slice(rt.polyline, cum, start, pieceEnd)
+            set(SRC_PIECE, if (piece.size >= 2) FeatureCollection.fromFeature(lineFeature(piece)) else FeatureCollection.fromFeatures(emptyList<Feature>()))
+            texel = Int.MIN_VALUE
+            changed = true
+        }
+        if (sc.paused != paused) {
+            paused = sc.paused
+            layer(L_AHEAD)?.setProperties(PropertyFactory.lineColor(if (sc.paused) Expression.color(Color.parseColor(CarMapRenderer.PAUSED_LAVENDER)) else trafficColor()))
+            changed = true
+        }
+        // The cut: the piece gray up to the arrow, clear after it. A paint change, only when it
+        // crosses a texel of the gradient (the piece's length over 256, about 1.6 m).
+        val len = pieceEnd - pieceStart
+        val f = if (len > 0.5) ((cut.meters - pieceStart) / len).coerceIn(0.0, 1.0) else 1.0
+        val tx = (f * TEXELS).toInt()
+        if (tx != texel) {
+            texel = tx
+            layer(L_PIECE)?.setProperties(PropertyFactory.lineGradient(cover(f.toFloat())))
+            changed = true
+        }
+        val arrows = r.currentArrows(r.navState())
+        if (arrows !== arrowList) {
+            arrowList = arrows
+            set(SRC_ARROW_LINES, FeatureCollection.fromFeatures(arrows.filter { it.points.size >= 2 }.map { lineFeature(it.points) }))
+            set(SRC_ARROW_HEADS, FeatureCollection.fromFeatures(arrows.filter { it.points.size >= 2 }.map { a ->
+                pointFeature(a.points.last()).apply { addNumberProperty("b", a.endBearingDeg) }
+            }))
+            show(ARROWS, arrows.isNotEmpty())
+            changed = true
+        }
+        val key = r.corridorKey()
+        val was = corridorKey
+        if (was == null || key.size != was.size || key.indices.any { key[it] !== was[it] }) {
+            corridorKey = key
+            set(SRC_CORRIDOR, FeatureCollection.fromFeatures(r.corridor().map { m ->
+                pointFeature(m.at).apply {
+                    addStringProperty("k", m.kind)
+                    addStringProperty("c", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and m.dot))
+                }
+            }))
+            changed = true
+        }
+        return changed
+    }
+
+    private fun previewRoutes(sc: CarMapRenderer.LiveScene): Boolean {
+        val p = sc.preview ?: return false
+        if (p === preview && sc.others === others) return false
+        preview = p
+        others = sc.others
+        set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(p.polyline)))
+        set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.filter { it.polyline.size >= 2 }.map { lineFeature(it.polyline) }))
+        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(p.polyline.last())))
+        return true
+    }
+
+    // ---- Building blocks ----
+
+    private fun line(id: String, src: String, widthPx: Float) = LineLayer(id, src).withProperties(
+        PropertyFactory.lineWidth(widthPx),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+
+    /** An arrowhead on the map's plane, turned to the arrow's end bearing, set back [offsetPx]
+     *  from the bitmap's bottom edge so its base lands on the arrow's end. */
+    private fun head(id: String, img: String, offsetPx: Float) = SymbolLayer(id, SRC_ARROW_HEADS).withProperties(
+        PropertyFactory.iconImage(img),
+        PropertyFactory.iconRotate(Expression.get("b")),
+        PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+        PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+        PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+        PropertyFactory.iconOffset(arrayOf(0f, offsetPx)),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    )
+
+    /** A light or a stop sign, upright and sized as [CarMapRenderer.controlGlyphPx] by zoom. */
+    private fun glyph(id: String, kind: String, img: String, bitmapPx: Int, tall: Float) = SymbolLayer(id, SRC_CORRIDOR).withProperties(
+        PropertyFactory.iconImage(img),
+        PropertyFactory.iconSize(Expression.interpolate(
+            Expression.linear(), Expression.zoom(),
+            *CarLiveMath.glyphSizeStops(shortSide, bitmapPx, tall).map { (z, s) -> Expression.stop(z, s) }.toTypedArray(),
+        )),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    ).withFilter(Expression.eq(Expression.get("k"), kind)).also { it.minZoom = CarMapRenderer.CORRIDOR_MIN_ZOOM.toFloat() }
+
+    /** The line ahead by traffic grade: the route's blue, then moderate, heavy, severe. */
+    private fun trafficColor(): Expression = Expression.step(
+        Expression.get("lvl"), Expression.color(Color.parseColor(CarMapRenderer.ROUTE_BLUE)),
+        Expression.stop(1, Expression.color(Color.parseColor(CarMapRenderer.TRAFFIC_COLORS[0]))),
+        Expression.stop(2, Expression.color(Color.parseColor(CarMapRenderer.TRAFFIC_COLORS[1]))),
+        Expression.stop(3, Expression.color(Color.parseColor(CarMapRenderer.TRAFFIC_COLORS[2]))),
+    )
+
+    /** The piece's gradient: the driven gray up to [f] of its length, clear after. */
+    private fun cover(f: Float): Expression {
+        val gray = Expression.color(Color.parseColor(CarMapRenderer.DRIVEN_GRAY))
+        val clear = Expression.color(Color.TRANSPARENT)
+        return when {
+            f <= 0f -> Expression.step(Expression.lineProgress(), clear, Expression.stop(0.5f, clear))
+            f >= 1f -> Expression.step(Expression.lineProgress(), gray, Expression.stop(0.5f, gray))
+            else -> Expression.step(Expression.lineProgress(), gray, Expression.stop(f.coerceIn(0.0001f, 0.9999f), clear))
+        }
+    }
+
+    private fun show(ids: List<String>, on: Boolean) {
+        for (id in ids) layer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
+    }
+
+    private fun layer(id: String) = runCatching { style.getLayer(id) }.getOrNull()
+
+    private fun set(src: String, fc: FeatureCollection) {
+        runCatching { style.getSourceAs<GeoJsonSource>(src)?.setGeoJson(fc) }
+    }
+
+    private fun lineFeature(pts: List<LatLng>) = Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lng, it.lat) }))
+
+    private fun pointFeature(p: LatLng) = Feature.fromGeometry(Point.fromLngLat(p.lng, p.lat))
+
+    /** [b] read by MapLibre at one pixel per pixel: it scales a bitmap by its density. */
+    private fun atOneX(b: android.graphics.Bitmap): android.graphics.Bitmap =
+        b.copy(b.config ?: android.graphics.Bitmap.Config.ARGB_8888, false).apply { density = DisplayMetrics.DENSITY_DEFAULT }
+
+    /**
+     * The snapshot path's arrowhead pointing up, its base on the bitmap's bottom edge less
+     * [HEAD_PAD]: a [CarMapRenderer.ARROW_HEAD_PX] wide white triangle with a 74 degree tip, or
+     * with [edge] the indigo one under it, grown by [CarMapRenderer.ARROW_HEAD_GROW_PX] all round
+     * and set back by as much (the layer's offset).
+     */
+    private fun headBitmap(edge: Boolean): android.graphics.Bitmap {
+        val wBody = CarMapRenderer.ARROW_HEAD_PX * k
+        val grow = if (edge) CarMapRenderer.ARROW_HEAD_GROW_PX * k else 0f
+        val half = wBody / 2f + grow
+        val tall = (wBody / 2f) / kotlin.math.tan(Math.toRadians(37.0)).toFloat() + grow * 1.6f
+        val bw = kotlin.math.ceil(2 * half + 2 * HEAD_PAD).toInt()
+        val bh = kotlin.math.ceil(tall + 2 * HEAD_PAD).toInt()
+        val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.density = DisplayMetrics.DENSITY_DEFAULT
+        val cx = bw / 2f
+        val base = bh - HEAD_PAD.toFloat()
+        val path = Path().apply {
+            moveTo(cx, base - tall)
+            lineTo(cx - half, base)
+            lineTo(cx + half, base)
+            close()
+        }
+        Canvas(bmp).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (edge) Color.parseColor(ARROW_EDGE) else Color.WHITE
+            style = Paint.Style.FILL
+        })
+        return bmp
+    }
+}

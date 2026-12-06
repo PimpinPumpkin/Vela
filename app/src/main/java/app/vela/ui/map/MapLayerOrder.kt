@@ -51,6 +51,15 @@ object MapLayerOrder {
         "vela-route-cut", "vela-route-cut-b",
     )
 
+    /** The live car map's layers (`CarLiveLayers`), bottom to top. The route lines and the turn
+     *  arrows go under every label by [route], in the phone's route and arrow groups. */
+    val CAR_ROUTE = listOf("vela-car-others", "vela-car-preview", "vela-car-driven", "vela-car-ahead", "vela-car-piece")
+    val CAR_ARROWS = listOf("vela-car-arrow-edge", "vela-car-arrow-head-edge", "vela-car-arrow-body", "vela-car-arrow-head")
+
+    /** The car map's corridor marks and destination, bottom to top, over everything, where the
+     *  snapshots draw them. */
+    val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-dest-ring", "vela-car-dest-dot")
+
     /** Camera badges the street callouts yield to. */
     val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam")
 
@@ -120,14 +129,14 @@ object MapLayerOrder {
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
-        Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge")),
+        Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", CAR_ROUTE.first())),
         Group("route outlines", 72, ROUTE_PIECES.map { it + "-ol" }.toSet()),
         Group(
             "tracks and transit preview", 74,
             setOf("vela-gpx-track-casing", "vela-gpx-track", "vela-transit-prev-walk", "vela-transit-prev-ride", "vela-transit-prev-stops"),
         ),
-        Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash")),
-        Group("turn arrows", 78, prefixes = listOf("vela-turn-arrows")),
+        Group("route", 76, ROUTE_PIECES.toSet() + setOf("vela-route-traffic", "vela-route-dash") + CAR_ROUTE.drop(1)),
+        Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
         Group("route shields", 80, setOf(NAV_SHIELDS)),
         Group("traffic controls", 82, setOf(CONTROLS)),
         Group("basemap places", 100, setOf("vela-osm-parking"), listOf("poi")),
@@ -154,6 +163,7 @@ object MapLayerOrder {
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
         Group("location", 185, setOf("vela-me-accuracy", "vela-me-accuracy-edge", "vela-me-arrow", "vela-me")),
         Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, "vela-nav-roadlabels-fade")),
+        Group("car map marks", 190, CAR_MARKS.toSet()),
     )
 
     private val byId: Map<String, Group> = GROUPS.flatMap { g -> g.ids.map { it to g } }.toMap()

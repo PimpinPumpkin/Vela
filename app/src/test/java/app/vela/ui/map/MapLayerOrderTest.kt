@@ -326,15 +326,31 @@ class MapLayerOrderTest {
         }
     }
 
+    /** The car map's stack: the look with `CarStyle.inject`'s layers, then the live map's own
+     *  (`CarLiveLayers.install`): the route and the arrows by [MapLayerOrder.route], each above the
+     *  one before, and the marks on top. */
+    private fun carStack(look: String, layers: List<Base>): List<String> {
+        val json = org.json.JSONObject().put("version", 8)
+            .put("sources", org.json.JSONObject().put("openmaptiles", org.json.JSONObject().put("type", "vector")))
+            .put("layers", org.json.JSONArray(layers.map {
+                org.json.JSONObject().put("id", it.id).put("type", it.type).put("source", "openmaptiles").put("source-layer", it.sourceLayer)
+            }))
+        val out = org.json.JSONObject(CarStyle.inject(json.toString(), "https://t/{z}/{x}/{y}.png", twins = painted(look))).getJSONArray("layers")
+        val m = Model(look)
+        for (i in 0 until out.length()) out.getJSONObject(i).let { m.layers += L(it.getString("id"), it.getString("type"), it.optString("source-layer")) }
+        var slot = MapLayerOrder.route(m.stack)
+        for (id in MapLayerOrder.CAR_ROUTE + MapLayerOrder.CAR_ARROWS) {
+            m.place(L(id, if (id.endsWith("head") || id.endsWith("head-edge")) "symbol" else "line"), slot)
+            if (slot is MapLayerOrder.Slot.Above) slot = MapLayerOrder.Slot.Above(id)
+        }
+        for (id in MapLayerOrder.CAR_MARKS) m.top(id, if (id.endsWith("dots") || id.startsWith("vela-car-dest")) "circle" else "symbol")
+        return m.ids()
+    }
+
     @Test fun `the car map's style agrees with the table, apart from what KNOWN lists`() {
         for ((look, layers) in looks) {
-            val json = org.json.JSONObject().put("version", 8)
-                .put("sources", org.json.JSONObject().put("openmaptiles", org.json.JSONObject().put("type", "vector")))
-                .put("layers", org.json.JSONArray(layers.map {
-                    org.json.JSONObject().put("id", it.id).put("type", it.type).put("source", "openmaptiles").put("source-layer", it.sourceLayer)
-                }))
-            val out = org.json.JSONObject(CarStyle.inject(json.toString(), "https://t/{z}/{x}/{y}.png", twins = painted(look))).getJSONArray("layers")
-            val ids = (0 until out.length()).map { out.getJSONObject(it).getString("id") }
+            val ids = carStack(look, layers)
+            assertTrue("car $look: the live map's layers missing", ids.containsAll(MapLayerOrder.CAR_ROUTE + MapLayerOrder.CAR_ARROWS + MapLayerOrder.CAR_MARKS))
             val report = MapLayerOrder.check(ids)
             assertTrue("car $look: in no group: ${report.unknown}", report.unknown.isEmpty())
             val problems = report.groupPairs().filter { (pair, _) ->
@@ -401,6 +417,9 @@ class MapLayerOrderTest {
         // The route's second copies, the turn arrow shafts, the drawn lines.
         "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        // The live car map's line(), head() and glyph() helpers.
+        "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),
+        "CarLiveMap.kt: SymbolLayer(id" to listOf("vela-car-arrow-head-edge", "vela-car-arrow-head", "vela-car-stops", "vela-car-lights"),
     )
 
     /** Every layer id the main sources construct: string literals (a template's prefix up to its
