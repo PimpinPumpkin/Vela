@@ -85,7 +85,7 @@ object ValhallaRouter {
         }.toString()
         val req = Request.Builder()
             .url(at("route"))
-            .header("User-Agent", VelaConfig.USER_AGENT)
+            .header("User-Agent", VelaConfig.VELA_UA)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
         repeat(tries) { attempt ->
@@ -172,7 +172,7 @@ object ValhallaRouter {
         }.toString()
         val req = Request.Builder()
             .url(at("route"))
-            .header("User-Agent", VelaConfig.USER_AGENT)
+            .header("User-Agent", VelaConfig.VELA_UA)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
         val client = http.newBuilder().callTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()

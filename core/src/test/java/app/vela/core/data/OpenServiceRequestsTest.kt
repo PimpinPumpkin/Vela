@@ -64,6 +64,22 @@ class OpenServiceRequestsTest {
         assertTrue(asked.toString(), asked.isNotEmpty() && asked.all { it.startsWith("https://valhalla.example.org/trace_") })
     }
 
+    @Test fun everyValhallaRequestNamesVelaNotChrome() {
+        use(Calibration.DEFAULT)
+        val agents = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            agents += chain.request().header("User-Agent").orEmpty()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(503).message("x")
+                .body("{}".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        ValhallaRouter.route(http, listOf(davis, sacramento), alternates = false, tries = 1)
+        ValhallaRouter.driveRoute(http, listOf(davis, sacramento))
+        ValhallaRouter.driveRouteAvoiding(http, listOf(davis, sacramento), avoidTolls = true, avoidHighways = false, avoidFerries = false, timeoutMs = 1_000)
+        ValhallaRouter.match(http, listOf(davis, sacramento))
+        assertTrue(agents.toString(), agents.size >= 4)
+        assertTrue(agents.toString(), agents.all { it == app.vela.core.VelaConfig.VELA_UA })
+    }
+
     @Test fun transitousAsksThePushedServer() {
         use(Calibration.DEFAULT.copy(transitousBaseUrl = "https://motis.example.org"))
         assertNull(Transitous.stopsInBox(net(), 38.5, -121.8, 38.6, -121.7))
