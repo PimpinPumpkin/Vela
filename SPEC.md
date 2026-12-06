@@ -2458,6 +2458,27 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   first, the first intersection within `DIVIDED_LANES_M` (30 m) after it with the same number of
   lanes and a split gives them (`DividedRoadLanesTest`). The second carriageway was 9 m on where
   Google said "use the left two lanes to turn left" and Vela said none.
+- An exit, fork or keep followed by a fork or keep to the same side, under `EXIT_COMPLEX_GAP_M`
+  (500 m) on, keeps only the lanes that lead to that fork's lanes
+  (`RouteGeometry.lanesToNextFork`, the last pass on the open router's steps and the hybrid's, and
+  again after `StepFit` moves or drops a step). The voice, the card and the car read the same
+  `Lane.valid` flags. The data has no lane connections, so lanes are matched by position from that
+  side: the first step's usable lanes, counted from it, run on into the fork's lanes in the same
+  order. The first step keeps as many of its usable lanes, nearest that side, as the fork has
+  usable lanes, less one for each lane the road gains between the two (a gained lane may begin on
+  that side and push the first step's lanes away from it), and at least one. Each kept lane then
+  leads to the fork's lanes wherever the road gains or loses a lane; when none would, the lane
+  nearest that side is still the closest to them. Five lanes at the gore with the right two
+  usable, then a two-lane ramp whose fork takes its right lane: "Use the right lane to take exit
+  10", one lane lit. Three usable lanes onto three ramp lanes, two of them the fork's: two kept.
+  Two usable lanes onto three ramp lanes, two of them the fork's: one kept. Steps are taken from
+  the last, so a chain of forks passes its lanes back. A dropped lane has `valid` false and
+  `Lane.awayFromNext` true, and each run starts again from the router's flags. Nothing changes
+  when the next step goes the other way (the exit keeps its usable lanes, the fork its own), when
+  either step has no lane advice of its own, when the fork's usable lanes are not at its own side,
+  or when the first step's are at the far edge. 500 m is the exit complex of `consolidateExits`
+  and the voice's `THEN_SOON_M`. A fork further on gets its own lines with its lanes.
+  `LanesToNextForkTest`; `NamingStudyTest.replayCapturedLines` lists each step it narrows.
 - On a drive a turn made from the one lane at its own edge says no lanes (`spokenLanes`): "In a
   quarter mile, turn right onto Howe Avenue", not "use the right lane to". Google left the lane
   out at both such turns on the Davis and Sacramento fixture drives and said it for two lanes

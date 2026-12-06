@@ -152,6 +152,40 @@ class HybridRouteTest {
         assertEquals("First St", dep.roadAt(s.fromM + 40.0).first)
     }
 
+    @Test fun anOpenExitKeepsOnlyTheLaneThatLeadsToTheForkOnItsRamp() {
+        // Past Google's jog, an exit with five lanes at the gore (the right two usable by the
+        // router's flags) and its ramp forking right 345 m on (two lanes, the right one usable).
+        val gore = listOf(
+            Lane(listOf("none"), false), Lane(listOf("none"), false), Lane(listOf("none"), false),
+            Lane(listOf("straight", "slight right"), true), Lane(listOf("slight right"), true),
+        )
+        val split = listOf(Lane(listOf("slight left"), false), Lane(listOf("slight right"), true))
+        val openX = route(
+            openLine,
+            listOf(
+                man(ManeuverType.DEPART, p(0.0, 0.0), 3000.0, "First St"),
+                man(ManeuverType.RAMP_RIGHT, p(0.027, 0.0), 345.0, lanes = gore),
+                man(ManeuverType.FORK_RIGHT, p(0.0301, 0.0), 1100.0, lanes = split),
+                man(ManeuverType.ARRIVE, p(0.04, 0.0), 0.0),
+            ),
+            RouteSource.OSRM,
+        )
+        val s = HybridRoute.stretches(googleLine, openLine).single()
+        val len = s.toM - s.fromM
+        val named = listOf(
+            man(ManeuverType.DEPART, p(0.0, 0.0), 100.0),
+            man(ManeuverType.TURN_RIGHT, p(0.01, 0.0), 260.0, "Elm St"),
+            man(ManeuverType.TURN_LEFT, p(0.01, 0.003), 1110.0, "Second St"),
+            man(ManeuverType.TURN_LEFT, p(0.02, 0.003), 260.0, "Pine St"),
+            man(ManeuverType.TURN_RIGHT, p(0.02, 0.0), len - 1730.0, "First St"),
+            man(ManeuverType.ARRIVE, p(0.021, 0.0), 0.0),
+        )
+        val out = HybridRoute.stitch(google, openX, listOf(s to named))!!
+        val ramp = out.maneuvers.single { it.type == ManeuverType.RAMP_RIGHT }
+        assertEquals(listOf(false, false, false, false, true), ramp.lanes.map { it.valid })
+        assertEquals(split, out.maneuvers.single { it.type == ManeuverType.FORK_RIGHT }.lanes)
+    }
+
     @Test fun anOpenRenameInsideAStretchIsNotCarried() {
         val s = HybridRoute.stretches(googleLine, openLine).single()
         val len = s.toM - s.fromM

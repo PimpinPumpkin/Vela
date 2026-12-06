@@ -135,6 +135,13 @@ turn. The voice says "turn left" 25 m out either way.
   drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
   as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
   than half the lanes take.
+- An exit followed less than 500 m on by a fork on its ramp to the same side names only the
+  lanes that lead to the fork's lanes. With the right two lanes leaving for the exit and the ramp's right
+  lane the fork's, it says "Use the right lane to take exit 10", and the card and the car light
+  that one lane. The map does not say which lane leads where, so lanes are matched by position
+  from the side the fork goes, and where the ramp gains a lane fewer are kept. A fork followed by
+  another fork works the same way. A fork the other way, or one further on, leaves the exit's
+  lanes as the map gives them, and the fork's own lanes are said with the fork.
 - An English fork is "Keep left" or "Keep right", never "Keep slight left", as Google's voice and
   card say it.
 - A fork toward places says them as a sentence of their own, as Google's does: "Keep left.

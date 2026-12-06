@@ -230,8 +230,9 @@ Small items, one pull request each.
   search, so it needs a focused name lookup.
 - Menu tab reliability. Classify gallery walks that return no tabs. Find out whether the
   gallery request (`hspqX`) can filter by category, so the Menu tab needs no page walk.
-- Lanes that continue into the next maneuver, highlighted on a compound maneuver. OSRM gives
-  no lane linkage across steps, so it needs a careful heuristic.
+- Lanes for an exit followed closely by a fork the other way on its ramp. The exit keeps every
+  lane the router marks usable, though by position its lane nearest the through lanes feeds the
+  fork's side. The same-side case is built (SPEC 4.6, `lanesToNextFork`).
 - State and province shield shapes from the OpenStreetMap Americana set. `ui/map/RoadShields`
   draws one plain badge for every state route.
 - A "download this region" nudge when an avoid option is on, Google cannot be reached and no
@@ -415,6 +416,10 @@ off the list when it has been.
 - Lane arrows when no lane has an arrow the way of the turn: the lane the data marks for it
   draws the turn's arrow, lit, on the card and the car (SPEC 10.2, `laneArrows`). Unit tests and
   the car's lane bitmap drawn through the app's code; not yet seen on a drive.
+- An exit or fork followed less than 500 m on by a fork to the same side names and lights only
+  the lanes that lead to that fork's lanes (SPEC 4.6, `RouteGeometry.lanesToNextFork`): "Use
+  the right lane to take exit 10" where the right two lanes leave and the ramp forks right. Unit
+  tests on synthetic routes and the captured-line study; not yet heard or seen on a drive.
 - Stop signs on the far side of a junction are not drawn (SPEC 4.9, `stopsNotFarSide`): the sign
   for the street a route turns onto and for oncoming traffic. Unit tests on a Davis fixture only.
 

@@ -454,7 +454,7 @@ object RouteGeometry {
                 maneuvers += prev.copy(distanceMeters = prev.distanceMeters + m.distanceMeters, durationSeconds = prev.durationSeconds + m.durationSeconds)
             }
         }
-        val consolidated = exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers))))))))
+        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers)))))))))
         maneuvers.clear(); maneuvers.addAll(consolidated)
         if (maneuvers.size < 2) return null
         return Route(
@@ -972,6 +972,84 @@ object RouteGeometry {
     /** How far along an exit the fork that picks its direction may come: a ramp to both ways of
      *  a route splits well within this (exit 4A's fork on the US 50 fixture is 322 m in). */
     private const val BOTH_WAYS_FORK_M = 2000.0
+
+    /**
+     * An exit, fork or keep followed under [EXIT_COMPLEX_GAP_M] (500 m) on by a fork or keep to
+     * the same side keeps only the lanes that lead to that fork's lanes. The card, the car screen
+     * and the voice all read [Lane.valid], so they agree: "Use the right lane to take exit 10".
+     *
+     * The data has no lane connections, so lanes are matched by position from that side: the
+     * first step's usable lanes, counted from it, run on into the fork's lanes in the same order.
+     * The first step keeps as many of its usable lanes, nearest that side, as the fork has usable
+     * lanes, less one for each lane the road gains between the two steps (a gained lane may begin
+     * on that side and push the first step's lanes away from it), and never fewer than one. Each
+     * kept lane then leads to the fork's lanes wherever the road gains or loses a lane; when none
+     * would, the lane nearest the side is still the closest to them.
+     *
+     * Nothing changes when the next step goes the other way, when either step has no lane advice
+     * of its own (one lane, no usable lane, every lane usable, or usable lanes apart), when the
+     * fork's usable lanes are not at its own side, or when the first step's are at the far edge.
+     * 500 m is the gap within which [consolidateExits] counts a ramp and the fork after it as one
+     * exit, and the furthest the voice calls a next step soon (`NavEngine.THEN_SOON_M`): about
+     * 30 s at a ramp's 60 km/h. A fork further on gets its own lines, with its lanes, after the
+     * first step, with road left to move over on.
+     *
+     * Steps are taken from the last, so a fork that keeps fewer lanes for the fork after it
+     * passes that back. A dropped lane is marked [Lane.awayFromNext], and each run starts from
+     * the router's own flags, so the pass can run again after steps are stitched or moved.
+     */
+    internal fun lanesToNextFork(list: List<Maneuver>): List<Maneuver> {
+        if (list.none { it.lanes.isNotEmpty() }) return list
+        val out = list.toMutableList()
+        for (i in out.indices.reversed()) {
+            val m = out[i]
+            if (m.lanes.isEmpty()) continue
+            val own = if (m.lanes.none { it.awayFromNext }) m.lanes
+            else m.lanes.map { if (it.awayFromNext) it.copy(valid = true, awayFromNext = false) else it }
+            val next = out.getOrNull(i + 1)
+            val kept = next?.let { lanesToward(m.type, m.distanceMeters, own, it) }
+            if (kept != null) onLanesToNext?.invoke(m.copy(lanes = own), next, kept)
+            val lanes = kept ?: own
+            if (lanes != m.lanes) out[i] = m.copy(lanes = lanes)
+        }
+        return out
+    }
+
+    /** [route] with [lanesToNextFork] run on each leg; the same object when nothing changes. */
+    internal fun lanesToNextFork(route: Route): Route {
+        val legs = route.legs.map { leg -> lanesToNextFork(leg.maneuvers).let { if (it == leg.maneuvers) leg else leg.copy(maneuvers = it) } }
+        return if (legs.indices.all { legs[it] === route.legs[it] }) route else route.copy(legs = legs)
+    }
+
+    /** The lanes [own] of a step of [type], [gapM] meters before [next], keeping only those that
+     *  lead to [next]'s usable lanes ([lanesToNextFork]); null when the rule does not apply or
+     *  keeps every usable lane. */
+    private fun lanesToward(type: ManeuverType, gapM: Double, own: List<Lane>, next: Maneuver): List<Lane>? {
+        if (type !in BOTH_WAYS_TYPES || next.type !in STAY_ON_TYPES || gapM >= EXIT_COMPLEX_GAP_M) return null
+        val side = laneSideOf(type) ?: return null
+        if (laneSideOf(next.type) != side) return null
+        val mine = app.vela.core.model.laneGuidance(own) ?: return null
+        val theirs = app.vela.core.model.laneGuidance(next.lanes) ?: return null
+        val far = if (side == app.vela.core.model.LaneSide.RIGHT) app.vela.core.model.LaneSide.LEFT else app.vela.core.model.LaneSide.RIGHT
+        if (theirs.side != side || mine.side == far) return null
+        val usable = own.indices.filter { own[it].valid }
+        val gained = (next.lanes.size - usable.size).coerceAtLeast(0)
+        val keep = (theirs.count - gained).coerceAtLeast(1)
+        if (keep >= usable.size) return null
+        val kept = (if (side == app.vela.core.model.LaneSide.RIGHT) usable.takeLast(keep) else usable.take(keep)).toSet()
+        return own.mapIndexed { k, l -> if (l.valid && k !in kept) l.copy(valid = false, awayFromNext = true) else l }
+    }
+
+    private fun laneSideOf(type: ManeuverType): app.vela.core.model.LaneSide? = when {
+        type.name.endsWith("RIGHT") -> app.vela.core.model.LaneSide.RIGHT
+        type.name.endsWith("LEFT") -> app.vela.core.model.LaneSide.LEFT
+        else -> null
+    }
+
+    /** Study hook: each step [lanesToNextFork] kept fewer lanes on (with the router's lanes), the
+     *  fork after it, and the lanes kept. */
+    @Volatile internal var onLanesToNext: ((step: Maneuver, next: Maneuver, kept: List<Lane>) -> Unit)? = null
+
 
     internal fun foldRenames(list: List<Maneuver>): List<Maneuver> {
         val out = mutableListOf<Maneuver>()

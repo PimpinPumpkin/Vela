@@ -947,12 +947,14 @@ class GoogleMapsDataSource @Inject constructor(
      * for inside the wait.
      */
     /** [route] with its turns where its line turns ([app.vela.core.nav.StepFit]), before the
-     *  last turn's parking-lot word, so the word lands on the turn that enters the lot. */
+     *  last turn's parking-lot word, so the word lands on the turn that enters the lot. A step
+     *  dropped or moved there can change which fork comes next, so the lanes kept for it are
+     *  worked out again ([RouteGeometry.lanesToNextFork]). */
     private fun onLine(route: Route): Route {
         if (!route.drivable || !route.hasRealSteps || app.vela.core.data.TrackRide.isTrack(route)) return route
         val f = runCatching { app.vela.core.nav.StepFit.fit(route) }.getOrNull() ?: return route
         if (f.changed) runCatching { android.util.Log.i("VelaDirections", "steps on the line: moved ${f.moved}, dropped ${f.dropped}, jogs ${f.jogs}, onto ${f.onto}") }
-        return f.route
+        return if (f.changed) RouteGeometry.lanesToNextFork(f.route) else f.route
     }
 
     private suspend fun withLotTurn(route: Route, urgent: Boolean): Route {

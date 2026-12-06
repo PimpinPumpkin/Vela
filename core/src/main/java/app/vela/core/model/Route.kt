@@ -129,8 +129,11 @@ data class RoundaboutGeometry(val exitAngleDeg: Double, val clockwise: Boolean)
 
 /** One approach lane's turn guidance: the arrow directions it permits ([indications], OSRM's set —
  *  "straight", "left", "slight right", "sharp left", "uturn", "none", …) and whether it's a valid lane
- *  for THIS maneuver ([valid] → drawn bright/highlighted; the others dimmed). */
-data class Lane(val indications: List<String>, val valid: Boolean)
+ *  for THIS maneuver ([valid] → drawn bright/highlighted; the others dimmed). [awayFromNext]: the
+ *  router marks the lane valid, but by position it does not lead to the lanes of the fork right
+ *  after this maneuver ([app.vela.core.data.RouteGeometry.lanesToNextFork]), so [valid] is false.
+ *  The pass reads it to start again from the router's own flags. */
+data class Lane(val indications: List<String>, val valid: Boolean, val awayFromNext: Boolean = false)
 
 /** Which side of the roadway the lanes to use are on (for spoken/written lane guidance). */
 enum class LaneSide { LEFT, RIGHT, CENTER }
