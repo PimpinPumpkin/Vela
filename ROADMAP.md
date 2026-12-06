@@ -329,6 +329,9 @@ off the list when it has been.
 - Road widths matched to Google's (#862, SPEC 6.3), the rest of the check: the route line on a
   residential street, bridges and tunnels, and painted roads (`paintedRoads`) inside a minor
   street. The widths and the frame rate were seen on a Pixel 4a.
+- A time turns amber or red only when the traffic also adds 2 or 5 minutes (SPEC 4.2, Traffic
+  grade, `TrafficGrade`): the drive bar, the route list's times and words, and the car's time
+  left. Unit tests; not yet seen on a phone or a car.
 - Traffic on the road being driven follows each re-check (#973, SPEC 4.6): a same-course
   re-check's jams replace the line's ahead of the car; one that goes round reads the road being
   driven from Google's alternate on it (arrival time, colors, and the baseline for an offer), or

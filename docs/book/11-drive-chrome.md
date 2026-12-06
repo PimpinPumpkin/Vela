@@ -90,6 +90,11 @@ Material You colors on (`navBarLook()`). Its right slot holds Pause by default (
 the navigation bar"), or the step-list button with "Prefer buttons over swipes" on or on a keypad
 phone. With both wanted, the trip figures shrink to fit.
 
+The time left is green, amber or red by the route's traffic grade, the one the route list uses
+([chapter 5](05-routing.md)): amber needs the live time over 1.15 times the typical one and at
+least 2 minutes added, red over 1.4 times and at least 5 minutes. With no live traffic it is
+white.
+
 A swipe or a tap on the grab bar opens the step list on the current step, with the driven steps
 grayed above it and a divider at each stop.
 

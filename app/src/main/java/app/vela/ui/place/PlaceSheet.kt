@@ -2375,16 +2375,16 @@ private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, 
                     )
                 }
             }
-            // The traffic word GRADES with the same thresholds that color the ETA (trafficEtaColor),
+            // The traffic word is the grade that colors the ETA (Route.trafficGrade, trafficEtaColor),
             // so "heavy traffic" in words backs up the red time - color alone isn't readable for
             // everyone. A live route whose typical time is unknown keeps the plain "live traffic".
             // An on-device route says so in the traffic slot (issue #350): the user asked to know
             // which kind of route they are looking at, and "no traffic word" alone did not say.
-            val trafficWord = if (r.offline) stringResource(R.string.place_route_offline) else if (!r.hasLiveTraffic) null else when {
-                r.trafficRatio == null -> stringResource(R.string.place_live_traffic)
-                r.trafficRatio!! > 1.4 -> stringResource(R.string.place_traffic_heavy)
-                r.trafficRatio!! > 1.15 -> stringResource(R.string.place_traffic_moderate)
-                else -> stringResource(R.string.place_traffic_light)
+            val trafficWord = if (r.offline) stringResource(R.string.place_route_offline) else if (!r.hasLiveTraffic) null else when (r.trafficGrade) {
+                null -> stringResource(R.string.place_live_traffic)
+                app.vela.core.model.TrafficGrade.HEAVY -> stringResource(R.string.place_traffic_heavy)
+                app.vela.core.model.TrafficGrade.MODERATE -> stringResource(R.string.place_traffic_moderate)
+                app.vela.core.model.TrafficGrade.LIGHT -> stringResource(R.string.place_traffic_light)
             }
             val sub = listOfNotNull(
                 formatDistance(r.distanceMeters),
@@ -2411,15 +2411,14 @@ private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, 
     }
 }
 
-/** ETA color by congestion when live traffic is known: green free-flowing →
- *  amber → red. Null when there's no live-traffic signal (use the ink color).
+/** ETA color by the route's traffic grade (`Route.trafficGrade`): green when light, amber
+ *  when moderate, red when heavy. Null when there's no live-traffic signal (use the ink color).
  *  Free-flow green is Google's dark pastel (#6ED58B), not the deep traffic value. */
-internal fun trafficEtaColor(r: Route): Color? = r.trafficRatio?.let {
-    when {
-        it > 1.4 -> SheetPalette.TrafficRed
-        it > 1.15 -> SheetPalette.TrafficAmber
-        else -> androidx.compose.ui.graphics.Color(0xFF6ED58B)
-    }
+internal fun trafficEtaColor(r: Route): Color? = when (r.trafficGrade) {
+    null -> null
+    app.vela.core.model.TrafficGrade.HEAVY -> SheetPalette.TrafficRed
+    app.vela.core.model.TrafficGrade.MODERATE -> SheetPalette.TrafficAmber
+    app.vela.core.model.TrafficGrade.LIGHT -> androidx.compose.ui.graphics.Color(0xFF6ED58B)
 }
 
 /** The transit results board — Google's first transit view: a list of departure

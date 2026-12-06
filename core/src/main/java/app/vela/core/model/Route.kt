@@ -397,4 +397,15 @@ data class Route(
      *  drives the route line's congestion color. */
     val trafficRatio: Double?
         get() = durationInTrafficSeconds?.let { t -> if (durationSeconds > 0) t / durationSeconds else null }
+
+    /** The seconds the live traffic adds: the live time less the typical one. Null when no live
+     *  traffic is known. */
+    val trafficDelaySeconds: Double?
+        get() = durationInTrafficSeconds?.let { it - durationSeconds }
+
+    /** How heavy the traffic is ([TrafficGrade.of], from [trafficRatio] and
+     *  [trafficDelaySeconds]): what colors this route's time and names its traffic. Null when no
+     *  live traffic is known. */
+    val trafficGrade: TrafficGrade?
+        get() = TrafficGrade.of(trafficRatio, trafficDelaySeconds)
 }

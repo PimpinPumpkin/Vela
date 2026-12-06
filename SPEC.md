@@ -1482,6 +1482,28 @@ from its TileJSON, cached 6 h).
   or took another way) uses `speedCal`: the ratio of the two average speeds, same clamp.
 - On a same-course route Google's typical spread carries over, scaled by distance.
 
+#### Traffic grade
+
+`Route.trafficGrade` (`TrafficGrade.of`) grades a route with live traffic by its live time over
+its typical time (`trafficRatio`) and by the seconds the traffic adds (`trafficDelaySeconds`,
+live less typical):
+
+```
+HEAVY     ratio over 1.4 (HEAVY_RATIO)      and 300 s added or more (HEAVY_DELAY_S)
+MODERATE  ratio over 1.15 (MODERATE_RATIO)  and 120 s added or more (MODERATE_DELAY_S)
+LIGHT     anything else
+```
+
+A route without live traffic has no grade. The grade colors the drive bar's time left (red,
+amber, green; white with no grade, 10.2), the route list's times and the traffic word beside them
+(`trafficEtaColor`; "heavy traffic", "moderate traffic", "light traffic"), and the car's time
+left (`ManeuverMapper.trafficColor`, 10.6). The floors keep a short trip green until the traffic
+costs real minutes: by the ratio alone a 3 minute trip 40 s slow (x1.21) is amber. The heavy
+floor keeps the ratios' proportion (300 / 120 against 0.4 / 0.15), so both floors hand over to
+the ratio near the same trip length: 800 s typical for moderate, 750 s for heavy. Both are
+dials (11.5): `trafficModerateDelaySec`, 0 to 900, and `trafficHeavyDelaySec`, 0 to 1,800 and
+never under the moderate one.
+
 #### Congestion spans
 
 Google's spans are `[level, startMeters, lengthMeters]` on its own line. A same-course route
@@ -4030,7 +4052,7 @@ under the bridges.
 #### Colors
 
 - The line is free-flow blue except where a traffic span colors it, as Google draws it and as the
-  car map does. The route's overall delay (`Route.trafficRatio`) colors the time left in the bar,
+  car map does. The route's overall delay (`Route.trafficGrade`) colors the time left in the bar,
   never the line, so a trip with no slow stretch reported is never amber end to end.
 - A piece takes its base color from the route, not from whether the piece has a span
   (`routeGradient(routeHasSpans =)`), so a paused drive's one color reaches every piece.
@@ -4305,7 +4327,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - Every nav decision is a `K` line written through `NavSession.onNote`, never with a
   coordinate or a name: a stop reached is noted by count. A recheck's note gives the named
   turns of the candidate against the current route's. An `eta:` note every 30 s records
-  minutes and kilometers left, the step, the traffic ratio, the number of congestion stretches
+  minutes and kilometers left, the step, the traffic ratio with the seconds it adds and the
+  grade the bar shows (`stale` while the traffic is stale), the number of congestion stretches
   ahead of the car (`Route.stretchesAhead`: the ones whose end is past the car, the one it is in
   included, as the re-check notes count them) and the route's source.
 - An `N` line is one call of the nav engine as the drive made it:
@@ -7961,7 +7984,7 @@ reuses it.
   width on the right. New route or drive chrome without this spans the screen.
 - The drive bar's arrival time goes white, the color of no live traffic, after
   `TRAFFIC_STALE_MS` (2 min) with the app offline (`MapUiState.offline`, itself latched 3 s), and
-  keeps its figure (`MapUiState.etaTrafficRatio`, `NavSession.trafficStale`). Online again, the
+  keeps its figure (`MapUiState.etaTraffic`, `NavSession.trafficStale`). Online again, the
   color comes back at once and `onNetworkBack(staleTraffic = true)` re-checks on the next fix, on
   any route, for fresh traffic. A lost network runs the offline check again `LOST_RECHECK_MS`
   (2 s) later: Android can still name the lost network as active during `onLost`, and Wi-Fi
@@ -8069,8 +8092,10 @@ or last chip scrolls the row all the way to that end.
   colors. The step sheet it opens into follows through `LocalStepsOnDark`.
 - The bar holds End, the trip figures and a right slot. End and Pause are 60 dp ringed
   `NavBarButton`s. `FitDuration` sets the time's digits semibold and its units regular and
-  shrinks to fit, with distance and arrival beneath. The handle is a flat grab bar that also
-  opens the step list on a tap.
+  shrinks to fit, with distance and arrival beneath. The time takes the route's traffic grade
+  (4.2, Traffic grade; `MapUiState.etaTraffic`): `TrafficRed`, `TrafficAmber`, or green
+  (`#4CAF50` on a dark bar, `#188038` on a light one), and the bar's ink with no grade. The
+  handle is a flat grab bar that also opens the step list on a tap.
 - The floating buttons (`NavFab`: overview, mute, search) and `NavRecenterPill` wear the bar's
   colors, or `primaryContainer` when `wallpaperColorsInUse()` is true. That requires the Material
   You setting on and a phone scheme that passed the sanity check. Where the scheme fell back to
@@ -8653,9 +8678,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
   shrinks the visible area that Zoom to the next turn frames the turn in, so the camera pulls
-  back out when it appears. The destination estimate's time left takes the route line's traffic colors from `Route.trafficRatio`: red over
-  1.4, yellow over 1.15 (the car API allows only its standard colors here), green below, and no
-  color when the route has no live traffic or the traffic is stale (`NavSession.trafficStale`).
+  back out when it appears. The destination estimate's time left takes the route's traffic grade
+  (`Route.trafficGrade`, 4.2, as the phone's drive bar does): red, yellow (the car API allows only
+  its standard colors here) or green, and no color when the route has no live traffic or the
+  traffic is stale (`NavSession.trafficStale`).
   With a stop ahead the stop's time takes the same color: it describes the route, as the line
   does.
 - Every distance on the car (the turn card, the cluster's step, the time-left estimates, the
@@ -9264,7 +9290,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `synthThreads` | 2 | 1 to 4 | adb-only | `PiperSynth.kt` | speech synthesis threads; read at engine load |
 | `takeoutGapMs` | 400 | 250 to 5000 | remote+adb | `MapAskDials.kt` | gap between two Google lookups of a Takeout import |
+| `trafficHeavyDelaySec` | 300 (`TrafficGrade.HEAVY_DELAY_S`) | 0 to 1800, not under `trafficModerateDelaySec` | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.4 times its typical time, for a red time and "heavy traffic" (4.2, Traffic grade) |
 | `trafficHoldM` | 1500 (`TrafficHold.NEAR_M`) | 0 to 5000 | remote+adb | `RecheckDials.kt` | how far ahead of the car a re-check's traffic is held instead of replaced (4.6); 0 turns the hold off |
+| `trafficModerateDelaySec` | 120 (`TrafficGrade.MODERATE_DELAY_S`) | 0 to 900 | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.15 times its typical time, for an amber time and "moderate traffic" (4.2, Traffic grade) |
 | `transitAppLanguage` | 1 | switch | remote+adb | `WebDirectionsFetcher.kt` | transit directions in the app's language; 0 in English |
 | `transitHl` | unset | text | adb-only | `WebDirectionsFetcher.kt` | forces one language for transit directions |
 | `transitLineCells` | 24 | 4 to 48 | remote+adb | `OpenServiceDials.kt` | transit line grid cells a view takes |

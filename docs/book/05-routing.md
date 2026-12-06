@@ -390,6 +390,13 @@ use tolls, highways, or ferries" when every route carries the tag.
 | Google alternate | Google's time for that route | Google's for that route |
 | No Google answer, on-phone route, bike route | The router's own time | None |
 
+Each row's time is colored by the route's traffic grade (`Route.trafficGrade`), and the word
+beside it says the same: "heavy traffic" in red when the live time runs over 1.4 times the
+typical time and adds at least 5 minutes, "moderate traffic" in amber over 1.15 times with at
+least 2 minutes, "light traffic" in green otherwise. The minutes keep a short trip green when a
+few seconds of traffic would push the ratio over the line. The drive bar and the car color the
+time left by the same grade. The two floors are remote dials (SPEC 4.2, Traffic grade).
+
 `applyTraffic` puts Google's numbers on an open-router route. The calibration is Google's
 typical time over OSRM's free-flow time for the same course (clamped 0.5 to 3.0), and the
 traffic ratio is Google's in-traffic time over its typical time (clamped 0.5 to 4.0). The

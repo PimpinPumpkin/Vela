@@ -470,8 +470,9 @@ data class MapUiState(
     val poiPackRegions: List<app.vela.offline.RoutingRegion> = emptyList(), // the pack catalog (revs/deltas)
     val poiPackInstalledRevs: Map<String, Int> = emptyMap(),                // installed pack revision per region
 ) {
-    /** The drive bar's traffic ratio: none (a white arrival time) when the traffic is stale. */
-    val etaTrafficRatio: Double? get() = if (trafficStale) null else activeRoute?.trafficRatio
+    /** The drive bar's traffic grade (`Route.trafficGrade`): none (a white arrival time) when the
+     *  traffic is stale. */
+    val etaTraffic: app.vela.core.model.TrafficGrade? get() = if (trafficStale) null else activeRoute?.trafficGrade
 
     /** The lists whose pins and shapes draw on the map: those switched on, and the open one
      *  ([app.vela.core.model.ListsOnMap.shown]). [lists] itself while every list is on. */
@@ -722,7 +723,11 @@ class MapViewModel @Inject constructor(
                     val s = _state.value
                     app.vela.diag.TripNote.add(
                         "eta: ${(s.nav.remainingDuration / 60).toInt()} min and ${(s.nav.remainingDistance / 1000).toInt()} km left, step ${s.nav.stepIndex}" +
-                            (s.activeRoute?.trafficRatio?.let { ", traffic x%.2f".format(java.util.Locale.US, it) } ?: ", no traffic figure") +
+                            (s.activeRoute?.let { r ->
+                                r.trafficRatio?.let {
+                                    ", traffic x%.2f, %d s added, %s".format(java.util.Locale.US, it, (r.trafficDelaySeconds ?: 0.0).toInt(), s.etaTraffic?.name?.lowercase() ?: "stale")
+                                }
+                            } ?: ", no traffic figure") +
                             ", ${s.activeRoute?.stretchesAhead(s.nav.traveledM) ?: 0} congestion stretches, source ${s.activeRoute?.source?.name}",
                     )
                 }

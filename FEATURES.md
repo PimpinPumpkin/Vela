@@ -197,6 +197,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
+- The time left is green, amber or red by traffic: amber when traffic adds more than 15% and at
+  least 2 minutes, red more than 40% and at least 5 minutes, so a short trip a few seconds slow
+  stays green. The route list grades its times and traffic words the same way.
 - Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. Start
   pressed away from the route plans again from where you are, quietly.
 - Guidance follows a position fused from the GPS fix and the speed and heading the GPS measures,
@@ -465,7 +468,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the phone's.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
 - Camera, speeding and closing-soon alerts appear as car toasts.
-- The time left on the car is green, yellow or red by traffic, like the route line.
+- The time left on the car is green, yellow or red by traffic, as on the phone's bar.
 - Distances on the car show feet or meters near a turn, then miles or kilometers to a tenth.
 - The car's settings cover spoken directions, lane guidance, avoiding tolls, highways and ferries,
   and the traffic layer. With lane guidance off the car's turn card does not grow near a turn;

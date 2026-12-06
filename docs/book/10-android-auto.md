@@ -308,9 +308,10 @@ session's place list is not allowed on that display and crashes the app there.
 - Lanes are a bitmap of the phone card's lane arrows, up to eight lanes: in a lane you can use,
   the arrow for this turn is white, and everything else is gray, with a short dash between lanes.
   With lane guidance off (`CarLanes`) no step carries lanes.
-- The time left is colored by traffic with the route line's thresholds: red when the live time
-  runs more than 40% over the typical time, yellow over 15%, green below. A route without live
-  traffic leaves it the host's default color.
+- The time left is colored by the route's traffic grade, as the phone's bar is: red when the
+  live time runs more than 40% over the typical time and adds at least 5 minutes, yellow over 15%
+  with at least 2 minutes, green otherwise. A route without live traffic leaves it the host's
+  default color.
 - A step's text is its short form (`NavStrings.cue`): "Exit 72B toward CA 113 N" in place of
   "Take exit 72B toward CA 113 North: Woodland". The host cuts the turn card to two lines and the
   "then" strip to one, and the arrow already shows the side, so the words lead with the exit

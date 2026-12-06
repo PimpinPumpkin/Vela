@@ -1770,7 +1770,7 @@ fun MapScreen(
                         paused = state.navPaused,
                         onStop = requestEndNav,
                         onSteps = close,
-                        trafficRatio = state.etaTrafficRatio,
+                        traffic = state.etaTraffic,
                         showListButton = false,
                         handleUp = false,
                         roadName = barRoadName(state),
@@ -1906,7 +1906,7 @@ fun MapScreen(
                             stopsRow = { app.vela.ui.nav.NavStopsRow(stopLabels, onEdit = vm::openStopsEditor, onRemoveNext = vm::removeNextStop) },
                         )
                     },
-                    trafficRatio = state.etaTrafficRatio,
+                    traffic = state.etaTraffic,
                     showListButton = navListButton,
                     onPause = if (navPauseInBar) vm::toggleNavPause else null,
                     // Measured AFTER the padding → the bar surface itself; navBarClearance adds the

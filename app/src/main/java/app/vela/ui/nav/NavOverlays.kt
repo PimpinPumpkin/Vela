@@ -1262,7 +1262,7 @@ fun NavControls(
     paused: Boolean = false,
     onStop: () -> Unit,
     onSteps: () -> Unit,
-    trafficRatio: Double? = null,
+    traffic: app.vela.core.model.TrafficGrade? = null,
     showListButton: Boolean = true, // false = the chevron handle alone (a focusable button itself)
     // A drag that commits reports how far the bar's top edge had risen (px), so the step sheet
     // can take over from exactly there instead of sliding in from the screen bottom.
@@ -1352,7 +1352,7 @@ fun NavControls(
             paused = paused,
             onStop = onStop,
             onSteps = onSteps,
-            trafficRatio = trafficRatio,
+            traffic = traffic,
             showListButton = showListButton,
             handleUp = true,
             roadName = roadName,
@@ -1461,7 +1461,7 @@ fun NavBarTop(
     paused: Boolean = false,
     onStop: () -> Unit,
     onSteps: () -> Unit,
-    trafficRatio: Double?,
+    traffic: app.vela.core.model.TrafficGrade?,
     showListButton: Boolean,
     handleUp: Boolean,
     roadName: String? = null,
@@ -1478,13 +1478,13 @@ fun NavBarTop(
     val barDim = look.dim
     // No-traffic-signal ETA: Google's bar reads white-on-black here, not the
     // sheet ink - the bar is a black pill in both themes (see NavControls).
-    val etaColor = when {
-        trafficRatio == null -> look.ink
-        trafficRatio > 1.4 -> SheetPalette.TrafficRed
-        trafficRatio > 1.15 -> SheetPalette.TrafficAmber
+    val etaColor = when (traffic) {
+        null -> look.ink
+        app.vela.core.model.TrafficGrade.HEAVY -> SheetPalette.TrafficRed
+        app.vela.core.model.TrafficGrade.MODERATE -> SheetPalette.TrafficAmber
         // Good-traffic green on the black pill: Google's vivid green, not the deep
         // light-theme value. A themed light bar takes the deep one.
-        else -> if (look.onDark) androidx.compose.ui.graphics.Color(0xFF4CAF50) else androidx.compose.ui.graphics.Color(0xFF188038)
+        app.vela.core.model.TrafficGrade.LIGHT -> if (look.onDark) androidx.compose.ui.graphics.Color(0xFF4CAF50) else androidx.compose.ui.graphics.Color(0xFF188038)
     }
     Column {
         // The handle: a grab bar that says "this lifts" (or "this closes", pointing down on the
