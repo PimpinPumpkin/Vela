@@ -1240,8 +1240,8 @@
     <string name="exp_chooser_share_text">Aanwijzingen naar %1$s: %2$s, %3$s</string>
     <string name="settings_flock_route_alert">Bewakingscamera\'s vermijden</string>
     <string name="settings_flock_detour">Zijstraten proberen om camera\'s heen</string>
-    <string name="settings_flock_detour_hint">Als de beste route nog steeds langs camera\'s komt, probeert Vela bij elke camera een punt net naast de weg en plant de route daarlangs, zoals je zelf zou doen door de kaart lang ingedrukt te houden. Een route die binnen dezelfde kleine omweg langs minder camera\'s komt, gaat naar de top van de lijst. Kost een paar extra routeverzoeken per rit. Standaard uit.</string>
-    <string name="settings_flock_route_alert_hint">Telt de kentekencamera\'s (Flock) op elke route (een camera die op een kruisende weg is gericht telt niet mee, want die leest het kruisende verkeer) en kiest automatisch een route met minder camera\'s als die maar iets langer duurt. Je wordt nooit ver omgeleid, dus waar camera\'s onvermijdelijk zijn, zie je alleen de aantallen en is de keuze aan jou. Houd de kaart lang ingedrukt om zelf via een punt te rijden. Standaard uit.</string>
+    <string name="settings_flock_detour_hint">Zoekt ook naar een manier om elke camera op een nabijgelegen straat te vermijden. Een omweg die langs minder camera\'s gaat, binnen dezelfde extra tijd, krijgt de voorkeur, of als tweede onder een opgeslagen route. Gebruikt een paar extra route-aanvragen per rit. Standaard uitgeschakeld.</string>
+    <string name="settings_flock_route_alert_hint">Toont het aantal kentekencamera\'s op elke route, en plaatst de route met de minste bovenaan de lijst als het niet meer dan 10 minuten extra kost (minder bij korte ritten). Een opgeslagen route blijft bovenaan staan. Standaard uitgeschakeld.</string>
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Komt langs %1$d camera minder dan de snelste route</item>
         <item quantity="other">Komt langs %1$d camera\'s minder dan de snelste route</item>
@@ -1659,4 +1659,17 @@
     <string name="place_bike_share_ebike">E-bike</string>
     <string name="place_bike_share_at">%1$s bij %2$s</string>
     <string name="place_bike_share_none">Even geen deelfietsrit voor deze op dit moment</string>
+    <string name="place_phone_copied">Telefoonnummer gekopieerd</string>
+    <string name="place_hours_copied">Uren gekopieerd</string>
+    <string name="place_bike_share_no_stops">Deelfietsstation neemt nog geen stops</string>
+    <string name="place_bike_share_now_only">Deelfietsstation is alleen om nu te vertrekken</string>
+    <string name="place_bike_share_own_bike">Jouw fiets</string>
+    <string name="place_bike_share_updated_now">Zojuist bijgewerkt</string>
+    <plurals name="place_bike_share_updated_min">
+        <item quantity="one">%d min. geleden bijgewerkt</item>
+        <item quantity="other">%d min. geleden bijgewerkt</item>
+    </plurals>
+    <string name="settings_hub_backup_sub">Instellingen overzetten naar een andere telefoon</string>
+    <string name="settings_theme_amoled_for_dark">AMOLED zwart voor donker</string>
+    <string name="settings_theme_amoled_for_dark_hint">Wanneer de app of de kaart vanzelf donker wordt, met het systeem, bij zonsondergang of tijdens een nachtelijke rit, wordt deze volledig zwart in plaats van donkergrijs.</string>
 </resources>
