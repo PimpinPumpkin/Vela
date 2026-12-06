@@ -3812,7 +3812,7 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
 - `placesNavHold` hides the places icon layers for `NAV_PLACES_HOLD_MS` (7 s) from the start of
   a driving trip, so their sources request no tiles: seconds 4 to 6 ran 16/7/23 fps shown and
   29/45/50 hidden. A style reload mid-hold rebuilds through `applyOpenPlacesHidden`.
-- Drive navigation hides `road_one_way_arrow` and `road_one_way_arrow_opposite`.
+- Drive navigation hides every look's one-way arrows (`MapLayerOrder.ONE_WAY_ARROWS`).
 - The voice speaks at `PiperSynth.SPEAK_PRIORITY` (nice 8, foreground group). At the default
   priority it held the map at 2 to 30 fps; `BACKGROUND` puts a prompt ten seconds out. An
   imminent-turn prompt and the opener (`interrupt = true`) keep the default. No prompt is

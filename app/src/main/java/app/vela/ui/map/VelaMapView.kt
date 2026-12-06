@@ -1993,10 +1993,11 @@ fun VelaMapView(
                     // real landmarks - Google keeps major water names in nav too; a viewport has
                     // a handful at most, so the cost is noise). Town/city/state stay likewise.
                     "label_other", "label_village",
-                    // One-way arrows (2026-09-29): a symbol every few dozen meters along every
-                    // one-way street from z16, the nav zoom; the route line says which way to go.
-                    "road_one_way_arrow", "road_one_way_arrow_opposite",
                 ).mapNotNull { style.getLayer(it) } +
+                    // Every look's one-way arrows (2026-09-29): a symbol every few dozen meters
+                    // along every one-way street from z16, the nav zoom; the route line says which
+                    // way to go.
+                    MapLayerOrder.ONE_WAY_ARROWS.mapNotNull { style.getLayer(it) } +
                     style.layers.filter { it.id.startsWith("vela-addr-") }
                 ).forEach { it.setProperties(PropertyFactory.visibility(dvis)) }
         }
