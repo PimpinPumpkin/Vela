@@ -297,7 +297,7 @@ class CalibrationStore @Inject constructor(
             val s = raw?.trim()?.trimEnd('/') ?: return null
             if (!s.startsWith("https://") || s.length > 300 || !s.all { it.code in 0x21..0x7E }) return null
             if ('?' in s || '#' in s) return null
-            return s.takeIf { runCatching { !URI(it).host.isNullOrBlank() }.getOrDefault(false) }
+            return s.takeIf { runCatching { !java.net.URI(it).host.isNullOrBlank() }.getOrDefault(false) }
         }
 
         /** The last applied bundle, readable WITHOUT an injected store - the view layer's

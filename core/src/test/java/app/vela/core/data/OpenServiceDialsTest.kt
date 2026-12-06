@@ -33,7 +33,7 @@ class OpenServiceDialsTest {
         assertEquals(60_000L, d.bikeShareRefreshMs(c))
         assertEquals(600_000L, d.bikeShareGroupsMs(c))
         assertFalse(d.nominatimOff(c))
-        assertEquals(1_000L, d.nominatimGapMs(c))
+        assertEquals(0L, d.nominatimGapMs(c))
     }
 
     @Test fun aPushedDialChangesTheLimit() {
@@ -69,9 +69,10 @@ class OpenServiceDialsTest {
         assertEquals(15.0, d.transitStopsMinZoom(low), 0.0)
         assertEquals(30_000L, d.bikeShareRefreshMs(low))
         assertEquals(300_000L, d.bikeShareGroupsMs(low))
-        // Nominatim's gap can only be raised: one lookup a second is their policy.
-        assertEquals(1_000L, d.nominatimGapMs(low))
+        // Nominatim's gap is off at 0; any gap pushed is at least a second, their policy.
+        assertEquals(0L, d.nominatimGapMs(low))
         assertEquals(1_000L, d.nominatimGapMs(with("nominatimGapMs" to 400.0)))
+        assertEquals(0L, d.nominatimGapMs(with("nominatimGapMs" to -5.0)))
         val high = with(
             "overpassCooldownSec" to 1e9, "osrmTries" to 99.0, "valhallaTries" to 99.0,
             "transitLineCells" to 1e6, "transitLineConcurrency" to 64.0, "transitStopsMinZoom" to 22.0,
@@ -104,7 +105,7 @@ class OpenServiceDialsTest {
             assertEquals(15.0, d.transitStopsMinZoom(c), 0.0)
             assertEquals(60_000L, d.bikeShareRefreshMs(c))
             assertEquals(600_000L, d.bikeShareGroupsMs(c))
-            assertEquals(1_000L, d.nominatimGapMs(c))
+            assertEquals(0L, d.nominatimGapMs(c))
             assertFalse(d.overpassOff(c) || d.openRouterOff(c) || d.transitousOff(c) || d.nominatimOff(c))
         }
     }

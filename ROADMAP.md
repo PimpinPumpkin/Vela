@@ -956,11 +956,14 @@ off the list when it has been.
   and no bike-share request with the chip off. Not seen: a feed with dock counts, the guide moving
   on at the return station with a real fix, the classic panel, English, the light theme, "Use
   less data" and a D-pad device.
-- The remote limits of the open services (SPEC 11, Community services): Nominatim lookups at
-  least a second apart, Overpass left alone for a minute after every mirror refused, and the
-  addresses, off switches and dials of Overpass, OSRM, Valhalla and Transitous. Unit tests for
-  each clamp, switch, the cooldown and the gate. Not yet seen on a phone: two pins dropped
-  inside a second, a trip link with many bare points, and a bundle that sets any of them.
+- The remote limits of the open services (SPEC 11, Community services): Overpass left alone for
+  a minute after every mirror refused; a Nominatim gap, off by default, that a bundle can set to
+  a second or more; and the addresses, off switches and dials of Overpass, OSRM, Valhalla and
+  Transitous. Unit tests for each clamp, switch, the cooldown and the gate. Not yet seen on a
+  phone: a bundle that sets any of them, and a trip link with many bare points under a gap.
+- Address lookups without Nominatim: Nominatim's policy limits the whole app to one lookup a
+  second and asks for caching. Planned: the downloaded address packs and a phone cache first,
+  then house-number tiles baked in CI and served as static files, Nominatim last.
 
 ### Open from the October 2026 audit
 

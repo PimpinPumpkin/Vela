@@ -23,7 +23,7 @@ object OpenServiceDials {
     const val TRANSIT_STOPS_MIN_ZOOM = 15.0
     const val BIKE_SHARE_REFRESH_MS = 60_000L
     const val BIKE_SHARE_GROUPS_MS = 10 * 60_000L
-    const val NOMINATIM_GAP_MS = 1_000L
+    const val NOMINATIM_GAP_MS = 0L
 
     // --- Overpass ---------------------------------------------------------------------------
 
@@ -91,8 +91,11 @@ object OpenServiceDials {
     /** `nominatimOff`: no reverse lookup is made; each caller sees a failed one. */
     fun nominatimOff(c: Calibration = source()): Boolean = c.switch("nominatimOff")
 
-    /** The least time between two reverse lookups, app-wide ([NominatimGate]). Dial
-     *  `nominatimGapMs`, 1000 to 10000: Nominatim's policy is one request a second at most, so it
-     *  can only be raised. */
-    fun nominatimGapMs(c: Calibration = source()): Long = c.dial("nominatimGapMs", NOMINATIM_GAP_MS.toDouble()).coerceIn(1000.0, 10_000.0).toLong()
+    /** The least time between two reverse lookups on this phone ([NominatimGate]). Dial
+     *  `nominatimGapMs`: 0, the default, spaces nothing; any value above 0 is 1000 to 10000, since
+     *  Nominatim's policy is one request a second at most. */
+    fun nominatimGapMs(c: Calibration = source()): Long {
+        val v = c.dial("nominatimGapMs", NOMINATIM_GAP_MS.toDouble())
+        return if (v <= 0.0) 0L else v.coerceIn(1000.0, 10_000.0).toLong()
+    }
 }

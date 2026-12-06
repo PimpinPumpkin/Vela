@@ -15,8 +15,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Nominatim lookups keep their gap app-wide (SPEC 11, Community services): a second caller
- *  waits its turn, none is dropped, and `nominatimOff` reads as a failed lookup. */
+/** Nominatim lookups keep a pushed gap (SPEC 11, Community services): a second caller waits its
+ *  turn, none is dropped, and `nominatimOff` reads as a failed lookup. With no dial, nothing waits. */
 class NominatimGateTest {
     private var now = 0L
     private val slept = mutableListOf<Long>()
@@ -32,7 +32,7 @@ class NominatimGateTest {
     @After fun tearDown() { OpenServiceDials.source = { CalibrationStore.latest } }
 
     @Test fun theFirstLookupGoesAtOnceAndTheNextWaitsASecond() = runBlocking {
-        use()
+        use("nominatimGapMs" to 1000.0)
         val g = gate()
         assertEquals("a", g.pass { "a" })
         assertEquals(emptyList<Long>(), slept)
@@ -46,7 +46,7 @@ class NominatimGateTest {
     }
 
     @Test fun callersAtOnceAreSpacedInOrderAndNoneIsDropped() = runBlocking {
-        use()
+        use("nominatimGapMs" to 1000.0)
         val g = gate()
         val starts = mutableListOf<Pair<Int, Long>>()
         val got = (1..5).map { i -> async { g.pass { starts += i to now; i } } }.awaitAll()
@@ -74,14 +74,14 @@ class NominatimGateTest {
         assertNull(g.pass { ran = true; "x" })
         assertTrue(!ran)
         // Back on: the next lookup goes at once, the off ones used no turn.
-        use()
+        use("nominatimGapMs" to 1000.0)
         assertEquals("y", g.pass { "y" })
         assertEquals(emptyList<Long>(), slept)
     }
 
     @Test fun aCallerCanceledWhileWaitingUsesNoTurn() = runBlocking {
-        use()
-        // Real time on a short gap: the clamp keeps the dial at 1 s, so this gate reads the
+        use("nominatimGapMs" to 1000.0)
+        // Real time on a short gap: the clamp keeps a pushed dial at 1 s, so this gate reads the
         // real clock and is canceled well inside its wait.
         val g = NominatimGate()
         g.pass { 0 }
@@ -96,5 +96,14 @@ class NominatimGateTest {
         val waitedMs = (System.nanoTime() - t0) / 1_000_000
         // Its wait is only what was left of the first lookup's gap, never a second gap.
         assertTrue("waited $waitedMs ms", waitedMs < 1_000)
+    }
+
+    @Test fun withNoDialNoLookupWaits() = runBlocking {
+        use()
+        val g = gate()
+        assertEquals("a", g.pass { "a" })
+        assertEquals("b", g.pass { "b" })
+        assertEquals("c", g.pass { "c" })
+        assertEquals(emptyList<Long>(), slept)
     }
 }

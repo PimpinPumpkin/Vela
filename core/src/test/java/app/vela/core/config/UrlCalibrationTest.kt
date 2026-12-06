@@ -215,8 +215,13 @@ class UrlCalibrationTest {
     @Test fun `every https string in the compiled calibration is a checked request url`() {
         val urls = Calibration::class.java.declaredFields
             .filter { it.type == String::class.java && !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+            .filter { it.name !in COMMUNITY_SERVICE_FIELDS }
             .mapNotNull { f -> f.isAccessible = true; (f.get(d) as? String)?.takeIf { it.startsWith("https://") }?.let { f.name to it } }
         assertTrue(urls.size >= d.requestUrls.size)
         for ((name, url) in urls) assertTrue("$name is not in requestUrls", url in d.requestUrls)
     }
+
+    /** The open services' addresses are not Google requests: `CalibrationStore.serviceUrl` checks
+     *  them, not the Google host list (SPEC 11, Community services). */
+    private val COMMUNITY_SERVICE_FIELDS = setOf("osrmBaseUrl", "valhallaBaseUrl", "transitousBaseUrl")
 }

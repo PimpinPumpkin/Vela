@@ -39,13 +39,14 @@ class TuningDialsTest {
 
     /**
      * Every dial read in the main sources. A read is a call of `tune`, `AppTune.value`, `.on`,
-     * `.localOn`, `.local` or `.text`, or of a wrapper that forwards its key to one (`dial` in
-     * RecheckDials, `tuneOn` in MapViewModel), with a string literal for its key. A read whose key
+     * `.localOn`, `.local` or `.text`, or of a wrapper that forwards its key to one (`dial`,
+     * `switch` and `ageMs` in the dial helpers, `tuneOn` in MapViewModel), with a string literal
+     * for its key. A read whose key
      * is not a literal must be one of [forwarded]; anything else fails, so a new wrapper or a
      * built key is handled here on purpose.
      */
     private fun reads(): List<Read> {
-        val call = Regex("""(?<![\w])(tune|dial|tuneOn|AppTune\.(?:value|on|localOn|local|text))\(\s*(?:"([^"]*)"|([^\s,)]+))""")
+        val call = Regex("""(?<![\w])(tune|dial|tuneOn|switch|ageMs|AppTune\.(?:value|on|localOn|local|text))\(\s*(?:"([^"]*)"|([^\s,)]+))""")
         val declaration = Regex("""fun\s+(?:[\w.<>]+\.)?$""")
         val out = mutableListOf<Read>()
         val unknown = mutableListOf<String>()
@@ -66,8 +67,8 @@ class TuningDialsTest {
                             out += Read(literal, local, where)
                             continue
                         }
-                        val key = forwarded(file, line, m.groupValues[3])
-                        if (key == null) unknown += "$where: ${t.take(120)}" else if (key.isNotEmpty()) out += Read(key, local, where)
+                        val keys = forwarded(file, line, m.groupValues[3])
+                        if (keys == null) unknown += "$where: ${t.take(120)}" else keys.forEach { out += Read(it, local, where) }
                     }
                 }
             }
@@ -77,18 +78,28 @@ class TuningDialsTest {
         return out
     }
 
-    /** A read whose key is not a literal: "" for a wrapper that forwards its own parameter (its
-     *  callers are matched as reads), the key for a named constant, null for anything else. */
-    private fun forwarded(file: File, line: String, arg: String): String? = when {
-        // AppTune's own readers, RecheckDials' `dial` and MapViewModel's `tuneOn` pass their `key` on.
-        arg == "key" && file.name == "AppTune.kt" -> ""
-        arg == "key" && file.name == "RecheckDials.kt" && "fun Calibration.dial(" in line -> ""
-        arg == "key" && file.name == "MapViewModel.kt" && "fun tuneOn(" in line -> ""
+    /** A read whose key is not a literal: no keys for a wrapper that forwards its own parameter
+     *  (its callers are matched as reads), the keys behind a named constant or a key builder, null
+     *  for anything else. */
+    private fun forwarded(file: File, line: String, arg: String): List<String>? = when {
+        // AppTune's own readers, the dial helpers and MapViewModel's `tuneOn` pass their `key` on.
+        arg == "key" && file.name == "AppTune.kt" -> emptyList()
+        arg == "key" && file.name == "RecheckDials.kt" && "fun Calibration.dial(" in line -> emptyList()
+        arg == "key" && file.name in DIAL_HELPERS &&
+            Regex("""fun (Calibration|TuneRead)\.(dial|switch|ageMs)\(""").containsMatchIn(line) -> emptyList()
+        arg == "key" && file.name == "MapViewModel.kt" && "fun tuneOn(" in line -> emptyList()
         // CarReadiness reads its switch through a constant.
         arg == "SWITCH" && file.name == "CarReadiness.kt" ->
-            Regex("""const val SWITCH = "(\w+)"""").find(file.readText())?.groupValues?.get(1)
+            listOfNotNull(Regex("""const val SWITCH = "(\w+)"""").find(file.readText())?.groupValues?.get(1))
+        // ModeEtaDials builds its key from the travel mode: the `modeEta` literals in its `key()`.
+        arg.startsWith("key(") && file.name == "MapAskDials.kt" ->
+            Regex(""""(modeEta\w+)"""").findAll(file.readText()).map { it.groupValues[1] }.distinct().toList()
+        // FixAge.ageMs is a fix's age, not a dial.
+        "FixAge.ageMs(" in line -> emptyList()
         else -> null
     }
+
+    private val DIAL_HELPERS = setOf("DirectionsDials.kt", "FanoutDials.kt", "OpenServiceDials.kt", "MapAskDials.kt")
 
     private class Row(val key: String, val reach: String, val line: String)
 

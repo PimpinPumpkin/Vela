@@ -46,9 +46,10 @@ saved, each row with a pin toggle.
 While you type, the text goes to Google's autocomplete on each pause, to Photon when it starts
 with a house number, and to Google's search only when the autocomplete does not answer. A
 contact's address string is sent to the geocoder when you pick the row. The name stays on the
-phone. A long press on the map is a reverse geocode and goes to OpenStreetMap's Nominatim, at
-most one lookup a second for the whole app, as its usage policy asks. A second lookup waits its
-turn; none is dropped ([SPEC 11](../../SPEC.md#community-services)).
+phone. A long press on the map is a reverse geocode and goes to OpenStreetMap's Nominatim. The
+remote settings can space lookups a second or more apart, as its usage policy asks, or switch
+them off; a spaced lookup waits its turn and none is dropped
+([SPEC 11](../../SPEC.md#community-services)).
 
 ## How it is decided
 
