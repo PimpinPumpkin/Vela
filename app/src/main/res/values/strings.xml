@@ -1428,7 +1428,7 @@
     <string name="car_check_no_play_body">It needs Google Play services.</string>
     <!-- The one-time Android Auto card on the map. %1$s is the name of an app that replaces Android Auto, such as Gearslip. -->
     <string name="car_prompt_title">Vela in your car</string>
-    <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Settings > Android Auto shows how to change that, and names %1$s, a free and open source Android Auto replacement.</string>
+    <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Installing Vela again with King Installer can fix that, and Settings > Android Auto shows how. %1$s, a free and open source Android Auto replacement, can also show Vela on your car\'s screen.</string>
     <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
     <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
     <string name="car_prompt_open">Show me</string>

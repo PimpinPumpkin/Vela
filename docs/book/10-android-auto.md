@@ -400,14 +400,15 @@ What is established:
 
 A check a user could run is built and not yet turned on: a Settings > Android Auto page and a
 one-time card on the map, both hidden until `setprop debug.vela.tune.carReadiness 1` on a test
-phone. The page lists free and open source Android Auto replacements other people make, on
-every phone: Gearslip, the suggested one and the one the card names, then AARE, Graphene Auto
-and myCar by default, from a list in the remote settings. Each has a line saying how it
-differs; AARE's says it can fetch the certificate many newer cars ask for. On a stock phone
-it adds King Installer as the fiddly way to get Android Auto itself to list Vela, marks done or
-not what Vela can read (Android Auto installed, the install recorded as Play's), and describes
-Android Auto's Unknown sources switch, which another app cannot read, with the update hold. What each state shows and when the card appears
-are in [SPEC 10.6](../../SPEC.md#106-android-auto).
+phone. On a stock phone the page leads with King Installer, the way to get Google's own
+Android Auto to list Vela: it marks done or not what Vela can read (Android Auto installed, the
+install recorded as Play's) and describes Android Auto's Unknown sources switch, which another
+app cannot read, with the update hold. The card there names King Installer first too. Then, on
+every phone, the page lists free and open source Android Auto replacements other people make:
+Gearslip, the suggested one and the one the card names, then AARE, Graphene Auto and myCar by
+default, from a list in the remote settings. Each has a line saying how it differs; AARE's says
+it can fetch the certificate many newer cars ask for. What each state shows and when the card
+appears are in [SPEC 10.6](../../SPEC.md#106-android-auto).
 
 Vela has no code that gets past the check. A Google Play listing is not the route for now. The
 open work is in [ROADMAP](../../ROADMAP.md) and the pinned issue #179.

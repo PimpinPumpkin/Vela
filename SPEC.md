@@ -8330,7 +8330,9 @@ the same `:core` singletons as the phone (`CarDeps`).
   GrapheneOS, Google's Android Auto lists only apps installed from the Play Store
   ([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)). It checks the install
   source, and an install through `adb install -i` or King Installer is not listed there. With no
-  Play services, a note that Android Auto cannot run. Then, on every phone, "Android Auto
+  Play services, a note that Android Auto cannot run. A stock phone then gets "Listing Vela in
+  Android Auto" and "Steps Vela cannot check" (below), ahead of the replacements because King
+  Installer keeps Google's own Android Auto. Then, on every phone, "Android Auto
   replacements": one row per entry of the remote `carApps` list (11), by default Gearslip,
   AARE, Graphene Auto and myCar. Each row has the app's name and a line about it, and opens the
   app's page. The line is the entry's own `note` when the list gives one, else the app's built-in
@@ -8339,19 +8341,19 @@ the same `:core` singletons as the phone (`CarDeps`).
   for GrapheneOS, with no usage reports", myCar "Gearslip with extra features". Any other app
   gets the shared line ("Free and open source. It shows Vela on your car's screen in place of
   Android Auto."). The first row is the suggested one and its line starts "Suggested." The list
-  is remote because these apps are forks that come and go. A stock phone then gets "Listing Vela in
-  Android Auto": King Installer, said to work but to take several steps that an update can undo;
-  Android Auto installed, and the install recorded as Play's, each marked done or not; "Read the
-  setup guide", which opens `VelaLinks.androidAutoGuide()`. Last, "Steps Vela cannot check":
-  Unknown sources, Android Auto's own setting, which another app cannot read, and the update
-  hold. Each item is a focus stop, so a keypad steps through the page. The page reads again each
+  is remote because these apps are forks that come and go. "Listing Vela in Android Auto": King
+  Installer, said to work but to take several steps that an update can undo; Android Auto
+  installed, and the install recorded as Play's, each marked done or not; "Read the setup guide",
+  which opens `VelaLinks.androidAutoGuide()`. "Steps Vela cannot check": Unknown sources, Android
+  Auto's own setting, which another app cannot read, and the update hold. Each item is a focus stop, so a keypad steps through the page. The page reads again each
   time it resumes.
   `setprop debug.vela.tune.carCheck <n>` (adb only) stands in a phone state: 1 not recorded, 2
   ready, 3 sandboxed, 4 no Play with Android Auto, 5 no Android Auto.
 - The one-time card on the map ("Vela in your car", `CarPrompt`) shows where Android Auto is
   installed and would not list Vela (`CarReadiness.card`): not recorded as Play's, sandboxed
   Play whatever the record, or no Play services. Each text names one app, the first `carApps`
-  entry (`CarReadiness.cardName`), passed in as an argument. "Show me"
+  entry (`CarReadiness.cardName`), passed in as an argument. The not-recorded text (a stock
+  phone) names King Installer first and the app second. "Show me"
   opens Settings > Android Auto. Either button writes `car_prompt_done` in `vela_onboarding`, so
   it shows once. `CarPromptCheck` decides once per launch, `CARD_DELAY_MS` (8 s) after the map
   opens, and never on a launch that armed another one-time prompt (`Onboarding.promptThisLaunch`:

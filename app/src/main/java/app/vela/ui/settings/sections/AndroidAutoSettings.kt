@@ -42,11 +42,12 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings > Android Auto (SPEC 10.6), offered only with `CarReadiness.enabled`. Sandboxed Play
- * and no Play get a note first. Every phone then gets the Android Auto replacements, the suggested
- * one first, each with its own line. A stock phone gets King Installer after them, with what Vela reads itself ([CarReadiness.read]: Android
- * Auto installed, the install recorded as Play's) shown as done or not done; Unknown sources,
- * which only Android Auto can see, and the update hold are steps described. Read again each time
- * the page resumes, so installing Android Auto shows on return.
+ * and no Play get a note first. A stock phone gets King Installer first, with what Vela reads
+ * itself ([CarReadiness.read]: Android Auto installed, the install recorded as Play's) shown as
+ * done or not done, then Unknown sources, which only Android Auto can see, and the update hold as
+ * steps described. Every phone then gets the Android Auto replacements, the suggested one first,
+ * each with its own line. Read again each time the page resumes, so installing Android Auto shows
+ * on return.
  */
 @Composable
 internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
@@ -59,7 +60,8 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_android_auto), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
         val c = check ?: return@SettingsScaffold
-        // The first focus stop takes topRow: the note where there is one, else the first app.
+        // The first focus stop takes topRow: the note where there is one, else King Installer,
+        // which leads on a stock phone. The replacements come after it there, first elsewhere.
         val note = when (c.state) {
             CarState.SANDBOXED -> R.string.car_check_sandboxed_title to R.string.car_check_sandboxed_body
             CarState.NO_PLAY -> R.string.car_check_no_play_title to R.string.car_check_no_play_body
@@ -70,18 +72,13 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
                 CheckRow(Sym.Warning, false, stringResource(note.first), stringResource(note.second), topRow)
             }
         }
-        SettingsGroup(title = stringResource(R.string.car_alt_title)) {
-            val shared = stringResource(R.string.car_alt_body)
-            CarReadiness.apps().forEachIndexed { i, app ->
-                if (i > 0) GroupDivider()
-                val line = app.note ?: CarReadiness.noteRes(app.url)?.let { stringResource(it) } ?: shared
-                val body = if (i == 0) stringResource(R.string.car_alt_suggested, line) else line
-                ReplacementRow(app.name, body, app.url, if (i == 0 && note == null) topRow else Modifier)
-            }
-        }
-        if (c.play == PlayServices.SYSTEM) {
+        val stock = c.play == PlayServices.SYSTEM
+        if (stock) {
             SettingsGroup(title = stringResource(R.string.car_check_listing_title)) {
-                CheckRow(Sym.Info, false, stringResource(R.string.car_check_king_title), stringResource(R.string.car_check_king_body))
+                CheckRow(
+                    Sym.Info, false, stringResource(R.string.car_check_king_title), stringResource(R.string.car_check_king_body),
+                    if (note == null) topRow else Modifier,
+                )
                 GroupDivider()
                 if (c.autoInstalled) {
                     CheckRow(Sym.CheckCircle, true, stringResource(R.string.car_check_auto_yes), null)
@@ -104,6 +101,15 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
                 CheckRow(Sym.Info, false, stringResource(R.string.car_check_unknown_title), stringResource(R.string.car_check_unknown_body))
                 GroupDivider()
                 CheckRow(Sym.Info, false, stringResource(R.string.car_check_updates_title), stringResource(R.string.car_check_updates_body))
+            }
+        }
+        SettingsGroup(title = stringResource(R.string.car_alt_title)) {
+            val shared = stringResource(R.string.car_alt_body)
+            CarReadiness.apps().forEachIndexed { i, app ->
+                if (i > 0) GroupDivider()
+                val line = app.note ?: CarReadiness.noteRes(app.url)?.let { stringResource(it) } ?: shared
+                val body = if (i == 0) stringResource(R.string.car_alt_suggested, line) else line
+                ReplacementRow(app.name, body, app.url, if (i == 0 && note == null && !stock) topRow else Modifier)
             }
         }
         Spacer(Modifier.height(56.dp))
