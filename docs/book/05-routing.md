@@ -452,6 +452,13 @@ not read as turning round again. A route can also go on ahead and then turn roun
 line: a U-turn in the road 600 m on, or right up a side street, a U-turn there and left back
 onto the road the other way. It counts as turning round further on when, in its first 1,500 m,
 50 m or more of it runs back within 15 m of its own earlier line (`RouteGeometry.doublesBack`).
+A route that loops off its road and back counts the same (`RouteGeometry.loopsBack`), when the
+loop starts in its first 5 km: it drives a stretch twice the same way (off the road, round, and
+back on behind where it left), or it makes four or more short turns in a row, each within 120 m
+of the last, and then runs along the road it left, either way, within 25 m. That is the open
+router going round a small block off the next exit of a divided highway and back down its far
+side, where Google turns once at the end of the ramp; the far side is too far off for
+`doublesBack`. The first 100 m are left out, the way out of a lot.
 Both routers'
 routes are tested, the open router's alternates included (`forwardPick`), with the same price
 limit, and ranked: going on first, then turning round further on (round a block, or back from

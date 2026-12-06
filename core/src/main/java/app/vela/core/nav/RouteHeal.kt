@@ -15,8 +15,9 @@ object RouteHeal {
     fun degraded(r: Route): Boolean = !r.hasRealSteps || !r.hasLiveTraffic || r.namesShort
 
     /** [r] is not Google's line: the open router's own route or an on-device one. A drive takes
-     *  one only when every Google route turned the car round or Google was out, and goes back to
-     *  Google's line once a re-check brings it (the "line" gain). */
+     *  one when every Google route turned the car round, when Google was out, or when a reroute
+     *  could not name Google's line in time ([Route.standIn]), and goes back to Google's line once
+     *  a re-check brings it (the "line" gain, or [standIn] on another course). */
     fun offGoogleLine(r: Route): Boolean =
         r.source == RouteSource.OSRM || r.source == RouteSource.OBF || r.source == RouteSource.GRAPHHOPPER
 
@@ -50,15 +51,29 @@ object RouteHeal {
     private fun googleLine(r: Route): Boolean =
         r.source == RouteSource.GOOGLE_HYBRID || r.source == RouteSource.GOOGLE_LINE_NAMED
 
+    /**
+     * Whether the open router's [route], in a reroute's answer that does not lead with Google's
+     * line, stands in for it ([Route.standIn]): Google gave no route in time ([googleBack] false),
+     * its best route goes another way that was not named in time ([googleElsewhere]), or [route]
+     * loops off its road and back ([app.vela.core.data.RouteGeometry.loopsBack]). A route taken
+     * because every Google route turned the car round is not one unless it loops: the reroute
+     * chose it.
+     */
+    fun reroutesStandIn(route: Route, googleBack: Boolean, googleElsewhere: Boolean): Boolean =
+        offGoogleLine(route) && (!googleBack || googleElsewhere ||
+            app.vela.core.data.RouteGeometry.loopsBack(route, route.legs.firstOrNull()?.distanceMeters ?: Double.MAX_VALUE))
+
     /** What a re-check's [candidate] does for [current] when [current] is a stand-in. */
     enum class StandIn { NO, WAIT, SWITCH }
 
     /**
      * A STAND-IN is a route planned on the phone ([Route.isOffline]) because the network failed
      * while the route was fetched (leaving home Wi-Fi) or while the car was off its route in a
-     * dead spot. Google's route takes its place on other roads too ([StandIn.SWITCH]): the driver
-     * never chose the stand-in, its time has no traffic to weigh Google's against, and a much
-     * longer Google route most often goes round something the phone's map does not know is shut.
+     * dead spot, or the open router's route a reroute took in place of Google's line
+     * ([Route.standIn]: Google late, its line not named in time, or a route that loops off its
+     * road and back). Google's route takes its place on other roads too ([StandIn.SWITCH]): the
+     * driver never chose the stand-in, a reroute leads with Google's line whenever it has one, and
+     * a much longer Google route most often goes round something the open map does not know is shut.
      * It switches at once, near turn or not, as Google does: waiting sent the car down the
      * stand-in's turn, which Google's route does not take. It waits ([StandIn.WAIT]) only when
      * the candidate's first turn is already out of reach ([firstTurnOutOfReach], the reroute's
@@ -69,7 +84,7 @@ object RouteHeal {
      * round. The same roads come back through [gains].
      */
     fun standIn(current: Route, candidate: Route, lineOk: Boolean, firstTurnOutOfReach: Boolean, turnsRoundHere: Boolean = false): StandIn {
-        if (!current.isOffline || !googleLine(candidate) || !candidate.drivable) return StandIn.NO
+        if (!(current.isOffline || current.standIn) || !googleLine(candidate) || !candidate.drivable) return StandIn.NO
         if (!candidate.hasRealSteps || candidate.namesShort || !candidate.hasLiveTraffic) return StandIn.NO
         if (turnsRoundHere) return StandIn.WAIT
         if (!lineOk) return StandIn.NO

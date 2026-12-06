@@ -304,6 +304,11 @@ data class Route(
     // not honor). The picker says so instead of a traffic word: an offline route has no live
     // traffic and the user should know which kind they are looking at (issue #350).
     val offline: Boolean = false,
+    /** The open router's route a reroute took in place of Google's line: Google was not back in
+     *  time, its best route goes another way that could not be named within the reroute's wait,
+     *  or this route loops off its road and back (`RouteGeometry.loopsBack`). A re-check's Google
+     *  line replaces it as it does a route planned on the phone (`RouteHeal.standIn`). */
+    val standIn: Boolean = false,
     /** The ORDERED waypoint list this route was built through when the chooser's camera pass
      *  added side-street detour points to the user's stops (issue #600): the user's stops plus the
      *  invisible detour vias, in travel order. Empty for every ordinary route. Nav starts a drive on

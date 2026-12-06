@@ -1393,10 +1393,12 @@ class NavSession @Inject constructor(
             } == true
             val lineOk = mode == TravelMode.DRIVE && RouteHeal.offGoogleLine(current) && run {
                 val h = lastBearing ?: movingCourse ?: return@run false
+                val firstLegM = candidate.legs.firstOrNull()?.distanceMeters ?: Double.MAX_VALUE
                 !app.vela.core.data.RouteGeometry.startsAgainst(candidate.polyline, h) &&
                     !app.vela.core.data.RouteGeometry.startsBehind(candidate.polyline, h) &&
                     !app.vela.core.data.RouteGeometry.goesBack(candidate.polyline, trackTo(car, h)) &&
-                    !app.vela.core.data.RouteGeometry.doublesBack(candidate.polyline, candidate.legs.firstOrNull()?.distanceMeters ?: Double.MAX_VALUE)
+                    !app.vela.core.data.RouteGeometry.doublesBack(candidate.polyline, firstLegM) &&
+                    !app.vela.core.data.RouteGeometry.loopsBack(candidate, firstLegM)
             }
             val gains = if (sameCourse && candidate.drivable && !turnsRoundHere) RouteHeal.gains(current, candidate, lineOk) else null
             if (gains != null) {

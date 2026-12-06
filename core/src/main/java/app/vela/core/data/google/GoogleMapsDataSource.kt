@@ -1197,8 +1197,9 @@ class GoogleMapsDataSource @Inject constructor(
             departBearingDeg != null && (RouteGeometry.startsAgainst(r.polyline, departBearingDeg) || RouteGeometry.startsBehind(r.polyline, departBearingDeg))
         }
         val turnsBack: (Route) -> Boolean = { r ->
+            val firstLegM = r.legs.firstOrNull()?.distanceMeters ?: Double.MAX_VALUE
             turnsNow(r) || RouteGeometry.goesBack(r.polyline, behind) ||
-                RouteGeometry.doublesBack(r.polyline, r.legs.firstOrNull()?.distanceMeters ?: Double.MAX_VALUE)
+                RouteGeometry.doublesBack(r.polyline, firstLegM) || RouteGeometry.loopsBack(r, firstLegM)
         }
         val judged = departBearingDeg != null || behind.size >= 2
         val turnRank = { r: Route -> RouteGeometry.turnRank(r, turnsBack, turnsNow) }
@@ -1784,6 +1785,16 @@ class GoogleMapsDataSource @Inject constructor(
                     hybrid != null -> if (topDivergent) emptyList() else open.drop(1)
                     else -> open
                 }
+                // A REROUTE'S ANSWER ON THE OPEN ROUTER'S LINE IN PLACE OF GOOGLE'S STANDS IN FOR IT
+                // (Route.standIn): Google was not back in time, or its best route goes another way
+                // that was not named within the reroute's wait, or the open route loops off its
+                // road and back (RouteGeometry.loopsBack). The re-check's Google line replaces it
+                // at once (RouteHeal.standIn), not only for a ten percent saving: the reroute would
+                // have led with that line had it been ready.
+                fun standInFor(r: Route): Route =
+                    if (bounded && mode == TravelMode.DRIVE && !avoidWanted && !snapWorthIt &&
+                        app.vela.core.nav.RouteHeal.reroutesStandIn(r, googleBack = googleAll.isNotEmpty(), googleElsewhere = gTop != null && hybridStretches.isNotEmpty())
+                    ) r.copy(standIn = true) else r
                 val primary = if (snapWorthIt) (listOf(applyTraffic(trafficRoute!!, gRef, if (hybrid != null) 1.0 else freeFlowCal)) + openOffered.map { applyTraffic(it, gTop, freeFlowCal) })
                     // Avoid on and the open router's top route already follows Google's avoiding
                     // course: that one route IS the avoiding route, but the open router's OTHER
@@ -1791,7 +1802,7 @@ class GoogleMapsDataSource @Inject constructor(
                     // not offered, the same rule as the snapped branch. Before this they were, and
                     // with Google having honored the avoid, without the "may still use" note.
                     else (if (avoidWanted && gTop != null) open.take(1) else open).map {
-                        if (setAside != null) applyTraffic(it, setAside, freeFlowCal = speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal)
+                        standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
                     }
                 // ALTERNATES to choose from = Google's OWN alternate routes (the real, traffic-aware ones you
                 // miss). Kept PROVISIONAL: their polyline + live ETA are shown now, but turn-by-turn is named

@@ -202,6 +202,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   stays green. The route list grades its times and traffic words the same way.
 - Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. Start
   pressed away from the route plans again from where you are, quietly.
+- A reroute that could not use Google's route in time, or whose route loops off the road and
+  back, switches to Google's route at the next traffic re-check.
 - Guidance follows a position fused from the GPS fix and the speed and heading the GPS measures,
   so a reflection off a tall building at a red light does not reroute you, and the arrow keeps up
   through a turn (FreeFused). Turned off, guidance follows the raw GPS fix.

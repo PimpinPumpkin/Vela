@@ -2942,6 +2942,20 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   back within 15 m of its own earlier line, the opposite way, leaving out the 40 m just behind
   each point. That is a U-turn in the road ahead, or a turn up a side street to turn round there
   and come back, on a road the car has not driven yet. A switchback's legs part too soon to count.
+  A route that loops off its road and back counts as turning round further on too
+  (`RouteGeometry.loopsBack`), when the loop starts in its first `LOOP_LOOK_M` (5,000 m), or its
+  first leg when shorter, and past its first `LOOP_SKIP_M` (100 m), which is the way out of a lot
+  that every route from there shares. Either 50 m or more of the line runs over its own earlier
+  line again the same way, within 15 m, at least 100 m along from it (off the road, round, and
+  back on behind where it left); or `LOOP_TURNS` (4) or more plain turns, each within
+  `LOOP_SHORT_M` (120 m) of the last, are followed within 1,500 m by 50 m or more of line that
+  runs along the line from before them, either way, within 25 m and 45 degrees (round a small
+  block and back onto the road it left). Off a divided highway and back down its far side, the
+  second turns the car round where one turn at the end of the ramp would; `doublesBack` reads
+  15 m and 1,500 m and sees neither the far carriageway nor the next exit. The second shape reads
+  the route's steps, so it can miss a cluster in Google's short steps, which leave turns out. A crossing is not
+  along the road, a jog through a town grid never comes back, and a road left and joined again
+  further on is a detour, left to the times.
   The track starts where the car last turned round (`RouteGeometry.sinceTurnRound`): its newest
   stretch more than 135 degrees off the car's course, and everything before it, is left out.
   Kept whole, the track of a car that had made its own U-turn read every route on back down the
@@ -2960,6 +2974,15 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   that way keeps the set-aside best route's clock and traffic (`applyTraffic` with `speedCal`,
   spans carried where the roads are shared), as a trip through stops does when Google's detour
   is not taken. Without them its ETA stayed short until the recheck's heal.
+- A reroute's answer that leads with the open router's own route, not Google's line, is a
+  stand-in for it (`Route.standIn`, `RouteHeal.reroutesStandIn`, the `RD` flag `standIn`) when
+  Google gave no route in time, when Google's best route goes another way (`HybridRoute`
+  stretches) that was not named within the wait (`HYBRID_WAIT_URGENT_MS`, 1.5 s, on an urgent
+  attempt), or when the open route loops (`loopsBack`). The urgent attempt does not wait longer
+  for Google's line: the route is adopted at once, and the re-check replaces it with Google's
+  line at once, on another course too (Rechecks below). A route taken because every Google route
+  turned the car round is not a stand-in unless it loops: the reroute chose it. Nor is one with an
+  avoid on.
 - A driving reroute's first turn must be one the car can still make. A turn, sharp turn, U-turn,
   roundabout entry, ramp, exit, fork or keep (`NavSession.firstTurnAheadM`, `PLACED_STEPS`; a
   ramp or a fork needs the car in its lane) under `REACH_S` seconds away at the newest
@@ -3116,7 +3139,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   `GOOGLE_LINE_NAMED`, real steps, names not short): in a car the candidate replaces it
   silently (the `line` gain), unless it turns the car round from its last course
   (`RouteGeometry.startsAgainst`, `startsBehind`, `goesBack` along the track since its last
-  turn round, or `doublesBack` on its own line); with no course known it waits. A reroute that set every Google route aside for
+  turn round, `doublesBack` on its own line), or loops off its road and back (`loopsBack`);
+  with no course known it waits. A reroute that set every Google route aside for
   turning the car round adopts the open router's route, and that route keeps the open router's
   way into the destination, which can be the street next to the right one (a real drive,
   2026-11-17). Such a route is re-checked on the fast cadence, and down to
@@ -3127,11 +3151,13 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   Its lower time is fresher traffic, and the recalibration above has taken it.
 - Different course on a stand-in (`RouteHeal.standIn`): the current route was planned on the
   phone (`Route.isOffline`) because the network failed, at the start or on a reroute in a dead
-  spot. In a car, a candidate that is Google's line with traffic, real steps and names, covers
-  every remaining stop and does not turn the car round replaces it: the faster-route chime plays
-  and the app shows "Route updated with live traffic" (`onStandInReplaced`). The driver never
-  chose the stand-in, its time has no traffic to weigh against, and a much longer Google route
-  most often goes round something the phone's map does not know is shut. It switches at once,
+  spot, or it is the open router's route a reroute took in place of Google's line
+  (`Route.standIn`, Rerouting above). In a car, a candidate that is Google's line with traffic,
+  real steps and names, covers every remaining stop and neither turns the car round nor loops
+  (the `line` gain's tests) replaces it: the faster-route chime plays and the app shows "Route
+  updated with live traffic" (`onStandInReplaced`). No saving is asked for. The driver never
+  chose the stand-in, a reroute leads with Google's line whenever it has it in time, and a much
+  longer Google route most often goes round something the open map does not know is shut. It switches at once,
   a near turn or not, as Google does: waiting sent the car down the stand-in's turn, which
   Google's route does not take. Only when the candidate's first turn is already out of reach
   (`turnOutOfReach`, the reroute's test: under `REACH_S` at the car's speed, never under

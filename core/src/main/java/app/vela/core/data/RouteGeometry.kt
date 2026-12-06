@@ -1947,6 +1947,125 @@ object RouteGeometry {
     private const val SELF_RUN_M = 50.0
 
     /**
+     * True when [route] leaves its road and comes back onto it in a loop that starts within its
+     * first [LOOP_LOOK_M], or by [upToM] (the end of its first leg) when that comes first:
+     * - [LOOP_RUN_M] or more of its line runs over its own earlier line again the same way, within
+     *   [LOOP_NEAR_M], at least [LOOP_GAP_M] along from it: off the road, round, and back onto it
+     *   behind where it left.
+     * - [LOOP_TURNS] or more plain turns, each within [LOOP_SHORT_M] of the one before, after which
+     *   [LOOP_RUN_M] or more of the line, in the [LOOP_BACK_M] past the last of them, runs along its
+     *   line from before the first, either way, within [LOOP_BACK_NEAR_M] and [LOOP_ALONG_DEG]:
+     *   round a block and back onto the road it left. Back down the far side of a divided road,
+     *   that turns the car round where one turn at the end of the ramp would; [doublesBack] reads
+     *   [SELF_NEAR_M] only, and the carriageways lie further apart.
+     * Either within [LOOP_SKIP_M] of the start is the way out of a lot or a drive, which every
+     * route from there shares. A switchback, a loop ramp and one turn round at an interchange make
+     * no such cluster, and none of them runs the same way twice. A road left and joined again
+     * further on is a detour, not a loop, and is left to the times.
+     */
+    internal fun loopsBack(route: Route, upToM: Double = Double.MAX_VALUE): Boolean {
+        val poly = route.polyline
+        if (poly.size < 2) return false
+        val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+        val look = minOf(cum.last(), LOOP_LOOK_M, upToM)
+        if (look <= LOOP_GAP_M) return false
+        val grid = SegmentGrid(poly, cum)
+        return runsSameWayAgain(poly, cum, grid, look, minOf(cum.last(), upToM)) || turnsComeBack(route, poly, cum, grid, look, minOf(cum.last(), upToM))
+    }
+
+    /** [loopsBack]'s first shape: a stretch of the line from [LOOP_GAP_M] on, as far as [end],
+     *  over its own line from [LOOP_SKIP_M] to [look] the same way. */
+    private fun runsSameWayAgain(poly: List<LatLng>, cum: DoubleArray, grid: SegmentGrid, look: Double, end: Double): Boolean {
+        var run = 0.0
+        var m = LOOP_GAP_M
+        val stop = minOf(end, look + LOOP_BACK_M)
+        while (m + BACK_STEP_M <= stop) {
+            val dir = lineDirAt(poly, cum, m)
+            val limit = minOf(m - LOOP_GAP_M, look)
+            val same = grid.allAlong(app.vela.core.nav.RouteProjection.pointAt(poly, cum, m), LOOP_NEAR_M)
+                .any { a -> a in LOOP_SKIP_M..limit && angleBetween(dir, lineDirAt(poly, cum, a)) <= LOOP_ALONG_DEG }
+            run = if (same) run + BACK_STEP_M else 0.0
+            if (run >= LOOP_RUN_M) return true
+            m += BACK_STEP_M
+        }
+        return false
+    }
+
+    /** [loopsBack]'s second shape: a cluster of short plain turns from [LOOP_SKIP_M] to [look]
+     *  whose line after it, as far as [end], runs along its line before it. A step sits at the
+     *  sum of the steps before it. */
+    private fun turnsComeBack(route: Route, poly: List<LatLng>, cum: DoubleArray, grid: SegmentGrid, look: Double, end: Double): Boolean {
+        val ms = route.maneuvers
+        val turnsAt = ArrayList<Double>()
+        var at = 0.0
+        for (m in ms) {
+            if (m.type in LOOP_TURN_TYPES) turnsAt += at
+            at += m.distanceMeters
+        }
+        var i = 0
+        while (i < turnsAt.size) {
+            var j = i
+            while (j + 1 < turnsAt.size && turnsAt[j + 1] - turnsAt[j] <= LOOP_SHORT_M) j++
+            val first = turnsAt[i]
+            if (j - i + 1 >= LOOP_TURNS && first in LOOP_SKIP_M..look && runsAlongBefore(poly, cum, grid, first, turnsAt[j], end)) return true
+            i = j + 1
+        }
+        return false
+    }
+
+    /** Whether [LOOP_RUN_M] of the line from [from] on, at most [LOOP_BACK_M] and never past
+     *  [end], runs along the line before [before], either way. */
+    private fun runsAlongBefore(poly: List<LatLng>, cum: DoubleArray, grid: SegmentGrid, before: Double, from: Double, end: Double): Boolean {
+        var run = 0.0
+        var m = from
+        val stop = minOf(end, from + LOOP_BACK_M)
+        while (m + BACK_STEP_M <= stop) {
+            val dir = lineDirAt(poly, cum, m)
+            val along = grid.allAlong(app.vela.core.nav.RouteProjection.pointAt(poly, cum, m), LOOP_BACK_NEAR_M).any { a ->
+                a <= before && angleBetween(dir, lineDirAt(poly, cum, a)).let { it <= LOOP_ALONG_DEG || it >= 180.0 - LOOP_ALONG_DEG }
+            }
+            run = if (along) run + BACK_STEP_M else 0.0
+            if (run >= LOOP_RUN_M) return true
+            m += BACK_STEP_M
+        }
+        return false
+    }
+
+    /** The way the line runs at [m] along it, over the next [BACK_STEP_M]. */
+    private fun lineDirAt(poly: List<LatLng>, cum: DoubleArray, m: Double): Double {
+        val a = app.vela.core.nav.RouteProjection.pointAt(poly, cum, minOf(m, cum.last() - BACK_STEP_M).coerceAtLeast(0.0))
+        val b = app.vela.core.nav.RouteProjection.pointAt(poly, cum, minOf(m + BACK_STEP_M, cum.last()))
+        return bearingDeg(a, b)
+    }
+
+    private val LOOP_TURN_TYPES = setOf(
+        ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_LEFT, ManeuverType.SLIGHT_RIGHT,
+        ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT, ManeuverType.UTURN,
+    )
+    /** A loop is judged when it starts this far along the route at most: the road the car is on,
+     *  to the next interchange on a highway. */
+    private const val LOOP_LOOK_M = 5000.0
+    /** A stretch run again the same way is at least this far along from the first time. A loop
+     *  round the smallest block is longer. */
+    private const val LOOP_GAP_M = 100.0
+    /** Run again the same way: within this of the first time, the same carriageway. */
+    private const val LOOP_NEAR_M = 15.0
+    /** How much of the line must run back over or along the road for a loop. */
+    private const val LOOP_RUN_M = 50.0
+    /** Plain turns in a cluster. Round a block takes three and the turn back onto the road. */
+    private const val LOOP_TURNS = 4
+    /** Each turn of a cluster within this of the one before it. */
+    private const val LOOP_SHORT_M = 120.0
+    /** A loop or a cluster nearer the start than this is the way out of where the car is. */
+    private const val LOOP_SKIP_M = 100.0
+    /** After a cluster, the line back along the road is looked for this far. */
+    private const val LOOP_BACK_M = 1500.0
+    /** Back along the road it left: within this of its line, the far side of a divided road. */
+    private const val LOOP_BACK_NEAR_M = 25.0
+    /** Along a road, either way: within this of its direction. */
+    private const val LOOP_ALONG_DEG = 45.0
+
+    /**
      * The part of the car's track [behind] (oldest first) driven since it last turned round: the
      * newest stretch more than [BACK_OPPOSITE_DEG] off the way it goes now ([headingDeg], else
      * the direction of its newest [TURN_REF_M]), and everything before it, is dropped. A car

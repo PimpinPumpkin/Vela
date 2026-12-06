@@ -625,6 +625,12 @@ off the list when it has been.
   reroute in 24 recorded trips changed its pick. Re-driven live on the 4a: the open router's
   side-street loop and Google's two U-turns 660 m on were flagged, and both reroutes took a
   route that goes on. Not yet seen on a drive.
+- A route that loops off its road and back (`loopsBack`: a stretch twice the same way, or a
+  cluster of short turns that comes back along the road it left) ranks as turning round further
+  on, and the open router's route a reroute drove in place of Google's line (Google late, its
+  line not named in time, or a loop) is a stand-in the next re-check's Google line replaces at
+  once (`Route.standIn`). Unit-tested and run over 196 recorded route blocks at a desk: one
+  flagged, the open router's way round a block off a divided highway. Not yet seen on a drive.
 - A re-drive (`replayLive`) of a real drive's file on a phone: tried on mock drives on the 4a
   only. A real drive's `N` lines have been replayed through the engine at a desk.
 

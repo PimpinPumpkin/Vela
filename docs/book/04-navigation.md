@@ -419,6 +419,11 @@ and each source gets a share:
 A route adopted with no traffic, with short steps, or with turns that went out without their
 street names is degraded. The recheck below replaces it once the sources recover.
 
+A lean attempt leads with Google's line when it can build it in time. When it cannot (Google
+not back, or Google's best route goes another way that could not be named within 1.5 s), or
+when the open router's route loops off its road and back, the open router's route is driven as
+a stand-in (`Route.standIn`), and the first recheck that brings Google's line takes its place.
+
 The heading is the fix's course at the start point. Without it, a reroute computed a few tens of
 meters down the wrong road often says to turn around. The open router and the on-phone router
 both take it. Google's request has no heading, so a Google route that starts against yours is
@@ -518,8 +523,10 @@ starts on a degraded route asks on its first fix, since the network is usually b
   cannot tell a parallel street from the same one. Its lower time is fresher traffic, and it
   has already corrected the arrival time.
 - Another course, and you are on a stand-in (a route the phone planned because the network was
-  out): Google's route with traffic and names takes its place at once, with the faster-route
-  chime and a line on screen but no spoken offer (`RouteHeal.standIn`). It waits only when its
+  out, or the open router's route a reroute drove because Google's line was not ready or the
+  open route looped): Google's route with traffic and names takes its place at once, whatever it
+  saves, with the faster-route chime and a line on screen but no spoken offer
+  (`RouteHeal.standIn`). It does not when it turns you round or loops itself. It waits only when its
   first turn is already out of reach (asked again 15 s later), or when it starts against you or
   behind you. A recheck asks without a heading, so from a corner its route can begin on the
   cross street the other way; it is asked again 6 s later, up to four times.

@@ -19,7 +19,7 @@ import app.vela.core.nav.NavReplay
  * - `META,<label>,<startedAt>,<destLat>,<destLng>` — header (written first)
  * - `RP,<encoded-polyline>` — the navigated route's blue line (optional)
  * - `RD,<distanceM>,<durationS>,<durationInTrafficS?>,<reason>,<flags>` — route totals; reason
- *   (start/start-replan/reroute/faster/heal/stop-added) and flags (provisional;abbreviated;offline;traffic;
+ *   (start/start-replan/reroute/faster/heal/stop-added) and flags (provisional;abbreviated;offline;standIn;traffic;
  *   source=X;steps=N;named=KofN, then how the steps were made, [Route.made]) are appended fields,
  *   absent on older trips
  * - `M,<type>,<lat>,<lng>,<distanceM>,<instruction>` — one per maneuver (instruction last; may hold commas)
@@ -152,6 +152,7 @@ object TripLog {
             if (route.provisional) add("provisional")
             if (route.abbreviatedSteps) add("abbreviated")
             if (route.offline) add("offline")
+            if (route.standIn) add("standIn")
             if (route.hasLiveTraffic) add("traffic")
             if (route.source != app.vela.core.model.RouteSource.UNKNOWN) add("source=" + route.source.name)
             add("steps=${route.maneuvers.size}")
@@ -308,7 +309,7 @@ object TripLog {
                     poly, listOf(RouteLeg(distM, durS, trafficS, steps)), distM, durS, trafficS,
                     trafficSpans = spans,
                     provisional = "provisional" in flagSet, abbreviatedSteps = "abbreviated" in flagSet,
-                    offline = "offline" in flagSet, source = source,
+                    offline = "offline" in flagSet, standIn = "standIn" in flagSet, source = source,
                 ),
                 from,
                 reason,

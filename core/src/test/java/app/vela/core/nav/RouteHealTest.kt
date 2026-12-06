@@ -107,6 +107,31 @@ class RouteHealTest {
         assertNull("only Google's line replaces it", RouteHeal.gains(open, route().copy(source = RouteSource.OSRM), lineOk = true))
     }
 
+    @Test fun `the open router's route a reroute took in place of Google's line is a stand-in too`() {
+        val open = route().copy(source = RouteSource.OSRM)
+        // Google gave nothing in time, or its best went another way that was not named in time.
+        assertTrue(RouteHeal.reroutesStandIn(open, googleBack = false, googleElsewhere = false))
+        assertTrue(RouteHeal.reroutesStandIn(open, googleBack = true, googleElsewhere = true))
+        // Every Google route turned the car round: the reroute chose the open router's on purpose.
+        assertFalse(RouteHeal.reroutesStandIn(open, googleBack = true, googleElsewhere = false))
+        // Google's own line never stands in for itself.
+        assertFalse(RouteHeal.reroutesStandIn(route(), googleBack = false, googleElsewhere = true))
+        // Marked, it gives way to Google's full line on other roads at once, as a phone's route does.
+        val stand = open.copy(standIn = true)
+        assertEquals(RouteHeal.StandIn.SWITCH, RouteHeal.standIn(stand, route(), lineOk = true, firstTurnOutOfReach = false))
+        assertEquals(RouteHeal.StandIn.WAIT, RouteHeal.standIn(stand, route(), lineOk = true, firstTurnOutOfReach = true))
+        assertEquals("a Google line that turns the car round or loops", RouteHeal.StandIn.NO, RouteHeal.standIn(stand, route(), lineOk = false, firstTurnOutOfReach = false))
+        assertEquals(RouteHeal.StandIn.NO, RouteHeal.standIn(stand, route(namesShort = true), lineOk = true, firstTurnOutOfReach = false))
+        assertEquals("unmarked, it waits for a real saving", RouteHeal.StandIn.NO, RouteHeal.standIn(open, route(), lineOk = true, firstTurnOutOfReach = false))
+    }
+
+    @Test fun `a trip file keeps the stand-in mark`() {
+        val stand = route().copy(source = RouteSource.OSRM, standIn = true)
+        val back = app.vela.core.replay.TripLog.parseRoute(app.vela.core.replay.TripLog.encodeRoute(stand, "reroute").lines().filter { it.isNotBlank() })
+        assertTrue(back!!.standIn)
+        assertFalse(app.vela.core.replay.TripLog.parseRoute(app.vela.core.replay.TripLog.encodeRoute(route(), "reroute").lines().filter { it.isNotBlank() })!!.standIn)
+    }
+
     @Test fun `the bike-safe route is kept`() {
         assertFalse(RouteHeal.offGoogleLine(route().copy(source = RouteSource.VALHALLA)))
         assertNull(RouteHeal.gains(route().copy(source = RouteSource.VALHALLA), route(), lineOk = true))
