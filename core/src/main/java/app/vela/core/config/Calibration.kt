@@ -99,7 +99,9 @@ data class Calibration(
     // browseZoom (the ~1000 ft standard fly-to), browseZoomWide (plain recenter, no sheet),
     // browseZoomFocus (recenter with a place sheet up), overlayCoverFrac (the MS-building-overlay
     // hide threshold), ambientFanoutPermits (parallel scrape parses; restart-applied),
-    // ambientCapMin / ambientCapMax (the zoom-tiered on-screen POI cap).
+    // ambientCapMin / ambientCapMax (the zoom-tiered on-screen POI cap), and the drive's re-check
+    // cadence (`nav/RecheckDials`: recheckSec, crawlRecheckSec, crawlTries, crawlResetSec,
+    // crawlFraction, crawlMinPaceMps). SPEC names every dial where it acts.
     val tuning: Map<String, Double> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly

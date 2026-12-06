@@ -1275,11 +1275,12 @@ class NavSession @Inject constructor(
         // show yet: it asks again sooner, a few times per crawl, until the jam shows or the car
         // moves on (`crawling`).
         val crawl = currentRoute != null && mode == TravelMode.DRIVE && crawlNow(now, nav.traveledM, currentRoute)
-        if (crawl) crawlSeenMs = now else if (now - crawlSeenMs >= CRAWL_RESET_MS) crawlFastRechecks = 0
-        val fastCrawl = crawl && crawlFastRechecks < CRAWL_FAST_TRIES
+        if (crawl) crawlSeenMs = now else if (now - crawlSeenMs >= RecheckDials.crawlResetMs()) crawlFastRechecks = 0
+        val crawlTries = RecheckDials.crawlTries()
+        val fastCrawl = crawl && crawlFastRechecks < crawlTries
         // Spread by +/-25%, redrawn after every recheck: an exact 120 s beat is a rhythm every
         // install shares (see Jitter).
-        val interval = ((when { fastHeal -> DEGRADED_RECHECK_INTERVAL_MS; fastCrawl -> CRAWL_RECHECK_INTERVAL_MS; else -> RECHECK_INTERVAL_MS }) * recheckSpread).toLong()
+        val interval = ((when { fastHeal -> DEGRADED_RECHECK_INTERVAL_MS; fastCrawl -> RecheckDials.crawlRecheckMs(); else -> RecheckDials.recheckMs() }) * recheckSpread).toLong()
         // A stand-in that waited for a turn to pass asks again soon, whatever the cadence.
         val retryDue = standInRetryAtMs in 1..now
         if (!retryDue && now - lastRecheckMs < interval) return
@@ -1294,7 +1295,7 @@ class NavSession @Inject constructor(
         if (fastHeal && !retryDue) degradedFastRechecks++
         else if (fastCrawl && !retryDue) {
             crawlFastRechecks++
-            note("recheck: crawling where the route expected to move, asking early (${crawlFastRechecks} of $CRAWL_FAST_TRIES)")
+            note("recheck: crawling where the route expected to move, asking early (${crawlFastRechecks} of $crawlTries)")
         }
         // Named remainingStops (not `remaining`) — the launch body below declares `remaining` for the
         // remaining DURATION, which would shadow this and hand a future edit seconds instead of stops.
@@ -2073,14 +2074,18 @@ class NavSession @Inject constructor(
 
         /**
          * True when a car that went from [fromM] to [toM] along [route] in [seconds] is crawling
-         * where the route expected it to move: it covered under [CRAWL_FRACTION] of what the
-         * route's own pace for the step it is on would cover, that pace is [CRAWL_MIN_PACE_MPS]
+         * where the route expected it to move: it covered under [fraction] (dial, default
+         * [CRAWL_FRACTION]) of what the route's own pace for the step it is on would cover, that
+         * pace is [minPaceMps] (dial, default [CRAWL_MIN_PACE_MPS])
          * or more (a town street with lights and stop signs never counts), the route shows no
          * heavy traffic (level 2 or worse) there, and no traffic light, stop sign or step of the
          * route lies from [CRAWL_SIGNAL_BEHIND_M] behind the window's start to
          * [CRAWL_SIGNAL_AHEAD_M] ahead of the car: a queue at a light or a turn is not a jam.
          */
-        fun crawling(route: Route, fromM: Double, toM: Double, seconds: Double): Boolean {
+        fun crawling(
+            route: Route, fromM: Double, toM: Double, seconds: Double,
+            fraction: Double = RecheckDials.crawlFraction(), minPaceMps: Double = RecheckDials.crawlMinPaceMps(),
+        ): Boolean {
             val ms = route.maneuvers
             if (ms.size < 2 || seconds <= 0.0) return false
             val at = DoubleArray(ms.size)
@@ -2090,8 +2095,8 @@ class NavSession @Inject constructor(
             val m = ms[step]
             if (m.durationSeconds <= 0.0 || m.distanceMeters <= 0.0) return false
             val pace = m.distanceMeters / m.durationSeconds
-            if (pace < CRAWL_MIN_PACE_MPS) return false
-            if (toM - fromM >= CRAWL_FRACTION * pace * seconds) return false
+            if (pace < minPaceMps) return false
+            if (toM - fromM >= fraction * pace * seconds) return false
             val lo = fromM - CRAWL_SIGNAL_BEHIND_M
             val hi = toM + CRAWL_SIGNAL_AHEAD_M
             if (route.trafficSpans.any { it.level >= 2 && it.startMeters < hi && it.startMeters + it.lengthMeters > fromM }) return false
@@ -2103,7 +2108,9 @@ class NavSession @Inject constructor(
             return true
         }
 
-        /** The crawl watch (`crawling`). Constants in SPEC 4.6, Rechecks and faster routes. */
+        /** The crawl watch (`crawling`). Constants in SPEC 4.6, Rechecks and faster routes. The
+         *  interval, tries, reset, fraction and minimum pace are compiled defaults of
+         *  [RecheckDials], which calibration can override. */
         const val CRAWL_WINDOW_MS = 60_000L
         const val CRAWL_FRACTION = 0.35
         const val CRAWL_MIN_PACE_MPS = 12.0

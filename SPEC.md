@@ -2809,6 +2809,15 @@ STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the 
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
 ```
 
+`RecheckDials` reads six of these from calibration's `tuning` (SPEC 11), so the cadence can
+change without a release, each clamped so a bad push can neither stop the re-checks nor flood
+Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
+(`CRAWL_RECHECK_INTERVAL_MS`, 20 to 120, never over `recheckSec`), `crawlTries`
+(`CRAWL_FAST_TRIES`, 0 to 10, 0 turns the crawl watch off), `crawlResetSec` (`CRAWL_RESET_MS`,
+30 to 600), `crawlFraction` (`CRAWL_FRACTION`, 0.1 to 0.8) and `crawlMinPaceMps`
+(`CRAWL_MIN_PACE_MPS`, 5 to 30). A missing or non-number dial is the compiled value. PRIVACY.md
+states the clamped range.
+
 A car crawling where the route expected it to move rechecks on `CRAWL_RECHECK_INTERVAL_MS`, up
 to `CRAWL_FAST_TRIES` times per crawl (`NavSession.crawling`, issue #973). Each trusted fix adds
 its progress along the line to a one-minute window. Crawling is under `CRAWL_FRACTION` of the
