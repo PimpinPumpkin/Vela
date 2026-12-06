@@ -6059,7 +6059,7 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   water names under the roads, and the one-way arrows among them (Liberty's under its bridges,
   Bright's above its boundaries, Black's amid its road lines). The route line goes there, above
   every road, bridge and building. The place dots and the drawings go under the route's lowest
-  layer, and the transit lines above the top road or bridge layer.
+  layer, and the transit lines and painted roads above the top road or bridge layer.
 - The imagery and the traffic raster go above the top road, bridge or building layer, whichever
   the look draws last: Liberty draws its buildings above its roads, the other looks under them.
   Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are

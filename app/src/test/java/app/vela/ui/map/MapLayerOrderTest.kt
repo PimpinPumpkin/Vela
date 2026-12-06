@@ -255,8 +255,6 @@ class MapLayerOrderTest {
 
     private val ALL = setOf("liberty", "bright", "positron", "fiord", "dark")
 
-    private val OTHERS = ALL - "liberty"
-
     private val KNOWN: List<Known> = listOf(
         Known(
             setOf("fiord", "dark"), Side.HIGH, setOf("exit numbers"),
@@ -265,10 +263,6 @@ class MapLayerOrderTest {
         Known(
             ALL, Side.HIGH, setOf("drawing labels and points"),
             "added on top with the first drawing, above the stations, the location dot and the callouts",
-        ),
-        Known(
-            OTHERS, Side.HIGH, setOf("painted roads (developer dial)"),
-            "no bridge_ layer to sit on, so the painted roads go on top",
         ),
     )
 

@@ -230,7 +230,7 @@ object MapLayerOrder {
     /** The level of the basemap's own labels, from its places up. */
     private const val LABELS = 100
 
-    /** The road network, which the transit lines go above. */
+    /** The road network, which the painted roads and the transit lines go above. */
     private val ROADS = setOf("tunnels and ferries", "roads", "one-way arrows", "bridges")
 
     /** Everything the imagery and the traffic raster cover: the roads, the buildings and the
@@ -270,9 +270,6 @@ object MapLayerOrder {
         val move = layers.take(top).filter { it.id in WATER_LABELS }.map { it.id }
         return if (move.isEmpty()) null else WaterLift(layers[top].id, move)
     }
-
-    /** The top `bridge_` layer (painted roads). */
-    fun lastBridge(stack: LayerStack): String? = stack.layers.lastOrNull { it.id.startsWith("bridge_") }?.id
 
     fun hillshade(stack: LayerStack): Slot =
         stack.layers.firstOrNull { it.id.startsWith("road") }?.id?.let { Slot.Below(it) } ?: Slot.Top
@@ -359,10 +356,10 @@ object MapLayerOrder {
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
-    /** Transit lines: on the imagery, else above the roads and bridges. */
+    /** Transit lines: on the imagery, else above the roads and bridges and any painted roads. */
     fun transit(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
-            ?: stack.topIn(ROADS)?.let { Slot.Above(it) }
+            ?: stack.topIn(ROADS + "painted roads (developer dial)")?.let { Slot.Above(it) }
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
@@ -386,8 +383,8 @@ object MapLayerOrder {
 
     fun gpxTrack(stack: LayerStack): Slot = if (stack.has(ROUTE)) Slot.Below(ROUTE) else Slot.Top
 
-    /** Painted roads (a developer dial): above the top bridge, each next one above the last. */
-    fun paintedRoads(stack: LayerStack): Slot = lastBridge(stack)?.let { Slot.Above(it) } ?: Slot.Top
+    /** Painted roads (a developer dial): above the roads and bridges, each next one above the last. */
+    fun paintedRoads(stack: LayerStack): Slot = stack.topIn(ROADS)?.let { Slot.Above(it) } ?: Slot.Top
 
     fun exitShields(stack: LayerStack): Slot = stack.firstOf(ROAD_SHIELD_US)?.let { Slot.Above(it) } ?: Slot.Top
 }
