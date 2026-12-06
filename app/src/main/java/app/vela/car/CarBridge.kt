@@ -4,6 +4,7 @@ import app.vela.core.data.TrafficControl
 import app.vela.core.model.LatLng
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * What the phone-side nav controller knows and the car screens should show, without the car
@@ -12,8 +13,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * with the phone UI closed has no controller and gets none of this, which is the same as before.
  */
 object CarBridge {
+    private val liveFlow = MutableStateFlow(false)
+
     /** A car session is up ([VelaCarSession]): the phone's screen stays as the user left it. */
-    @Volatile var live = false
+    var live: Boolean
+        get() = liveFlow.value
+        set(v) { liveFlow.value = v }
+
+    /** [live] as a flow, for the phone side to react when a car session starts or ends. */
+    val liveState: StateFlow<Boolean> get() = liveFlow
 
     /** One-line messages for a [androidx.car.app.CarToast]: the camera, speeding and closing-soon
      *  alerts, which were spoken only (a muted car heard nothing). */

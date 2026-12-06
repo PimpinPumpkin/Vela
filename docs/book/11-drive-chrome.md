@@ -445,7 +445,9 @@ Leaving the app during a drive shrinks it to a 3:4 mini map. All chrome is behin
 gate. "Turn card in the mini map" (on by default) shows the turn card across the top and the time
 left along the bottom. Off, one bar along the bottom carries the road, the distance to the turn
 and the arrival time. The compass and all gestures are off in the window, because the system's
-taps on it reach the map as gestures and detach the camera.
+taps on it reach the map as gestures and detach the camera. While a car screen is connected
+there is no mini map: the car already shows the drive, and a second map would cost the phone
+its battery for nothing.
 
 ### The notification and pause
 

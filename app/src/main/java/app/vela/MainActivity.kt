@@ -65,15 +65,16 @@ class MainActivity : ComponentActivity() {
         // onUserLeaveHint below calls enterPictureInPictureMode by hand. Everything is
         // best-effort (runCatching): a launcher or ROM that forbids PiP just falls back to the
         // notification-only background nav that already works.
+        // No mini map while a car session is up: the car screen already shows the drive, and the
+        // phone's map would render beside the car's.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             lifecycleScope.launch {
-                var last: Boolean? = null
-                vm.state.collect { s ->
-                    if (s.navigating != last) {
-                        last = s.navigating
-                        runCatching { setPictureInPictureParams(pipParams(s.navigating)) }
-                            .onFailure { android.util.Log.w("VelaPip", "setPictureInPictureParams failed", it) }
-                    }
+                kotlinx.coroutines.flow.combine(
+                    vm.state.map { it.navigating }.distinctUntilChanged(),
+                    app.vela.car.CarBridge.liveState,
+                ) { navigating, car -> navigating && !car }.distinctUntilChanged().collect { pip ->
+                    runCatching { setPictureInPictureParams(pipParams(pip)) }
+                        .onFailure { android.util.Log.w("VelaPip", "setPictureInPictureParams failed", it) }
                 }
             }
         }
@@ -180,7 +181,7 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         // Pre-Android-12 manual PiP entry (12+ auto-enters via the params above).
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S &&
-            vm.state.value.navigating
+            vm.state.value.navigating && !app.vela.car.CarBridge.live
         ) {
             runCatching { enterPictureInPictureMode(pipParams(true)) }
                 .onFailure { android.util.Log.w("VelaPip", "enterPictureInPictureMode failed", it) }
