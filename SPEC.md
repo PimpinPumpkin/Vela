@@ -8118,8 +8118,16 @@ the same `:core` singletons as the phone (`CarDeps`).
   `ManeuverMapper` maps Vela maneuvers to car `Maneuver`, `Step` and `Trip`, sets the phone's
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
   from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
-  words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
-  host cuts it to two lines and one. A step with up to eight lanes carries them as `Lane`s and a
+  words abbreviated (`RoadNameShort`). For a numbered English ramp exit with an explicit side
+  matching the maneuver and a sign starting with a route, the one-line "then" strip gets
+  "Exit 9 right: I-5 N, Davis" for "Take exit 9 on the right toward I-5 North, Davis".
+  The current step on the card and the cluster offers the longer cue first and this form as a
+  `CarText` variant on car API 2 and later. API 1 keeps the regular current cue. Both keep every
+  destination in the cue, in order, and any banned-turn warning. Other instructions and
+  languages keep their regular cue. On the factory Automotive host at 960 by 540, 160 dpi and
+  font scale 1.3, the Davis fixture's 372 by 52 px "then" strip shows "Exit 9 right: I-5 N"
+  before the towns. The host can still cut the text.
+  A step with up to eight lanes carries them as `Lane`s and a
   `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The bitmap draws the phone card's lane
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
