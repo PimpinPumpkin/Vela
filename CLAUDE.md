@@ -602,6 +602,7 @@ files: every step of the captured lines, both modes. `-DvelaOne=<file name>` add
 inputs. A line with a `<name>.exits` beside it also has Google's exits from its reply. Probe tests that need a region file take `-DvelaObf=<folder>`.
 `RoadCenterTest.deskLine` (`-DvelaNudge=<file>`) nudges a captured line and writes it out for
 drawing.
+`DriveReplayTest -DvelaDrives=<folder> -DvelaDrivesOut=<folder>` (both outside the repo) replays every recorded drive against the accepted masked summaries (SPEC 4.10).
 
 Reading a shared trip (`SPEC.md` 4.10 has the line kinds): each route block's `RD` line says
 what made the steps (`source=`, `named=KofN`, then `Route.made`), the `K` notes say what the

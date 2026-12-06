@@ -69,6 +69,10 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaChecks")?.let { systemProperty("velaChecks", it) }
     System.getProperty("velaGpx")?.let { systemProperty("velaGpx", it) }
     System.getProperty("velaTrips")?.let { systemProperty("velaTrips", it) }
+    // DriveReplayTest: every recorded drive against the accepted summaries (folders outside the repo).
+    System.getProperty("velaDrives")?.let { systemProperty("velaDrives", it) }
+    System.getProperty("velaDrivesOut")?.let { systemProperty("velaDrivesOut", it) }
+    System.getProperty("velaDrivesAccept")?.let { systemProperty("velaDrivesAccept", it) }
     System.getProperty("velaStudy")?.let { systemProperty("velaStudy", it) }
     System.getProperty("velaOne")?.let { systemProperty("velaOne", it) }
     System.getProperty("velaLines")?.let { systemProperty("velaLines", it) }

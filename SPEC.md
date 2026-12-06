@@ -4381,6 +4381,27 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   without it is timed for a crawl. Not the fix's bearing: one the phone gave none is recorded
   with 0, which reads as north. The on-demand harnesses take `-DvelaTrip=<abs.csv>`
   and `-DvelaSeg=<n>`, forwarded to the test JVM in `core/build.gradle.kts`.
+- `DriveReplayTest` checks a change against every recorded drive, on demand:
+  `-DvelaDrives=<folder>` (trip `.csv` files and `.zip` bundles, read in memory) and
+  `-DvelaDrivesOut=<folder>`, both outside the repository. For each route block it runs the passes
+  the block's router runs on its steps (by `source=`), then `StepFit` and
+  `NavEngine.withArrivalSide`, over the recorded steps; then `NavEngine.update` over the block's
+  `N` lines with what `NavSession` passes it, opener first. A file without `N` lines has its inputs
+  derived from the fixes as a replay derives them. Each trip becomes a masked summary
+  (`DriveMask`: road names as tags R1, R2, route numbers as shapes like `{I 2d}`, exit numbers and
+  numbers of three or more digits as shapes, any word outside the English nav phrases as W): the
+  steps, each line spoken beside the recorded `S` lines, lane lines, the arrival's side, and each
+  reroute asked beside the recorded `off-route` notes. A run is diffed against `<out>/accepted/` and
+  fails on any change; `-DvelaDrivesAccept=1` makes it the baseline.
+- What `DriveReplayTest` cannot judge, because a trip file does not hold it: steps made from a live
+  reply (Google's line and steps, the open router's answer, the map match, tile names, the
+  parking-lot word) and the route a reroute fetched; the steps' lanes, traffic lights, stop signs
+  and folded renames, so it says no lane line and no light or stop-sign cue; the stops of a trip
+  through stops; the session's own lines and gates (Rerouting, a stop reached, a faster route,
+  camera and speed alerts, the reroute cooldown, the back-on-course discard); and the drive's voice
+  settings (it speaks English with the defaults). A trip's start block is saved before
+  `NavSession.start` adds the arrival's side, so it can end in a bare arrival where the drive said
+  the side; the summary's side is the one `withArrivalSide` gives.
 - Demo drive (pref `demo_drive`, off by default): `DemoTrace.fromRoute` turns a planned route
   into one `ReplayFix` per second and runs it down the same hermetic path. The drive keeps a
   realistic pace: each step at its length over its time (4.5 to 38 m/s; the route's average or
