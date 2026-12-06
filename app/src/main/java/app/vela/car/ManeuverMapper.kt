@@ -87,8 +87,9 @@ object ManeuverMapper {
         val short = app.vela.core.util.RoadNameShort
         val said = short.inText(app.vela.core.i18n.NavStringsRegistry.current().cue(m.instruction), m.road)
             .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(short::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }
+        val signed = CarSignSpan.on(said, m)
         // A turn OpenStreetMap bans that Google's route keeps (TurnBans) says so on the car too.
-        val cue: CharSequence = if (m.mayBeBanned && bannedNote.isNotBlank()) "$said ($bannedNote)" else said
+        val cue = if (m.mayBeBanned && bannedNote.isNotBlank()) android.text.TextUtils.concat(signed, " ($bannedNote)") else signed
         return Step.Builder(cue)
             .setManeuver(carManeuver(m))
             .apply { (m.road?.let(short::shorten) ?: m.ref)?.takeIf { it.isNotBlank() }?.let { setRoad(it as CharSequence) } }

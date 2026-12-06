@@ -448,6 +448,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   and the traffic layer. With lane guidance off the car's turn card does not grow near a turn;
   the switch is also under Settings > Navigation.
 - The phone and the car share one drive. A trip started on either shows on both.
+- Numbered exits and highway shields appear inside the turn cue and its "then" strip on car
+  displays that support images. A Continue cue keeps the signed road direction on text-only
+  displays too.
 - A car with an instrument-cluster display gets the turns there.
 - A car that runs Android itself can show Vela in its map panel.
 

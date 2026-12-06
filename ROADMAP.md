@@ -616,6 +616,8 @@ off the list when it has been.
 - Short turn text on Android Auto and the phone's "Then" tab (#851, `NavStrings.cue`). Needs a
   freeway drive with the car screen: the turn card and the "then" strip should show the exit
   number and the route without being cut off.
+- Inline exit tabs and highway shields in the car's turn and "then" cues: the text and sign
+  should both fit on a real head unit at a numbered exit ([SPEC 10.6](SPEC.md#106-android-auto)).
 - Side streets' stop signs left off a drive (#805): the bake's road for a sign from drivable ways
   and the most minor road at a junction, and the 10 m limit for a sign with no road. Needs a
   rebaked region driven down a main street, and one drive with no region (the Overpass path).
