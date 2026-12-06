@@ -65,6 +65,16 @@ fun routeKey(label: String): Pair<String, String>? {
 }
 private val ROUTE_KEY = Regex("""^(I|Interstate|US|U\.S\.|SR|State Route|Hwy|Highway|[A-Z]{2})[\s-]*(\d{1,4}[A-Za-z]?)\b""")
 
+/** [routeKey] with the words after the number, compass words left out: "I-80" and "I 80 West"
+ *  give the same, "I 80 Business" and "SR 99 Frontage Road" another road of that number. */
+fun routeKeyWithRest(label: String): Pair<Pair<String, String>, String>? {
+    val t = label.trim()
+    val key = routeKey(t) ?: return null
+    val end = ROUTE_KEY.find(t)!!.range.last + 1
+    return key to words(t.substring(end)).filter { it !in COMPASS_WORDS }.joinToString(" ")
+}
+private val COMPASS_WORDS = setOf("north", "south", "east", "west", "n", "s", "e", "w")
+
 /** Words a road name is made of when it only says its route number again ("State Route 9"). */
 private val ROUTE_WORDS: Set<String> = setOf(
     "state", "route", "rte", "rt", "highway", "hwy", "sr", "sh", "us", "interstate", "county", "road", "cr",

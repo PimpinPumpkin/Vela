@@ -189,7 +189,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - On the freeway each exit or fork is said twice: a quarter mile out and at the exit. A merge is
   said once.
 - At a freeway fork or ramp the voice names the road it heads for ("Keep right toward US
-  50 East"), and a fork that keeps you on your road says "Keep left to stay on I 80 West".
+  50 East"), and a fork or ramp that keeps you on your road says "Keep left to stay on I 80 West".
 - A route that starts without some of its street names, because the naming services were slow,
   gets them during the drive, usually within 20 seconds.
 - "How much the voice says": Everything, Brief (each turn once, no street name), or Highway exits

@@ -595,6 +595,8 @@ off the list when it has been.
 - The line at a ramp, fork or keep names the first route on its sign, and a fork toward the
   road the car is on says "to stay on" it (`repeatWithRoute`, `stayOnForks`): unit-tested and
   replayed on a recorded interchange. Not heard on a drive; "stay on" not seen on a real route.
+  A ramp onto the road the car is on is a keep that says "to stay on" it (`stayOnRamp`):
+  unit-tested and run over the captured lines. Not seen on a drive.
 - The rest of the reroute's turn-round rules: the re-ask 3 s later when every answer turns a
   moving car round where it is, the 3 s wait after a route the car never joined, the held course
   at a stop (kept unless the track turned off it), and the open router out (`openRouterDown`).

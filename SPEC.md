@@ -1625,7 +1625,24 @@ sign's first route (`NavStrings.signParts`, `routeKey`: I, US or a state or prov
 its number, however written) is the road the car is on, the end of the step before it, says so:
 "Keep left to stay on I 80 West" (`NavStrings.stayOn`). Read as "toward" the same road it
 sounded like a road to join. Only the instruction changes; the no-street form keeps "Keep left".
-English only; a language without `stayOn` keeps its text.
+
+A ramp onto the road the car is on is that road leaving its own through lanes by a ramp
+(`stayOnRamp`). Said as a ramp ("Take the ramp on the left onto I 80") it named the road being
+driven as one to join. The road a ramp enters is its ref (a nameless ramp has the ref of the
+merge `consolidateExits` folded into it), or its name when it has no ref. It must be the same
+route with the same words after the number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80;
+"I 80 Business" and "I 80 Frontage Road" are not), and a sign whose first route is another road
+leaves the ramp as it is. The step becomes a KEEP_LEFT or KEEP_RIGHT, "Keep left to stay on I
+80", with "Keep left" as its no-street form. A keep is the type the Google parser gives a "KEEP"
+step and LineNamer a link off a highway and back onto it; it sends the car screen a keep instead
+of an on-ramp, and its lanes follow the fork rule (none said when more than half the lanes take
+it). Arrow, voice timing and placement are the same for ramps and keeps. The route said is the
+sign's first route when the ramp has one, else the ramp's road, with the direction either gives
+("I 80 West", "I 80 W"). A numbered exit keeps its type and number: "Take exit 52 to stay on I
+80". Only the road the ramp step itself enters counts: an exit off the road and a later ramp
+back onto it keep their words. `ForkRouteNamesTest`.
+
+English only; a language without `stayOn` keeps its text, and its ramps their type.
 
 `RouteGeometry.exitTowardNext`, all three routers and the hybrid, last. An exit, ramp, fork or
 keep whose sign names both directions of one route ("Take exit 4A toward I 5 North, I 5 South:

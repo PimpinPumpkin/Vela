@@ -338,6 +338,7 @@ class NamingStudyTest {
         RouteGeometry.onCurve = { road, mod, at, said -> changed += "continue $mod onto '$road': ${said?.let { "said, $it" } ?: "quiet"} @${"%.5f,%.5f".format(at.lat, at.lng)}" }
         fun laneMask(ls: List<app.vela.core.model.Lane>) = ls.joinToString("") { if (it.valid) "X" else "." }
         RouteGeometry.onLanesToNext = { a, b, kept -> changed += "lanes to next fork: ${a.type} ${laneMask(a.lanes)} -> ${laneMask(kept)} '${a.instruction}' (then ${b.type} ${laneMask(b.lanes)} '${b.instruction}', ${a.distanceMeters.toInt()} m)" }
+        RouteGeometry.onStayOn = { a, b -> changed += "stay on: ${a.type} '${a.instruction}' -> ${b.type} '${b.instruction}' @${"%.5f,%.5f".format(a.location.lat, a.location.lng)}" }
         val src = IntArray(3); val audit = IntArray(5); val fitTotals = IntArray(3); val names = IntArray(3); var suspects = 0; var steps = 0; var lanes = 0; var turnsOnStretch = 0
         val notes = ArrayList<String>()
         for (f in dir.listFiles { x -> x.name.endsWith(".txt") }!!.sortedBy { it.name }) {
@@ -433,6 +434,7 @@ class NamingStudyTest {
         RouteGeometry.onTurnLane = null
         RouteGeometry.onCurve = null
         RouteGeometry.onLanesToNext = null
+        RouteGeometry.onStayOn = null
 
         changed.distinct().forEach { println("LINES CHANGED $it") }
     }

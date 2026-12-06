@@ -72,6 +72,112 @@ class ForkRouteNamesTest {
         NavStringsRegistry.setLocale(Locale.forLanguageTag("sv"))
         val s = steps("I 80 West", "I 80")
         assertEquals(s[2].instruction, RouteGeometry.stayOnForks(s)[2].instruction)
+        // A ramp onto the road too: its text and its type.
+        val r = rampSteps(ManeuverType.RAMP_LEFT, ref = "I 80")
+        assertEquals(r[2], RouteGeometry.stayOnForks(r)[2])
+    }
+
+    /** On I 80, then a ramp phrased as the router phrases it: [sign] after "toward", else "onto"
+     *  the ramp's road ([road], or [ref] when it has no name). */
+    private fun rampSteps(
+        type: ManeuverType, ref: String?, road: String? = ref, sign: String? = null, exitNo: String? = null,
+        onRef: String? = "I 80",
+    ): List<Maneuver> {
+        val side = if (type == ManeuverType.RAMP_LEFT) "left" else "right"
+        val kind = if (exitNo != null) "off ramp" else "on ramp"
+        return listOf(
+            Maneuver(ManeuverType.DEPART, "Head west", pt(0.0), 500.0, 30.0),
+            Maneuver(ManeuverType.MERGE, "Merge onto I 80 West", pt(500.0), 19000.0, 700.0, road = "I 80", ref = onRef),
+            Maneuver(
+                type, RouteGeometry.osrmPhrase(kind, side, road, sign, exitNo, null), pt(19500.0), 3000.0, 120.0, road = road, ref = ref,
+                instructionNoRoad = RouteGeometry.osrmPhrase(kind, side, null, sign, exitNo, null),
+            ),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", pt(22500.0), 0.0, 0.0),
+        )
+    }
+
+    @Test fun `a ramp onto the road the car is on is a keep that says so`() {
+        val r = rampSteps(ManeuverType.RAMP_LEFT, ref = "I 80")
+        assertEquals("Take the ramp on the left onto I 80", r[2].instruction)
+        val out = RouteGeometry.stayOnForks(r)[2]
+        assertEquals("Keep left to stay on I 80", out.instruction)
+        assertEquals(ManeuverType.KEEP_LEFT, out.type)
+        assertEquals("Keep left", out.instructionNoRoad)
+        assertEquals("the road it enters is kept", "I 80", out.ref)
+        // The right-hand one.
+        val right = RouteGeometry.stayOnForks(rampSteps(ManeuverType.RAMP_RIGHT, ref = "I 80"))[2]
+        assertEquals("Keep right to stay on I 80", right.instruction)
+        assertEquals(ManeuverType.KEEP_RIGHT, right.type)
+        assertEquals("Keep right", right.instructionNoRoad)
+    }
+
+    @Test fun `a ramp onto another road keeps its words`() {
+        val other = rampSteps(ManeuverType.RAMP_LEFT, ref = "US 50")
+        assertEquals(other, RouteGeometry.stayOnForks(other))
+        // Another road of the same number.
+        val business = rampSteps(ManeuverType.RAMP_RIGHT, ref = "I 80 Business")
+        assertEquals(business, RouteGeometry.stayOnForks(business))
+        // A sign whose first route is another road says where the ramp goes, whatever its ref.
+        val signed = rampSteps(ManeuverType.RAMP_RIGHT, ref = "I 80", road = null, sign = "US 50 East, I 80 West")
+        assertEquals(signed, RouteGeometry.stayOnForks(signed))
+        // Not on a numbered road.
+        val street = rampSteps(ManeuverType.RAMP_LEFT, ref = "I 80", onRef = null).let { s ->
+            s.toMutableList().also { it[1] = it[1].copy(road = "Covell Boulevard") }
+        }
+        assertEquals(street, RouteGeometry.stayOnForks(street))
+    }
+
+    @Test fun `a ramp with no ref is read by its name only when the name is a route number`() {
+        val none = rampSteps(ManeuverType.RAMP_LEFT, ref = null)
+        assertEquals("Take the ramp on the left", none[2].instruction)
+        assertEquals(none, RouteGeometry.stayOnForks(none))
+        val street = rampSteps(ManeuverType.RAMP_LEFT, ref = null, road = "Mace Boulevard")
+        assertEquals(street, RouteGeometry.stayOnForks(street))
+        val frontage = rampSteps(ManeuverType.RAMP_LEFT, ref = null, road = "I 80 Frontage Road")
+        assertEquals(frontage, RouteGeometry.stayOnForks(frontage))
+        val named = RouteGeometry.stayOnForks(rampSteps(ManeuverType.RAMP_LEFT, ref = null, road = "Interstate 80"))[2]
+        assertEquals("Keep left to stay on Interstate 80", named.instruction)
+        assertEquals(ManeuverType.KEEP_LEFT, named.type)
+    }
+
+    @Test fun `a ramp says the direction its ref or its sign gives`() {
+        val withRef = RouteGeometry.stayOnForks(rampSteps(ManeuverType.RAMP_LEFT, ref = "I 80 W"))[2]
+        assertEquals("Keep left to stay on I 80 W", withRef.instruction)
+        val withSign = RouteGeometry.stayOnForks(rampSteps(ManeuverType.RAMP_LEFT, ref = "I 80", sign = "I 80 West: San Francisco"))[2]
+        assertEquals("Keep left to stay on I 80 West", withSign.instruction)
+        assertEquals(ManeuverType.KEEP_LEFT, withSign.type)
+    }
+
+    @Test fun `a numbered exit onto the road keeps its number`() {
+        val out = RouteGeometry.stayOnForks(rampSteps(ManeuverType.RAMP_LEFT, ref = "I 80", exitNo = "52"))[2]
+        assertEquals("Take exit 52 to stay on I 80", out.instruction)
+        assertEquals(ManeuverType.RAMP_LEFT, out.type)
+        assertEquals("Take exit 52", out.instructionNoRoad)
+    }
+
+    @Test fun `an exit off the road that comes back to it later is still an exit`() {
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head west", pt(0.0), 500.0, 30.0, road = "I 80", ref = "I 80"),
+            Maneuver(ManeuverType.RAMP_RIGHT, "Take exit 5 toward Mace Boulevard", pt(500.0), 600.0, 40.0, instructionNoRoad = "Take exit 5 toward Mace Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Mace Boulevard", pt(1100.0), 400.0, 40.0, road = "Mace Boulevard"),
+            Maneuver(ManeuverType.RAMP_RIGHT, "Take the ramp on the right onto I 80", pt(1500.0), 2000.0, 90.0, road = "I 80", ref = "I 80"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", pt(3500.0), 0.0, 0.0),
+        )
+        assertEquals(ms, RouteGeometry.stayOnForks(ms))
+    }
+
+    @Test fun `the open router's ramp onto its own road comes out as a keep`() {
+        fun step(type: String, mod: String, at: Double, dist: Double, ref: String?) =
+            """{"maneuver":{"type":"$type","modifier":"$mod","location":[${pt(at).lng},${pt(at).lat}]},"name":"",""" +
+                (ref?.let { """"ref":"$it",""" } ?: "") + """"mode":"driving","distance":$dist,"duration":${dist / 25.0},"intersections":[{}]}"""
+        val poly = (0..3).map { pt(it * 1000.0) }
+        val json = """{"distance":3000.0,"duration":120.0,"geometry":"${app.vela.core.data.google.PolylineCodec.encode(poly, 6)}","legs":[{"steps":[
+            ${step("depart", "right", 0.0, 1000.0, "I 80")},
+            ${step("on ramp", "slight left", 1000.0, 2000.0, "I 80")},
+            ${step("arrive", "right", 3000.0, 0.0, null)}]}]}"""
+        val ms = RouteGeometry.parseOsrmRoute(kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject)!!.maneuvers
+        assertEquals(ManeuverType.KEEP_LEFT, ms[1].type)
+        assertEquals("Keep left to stay on I 80", ms[1].instruction)
     }
 
     @Test fun `the line at a fork names the route the banner shows`() {

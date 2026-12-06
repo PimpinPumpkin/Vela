@@ -100,9 +100,9 @@ interface NavStrings {
      *  language does not mark the sign. */
     fun signParts(instruction: String): List<String> = emptyList()
 
-    /** [instruction], a fork or keep whose sign heads for [route], the road the car is already
-     *  on, said as staying on it: "Keep left to stay on I 80 West". Null when the language has no
-     *  such line. */
+    /** [instruction], a fork or keep (or a numbered exit's head) that keeps the car on [route], the
+     *  road it is already on, said as staying on it: "Keep left to stay on I 80 West", "Take exit
+     *  52 to stay on I 80". Null when the language has no such line. */
     fun stayOn(instruction: String, route: String): String? = null
 
     /** The sign destinations of a ramp, exit, fork or merge step: the text after the language's
