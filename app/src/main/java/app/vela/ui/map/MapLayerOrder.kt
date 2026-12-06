@@ -66,7 +66,12 @@ object MapLayerOrder {
         val ids: Set<String> = emptySet(),
         val prefixes: List<String> = emptyList(),
         val highest: Int = level,
-    )
+        /** Where the group sits instead, lowest to highest, while satellite imagery is on. */
+        val withImagery: IntRange? = null,
+    ) {
+        fun levelWith(imagery: Boolean): Int = if (imagery) withImagery?.first ?: level else level
+        fun highestWith(imagery: Boolean): Int = if (imagery) withImagery?.last ?: highest else highest
+    }
 
     /** Bottom to top. */
     val GROUPS: List<Group> = listOf(
@@ -87,8 +92,10 @@ object MapLayerOrder {
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),
         Group("tunnels and ferries", 30, setOf("ferry"), listOf("tunnel")),
         // Under the roads and the route, so a road or a bridge over a river covers its name
-        // ([waterSink]). Black's `water_name` is under its airport and building fills.
-        Group("water labels", 30, WATER_LABELS, highest = 35),
+        // ([waterSink]). Black's `water_name` is under its airport and building fills. With
+        // imagery on they draw above the photo, where the look puts them, or it covers them
+        // ([waterLift]).
+        Group("water labels", 30, WATER_LABELS, highest = 35, withImagery = 63..120),
         Group(
             "roads", 40,
             setOf("vela-plaza", "vela-trails", "vela-bikeroutes"),
@@ -167,15 +174,17 @@ object MapLayerOrder {
             misorders.groupBy { it.upperGroup to it.lowerGroup }.mapValues { it.value.first() }
     }
 
-    /** Checks [ids], bottom to top, against [GROUPS]. */
+    /** Checks [ids], bottom to top, against [GROUPS]; with [SATELLITE] among them, each group
+     *  where it sits with imagery on. */
     fun check(ids: List<String>): Report {
+        val imagery = SATELLITE in ids
         val unknown = ids.filter { groupOf(it) == null }
         val known = ids.mapNotNull { id -> groupOf(id)?.let { id to it } }
         val out = ArrayList<Misorder>()
         for (j in known.indices) for (i in j + 1 until known.size) {
             val (upper, ug) = known[i]
             val (lower, lg) = known[j]
-            if (ug.highest < lg.level) out += Misorder(upper, lower)
+            if (ug.highestWith(imagery) < lg.levelWith(imagery)) out += Misorder(upper, lower)
         }
         return Report(unknown, out)
     }
@@ -248,6 +257,18 @@ object MapLayerOrder {
         val road = layers.indexOfFirst { it.sourceLayer == "transportation" && !it.id.contains("tunnel") }
         if (road < 0) return null
         return WaterSink(layers[road].id, layers.drop(road + 1).filter { it.id in WATER_LABELS }.map { it.id })
+    }
+
+    /** With imagery on, the water names go just above [above], the imagery's top layer, each of
+     *  [move] (those under it, bottom to top) in its own order, or the photo covers them. */
+    class WaterLift(val above: String, val move: List<String>)
+
+    fun waterLift(stack: LayerStack): WaterLift? {
+        val layers = stack.layers
+        val top = layers.indexOfFirst { it.id == SATELLITE_ROADS }.takeIf { it >= 0 } ?: layers.indexOfFirst { it.id == SATELLITE }
+        if (top < 0) return null
+        val move = layers.take(top).filter { it.id in WATER_LABELS }.map { it.id }
+        return if (move.isEmpty()) null else WaterLift(layers[top].id, move)
     }
 
     /** The top `bridge_` layer (painted roads). */

@@ -7934,7 +7934,7 @@ private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_
  * tunnel moves to just below it, in their own order; Dark already has its `water_name` there.
  * Placement follows draw order, so the names place after the one-way arrows and yield to them; no
  * other symbol layer changes order. Run on every style load. Not with satellite imagery on: the
- * photo sits above the roads and would cover the names.
+ * photo sits above the roads and would cover the names, which stay above it ([liftWaterLabels]).
  */
 private fun sinkWaterLabels(style: Style) {
     val sink = MapLayerOrder.waterSink(StyleStack(style)) ?: return
@@ -7942,6 +7942,19 @@ private fun sinkWaterLabels(style: Style) {
         val l = style.getLayer(id) ?: return@runCatching
         style.removeLayer(l)
         style.addLayerBelow(l, sink.under)
+    }
+}
+
+/** With imagery on, a water name the look draws under the roads (Black's `water_name`) moves to
+ *  just above the photo, which would cover it (`MapLayerOrder.waterLift`). */
+private fun liftWaterLabels(style: Style) {
+    val lift = MapLayerOrder.waterLift(StyleStack(style)) ?: return
+    var above = lift.above
+    for (id in lift.move) runCatching {
+        val l = style.getLayer(id) ?: return@runCatching
+        style.removeLayer(l)
+        style.addLayerAbove(l, above)
+        above = id
     }
 }
 
@@ -9202,6 +9215,7 @@ private fun ensureSatellite(style: Style, on: Boolean) {
             }
             style.addLayerAbove(roads, SAT_LAYER)
         }
+        runCatching { liftWaterLabels(style) }
     } else if (!on && present) {
         runCatching { style.removeLayer(SAT_LAYER) }
         runCatching { style.removeLayer(SAT_ROADS_LAYER) }

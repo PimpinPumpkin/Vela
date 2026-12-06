@@ -157,9 +157,18 @@ class MapLayerOrderTest {
             }
         }
 
+        /** ensureSatellite: the photo, the ghost roads on it, then `liftWaterLabels`. */
         private fun satellite() {
-            place(L("vela-sat", "raster"), MapLayerOrder.satellite(stack))
-            above("vela-sat-roads", "line", "vela-sat", "transportation")
+            place(L(MapLayerOrder.SATELLITE, "raster"), MapLayerOrder.satellite(stack))
+            above(MapLayerOrder.SATELLITE_ROADS, "line", MapLayerOrder.SATELLITE, "transportation")
+            val lift = MapLayerOrder.waterLift(stack) ?: return
+            var at = lift.above
+            for (id in lift.move) {
+                val l = layers.first { it.id == id }
+                layers.remove(l)
+                layers.add(index(at) + 1, l)
+                at = id
+            }
         }
 
         // Added by effects after the style has loaded, in the order they land.
@@ -249,11 +258,6 @@ class MapLayerOrderTest {
     private val OTHERS = ALL - "liberty"
 
     private val KNOWN: List<Known> = listOf(
-        Known(
-            ALL, Side.HIGH, setOf("water labels"),
-            "with imagery on, the water names stay above it, so above the roads too; under them, the photo would cover them",
-            scenarios = setOf("satellite"),
-        ),
         Known(
             setOf("fiord", "dark"), Side.HIGH, setOf("exit numbers"),
             "no road_shield_us to sit on, so the exit numbers go on top, above the location dot",

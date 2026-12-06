@@ -310,10 +310,10 @@ off the list when it has been.
   and Black looks. Not yet seen on a phone or a real drive.
 - Where the map draws its layers (SPEC 6.3, Draw order): the route line above every road, bridge and
   building and under every label, the place dots, drawings and transit lines under the route, the
-  one-way arrows hidden in a drive, and imagery and the traffic layer over the roads. Seen on the
-  emulator in live layer dumps on all five looks in browse, a Davis route preview and a simulated
-  drive, and with imagery, traffic and transit on (`scripts/map-layer-order.sh --check`). Not yet
-  seen on a phone or a real drive.
+  one-way arrows hidden in a drive, imagery and the traffic layer over the roads, and the water
+  names over the imagery. Seen on the emulator in live layer dumps on all five looks in browse, a
+  Davis route preview and a simulated drive, and with imagery, traffic and transit on
+  (`scripts/map-layer-order.sh --check`). Not yet seen on a phone or a real drive.
 - A street that curves on its own line and crosses straight on into a new name is a rename on a
   route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2,
   `LineNamer.curveThenRename`): unit tests for every test it is held to, and the tile census

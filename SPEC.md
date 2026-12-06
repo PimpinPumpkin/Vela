@@ -6064,6 +6064,9 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   the look draws last: Liberty draws its buildings above its roads, the other looks under them.
   Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are
   under the photo.
+- With imagery on, a group with a `withImagery` span sits there instead. The water names draw
+  above the photo: `liftWaterLabels` moves Black's `water_name`, which it draws under its roads,
+  to just above it.
 - A live map: `scripts/map-layer-order.sh <label> <folder>` dumps the stack
   (`debug.vela.tune.layerDump`, tag `VelaLayers`), and `--check <folder>` runs the test over the
   dumps and against the replay.
@@ -6207,7 +6210,7 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   above the style's lowest road layer that is not a tunnel to just below that layer, in their own
   order. Black's `water_name` is already there. The names place after the one-way arrows and
   yield to them; no other symbol layer changes order. Not with satellite imagery on: the photo
-  sits above the roads.
+  sits above the roads, and the names stay above it (Draw order, above).
 - In a drive (drive navigation, not walking, cycling or the route preview) the line-placed water
   names (`LINE_PLACED_LABEL_LAYERS`) read level with the screen: `DriveWaterLabels` sets their
   `text-rotation-alignment` to viewport and puts the style's own value back when the drive ends.
