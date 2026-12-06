@@ -524,7 +524,8 @@ object LineNamer {
         }
         out += Maneuver(ManeuverType.ARRIVE, RouteGeometry.osrmPhrase("arrive", null, null, null, null, null), poly.last(), 0.0, 0.0)
         val done = route.copy(
-            legs = listOf(RouteLeg(route.distanceMeters, route.durationSeconds, route.durationInTrafficSeconds, out)),
+            // A keep or ramp onto the road the car is on says "stay on" it, as the routers' steps do.
+            legs = listOf(RouteLeg(route.distanceMeters, route.durationSeconds, route.durationInTrafficSeconds, RouteGeometry.stayOnForks(out))),
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_LINE_NAMED,

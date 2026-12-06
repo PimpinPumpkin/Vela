@@ -1283,6 +1283,9 @@ Related corrections:
   (`withCarried`), less one to the name already in effect or a repeat within `RENAME_DUP_M`
   (60 m). The road-name pill reads them (`roadLabelAt`): dropped with their step, a road that
   changed its name partway along a stretch kept the old name on the pill for kilometers.
+- The stitched steps then run `foldSameRoadMerges`, `foldTurnLanes`, `stayOnForks` and
+  `exitTowardNext`, so a rule that reads the step before reads it across a seam too: a stretch's
+  first step follows the open router's step.
 
 A result that does not begin with a departure and end with an arrival is discarded, and the
 via-snap below applies. The line drawn for a hybrid is `Route.drawPolyline` (4.8).
@@ -1340,7 +1343,8 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   the nearest named runs off it within 128 m.
   - From a highway it is an exit ("Take the exit onto" the road it leads to), said where the
     line moves onto the link: at the bend there, else at the link's start. Back onto a highway
-    of the same name it is a keep (express and local lanes).
+    of the same name it is a keep (express and local lanes), said "Keep right to stay on" it
+    (`stayOnForks`, run on LineNamer's steps).
   - A link's side, for an exit, a ramp or a keep, is the side of the road it leaves that the
     line first moves `SIDE_MIN_M` (3 m) off to within 128 m of the link's start. That road's
     path is carried on past the start with its heading, and with its curve when the curve is
@@ -1620,27 +1624,43 @@ within `RAMP_TURN_MAX_M` (600 m) by a merge onto a named road, is the turn onto 
 on-ramp. It takes the language's ramp phrase toward the merge's ref or name ("Take the ramp on
 the left toward I 80"). Type, arrow and lanes are unchanged.
 
-`RouteGeometry.stayOnForks`, all three routers, after the passes below. A fork or keep whose
-sign's first route (`NavStrings.signParts`, `routeKey`: I, US or a state or provincial route and
-its number, however written) is the road the car is on, the end of the step before it, says so:
-"Keep left to stay on I 80 West" (`NavStrings.stayOn`). Read as "toward" the same road it
-sounded like a road to join. Only the instruction changes; the no-street form keeps "Keep left".
+`RouteGeometry.stayOnForks`, all three routers, after the passes below, then again on
+LineNamer's steps and on the stitched hybrid (`HybridRoute.stitch`), where a stretch's first
+step follows a step of the open router's. A step that already says "stay on" is left alone, so a
+second run changes nothing. The road the car is on is the end of the step before (its last
+rename).
 
-A ramp onto the road the car is on is that road leaving its own through lanes by a ramp
-(`stayOnRamp`). Said as a ramp ("Take the ramp on the left onto I 80") it named the road being
-driven as one to join. The road a ramp enters is its ref (a nameless ramp has the ref of the
-merge `consolidateExits` folded into it), or its name when it has no ref. It must be the same
-route with the same words after the number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80;
-"I 80 Business" and "I 80 Frontage Road" are not), and a sign whose first route is another road
-leaves the ramp as it is. The step becomes a KEEP_LEFT or KEEP_RIGHT, "Keep left to stay on I
-80", with "Keep left" as its no-street form. A keep is the type the Google parser gives a "KEEP"
-step and LineNamer a link off a highway and back onto it; it sends the car screen a keep instead
-of an on-ramp, and its lanes follow the fork rule (none said when more than half the lanes take
-it). Arrow, voice timing and placement are the same for ramps and keeps. The route said is the
-sign's first route when the ramp has one, else the ramp's road, with the direction either gives
-("I 80 West", "I 80 W"). A numbered exit keeps its type and number: "Take exit 52 to stay on I
-80". Only the road the ramp step itself enters counts: an exit off the road and a later ramp
-back onto it keep their words. `ForkRouteNamesTest`.
+- A fork or keep whose sign's first route (`NavStrings.signParts`, `routeKey`: I, US or a state
+  or provincial route and its number, however written) is that road says so: "Keep left to stay
+  on I 80 West" (`NavStrings.stayOn`). Read as "toward" the same road it sounded like a road to
+  join. Only the instruction changes; the no-street form keeps "Keep left".
+- A fork or keep with no sign, said "Keep right onto" the road the car is on (`stayOnKeep`),
+  says "Keep right to stay on" it. LineNamer's link off a freeway and back onto it, and a
+  router's fork with no sign, read as joining the road being driven. Only the language's plain
+  fork line onto the step's road is rewritten; the type and the no-street form stay.
+- A ramp onto that road (`stayOnRamp`) is the road leaving its own through lanes by a ramp. Said
+  as a ramp ("Take the ramp on the left onto I 80") it named the road being driven as one to
+  join. A nameless ramp enters the road of the merge `consolidateExits` folded into it. A sign
+  toward places only, or with another route first, keeps the ramp. The step becomes a KEEP_LEFT
+  or KEEP_RIGHT, "Keep left to stay on I 80", with "Keep left" as its no-street form. A keep is
+  the type the Google parser gives a "KEEP" step and LineNamer a link off a highway and back
+  onto it; it sends the car screen a keep instead of an on-ramp, and its lanes follow the fork
+  rule (none said when more than half the lanes take it). Arrow, voice timing and placement are
+  the same for ramps and keeps. The route said is the sign's first route when there is one, else
+  the ramp's road, with the direction either gives ("I 80 West", "I 80 W"). A numbered exit
+  keeps its type and number: "Take exit 52 to stay on I 80".
+
+Whether the road a step enters is the car's (`enteredSame`): the road entered is the one the
+step's line names, its road; a step with no road enters no known road. Its ref is not read on
+its own: LineNamer gives an exit the ref of the highway it leaves ("Take the exit onto Mace
+Boulevard" off I 80 carries I 80). By route number when both have one, the same route with the
+same words after the number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80; "I 80
+Business" and "I 80 Frontage Road" are not), and the step's ref is said when it is that route;
+else by name, case and punctuation aside, and the name is said whole. Only the road the step
+itself enters counts: an exit off the road and a later ramp back onto it keep their words.
+`ForkRouteNamesTest`,
+`HybridRouteTest.aStretchThatStartsWithARampOntoTheRoadTheCarIsOnSaysToStayOnIt`,
+`LineNamerTest.aLinkBackOntoTheSameHighwayIsAKeep`.
 
 English only; a language without `stayOn` keeps its text, and its ramps their type.
 

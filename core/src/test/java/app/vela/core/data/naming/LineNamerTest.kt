@@ -228,6 +228,8 @@ class LineNamerTest {
         val m = drive(path(400.0 to -500.0, 400.0 to 0.0, 440.0 to 100.0, 440.0 to 1000.0), listOf(express, local, lanes)).single()
         assertEquals(ManeuverType.KEEP_RIGHT, m.type)
         assertEquals("Interstate 80", m.road)
+        // The car is on that highway already: it stays on it.
+        assertEquals("Keep right to stay on I 80", m.instruction)
     }
 
     // North on the highway; an exit lane peels off right at y 500, runs on 10 m to its side and

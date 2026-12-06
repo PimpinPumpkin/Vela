@@ -910,23 +910,26 @@ object RouteGeometry {
     /** A fork or keep whose sign's first route is the road the car is already on says so: "Keep
      *  left to stay on I 80 West". Read as "toward I 80 West" it sounded like a road to join, not
      *  the one being driven. The road the car is on is the one the step before it ends on (its last
-     *  rename). A ramp onto that road is the route leaving its own through lanes by a ramp
-     *  ([stayOnRamp]). Languages without a "stay on" line keep their text. */
+     *  rename). A fork or keep with no sign onto that road ([stayOnKeep]) and a ramp onto it
+     *  ([stayOnRamp]) say the same. Run by each router on its own steps, by LineNamer on the tile
+     *  steps and by HybridRoute.stitch on the stitched list, where the step before can come from
+     *  another source. A step that already says "stay on" is left as it is, so a second run changes
+     *  nothing. Languages without a "stay on" line keep their text. */
     internal fun stayOnForks(list: List<Maneuver>): List<Maneuver> {
         val nav = app.vela.core.i18n.NavStringsRegistry.current()
         return list.mapIndexed { i, m ->
             val ramp = m.type == ManeuverType.RAMP_LEFT || m.type == ManeuverType.RAMP_RIGHT
-            if (i == 0 || (m.type !in STAY_ON_TYPES && !ramp)) return@mapIndexed m
+            if (i == 0 || (m.type !in STAY_ON_TYPES && !ramp) || saysStayOn(nav, m.instruction)) return@mapIndexed m
             val prev = list[i - 1]
             val (name, ref) = prev.roadAt(prev.distanceMeters)
-            val onParts = listOfNotNull(ref, name).flatMap { it.split(';', '/') }
-            val on = onParts.mapNotNull { app.vela.core.nav.routeKey(it) }.toSet()
-            if (on.isEmpty()) return@mapIndexed m
+            if (name.isNullOrBlank() && ref.isNullOrBlank()) return@mapIndexed m
+            val on = listOfNotNull(ref, name).flatMap { it.split(';', '/') }
+                .mapNotNull { app.vela.core.nav.routeKey(it) }.toSet()
             val first = nav.signParts(m.instruction).firstOrNull { app.vela.core.nav.routeKey(it) != null }
             val out = when {
-                ramp -> stayOnRamp(m, onParts, first, nav)
-                first == null || app.vela.core.nav.routeKey(first) !in on -> null
-                else -> nav.stayOn(m.instruction, first)?.let { m.copy(instruction = it) }
+                ramp -> stayOnRamp(m, ref, name, first, nav)
+                first != null -> if (app.vela.core.nav.routeKey(first) in on) nav.stayOn(m.instruction, first)?.let { m.copy(instruction = it) } else null
+                else -> stayOnKeep(m, ref, name, nav)
             } ?: return@mapIndexed m
             onStayOn?.invoke(m, out)
             out
@@ -936,23 +939,52 @@ object RouteGeometry {
         ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
     )
 
+    /** Whether [text] already says "stay on" in the language's own words ([NavStrings.stayOn]). */
+    private fun saysStayOn(nav: app.vela.core.i18n.NavStrings, text: String): Boolean {
+        val t = nav.stayOn("\u0001", "\u0002") ?: return false
+        val mid = t.substringAfter('\u0001', "").substringBefore('\u0002', "")
+        return mid.isNotBlank() && mid in text
+    }
+
+    /**
+     * The road [m] enters, as it is to be said, when it is the road the car is on ([onRef] and
+     * [onName], the end of the step before). The road entered is the one [m]'s line names, its
+     * road; a step with none enters no known road. Its ref is not read on its own: the tile namer
+     * gives an exit the ref of the highway it leaves ("Take the exit onto Mace Boulevard" off I 80
+     * carries I 80). By route number when both have one, the road against [onRef], [onName] and
+     * each part of them, with the same words after the number ("I 80 West" is I 80, "I 80
+     * Business" is not), and [m]'s ref is said when it is that route, else its road. Else by name
+     * ([roadKey]: case and punctuation aside), and the name is said. Null for another road, or
+     * one not known.
+     */
+    private fun enteredSame(m: Maneuver, onRef: String?, onName: String?): String? {
+        fun parts(s: String?) = s.orEmpty().split(';', '/').map { it.trim() }.filter { it.isNotEmpty() }
+        fun key(s: String) = app.vela.core.nav.routeKeyWithRest(s)
+        val name = m.road?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val onRoutes = (listOfNotNull(onName?.trim()) + parts(onRef) + parts(onName)).mapNotNull(::key).toSet()
+        val route = key(name)
+        if (onRoutes.isNotEmpty() && route != null) {
+            if (route !in onRoutes) return null
+            return parts(m.ref).firstOrNull { key(it) == route } ?: name
+        }
+        return name.takeIf { roadKey(it)?.equals(roadKey(onName)) == true }
+    }
+
     /**
      * [stayOnForks] for ramp [m], a route leaving its own through lanes by a ramp. Said as a ramp
-     * ("Take the ramp on the left onto I 80") it named the road being driven as one to join. The
-     * road it enters (each part of its ref, or its name when there is no ref) must be one of [on],
-     * the road the car is on, as a route with the same words after its number ("I 80 West" is
-     * I 80, "I 80 Business" is not). It becomes a keep, "Keep left to stay on I 80", with a keep's
-     * type (the car screen's keep, a fork's lane rule) and "Keep left" as its form without the
-     * street. The route said is the sign's first route ([sign]) when there is one, else the ramp's
-     * road, with the direction either gives. A numbered exit keeps its number and type: "Take exit
-     * 52 to stay on I 80". A sign whose first route is another road keeps the ramp as it is. Null
-     * for no change.
+     * ("Take the ramp on the left onto I 80") it named the road being driven as one to join. When
+     * the road it enters is the car's ([enteredSame]) it becomes a keep, "Keep left to stay on
+     * I 80", with a keep's type (the car screen's keep, a fork's lane rule) and "Keep left" as its
+     * form without the street. The route said is the sign's first route ([sign]) when there is one,
+     * else the ramp's road, with the direction either gives. A numbered exit keeps its number and
+     * type: "Take exit 52 to stay on I 80". A nameless ramp enters the road of the merge
+     * [consolidateExits] folded into it. A ramp whose sign does not name the road first keeps its
+     * words. Null for no change.
      */
-    private fun stayOnRamp(m: Maneuver, on: List<String>, sign: String?, nav: app.vela.core.i18n.NavStrings): Maneuver? {
-        val onRoutes = on.mapNotNull { app.vela.core.nav.routeKeyWithRest(it) }.toSet()
-        val entered = (m.ref?.takeIf { it.isNotBlank() } ?: m.road).orEmpty().split(';', '/').map { it.trim() }
-        val road = entered.firstOrNull { app.vela.core.nav.routeKeyWithRest(it) in onRoutes } ?: return null
-        if (sign != null && app.vela.core.nav.routeKeyWithRest(sign) != app.vela.core.nav.routeKeyWithRest(road)) return null
+    private fun stayOnRamp(m: Maneuver, onRef: String?, onName: String?, sign: String?, nav: app.vela.core.i18n.NavStrings): Maneuver? {
+        val signed = nav.signParts(m.instruction).isNotEmpty()
+        val road = enteredSame(m, onRef, onName) ?: return null
+        if (signed && (sign == null || app.vela.core.nav.routeKeyWithRest(sign) != app.vela.core.nav.routeKeyWithRest(road))) return null
         val route = sign ?: road
         if (app.vela.core.nav.ExitLabel.of(m.instruction) != null) {
             val head = m.instructionNoRoad ?: return null
@@ -962,6 +994,22 @@ object RouteGeometry {
         val keep = osrmPhrase("fork", if (left) "left" else "right", null, null, null, null)
         val said = nav.stayOn(keep, route) ?: return null
         return m.copy(type = if (left) ManeuverType.KEEP_LEFT else ManeuverType.KEEP_RIGHT, instruction = said, instructionNoRoad = keep)
+    }
+
+    /**
+     * [stayOnForks] for a fork or keep [m] with no sign, said "Keep right onto" a road: when that
+     * road is the car's ([enteredSame]) it is "Keep right to stay on" it. A tile-named link off a
+     * freeway and back onto it, and a router's fork with no sign, read as joining the road being
+     * driven. Only the language's plain fork line onto the step's road is rewritten; the type and
+     * the form without the street stay. Null for no change.
+     */
+    private fun stayOnKeep(m: Maneuver, onRef: String?, onName: String?, nav: app.vela.core.i18n.NavStrings): Maneuver? {
+        val side = if (m.type == ManeuverType.FORK_LEFT || m.type == ManeuverType.KEEP_LEFT) "left" else "right"
+        val roads = listOfNotNull(m.road, m.ref, app.vela.core.nav.instructionRoad(m.road, m.ref)).distinct()
+        val plain = roads.any { r -> listOf(side, "slight $side", "sharp $side").any { m.instruction == osrmPhrase("fork", it, r, null, null, null) } }
+        if (!plain) return null
+        val road = enteredSame(m, onRef, onName) ?: return null
+        return nav.stayOn(osrmPhrase("fork", side, null, null, null, null), road)?.let { m.copy(instruction = it) }
     }
 
     /** Study hook: each step [stayOnForks] rewrote, before and after. */

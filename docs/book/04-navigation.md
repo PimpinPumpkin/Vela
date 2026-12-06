@@ -152,10 +152,13 @@ turn. The voice says "turn left" 25 m out either way.
   at a ramp, fork or keep names the first route on its sign again ("Keep right toward US
   50 East"), because that is where the choice is made and the banner shows it.
 - A fork or keep that heads for the road the car is already on says so: "Keep left to stay on I
-  80 West", on the banner and in the voice. So does a ramp onto that road, where a freeway leaves
-  its own through lanes by a ramp: it is said as a keep, "Keep left to stay on I 80", and the car
+  80 West", on the banner and in the voice. So does a keep with no sign onto that road ("Keep
+  right to stay on Capital City Freeway"), and a ramp onto it, where a freeway leaves its own
+  through lanes by a ramp: the ramp is said as a keep, "Keep left to stay on I 80", and the car
   screen shows a keep. A numbered one keeps its number: "Take exit 52 to stay on I 80". A ramp
-  onto another road, or onto a business route of the same number, keeps its words.
+  onto another road, or onto a business route of the same number, keeps its words. The rule runs
+  on each router's steps, on the steps named from the map tiles, and once more on a hybrid route
+  after its pieces are joined, where the step before a piece's first step is another source's.
 - An exit whose sign names both directions of a route takes the direction of the fork just past
   it on the ramp: "Take exit 4A toward I 5 North: Redding", not "I 5 North, I 5 South: Redding,
   Los Angeles".

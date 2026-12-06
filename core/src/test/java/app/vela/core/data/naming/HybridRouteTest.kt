@@ -97,6 +97,38 @@ class HybridRouteTest {
         assertTrue(HybridRoute.stretches(openLine, openLine).isEmpty())
     }
 
+    @Test fun aStretchThatStartsWithARampOntoTheRoadTheCarIsOnSaysToStayOnIt() {
+        // The open router's step on the Interstate carries its name only, no ref. Google's line
+        // leaves the open route by a left-hand ramp that carries the same Interstate, and the
+        // stretch's steps begin with that ramp, so the step before it is the open router's.
+        val onI80 = route(
+            openLine,
+            listOf(man(ManeuverType.DEPART, p(0.0, 0.0), 4440.0, "I 80"), man(ManeuverType.ARRIVE, p(0.04, 0.0), 0.0)),
+            RouteSource.OSRM,
+        )
+        val s = HybridRoute.stretches(googleLine, openLine).single()
+        val len = s.toM - s.fromM
+        val rampText = app.vela.core.data.RouteGeometry.osrmPhrase("on ramp", "slight left", "I 80", null, null, null)
+        val named = listOf(
+            man(ManeuverType.DEPART, p(0.01, 0.0), 100.0),
+            Maneuver(
+                ManeuverType.RAMP_LEFT, rampText, p(0.01, 0.0), len - 100.0, (len - 100.0) / 25.0, road = "I 80", ref = "I 80",
+                instructionNoRoad = app.vela.core.data.RouteGeometry.osrmPhrase("on ramp", "slight left", null, null, null, null),
+            ),
+            man(ManeuverType.ARRIVE, p(0.02, 0.0), 0.0),
+        )
+        assertEquals("Take the ramp on the left onto I 80", rampText)
+        // On its own the piece has nothing before the ramp to say which road the car is on.
+        assertEquals(named, app.vela.core.data.RouteGeometry.stayOnForks(named))
+        val out = HybridRoute.stitch(google, onI80, listOf(s to named))!!
+        val keep = out.maneuvers.single { it.type != ManeuverType.DEPART && it.type != ManeuverType.ARRIVE }
+        assertEquals(ManeuverType.KEEP_LEFT, keep.type)
+        assertEquals("Keep left to stay on I 80", keep.instruction)
+        assertEquals("Keep left", keep.instructionNoRoad)
+        // A second run over the stitched steps changes nothing.
+        assertEquals(out.maneuvers, app.vela.core.data.RouteGeometry.stayOnForks(out.maneuvers))
+    }
+
     @Test fun stitchKeepsTheOpenTurnsOutsideAndTheNamedTurnsInside() {
         val s = HybridRoute.stretches(googleLine, openLine).single()
         val len = s.toM - s.fromM
