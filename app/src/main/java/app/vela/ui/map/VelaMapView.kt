@@ -9323,8 +9323,8 @@ private const val SHAPES_DRAFT_LINE = "vela-shapes-draft-line"
  * The sources and layers of [ensureShapes] and [ensureShapeDraft], added together once per style
  * so their order never depends on which came first. Under the place dots and the route (on the
  * imagery when it is on): the saved areas' fill, the drawn area's, the saved outlines and lines,
- * the drawn one's. On top: the saved shapes' names (along a line, in the middle of an area), then
- * the drawn shape's points.
+ * the drawn one's. With the pins, under the stations and the location dot: the saved shapes'
+ * names (along a line, in the middle of an area), then the drawn shape's points.
  */
 private fun ensureShapeLayers(style: Style) {
     if (style.getSource(SHAPES_SRC) == null) {
@@ -9354,7 +9354,7 @@ private fun ensureShapeLayers(style: Style) {
         style.place(l, slot)
         if (slot is MapLayerOrder.Slot.Above) slot = MapLayerOrder.Slot.Above(l.id) // in order, each on the last
     }
-    if (style.getLayer(SHAPES_LABEL) != null) return // the labels and the dots sit on top already
+    if (style.getLayer(SHAPES_LABEL) != null) return // the labels and the dots are in already
     fun label(id: String, area: Boolean) = SymbolLayer(id, SHAPES_SRC)
         .withFilter(if (area) isArea else Expression.not(isArea))
         .withProperties(
@@ -9365,13 +9365,16 @@ private fun ensureShapeLayers(style: Style) {
             PropertyFactory.textHaloColor("#FFFFFF"), PropertyFactory.textHaloWidth(1.4f),
             PropertyFactory.symbolPlacement(if (area) Property.SYMBOL_PLACEMENT_POINT else Property.SYMBOL_PLACEMENT_LINE),
         ).apply { minZoom = 12f }
-    style.addLayer(label(SHAPES_LABEL, area = false)); style.addLayer(label(SHAPES_AREA_LABEL, area = true))
+    // Each under the same layer, so each next one above the last.
+    val labels = MapLayerOrder.drawingLabels(StyleStack(style))
+    style.place(label(SHAPES_LABEL, area = false), labels); style.place(label(SHAPES_AREA_LABEL, area = true), labels)
     // The points of a shape being drawn.
-    style.addLayer(
+    style.place(
         CircleLayer("vela-shapes-dots", SHAPES_DRAFT_SRC).withFilter(Expression.eq(Expression.get("dot"), Expression.literal(true))).withProperties(
             PropertyFactory.circleRadius(5f), PropertyFactory.circleColor("#FFFFFF"),
             PropertyFactory.circleStrokeWidth(2f), PropertyFactory.circleStrokeColor("#202124"),
         ),
+        labels,
     )
 }
 

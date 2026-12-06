@@ -213,7 +213,9 @@ class MapLayerOrderTest {
                 place(L(id, type), shape)
                 if (shape is MapLayerOrder.Slot.Above) shape = MapLayerOrder.Slot.Above(id)
             }
-            top("vela-shapes-label", "symbol"); top("vela-shapes-area-label", "symbol"); top("vela-shapes-dots", "circle")
+            val labels = MapLayerOrder.drawingLabels(stack)
+            place(L("vela-shapes-label", "symbol"), labels); place(L("vela-shapes-area-label", "symbol"), labels)
+            place(L("vela-shapes-dots", "circle"), labels)
             val track = MapLayerOrder.gpxTrack(stack)
             place(L("vela-gpx-track-casing", "line"), track); place(L("vela-gpx-track", "line"), track)
             place(L("vela-gpx-start", "symbol"), MapLayerOrder.besideResults(stack))
@@ -255,12 +257,7 @@ class MapLayerOrderTest {
 
     private val ALL = setOf("liberty", "bright", "positron", "fiord", "dark")
 
-    private val KNOWN: List<Known> = listOf(
-        Known(
-            ALL, Side.HIGH, setOf("drawing labels and points"),
-            "added on top with the first drawing, above the stations, the location dot and the callouts",
-        ),
-    )
+    private val KNOWN: List<Known> = emptyList()
 
     /** The car map's style (`CarStyle.inject`) has no water-name sink of its own. */
     private val CAR_KNOWN = listOf(

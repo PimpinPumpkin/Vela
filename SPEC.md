@@ -5509,7 +5509,8 @@ the shared 12 s timeout cuts it off.
   shape as the last of `shapes`; `VelaMapView` takes it off the saved set. The fill and line
   layers sit under the place dots and the route, or above the satellite imagery when it is on (the
   raster buried them and a drawing showed as bare points, issue #816); the satellite toggle
-  drops the four layers and `ensureShapeLayers` seats them again on the fresh raster.
+  drops the four layers and `ensureShapeLayers` seats them again on the fresh raster. The names
+  and the drawn shape's points sit with the pins, under the stations and the location dot.
 - The shape sheet's menu has "Edit this drawing" (`DrawState.editOf`, saved back in place) and
   "Delete this drawing" (`ShapeActions.delete`, `MapViewModel.deleteOpenedShape`).
 - The ruler (issue #910) is the same tool with `DrawState.measure` set, opened from the layers

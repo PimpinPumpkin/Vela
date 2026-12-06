@@ -381,6 +381,11 @@ object MapLayerOrder {
             ?: (stack.lowestIn(setOf("place dots")) ?: routeFloor(stack) ?: firstLabel(stack))?.let { Slot.Below(it) }
             ?: Slot.Top
 
+    /** A drawing's names and the points of one being drawn, each under the same layer: with the
+     *  pins, under the stations and the location dot. */
+    fun drawingLabels(stack: LayerStack): Slot =
+        stack.lowestIn(setOf("stations", "location", "on top"))?.let { Slot.Below(it) } ?: Slot.Top
+
     fun gpxTrack(stack: LayerStack): Slot = if (stack.has(ROUTE)) Slot.Below(ROUTE) else Slot.Top
 
     /** Painted roads (a developer dial): above the roads and bridges, each next one above the last. */
