@@ -2640,23 +2640,16 @@ fun MapScreen(
     }
 }
 
-/** Route line color by congestion: blue when free-flowing, amber/red when the
- *  live traffic-aware time runs meaningfully over the typical time. Walk/bike and
- *  traffic-less routes stay the default blue. */
 /** The ahead line while the drive is paused: a muted lavender, distinct from the live blue, the
  *  congestion amber and red and the driven gray, and visible on both themes (a slate gray was
  *  tried first and vanished into the dark map's road fill). */
 private const val ROUTE_PAUSED_COLOR = "#9C8AD6"
 
-private fun routeTrafficColor(route: app.vela.core.model.Route?): String =
-    when (val ratio = route?.trafficRatio) {
-        null -> "#1F6FEB"
-        else -> when {
-            ratio > 1.4 -> "#D93838"  // heavy
-            ratio > 1.15 -> "#E8923D" // moderate
-            else -> "#1F6FEB"          // light / free-flowing
-        }
-    }
+/** The route line's base color: free-flow blue, whatever the route's overall delay. Live traffic
+ *  paints only the stretches Google reports as slow (`Route.trafficSpans`), so a route with none is
+ *  blue end to end, as Google draws it. The overall delay colors the time left, not the line. */
+@Suppress("UNUSED_PARAMETER")
+private fun routeTrafficColor(route: app.vela.core.model.Route?): String = "#1F6FEB"
 
 /** Per-segment live traffic as (startFraction, endFraction, level) along the route,
  *  converting Google's meter offsets to fractions of the route length — drives the

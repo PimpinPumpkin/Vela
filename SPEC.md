@@ -3903,10 +3903,11 @@ under the bridges.
 
 #### Colors
 
-- A piece takes its base color from whether the route has traffic spans, not whether the piece
-  does (`routeGradient(routeHasSpans =)`): free-flow blue when the route has any, the route's
-  overall traffic color when it has none. Judged per piece, the 400 m under the car drew amber
-  beside a blue line ahead.
+- The line is free-flow blue except where a traffic span colors it, as Google draws it and as the
+  car map does. The route's overall delay (`Route.trafficRatio`) colors the time left in the bar,
+  never the line, so a trip with no slow stretch reported is never amber end to end.
+- A piece takes its base color from the route, not from whether the piece has a span
+  (`routeGradient(routeHasSpans =)`), so a paused drive's one color reaches every piece.
 - A paused drive draws the ahead line in `ROUTE_PAUSED_COLOR` (`#9C8AD6`), no spans, one color
   end to end. A slate gray vanishes into the dark map's road fill.
 - The route preview draws each traffic stretch as its own line (`ROUTE_TRAFFIC_LAYER`, one
