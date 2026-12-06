@@ -166,7 +166,9 @@ installed from the Play Store
 ([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)), so no sideloaded
 navigation app is listed, Vela included: it checks the install source, and `adb install -i` and
 King Installer do not get past it.
-[Gearslip](https://github.com/twinksoftware/Gearslip) and
-[myCar](https://github.com/SirioNero/MyCar), free and open source Android Auto replacements made
-by other people, can show Vela in the car instead. A listing on Google Play, a head unit running
+[Gearslip](https://github.com/twinksoftware/Gearslip), free and open source and made alongside
+Vela, can show Vela in the car instead. So can [AARE](https://github.com/prototux/AARE), which
+can fetch the certificate that many cars from about 2020 on ask for, and two Gearslip forks,
+[Graphene Auto](https://github.com/psychobarge/graphene-auto) and
+[myCar](https://github.com/SirioNero/MyCar). All are made by other people. A listing on Google Play, a head unit running
 full Android, or a car running Android natively are the other ways around it.

@@ -8332,9 +8332,14 @@ the same `:core` singletons as the phone (`CarDeps`).
   source, and an install through `adb install -i` or King Installer is not listed there. With no
   Play services, a note that Android Auto cannot run. Then, on every phone, "Android Auto
   replacements": one row per entry of the remote `carApps` list (11), by default Gearslip,
-  myCar, AARE and Graphene Auto. Each row has the app's name, one shared line ("Free and open source. It shows Vela on
-  your car's screen in place of Android Auto.") and opens the app's page. The list is remote
-  because these apps are forks that come and go. A stock phone then gets "Listing Vela in
+  AARE, Graphene Auto and myCar. Each row has the app's name and a line about it, and opens the
+  app's page. The line is the entry's own `note` when the list gives one, else the app's built-in
+  line matched on its link (`CarReadiness.noteRes`): Gearslip "Made alongside Vela", AARE that it
+  can fetch the certificate many cars from about 2020 on ask for, Graphene Auto "Gearslip made
+  for GrapheneOS, with no usage reports", myCar "Gearslip with extra features". Any other app
+  gets the shared line ("Free and open source. It shows Vela on your car's screen in place of
+  Android Auto."). The first row is the suggested one and its line starts "Suggested." The list
+  is remote because these apps are forks that come and go. A stock phone then gets "Listing Vela in
   Android Auto": King Installer, said to work but to take several steps that an update can undo;
   Android Auto installed, and the install recorded as Play's, each marked done or not; "Read the
   setup guide", which opens `VelaLinks.androidAutoGuide()`. Last, "Steps Vela cannot check":
@@ -8345,8 +8350,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   ready, 3 sandboxed, 4 no Play with Android Auto, 5 no Android Auto.
 - The one-time card on the map ("Vela in your car", `CarPrompt`) shows where Android Auto is
   installed and would not list Vela (`CarReadiness.card`): not recorded as Play's, sandboxed
-  Play whatever the record, or no Play services. Each text names the first two `carApps`
-  entries, passed in as arguments, or the one entry when the list has one. "Show me"
+  Play whatever the record, or no Play services. Each text names one app, the first `carApps`
+  entry (`CarReadiness.cardName`), passed in as an argument. "Show me"
   opens Settings > Android Auto. Either button writes `car_prompt_done` in `vela_onboarding`, so
   it shows once. `CarPromptCheck` decides once per launch, `CARD_DELAY_MS` (8 s) after the map
   opens, and never on a launch that armed another one-time prompt (`Onboarding.promptThisLaunch`:
@@ -8808,12 +8813,15 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - `notices`: `id`, `level`, `title`, `body`, `url`. Level `urgent` is a modal dialog, any other
   a dismissable card on the map.
 - `carApps`: the Android Auto replacements Settings > Android Auto lists and its card names
-  (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip"},
-  ...]`. An entry with a blank name, or a `url` that is not https with a host, is dropped; at
-  most six are kept (`CarApp.parse`). Missing, not a list, or nothing left: the compiled list,
-  Gearslip (`https://github.com/twinksoftware/Gearslip`), myCar
-  (`https://github.com/SirioNero/MyCar`), AARE (`https://github.com/prototux/AARE`) and Graphene
-  Auto (`https://github.com/psychobarge/graphene-auto`). The card names the first two.
+  (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip",
+  "note": "..."}, ...]`, `note` optional. An entry with a blank name, or a `url` that is not https
+  with a host, is dropped; at most six are kept (`CarApp.parse`). A `note` that is blank, not
+  text or longer than 160 characters is left out and the entry stays. Missing, not a list, or
+  nothing left: the compiled list, Gearslip (`https://github.com/twinksoftware/Gearslip`), AARE
+  (`https://github.com/prototux/AARE`), Graphene Auto
+  (`https://github.com/psychobarge/graphene-auto`) and myCar
+  (`https://github.com/SirioNero/MyCar`). The card names the first, the suggested one. A `note`
+  is shown as written, untranslated; the built-in lines are translated.
 - The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
   `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART

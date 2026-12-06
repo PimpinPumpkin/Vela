@@ -1400,6 +1400,12 @@
     <string name="car_alt_title">Android Auto replacements</string>
     <!-- Under each Android Auto replacement's name, the same line for every app -->
     <string name="car_alt_body">Free and open source. It shows Vela on your car\'s screen in place of Android Auto.</string>
+    <!-- %1$s is the line about the app, such as "Made alongside Vela. Free and open source." -->
+    <string name="car_alt_suggested">Suggested. %1$s</string>
+    <string name="car_alt_gearslip">Made alongside Vela. Free and open source.</string>
+    <string name="car_alt_aare">Free and open source. It can fetch the certificate that many cars from about 2020 on ask for.</string>
+    <string name="car_alt_graphene_auto">Gearslip made for GrapheneOS, with no usage reports.</string>
+    <string name="car_alt_mycar">Gearslip with extra features.</string>
     <string name="car_check_listing_title">Listing Vela in Android Auto</string>
     <string name="car_check_king_title">King Installer</string>
     <string name="car_check_king_body">It can install Vela so that Android Auto lists it. That works, but it takes several steps, and an update can mean doing them again.</string>
@@ -1420,14 +1426,11 @@
     <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
     <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
     <string name="car_check_no_play_body">It needs Google Play services.</string>
-    <!-- The one-time Android Auto card on the map. %1$s and %2$s are the names of two apps that replace Android Auto, such as Gearslip and myCar. The _one texts are for when there is only one such app. -->
+    <!-- The one-time Android Auto card on the map. %1$s is the name of an app that replaces Android Auto, such as Gearslip. -->
     <string name="car_prompt_title">Vela in your car</string>
-    <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Settings > Android Auto shows how to change that, and names %1$s and %2$s, free and open source Android Auto replacements.</string>
-    <string name="car_prompt_body_not_recorded_one">Android Auto will not list Vela as it is installed now. Settings > Android Auto shows how to change that, and names %1$s, a free and open source Android Auto replacement.</string>
-    <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s and %2$s, free and open source Android Auto replacements, can show it on your car\'s screen.</string>
-    <string name="car_prompt_body_sandboxed_one">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
-    <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s and %2$s, free and open source Android Auto replacements, can show Vela on your car\'s screen.</string>
-    <string name="car_prompt_body_no_play_one">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
+    <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Settings > Android Auto shows how to change that, and names %1$s, a free and open source Android Auto replacement.</string>
+    <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
+    <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
     <string name="car_prompt_open">Show me</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>

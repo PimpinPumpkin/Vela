@@ -42,8 +42,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings > Android Auto (SPEC 10.6), offered only with `CarReadiness.enabled`. Sandboxed Play
- * and no Play get a note first. Every phone then gets the two Android Auto replacements. A stock
- * phone gets King Installer after them, with what Vela reads itself ([CarReadiness.read]: Android
+ * and no Play get a note first. Every phone then gets the Android Auto replacements, the suggested
+ * one first, each with its own line. A stock phone gets King Installer after them, with what Vela reads itself ([CarReadiness.read]: Android
  * Auto installed, the install recorded as Play's) shown as done or not done; Unknown sources,
  * which only Android Auto can see, and the update hold are steps described. Read again each time
  * the page resumes, so installing Android Auto shows on return.
@@ -71,9 +71,11 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
             }
         }
         SettingsGroup(title = stringResource(R.string.car_alt_title)) {
-            val body = stringResource(R.string.car_alt_body)
+            val shared = stringResource(R.string.car_alt_body)
             CarReadiness.apps().forEachIndexed { i, app ->
                 if (i > 0) GroupDivider()
+                val line = app.note ?: CarReadiness.noteRes(app.url)?.let { stringResource(it) } ?: shared
+                val body = if (i == 0) stringResource(R.string.car_alt_suggested, line) else line
                 ReplacementRow(app.name, body, app.url, if (i == 0 && note == null) topRow else Modifier)
             }
         }
@@ -117,8 +119,8 @@ private fun openLink(context: android.content.Context, url: String) {
     }
 }
 
-/** One Android Auto replacement from the remote list (`CarApp`): its name and the shared line
- *  about it. The row opens [url], the app's page. */
+/** One Android Auto replacement from the remote list (`CarApp`): its name and its line ([body]).
+ *  The row opens [url], the app's page. */
 @Composable
 private fun ReplacementRow(name: String, body: String, url: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext

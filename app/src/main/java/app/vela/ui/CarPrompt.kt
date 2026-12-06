@@ -66,17 +66,16 @@ internal fun CarPrompt(kind: CarState, onOpen: () -> Unit, onDismiss: () -> Unit
         dismissLowEmphasis = true,
         icon = { Icon(Sym.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         text = {
-            // The first two Android Auto replacements by name; a list of one gets the one-app text.
-            val names = CarReadiness.cardNames(CarReadiness.apps())
-            val two = names.size >= 2
+            // The suggested Android Auto replacement by name, the first of the list.
+            val name = CarReadiness.cardName(CarReadiness.apps())
             Text(
                 stringResource(
                     when (kind) {
-                        CarState.SANDBOXED -> if (two) R.string.car_prompt_body_sandboxed else R.string.car_prompt_body_sandboxed_one
-                        CarState.NO_PLAY -> if (two) R.string.car_prompt_body_no_play else R.string.car_prompt_body_no_play_one
-                        else -> if (two) R.string.car_prompt_body_not_recorded else R.string.car_prompt_body_not_recorded_one
+                        CarState.SANDBOXED -> R.string.car_prompt_body_sandboxed
+                        CarState.NO_PLAY -> R.string.car_prompt_body_no_play
+                        else -> R.string.car_prompt_body_not_recorded
                     },
-                    *names.toTypedArray(),
+                    name,
                 ),
             )
         },

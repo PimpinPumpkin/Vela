@@ -87,8 +87,22 @@ object CarReadiness {
      *  bundle's `carApps`, else the compiled list. Names are data, never translated. */
     fun apps(): List<CarApp> = CalibrationStore.latest.carApps
 
-    /** The names the card gives, the first two of [apps]. One name picks the card's one-app text. */
-    fun cardNames(apps: List<CarApp>): List<String> = apps.take(2).map { it.name }
+    /** The one app the card names: the first of [apps], the suggested one. */
+    fun cardName(apps: List<CarApp>): String = (apps.firstOrNull() ?: CarApp.DEFAULTS.first()).name
+
+    /**
+     * The built-in line under a known app on the page, matched on its link, so a remote list that
+     * reorders the apps keeps each one's line. A remote `note` wins; an unknown app with none gets
+     * the shared line.
+     */
+    @androidx.annotation.StringRes
+    fun noteRes(url: String): Int? = when (url.trimEnd('/').lowercase()) {
+        "https://github.com/twinksoftware/gearslip" -> app.vela.R.string.car_alt_gearslip
+        "https://github.com/prototux/aare" -> app.vela.R.string.car_alt_aare
+        "https://github.com/psychobarge/graphene-auto" -> app.vela.R.string.car_alt_graphene_auto
+        "https://github.com/sirionero/mycar" -> app.vela.R.string.car_alt_mycar
+        else -> null
+    }
 
     /** How long after the map opens the card is decided, so the launch's other prompts and the
      *  routing offer have armed first. */

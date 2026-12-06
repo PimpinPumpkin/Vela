@@ -106,14 +106,25 @@ class CarReadinessTest {
         )
     }
 
-    @Test fun `the card names the first two Android Auto replacements, or the only one`() {
+    @Test fun `the card names only the first Android Auto replacement, Gearslip by default`() {
         val apps = listOf(
             app.vela.core.config.CarApp("A", "https://example.org/a"),
             app.vela.core.config.CarApp("B", "https://example.org/b"),
-            app.vela.core.config.CarApp("C", "https://example.org/c"),
         )
-        assertEquals(listOf("A", "B"), CarReadiness.cardNames(apps))
-        assertEquals(listOf("A"), CarReadiness.cardNames(apps.take(1)))
-        assertEquals(listOf("Gearslip", "myCar"), CarReadiness.cardNames(app.vela.core.config.CarApp.DEFAULTS))
+        assertEquals("A", CarReadiness.cardName(apps))
+        assertEquals("Gearslip", CarReadiness.cardName(app.vela.core.config.CarApp.DEFAULTS))
+        assertEquals("an empty list still names one", "Gearslip", CarReadiness.cardName(emptyList()))
+    }
+
+    @Test fun `each known replacement keeps its own line wherever the list puts it`() {
+        val lines = app.vela.core.config.CarApp.DEFAULTS.map { CarReadiness.noteRes(it.url) }
+        assertTrue("every compiled app has a line", lines.all { it != null })
+        assertEquals("no two share one", lines.size, lines.toSet().size)
+        assertEquals(
+            "matched on the link, not its case or a trailing slash",
+            CarReadiness.noteRes("https://github.com/twinksoftware/Gearslip"),
+            CarReadiness.noteRes("https://github.com/TwinkSoftware/gearslip/"),
+        )
+        assertEquals(null, CarReadiness.noteRes("https://example.org/a"))
     }
 }

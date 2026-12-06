@@ -46,13 +46,36 @@ class CarAppsCalibrationTest {
         assertEquals(CarApp.DEFAULTS, Calibration.DEFAULT.carApps)
     }
 
-    @Test fun `the compiled list is Gearslip, myCar, AARE and Graphene Auto on their repositories`() {
+    @Test fun `a note is kept when it is text and short, and left out otherwise`() {
+        val long = "x".repeat(CarApp.NOTE_MAX + 1)
+        val apps = parse(
+            """[
+                {"name": "Noted", "url": "https://example.org/a", "note": " A line. "},
+                {"name": "Blank", "url": "https://example.org/b", "note": "  "},
+                {"name": "Long", "url": "https://example.org/c", "note": "$long"},
+                {"name": "Number", "url": "https://example.org/d", "note": 5},
+                {"name": "None", "url": "https://example.org/e"}
+            ]""",
+        )
+        assertEquals(
+            listOf(
+                CarApp("Noted", "https://example.org/a", "A line."),
+                CarApp("Blank", "https://example.org/b"),
+                CarApp("Long", "https://example.org/c"),
+                CarApp("Number", "https://example.org/d"),
+                CarApp("None", "https://example.org/e"),
+            ),
+            apps,
+        )
+    }
+
+    @Test fun `the compiled list is Gearslip, AARE, Graphene Auto and myCar on their repositories`() {
         assertEquals(
             listOf(
                 CarApp("Gearslip", "https://github.com/twinksoftware/Gearslip"),
-                CarApp("myCar", "https://github.com/SirioNero/MyCar"),
                 CarApp("AARE", "https://github.com/prototux/AARE"),
                 CarApp("Graphene Auto", "https://github.com/psychobarge/graphene-auto"),
+                CarApp("myCar", "https://github.com/SirioNero/MyCar"),
             ),
             CarApp.DEFAULTS,
         )
