@@ -969,10 +969,14 @@ off the list when it has been.
   fixture. Not yet seen on a phone: a pin's sheet, the arrival side from Google's
   matched house, a house-number tap on a business, the count under "Addresses of dropped pins",
   another app language, and a trip link with many bare points.
-- Address lookups without Google and without Nominatim: without Google every point's address is
-  Nominatim's, whose policy limits the whole app to one lookup a second and asks for caching.
-  Planned: the downloaded address packs and a phone cache first, then house-number tiles baked in
-  CI and served as static files, Nominatim last.
+- Address lookups without Google and without Nominatim (SPEC 3.1, Reverse geocoding). Nominatim's
+  policy limits the whole app to one lookup a second and asks for caching. Built: a phone cache of
+  earlier answers (`PinAddressCache`, 30 days, 2000 answers) asked first, and the downloaded
+  address packs asked before Nominatim; a house number from the packs ends the search. Unit
+  tests for the order, the cache's age, cap and cells, and the street-only answer online and
+  offline. Not yet seen on a phone: a second pin on the same spot asking nothing, a pin in a
+  downloaded region without Google, offline pins, and the clear buttons. Planned: house-number
+  tiles baked in CI and served as static files, asked before Nominatim.
 
 ### Open from the October 2026 audit
 

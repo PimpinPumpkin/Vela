@@ -107,13 +107,6 @@ class OfflineAddressStore @Inject constructor(
         .use { if (it.moveToFirst()) it.getInt(0) else 0 } + OfflinePacks.count("addr")
 
     /**
-     * Reverse-geocode a point to a display address, so an offline POI that OSM never tagged with an
-     * `addr:*` (most US chain locations) still shows *something* Google-like. Prefers the nearest mapped
-     * house within [REV_ADDR_M] (usually the POI's own building), else falls back to the nearest street
-     * name within [REV_STREET_M] ("on W Covell Blvd"), else null. Bounded by a small lat/lng box so it
-     * scans only nearby rows, not the whole index.
-     */
-    /**
      * The "City, ST 12345" that the places around [loc] carry, from the downloaded packs
      * (2026-09-23, user: offline results showed "123 Main St" with no city, state or ZIP). OSM
      * tags many places with only the number and street, but a neighborhood's other places usually
@@ -158,20 +151,50 @@ class OfflineAddressStore @Inject constructor(
         return withLocality(address, localityNear(loc))
     }
 
-    fun reverseGeocode(loc: LatLng): String? {
+    /** What [reverseHit] found at a point. */
+    data class ReverseHit(
+        /** The street line: "1451 W Covell Blvd" for a house, the street's name alone otherwise. */
+        val street: String,
+        /** The whole line, with the city, state and ZIP the places around it carry when known. */
+        val address: String,
+        /** A mapped house with a number and a street named the point. False: the nearest street
+         *  alone, or a mapped point without a number or a street. */
+        val house: Boolean,
+        /** The matched house's own point, when [house]. */
+        val at: LatLng?,
+    )
+
+    /**
+     * Reverse-geocode a point to a display address, so an offline POI that OSM never tagged with an
+     * `addr:*` (most US chain locations) still shows *something* Google-like. Prefers the nearest mapped
+     * house within [REV_ADDR_M] (usually the POI's own building), else falls back to the nearest street
+     * name within [REV_STREET_M] ("on W Covell Blvd"), else null. Bounded by a small lat/lng box so it
+     * scans only nearby rows, not the whole index.
+     */
+    fun reverseGeocode(loc: LatLng): String? = nearest(loc)?.address
+
+    /** [reverseGeocode] with what kind of answer it is and the locality filled in
+     *  ([completeAddress]): what a dropped pin reads when the packs name it. */
+    fun reverseHit(loc: LatLng): ReverseHit? = nearest(loc)?.let { h ->
+        h.copy(address = runCatching { completeAddress(h.address, loc) }.getOrNull() ?: h.address)
+    }
+
+    /** [reverseGeocode]'s scan, with the label as the address. */
+    private fun nearest(loc: LatLng): ReverseHit? {
         val box = arrayOf(
             (loc.lat - REV_BOX_DEG).toString(), (loc.lat + REV_BOX_DEG).toString(),
             (loc.lng - REV_BOX_DEG).toString(), (loc.lng + REV_BOX_DEG).toString(),
         )
-        var bestAddr: Pair<Double, String>? = null
+        var bestAddr: Pair<Double, ReverseHit>? = null
         fun considerAddr(hn: String?, street: String?, city: String?, lat: Double, lng: Double) {
             val d = loc.distanceTo(LatLng(lat, lng))
             if (d <= REV_ADDR_M && (bestAddr == null || d < bestAddr!!.first)) {
-                val label = listOfNotNull(
-                    listOfNotNull(hn, street).joinToString(" ").ifBlank { null },
-                    city,
-                ).joinToString(", ").ifBlank { null }
-                if (label != null) bestAddr = d to label
+                val line = listOfNotNull(hn, street).joinToString(" ").ifBlank { null }
+                val label = listOfNotNull(line, city).joinToString(", ").ifBlank { null }
+                if (label != null) {
+                    val house = !hn.isNullOrBlank() && !street.isNullOrBlank()
+                    bestAddr = d to ReverseHit(line ?: label, label, house, if (house) LatLng(lat, lng) else null)
+                }
             }
         }
         helper.readableDatabase.rawQuery(
@@ -216,7 +239,7 @@ class OfflineAddressStore @Inject constructor(
                 }
             }
         }
-        return bestStreet?.second
+        return bestStreet?.second?.let { ReverseHit(it, it, house = false, at = null) }
     }
 
     fun streetCount(): Int = helper.readableDatabase

@@ -75,7 +75,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Bike-share stations | Transitous (`/api/v1/rentals`, the operators' GBFS feeds), behind a layer that is off by default (section 8) | No | No |
 | Bike-share trips | Transitous' planner (`/api/v1/plan` with `RENTAL`), behind the Bike tab's "Bike share" chip, off by default (section 8) | No | No |
 | Street View | Google keyless pano metadata and tiles, rendered in-app | Yes | Viewed panoramas |
-| Reverse geocoding (pins, house-number and building taps) | Google's dropped-pin lookup (3.1); Nominatim without Google, or when Google fails or names nothing | Yes, unless Google is off | No (the pin reads "Dropped pin"); a typed address geocodes offline from the region packs |
+| Reverse geocoding (pins, house-number and building taps) | The phone's earlier answers, then Google's dropped-pin lookup, the downloaded address packs, and Nominatim (3.1) | Yes, unless Google is off or the phone already has the answer | Earlier answers and the address packs; with neither the pin reads "Dropped pin" |
 
 ---
 
@@ -111,7 +111,8 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   answers null.
 - The Google directions call answers empty, so every route is the open router's: no traffic, no
   Google alternates, no abbreviated fallback. Transit directions come from Transitous' planner.
-- A point's address (a dropped pin, a tapped house number or building) is Nominatim's alone.
+- A point's address (a dropped pin, a tapped house number or building) comes from the phone's
+  earlier answers, the downloaded address packs or Nominatim (3.1, Reverse geocoding).
 - In `:app`, `HiddenWebView.request` returns null, the traffic raster is not added, the
   satellite Google fallback draws no deep layer, the tap lookup is skipped, and the Street View
   pill and the full-screen reviews page are hidden.
@@ -153,6 +154,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     ValhallaRouter        bicycle routing, map matching
     RouteCorridor         search along a route; ahead() during a drive
     PhotonGeocoder, ShortLinks, PlaceCache, StreetViewCache
+    PinAddressCache       earlier answers of the reverse geocode (3.1)
     OverpassPois, OverpassEndpoints, OverpassTrafficSignals, OverpassAlprCameras
     OpenServiceDials, NominatimGate   remote limits of the open services (11)
     NdwBridgeOpenings     Dutch bridge openings (NDW open data); BridgeAlerts
@@ -282,7 +284,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
 | Street View metadata | `POST` to `streetViewSearchUrl`; by pano id `photometa/v1` (`streetViewPanoUrl`) (10.7) |
 | Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` (`streetViewTileUrl`) |
-| Reverse geocoding | `GET /maps/preview/reveal?authuser=0&hl=en&gl=us&pb=<revealPb>` (`revealEndpoint`, the request Google Maps' dropped-pin card makes; Reverse geocoding, below). Without Google, or when it fails or names nothing, Nominatim `/reverse` through `NominatimGate`, which the remote settings can space a second or more apart |
+| Reverse geocoding | `GET /maps/preview/reveal?authuser=0&hl=en&gl=us&pb=<revealPb>` (`revealEndpoint`, the request Google Maps' dropped-pin card makes; Reverse geocoding, below), when the phone has no earlier answer. Nominatim `/reverse` through `NominatimGate`, which the remote settings can space a second or more apart, comes after it and the address packs |
 
 The OSRM, Valhalla, Transitous and Overpass addresses are bundle fields, and each open service
 has an off switch and its limits there (11, Community services).
@@ -294,12 +296,24 @@ rewritten to the app language when `SearchParser.STATUS_LANGS` has it (Chinese a
 #### Reverse geocoding
 
 `GoogleMapsDataSource.reverseGeocode` answers a dropped pin, a tapped house number, building or
-unnamed icon, the crosshair pick and a link's bare coordinate. With Google on and "Look up
-dropped pins on Google" on (`GooglePinLookup`, pref `google_pin_addresses`, default on, mirrored
-to `:core` as `GooglePinAddresses`) it asks Google first (`googleReverse`, after
-`GoogleSession.ensure`, at most `REVEAL_AT_ONCE` (3) at a time so a link's many bare points do
-not go out together); any failure, refusal, or reply that names nothing goes to Nominatim
-unchanged (`nominatimReverse`). With the switch off the point never reaches Google.
+unnamed icon, the crosshair pick and a link's bare coordinate. It asks each source only when the
+ones before it have no answer:
+
+1. The phone's earlier answers (`PinAddressCache`, below).
+2. Google, with Google on and "Look up dropped pins on Google" on (`GooglePinLookup`, pref
+   `google_pin_addresses`, default on, mirrored to `:core` as `GooglePinAddresses`):
+   `googleReverse`, after `GoogleSession.ensure`, at most `REVEAL_AT_ONCE` (3) at a time so a
+   link's many bare points do not go out together. Any failure, refusal, or reply that names
+   nothing goes on. With the switch off the point never reaches Google.
+3. The downloaded address packs (`OfflineAddressStore.reverseHit`, below). A house-number
+   answer ends the search.
+4. Nominatim (`nominatimReverse`).
+
+Offline (the app's `offlineNow()`) only 1 and 3 are asked. A pack answer that names only the
+street is used when Nominatim is not asked or has nothing; online, Nominatim's answer wins, since
+it usually has the house number. The app sets the cache, the packs and the offline test on the
+data source at startup (`pinCache`, `addressPacks`, `online`). `fillUnlinkedAddress` asks the
+packs itself and passes `packs = false`.
 
 - Request: `revealPb` (`RevealPb`) is a view `SPAN_M` (1560 m, through `RequestShape.span`)
   tall centered on the point, in the install's window (`BrowserViewport`), then the point.
@@ -322,6 +336,20 @@ unchanged (`nominatimReverse`). With the switch off the point never reaches Goog
   `ADDRESS_AT_MIN_M` to `ADDRESS_AT_MAX_M` (5 to 150 m) off, as for Nominatim. A range, a
   landmark without a street and water never set it. A reply without the parts keeps line 1 and
   the full address and sets no `addressAt`.
+- Earlier answers (`PinAddressCache`): one JSON file, `cacheDir/pin_addresses.json`, a list of
+  `{key, savedAtMs, name, address, atLat, atLng}`. The key is the point rounded to 0.0001°
+  (`CELLS_PER_DEG`, 11 m north to south). An answer is kept `MAX_AGE_MS` (30 days), at most
+  `MAX_ENTRIES` (2000) with the oldest dropped first; the file is rewritten whole on each new
+  answer (`AtomicFiles`). Answers from Google, a pack house number and Nominatim are kept. A
+  failure and the street-only pack answer are not, so the next look online asks again. A kept
+  answer comes back as a pin at the pressed point, its `addressAt` checked against that point.
+  "Clear history", "Clear map cache" and Android's Clear cache empty it.
+- The packs (`OfflineAddressStore.reverseHit`): the nearest mapped house within `REV_ADDR_M`
+  (60 m), else the nearest street centerline point within `REV_STREET_M` (150 m), from the
+  store's own index and every installed pack, with the city, state and ZIP filled in
+  (`completeAddress`). It is a house-number answer when the row has a number and a street. The
+  pin: `id` `pin:<lat>,<lng>`, the name the street line, the address the whole line, and
+  `addressAt` the house's own point under the same 5 to 150 m rule.
 
 ### 3.2 Search response
 
@@ -4287,8 +4315,8 @@ Settings > Places > "Place icons on the map" (`MapPoiPrefs.placesSource`, pref
 - `MapPoiPrefs.lookupTappedPlaces` (default on): whether a tapped open place is looked up on
   Google.
 - `GooglePinLookup.on` (default on, "Look up dropped pins on Google", also in Settings > Privacy's
-  list of Google uses): whether a dropped pin's or a tapped house number's address comes from
-  Google (3.1, Reverse geocoding) or only from Nominatim.
+  list of Google uses): whether a dropped pin's or a tapped house number's address can come from
+  Google (3.1, Reverse geocoding) or only from the phone and Nominatim.
 
 #### Icon groups
 
@@ -4732,8 +4760,9 @@ Then:
 - A tap Google did not match keeps the open data's address, which is often a city alone. With
   no street line (no digit) it takes the address at its point (`fillUnlinkedAddress`): the
   on-device address index (`OfflineAddressStore.reverseGeocode`, `completeAddress`), else the
-  reverse geocode a dropped pin gets. Google was just asked about this place by name and point,
-  so the second request adds nothing it did not have.
+  reverse geocode a dropped pin gets, without the packs it just asked (`packs = false`). Google
+  was just asked about this place by name and point, so the second request adds nothing it did
+  not have.
 - Any selected place with no street line that is not a Google listing (an open-data place, a
   saved place kept without an address) is filled from the on-device address index, online or
   offline (`backfillOfflineAddress`). That fill never asks Google.
@@ -8871,14 +8900,15 @@ a number is the compiled default.
   are in section 8: `transitLineCells`, `transitLineConcurrency`, `transitStopsMinZoom`,
   `bikeShareRefreshSec` and `bikeShareGroupsMin`.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
-  switched off it without an update. It answers a point's address without Google, or when
-  Google's lookup fails or names nothing (3.1). `NominatimGate`, shared by every Nominatim
+  switched off it without an update, and asks for caching. It answers a point's address when
+  the phone's earlier answers, Google (unless it is off) and the address packs have no house
+  number for it (3.1). Its answers are kept 30 days (`PinAddressCache`). `NominatimGate`, shared by every Nominatim
   lookup, starts this phone's lookups at least `nominatimGapMs`
   apart in the order they came: 0 by default, which spaces nothing, and 1000 to 10000 ms when a
   bundle sets it above 0. A caller waits its turn and none is dropped; one canceled while it
   waits uses no turn. `nominatimOff` makes no lookup and answers null, as a
-  failed lookup does: a pin Google did not name reads "Dropped pin" and a house-number tap keeps
-  its number without a street. A link's bare point waits for its name at most `LINK_PIN_NAME_MS` (6 s), inside the
+  failed lookup does: a pin Google did not name takes the packs' street, else reads "Dropped
+  pin", and a house-number tap keeps its number without a street. A link's bare point waits for its name at most `LINK_PIN_NAME_MS` (6 s), inside the
   link's 8 s per place (`LINK_PLACE_TIMEOUT_MS`), and stays a dropped pin after it, so a trip of
   many points still finds every one.
 
@@ -9218,7 +9248,7 @@ recomposition. Neither can be parallelized, so the rules send each less work.
 configuration browsing the map does not contact Google. Search, opening a place, a dropped pin's
 address, a driving route and transit directions do. Routes also reach FOSSGIS, transit boards
 Transitous (and the bike-share stations while that layer is on), and a point's address
-Nominatim when Google is off or does not answer. A UK gas station without a price makes the phone fetch the fuel price file
+Nominatim when Google is off or does not answer and the phone has no house number for it. A UK gas station without a price makes the phone fetch the fuel price file
 from GitHub (5.8). With "Use Vela without Google" on, only the open services are asked.
 
 ### 14.1a State files
@@ -9235,6 +9265,10 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   search result has no Google id, so a saved copy also matches on the same normalized name
   within `SAME_SPOT_M` (60 m). Nothing is saved while Google is off. "Clear history" and "Delete
   all offline data" empty both.
+- Earlier pin addresses (`cache/pin_addresses.json`, `core/data/PinAddressCache`: 2000 answers,
+  30 days, 3.1) live in the cache folder, so Android's Clear cache empties them, and so do
+  "Clear history", "Clear map cache" and "Delete all offline data". The cache folder is not
+  backed up.
 
 ### 14.2 Diagnostics
 

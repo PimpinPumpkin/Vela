@@ -767,6 +767,15 @@ class MapViewModel @Inject constructor(
             val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
             tm?.networkCountryIso?.takeIf { it.isNotBlank() } ?: tm?.simCountryIso?.takeIf { it.isNotBlank() }
         }.getOrNull() ?: java.util.Locale.getDefault().country.takeIf { it.isNotBlank() }
+        // A point's address (SPEC 3.1, Reverse geocoding): earlier answers in the cache folder, the
+        // downloaded address packs before Nominatim, and no service asked while offline.
+        (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.let { ds ->
+            if (ds.pinCache == null) {
+                ds.pinCache = app.vela.core.data.PinAddressCache(java.io.File(appContext.cacheDir, app.vela.core.data.PinAddressCache.FILE_NAME))
+            }
+            ds.addressPacks = addressStore::reverseHit
+            ds.online = { !offlineNow() }
+        }
         // A simulated location (Settings → demo) wins the seed so the app opens "there".
         val seed = app.vela.ui.SimLocation.point.value ?: locationProvider.lastKnown()
         _state.update { it.copy(center = seed, myLocation = it.myLocation ?: seed) }
@@ -5677,7 +5686,7 @@ class MapViewModel @Inject constructor(
             val addr = withContext(Dispatchers.IO) {
                 val local = runCatching { addressStore.reverseGeocode(shown.location) }.getOrNull()
                     ?.let { runCatching { addressStore.completeAddress(it, shown.location) }.getOrNull() ?: it }
-                local ?: if (isOnline()) runCatching { dataSource.reverseGeocode(shown.location) }.getOrNull()?.address
+                local ?: if (isOnline()) runCatching { dataSource.reverseGeocode(shown.location, packs = false) }.getOrNull()?.address
                     ?.takeIf { a -> a.any { it.isDigit() } } else null
             } ?: return@launch
             _state.update { st ->
@@ -6351,12 +6360,19 @@ class MapViewModel @Inject constructor(
     // ---- Viewed places, kept for offline (PlaceCache; the storage and the setting are from PR #658) ----
     private fun placeCacheDir(): java.io.File = java.io.File(appContext.filesDir, "placecache")
 
-    /** Viewed places and viewed Street View both go: each says where the owner has been looking. */
+    /** Viewed places, viewed Street View and the kept pin addresses all go: each says where the
+     *  owner has been looking. */
     fun clearViewedPlaces() {
         viewModelScope.launch(Dispatchers.IO) {
             app.vela.core.data.PlaceCache.clear(placeCacheDir())
             app.vela.core.data.StreetViewCache.clear(svCacheDir())
+            clearPinAddresses()
         }
+    }
+
+    /** The reverse geocode's earlier answers ([app.vela.core.data.PinAddressCache]). */
+    private fun clearPinAddresses() {
+        runCatching { (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.pinCache?.clear() }
     }
 
     /** Saves the open place a few seconds after it stops changing: what was actually loaded for
@@ -9782,8 +9798,9 @@ class MapViewModel @Inject constructor(
 
     /** Clear MapLibre's ambient (browsing) tile cache. Saved offline areas are untouched -
      *  clearAmbientCache only drops the cache the map filled while browsing. Packs the database
-     *  after, so the cleared bytes leave the file (issue #601). */
+     *  after, so the cleared bytes leave the file (issue #601). The kept pin addresses go too. */
     suspend fun clearMapCache(flash: Boolean = true): Unit = kotlinx.coroutines.withContext(Dispatchers.Main) {
+        kotlinx.coroutines.withContext(Dispatchers.IO) { clearPinAddresses() }
         kotlinx.coroutines.suspendCancellableCoroutine { cont ->
             runCatching {
                 org.maplibre.android.offline.OfflineManager.getInstance(appContext).clearAmbientCache(

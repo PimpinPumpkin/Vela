@@ -78,8 +78,9 @@ request goes out 320 ms after typing pauses, from the second character
 
 A point's address (a dropped pin, a tapped house number or building) is the request Google Maps'
 own dropped-pin card makes (`revealEndpoint`, `revealPb`): a map view 1.5 km tall around the
-point, then the point. Any failure, refusal or answer that names nothing goes to Nominatim
-([chapter 6](06-search.md)).
+point, then the point. It goes out only when the phone has no answer kept for the spot. Any
+failure, refusal or answer that names nothing goes to the downloaded address packs, then
+Nominatim ([chapter 6](06-search.md)).
 
 Google refuses a client it takes for a bot with HTTP 429, often after a redirect to its "sorry"
 page, and an EU session without the consent cookies lands on `consent.google.com`.

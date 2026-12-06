@@ -38,7 +38,7 @@ saved, each row with a pin toggle.
 | --- | --- |
 | Suggestions while typing | Google's autocomplete, the keyless `/s?tbm=map&gs_ri=maps&suggest=p` request the Google Maps web page sends on each keystroke |
 | Results after Enter | Google's map search (`/search?tbm=map`), the same keyless request that opens a place. [Chapter 7](07-talking-to-google.md) covers how it is built and kept current |
-| A dropped pin's address | Google's dropped-pin lookup (`/maps/preview/reveal`); OpenStreetMap's Nominatim without Google, or when Google fails or names nothing |
+| A dropped pin's address | The phone's earlier answers; Google's dropped-pin lookup (`/maps/preview/reveal`); the downloaded address packs; OpenStreetMap's Nominatim |
 | Address help | Photon (photon.komoot.io, komoot's keyless OpenStreetMap geocoder), and the on-device address index built from OpenStreetMap house numbers and street centerlines in the region packs |
 | Offline results | The downloaded place packs, places archives and address index ([chapter 8](08-offline.md)) |
 | Results without Google | Photon, plus Vela's own places data, downloaded or streamed |
@@ -61,10 +61,13 @@ Antioch Dr"), a landmark without a street and water never do
 ([SPEC 3.1](../../SPEC.md#reverse-geocoding)). A tapped house number keeps its own number and
 takes only the street and town ([SPEC 5.5](../../SPEC.md#55-tap-resolution)).
 
-Without Google, or when Google fails, refuses or names nothing, the point goes to OpenStreetMap's
-Nominatim instead. The remote settings can space Nominatim lookups a second or more apart, as its
-usage policy asks, or switch them off; a spaced lookup waits its turn and none is dropped
-([SPEC 11](../../SPEC.md#community-services)).
+The phone keeps each answer for 30 days, one per spot about 10 m across, so a second pin there
+asks no one. Without Google, or when Google fails, refuses or names nothing, the downloaded
+address packs answer next: a mapped house within 60 m ends the search. Only then does the point go
+to OpenStreetMap's Nominatim, whose answer wins over a pack answer that has the street alone.
+Offline, the pin takes what the phone has, the street included. The remote settings can space
+Nominatim lookups a second or more apart, as its usage policy asks, or switch them off; a spaced
+lookup waits its turn and none is dropped ([SPEC 11](../../SPEC.md#community-services)).
 
 ## How it is decided
 

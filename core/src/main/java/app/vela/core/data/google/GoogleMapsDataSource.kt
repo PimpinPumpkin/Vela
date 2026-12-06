@@ -157,6 +157,18 @@ class GoogleMapsDataSource @Inject constructor(
      *  locale's) — set by the app layer at startup; drives the `gl=` rewrite in [regionalized]. */
     @Volatile var glRegion: String? = null
 
+    /** Earlier answers of [reverseGeocode]. The app gives it a file in its cache folder at
+     *  startup; null keeps none. */
+    @Volatile var pinCache: app.vela.core.data.PinAddressCache? = null
+
+    /** The downloaded address packs, asked by [reverseGeocode] before Nominatim
+     *  (`OfflineAddressStore.reverseHit`). Set by the app at startup; null asks none. */
+    @Volatile var addressPacks: ((LatLng) -> app.vela.core.data.OfflineAddressStore.ReverseHit?)? = null
+
+    /** Whether a service can be reached now. The app points it at its offline state; while it
+     *  answers false, [reverseGeocode] asks only the cache and the packs. */
+    @Volatile var online: () -> Boolean = { true }
+
     /** Caps how many ambient category requests parse AT ONCE. Each response is loaded whole and
      *  built into a JsonElement tree (~tens of MB for a dense area); the ~13-term fan-out fired them
      *  all in parallel, so a fresh launch / fast far pan allocated ~400 MB of transient parse trees
@@ -613,14 +625,47 @@ class GoogleMapsDataSource @Inject constructor(
 
     /**
      * The address at a point: a dropped pin, a tapped house number, building or unnamed icon, the
-     * crosshair pick, a link's bare coordinate. Google first, with the request its own dropped-pin
-     * card makes ([googleReverse]). Without Google, or when that fails or names nothing,
-     * OpenStreetMap's Nominatim ([nominatimReverse]).
+     * crosshair pick, a link's bare coordinate. Each source is asked only when the ones before it
+     * have no answer:
+     *  1. earlier answers kept on the phone ([pinCache]);
+     *  2. Google, with the request its own dropped-pin card makes ([googleReverse]), unless Google
+     *     or "Look up dropped pins on Google" is off;
+     *  3. the downloaded address packs ([addressPacks]); a house-number answer ends the search;
+     *  4. OpenStreetMap's Nominatim ([nominatimReverse]).
+     * Offline ([online] false) only the cache and the packs are asked. A pack answer that names
+     * only the street is used when Nominatim is not asked or has nothing. Every other answer is
+     * kept in [pinCache]; a failure never is. [packs] false skips the packs, for a caller that has
+     * just asked them.
      */
-    override suspend fun reverseGeocode(location: LatLng): Place? {
-        if (!app.vela.core.data.NoGoogle.enabled && app.vela.core.data.GooglePinAddresses.on) googleReverse(location)?.let { return it }
-        return nominatimReverse(location)
+    override suspend fun reverseGeocode(location: LatLng, packs: Boolean): Place? = io {
+        val cache = pinCache
+        runCatching { cache?.get(location) }.getOrNull()?.let { kept ->
+            diag.record("reverse", "answered from the phone's cache")
+            return@io kept.copy(addressAt = kept.addressAt?.takeIf { it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M })
+        }
+        fun keep(p: Place): Place = p.also { runCatching { cache?.put(location, it) } }
+        val online = runCatching { online() }.getOrDefault(true)
+        if (online && !app.vela.core.data.NoGoogle.enabled && app.vela.core.data.GooglePinAddresses.on) {
+            googleReverse(location)?.let { return@io keep(it) }
+        }
+        val hit = if (packs) addressPacks?.let { ask -> runCatching { ask(location) }.getOrNull() } else null
+        if (hit != null && hit.house) {
+            diag.record("reverse", "answered from the address packs")
+            return@io keep(packPin(location, hit))
+        }
+        if (online) nominatimReverse(location)?.let { return@io keep(it) }
+        hit?.let { diag.record("reverse", "the address packs' street, not kept"); packPin(location, it) }
     }
+
+    /** A pack answer as a pin, the shape [nominatimReverse] builds. The matched house's own point
+     *  is [Place.addressAt] under the same distance rule. */
+    private fun packPin(location: LatLng, hit: app.vela.core.data.OfflineAddressStore.ReverseHit): Place = Place(
+        id = "pin:${location.lat},${location.lng}",
+        name = hit.street,
+        location = location,
+        address = hit.address,
+        addressAt = hit.at?.takeIf { hit.house && it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M },
+    )
 
     /** Google's answer for [location] as a pin ([RevealParser]); null on any failure. At most
      *  [REVEAL_AT_ONCE] at a time, so a trip link with many bare points does not fire them all. */
@@ -630,11 +675,11 @@ class GoogleMapsDataSource @Inject constructor(
             val cal = calibration.current()
             val url = "${cal.revealEndpoint}&pb=${RevealPb.build(cal.revealPb, location).enc()}".localized()
             RevealParser.parse(get(url), location, ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M, cal.revealPaths)
-                ?: run { diag.record("reverse", "Google named nothing; asking Nominatim"); null }
+                ?: run { diag.record("reverse", "Google named nothing"); null }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            diag.record("reverse", "Google failed (${e.javaClass.simpleName}); asking Nominatim")
+            diag.record("reverse", "Google failed (${e.javaClass.simpleName})")
             null
         }
     } }

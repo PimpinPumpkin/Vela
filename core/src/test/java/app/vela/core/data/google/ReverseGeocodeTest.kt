@@ -5,10 +5,14 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import app.vela.core.config.CalibrationStore
 import app.vela.core.config.JsTransforms
+import app.vela.core.data.GooglePinAddresses
 import app.vela.core.data.NoGoogle
+import app.vela.core.data.OfflineAddressStore
+import app.vela.core.data.PinAddressCache
 import app.vela.core.data.RouteEngine
 import app.vela.core.diag.DiagLog
 import app.vela.core.model.LatLng
+import app.vela.core.model.Place
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
 import kotlinx.coroutines.runBlocking
@@ -24,8 +28,8 @@ import org.junit.Test
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** `GoogleMapsDataSource.reverseGeocode` through a fake HTTP client: Google first, Nominatim
- *  when Google is off, fails or names nothing. */
+/** `GoogleMapsDataSource.reverseGeocode` through a fake HTTP client and a fake pack hook: the
+ *  phone's cache first, then Google, then the address packs, then Nominatim (SPEC 3.1). */
 class ReverseGeocodeTest {
     private val at = LatLng(37.788, -122.401)
 
@@ -140,5 +144,190 @@ class ReverseGeocodeTest {
         val source = GoogleMapsDataSource(http, GoogleSession(http, store), store, JsTransforms(store), DiagLog(ctx), noEngine)
         assertNull(runBlocking { source.reverseGeocode(at) })
         assertTrue("/reverse" in asked)
+    }
+
+    // ---- The phone's cache and the address packs ----
+
+    /** Which source was asked, in order: "google", "packs", "nominatim". */
+    private val order = CopyOnWriteArrayList<String>()
+    private var now = 1_000_000_000_000L
+    private val day = 24L * 60 * 60 * 1000
+
+    private val packHouse = OfflineAddressStore.ReverseHit(
+        street = "1 Market St", address = "1 Market St, San Francisco, CA 94105", house = true, at = LatLng(37.7882, -122.401),
+    )
+    private val packStreet = OfflineAddressStore.ReverseHit(
+        street = "Market St", address = "Market St, San Francisco, CA 94105", house = false, at = null,
+    )
+
+    private fun newCache() = PinAddressCache(
+        File(kotlin.io.path.createTempDirectory("vela-pins").toFile().apply { deleteOnExit() }, PinAddressCache.FILE_NAME),
+        clock = { now },
+    )
+
+    /** A source whose Google and Nominatim answer as given, with [packs] as the address packs'
+     *  answer wherever asked. */
+    private fun source(
+        cache: PinAddressCache? = null,
+        packs: OfflineAddressStore.ReverseHit? = null,
+        online: Boolean = true,
+        googleAnswer: (Request) -> Response = { reply(it, 200, google) },
+        nominatimAnswer: (Request) -> Response = { reply(it, 200, nominatim) },
+    ): GoogleMapsDataSource {
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val r = chain.request()
+            when {
+                r.url.encodedPath == "/maps/preview/reveal" -> { order += "google"; googleAnswer(r) }
+                r.url.host == "nominatim.openstreetmap.org" -> { order += "nominatim"; nominatimAnswer(r) }
+                else -> reply(r, 200)
+            }
+        }.build()
+        val dir = kotlin.io.path.createTempDirectory("vela-reverse").toFile().apply { deleteOnExit() }
+        val ctx = context(dir)
+        val store = CalibrationStore(ctx, http)
+        return GoogleMapsDataSource(http, GoogleSession(http, store), store, JsTransforms(store), DiagLog(ctx), noEngine).apply {
+            pinCache = cache
+            addressPacks = { order += "packs"; packs }
+            this.online = { online }
+        }
+    }
+
+    /** [block] with "Use Vela without Google" and "Look up dropped pins on Google" as given. */
+    private fun flags(noGoogle: Boolean = false, pinLookup: Boolean = true, block: () -> Unit) {
+        val was = NoGoogle.enabled to GooglePinAddresses.on
+        NoGoogle.enabled = noGoogle
+        GooglePinAddresses.on = pinLookup
+        try {
+            block()
+        } finally {
+            NoGoogle.enabled = was.first
+            GooglePinAddresses.on = was.second
+        }
+    }
+
+    private fun GoogleMapsDataSource.ask(p: LatLng = at, packs: Boolean = true): Place? = runBlocking { reverseGeocode(p, packs) }
+
+    @Test fun aKeptAnswerAsksNoService() = flags {
+        val cache = newCache()
+        val first = source(cache).ask()!!
+        assertEquals(listOf("google"), order)
+        order.clear()
+        // A fresh source where only the cache could answer: nothing is asked.
+        val again = source(cache, packs = packHouse, googleAnswer = { reply(it, 500) }, nominatimAnswer = { reply(it, 500) }).ask()!!
+        assertEquals(emptyList<String>(), order)
+        assertEquals(first.name, again.name)
+        assertEquals(first.address, again.address)
+        assertEquals("pin:37.788,-122.401", again.id)
+    }
+
+    @Test fun anAnswerPastThirtyDaysIsAskedAgain() = flags {
+        val ds = source(newCache())
+        ds.ask()
+        now += 29 * day
+        ds.ask()
+        assertEquals(listOf("google"), order)
+        now += 2 * day
+        ds.ask()
+        assertEquals(listOf("google", "google"), order)
+    }
+
+    @Test fun aPointThreeMetersOffSharesTheAnswerAndThirtyMetersOffDoesNot() = flags {
+        val ds = source(newCache())
+        ds.ask(LatLng(37.78801, -122.40101))
+        ds.ask(LatLng(37.78803, -122.40103))
+        assertEquals(listOf("google"), order)
+        ds.ask(LatLng(37.78828, -122.40101))
+        assertEquals(listOf("google", "google"), order)
+    }
+
+    @Test fun withGoogleTheOrderIsGoogleThenPacksThenNominatim() = flags {
+        // Google answers: nothing else is asked.
+        assertEquals("55 New Montgomery St", source(packs = packStreet).ask()!!.name)
+        assertEquals(listOf("google"), order)
+        // Google fails and the packs have only the street: all three, in order.
+        order.clear()
+        val pin = source(packs = packStreet, googleAnswer = { reply(it, 500) }).ask()!!
+        assertEquals(listOf("google", "packs", "nominatim"), order)
+        assertEquals("1451 West Covell Boulevard", pin.name)
+    }
+
+    @Test fun withoutGoogleTheOrderIsPacksThenNominatim() {
+        // "Use Vela without Google", then "Look up dropped pins on Google" off.
+        for ((noGoogle, pinLookup) in listOf(true to true, false to false)) flags(noGoogle, pinLookup) {
+            order.clear()
+            val pin = source(packs = packStreet).ask()!!
+            assertEquals(listOf("packs", "nominatim"), order)
+            assertEquals("1451 West Covell Boulevard", pin.name)
+        }
+    }
+
+    @Test fun aPackHouseNumberSkipsNominatim() {
+        flags(noGoogle = true) {
+            val pin = source(packs = packHouse).ask()!!
+            assertEquals(listOf("packs"), order)
+            assertEquals("pin:37.788,-122.401", pin.id)
+            assertEquals("1 Market St", pin.name)
+            assertEquals("1 Market St, San Francisco, CA 94105", pin.address)
+            assertEquals(at, pin.location)
+            assertEquals(LatLng(37.7882, -122.401), pin.addressAt)
+        }
+        // With Google on, the packs come after a Google failure and still end the search.
+        flags {
+            order.clear()
+            assertEquals("1 Market St", source(packs = packHouse, googleAnswer = { reply(it, 429) }).ask()!!.name)
+            assertEquals(listOf("google", "packs"), order)
+        }
+    }
+
+    @Test fun aStreetOnlyPackAnswerGoesToNominatimOnlineAndIsUsedOffline() = flags {
+        assertEquals("1451 West Covell Boulevard", source(packs = packStreet, googleAnswer = { reply(it, 500) }).ask()!!.name)
+        assertEquals(listOf("google", "packs", "nominatim"), order)
+        order.clear()
+        val offline = source(packs = packStreet, online = false).ask()!!
+        assertEquals(listOf("packs"), order)
+        assertEquals("Market St", offline.name)
+        assertEquals("Market St, San Francisco, CA 94105", offline.address)
+        assertNull(offline.addressAt)
+        // Online with Nominatim failing, the street is better than nothing.
+        order.clear()
+        val noNominatim = source(packs = packStreet, googleAnswer = { reply(it, 500) }, nominatimAnswer = { reply(it, 503) }).ask()!!
+        assertEquals(listOf("google", "packs", "nominatim"), order)
+        assertEquals("Market St", noNominatim.name)
+    }
+
+    @Test fun offlineAsksNoService() = flags {
+        assertEquals("1 Market St", source(packs = packHouse, online = false).ask()!!.name)
+        assertEquals(listOf("packs"), order)
+        order.clear()
+        assertNull(source(packs = null, online = false).ask())
+        assertEquals(listOf("packs"), order)
+    }
+
+    @Test fun failuresAreNotKept() = flags {
+        val cache = newCache()
+        assertNull(source(cache, googleAnswer = { reply(it, 503) }, nominatimAnswer = { reply(it, 503) }).ask())
+        assertNull(cache.get(at))
+        // Nor is the street-only answer used for want of Nominatim: the next look online asks again.
+        assertEquals("Market St", source(cache, packs = packStreet, online = false).ask()!!.name)
+        assertNull(cache.get(at))
+        order.clear()
+        assertEquals("55 New Montgomery St", source(cache).ask()!!.name)
+        assertEquals(listOf("google"), order)
+        assertEquals("55 New Montgomery St", cache.get(at)!!.name)
+    }
+
+    @Test fun thePacksAndNominatimAnswersAreKept() = flags(noGoogle = true) {
+        val packCache = newCache()
+        source(packCache, packs = packHouse).ask()
+        assertEquals("1 Market St", packCache.get(at)!!.name)
+        val nominatimCache = newCache()
+        source(nominatimCache, packs = packStreet).ask()
+        assertEquals("1451 West Covell Boulevard", nominatimCache.get(at)!!.name)
+    }
+
+    @Test fun aCallerThatAskedThePacksSkipsThem() = flags(noGoogle = true) {
+        val pin = source(packs = packHouse).ask(packs = false)!!
+        assertEquals(listOf("nominatim"), order)
+        assertEquals("1451 West Covell Boulevard", pin.name)
     }
 }
