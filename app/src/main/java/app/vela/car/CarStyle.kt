@@ -10,8 +10,9 @@ import org.json.JSONObject
  * cannot add a layer or a source, so what the phone's `ensureLayers` builds with the layer API
  * goes in here as JSON: the flat wetland and plaza twins (parking lots and pedestrian areas, in
  * place of Liberty's patterned fills), the sports field and commercial fills, park trails and bike
- * paths, the style light, and Google's traffic raster, hidden until the renderer shows it, where
- * the phone's rule puts it (`MapLayerOrder.traffic`). The ids match the phone's, so
+ * paths, the style light, and Google's traffic raster, hidden until the renderer shows it. The
+ * water names move under the roads and the traffic raster goes above them by the phone's rules
+ * (`MapLayerOrder.waterSink`, `MapLayerOrder.traffic`). The ids match the phone's, so
  * `applyMapTheme` colors them on both.
  */
 internal object CarStyle {
@@ -27,7 +28,8 @@ internal object CarStyle {
     /** [json] with the car layers in it. The JSON is returned untouched when the style has no
      *  `openmaptiles` source or lacks an anchor layer; the twins then stay absent as they would
      *  on a style without those layers on the phone. With [twins] false (a look Vela does not
-     *  paint, where nothing would color them) only the traffic raster goes in. */
+     *  paint, where nothing would color them) only the traffic raster goes in and the water
+     *  names move. */
     fun inject(json: String, trafficTiles: String, twins: Boolean = true): String {
         val style = runCatching { JSONObject(json) }.getOrNull() ?: return json
         val sources = style.optJSONObject("sources") ?: return json
@@ -89,6 +91,13 @@ internal object CarStyle {
                 MapLayerOrder.info(l.optString("id"), type == "symbol", l.optString("source-layer").takeIf { type == "line" || type == "fill" })
             },
         )
+        // The water names under the roads, as the phone sinks them on every look.
+        MapLayerOrder.waterSink(stack())?.let { sink ->
+            for (id in sink.move) {
+                val i = index(id)
+                if (i >= 0) below(sink.under, out.removeAt(i))
+            }
+        }
         // Google's traffic raster, where the phone puts it: under the labels, over the roads and
         // buildings.
         sources.put(TRAFFIC_SRC, JSONObject().put("type", "raster").put("tiles", JSONArray(listOf(trafficTiles))).put("tileSize", 256))

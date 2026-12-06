@@ -255,14 +255,10 @@ class MapLayerOrderTest {
         val scenarios: Set<String>? = null,
     )
 
-    private val ALL = setOf("liberty", "bright", "positron", "fiord", "dark")
-
     private val KNOWN: List<Known> = emptyList()
 
-    /** The car map's style (`CarStyle.inject`) has no water-name sink of its own. */
-    private val CAR_KNOWN = listOf(
-        Known(ALL, Side.HIGH, setOf("water labels"), "the car map's style keeps the looks' water names above the roads"),
-    )
+    /** The same for the car map's style (`CarStyle.inject`). */
+    private val CAR_KNOWN: List<Known> = emptyList()
 
     private fun applies(k: Known, look: String, scenario: String?) =
         look in k.looks && (k.scenarios == null || scenario in k.scenarios)

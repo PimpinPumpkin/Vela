@@ -6048,7 +6048,8 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
-  `StyleStack` and `place`, and `CarStyle` runs `traffic` over the car style's layers.
+  `StyleStack` and `place`, and `CarStyle` runs `waterSink` and `traffic` over the car style's
+  layers.
 - `MapLayerOrderTest` replays the app's insertions on Liberty and on the other looks' layer lists
   (`app/src/test/resources/map-looks`, as served on 2026-12-06) for browse, a route preview, a
   drive, every optional layer, and satellite imagery, and checks the car map's style. It fails on
@@ -8851,7 +8852,8 @@ The map:
   style light at `LIGHT_INTENSITY` (0.25, the phone's `B3D_LIGHT`), and Google's traffic raster
   (`vela-traffic-src`, the phone's calibration `trafficTileUrl`, `raster-opacity` 0.6, no fade) above the
   top road, bridge or building layer (the phone's `MapLayerOrder.traffic`) with visibility
-  `none`. The ids are the phone's, so the palette functions
+  `none`. The water names move under the roads, as the phone's `sinkWaterLabels` does
+  (`MapLayerOrder.waterSink`). The ids are the phone's, so the palette functions
   color them. On a look Vela does not paint only the raster goes in (`twins = look.painted`). The twins' filters and anchors are kept the same as `ensureLayers` by hand. While
   the patched style does not exist yet the plain URL loads, without them; the next render after
   the file appears rebuilds the snapshotter on it (`reloadIfPatched`), so the Traffic switch and
