@@ -129,6 +129,18 @@ class GoogleHealthProbeTest {
             "${routes.size} routes, ${"%.1f".format(plainKm)} km, ${"%.0f".format(min)} min, traffic=${top.durationInTrafficSeconds != null}"
         }
 
+        check("directions-tolls", results) {
+            // Google's own toll note (DirectionsParser.tolled, issue #909). I-95 from Wilmington,
+            // DE to Baltimore pays tolls on every usual way, so no note means the field moved.
+            val from = LatLng(39.7447, -75.5466)
+            val to = LatLng(39.2904, -76.6122)
+            val url = "${cal.directionsEndpoint}&pb=${enc(DirectionsPb.build(from, to, TravelMode.DRIVE, cal.directionsPb))}"
+            val routes = DirectionsParser.parse(GoogleResponse.parse(get(cal, url)), cal.directionsPaths)
+            val tolled = routes.count { it.tolls == app.vela.core.model.TollNote.MAY_HAVE_TOLLS }
+            check(tolled > 0) { "no route of ${routes.size} carries the toll note" }
+            "$tolled of ${routes.size} routes marked as tolled"
+        }
+
         check("directions-avoid-highways", results) {
             val url = "${cal.directionsEndpoint}&pb=${enc(DirectionsPb.build(davis, sacramento, TravelMode.DRIVE, cal.directionsPb, avoidHighways = true))}"
             val top = DirectionsParser.parse(GoogleResponse.parse(get(cal, url)), cal.directionsPaths).firstOrNull() ?: error("no routes")

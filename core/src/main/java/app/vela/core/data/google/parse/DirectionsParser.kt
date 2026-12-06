@@ -14,6 +14,7 @@ import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
+import app.vela.core.model.TollNote
 import app.vela.core.model.TrafficSpan
 import app.vela.core.model.distanceTo
 import kotlinx.serialization.json.JsonArray
@@ -117,7 +118,23 @@ object DirectionsParser {
             typicalHighSeconds = typicalHigh,
             exitSigns = runCatching { exitSigns(route) }.getOrDefault(emptyList()),
             stepNames = runCatching { stepNames(route) }.getOrDefault(emptyList()),
+            tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
         )
+    }
+
+    /**
+     * Google's own word that a route has tolls: a note in the summary ("This route has tolls.",
+     * in the reply's language) whose icon is `.../directions/advisory/svg/toll2.svg`. The icon is
+     * read, not the text, so any language works. A route with no notes has null there, so a
+     * moved field reads as no tolls; the live health probe asks a toll trip to catch that.
+     */
+    internal fun tolled(advisories: JsonElement?): Boolean {
+        fun strings(n: JsonElement?): Sequence<String> = when (n) {
+            is JsonArray -> n.asSequence().flatMap { strings(it) }
+            is JsonPrimitive -> if (n.isString) sequenceOf(n.content) else emptySequence()
+            else -> emptySequence()
+        }
+        return strings(advisories).any { "/advisory/" in it && "toll" in it.substringAfterLast('/').lowercase() }
     }
 
     /** Per-segment live traffic: `route[3][5][0]` is a list of `[level, startMeters,

@@ -310,8 +310,9 @@ feature block. The open router's own routes are not offered, because they were c
 without the avoid.
 
 With the Avoid tolls chip off, the chooser also asks Google for the same trip with tolls avoided
-(Settings > Navigation > No-toll route option). Google's reply says nothing about tolls, but the
-avoid flag changes the route only when the fastest one uses a toll road. So when the avoiding
+(Settings > Navigation > No-toll route option). Google's reply marks a route that has tolls
+("This route has tolls.", read by its icon so the language does not matter), but it offers no
+way round, and the avoid flag changes the route only when the fastest one uses a toll road. So when the avoiding
 route runs the same way as the fastest, nothing is said. When it differs, the fastest row says
 "May have tolls" and the avoiding row says "No tolls", added at the end of the list if it is not
 already one of the routes. Each row shows its own time and distance. The word is "may" because
@@ -350,13 +351,9 @@ when Vela has one. "Avoid tolls this trip" plans the trip again without tolls an
 chooser open so the new routes can be compared; the chip shows on, the drive's reroutes keep
 avoiding tolls, and the saved Avoid tolls choice is left as it was, so the next trip opens without
 it. Continue starts the drive. "Don't ask again" turns the warning off. The place sheet's one-tap
-Start and a link set to start a drive ask the same question. The "May have tolls" note needs a
-second directions request, so with the warning on a one-tap Start waits for it, up to 10 s, with
-the route on screen. The warning
-knows only what the route rows know, so a route with no toll note and no price starts without a
-question: a charge Google's avoid flag does not route around, an alternate the comparison did not
-mark, and every route while the no-toll route option is off and no price applies. Android Auto
-never asks.
+Start and a link set to start a drive ask the same question as soon as the route is in. The
+warning knows only what the route rows know, so a route with no toll note and no price starts
+without a question, such as a charge zone Google does not mark. Android Auto never asks.
 
 The open router cannot avoid anything. The FOSSGIS profiles were built without excludable
 classes and a request carrying `exclude=` is rejected whole, so `OSRM_SUPPORTS_EXCLUDE` is

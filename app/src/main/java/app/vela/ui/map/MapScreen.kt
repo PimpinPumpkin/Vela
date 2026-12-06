@@ -1075,19 +1075,18 @@ fun MapScreen(
         if (state.activeRoute != null && !state.navigating && vm.autoStartPending()) {
             vm.awaitRouteWork()
             if (vm.consumeAutoStart()) {
-                // "Warn before a route with tolls" (issue #909): once the route's toll note is in,
-                // decide on the trip as it is now; the chooser's gate shows the question. Should no
-                // gate take it (no chooser drawn), the drive starts as before. In its own scope:
-                // the note changes the route, which ends this effect, and the start is already
-                // taken. A Start tapped, or directions closed, during the wait drops it.
+                // "Warn before a route with tolls" (issue #909): decide on the trip as it is now
+                // (Google marks a tolled route in its reply); the chooser's gate shows the
+                // question. Should no gate take it (no chooser drawn), the drive starts as before.
+                // In its own scope, so a route update cannot end it with the start already taken.
+                // A Start tapped, or directions closed, meanwhile drops it.
                 if (app.vela.ui.TollWarning.on.value && vm.autoStartAsksTolls) tollStartScope.launch {
                     fun stale() = vm.state.value.navigating || !vm.state.value.directionsOpen
-                    vm.awaitTollNote()
-                    if (stale()) return@launch
                     val s = vm.state.value
                     val r = s.activeRoute
                     val priced = r != null && s.travelMode == app.vela.core.model.TravelMode.DRIVE && !s.avoidTolls &&
                         app.vela.ui.place.routeTollPriced(r)
+                    if (stale()) return@launch
                     if (!app.vela.ui.TollWarning.shouldAsk(app.vela.ui.TollWarning.on.value, s.travelMode, s.avoidTolls, r?.tolls, priced)) {
                         onStartNav()
                         return@launch

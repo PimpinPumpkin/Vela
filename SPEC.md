@@ -424,6 +424,7 @@ them one at a time.
 | `start`, `end` | `summary[7][3][2]`, `summary[7][3][3]` | `[_, _, lat, lng]` |
 | `summaryText` | `summary[1]` | |
 | `spans` | `route[3][5][0]` | `[level, startMeters, lengthMeters]`, congested stretches only |
+| `advisories` | `summary[9]` | the route's notes, each `[1, text, ..., [_, _, _, _, [[iconUrl, ...], ...]]]`; null with none. A note whose icon is `.../directions/advisory/svg/toll2.svg` ("This route has tolls.") sets `Route.tolls` `MAY_HAVE_TOLLS` (`DirectionsParser.tolled`, read by the icon so any language works). The live health probe's `directions-tolls` asks a Wilmington, DE to Baltimore trip and fails when no route carries it |
 
 Steps are `<step maneuver='..' meters='..'>` markup strings anywhere under the route node. The
 turn side and severity are in the child `<turn side='..' type='..'>`. A leading "Use the ...
@@ -1642,9 +1643,10 @@ through what the plan avoided. They apply to DRIVE.
   note only when every route carries it.
 - No-toll option (`TollOption`, on by default). For a drive with the Avoid tolls chip off and no
   link plan, the chooser asks once more for the same trip with tolls avoided
-  (`MapViewModel.offerNoTollRoute`), after the first routes are on screen. Google's reply carries
-  no toll data, but its avoid flag changes the route only when the fastest one uses a toll road,
-  so `TollCompare.plan` reads the answer. The avoiding route running the same way as the fastest
+  (`MapViewModel.offerNoTollRoute`), after the first routes are on screen. Google's reply marks a
+  tolled route itself (`advisories`, 3.4) but names no way round, and its avoid flag changes the
+  route only when the fastest one uses a toll road, so `TollCompare.plan` reads the answer. An
+  avoiding route Google still marks as tolled could not avoid them and says nothing. The avoiding route running the same way as the fastest
   (`SavedRoutes.sameWay`, both ways) says nothing. Otherwise the fastest row says "May have tolls"
   (`Route.tolls`) and the avoiding row says "No tolls": an existing row when one runs the same way,
   else the avoiding route added at the END of the list, since other lists index into it, and the
@@ -1715,16 +1717,13 @@ through what the plan avoided. They apply to DRIVE.
   saved pref. Tapping the chip while the trip's choice is on turns it off; tapping it on saves it
   as before. Continue starts the drive through the usual location and notification gates. "Don't
   ask again" turns the setting off, whichever button is pressed. The place sheet's one-tap Start
-  and a link set to start a drive ask too. The "May have tolls" note comes from a second
-  directions request (`offerNoTollRoute`), so MapScreen waits for it (`awaitTollNote`, at most
-  10 s, settled per route set by `tollNoteEpoch`) with the chooser showing the route, decides on
-  the live state with the price worked out (`routeTollPriced`), and either starts or sets
-  `TollWarning.askNow`, which makes the chooser's gate show the question; with no gate drawn
-  within 1.5 s the drive starts. A Start tapped or directions closed during the wait drops the
-  pending start. The re-plan from here that a chooser Start sets off does not ask again
-  (`autoStartAsksTolls`). A route with neither a note nor a price
-  starts without asking: an alternate the comparison did not mark, a route set the no-toll answer
-  did not reach, and every unpriced route while the no-toll option is off. Android Auto starts
+  and a link set to start a drive ask too: once the route is in, MapScreen decides on the live
+  state, Google's own toll note included, with the price worked out (`routeTollPriced`), and
+  either starts or sets `TollWarning.askNow`, which makes the chooser's gate show the question;
+  with no gate drawn within 1.5 s the drive starts. A Start tapped or directions closed
+  meanwhile drops the pending start. The re-plan from here that a chooser Start sets off does not ask again
+  (`autoStartAsksTolls`). A route with neither a note nor a price starts without asking: a toll
+  Google does not mark, such as a charge zone. Android Auto starts
   without asking.
 
 #### Walking

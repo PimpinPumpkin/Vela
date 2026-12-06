@@ -430,9 +430,8 @@ off the list when it has been.
   next trip opening on the saved choice, the one-tap Start asking and Continue starting, and a
   drive killed and resumed keeping the no-toll route. Not yet seen: the classic chooser, a phone,
   a priced toll (A-25/A-30), "Don't ask again", a link set to start a drive, D-pad focus in the
-  dialog, how long the no-toll check takes on a phone (about 10 s on the emulator, and a one-tap
-  Start waits for it), and whether Google's avoid flag steers around London's Congestion Charge
-  zone, which decides whether a route through it is marked at all.
+  dialog, and whether Google marks London's Congestion Charge zone as a toll. Google's own toll
+  note (`summary[9]`) is checked by the live health probe on a Delaware to Baltimore trip.
 
 - Louder and Loudest for a voice from the phone's engine (`SystemVoiceBoost`, a
   `LoudnessEnhancer` on Vela's audio session, issue #979; SPEC 9.1): the step-to-gain mapping is

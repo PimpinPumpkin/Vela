@@ -247,6 +247,8 @@ data class Calibration(
             "end" to listOf(7, 3, 3),
             "summaryText" to listOf(1),
             "spans" to listOf(3, 5, 0),
+            // The summary's notes ("This route has tolls."), each with its icon (DirectionsParser.tolls).
+            "advisories" to listOf(9),
         )
 
         const val DEFAULT_SUGGEST_ENDPOINT = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us"
