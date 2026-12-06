@@ -47,7 +47,7 @@ nothing to sign in to. It looks like Google Maps on purpose.
 | --- | --- |
 | Pan, zoom, browse the map | **Nothing.** Tiles from OpenFreeMap, streets and labels from OpenStreetMap |
 | The places drawn on the map | **Nothing, where Vela has place data.** Open data baked in this repo: Overture Maps and AllThePlaces, positioned with OpenStreetMap. Where Vela has none for the area on screen, Google's places are drawn and Google is sent that area |
-| Drop a pin, tap a house number | **Nothing.** OpenStreetMap's Nominatim names the spot |
+| Drop a pin, tap a house number | **That one point, anonymously.** Google names the spot, as its own dropped-pin card does. Without Google, OpenStreetMap's Nominatim does |
 | Read a departure board | **Nothing, for the stops Vela draws from open transit data:** the board comes from Transitous. Where Transitous has no coverage, Vela falls back to the stop's Google page |
 | Ask for directions | **Where the trip starts and ends, anonymously.** A driving route is Google's own, so it knows about traffic and closed roads. The turn-by-turn instructions are put on it from OpenStreetMap, by the open OSRM and Valhalla routers, which are sent the same trip. While you drive, Google is asked again when you leave the route and every couple of minutes for traffic; Settings → Navigation turns the second off. Walking and cycling routes come from the open routers (for a walk Google is asked once, and its route used only when it is much shorter). Offline, the route is computed on the phone |
 | Type a search | **Your text, anonymously**, like a logged-out browser. Typing sends Google's own autocomplete each time you pause; submitting sends a Google search. Text that starts with a house number also goes to the open Photon geocoder |
@@ -163,8 +163,8 @@ repository are published as a searchable site at
 - **No Google software on your phone.** No Play Services, no account, no app key, no ads.
   Google never sees your map browsing or your saved places, and your GPS trail
   stays on the phone. A position reaches Google only in specific requests: a
-  route from where you are, a search that ranks nearby places first, and the
-  reroute and traffic checks while you navigate. [Privacy](#privacy) has the
+  route from where you are, a pin you drop, a search that ranks nearby places
+  first, and the reroute and traffic checks while you navigate. [Privacy](#privacy) has the
   breakdown.
 - **Flock cameras on the map.** Mapped license plate cameras (the community
   DeFlock project's OpenStreetMap data) are drawn out of the box. **Avoid

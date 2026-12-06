@@ -22,7 +22,8 @@ Most of this is invisible. It shows in four places:
 ## Where the data comes from
 
 - Google's public web endpoints, the ones `www.google.com/maps` calls itself: map search,
-  autocomplete, directions, the photo gallery, Street View and the place pages. Google serves
+  autocomplete, directions, the dropped-pin card, the photo gallery, Street View and the place
+  pages. Google serves
   them to any anonymous browser. The data is not open and has no license Vela can point to.
 - `calibration.json` at the root of the Vela repository, with its detached signature
   `calibration.json.sig`, fetched from GitHub's raw file host at launch, or from the copy on
@@ -62,7 +63,8 @@ deadline. When the host is Google's, `GoogleTransport.hook` hands the request to
 and HTTP/2 settings are Chrome's. If Cronet cannot load or fails before answering, OkHttp sends
 that request. Requests to other services stay on OkHttp.
 
-Endpoints are stored with `hl=en&gl=us`. On search, autocomplete and the per-place requests,
+Endpoints are stored with `hl=en&gl=us`. On search, autocomplete, the dropped-pin lookup and the
+per-place requests,
 `gl` is rewritten to the country the phone is in (cell network, then SIM, then locale) and `hl`
 to the app's language. `hl` changes only for a language the open/closed parser has a word table
 for (`SearchParser.STATUS_LANGS`), because a status line the parser cannot read would leave
@@ -72,6 +74,11 @@ region. Directions requests are not rewritten.
 The search box's suggestions come from Google's autocomplete endpoint (`suggestEndpoint`),
 because the search endpoint ranks a partial address by prominence over the whole window. The
 request goes out 320 ms after typing pauses, from the second character
+([chapter 6](06-search.md)).
+
+A point's address (a dropped pin, a tapped house number or building) is the request Google Maps'
+own dropped-pin card makes (`revealEndpoint`, `revealPb`): a map view 1.5 km tall around the
+point, then the point. Any failure, refusal or answer that names nothing goes to Nominatim
 ([chapter 6](06-search.md)).
 
 Google refuses a client it takes for a bot with HTTP 429, often after a redirect to its "sorry"
@@ -124,7 +131,7 @@ table is in [SPEC 3.6](../../SPEC.md#36-browser-identity).
 
 A value that every install sent identically would pick out Vela's traffic. `BrowserViewport`
 gives each install one common desktop window size, picked once, for its search, directions,
-autocomplete and photo requests. `RequestShape` fills in the request counters, map spans and
+autocomplete, dropped-pin and photo requests. `RequestShape` fills in the request counters, map spans and
 the directions viewport per session. `Jitter` spreads every fixed wait before a Google request,
 by 25% by default.
 
@@ -164,7 +171,7 @@ Parsing is field by field. A missing or malformed field keeps the compiled value
 can override only the thing that moved. The bundle carries:
 
 - Request and response shape: endpoint URLs, request templates, `rpcContext`, and the
-  positional paths the search, directions and autocomplete parsers read. Paths merge key by key
+  positional paths the search, directions, autocomplete and dropped-pin parsers read. Paths merge key by key
   over the compiled ones, so a moved field is a one-line edit.
 - Every other Google address: the review feed (`reviewFeedEndpoint`), Street View
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
@@ -458,8 +465,9 @@ The cost of the switch in user terms is in
 
 `GoogleHealthProbeTest` runs the app's own request builders and parsers against Google from the
 Davis fixture: search, directions to Sacramento, the same trip with avoid-highways (which must
-come back at least 3 km longer), autocomplete, the review feed and the photo gallery (which
-prove `rpcContext` still works). A reply the parsers cannot read fails the run and mails the
+come back at least 3 km longer), autocomplete, a dropped pin's address (a street and "Davis"),
+the review feed and the photo gallery (which prove `rpcContext` still works). `-DvelaChecks=`
+runs only the checks it names. A reply the parsers cannot read fails the run and mails the
 maintainer. Google refusing a datacenter IP outright is only a warning, because it says nothing
 about the calibration.
 

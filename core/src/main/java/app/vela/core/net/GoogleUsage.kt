@@ -53,6 +53,7 @@ object GoogleUsage {
             path.contains("batchexecute") && q.contains("hspqX") -> "photos"
             path.contains("batchexecute") && q.contains("qv9Egd") -> "reviews"
             path.startsWith("/maps/preview/directions") -> "directions"
+            path.startsWith("/maps/preview/reveal") -> "pin addresses"
             path == "/s" -> "suggestions"
             path == "/search" -> "search"
             path.startsWith("/maps") && q.isEmpty() || path == "/maps" -> "session"

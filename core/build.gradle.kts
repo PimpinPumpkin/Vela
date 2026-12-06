@@ -66,6 +66,7 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaObf")?.let { systemProperty("velaObf", it) }
     System.getProperty("velaCells")?.let { systemProperty("velaCells", it) }
     System.getProperty("velaLive")?.let { systemProperty("velaLive", it) }
+    System.getProperty("velaChecks")?.let { systemProperty("velaChecks", it) }
     System.getProperty("velaGpx")?.let { systemProperty("velaGpx", it) }
     System.getProperty("velaTrips")?.let { systemProperty("velaTrips", it) }
     System.getProperty("velaStudy")?.let { systemProperty("velaStudy", it) }

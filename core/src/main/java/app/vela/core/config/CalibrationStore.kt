@@ -154,18 +154,13 @@ class CalibrationStore @Inject constructor(
         val ua = BrowserHeaders.sanitize((o["userAgent"] as? JsonPrimitive)?.content) ?: d.userAgent
             // Field-index paths: each value is a JSON array of ints; merge the remote
             // ones over the bundled defaults so a file can override just one path.
-            val remotePaths = (o["paths"] as? JsonObject)?.mapNotNull { (k, v) ->
+            fun intPaths(k: String): Map<String, List<Int>> = (o[k] as? JsonObject)?.mapNotNull { (key, v) ->
                 val list = (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
-                if (!list.isNullOrEmpty()) k to list else null
+                if (!list.isNullOrEmpty()) key to list else null
             }?.toMap().orEmpty()
-            val remoteDirPaths = (o["directionsPaths"] as? JsonObject)?.mapNotNull { (k, v) ->
-                val list = (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
-                if (!list.isNullOrEmpty()) k to list else null
-            }?.toMap().orEmpty()
-            val remoteSuggestPaths = (o["suggestPaths"] as? JsonObject)?.mapNotNull { (k, v) ->
-                val list = (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.toIntOrNull() }
-                if (!list.isNullOrEmpty()) k to list else null
-            }?.toMap().orEmpty()
+            val remotePaths = intPaths("paths")
+            val remoteDirPaths = intPaths("directionsPaths")
+            val remoteSuggestPaths = intPaths("suggestPaths")
             // Plain string maps (review words / selectors): blank values skipped, empty map = absent.
             fun strMap(k: String): Map<String, String>? =
                 (o[k] as? JsonObject)?.mapNotNull { (key, v) ->
@@ -273,6 +268,9 @@ class CalibrationStore @Inject constructor(
                 suggestEndpoint = str("suggestEndpoint", d.suggestEndpoint),
                 suggestPb = str("suggestPb", d.suggestPb),
                 suggestPaths = Calibration.DEFAULT_SUGGEST_PATHS + remoteSuggestPaths,
+                revealEndpoint = str("revealEndpoint", d.revealEndpoint),
+                revealPb = template("revealPb", d.revealPb),
+                revealPaths = Calibration.DEFAULT_REVEAL_PATHS + intPaths("revealPaths"),
                 reviewWords = strMap("reviewWords"),
                 reviewSelectors = strMap("reviewSelectors"),
                 links = strMap("links") ?: emptyMap(),

@@ -38,6 +38,7 @@ saved, each row with a pin toggle.
 | --- | --- |
 | Suggestions while typing | Google's autocomplete, the keyless `/s?tbm=map&gs_ri=maps&suggest=p` request the Google Maps web page sends on each keystroke |
 | Results after Enter | Google's map search (`/search?tbm=map`), the same keyless request that opens a place. [Chapter 7](07-talking-to-google.md) covers how it is built and kept current |
+| A dropped pin's address | Google's dropped-pin lookup (`/maps/preview/reveal`); OpenStreetMap's Nominatim without Google, or when Google fails or names nothing |
 | Address help | Photon (photon.komoot.io, komoot's keyless OpenStreetMap geocoder), and the on-device address index built from OpenStreetMap house numbers and street centerlines in the region packs |
 | Offline results | The downloaded place packs, places archives and address index ([chapter 8](08-offline.md)) |
 | Results without Google | Photon, plus Vela's own places data, downloaded or streamed |
@@ -46,9 +47,23 @@ saved, each row with a pin toggle.
 While you type, the text goes to Google's autocomplete on each pause, to Photon when it starts
 with a house number, and to Google's search only when the autocomplete does not answer. A
 contact's address string is sent to the geocoder when you pick the row. The name stays on the
-phone. A long press on the map is a reverse geocode and goes to OpenStreetMap's Nominatim. The
-remote settings can space lookups a second or more apart, as its usage policy asks, or switch
-them off; a spaced lookup waits its turn and none is dropped
+phone.
+
+A long press on the map, a tapped house number, building or unnamed icon, and the "Choose on map"
+crosshair are reverse geocodes. With Google on, the phone sends the point to Google the way
+Google Maps' own dropped-pin card does, and the pin takes the street Google names there: "55 New
+Montgomery St, San Francisco, CA 94105". On a business or landmark that has a street, the pin is
+still the street, and the business's name stays out of the address. A landmark with no street
+keeps its name ("Big Ben", "London SW1A 2JR, UK"), and water is the water body ("San Francisco
+Bay"). The arrival side reads where Google matched the house, when the street starts with one
+house number and that house is 5 to 150 m from the point; a range between houses ("501-555
+Antioch Dr"), a landmark without a street and water never do
+([SPEC 3.1](../../SPEC.md#reverse-geocoding)). A tapped house number keeps its own number and
+takes only the street and town ([SPEC 5.5](../../SPEC.md#55-tap-resolution)).
+
+Without Google, or when Google fails, refuses or names nothing, the point goes to OpenStreetMap's
+Nominatim instead. The remote settings can space Nominatim lookups a second or more apart, as its
+usage policy asks, or switch them off; a spaced lookup waits its turn and none is dropped
 ([SPEC 11](../../SPEC.md#community-services)).
 
 ## How it is decided

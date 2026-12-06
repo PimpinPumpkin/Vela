@@ -122,6 +122,8 @@ internal fun PlacesOnMapGroup() {
             onCheckedChange = { app.vela.ui.MapPoiPrefs.setShowPois(context, it) },
             hint = stringResource(R.string.settings_show_pois_hint),
         )
+        GroupDivider()
+        PinAddressRow()
         if (app.vela.ui.MapPoiPrefs.showPois.value) {
             if (app.vela.ui.MapPoiPrefs.openPlaces) {
                 GroupDivider()

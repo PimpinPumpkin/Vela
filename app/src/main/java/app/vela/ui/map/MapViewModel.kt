@@ -3558,8 +3558,9 @@ class MapViewModel @Inject constructor(
         val la = o.lat; val ln = o.lng
         if (la != null && ln != null) {
             val pt = LatLng(la, ln)
-            // A trip of many bare points waits its turn for each name (Nominatim, one lookup a
-            // second): a point not named by LINK_PIN_NAME_MS is a dropped pin, still found.
+            // A trip of many bare points can wait for each name (Nominatim, when it answers, can
+            // be spaced a second apart): a point not named by LINK_PIN_NAME_MS is a dropped pin,
+            // still found.
             return runCatching { kotlinx.coroutines.withTimeoutOrNull(LINK_PIN_NAME_MS) { dataSource.reverseGeocode(pt) } }.getOrNull()?.copy(location = pt)
                 ?: Place(id = "pin:$la,$ln", name = appContext.getString(R.string.mapvm_dropped_pin), location = pt)
         }
@@ -5905,10 +5906,8 @@ class MapViewModel @Inject constructor(
 
     /** Tap on a house-number LABEL (the map's own `addr:housenumber` or the address overlay's
      *  `number`). Unlike a long-press we KNOW the number the user aimed at, so we LEAD the pin with
-     *  that exact number and use the reverse geocode (Nominatim) only for the street/city, since a
-     *  reverse geocode can snap to a neighbor (tapped 1020, got 1040), which is exactly the "doesn't
-     *  snap to the house number" complaint. Nothing here asks Google (the old "a real business at
-     *  the spot wins" branch dated from Google's reverse geocode and was removed 2026-09-25). */
+     *  that exact number and use the reverse geocode (Google's, else Nominatim's) only for the
+     *  street/city ([HouseNumberPin]). */
     fun onAddressLabelTap(number: String, location: LatLng, tileStreet: String? = null) {
         if (_state.value.navigating) return // dead during a live drive, like onPoiTap
         if (_state.value.pickOnMap != null) { onMapLongPress(location); return } // pick-mode reuses the endpoint flow
@@ -5940,39 +5939,7 @@ class MapViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val geo = runCatching { dataSource.reverseGeocode(location) }.getOrNull()
-            val place = when {
-                geo == null -> immediate.copy(address = number)
-                else -> {
-                    val base = geo.address ?: geo.name
-                    if (base.any { it.isLetter() }) {
-                        // Strip any house number the reverse-geocode led with, then prepend the tapped one.
-                        val rest = base.replaceFirst(Regex("^\\s*\\d+\\S*\\s+"), "")
-                        // Street veto (issue #231): the tapped number is authoritative, but the
-                        // STREET came from the reverse geocode, which snaps to the nearest
-                        // addressable point - around a corner that is routinely a different road,
-                        // composing "right number, wrong street". When the map's own road under
-                        // the label disagrees (normalized so Ave/Avenue line up), the tile street
-                        // wins and the geocode keeps only the locality tail.
-                        val street = rest.substringBefore(',').trim()
-                        val tail = rest.substringAfter(',', "").let { t -> if (t.isBlank()) "" else ",$t" }
-                        // Round two (issue #231, 2026-09-14): the veto only applies when the geocode
-                        // snapped to a DIFFERENT number. When Nominatim answers with the tapped
-                        // number itself, its road is that address node's own street and wins; the
-                        // veto had been moving a side-street house onto the bigger road drawn
-                        // beside it.
-                        val geoNumber = base.trim().takeWhile { !it.isWhitespace() }
-                        val sameNumber = geoNumber.equals(number.trim(), ignoreCase = true)
-                        val fixed = if (
-                            !sameNumber &&
-                            !tileStreet.isNullOrBlank() &&
-                            app.vela.core.data.OfflineAddressStore.normalizeStreet(street) !=
-                            app.vela.core.data.OfflineAddressStore.normalizeStreet(tileStreet)
-                        ) "$tileStreet$tail" else rest
-                        val addr = "$number $fixed"
-                        immediate.copy(name = addr.substringBefore(",").trim(), address = addr)
-                    } else immediate.copy(address = number)
-                }
-            }
+            val place = HouseNumberPin.of(immediate, number, geo, tileStreet)
             if (_state.value.selected?.id == id) _state.update { it.copy(selected = place) }
         }
     }

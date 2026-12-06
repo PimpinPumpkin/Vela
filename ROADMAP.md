@@ -961,9 +961,18 @@ off the list when it has been.
   a second or more; and the addresses, off switches and dials of Overpass, OSRM, Valhalla and
   Transitous. Unit tests for each clamp, switch, the cooldown and the gate. Not yet seen on a
   phone: a bundle that sets any of them, and a trip link with many bare points under a gap.
-- Address lookups without Nominatim: Nominatim's policy limits the whole app to one lookup a
-  second and asks for caching. Planned: the downloaded address packs and a phone cache first,
-  then house-number tiles baked in CI and served as static files, Nominatim last.
+- A point's address from Google first (SPEC 3.1, Reverse geocoding, `RevealParser`): a dropped
+  pin, a tapped house number, building or unnamed icon, the crosshair pick and a link's bare
+  point ask Google's dropped-pin lookup, and Nominatim only without Google or when Google fails
+  or names nothing. Parser tests on recorded replies (a street, a range, Tokyo Station with its
+  street, Big Ben, the bay), the fallback through a fake client, and one live probe at the Davis
+  fixture. Not yet seen on a phone: a pin's sheet, the arrival side from Google's
+  matched house, a house-number tap on a business, the count under "Addresses of dropped pins",
+  another app language, and a trip link with many bare points.
+- Address lookups without Google and without Nominatim: without Google every point's address is
+  Nominatim's, whose policy limits the whole app to one lookup a second and asks for caching.
+  Planned: the downloaded address packs and a phone cache first, then house-number tiles baked in
+  CI and served as static files, Nominatim last.
 
 ### Open from the October 2026 audit
 

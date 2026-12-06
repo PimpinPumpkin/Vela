@@ -17,10 +17,11 @@ logged-out browser's. They are not tied to an account.
   Places > "Place icons on the map" is set to **Vela data** out of the box. **Both** adds one
   Google request each time the map settles, and **Google** asks on every pan.
 - **Vela asks Google directly from your phone** for searching (autocomplete as you type, and
-  the search when you submit), for opening a place (hours, reviews, photos, busy times), and
-  for driving routes and their traffic. Google sees your IP address, the search text, and the
-  map area or the trip's endpoints. It does not see a Google account, and no key labels the
-  traffic as Vela's. The one possible label is a header Android's WebView adds; see below.
+  the search when you submit), for opening a place (hours, reviews, photos, busy times), for the
+  address of a pin you drop, and for driving routes and their traffic. Google sees your IP
+  address, the search text, the pin, and the map area or the trip's endpoints. It does not see
+  a Google account, and no key labels the traffic as Vela's. The one possible label is a header
+  Android's WebView adds; see below.
 - **One switch turns Google off:** Settings > Privacy > "Use Vela without Google". The first run
   asks the same question before the map loads. With Google on, the Privacy page lists every
   smaller switch in one place: reviews, photos, tapped-place lookups, the traffic requests.
@@ -43,6 +44,7 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (search) | every search you submit, and a tap on a place on the map | your IP, the query (for a tap, the place's name), the map view (for a tap, the tapped spot). When you search from inside the view, a second request over about 2.5 km around your position so nearby places rank first. The same short-lived cookie |
 | **google.com** (places on the map) | only with "Place icons on the map" on **Both** (one request after you stop panning) or **Google** (as you pan) | your IP, the map area |
 | **google.com** (place details, photos, reviews) | opening a place | your IP, the place's name and address or Google's id for it, and the Google session cookie (below) |
+| **google.com** (a point's address) | long-pressing to drop a pin, tapping a house number, a building or an unnamed icon, picking a point with "Choose on map", and opening a link that is only a coordinate. "Look up dropped pins on Google" (Settings > Privacy) or "Use Vela without Google" turns it off, and the address then comes from Nominatim | your IP, that one coordinate (as the point and as the center of a map view about 1.5 km tall), and the same short-lived cookie |
 | **google.com** (directions) | planning a driving route, a walking route once, and a cycling route when the bike-lanes setting is off or its routers have no answer | your IP, and the coordinates of the start, the end and any stops. When the end is a place found on Google, its name, address and Google id too. The start is your position when you route from "Your location". Google's answer is the route you drive. A drive is asked twice, the second time with tolls avoided, to show a no-toll route beside a toll one; Settings > Navigation > "No-toll route option" turns the second off |
 | **google.com** (directions, during a drive) | when you leave the route, and every 2 minutes or so for traffic (every 45 seconds or so, a few times, while stuck in traffic the route did not show). The remote settings can move these between every minute and every 10 minutes, and between every 20 seconds and every 2 minutes while stuck, never outside that | your IP, your current position and the destination (with its name, address and Google id when it is a Google place). Settings > Navigation > "Live traffic re-checks while navigating" turns the periodic one off |
 | **google.com** (hidden pages) | the features only a browser engine gets, listed under "The hidden pages" | your IP, the page's address (the place, or a transit trip's endpoints), the Google session cookie, and whatever Google's own page script collects |
@@ -53,7 +55,7 @@ logged-out browser's. They are not tied to an account.
 | **OpenFreeMap** | viewing the map; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
 | **Esri World Imagery** | satellite view (off by default) | your IP, tile coordinates, and the view's bounds (to label the imagery date) |
 | **Photon** (komoot's OpenStreetMap geocoder) | typing text that starts with a house number, and every search with "Use Vela without Google" on | your IP, the typed text, a bias point (the map center or your position) |
-| **OSM Nominatim** | long-pressing to drop a pin, tapping a house number, a building or an unnamed icon | your IP, that one coordinate |
+| **OSM Nominatim** | the same moments as a point's address above, when "Use Vela without Google" is on or Google's answer fails or names nothing | your IP, that one coordinate |
 | **Transitous** (open transit data) | transit stops at street zoom, colored rail lines while "Highlight transit lines" is on, bike-share stations at street zoom while "Bike share" is on (refreshed every minute while Vela is on screen; the remote settings can set this between every 30 seconds and every 10 minutes), every departure board (refreshed every 30 s while open), the real path of a transit trip you expand, transit directions when Google is off or has only a walk for the trip, and each bike route leaving now while the "Bike share" chip is on in the Bike tab | your IP, the map area, a stop's id or coordinate, the trip's two stops, or a transit trip's start and destination. For bike-share trips, the trip's start and end and the area around them |
 | **AWS** (terrain tiles) | hillshade relief | your IP, tile coordinates |
 | **FOSSGIS OSRM** | every route you plan and every reroute | your IP, the start, end and stop coordinates, and during a reroute your position and heading. For a search along a route, your position, points on the route and the places it found, to price the minutes each place adds. Its turn instructions are used wherever its roads match the route. Where Google's route turns at a junction OSRM's route leaves another way, two points 40 m either side of that turn, to check the turn is allowed |

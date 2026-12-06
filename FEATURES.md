@@ -18,6 +18,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Place names" (Default, More, Most) brings place names and icons in one or two zoom levels
   sooner.
 - Tap a place, a house number or a building to open it. Long-press to drop a pin.
+- A dropped pin, a tapped house number or a building takes the street Google's own dropped-pin card
+  names there. Without Google, OpenStreetMap's Nominatim names it.
 - Tilt the map for 3D buildings. "Tilt with two fingers" and "3D buildings" turn those off.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
 - A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.

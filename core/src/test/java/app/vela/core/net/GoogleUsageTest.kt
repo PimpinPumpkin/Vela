@@ -18,6 +18,7 @@ class GoogleUsageTest {
         assertEquals("photos", GoogleUsage.kindOf("www.google.com", "/maps/_/MapsWizUi/data/batchexecute", "rpcids=hspqX&hl=en"))
         assertEquals("reviews", GoogleUsage.kindOf("www.google.com", "/maps/_/MapsWizUi/data/batchexecute", "rpcids=qv9Egd"))
         assertEquals("directions", GoogleUsage.kindOf("www.google.com", "/maps/preview/directions", "authuser=0"))
+        assertEquals("pin addresses", GoogleUsage.kindOf("www.google.com", "/maps/preview/reveal", "authuser=0&hl=en&gl=us&pb=!2m9"))
         assertEquals("suggestions", GoogleUsage.kindOf("www.google.com", "/s", "tbm=map"))
         assertEquals("search", GoogleUsage.kindOf("www.google.com", "/search", "tbm=map"))
         assertEquals("images", GoogleUsage.kindOf("lh3.googleusercontent.com", "/p/abc", null))

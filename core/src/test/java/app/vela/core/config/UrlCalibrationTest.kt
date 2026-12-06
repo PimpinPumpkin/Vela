@@ -152,6 +152,7 @@ class UrlCalibrationTest {
             "satelliteTileUrl" to d.satelliteTileUrl, "transitPageUrl" to d.transitPageUrl,
             "placePageUrl" to d.placePageUrl, "cidPageUrl" to d.cidPageUrl,
             "myMapsKmlUrl" to d.myMapsKmlUrl, "myMapsViewerUrl" to d.myMapsViewerUrl,
+            "revealPb" to d.revealPb,
         )
         assertEquals(Calibration.TEMPLATE_PLACEHOLDERS.keys, byKey.keys)
         for ((k, needs) in Calibration.TEMPLATE_PLACEHOLDERS) for (p in needs) assertTrue("$k lacks $p", p in byKey.getValue(k))
@@ -173,7 +174,7 @@ class UrlCalibrationTest {
             "searchEndpoint", "directionsEndpoint", "reviewsEndpoint", "photosEndpoint", "sessionWarmUrl", "suggestEndpoint",
             "streetViewSearchUrl", "streetViewPanoUrl", "streetViewTileUrl", "streetViewThumbUrl", "reviewFeedEndpoint",
             "trafficTileUrl", "satelliteTileUrl", "transitPageUrl", "placePageUrl", "cidPageUrl", "homeWarmUrl",
-            "photoWarmUrl", "myMapsKmlUrl", "myMapsViewerUrl",
+            "photoWarmUrl", "myMapsKmlUrl", "myMapsViewerUrl", "revealEndpoint",
         )
         assertEquals(d.requestUrls.size, keys.size)
         // Every placeholder a template may need, so the template check keeps the pushed value.
@@ -219,6 +220,54 @@ class UrlCalibrationTest {
             .mapNotNull { f -> f.isAccessible = true; (f.get(d) as? String)?.takeIf { it.startsWith("https://") }?.let { f.name to it } }
         assertTrue(urls.size >= d.requestUrls.size)
         for ((name, url) in urls) assertTrue("$name is not in requestUrls", url in d.requestUrls)
+    }
+
+    @Test fun `the dropped-pin request and its positions are read from the bundle`() {
+        assertEquals("https://www.google.com/maps/preview/reveal?authuser=0&hl=en&gl=us", d.revealEndpoint)
+        assertEquals(
+            "!2m9!1m3!1d{SPAN}!2d{VLNG}!3d{VLAT}!2m0!3m2!1i{W}!2i{H}!4f13.1!3m2!2d{LNG}!3d{LAT}!5m5!2m4!1i800!2i600!3i1!4i8",
+            d.revealPb,
+        )
+        assertEquals(listOf(184), d.revealPaths["partsKey"])
+        // Nothing pushed: the compiled request and positions.
+        val none = bundle()
+        assertEquals(d.revealEndpoint, none.revealEndpoint)
+        assertEquals(d.revealPb, none.revealPb)
+        assertEquals(Calibration.DEFAULT_REVEAL_PATHS, none.revealPaths)
+        // Pushed: the endpoint and the template as written, and paths key by key over the defaults.
+        val body = """{"version": 99,
+            "revealEndpoint": "https://www.google.com/maps/preview/reveal?authuser=0&hl=en&gl=us&v=2",
+            "revealPb": "!2m9!1m3!1d{SPAN}!2d{VLNG}!3d{VLAT}!3m2!2d{LNG}!3d{LAT}",
+            "revealPaths": {"partsKey": [190], "street": [2], "line1": "x", "line2": []}}"""
+        val c = CalibrationStore.parseBundle(body)!!
+        assertEquals("https://www.google.com/maps/preview/reveal?authuser=0&hl=en&gl=us&v=2", c.revealEndpoint)
+        assertEquals("!2m9!1m3!1d{SPAN}!2d{VLNG}!3d{VLAT}!3m2!2d{LNG}!3d{LAT}", c.revealPb)
+        assertEquals(listOf(190), c.revealPaths["partsKey"])
+        assertEquals(listOf(2), c.revealPaths["street"])
+        // A path that is not a list of numbers keeps the compiled one.
+        assertEquals(d.revealPaths["line1"], c.revealPaths["line1"])
+        assertEquals(d.revealPaths["line2"], c.revealPaths["line2"])
+        assertEquals(d.revealPaths["address"], c.revealPaths["address"])
+        assertTrue(CalibrationStore.isAllowed(c))
+        // A template without the point, the view or the span keeps the compiled one.
+        for (drop in listOf("{LAT}", "{LNG}", "{VLAT}", "{VLNG}", "{SPAN}")) {
+            assertEquals(drop, d.revealPb, bundle("revealPb" to d.revealPb.replace(drop, "1")).revealPb)
+        }
+        // The window is filled when the template has it, and is not required.
+        assertEquals("!1d{SPAN}!2d{VLNG}!3d{VLAT}!3d{LAT}!2d{LNG}", bundle("revealPb" to "!1d{SPAN}!2d{VLNG}!3d{VLAT}!3d{LAT}!2d{LNG}").revealPb)
+    }
+
+    @Test fun `the dropped-pin template fills the point, the view and the window`() {
+        app.vela.core.data.google.BrowserViewport.set(1920, 945)
+        try {
+            val pb = app.vela.core.data.google.RevealPb.build(d.revealPb, app.vela.core.model.LatLng(51.5007, -0.0009))
+            assertTrue(pb, Regex("""^!2m9!1m3!1d15\d\d\.\d+!2d-0\.0009!3d51\.5007!2m0!3m2!1i1920!2i945!4f13\.1!3m2!2d-0\.0009!3d51\.5007!5m5!2m4!1i800!2i600!3i1!4i8$""").matches(pb))
+            // The span moves a little from one request to the next.
+            val spans = (1..20).map { app.vela.core.data.google.RevealPb.build("{SPAN}", app.vela.core.model.LatLng(0.0, 0.0)) }.toSet()
+            assertTrue(spans.size > 1)
+        } finally {
+            app.vela.core.data.google.BrowserViewport.set(1024, 768)
+        }
     }
 
     /** The open services' addresses are not Google requests: `CalibrationStore.serviceUrl` checks

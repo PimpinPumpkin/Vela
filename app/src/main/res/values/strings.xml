@@ -358,6 +358,8 @@
     <string name="settings_places_source_more">Learn more</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_lookup">Look up tapped places on Google</string>
+    <string name="settings_pin_lookup">Look up dropped pins on Google</string>
+    <string name="settings_pin_lookup_hint">A dropped pin or a tapped house number takes the address Google Maps shows. Off = the address comes from OpenStreetMap and the point never reaches Google.</string>
     <string name="settings_places_lookup_hint">Tapping a place fetches its hours, reviews and photos from Google, and Vela remembers the match so the next tap is instant. Off = a tapped place shows only what Vela\'s data has (name, type, address, phone, website) and nothing about the tap reaches Google. Search and directions still use Google.</string>
     <string name="settings_places_source_more_title">Where Vela\'s place data comes from</string>
     <string name="settings_places_source_more_body">Vela\'s place data is Overture Maps, an open dataset of businesses maintained by Meta, Microsoft and others, plus AllThePlaces, which collects chains from their own store locators, with OpenStreetMap correcting where each shop actually sits. Vela bakes the three into map tiles and serves them from its own GitHub repository, so nothing about where you look goes to Meta or Google.\n\nIt streams in as you browse and downloads with a region for offline use. Where Vela has no data for an area yet, the map falls back to Google.\n\nSearch, place details, hours, reviews and photos always come from Google, whichever option you pick.</string>
@@ -405,6 +407,7 @@
     <string name="google_usage_kind_directions">Directions and traffic</string>
     <string name="google_usage_kind_suggestions">Search suggestions</string>
     <string name="google_usage_kind_streetview">Street View</string>
+    <string name="google_usage_kind_pins">Addresses of dropped pins</string>
     <string name="google_usage_kind_session">Session start</string>
     <string name="google_usage_kind_lists">Shared lists</string>
     <string name="google_usage_kind_page">Google pages (%1$s)</string>

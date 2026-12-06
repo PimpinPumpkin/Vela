@@ -75,7 +75,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Bike-share stations | Transitous (`/api/v1/rentals`, the operators' GBFS feeds), behind a layer that is off by default (section 8) | No | No |
 | Bike-share trips | Transitous' planner (`/api/v1/plan` with `RENTAL`), behind the Bike tab's "Bike share" chip, off by default (section 8) | No | No |
 | Street View | Google keyless pano metadata and tiles, rendered in-app | Yes | Viewed panoramas |
-| Reverse geocoding (pins, house-number and building taps) | Nominatim | No | No (the pin reads "Dropped pin"); a typed address geocodes offline from the region packs |
+| Reverse geocoding (pins, house-number and building taps) | Google's dropped-pin lookup (3.1); Nominatim without Google, or when Google fails or names nothing | Yes, unless Google is off | No (the pin reads "Dropped pin"); a typed address geocodes offline from the region packs |
 
 ---
 
@@ -111,6 +111,7 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   answers null.
 - The Google directions call answers empty, so every route is the open router's: no traffic, no
   Google alternates, no abbreviated fallback. Transit directions come from Transitous' planner.
+- A point's address (a dropped pin, a tapped house number or building) is Nominatim's alone.
 - In `:app`, `HiddenWebView.request` returns null, the traffic raster is not added, the
   satellite Google fallback draws no deep layer, the tap lookup is skipped, and the Street View
   pill and the full-screen reviews page are hidden.
@@ -140,11 +141,11 @@ The main classes by package. Parentheses name a class inside the preceding file.
     MapDataSource, MockMapDataSource
     google/
       GoogleSession, GoogleMapsDataSource
-      PbBuilder, SearchPb, DirectionsPb   request protobuf grammar
+      PbBuilder, SearchPb, DirectionsPb, RevealPb   request protobuf grammar
       GoogleResponse        XSSI strip and positional-array navigator
       PolylineCodec, StreetViewParser
       parse/                Search, Directions, Transit, Photos, Reviews, EntityList,
-                            PopularTimes parsers
+                            PopularTimes, Reveal (a point's address) parsers
     naming/               HybridRoute, LineNamer, RoadNameTiles
     RouteGeometry         OSRM steps, lanes, via snapping
     RouteEngine           on-phone routing interface
@@ -177,7 +178,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
 
 :app  (app.vela)
   MainActivity, VelaApp
-  ui/map/         MapScreen, VelaMapView, MapViewModel, NavController, SearchGates,
+  ui/map/         MapScreen, VelaMapView, MapViewModel, NavController, SearchGates, HouseNumberPin,
                   PoiIcons, AmbientStability, FollowEstimator, RoadShields, MapFonts,
                   StyleLayers, MapDpadController
   ui/place/       PlaceSheet (DirectionsPanel), GoogleChooser, RouteTopCard, StopsEditor,
@@ -281,7 +282,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
 | Street View metadata | `POST` to `streetViewSearchUrl`; by pano id `photometa/v1` (`streetViewPanoUrl`) (10.7) |
 | Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` (`streetViewTileUrl`) |
-| Reverse geocoding | Nominatim `/reverse`, through `NominatimGate`, which the remote settings can space a second or more apart. Google's map search does not reverse a coordinate |
+| Reverse geocoding | `GET /maps/preview/reveal?authuser=0&hl=en&gl=us&pb=<revealPb>` (`revealEndpoint`, the request Google Maps' dropped-pin card makes; Reverse geocoding, below). Without Google, or when it fails or names nothing, Nominatim `/reverse` through `NominatimGate`, which the remote settings can space a second or more apart |
 
 The OSRM, Valhalla, Transitous and Overpass addresses are bundle fields, and each open service
 has an off switch and its limits there (11, Community services).
@@ -289,6 +290,38 @@ has an off switch and its limits there (11, Community services).
 A bare `q=` returns an empty envelope; results come from the viewport in the `pb`. `hl=en` is
 rewritten to the app language when `SearchParser.STATUS_LANGS` has it (Chinese as `zh-CN` or
 `zh-TW`), and `gl=us` to the phone's region.
+
+#### Reverse geocoding
+
+`GoogleMapsDataSource.reverseGeocode` answers a dropped pin, a tapped house number, building or
+unnamed icon, the crosshair pick and a link's bare coordinate. With Google on and "Look up
+dropped pins on Google" on (`GooglePinLookup`, pref `google_pin_addresses`, default on, mirrored
+to `:core` as `GooglePinAddresses`) it asks Google first (`googleReverse`, after
+`GoogleSession.ensure`, at most `REVEAL_AT_ONCE` (3) at a time so a link's many bare points do
+not go out together); any failure, refusal, or reply that names nothing goes to Nominatim
+unchanged (`nominatimReverse`). With the switch off the point never reaches Google.
+
+- Request: `revealPb` (`RevealPb`) is a view `SPAN_M` (1560 m, through `RequestShape.span`)
+  tall centered on the point, in the install's window (`BrowserViewport`), then the point.
+  Google's own request also carries `!4m2!1s<token>!7e81` after the point; the answers were the
+  same without it. Counted as "pin addresses" (`GoogleUsage`).
+- Reply (`RevealParser`, positions in `revealPaths`): `[0]` the card's two lines, `[1][0]` the
+  full address, `[1][2]` `[_, _, lat, lng]` the matched point, and under `[2]` one JSON object
+  whose key `184` (`partsKey`) holds `[[kinds], [neighborhood, street, street, city, postal
+  code, state, country]]`. The object's position in `[2]` varies (90, 111 and 114 in the
+  recorded replies), so it is found by its key.
+- Line 1 is the street address, a range between houses ("501-555 Antioch Dr"), or what is at
+  the point: a business or landmark ("Big Ben"), a water body ("San Francisco Bay", with a
+  matched point kilometers off). A business or landmark has its street in the parts when Google
+  has one. London, Paris and Tokyo answer in local format.
+- The pin (`id` `pin:<lat>,<lng>`, at the pressed point): the name is the street part, less a
+  leading place name (Tokyo writes "JR Tokyo Station, 1-chōme-9-1 Marunouchi"), else line 1,
+  else "Dropped pin". The address is the full address less a leading place name, so a tap that
+  borrows a pin's address never takes another business's name. `addressAt` is the matched point
+  when the street starts with one house number (not a range) and the point is
+  `ADDRESS_AT_MIN_M` to `ADDRESS_AT_MAX_M` (5 to 150 m) off, as for Nominatim. A range, a
+  landmark without a street and water never set it. A reply without the parts keeps line 1 and
+  the full address and sets no `addressAt`.
 
 ### 3.2 Search response
 
@@ -638,7 +671,8 @@ and `BrowserViewport` produce these:
 | directions viewport | centered on the trip, spanning it at 1.35x, at least 1.5 km (`fitDirections`) |
 | window size | one of `BrowserViewport.CHOICES` (maximized desktop Chrome sizes, weighted toward 1920x945), picked once per install (pref `browser_viewport`) |
 
-`SearchPb.build`, `DirectionsPb.build`, `suggest` and the photo request write the window size.
+`SearchPb.build`, `DirectionsPb.build`, `suggest`, `RevealPb.build` and the photo request write
+the window size.
 In search and directions that is `!3m2!1i<w>!2i<h>` and the four page-chrome rectangles
 (`!30m28` in search, `!20m28` in directions). A recalibrated template without the captured
 1024x768 shapes is left untouched. The health probe runs at 1920x945.
@@ -2570,8 +2604,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   stops replan): the destination pin against the line's last `SIDE_SPAN_M` (25 m), as `stopSide`
   reads a stop, and the step's words say it. A pin within `SIDE_MIN_OFF_M` (5 m) of the line
   reads `Place.addressAt` instead when it has one: where the pin's address stands, the house the
-  reverse lookup (Nominatim) matched, kept when the lookup has a house number and the house is
-  `ADDRESS_AT_MIN_M` (5) to `ADDRESS_AT_MAX_M` (150) m off the point. It is never saved, and the
+  reverse lookup matched (3.1, Reverse geocoding), kept when the lookup has a house number and the
+  house is `ADDRESS_AT_MIN_M` (5) to `ADDRESS_AT_MAX_M` (150) m off the point. It is never saved, and the
   session keeps it for reroutes (`NavSession.addressAt`). Google reads an address's own house
   the same way: for a point on the road it said the side the house is on. With neither, or an
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
@@ -4252,6 +4286,9 @@ Settings > Places > "Place icons on the map" (`MapPoiPrefs.placesSource`, pref
   ambient pool and the open layer.
 - `MapPoiPrefs.lookupTappedPlaces` (default on): whether a tapped open place is looked up on
   Google.
+- `GooglePinLookup.on` (default on, "Look up dropped pins on Google", also in Settings > Privacy's
+  list of Google uses): whether a dropped pin's or a tapped house number's address comes from
+  Google (3.1, Reverse geocoding) or only from Nominatim.
 
 #### Icon groups
 
@@ -4650,9 +4687,11 @@ pin is anchored at its tip, about 40 px below its blob, so distance to the point
 tenant's dot. With no icon under the finger the box rules run. During navigation a tap opens
 nothing.
 
-A house-number tap keeps the tapped number. The reverse geocode (Nominatim) supplies street and
-city, and a regex replaces its house number, which is often the neighbor's. The tile's road
-name vetoes a mismatched geocode street unless the geocode's house number is exact.
+A house-number tap keeps the tapped number (`HouseNumberPin`). The reverse geocode (3.1) supplies street and city,
+and a regex replaces its house number, which is often the neighbor's. The tile's road name
+vetoes a mismatched geocode street unless the geocode's house number is exact. An answer whose
+address does not start with its name has no street (a landmark Google names, with its town
+only): the tile's road is the street, or the number stands alone.
 
 #### Resolving a named place
 
@@ -8741,7 +8780,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 
 - Requests: endpoint URLs, pb templates, `photosProto`, `reviewFeedProto`,
   `streetViewSearchBody`, the search-as-you-type request (`suggestEndpoint`, `suggestPb` with
-  `{SPAN} {LNG} {LAT} {W} {H}`) and the RPC header value `rpcContext`.
+  `{SPAN} {LNG} {LAT} {W} {H}`), the dropped-pin request (`revealEndpoint`, `revealPb` with
+  `{SPAN} {VLNG} {VLAT} {W} {H} {LNG} {LAT}`, all but the window required) and the RPC header
+  value `rpcContext`.
 - Other Google addresses: `reviewFeedEndpoint`, `streetViewSearchUrl`, `streetViewPanoUrl`
   (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`), `streetViewThumbUrl`
   (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
@@ -8749,7 +8790,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
   `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
   (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
-- Positions: `paths`, `directionsPaths`, `suggestPaths`, `stopBoardIndices`.
+- Positions: `paths`, `directionsPaths`, `suggestPaths`, `revealPaths` (`line1`, `line2`,
+  `address`, `lat`, `lng`, `details`, `partsKey`: the parts object's key as a one-number path,
+  `parts`, `street`; 3.1), `stopBoardIndices`.
 - The browser identity fields.
 - Word tables: `statusClosedWords`, `statusOpenWords`, `transitCategoryWords`,
   `transitExcludeWords`, `bikeShareSkip` (bike-share operators never drawn as stations, section
@@ -8816,13 +8859,14 @@ a number is the compiled default.
   are in section 8: `transitLineCells`, `transitLineConcurrency`, `transitStopsMinZoom`,
   `bikeShareRefreshSec` and `bikeShareGroupsMin`.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
-  switched off it without an update. `NominatimGate`, shared by every
-  `GoogleMapsDataSource.reverseGeocode`, starts this phone's lookups at least `nominatimGapMs`
+  switched off it without an update. It answers a point's address without Google, or when
+  Google's lookup fails or names nothing (3.1). `NominatimGate`, shared by every Nominatim
+  lookup, starts this phone's lookups at least `nominatimGapMs`
   apart in the order they came: 0 by default, which spaces nothing, and 1000 to 10000 ms when a
   bundle sets it above 0. A caller waits its turn and none is dropped; one canceled while it
   waits uses no turn. `nominatimOff` makes no lookup and answers null, as a
-  failed lookup does: a pin reads "Dropped pin" and a house-number tap keeps its number without
-  a street. A link's bare point waits for its name at most `LINK_PIN_NAME_MS` (6 s), inside the
+  failed lookup does: a pin Google did not name reads "Dropped pin" and a house-number tap keeps
+  its number without a street. A link's bare point waits for its name at most `LINK_PIN_NAME_MS` (6 s), inside the
   link's 8 s per place (`LINK_PLACE_TIMEOUT_MS`), and stays a dropped pin after it, so a trip of
   many points still finds every one.
 
@@ -8833,7 +8877,9 @@ mails the maintainer. Nothing is posted.
 
 - `GoogleHealthProbeTest` runs the app's request builders and parsers with the repository's
   `calibration.json` from the Davis fixture (search, directions with and without avoid-highways,
-  autocomplete, the review feed, photos) and prints `HEALTH|check|OK|BLOCKED|DRIFT|detail`.
+  autocomplete, a dropped pin's address, the review feed, photos) and prints
+  `HEALTH|check|OK|BLOCKED|DRIFT|detail`. The `reverse` check wants a street part and "Davis" in
+  the address at 38.5531,-121.7562.
 - `DRIFT` (an unreadable answer, or the avoid flag ignored) fails the run. `BLOCKED` (403, 429,
   the sorry page, a consent wall: a datacenter IP's treatment) is a warning.
 - The review-feed check retries after 3 s and 8 s. A withheld reply (a payload ending
@@ -8842,6 +8888,7 @@ mails the maintainer. Nothing is posted.
   Windows stable major that has been out 7 days, or ahead of stable.
 
 Locally: `./gradlew :core:testDebugUnitTest --tests '*GoogleHealthProbeTest' -DvelaLive=true --rerun-tasks`.
+`-DvelaChecks=reverse,suggest` runs only the checks named.
 
 ---
 
@@ -9156,9 +9203,10 @@ recomposition. Neither can be parallelized, so the rules send each less work.
 ### 14.1 What leaves the phone
 
 `PRIVACY.md` is the user-facing accounting and must agree with section 1.4. In the default
-configuration browsing the map does not contact Google. Search, opening a place, a driving route
-and transit directions do. Routes also reach FOSSGIS, transit boards Transitous (and the
-bike-share stations while that layer is on), reverse geocoding Nominatim. A UK gas station without a price makes the phone fetch the fuel price file
+configuration browsing the map does not contact Google. Search, opening a place, a dropped pin's
+address, a driving route and transit directions do. Routes also reach FOSSGIS, transit boards
+Transitous (and the bike-share stations while that layer is on), and a point's address
+Nominatim when Google is off or does not answer. A UK gas station without a price makes the phone fetch the fuel price file
 from GitHub (5.8). With "Use Vela without Google" on, only the open services are asked.
 
 ### 14.1a State files

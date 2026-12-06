@@ -97,8 +97,8 @@ interface MapDataSource {
      *  (`streetviewpixels-pa.googleapis.com/v1/tile`, referer-gated). */
     suspend fun streetViewTile(panoId: String, x: Int, y: Int, zoom: Int): ByteArray? = null
 
-    /** Reverse-geocode a tapped point to an address (drop-a-pin / tap-a-building).
-     *  Best-effort — returns null if nothing is found. */
+    /** Reverse-geocode a tapped point to an address (drop-a-pin / tap-a-building): Google's
+     *  dropped-pin lookup, else Nominatim. Best-effort: null if nothing is found. */
     suspend fun reverseGeocode(location: LatLng): Place? = null
 
     /** Full user reviews for a place, by Google feature id ("0x..:0x..").

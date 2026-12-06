@@ -162,6 +162,13 @@ data class Calibration(
     val suggestEndpoint: String = DEFAULT_SUGGEST_ENDPOINT,
     val suggestPb: String = DEFAULT_SUGGEST_PB,
     val suggestPaths: Map<String, List<Int>> = DEFAULT_SUGGEST_PATHS,
+    // The address at a point, the request Google Maps' dropped-pin card makes (2026-12-05): the
+    // endpoint (everything before `&pb=`), the pb template ({SPAN} the view's span in meters, {VLNG}
+    // {VLAT} its center, {W} {H} the window, {LNG} {LAT} the point) and the positions RevealParser
+    // reads. Remote paths merge over [DEFAULT_REVEAL_PATHS] one key at a time.
+    val revealEndpoint: String = DEFAULT_REVEAL_ENDPOINT,
+    val revealPb: String = DEFAULT_REVEAL_PB,
+    val revealPaths: Map<String, List<Int>> = DEFAULT_REVEAL_PATHS,
     // The review scrape's two levers that Google actually moves (2026-09-13): the WORD
     // alternations that find the reviews tab ("review") and the more-reviews button ("more"),
     // and the CSS SELECTORS of the review card and its parts ("card", "id", "moreToggle",
@@ -213,7 +220,7 @@ data class Calibration(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, streetViewSearchUrl, streetViewPanoUrl, streetViewTileUrl, streetViewThumbUrl,
             trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl, cidPageUrl, homeWarmUrl, photoWarmUrl,
-            myMapsKmlUrl, myMapsViewerUrl,
+            myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
         )
 
     // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
@@ -283,9 +290,10 @@ data class Calibration(
         const val DEFAULT_MY_MAPS_KML = "https://www.google.com/maps/d/kml?mid={MID}&forcekml=1"
         const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
 
-        /** The placeholders the code fills in each URL template. A pushed template missing one keeps
-         *  the compiled value (`CalibrationStore.parseBundle`). */
+        /** The placeholders the code fills in each URL or pb template. A pushed template missing one
+         *  keeps the compiled value (`CalibrationStore.parseBundle`). */
         val TEMPLATE_PLACEHOLDERS: Map<String, List<String>> = mapOf(
+            "revealPb" to listOf("{SPAN}", "{VLNG}", "{VLAT}", "{LNG}", "{LAT}"),
             "streetViewPanoUrl" to listOf("{PANOID}"),
             "streetViewTileUrl" to listOf("{PANOID}", "{X}", "{Y}", "{ZOOM}"),
             "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
@@ -355,6 +363,27 @@ data class Calibration(
             "lng2" to listOf(13, 0, 3, 3),
             "featureId" to listOf(13, 0, 0),
             "kind" to listOf(3),
+        )
+
+        const val DEFAULT_REVEAL_ENDPOINT = "https://www.google.com/maps/preview/reveal?authuser=0&hl=en&gl=us"
+        // Google's own request also carries `!4m2!1s<token>!7e81` after the point; the answers
+        // were the same without it.
+        const val DEFAULT_REVEAL_PB = "!2m9!1m3!1d{SPAN}!2d{VLNG}!3d{VLAT}!2m0!3m2!1i{W}!2i{H}!4f13.1" +
+            "!3m2!2d{LNG}!3d{LAT}!5m5!2m4!1i800!2i600!3i1!4i8"
+        /** Reveal response anchors (see RevealParser's header). Relative to the response root, except
+         *  "parts", which is relative to the value under the key "partsKey" (a number, written as a
+         *  one-element path) of the first JSON object found under "details", and "street", which
+         *  is relative to the parts list. */
+        val DEFAULT_REVEAL_PATHS: Map<String, List<Int>> = mapOf(
+            "line1" to listOf(0, 0),
+            "line2" to listOf(0, 1),
+            "address" to listOf(1, 0),
+            "lat" to listOf(1, 2, 2),
+            "lng" to listOf(1, 2, 3),
+            "details" to listOf(2),
+            "partsKey" to listOf(184),
+            "parts" to listOf(1),
+            "street" to listOf(1),
         )
 
         val DEFAULT_PATHS: Map<String, List<Int>> = mapOf(

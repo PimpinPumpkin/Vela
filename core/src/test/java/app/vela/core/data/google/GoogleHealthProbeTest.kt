@@ -33,10 +33,11 @@ import java.util.concurrent.TimeUnit
  * could not read what they expect from it). Only DRIFT fails the test; BLOCKED says nothing about
  * the calibration. Answers from a CI runner are the stripped "slim" flavor (no review counts), so
  * nothing here asks for richness. Skipped without -DvelaLive=true, so the normal test run never
- * touches the network.
+ * touches the network. `-DvelaChecks=reverse,suggest` runs only the checks named.
  */
 class GoogleHealthProbeTest {
     private val live = System.getProperty("velaLive") == "true"
+    private val only = System.getProperty("velaChecks")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
 
     @org.junit.After fun resetViewport() { BrowserViewport.set(1024, 768) }
 
@@ -85,6 +86,7 @@ class GoogleHealthProbeTest {
     }
 
     private fun check(name: String, results: MutableList<String>, block: () -> String) {
+        if (only != null && name !in only) return
         val line = try {
             "HEALTH|$name|OK|${block()}"
         } catch (e: Blocked) {
@@ -159,6 +161,17 @@ class GoogleHealthProbeTest {
             val r = SuggestParser.parse(get(cal, url))
             check(r.places.isNotEmpty()) { "no place rows (${r.queries.size} query rows)" }
             "${r.places.size} places, first: ${r.places.first().name.take(40)}"
+        }
+
+        check("reverse", results) {
+            // A dropped pin's address (RevealParser): the Davis fixture is on a street.
+            val at = LatLng(38.5531, -121.7562)
+            val url = "${cal.revealEndpoint}&pb=${enc(RevealPb.build(cal.revealPb, at))}"
+            val answer = app.vela.core.data.google.parse.RevealParser.read(get(cal, url), cal.revealPaths) ?: error("the reply names nothing")
+            val pin = app.vela.core.data.google.parse.RevealParser.place(answer, at, 5.0..150.0)
+            check(answer.street != null) { "no street part (parts ${if (answer.hasParts) "read" else "missing"})" }
+            check(pin.address.orEmpty().contains("Davis")) { "address without Davis: ${pin.address}" }
+            "${pin.name} | ${pin.address}"
         }
 
         // The batchexecute RPCs a place tap uses: the review feed and the photo gallery. Both need

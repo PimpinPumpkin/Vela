@@ -22,6 +22,7 @@ import app.vela.core.data.google.BrowserHeaders.browserXhrHeaders
 import app.vela.core.data.google.parse.DirectionsParser
 import app.vela.core.data.google.parse.EntityListParser
 import app.vela.core.data.google.parse.PhotosParser
+import app.vela.core.data.google.parse.RevealParser
 import app.vela.core.data.google.parse.ReviewsParser
 import app.vela.core.data.google.parse.SearchParser
 import app.vela.core.model.LatLng
@@ -610,7 +611,35 @@ class GoogleMapsDataSource @Inject constructor(
         throw CalibrationNeededException("placeDetails RPC not yet mapped")
     }
 
-    override suspend fun reverseGeocode(location: LatLng): Place? = NOMINATIM.pass { io {
+    /**
+     * The address at a point: a dropped pin, a tapped house number, building or unnamed icon, the
+     * crosshair pick, a link's bare coordinate. Google first, with the request its own dropped-pin
+     * card makes ([googleReverse]). Without Google, or when that fails or names nothing,
+     * OpenStreetMap's Nominatim ([nominatimReverse]).
+     */
+    override suspend fun reverseGeocode(location: LatLng): Place? {
+        if (!app.vela.core.data.NoGoogle.enabled && app.vela.core.data.GooglePinAddresses.on) googleReverse(location)?.let { return it }
+        return nominatimReverse(location)
+    }
+
+    /** Google's answer for [location] as a pin ([RevealParser]); null on any failure. At most
+     *  [REVEAL_AT_ONCE] at a time, so a trip link with many bare points does not fire them all. */
+    private suspend fun googleReverse(location: LatLng): Place? = REVEAL_LINE.withPermit { io {
+        try {
+            session.ensure()
+            val cal = calibration.current()
+            val url = "${cal.revealEndpoint}&pb=${RevealPb.build(cal.revealPb, location).enc()}".localized()
+            RevealParser.parse(get(url), location, ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M, cal.revealPaths)
+                ?: run { diag.record("reverse", "Google named nothing; asking Nominatim"); null }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            diag.record("reverse", "Google failed (${e.javaClass.simpleName}); asking Nominatim")
+            null
+        }
+    } }
+
+    private suspend fun nominatimReverse(location: LatLng): Place? = NOMINATIM.pass { io {
         // OpenStreetMap's Nominatim — keyless, on-ethos (open data), and a stable
         // documented API, so unlike the Google endpoints it needs no recalibration.
         // Best-effort: any failure (network, rate-limit, no match) → null. Lookups start at
@@ -2408,6 +2437,9 @@ class GoogleMapsDataSource @Inject constructor(
     private companion object {
         /** Every Nominatim lookup of the process waits its turn here (Nominatim's usage policy). */
         val NOMINATIM = app.vela.core.data.NominatimGate()
+        /** Google pin lookups at once ([googleReverse]). */
+        private const val REVEAL_AT_ONCE = 3
+        private val REVEAL_LINE = kotlinx.coroutines.sync.Semaphore(REVEAL_AT_ONCE)
         // Cap on waiting for the on-device avoid route: the obf engine can take many seconds on a
         // long route, and the route chooser must not hang.
         /** The autocomplete window when the caller has no viewport: a town, like the web page's default. */
