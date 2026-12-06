@@ -680,8 +680,10 @@ The voice says which side the destination is on when the route knows it, else "Y
 arrived". Within `DEST_ZONE_M = 150` of the destination nothing reroutes, so parking short of
 the snapped endpoint counts as arriving. If you drive back out of the zone still off route, the
 held reroute fires. Because the route is kept there, its side is only said to a car that drove
-its last stretch: one that was last seen in the zone 20 m or more off the line, or driving
-against it (another aisle of the lot, the far entrance), hears "You have arrived".
+its last stretch: one that was last seen in the zone more than 20 m off the line on two fixes in
+a row, or driving the other way along it (another aisle of the lot, the far entrance, a U-turn),
+hears "You have arrived". One GPS jump does not count, and neither does a corner just before the
+end, where the course is part way round.
 
 On arrival the foreground service stops and leaves a notification you can swipe away, and a
 recorded trip is saved. The arrival card shows the trip's time and distance. After a drive it

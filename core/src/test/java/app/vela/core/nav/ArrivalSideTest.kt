@@ -117,4 +117,39 @@ class ArrivalSideTest {
             (29..40).map { doubleArrayOf(it * 10.0, 0.0, 5.0, 90.0) })
         assertEquals("Your destination is on the right", back.last())
     }
+
+    @Test fun `one fix far off the line near the end does not take the side away`() {
+        val r = NavEngine.withArrivalSide(route(), pt(395.0, -25.0))
+        // A GPS jump 25 m off the line, then slow to the end, too slow for a course to say anything.
+        val said = drive(r, (0..35).map { doubleArrayOf(it * 10.0, 0.0, 10.0, 90.0) } +
+            listOf(doubleArrayOf(355.0, 25.0, 2.0, 90.0)) + (36..40).map { doubleArrayOf(it * 10.0, 0.0, 2.0, 90.0) })
+        assertEquals("Your destination is on the right", said.last())
+    }
+
+    @Test fun `a corner just before the end, read late by the GPS course, keeps the side`() {
+        // East 340 m, then north 60 m to the end; the destination is east of the last stretch.
+        val poly = (0..34).map { pt(it * 10.0, 0.0) } + (1..6).map { pt(340.0, it * 10.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 340.0, 34.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left", pt(340.0, 0.0), 60.0, 6.0),
+            Maneuver(ManeuverType.ARRIVE, "You have arrived", poly.last(), 0.0, 0.0),
+        )
+        val r = NavEngine.withArrivalSide(Route(poly, listOf(RouteLeg(400.0, 40.0, null, ms)), 400.0, 40.0, null), pt(355.0, 55.0))
+        assertEquals("right", r.maneuvers.last().side)
+        // Round the corner with the course still 80 degrees off the new stretch, then slow to the end.
+        val said = drive(r, (0..33).map { doubleArrayOf(it * 10.0, 0.0, 10.0, 90.0) } +
+            listOf(doubleArrayOf(339.0, 4.0, 5.0, 45.0), doubleArrayOf(341.0, 12.0, 5.0, 80.0)) +
+            (2..6).map { doubleArrayOf(340.0, it * 10.0, 2.0, 0.0) })
+        assertEquals("Your destination is on the right", said.last())
+    }
+
+    @Test fun `a U-turn in the zone takes the side away`() {
+        val r = NavEngine.withArrivalSide(route(), pt(395.0, -25.0))
+        // East to 345 m, round to face west on the street, and park there, 57 m short of the end.
+        val said = drive(r, (0..34).map { doubleArrayOf(it * 10.0, 0.0, 10.0, 90.0) } +
+            listOf(doubleArrayOf(345.0, 0.0, 6.0, 90.0), doubleArrayOf(348.0, 3.0, 4.0, 30.0), doubleArrayOf(350.0, 6.0, 4.0, 0.0),
+                doubleArrayOf(348.0, 9.0, 4.0, 300.0), doubleArrayOf(344.0, 9.0, 4.0, 270.0)) +
+            List(14) { doubleArrayOf(343.0, 9.0, 0.0, 270.0) })
+        assertEquals("You have arrived", said.last())
+    }
 }

@@ -267,6 +267,10 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- The arrival says "You have arrived" without a side when the car was last seen in the
+  destination zone off the line or driving the other way along it (SPEC 4.6,
+  `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a
+  corner just before the end. Not yet seen on a drive into a parking lot.
 - On a drive the houses fade out over zoom 16 to 15.5 instead of vanishing at 16, and the
   footprint overlay fades in and out when its gate flips (SPEC 4.7b and 6.4): builds; not yet
   seen on a drive.

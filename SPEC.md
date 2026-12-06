@@ -2534,12 +2534,15 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
   and Valhalla (`street_side_tolerance`) use the same 5 m.
 - The side is the route's, and inside `DEST_ZONE_M` nothing reroutes, so a car that reaches the
-  destination another way there (another aisle of the lot, the far entrance) would hear a side
-  read from a line it did not drive. The arrival says "You have arrived" instead when the last
-  clear reading in the zone (`NavState.endOffLine`) had the car more than `SIDE_OFF_LINE_M` (20 m)
-  off the line, latched off route, or moving at `SIDE_COURSE_MPS` (2.5 m/s) or more over
-  `HEADING_OFF_DEG` (60) against the line's direction. Back on the line moving its way, the side
-  is said again.
+  destination another way there (another aisle of the lot, the far entrance, a U-turn) would hear
+  a side read from a line it did not drive. The arrival says "You have arrived" instead when the
+  last clear reading in the zone (`NavState.endOffLine`) had the car more than `SIDE_OFF_LINE_M`
+  (20 m) off the line on `SIDE_OFF_FIXES` (2) fixes in a row, latched off route, or moving at
+  `SIDE_COURSE_MPS` (2.5 m/s) or more over `SIDE_AGAINST_DEG` (120) off the line's direction. On
+  the line moving within `HEADING_OFF_DEG` (60) of its direction, the side is said again. A
+  single fix off the line, a slower car, and a course between 60 and 120 degrees (a corner just
+  before the end, the GPS course turning late) change nothing. The reading only picks the
+  arrival's words: rerouting and the zone are as above.
 - The destination's approach prompt reads the same side (`NavStrings.destinationWillBe`): "Your
   destination will be on the right", or with no side Google's "You will arrive at your
   destination" (English; "will be ahead" in the other tables). Said "ahead", it contradicted the

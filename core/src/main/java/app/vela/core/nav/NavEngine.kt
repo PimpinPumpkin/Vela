@@ -58,7 +58,9 @@ object NavEngine {
     private const val PARK_STILL_FIXES = 10    // ... once stopped this many fixes in a row (about 10 s)
     private const val DEST_ZONE_M = 150.0     // no rerouting this close to the destination (arrival territory)
     private const val SIDE_OFF_LINE_M = 20.0  // farther than this off the line in the zone, the arrival's side is not said
+    private const val SIDE_OFF_FIXES = 2      // ... on this many fixes in a row (one GPS jump is not a lot)
     private const val SIDE_COURSE_MPS = 2.5   // a course this fast or faster says which way the car drives the zone
+    private const val SIDE_AGAINST_DEG = 120.0 // a course this far off the line's way is against it (a corner never is)
     private const val ON_ROUTE_M = 60.0       // within this of the windowed route → keep tracking progress
     private const val STOP_ON_ROUTE_M = 150.0 // a waypoint farther than this from the line isn't on this route
     private const val PASSED_SLACK_M = 75.0   // this far PAST a maneuver = it happened during a gap → advance silently
@@ -486,17 +488,21 @@ object NavEngine {
         }
         if (!offRoute) rerouteBlocked = false
         // In the destination zone a drive is never rerouted, so a car that goes another way there (a
-        // different aisle of the lot, the far entrance) keeps the route, and the route's side of the
-        // destination. The last clear reading decides: off the line or moving against it, the side
-        // is not said; back on the line moving its way, it is.
-        val sideCourse = (speedMps ?: 0.0) >= SIDE_COURSE_MPS && bearingDeg != null
+        // different aisle of the lot, the far entrance, a U-turn) keeps the route, and the route's
+        // side of the destination. The last clear reading decides: off the line on two fixes in a
+        // row, or moving against it, the side is not said; on the line moving its way, it is. A
+        // course part way round (a corner just before the end) decides nothing.
+        val endOffFixes = if (!outsideDestZone && offDist > SIDE_OFF_LINE_M) state.endOffFixes + 1 else 0
+        val courseOff = bearingDeg?.takeIf { (speedMps ?: 0.0) >= SIDE_COURSE_MPS }?.let { brg ->
+            routeBearingAt(route.polyline, cum, traveled)?.let { rb -> kotlin.math.abs(((brg - rb + 540.0) % 360.0) - 180.0) }
+        }
         val endOffLine = when {
             outsideDestZone -> false
-            offRoute || offDist > SIDE_OFF_LINE_M -> true
-            sideCourse && routeBearingAt(route.polyline, cum, traveled)?.let { rb ->
-                kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) > HEADING_OFF_DEG
-            } == true -> true
-            sideCourse -> false
+            offRoute || endOffFixes >= SIDE_OFF_FIXES -> true
+            offDist > SIDE_OFF_LINE_M -> state.endOffLine
+            courseOff == null -> state.endOffLine
+            courseOff > SIDE_AGAINST_DEG -> true
+            courseOff <= HEADING_OFF_DEG -> false
             else -> state.endOffLine
         }
 
@@ -975,6 +981,7 @@ object NavEngine {
             stopCuedAtM = stopCuedAt,
             stillFixes = stillFixes,
             endOffLine = endOffLine,
+            endOffFixes = endOffFixes,
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
             startContinue = startContinue,
