@@ -151,8 +151,11 @@ If the live map cannot draw, the rest of the session uses snapshots: when buildi
 it has drawn no frame six seconds after it started (longer while the style still loads), or when
 MapLibre reports a render error. `VelaCar` at debug level logs its frame rate once a second.
 
-On an emulator whose GL runs in software, the live map and the snapshots both drew about six
-frames a second through the same camera eases; the emulator's GPU is the limit there.
+On a Pixel 4a through the Desktop Head Unit, on a demo drive from Davis toward Sacramento with
+the phone's screen off, the live map drew a median 56 frames a second against 12.6 for snapshots,
+and the app used about half the CPU (85% of one core against 184%). With the phone's own map
+drawing at the same time the live map's median was 38. On an emulator whose GL runs in software
+both draw about six frames a second; the emulator's GPU is the limit there.
 
 The route lines and arrows are in the map's draw-order table ([SPEC 6.3](../../SPEC.md), Draw
 order) and go where the phone puts its route: under every label, above the roads, bridges and

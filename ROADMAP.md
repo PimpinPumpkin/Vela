@@ -1222,16 +1222,14 @@ Found reading everything since 0.4.1912 and not fixed yet.
   `VirtualDisplay` on the car's surface, at the display's rate up to 60 frames a second, in place
   of `MapSnapshotter` stills that topped out near 14 (SPEC 10.6). Snapshots stay as the fallback,
   by the `carLiveMap` dial or when the live map fails to draw. Seen on AARE's car preview on an
-  Android 14 emulator at the Wilmington fixture: the landing, search results, the route preview,
-  Go and a demo drive to Baltimore, day and night, a resize from AARE's home panel to full screen,
-  screen changes, the screen off and on, and the dial flipped both ways. That emulator's GL is
-  software, so both renderers drew about 6 frames a second there and the frame rate is not yet
-  measured; there the snapshot path also crashes in the emulator's GL driver (`Snapshotter`
-  thread) as a drive starts, and the live map does not. Not seen: a phone's GPU, a real head
-  unit, Google's Android Auto, the Desktop Head Unit, Gearslip, the stuck-surface probe, the
-  fallback firing on its own, and heat on a long drive. Open: with Vela in picture-in-picture over
-  a phone-side host (Gearslip, AARE) the phone's map draws beside the car's; whether to skip
-  picture-in-picture while a car session is live is the user's call.
+  Android 14 emulator at the Wilmington fixture (the landing, search results, the route preview,
+  Go and a demo drive to Baltimore, day and night, resizes, screen changes, the screen off and on,
+  the dial both ways) and on a Pixel 4a through the Desktop Head Unit on a demo drive from Davis
+  (median 56 frames a second against 12.6 for snapshots, at about half the CPU; SPEC 10.6). On
+  the emulator the snapshot path crashes in the GL driver (`Snapshotter` thread) as a drive
+  starts, and the live map does not. Not seen: a real head unit, Google's Android Auto in a car,
+  Gearslip, pan and pinch, the stuck-surface probe, the fallback firing on its own, and heat on a
+  drive longer than a few minutes.
 
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a
