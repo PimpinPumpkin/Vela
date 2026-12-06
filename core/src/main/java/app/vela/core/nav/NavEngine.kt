@@ -1011,6 +1011,9 @@ object NavEngine {
     private const val SIDE_SPAN_M = 25.0
     /** More bend than this through the mark and the side is not said (a corner, a U-turn). */
     private const val SIDE_MAX_BEND_DEG = 45.0
+    /** A trip that ends this close past its last turn, on a way with no name, ends down a driveway
+     *  ([endsDownDriveway]). The same 150 m as [ARRIVE_THEN_M], the reach of "Then your destination". */
+    const val DRIVEWAY_MAX_M = 150.0
 
     /** How far past a town turn the car is before the next turn's first line is said
      *  ([update]'s cornerQuiet): the line comes once the turn is made, not inside it. */
@@ -1387,13 +1390,43 @@ object NavEngine {
      */
     fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
-        if (dest == null || last.type != ManeuverType.ARRIVE || last.side != null || route.legs.isEmpty()) return route
+        if (last.type != ManeuverType.ARRIVE || route.legs.isEmpty()) return route
+        if (endsDownDriveway(route)) {
+            val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", null, null, null, null, null)
+            if (last.side == null && last.instruction == text) return route
+            val leg = route.legs.last()
+            return route.copy(legs = route.legs.dropLast(1) + leg.copy(maneuvers = leg.maneuvers.dropLast(1) + last.copy(side = null, instruction = text, instructionNoRoad = text)))
+        }
+        if (dest == null || last.side != null) return route
         val total = geomFor(route).cum.lastOrNull() ?: return route
         val side = stopSide(route, dest, total) ?: addressAt?.let { stopSide(route, it, total) } ?: return route
         val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", side, null, null, null, null)
         val arrive = last.copy(side = side, instruction = text, instructionNoRoad = text)
         val leg = route.legs.last()
         return route.copy(legs = route.legs.dropLast(1) + leg.copy(maneuvers = leg.maneuvers.dropLast(1) + arrive))
+    }
+
+    /** The turns that can take a trip off its street into a driveway for [endsDownDriveway]. */
+    private val DRIVEWAY_TURNS = setOf(
+        ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT,
+        ManeuverType.SLIGHT_LEFT, ManeuverType.SLIGHT_RIGHT,
+    )
+
+    /**
+     * True when the trip's last turn is onto a way with no name or number and the trip ends within
+     * [DRIVEWAY_MAX_M] of it: a driveway or a private road. The side read from that way's last
+     * meters says where the house stands against the driveway, while a driver hears it on the
+     * street as the side of the street, so the arrival says no side there. The turn already says
+     * which side of the street to leave by. A turn worded into a parking lot keeps its side.
+     */
+    internal fun endsDownDriveway(route: Route): Boolean {
+        val ms = route.legs.lastOrNull()?.maneuvers ?: return false
+        if (ms.size < 2 || ms.last().type != ManeuverType.ARRIVE) return false
+        val turn = ms[ms.size - 2]
+        if (turn.type !in DRIVEWAY_TURNS || turn.distanceMeters > DRIVEWAY_MAX_M) return false
+        if (!turn.road.isNullOrBlank() || !turn.ref.isNullOrBlank()) return false
+        val nav = nav()
+        return turn.instruction != nav.intoLot(true) && turn.instruction != nav.intoLot(false)
     }
 
     fun stopSide(route: Route, stop: LatLng, atM: Double): String? {

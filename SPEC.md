@@ -2638,6 +2638,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   the same way: for a point on the road it said the side the house is on. With neither, or an
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
   and Valhalla (`street_side_tolerance`) use the same 5 m.
+- A trip whose last turn is a left or right onto a way with no name or ref, `DRIVEWAY_MAX_M`
+  (150 m, the reach of `ARRIVE_THEN_M`) or less from the end, ends up a driveway
+  (`NavEngine.endsDownDriveway`): its arrive step loses any side, the router's included. Read from
+  the driveway's end, the side places the house against the driveway, and the driver hears it on
+  the street as the side of the street. A turn worded into a parking lot (`intoLot`) keeps it.
 - The side is the route's, and inside `DEST_ZONE_M` nothing reroutes, so a car that reaches the
   destination another way there (another aisle of the lot, the far entrance, a U-turn) would hear
   a side read from a line it did not drive. The arrival says "You have arrived" instead when the

@@ -160,6 +160,11 @@ turn. The voice says "turn left" 25 m out either way.
   approach says "You will arrive at your destination" and the arrival is "You have arrived". On a drive a destination just after the last turn is said on
   that turn's near line instead: "Turn right onto Kadema Drive. Then your destination will be on
   the left."
+- A trip that ends up a driveway (its last turn onto a way with no name or number, at most 150 m
+  from the end) says no side. The side read from the driveway's end places the house against the
+  driveway, while the driver hears it on the street as the side of the street; the turn already
+  says which side to leave by: "Turn left. Then you will arrive at your destination." A turn into
+  a parking lot keeps its side.
 - A fork on an exit ramp is its own step, said like any fork. One close to the exit rides on the
   exit's line: "Take the exit toward ..., then keep left". The merge at the ramp's end is folded
   into the step before it. So is the end of a ramp the open router calls a slight turn onto the
