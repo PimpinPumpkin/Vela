@@ -792,7 +792,7 @@
     <string name="settings_building_debug">Depuração do preenchimento de edifícios</string>
     <string name="settings_building_debug_hint">Mostra um pequeno emblema no mapa com o estado do preenchimento de edifícios (desligado / nenhum aqui / oculto / a desenhar). Ajuda de teste; desligue para uso normal.</string>
     <string name="settings_nav_trace">Registo de fluidez da navegação</string>
-    <string name="settings_nav_trace_hint">Regista como a câmara do mapa se move durante a navegação, para poder diagnosticar um mapa trémulo ou instável. Não contém dados de localização, apenas direções, velocidades e tempos, por isso é seguro juntá-lo a um relatório de erro.</string>
+    <string name="settings_nav_trace_hint">Regista a forma como a câmara do mapa se move durante a navegação, permitindo diagnosticar instabilidade ou oscilações no mapa. Não contém dados de localização; no entanto, os percursos que selecionar e partilhar abaixo incluem esses dados.</string>
     <string name="settings_nav_trace_export">Partilhar registo de navegação</string>
     <string name="settings_nav_trace_empty">Ainda sem registo. Navegue primeiro para algum lado.</string>
     <string name="settings_voice_vela_name">Voz Vela (%1$s)</string>
@@ -1249,8 +1249,8 @@
     <string name="exp_chooser_share_text">Direções para %1$s: %2$s, %3$s</string>
     <string name="settings_flock_route_alert">Evitar câmaras de vigilância</string>
     <string name="settings_flock_detour">Tentar ruas secundárias à volta das câmaras</string>
-    <string name="settings_flock_detour_hint">Quando a melhor rota ainda passa por câmaras, experimenta um ponto mesmo ao lado da estrada em cada câmara e faz a rota passar por ele, como faria ao tocar sem soltar no mapa. Uma rota que passe por menos câmaras com o mesmo pequeno desvio sobe ao topo da lista. Custa alguns pedidos de rota extra por viagem. Desligado por predefinição.</string>
-    <string name="settings_flock_route_alert_hint">Conta as câmaras de leitura de matrículas (Flock) em cada rota (uma câmara apontada para a rua transversal fica de fora, porque lê o trânsito que cruza) e escolhe automaticamente uma com menos câmaras quando isso custa apenas um pouco mais de tempo. Nunca o desvia muito do caminho, por isso onde as câmaras são inevitáveis limita-se a mostrar as contagens e deixa a escolha consigo. Toque sem soltar no mapa para fazer a rota passar por um ponto à sua escolha. Desligado por predefinição.</string>
+    <string name="settings_flock_detour_hint">Procura também uma forma de contornar cada câmara numa rua próxima. Um desvio que passe por menos câmaras, mantendo o mesmo tempo adicional, tem prioridade, ou surge em segundo lugar numa rota guardada. Utiliza alguns pedidos de rota adicionais por viagem. Desativado por predefinição.</string>
+    <string name="settings_flock_route_alert_hint"></string>
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Passa por menos %1$d câmara do que a rota mais rápida</item>
         <item quantity="many">Passa por menos %1$d câmaras do que a rota mais rápida</item>
@@ -1494,4 +1494,11 @@
     <string name="driving_mode">Mode de condução</string>
     <string name="settings_lock_screen_nav">Mostrar a condução no ecrã de bloqueio</string>
     <string name="settings_lock_screen_nav_hint">O botão de desbloqueio mostra a navegação em vez do ecrã de bloqueio. Continua a pedir desbloqueio.</string>
+    <string name="settings_wake_for_turns">Ligar o ecrã antes de cada curva</string>
+    <string name="settings_wake_for_turns_hint">Com o ecrã desligado durante a condução, a próxima curva é mostrada em grande no extra preto ao aproximar se. Tocar no botão de energia retorna ao mapa.</string>
+    <string name="settings_bike_share_layer">Estações de partilha de bicicletas</string>
+    <string name="settings_bike_share_layer_hint">Apresenta estações de partilha de bicicletas com as respetivas bicicletas disponíveis, através do serviço aberto Transitous. Toque numa estação para ver os suportes livres. As contagens são atualizadas a cada minuto enquanto o Vela estiver aberta.</string>
+    <string name="settings_gyro_turn">Virar a seta com o giroscópio</string>
+    <string name="settings_gyro_turn_hint">Durante a condução a seta vira quando o telefone sente o carro virar, mantendo se alinhada com o traçado da estrada. Desativado, segue a estrada ligeiramente à frente.</string>
+    <string name="settings_offline_route_strip">Guardar o mapa ao longo do percurso</string>
 </resources>
