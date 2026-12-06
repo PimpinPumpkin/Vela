@@ -649,7 +649,7 @@ class VoiceGuide @Inject constructor(
     }
 
     /** Expand road abbreviations so the engine SAYS them instead of spelling them: "St" →
-     *  "Street", "Pkwy" → "Parkway", "N" → "North", "I-80" → "Interstate 80". Google's markup
+     *  "Street", "Pkwy" → "Parkway", "N" → "North", "I 280" → "I two eighty". Google's markup
      *  (and so the on-screen banner) keeps the compact forms; this is for the spoken text only.
      *  Whole-word, so it never mangles a name that merely contains the letters. */
     private fun forSpeech(text: String): String =

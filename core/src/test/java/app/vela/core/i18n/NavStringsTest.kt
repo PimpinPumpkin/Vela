@@ -152,6 +152,47 @@ class NavStringsTest {
         assertEquals("Turn right onto Main Street", EnNavStrings.expandForSpeech("Turn right onto Main St"))
     }
 
+    @Test fun `route refs are spoken the way drivers say them`() {
+        val en = EnNavStrings
+        // An Interstate is "I", written with a space or a hyphen.
+        assertEquals("Continue on I two eighty South for 4 miles", en.expandForSpeech("Continue on I 280 South for 4 miles"))
+        assertEquals("Merge onto I five oh five North", en.expandForSpeech("Merge onto I-505 North"))
+        assertEquals("Keep left to stay on I six eighty North", en.expandForSpeech("Keep left to stay on I 680 N"))
+        assertEquals("Continue on I 80 East for 9 miles", en.expandForSpeech("Continue on I 80 East for 9 miles"))
+        // After "toward" it is "Interstate": "toward I" runs together and the I is not heard.
+        assertEquals("In half a mile, use the right 3 lanes to take the 72 exit, toward Interstate 80",
+            en.expandForSpeech("In half a mile, use the right 3 lanes to take exit 72 toward I 80"))
+        assertEquals("Take the ramp, toward Interstate 5 North", en.expandForSpeech("Take the ramp toward I-5 N"))
+        assertEquals("Keep right, toward Interstate two eighty South", en.expandForSpeech("Keep right toward I 280 South"))
+        // US routes and state routes, with a space or a hyphen.
+        assertEquals("Keep left to stay on US one oh one North", en.expandForSpeech("Keep left to stay on US 101 North"))
+        assertEquals("Merge onto US 50 East", en.expandForSpeech("Merge onto US-50 E"))
+        assertEquals("Take the ramp on the right, toward State Route one thirteen North",
+            en.expandForSpeech("Take the ramp on the right toward CA 113 North"))
+        assertEquals("take the 72 exit, toward State Route 99 South", en.expandForSpeech("Take exit 72 toward CA-99 S"))
+        assertEquals("Merge onto State Route 99", en.expandForSpeech("Merge onto SR 99"))
+        assertEquals("Turn left onto State Route one thirteen", en.expandForSpeech("Turn left onto State Route 113"))
+        assertEquals("Turn right onto Highway one oh one", en.expandForSpeech("Turn right onto Hwy 101"))
+    }
+
+    @Test fun `numbers that are not route numbers keep their reading`() {
+        val en = EnNavStrings
+        assertEquals("In 500 feet, take the 101 exit", en.expandForSpeech("In 500 feet, take exit 101"))
+        assertEquals("Use the right 3 lanes to take the 280 exit, toward Davis",
+            en.expandForSpeech("Use the right 3 lanes to take exit 280 toward Davis"))
+        // A house number and a ZIP code: "CA 95616" is not a state route.
+        assertEquals("You've reached 1451 West Covell Boulevard, Davis, CA 95616",
+            en.expandForSpeech("You've reached 1451 W Covell Blvd, Davis, CA 95616"))
+        assertEquals("Turn left onto one twenty eighth Street", en.expandForSpeech("Turn left onto 128th St"))
+        assertEquals("You arrive around five forty nine PM", en.expandForSpeech("You arrive around 5:49 PM"))
+        assertEquals("Continue for 280 miles", en.expandForSpeech("Continue for 280 miles"))
+    }
+
+    @Test fun `other languages keep the written ref`() {
+        assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
+        assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))
+    }
+
     @Test fun `chinese and japanese phrases plus the zh script split in the registry`() {
         assertEquals(ZhNavStrings, NavStringsRegistry.forLanguage("zh"))
         assertEquals(ZhTwNavStrings, NavStringsRegistry.forLanguage("zh-TW"))

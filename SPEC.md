@@ -7498,11 +7498,23 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   speaks at once. A line still waiting out the lead is dropped by `stop()`, which a mute calls,
   and by a focus loss, as a line playing is (`FocusLead`).
 - Text is fixed before the phonemizer. `SpeechText.spokenNumbers` expands three-digit street
-  ordinals ("128th" as "one twenty eighth", space not hyphen). `expandForSpeech` rewrites
-  `<XX>-<n>` refs to "State Route n" and puts a comma before " toward ".
-  `SpeechText.spokenClock` (English) spells out clock times, which otherwise read as a
-  measurement. A new spoken string with numbers, units or punctuation needs the same look, and
-  a test.
+  ordinals ("128th" as "one twenty eighth", space not hyphen). `SpeechText.spokenClock`
+  (English) spells out clock times, which otherwise read as a measurement. A new spoken string
+  with numbers, units or punctuation needs the same look, and a test.
+- `expandForSpeech` (English) puts a comma before " toward " and speaks route refs written with
+  a space or a hyphen. Only the spoken text changes: the banner, the road pill and the car
+  screen keep "I 280" and "CA 113". An Interstate is "I 80", as Google says it, and "Interstate
+  80" right after "toward", where the voice runs "toward I" into one word. With the HFC voice on
+  fixture lines, Whisper heard the I after "toward" in 9 of 15 renders, "Interstate" there in
+  12 of 12, and the I in other places in 31 of 33. "US-50" is "US 50". A state or provincial
+  code ("CA 113", "SR 99", "CA-99") is "State Route": the bare code mangled its consonant. With
+  a space only a known code (`STATE_PROVINCE`, or SR) with up to four digits counts, so an
+  address's "CA 95616" is left alone.
+- `SpeechText.spokenRouteNumbers` (English) reads a three or four digit number after a route
+  word (I, Interstate, US, SR, Route, Highway, Hwy) in pairs, as US drivers and Google do: "I
+  280" as "I two eighty", "US 101" as "US one oh one", "I 505" as "I five oh five", a round
+  hundred as "five hundred", 2005 as "twenty oh five". Exit numbers, distances, counts and house
+  numbers keep the phonemizer's reading, as do one and two digit refs.
 - `voice_volume` (0.6 softer, 1 normal, 1.6 louder, 2.2 loudest) scales the neural voice from a
   leveled base (`VoiceLevel`). The voices render well under full scale: the default Vela voice
   (Piper `en_US-hfc_female-medium`) has a long-run RMS of about 0.053 on a Pixel 4a, a gain of

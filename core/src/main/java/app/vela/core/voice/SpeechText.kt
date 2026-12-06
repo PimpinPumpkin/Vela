@@ -102,6 +102,31 @@ object SpeechText {
         }
 
     /**
+     * Read three and four digit route numbers the way US drivers and Google's voice say them, in
+     * pairs: "I 280" as "I two eighty", "US 101" as "US one oh one", "State Route 113" as "State
+     * Route one thirteen", a round hundred as "five hundred". Four digits read the same way:
+     * 1150 is "eleven fifty", 1100 "eleven hundred", 2005 "twenty oh five", 2000 "two thousand".
+     * Only a number right after a route word (I, Interstate, US, SR, State Route, Route, Highway,
+     * Hwy) is touched, so exit numbers, distances, house numbers, counts and times keep the
+     * phonemizer's own reading. One and two digit numbers are left alone: the phonemizer says
+     * them right.
+     */
+    fun spokenRouteNumbers(text: String): String =
+        ROUTE_NUMBER.replace(text) { m -> m.groupValues[1] + " " + routeNumberWords(m.groupValues[2].toInt()) }
+
+    private fun routeNumberWords(n: Int): String {
+        val head = n / 100 // 505 -> 5, 1150 -> 11
+        val r = n % 100
+        val lead = twoDigitCardinal(head)
+        return when {
+            r == 0 && n >= 1000 && head % 10 == 0 -> "${CARD[head / 10]} thousand" // 2000
+            r == 0 -> "$lead hundred" // 500, 1100
+            r < 10 -> "$lead oh ${CARD[r]}" // 505, 2005
+            else -> "$lead ${twoDigitCardinal(r)}" // 280, 113, 1150
+        }
+    }
+
+    /**
      * Read a clock time as words: "6:00 PM" -> "six PM", "5:49 PM" -> "five forty nine PM",
      * "12:05" -> "twelve oh five".
      *
@@ -127,7 +152,7 @@ object SpeechText {
             (twoDigitCardinal(h) + minuteWords + if (suffix.isBlank()) "" else " $suffix").trim()
         }
 
-    /** 0-59 as words, for the hour and the minutes of a clock time. */
+    /** 0-99 as words: the hour and minutes of a clock time, the pairs of a route number. */
     private fun twoDigitCardinal(n: Int): String = when {
         n < 10 -> CARD[n]
         n < 20 -> TEEN_CARD[n - 10]
@@ -195,6 +220,9 @@ object SpeechText {
     }
 
     private val STREET_ORDINAL = Regex("\\b([1-9])(\\d\\d)(?:st|nd|rd|th)\\b")
+    // A route word, one space, then a whole three or four digit number ("State Route 113" matches
+    // at "Route"). Not "I 505B" or "Route 505.5".
+    private val ROUTE_NUMBER = Regex("""\b(I|Interstate|US|SR|Route|Highway|Hwy) ([1-9]\d{2,3})\b(?!\.\d)""")
     private val CARD = arrayOf("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
     private val ORD1 = arrayOf("", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth")
     private val TEEN_ORD = arrayOf(

@@ -977,6 +977,10 @@ off the list when it has been.
   offline. Not yet seen on a phone: a second pin on the same spot asking nothing, a pin in a
   downloaded region without Google, offline pins, and the clear buttons. Planned: house-number
   tiles baked in CI and served as static files, asked before Nominatim.
+- Highway numbers in the voice (SPEC 9.1, `expandForSpeech`, `SpeechText.spokenRouteNumbers`):
+  "I 280" said "I two eighty", "Interstate 80" after "toward", "CA 113" as "State Route one
+  thirteen". Unit tests and Whisper transcripts of the HFC voice on a desktop. Not yet heard on a
+  phone or a drive, nor through a phone's own speech engine.
 
 ### Open from the October 2026 audit
 

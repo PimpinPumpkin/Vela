@@ -15,7 +15,7 @@ data class RouteRef(val type: ShieldType, val number: String, val direction: Str
  *  state/provincial route and gets the generic state shield. (Country-specific shapes — a US
  *  state circle vs Ontario's crown, etc. — are the long-tail follow-up; v1 draws one neutral
  *  state marker for all of them.) */
-private val STATE_PROVINCE: Set<String> = setOf(
+internal val STATE_PROVINCE: Set<String> = setOf(
     // US
     "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN",
     "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",

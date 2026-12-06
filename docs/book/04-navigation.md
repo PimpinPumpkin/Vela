@@ -201,6 +201,13 @@ changes. The nameless form comes from the same per-language template with the ro
 the word order stays right. Google's short steps have no template, so the voice keeps their full
 text.
 
+In English, route numbers are said the way drivers and Google say them, letters included:
+"Continue on I two eighty South", "Keep left to stay on US one oh one North", "Merge onto I five
+oh five North", and "CA 113" as "State Route one thirteen". A round hundred is "five hundred".
+Right after "toward" an Interstate is "Interstate 80": the voice runs "toward I" into one word
+and the I is lost. Exit numbers, distances and house numbers stay plain numbers. The banner, the
+road pill and the car screen keep the written "I 280" ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
 Prompts duck other audio (`VoiceGuide`). Focus is held for `FOCUS_HOLD_MS = 1500` after a line
 so music does not come back up between two prompts, and a phone call that takes focus silences
 guidance. Vela's own voice synthesizes the next lines ahead of time (`NavEngine.upcomingPrompts`).

@@ -492,16 +492,23 @@ object EnNavStrings : NavStrings {
         return "$n$suffix"
     }
 
-    /** Whole-word road abbreviation → spoken form, "I-80"→"Interstate 80", and 3-digit street ordinals
-     *  ("128th"→"one twenty eighth"). Moved here from VoiceGuide.forSpeech so it's English-scoped. */
+    /** Whole-word road abbreviation → spoken form, route refs as drivers say them ("I 280" → "I two
+     *  eighty", "CA 113" → "State Route one thirteen"), and 3-digit street ordinals ("128th" → "one
+     *  twenty eighth"). English-scoped; the display text keeps the written forms. */
     override fun expandForSpeech(text: String): String {
         var s = text
-        s = Regex("\\bI-(\\d+)").replace(s) { "Interstate ${it.groupValues[1]}" }
-        s = Regex("\\bUS-(\\d+)").replace(s) { "US ${it.groupValues[1]}" }
-        // State/province highway refs (CA-99, SR-99, NY-17, …) → "State Route N". Reading the bare 2-letter
-        // code (e.g. "CA") makes espeak's G2P mangle the K/C onset — a cause of the "the K/T sounds off
-        // sometimes" bug. Runs AFTER I-/US- so those keep their spoken forms (US- is already de-hyphenated).
-        s = Regex("\\b[A-Z]{2}-(\\d+)").replace(s) { "State Route ${it.groupValues[1]}" }
+        // An Interstate, "I 80" or "I-80", is "I 80" as Google says it. Right after "toward" the
+        // voice runs "toward I" into one word and the I is lost ("toward 80"), so there it is
+        // "Interstate 80".
+        s = EN_TOWARD_INTERSTATE.replace(s) { "${it.groupValues[1]} Interstate ${it.groupValues[2]}" }
+        s = EN_INTERSTATE.replace(s) { "I ${it.groupValues[1]}" }
+        s = EN_US_HYPHEN.replace(s) { "US ${it.groupValues[1]}" }
+        // State/province highway refs (CA 99, CA-99, SR 99) → "State Route N". Reading the bare
+        // 2-letter code (e.g. "CA") makes espeak's G2P mangle the K/C onset. Runs AFTER I/US so those keep
+        // their spoken forms. With a space only a known code with up to four digits counts, so an
+        // address's "CA 95616" is left alone.
+        s = EN_STATE_ROUTE.replace(s) { "State Route ${it.groupValues[1]}" }
+        s = EN_STATE_ROUTE_HYPHEN.replace(s) { "State Route ${it.groupValues[1]}" }
         // Break the maneuver clause off the sign destination with a comma before " toward ":
         // espeak's G2P is context-sensitive, and on a full "take the ramp toward Woodland" it
         // mis-voweled "take" to "tyke" — chopping "toward Woodland" made it correct (user
@@ -517,6 +524,8 @@ object EnNavStrings : NavStrings {
         s = Regex("""\btake exit (\w+)""", RegexOption.IGNORE_CASE).replace(s) { "take the ${it.groupValues[1]} exit" }
         EN_SPEECH_WORDS.forEach { (re, rep) -> s = re.replace(s, rep) }
         s = SpeechText.spokenNumbers(s) // "128th" → "one twenty eighth" (space, not hyphen — the compound got a mushy -ty), not a mangled "one hundred and 28th"
+        // "I 505" -> "I five oh five", "US 101" -> "US one oh one", as drivers and Google say them.
+        s = SpeechText.spokenRouteNumbers(s)
         // "5:49 PM" -> "five forty nine PM": the phonemizer reads a colon between numbers as a
         // measurement and said "five foot nine" for an arrival time (user 2026-09-18).
         s = SpeechText.spokenClock(s)
@@ -526,6 +535,14 @@ object EnNavStrings : NavStrings {
 
 /** "Take exit 72B", the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
 private val EN_EXIT_HEAD = Regex("""Take exit (\S+)""")
+
+/** Route refs as [EnNavStrings.expandForSpeech] rewrites them: "toward I 80", "I 80" or "I-80",
+ *  "US-50", "CA 113" or "SR 99" (a known state or province code, up to four digits), "CA-99". */
+private val EN_TOWARD_INTERSTATE = Regex("""\b([Tt]oward) I[ -](\d+)""")
+private val EN_INTERSTATE = Regex("""\bI[ -](\d+)""")
+private val EN_US_HYPHEN = Regex("""\bUS-(\d+)""")
+private val EN_STATE_ROUTE = Regex("""\b(?:${(app.vela.core.nav.STATE_PROVINCE + "SR").joinToString("|")}) (\d{1,4})\b""")
+private val EN_STATE_ROUTE_HYPHEN = Regex("""\b[A-Z]{2}-(\d+)""")
 
 /** Whole-word road-abbreviation → spoken form, applied only by [EnNavStrings.expandForSpeech]. Road-type
  *  suffixes are case-insensitive; the directionals are uppercase (as they appear in road names) and come

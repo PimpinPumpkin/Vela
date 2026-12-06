@@ -131,6 +131,43 @@ class SpeechTextTest {
         assertEquals("Head east on Main Street", num("Head east on Main Street"))
     }
 
+    // --- Route numbers (I 280 → "I two eighty") ---
+
+    private fun route(t: String) = SpeechText.spokenRouteNumbers(t)
+
+    @Test fun `three-digit route numbers are read in pairs`() {
+        assertEquals("I five oh five", route("I 505"))
+        assertEquals("US one oh one", route("US 101"))
+        assertEquals("I two eighty", route("I 280"))
+        assertEquals("I six eighty", route("I 680"))
+        assertEquals("State Route one thirteen", route("State Route 113"))
+        assertEquals("Interstate two eighty", route("Interstate 280"))
+        assertEquals("Highway one oh one", route("Highway 101"))
+        assertEquals("I five hundred", route("I 500")) // a made-up ref: a round hundred
+    }
+
+    @Test fun `four-digit route numbers are read in pairs too`() {
+        // Made-up refs: no Interstate has four digits.
+        assertEquals("I eleven fifty", route("I 1150"))
+        assertEquals("I eleven hundred", route("I 1100"))
+        assertEquals("I twenty oh five", route("I 2005"))
+        assertEquals("I two thousand", route("I 2000"))
+    }
+
+    @Test fun `only a number after a route word is a route number`() {
+        assertEquals("I 80", route("I 80"))
+        assertEquals("I 5 North", route("I 5 North"))
+        assertEquals("US 50", route("US 50"))
+        assertEquals("take the 101 exit", route("take the 101 exit"))
+        assertEquals("In 500 feet, turn right", route("In 500 feet, turn right"))
+        assertEquals("1451 W Covell Blvd", route("1451 W Covell Blvd"))
+        assertEquals("Continue for 280 miles", route("Continue for 280 miles"))
+        assertEquals("128th Street", route("128th Street"))
+        assertEquals("I 505B", route("I 505B"))
+        assertEquals("Route 505.5", route("Route 505.5"))
+        assertEquals("I 12345", route("I 12345"))
+    }
+
     @Test fun `four-digit numbers are untouched`() {
         assertEquals("1280th", num("1280th"))
     }
