@@ -50,12 +50,10 @@ class MapLayerOrderTest {
      *  position comes from [MapLayerOrder]'s rules, the same ones `VelaMapView` runs. */
     private inner class Model(val look: String, val sat: Boolean = false) {
         val layers = ArrayList<L>()
-        private val labelsUnderRoads = MapLayerOrder.WATER_LABELS // as StyleStack
 
         val stack: MapLayerOrder.LayerStack
             get() = MapLayerOrder.ListStack(
                 layers.map { MapLayerOrder.info(it.id, it.type == "symbol", it.sourceLayer.takeIf { _ -> it.type == "line" || it.type == "fill" }) },
-                labelsUnderRoads,
             )
 
         fun has(id: String) = layers.any { it.id == id }
@@ -104,12 +102,11 @@ class MapLayerOrderTest {
             if (has("poi_r20")) below("vela-osm-parking", "symbol", "poi_r20", "poi")
             place(L(MapLayerOrder.HILLSHADE, "hillshade"), MapLayerOrder.hillshade(stack))
             top("vela-housenumber", "symbol")
-            val anchor = MapLayerOrder.routeAnchor(stack)
-            fun underLabel(id: String, type: String) = place(L(id, type), anchor?.let { MapLayerOrder.Slot.Below(it) } ?: MapLayerOrder.Slot.Top)
-            underLabel(MapLayerOrder.ROUTE, "line")
+            val route = MapLayerOrder.route(stack)
+            place(L(MapLayerOrder.ROUTE, "line"), route)
             above("vela-route-traffic", "line", MapLayerOrder.ROUTE)
-            underLabel("vela-route-dash", "symbol")
-            underLabel("vela-route-ahead", "line")
+            place(L("vela-route-dash", "symbol"), route)
+            place(L("vela-route-ahead", "line"), route)
             below("vela-route-tail", "line", "vela-route-ahead")
             above("vela-route-cut", "line", "vela-route-ahead")
             above("vela-route-tail-b", "line", "vela-route-tail")
@@ -258,30 +255,8 @@ class MapLayerOrderTest {
             scenarios = setOf("satellite"),
         ),
         Known(
-            setOf("liberty"), Side.LOW, setOf("place dots", "drawn shapes"),
-            "anchored under the lowest symbol layer, Liberty's one-way arrows, which sit among the roads under the bridges and buildings",
-        ),
-        Known(
-            OTHERS, Side.HIGH, setOf("place dots", "drawn shapes", "transit lines"),
-            "anchored under the lowest symbol layer, which on these looks is the route's own dots (vela-route-dash), above the route line",
-        ),
-        Known(
-            setOf("dark"), Side.LOW,
-            setOf(
-                "alternate routes", "route outlines", "tracks and transit preview", "route", "turn arrows", "route shields",
-                "traffic controls", "place dots", "drawn shapes", "transit lines",
-            ),
-            "Black has no bridge_ layers, so the route anchors under its lowest label, the one-way arrows (road_oneway) amid its roads, " +
-                "under highway_motorway_subtle and the railways; the rest follow it",
-        ),
-        Known(
             OTHERS, Side.LOW, setOf("satellite imagery", "traffic raster", "transit lines", "drawn shapes"),
             "imagery and the traffic raster go above `building`, which these looks draw under their roads; with imagery on, transit lines and drawings follow it",
-        ),
-        Known(
-            setOf("bright", "dark"), Side.HIGH, setOf("one-way arrows"),
-            "no bridge_ layers, so the route anchors under the lowest label, these looks' one-way arrows, which then draw over it " +
-                "(a drive hides Liberty's one-way arrows only)",
         ),
         Known(
             setOf("fiord", "dark"), Side.HIGH, setOf("exit numbers"),

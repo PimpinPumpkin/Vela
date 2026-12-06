@@ -4036,9 +4036,8 @@ over 0.5 percent, no router point more than 12 m from the smoothed line.
 
 #### The moving cut
 
-The line is inserted above all road and bridge geometry and below labels: under the first symbol
-layer after the last `bridge_*` layer. The style's first symbol layer, the one-way arrow, sits
-under the bridges.
+The line is inserted above all road, bridge and building geometry and below labels: under the
+lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 
 - During a drive the route is a traversed full line, a far tail, a 3 km ahead window and a
   400 m cut piece (`ROUTE_CUT_LAYER`) on top. The split is geometry, with traffic spans
@@ -5508,7 +5507,7 @@ the shared 12 s timeout cuts it off.
   shapes' fill and line), so a dragged point uploads that one shape. On the saved shapes' source
   every move event would re-upload and re-tile all of them. `MapSurface` passes the unfinished
   shape as the last of `shapes`; `VelaMapView` takes it off the saved set. The fill and line
-  layers sit under the basemap's labels, or above the satellite imagery when it is on (the
+  layers sit under the place dots and the route, or above the satellite imagery when it is on (the
   raster buried them and a drawing showed as bare points, issue #816); the satellite toggle
   drops the four layers and `ensureShapeLayers` seats them again on the fresh raster.
 - The shape sheet's menu has "Edit this drawing" (`DrawState.editOf`, saved back in place) and
@@ -6047,7 +6046,7 @@ for the order, and this section does not repeat it. A group may span levels wher
 disagree and nothing on the map shows it (flat building footprints never overlap a road).
 
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
-  layer list (`routeAnchor`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
+  layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
   `StyleStack` and `place`.
 - `MapLayerOrderTest` replays the app's insertions on Liberty and on the other looks' layer lists
   (`app/src/test/resources/map-looks`, as served on 2026-12-06) for browse, a route preview, a
@@ -6055,10 +6054,12 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   a layer in no group, on a layer constructor whose id it cannot place, and on two groups out of
   order unless its `KNOWN` list names the cause. A `KNOWN` entry that stops happening fails it
   too.
-- "Under every label" (`MapLayerOrder.firstLabel`) is the style's lowest symbol layer that is not
-  a water name. On Liberty and Black that is the one-way arrows, among the roads: on Liberty under
-  the bridges and buildings, on Black under `highway_motorway_subtle` and the railways. What is
-  anchored there sinks with it (`KNOWN`).
+- "Under every label" (`MapLayerOrder.firstLabel`) is the lowest symbol layer whose group sits at
+  the labels' level, basemap places and up. It skips the symbol layers the looks draw lower: the
+  water names under the roads, and the one-way arrows among them (Liberty's under its bridges,
+  Bright's above its boundaries, Black's amid its road lines). The route line goes there, above
+  every road, bridge and building. The place dots and the drawings go under the route's lowest
+  layer, and the transit lines above the top road or bridge layer.
 - A live map: `scripts/map-layer-order.sh <label> <folder>` dumps the stack
   (`debug.vela.tune.layerDump`, tag `VelaLayers`), and `--check <folder>` runs the test over the
   dumps and against the replay.
@@ -6194,8 +6195,8 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   basemap text. `vela-controls-claim` (`iconOpacity` 0, `iconAllowOverlap` true,
   `iconIgnorePlacement` false) sits below `vela-ambient`, above the basemap labels, so street names
   shift away from sign positions and no Vela icon is evicted.
-- Both dot tiers (`vela-ambient-dots`, `vela-places-dots-<i>`) sit below the basemap's first
-  symbol layer, so a label's halo covers its dot.
+- Both dot tiers (`vela-ambient-dots`, `vela-places-dots-<i>`) sit under the route's lowest layer,
+  and so under every label, whose halos cover them.
 - Water names draw under the roads and the route line, so a road or bridge over a river covers the
   name. On every style load `sinkWaterLabels` moves each water name layer (`waterway_line_label`,
   `water_name_point_label`, `water_name_line_label`, and `water_name` in Fiord and Black) that sits
@@ -6203,11 +6204,6 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   order. Black's `water_name` is already there. The names place after the one-way arrows and
   yield to them; no other symbol layer changes order. Not with satellite imagery on: the photo
   sits above the building layer, which in Liberty is above the roads.
-- "The basemap's first symbol layer" (`MapLayerOrder.firstLabel`) and the route line's anchor
-  skip the water names (`StyleStack.labelsUnderRoads`), so a layer put below the labels does not
-  land under Black's `water_name`, which sits under its roads. Black's next label is its one-way
-  arrows, among its road lines, so the route line and the layers anchored there still draw under
-  `highway_motorway_subtle` and the railways (Draw order, above).
 - In a drive (drive navigation, not walking, cycling or the route preview) the line-placed water
   names (`LINE_PLACED_LABEL_LAYERS`) read level with the screen: `DriveWaterLabels` sets their
   `text-rotation-alignment` to viewport and puts the style's own value back when the drive ends.

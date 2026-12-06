@@ -263,15 +263,10 @@ Small items, one pull request each.
   the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
   130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
 - The map's draw order where it is not its table's (SPEC 6.3, Draw order; each cause is an entry
-  in `MapLayerOrderTest.KNOWN`). On Black the route line, its turn arrows, the traffic controls
-  and the place dots draw under `highway_motorway_subtle` and the railways: Black has no
-  `bridge_` layers, and its lowest label after the water name is the one-way arrows, among its
-  road lines. On Bright and Black the one-way arrows draw over the route line, and a drive hides
-  only Liberty's. On Bright, Positron, Fiord and Black the place dots, drawings and transit lines
-  draw over the route line, and imagery and the traffic raster go under the roads. On the Vela look
-  the place dots and drawings draw under the bridges and buildings. On Fiord and Black the exit
-  numbers draw over the location dot, and on every look a drawing's labels do. The car map's
-  style keeps the water names above the roads.
+  in `MapLayerOrderTest.KNOWN`). On Bright and Black a drive hides only Liberty's one-way arrows. On
+  Bright, Positron, Fiord and Black imagery and the traffic raster go under the roads. On Fiord
+  and Black the exit numbers draw over the location dot, and on every look a drawing's labels do.
+  The car map's style keeps the water names above the roads.
 
 ### Built, switched off
 
@@ -315,6 +310,11 @@ off the list when it has been.
   route line (SPEC 6.3, Symbol order): seen on the emulator, the level names in simulated drives
   in Davis and Sacramento on the Vela look, the draw order in a Davis route preview on the Vela
   and Black looks. Not yet seen on a phone or a real drive.
+- Where the map draws its layers (SPEC 6.3, Draw order): the route line above every road, bridge and
+  building and under every label, and the place dots, drawings and transit lines under the route.
+  Seen on the emulator in live layer dumps on all five looks in browse, a Davis route preview and a
+  simulated drive, and with imagery, traffic and transit on (`scripts/map-layer-order.sh --check`).
+  Not yet seen on a phone or a real drive.
 - A street that curves on its own line and crosses straight on into a new name is a rename on a
   route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2,
   `LineNamer.curveThenRename`): unit tests for every test it is held to, and the tile census

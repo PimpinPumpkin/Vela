@@ -57,7 +57,6 @@ class StyleStack(private val style: Style) : MapLayerOrder.LayerStack() {
         }
     }
     override fun has(id: String): Boolean = style.getLayer(id) != null
-    override val labelsUnderRoads: Set<String> get() = MapLayerOrder.WATER_LABELS
 }
 
 /** Adds [layer] where a [MapLayerOrder] rule put it. */

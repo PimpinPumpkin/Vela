@@ -55,6 +55,9 @@ object MapLayerOrder {
     /** Water names, under Liberty's ids (Bright and Positron share them) and Fiord's and Black's. */
     val WATER_LABELS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")
 
+    /** One-way arrows, under Liberty's ids and Bright's and Black's. A drive hides them all. */
+    val ONE_WAY_ARROWS = setOf("road_one_way_arrow", "road_one_way_arrow_opposite", "road_oneway", "road_oneway_opposite")
+
     class Group(
         val name: String,
         val level: Int,
@@ -89,12 +92,9 @@ object MapLayerOrder {
             setOf("vela-plaza", "vela-trails", "vela-bikeroutes"),
             listOf("road_", "highway_", "highway-", "railway"),
         ),
-        // With the roads, under the route: Liberty's sit between its roads and bridges.
-        Group(
-            "one-way arrows", 40,
-            setOf("road_one_way_arrow", "road_one_way_arrow_opposite", "road_oneway", "road_oneway_opposite"),
-            highest = 50,
-        ),
+        // With the roads, under the route: Liberty's sit between its roads and bridges, Bright's
+        // above its boundaries.
+        Group("one-way arrows", 40, ONE_WAY_ARROWS, highest = 50),
         Group(
             "bridges", 50,
             setOf("highway_motorway_bridge_casing", "highway_motorway_bridge_inner"),
@@ -147,10 +147,11 @@ object MapLayerOrder {
         Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, "vela-nav-roadlabels-fade")),
     )
 
+    private val byId: Map<String, Group> = GROUPS.flatMap { g -> g.ids.map { it to g } }.toMap()
+    private val byPrefix: List<Pair<String, Group>> = GROUPS.flatMap { g -> g.prefixes.map { it to g } }.sortedByDescending { it.first.length }
+
     /** The group [id] belongs to: an exact id first, else the longest matching prefix. */
-    fun groupOf(id: String): Group? =
-        GROUPS.firstOrNull { id in it.ids }
-            ?: GROUPS.flatMap { g -> g.prefixes.filter { id.startsWith(it) }.map { it.length to g } }.maxByOrNull { it.first }?.second
+    fun groupOf(id: String): Group? = byId[id] ?: byPrefix.firstOrNull { id.startsWith(it.first) }?.second
 
     /** Two layers in the wrong order: [upper] draws above [lower], but its group belongs below. */
     data class Misorder(val upper: String, val lower: String) {
@@ -199,13 +200,9 @@ object MapLayerOrder {
     abstract class LayerStack {
         abstract val layers: List<LayerInfo>
         open fun has(id: String): Boolean = layers.any { it.id == id }
-
-        /** Label layers the map draws under the roads ([waterSink]), which "under every label"
-         *  must skip or it lands under the roads too. */
-        open val labelsUnderRoads: Set<String> get() = emptySet()
     }
 
-    class ListStack(override val layers: List<LayerInfo>, override val labelsUnderRoads: Set<String> = emptySet()) : LayerStack()
+    class ListStack(override val layers: List<LayerInfo>) : LayerStack()
 
     sealed class Slot {
         data class Above(val id: String) : Slot()
@@ -215,19 +212,26 @@ object MapLayerOrder {
 
     private fun LayerStack.firstOf(vararg ids: String): String? = ids.firstOrNull { has(it) }
 
-    /** The lowest symbol layer: "under every label". Liberty's is its one-way arrows, which sit
-     *  among the roads under the bridges; Black's is `water_name`, under all its roads. */
-    fun firstLabel(stack: LayerStack): String? =
-        stack.layers.firstOrNull { it.symbol && it.id !in stack.labelsUnderRoads }?.id
+    private fun LayerStack.lowestIn(groups: Set<String>): String? = layers.firstOrNull { groupOf(it.id)?.name in groups }?.id
 
-    /** The route line's anchor: the first symbol layer after the last `bridge_` layer, else the
-     *  first symbol layer. Above Liberty's bridges and below its labels. */
-    fun routeAnchor(stack: LayerStack): String? {
-        val layers = stack.layers
-        val lastBridge = layers.indexOfLast { it.id.startsWith("bridge_") }
-        return (if (lastBridge >= 0) layers.drop(lastBridge + 1) else layers)
-            .firstOrNull { it.symbol && it.id !in stack.labelsUnderRoads }?.id
-    }
+    private fun LayerStack.topIn(groups: Set<String>): String? = layers.lastOrNull { groupOf(it.id)?.name in groups }?.id
+
+    /** The level of the basemap's own labels, from its places up. */
+    private const val LABELS = 100
+
+    /** The road network, which the transit lines go above. */
+    private val ROADS = setOf("tunnels and ferries", "roads", "one-way arrows", "bridges")
+
+    /** "Under every label": the lowest symbol layer at the labels' level. Below it, and so skipped,
+     *  are the symbol layers the looks and Vela draw among the roads and the route: the water names
+     *  (sunk under the roads), the one-way arrows (Liberty's under its bridges, Bright's above its
+     *  boundaries, Black's amid its road lines), the route's dots and the traffic controls. */
+    fun firstLabel(stack: LayerStack): String? =
+        stack.layers.firstOrNull { it.symbol && (groupOf(it.id)?.level ?: -1) >= LABELS }?.id
+
+    /** The lowest of the route's layers: the alternates, which sit under its outlines. The place
+     *  dots and the drawings go under it. */
+    private fun routeFloor(stack: LayerStack): String? = stack.firstOf(ALT_ROUTE, "$ROUTE-ol", ROUTE)
 
     /** Where the water names go: just under [under], the lowest road layer that is not a tunnel,
      *  each of [move] (the water name layers above it, bottom to top) in its own order. */
@@ -240,18 +244,22 @@ object MapLayerOrder {
         return WaterSink(layers[road].id, layers.drop(road + 1).filter { it.id in WATER_LABELS }.map { it.id })
     }
 
-    /** The top `bridge_` layer (transit lines, painted roads). */
+    /** The top `bridge_` layer (painted roads). */
     fun lastBridge(stack: LayerStack): String? = stack.layers.lastOrNull { it.id.startsWith("bridge_") }?.id
 
     fun hillshade(stack: LayerStack): Slot =
         stack.layers.firstOrNull { it.id.startsWith("road") }?.id?.let { Slot.Below(it) } ?: Slot.Top
+
+    /** The route line and its pieces: under every label, above the roads, bridges and buildings. */
+    fun route(stack: LayerStack): Slot = firstLabel(stack)?.let { Slot.Below(it) } ?: Slot.Top
 
     fun alternates(stack: LayerStack): Slot {
         val under = if (stack.has("$ROUTE-ol")) "$ROUTE-ol" else ROUTE
         return if (stack.has(under)) Slot.Below(under) else Slot.Top
     }
 
-    fun ambientDots(stack: LayerStack): Slot = Slot.Below(firstLabel(stack) ?: AMBIENT)
+    /** Place dots: under the route, and so under every label, whose halos cover them. */
+    fun ambientDots(stack: LayerStack): Slot = Slot.Below(routeFloor(stack) ?: firstLabel(stack) ?: AMBIENT)
 
     fun controls(stack: LayerStack): Slot {
         val firstSymbol = firstLabel(stack)
@@ -283,7 +291,7 @@ object MapLayerOrder {
 
     fun openPlaces(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Above(it) } ?: Slot.Top
 
-    fun openPlaceDots(stack: LayerStack, places: String): Slot = Slot.Below(firstLabel(stack) ?: places)
+    fun openPlaceDots(stack: LayerStack, places: String): Slot = Slot.Below(routeFloor(stack) ?: firstLabel(stack) ?: places)
 
     /** Beside the search results: route stop numbers, a GPX track's start. */
     fun besideResults(stack: LayerStack): Slot = stack.firstOf(MARKERS)?.let { Slot.Above(it) } ?: Slot.Top
@@ -323,9 +331,10 @@ object MapLayerOrder {
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
+    /** Transit lines: on the imagery, else above the roads and bridges. */
     fun transit(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
-            ?: lastBridge(stack)?.let { Slot.Above(it) }
+            ?: stack.topIn(ROADS)?.let { Slot.Above(it) }
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
@@ -341,9 +350,11 @@ object MapLayerOrder {
             ?: Slot.Top
 
     /** The first drawn-shape layer; each next one goes above the one before when this is
-     *  [Slot.Above], else under the same label. */
+     *  [Slot.Above], else under the same layer. On the imagery, else under the place dots. */
     fun shapes(stack: LayerStack): Slot =
-        satelliteTop(stack)?.let { Slot.Above(it) } ?: firstLabel(stack)?.let { Slot.Below(it) } ?: Slot.Top
+        satelliteTop(stack)?.let { Slot.Above(it) }
+            ?: (stack.lowestIn(setOf("place dots")) ?: routeFloor(stack) ?: firstLabel(stack))?.let { Slot.Below(it) }
+            ?: Slot.Top
 
     fun gpxTrack(stack: LayerStack): Slot = if (stack.has(ROUTE)) Slot.Below(ROUTE) else Slot.Top
 

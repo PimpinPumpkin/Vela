@@ -2620,8 +2620,9 @@ fun VelaMapView(
                 // around. Dots under icons: an icon that renders simply covers its own dot.
                 if (hiddenFilter != null) { layer.setFilter(hiddenFilter); dots.setFilter(hiddenFilter) }
                 style.place(layer, MapLayerOrder.openPlaces(StyleStack(style)))
-                // Dots go UNDER every label (basemap street names included), so a label's halo
-                // covers its dot and no dot ever sits on text. See the ambient dot tier.
+                // Dots go under the route and so under every label (basemap street names
+                // included), so a label's halo covers its dot and no dot ever sits on text. See
+                // the ambient dot tier.
                 style.place(dots, MapLayerOrder.openPlaceDots(StyleStack(style), layer.id))
             }
         }
@@ -6553,13 +6554,11 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
-        // The route must draw ABOVE road + BRIDGE geometry (else a bridge paints over it — the "blue line
-        // vanishes on a bridge" bug) but BELOW text labels. In Liberty the FIRST symbol layer is
-        // `road_one_way_arrow` (idx ~61), which sits BELOW the `bridge_*` layers (~63-82) — anchoring there
-        // hid the route on bridges. Anchor instead to the first symbol AFTER the last bridge (a real label),
-        // falling back to the first symbol / top if a style has no bridge layers.
-        val firstLabel = MapLayerOrder.routeAnchor(StyleStack(style))
-        if (firstLabel != null) style.addLayerBelow(routeLine, firstLabel) else style.addLayer(routeLine)
+        // Above the roads, bridges and buildings, under every label (MapLayerOrder.route). The
+        // looks' lowest symbol layers sit among the roads (Liberty's and Black's one-way arrows),
+        // and a route anchored on one went under a bridge or a road line.
+        val routeSlot = MapLayerOrder.route(StyleStack(style))
+        style.place(routeLine, routeSlot)
         // The route preview's traffic stretches, each its own exact line over the route (see
         // ROUTE_TRAFFIC_SRC). Hidden outside the preview.
         style.addSource(GeoJsonSource(ROUTE_TRAFFIC_SRC))
@@ -6594,7 +6593,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             PropertyFactory.iconPadding(0f),
             PropertyFactory.visibility(Property.NONE),
         )
-        if (firstLabel != null) style.addLayerBelow(routeDash, firstLabel) else style.addLayer(routeDash)
+        style.place(routeDash, routeSlot)
         // The nav ahead-suffix line (see ROUTE_AHEAD_SRC) — added after ROUTE_LAYER under the same
         // label anchor, so it draws ON TOP of the full (traversed-gray) line during nav.
         style.addSource(GeoJsonSource(ROUTE_AHEAD_SRC, GeoJsonOptions().withLineMetrics(true)))
@@ -6605,7 +6604,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             PropertyFactory.visibility(Property.NONE),
         )
-        if (firstLabel != null) style.addLayerBelow(routeAhead, firstLabel) else style.addLayer(routeAhead)
+        style.place(routeAhead, routeSlot)
         // The far-tail twin (AUDIT FIX 9): identical paint, uploaded once per window advance.
         style.addSource(GeoJsonSource(ROUTE_TAIL_SRC, GeoJsonOptions().withLineMetrics(true)))
         val routeTail = LineLayer(ROUTE_TAIL_LAYER, ROUTE_TAIL_SRC).withProperties(
@@ -6901,9 +6900,9 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // icon that renders on top simply covers its own dot - the colored dot is the
         // marker bitmap's center). Radius scales gently with prominence.
         // Under the basemap's labels, not over them: circles skip collision, so a dot drawn
-        // above the symbol layers could sit on a street name or a POI label. Below the first
-        // symbol layer every label's halo covers its dot instead (user 2026-09-14, "small dots
-        // should never cover a large POI text or icon").
+        // above the symbol layers could sit on a street name or a POI label. Under the route
+        // line, which is under every label, each label's halo covers its dot instead (user
+        // 2026-09-14, "small dots should never cover a large POI text or icon").
         style.place(
             CircleLayer(AMBIENT_DOT_LAYER, AMBIENT_SRC).withProperties(
                 PropertyFactory.circleColor(Expression.toColor(Expression.get("dotColor"))),
@@ -7929,13 +7928,13 @@ private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_
 /**
  * Water names draw under the roads and the route, as Google draws them: a road or bridge crossing
  * a river covers the name instead of the name running over the road. "Under every label"
- * (`MapLayerOrder.firstLabel`) and the route line's anchor skip them (`StyleStack.labelsUnderRoads`),
- * so it still means above the roads. Each water name layer (`MapLayerOrder.WATER_LABELS`) above
- * the style's lowest road layer that is not a tunnel moves to just below it, in their own order;
- * Dark already has its `water_name` there. Placement follows draw order, so the names place after
- * the one-way arrows and yield to them; no other symbol layer changes order. Run on every style
- * load. Not with satellite imagery on: the photo sits above the building layer, which in Liberty
- * is above the roads, and would cover the names.
+ * (`MapLayerOrder.firstLabel`) is at the labels' level, so it still means above the roads. Each
+ * water name layer (`MapLayerOrder.WATER_LABELS`) above the style's lowest road layer that is not a
+ * tunnel moves to just below it, in their own order; Dark already has its `water_name` there.
+ * Placement follows draw order, so the names place after the one-way arrows and yield to them; no
+ * other symbol layer changes order. Run on every style load. Not with satellite imagery on: the
+ * photo sits above the building layer, which in Liberty is above the roads, and would cover the
+ * names.
  */
 private fun sinkWaterLabels(style: Style) {
     val sink = MapLayerOrder.waterSink(StyleStack(style)) ?: return
@@ -8730,7 +8729,7 @@ private fun ensureTransit(style: Style, on: Boolean, metro: Boolean = true, trai
     }
 }
 
-// Transit lines go above the basemap's topmost bridge layer (MapLayerOrder.transit): under the
+// Transit lines go above the basemap's top road or bridge layer (MapLayerOrder.transit): under the
 // bridges' casing and fill, a line crossing a river on a bridge vanished for its length (#648).
 
 private const val TRANSIT_LINES_SRC = "vela-transit-lines-src"
@@ -9308,9 +9307,10 @@ private const val SHAPES_DRAFT_LINE = "vela-shapes-draft-line"
 
 /**
  * The sources and layers of [ensureShapes] and [ensureShapeDraft], added together once per style
- * so their order never depends on which came first. Under every label: the saved areas' fill, the
- * drawn area's, the saved outlines and lines, the drawn one's. On top: the saved shapes' names
- * (along a line, in the middle of an area), then the drawn shape's points.
+ * so their order never depends on which came first. Under the place dots and the route (on the
+ * imagery when it is on): the saved areas' fill, the drawn area's, the saved outlines and lines,
+ * the drawn one's. On top: the saved shapes' names (along a line, in the middle of an area), then
+ * the drawn shape's points.
  */
 private fun ensureShapeLayers(style: Style) {
     if (style.getSource(SHAPES_SRC) == null) {
