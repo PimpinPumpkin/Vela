@@ -5877,6 +5877,11 @@ basemap anyway. A walk or a ride keeps it at opacity 0.
 - A layer's `maxzoom` is exclusive. Liberty's `building` fill is minzoom 13, maxzoom 14, so the
   palette functions set min 16 and max 24. Min alone leaves an empty range.
 - Draw order and placement order are the same thing. The topmost symbol layer places first.
+- A label placed along its line (`symbol-placement` line, `text-rotation-alignment` map or auto)
+  stays upright by flipping whenever its first letter lands right of its last on screen
+  (`text-keep-upright`). The test has no margin: a name on a line that runs straight up the screen
+  flips with every small turn of the camera. With `text-rotation-alignment` viewport the label is
+  placed level at its anchor on the line and has no such test.
 - A layer at opacity 0 is skipped: it is not rendered, `queryRenderedFeatures` does not see it and
   its source is not tiled. A layer that must stay live while invisible draws at 0.004
   (`ROUTE_PENDING_OPACITY`).
@@ -6000,6 +6005,24 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   shift away from sign positions and no Vela icon is evicted.
 - Both dot tiers (`vela-ambient-dots`, `vela-places-dots-<i>`) sit below the basemap's first
   symbol layer, so a label's halo covers its dot.
+- Water names draw under the roads and the route line, so a road or bridge over a river covers the
+  name. On every style load `sinkWaterLabels` moves each water name layer (`waterway_line_label`,
+  `water_name_point_label`, `water_name_line_label`, and `water_name` in Fiord and Black) that sits
+  above the style's lowest road layer that is not a tunnel to just below that layer, in their own
+  order. Black's `water_name` is already there. The names place after the one-way arrows and
+  yield to them; no other symbol layer changes order. Not with satellite imagery on: the photo
+  sits above the building layer, which in Liberty is above the roads.
+- "The basemap's first symbol layer" (`firstSymbolLayerId`) and the route line's anchor skip the
+  water names, so a layer put below the labels still draws above the roads. On Black, whose
+  `water_name` sits under the roads, the route line and Vela's own layers anchored there draw above
+  the roads too.
+- In a drive (drive navigation, not walking, cycling or the route preview) the line-placed water
+  names (`LINE_PLACED_LABEL_LAYERS`) read level with the screen: `DriveWaterLabels` sets their
+  `text-rotation-alignment` to viewport and puts the style's own value back when the drive ends.
+  Along their line, a name on a stream that runs up the screen would flip between reading up and
+  reading down with each small turn of the camera (MapLibre behavior, above). The drive's layer
+  effect sets it when the mode or the style changes, never per frame, so a style reloaded
+  mid-drive (a theme flip, a basemap mount) gets it again.
 - In a packed area a low-ranked generic open place is not drawn, dot included. The rule applies to
   a row whose tile carries `mark` 0 and no `landmark`, in group default or health, with prominence
   under `openGenericMinProminence` (4.0) and rank in its ~400 m cell past `openGenericHideRank`

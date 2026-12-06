@@ -388,6 +388,11 @@ signed file the app fetches at launch (SPEC 11).
 - An image added under a name the sprite also has loses to the sprite. Use `vela-` names.
 - Draw order and collision order are the same thing: the topmost symbol layer places first.
   A layer that must not evict icons goes below them.
+- A label along its line flips to stay upright when its first letter passes its last on screen,
+  with no margin, so on a line running up a drive's screen it flips back and forth. A level label
+  (`text-rotation-alignment` viewport) cannot flip.
+- The water names draw under the roads. "Below the first label" is `firstSymbolLayerId`, which
+  skips them; a raw first `SymbolLayer` lookup puts a layer under the roads.
 - A filter change or a data-driven paint change re-runs placement for the whole layer. Do not
   key either on drive progress.
 - The style's own source id changes when a downloaded basemap is mounted. Reach the basemap

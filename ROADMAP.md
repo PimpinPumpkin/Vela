@@ -300,6 +300,10 @@ off the list when it has been.
   seen on a drive.
 - The gray cross-street bubbles keep their side of the road as the drive camera zooms (SPEC
   4.9, Street callouts, `XLabelPick`): builds; not yet seen on a drive.
+- Creek and river names read level during a drive, and water names draw under the roads and the
+  route line (SPEC 6.3, Symbol order): seen on the emulator, the level names in simulated drives
+  in Davis and Sacramento on the Vela look, the draw order in a Davis route preview on the Vela
+  and Black looks. Not yet seen on a phone or a real drive.
 - A street that curves on its own line and crosses straight on into a new name is a rename on a
   route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2,
   `LineNamer.curveThenRename`): unit tests for every test it is held to, and the tile census

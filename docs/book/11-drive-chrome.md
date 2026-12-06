@@ -419,6 +419,13 @@ In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the bas
 names and one-way arrows are hidden. For the first `NAV_PLACES_HOLD_MS = 7` s the place icons are
 hidden entirely, so their sources request no tiles while the start cut loads.
 
+Creek and river names stay, and read level with the screen for the whole drive. Drawn along
+their line, MapLibre keeps a name upright by flipping it whenever its first letter lands right of
+its last, with no margin, so the name of a stream running up the screen beside the road would
+flip between reading up and reading down with every small turn of the camera. The drive's end
+puts them back along their lines. Water names draw under the roads and the route line at all times,
+drive or not, so a road crossing a river covers the name the way a bridge would.
+
 In a turn, `TurnDeclutter` hides every symbol layer except street names, shields, exit numbers,
 the callouts and the arrow, because symbol placement re-runs on every frame the camera rotates.
 On a Pixel 4a Davis demo drive at 3x, turn seconds ran 40 to 49 fps with all layers and 48 to 60

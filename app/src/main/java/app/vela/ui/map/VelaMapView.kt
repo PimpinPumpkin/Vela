@@ -2000,6 +2000,8 @@ fun VelaMapView(
                     style.layers.filter { it.id.startsWith("vela-addr-") }
                 ).forEach { it.setProperties(PropertyFactory.visibility(dvis)) }
         }
+        // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
+        runCatching { DriveWaterLabels.apply(style, navMode && navDriveMode) }
     }
 
     // Open building-footprint overlays (Microsoft, ODbL — PMTiles): render each region's footprints in a fill
@@ -5849,7 +5851,7 @@ fun VelaMapView(
                     painted -> applyMapTheme(StyleHost(style), darkTheme, amoled)
                     else -> applyLookTheme(StyleHost(style), darkTheme)
                 }
-                if (satelliteOn) applySatelliteLabels(style)
+                if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
                 applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
@@ -6562,10 +6564,11 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // vanishes on a bridge" bug) but BELOW text labels. In Liberty the FIRST symbol layer is
         // `road_one_way_arrow` (idx ~61), which sits BELOW the `bridge_*` layers (~63-82) — anchoring there
         // hid the route on bridges. Anchor instead to the first symbol AFTER the last bridge (a real label),
-        // falling back to the first symbol / top if a style has no bridge layers.
+        // falling back to the first symbol / top if a style has no bridge layers. Water names are
+        // skipped: they draw under the roads (sinkWaterLabels).
         val lastBridge = style.layers.indexOfLast { it.id.startsWith("bridge_") }
         val firstLabel = (if (lastBridge >= 0) style.layers.drop(lastBridge + 1) else style.layers)
-            .firstOrNull { it is SymbolLayer }?.id
+            .firstOrNull { it is SymbolLayer && it.id !in WATER_LABEL_LAYERS }?.id
         if (firstLabel != null) style.addLayerBelow(routeLine, firstLabel) else style.addLayer(routeLine)
         // The route preview's traffic stretches, each its own exact line over the route (see
         // ROUTE_TRAFFIC_SRC). Hidden outside the preview.
@@ -6962,7 +6965,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // an always-on collision box at every sign, so labels dodge sign positions no matter
         // where the visible icons paint. They still always draw (allowOverlap + ignorePlacement):
         // sparse, one per junction.
-        val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+        val firstSymbol = firstSymbolLayerId(style)
         val visible = SymbolLayer(CONTROLS_LAYER, CONTROLS_SRC).apply {
             setMinZoom(16f)
             setProperties(
@@ -7962,6 +7965,69 @@ private val PLACE_LABEL_LAYERS = listOf(
  *  text is ignored, so they take the one-line form of a two-script name. */
 private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_line_label", "water_name")
 
+/** Every water name layer, under Liberty's ids (Bright and Positron share them) and under Fiord's
+ *  and Dark's. [sinkWaterLabels] draws them under the roads, so [firstSymbolLayerId] and the route
+ *  line's anchor skip them: "below the first label" must still mean above the roads. */
+private val WATER_LABEL_LAYERS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")
+
+/**
+ * Water names draw under the roads and the route, as Google draws them: a road or bridge crossing
+ * a river covers the name instead of the name running over the road. Each water name layer above
+ * the style's lowest road layer that is not a tunnel moves to just below it, in their own order;
+ * Dark already has its `water_name` there. Placement follows draw order, so the names place after
+ * the one-way arrows and yield to them; no other symbol layer changes order. Run on every style
+ * load. Not with satellite imagery on: the photo sits above the building layer, which in Liberty
+ * is above the roads, and would cover the names.
+ */
+private fun sinkWaterLabels(style: Style) {
+    val layers = style.layers
+    val road = layers.indexOfFirst {
+        val sourceLayer = (it as? LineLayer)?.sourceLayer ?: (it as? FillLayer)?.sourceLayer
+        sourceLayer == "transportation" && !it.id.contains("tunnel")
+    }
+    if (road < 0) return
+    val anchor = layers[road].id
+    val move = layers.drop(road + 1).filter { it.id in WATER_LABEL_LAYERS }.map { it.id }
+    for (id in move) runCatching {
+        val l = style.getLayer(id) ?: return@runCatching
+        style.removeLayer(l)
+        style.addLayerBelow(l, anchor)
+    }
+}
+
+/**
+ * During a drive the line-placed water names read level with the screen (`text-rotation-alignment`
+ * viewport) and are put back to the style's own value when it ends. Along its line, MapLibre keeps
+ * a name upright by flipping it whenever its first letter lands right of its last on screen, with
+ * no margin, so a name on a stream that runs up the screen flips between reading upward and
+ * downward with every small turn of the camera. A level name has no such test.
+ * The value read before the change belongs to that style; a reload brings the style's own back
+ * by itself, so a new style starts the record over.
+ */
+private object DriveWaterLabels {
+    private var style = java.lang.ref.WeakReference<Style>(null)
+    private val own = HashMap<String, String>()
+
+    fun apply(style: Style, driving: Boolean) {
+        if (this.style.get() !== style) {
+            this.style = java.lang.ref.WeakReference(style)
+            own.clear()
+        }
+        if (driving) {
+            for (id in LINE_PLACED_LABEL_LAYERS) {
+                val l = style.getLayer(id) as? SymbolLayer ?: continue
+                val now = l.textRotationAlignment.value
+                if (now == Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT) continue
+                own.getOrPut(id) { now ?: Property.TEXT_ROTATION_ALIGNMENT_AUTO }
+                l.setProperties(PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT))
+            }
+        } else {
+            for ((id, v) in own) (style.getLayer(id) as? SymbolLayer)?.setProperties(PropertyFactory.textRotationAlignment(v))
+            own.clear()
+        }
+    }
+}
+
 /** The road name layers, under Liberty's ids and under Fiord's and Dark's. */
 private val ROAD_LABEL_LAYERS = listOf("highway-name-path", "highway-name-minor", "highway-name-major", "highway_name_other", "highway_name_motorway")
 
@@ -8652,7 +8718,7 @@ private fun ensureTraffic(style: Style, on: Boolean) {
         // traffic tiles entirely.
         val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
         val buildingTop = style.getLayer("building-3d") ?: style.getLayer("building")
-        val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+        val firstSymbol = firstSymbolLayerId(style)
         when {
             satTop != null -> style.addLayerAbove(layer, satTop.id)
             buildingTop != null -> style.addLayerAbove(layer, buildingTop.id)
@@ -8717,7 +8783,7 @@ private fun ensureTransit(style: Style, on: Boolean, metro: Boolean = true, trai
         // same anchor bug the building overlay had); below the labels either way.
         val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
         val bridge = topBridgeLayer(style)
-        val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+        val firstSymbol = firstSymbolLayerId(style)
         when {
             satTop != null -> style.addLayerAbove(layer, satTop.id)
             bridge != null -> style.addLayerAbove(layer, bridge)
@@ -8810,7 +8876,7 @@ private fun ensureTransitLines(style: Style, lines: List<app.vela.core.data.tran
     val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
     val accent = style.getLayer(TRANSIT_LAYER)
     val bridge = topBridgeLayer(style)
-    val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+    val firstSymbol = firstSymbolLayerId(style)
     when {
         accent != null -> style.addLayerAbove(layer, accent.id)
         satTop != null -> style.addLayerAbove(layer, satTop.id)
@@ -9436,8 +9502,10 @@ private fun ensureShapeDraft(style: Style, draft: app.vela.core.model.MapShape?,
     )
 }
 
+/** The style's lowest label layer, the anchor for Vela's layers that draw under every label. The
+ *  water names are skipped: they draw under the roads ([sinkWaterLabels]). */
 private fun firstSymbolLayerId(style: Style): String? =
-    style.layers.firstOrNull { it is SymbolLayer }?.id
+    style.layers.firstOrNull { it is SymbolLayer && it.id !in WATER_LABEL_LAYERS }?.id
 
 /** Street-name spacing along a line (Liberty leaves MapLibre's 250): at 250 most blocks of a town
  *  grid carried no name at street zoom while Google names every street; 140 names each block's street
