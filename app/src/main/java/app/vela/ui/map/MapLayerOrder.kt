@@ -42,6 +42,8 @@ object MapLayerOrder {
     const val TURN_ARROWS_CASING = "vela-turn-arrows-casing"
     const val ROAD_SHIELD_US = "road_shield_us"
     const val EXIT_SHIELD = "vela-exit-shield"
+    const val SATELLITE = "vela-sat"
+    const val SATELLITE_ROADS = "vela-sat-roads"
 
     /** The route line's pieces, each with an outline under it (`<id>-ol`). */
     val ROUTE_PIECES = listOf(
@@ -106,7 +108,7 @@ object MapLayerOrder {
         // With imagery on they sit on it, or it buries them.
         Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
-        Group("satellite imagery", 62, setOf("vela-sat", "vela-sat-deep", "vela-sat-roads")),
+        Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
         Group("traffic raster", 64, setOf(TRAFFIC)),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
@@ -222,6 +224,10 @@ object MapLayerOrder {
     /** The road network, which the transit lines go above. */
     private val ROADS = setOf("tunnels and ferries", "roads", "one-way arrows", "bridges")
 
+    /** Everything the imagery and the traffic raster cover: the roads, the buildings and the
+     *  painted roads. */
+    private val GEOMETRY = ROADS + setOf("flat buildings", "3D buildings", "painted roads (developer dial)")
+
     /** "Under every label": the lowest symbol layer at the labels' level. Below it, and so skipped,
      *  are the symbol layers the looks and Vela draw among the roads and the route: the water names
      *  (sunk under the roads), the one-way arrows (Liberty's under its bridges, Bright's above its
@@ -323,11 +329,12 @@ object MapLayerOrder {
         return mine < 0 || (routeTop >= 0 && mine < routeTop)
     }
 
-    private fun satelliteTop(stack: LayerStack): String? = stack.firstOf("vela-sat-roads", "vela-sat")
+    private fun satelliteTop(stack: LayerStack): String? = stack.firstOf(SATELLITE_ROADS, SATELLITE)
 
+    /** The traffic raster: on the imagery, else above the roads and buildings. */
     fun traffic(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
-            ?: stack.firstOf("building-3d", "building")?.let { Slot.Above(it) }
+            ?: stack.topIn(GEOMETRY)?.let { Slot.Above(it) }
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
@@ -343,10 +350,10 @@ object MapLayerOrder {
 
     fun transitLabels(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
 
-    /** The imagery: above the building stack, where Liberty's geometry ends. */
+    /** The imagery: above the roads and buildings, where the basemap's geometry ends. */
     fun satellite(stack: LayerStack): Slot =
-        stack.firstOf("building-3d", "building")?.let { Slot.Above(it) }
-            ?: stack.layers.lastOrNull { !it.symbol }?.id?.let { Slot.Above(it) }
+        stack.topIn(GEOMETRY)?.let { Slot.Above(it) }
+            ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
     /** The first drawn-shape layer; each next one goes above the one before when this is

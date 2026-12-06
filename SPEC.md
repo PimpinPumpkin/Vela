@@ -6047,7 +6047,7 @@ disagree and nothing on the map shows it (flat building footprints never overlap
 
 - Where Vela puts each layer it adds is a rule in the same file, a function over the style's
   layer list (`route`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
-  `StyleStack` and `place`.
+  `StyleStack` and `place`, and `CarStyle` runs `traffic` over the car style's layers.
 - `MapLayerOrderTest` replays the app's insertions on Liberty and on the other looks' layer lists
   (`app/src/test/resources/map-looks`, as served on 2026-12-06) for browse, a route preview, a
   drive, every optional layer, and satellite imagery, and checks the car map's style. It fails on
@@ -6060,6 +6060,10 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   Bright's above its boundaries, Black's amid its road lines). The route line goes there, above
   every road, bridge and building. The place dots and the drawings go under the route's lowest
   layer, and the transit lines above the top road or bridge layer.
+- The imagery and the traffic raster go above the top road, bridge or building layer, whichever
+  the look draws last: Liberty draws its buildings above its roads, the other looks under them.
+  Bright's last is its one-way arrows, above its boundaries, so with imagery on its boundaries are
+  under the photo.
 - A live map: `scripts/map-layer-order.sh <label> <folder>` dumps the stack
   (`debug.vela.tune.layerDump`, tag `VelaLayers`), and `--check <folder>` runs the test over the
   dumps and against the replay.
@@ -6203,7 +6207,7 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   above the style's lowest road layer that is not a tunnel to just below that layer, in their own
   order. Black's `water_name` is already there. The names place after the one-way arrows and
   yield to them; no other symbol layer changes order. Not with satellite imagery on: the photo
-  sits above the building layer, which in Liberty is above the roads.
+  sits above the roads.
 - In a drive (drive navigation, not walking, cycling or the route preview) the line-placed water
   names (`LINE_PLACED_LABEL_LAYERS`) read level with the screen: `DriveWaterLabels` sets their
   `text-rotation-alignment` to viewport and puts the style's own value back when the drive ends.
@@ -6398,11 +6402,11 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 #### Rasters
 
-- The traffic raster (`vela-traffic`, opacity 0.6) sits above `building-3d`, else `building`, else
-  below the first symbol layer, so footprints do not paint over the congestion colors. With
-  satellite on it sits above the imagery. Its source stops at z16 (issue #800): closer in,
-  MapLibre scales the z16 tile, whose lines Google draws thin, so the layer reads the same
-  everywhere; z17 and z18 requests were up to 16 per z16 tile, Google throttled them, and the
+- The traffic raster (`vela-traffic`, opacity 0.6) sits above the top road, bridge or building
+  layer (`MapLayerOrder.traffic`), so neither roads nor footprints paint over the congestion
+  colors. With satellite on it sits above the imagery. Its source stops at z16 (issue #800):
+  closer in, MapLibre scales the z16 tile, whose lines Google draws thin, so the layer reads the
+  same everywhere; z17 and z18 requests were up to 16 per z16 tile, Google throttled them, and the
   tiles that never came left far-out tiles stretched into fat bands beside bare patches.
 - It carries a 900 ms `raster-fade-duration`. Google's tiles expire while the map is open, and
   at the default 300 ms a replaced tile reads as the whole layer flickering.
@@ -8841,7 +8845,8 @@ The map:
   and `vela-commercial` above `park`, `vela-trails` and `vela-bikeroutes` below `road_minor`, the
   style light at `LIGHT_INTENSITY` (0.25, the phone's `B3D_LIGHT`), and Google's traffic raster
   (`vela-traffic-src`, the phone's calibration `trafficTileUrl`, `raster-opacity` 0.6, no fade) above the
-  topmost building layer with visibility `none`. The ids are the phone's, so the palette functions
+  top road, bridge or building layer (the phone's `MapLayerOrder.traffic`) with visibility
+  `none`. The ids are the phone's, so the palette functions
   color them. On a look Vela does not paint only the raster goes in (`twins = look.painted`). The twins' filters and anchors are kept the same as `ensureLayers` by hand. While
   the patched style does not exist yet the plain URL loads, without them; the next render after
   the file appears rebuilds the snapshotter on it (`reloadIfPatched`), so the Traffic switch and

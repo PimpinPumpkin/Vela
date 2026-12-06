@@ -263,9 +263,8 @@ Small items, one pull request each.
   the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
   130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
 - The map's draw order where it is not its table's (SPEC 6.3, Draw order; each cause is an entry
-  in `MapLayerOrderTest.KNOWN`). On Bright, Positron, Fiord and Black imagery and the traffic raster
-  go under the roads. On Fiord and Black the exit numbers draw over the location dot, and on every
-  look a drawing's labels do. The car map's style keeps the water names above the roads.
+  in `MapLayerOrderTest.KNOWN`). On Fiord and Black the exit numbers draw over the location dot, and
+  on every look a drawing's labels do. The car map's style keeps the water names above the roads.
 
 ### Built, switched off
 
@@ -310,10 +309,11 @@ off the list when it has been.
   in Davis and Sacramento on the Vela look, the draw order in a Davis route preview on the Vela
   and Black looks. Not yet seen on a phone or a real drive.
 - Where the map draws its layers (SPEC 6.3, Draw order): the route line above every road, bridge and
-  building and under every label, the place dots, drawings and transit lines under the route, and
-  the one-way arrows hidden in a drive. Seen on the emulator in live layer dumps on all five looks
-  in browse, a Davis route preview and a simulated drive, and with imagery, traffic and transit on
-  (`scripts/map-layer-order.sh --check`). Not yet seen on a phone or a real drive.
+  building and under every label, the place dots, drawings and transit lines under the route, the
+  one-way arrows hidden in a drive, and imagery and the traffic layer over the roads. Seen on the
+  emulator in live layer dumps on all five looks in browse, a Davis route preview and a simulated
+  drive, and with imagery, traffic and transit on (`scripts/map-layer-order.sh --check`). Not yet
+  seen on a phone or a real drive.
 - A street that curves on its own line and crosses straight on into a new name is a rename on a
   route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2,
   `LineNamer.curveThenRename`): unit tests for every test it is held to, and the tile census

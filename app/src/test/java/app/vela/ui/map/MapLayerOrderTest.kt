@@ -255,10 +255,6 @@ class MapLayerOrderTest {
             scenarios = setOf("satellite"),
         ),
         Known(
-            OTHERS, Side.LOW, setOf("satellite imagery", "traffic raster", "transit lines", "drawn shapes"),
-            "imagery and the traffic raster go above `building`, which these looks draw under their roads; with imagery on, transit lines and drawings follow it",
-        ),
-        Known(
             setOf("fiord", "dark"), Side.HIGH, setOf("exit numbers"),
             "no road_shield_us to sit on, so the exit numbers go on top, above the location dot",
         ),

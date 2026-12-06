@@ -1,5 +1,6 @@
 package app.vela.car
 
+import app.vela.ui.map.MapLayerOrder
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -9,8 +10,9 @@ import org.json.JSONObject
  * cannot add a layer or a source, so what the phone's `ensureLayers` builds with the layer API
  * goes in here as JSON: the flat wetland and plaza twins (parking lots and pedestrian areas, in
  * place of Liberty's patterned fills), the sports field and commercial fills, park trails and bike
- * paths, the style light, and Google's traffic raster, hidden until the renderer shows it.
- * The ids match the phone's, so `applyMapTheme` colors them on both.
+ * paths, the style light, and Google's traffic raster, hidden until the renderer shows it, where
+ * the phone's rule puts it (`MapLayerOrder.traffic`). The ids match the phone's, so
+ * `applyMapTheme` colors them on both.
  */
 internal object CarStyle {
     const val TRAFFIC_SRC = "vela-traffic-src"
@@ -81,17 +83,24 @@ internal object CarStyle {
             below("road_minor", layer("vela-trails", "line", "transportation", JSONArray(listOf("all", LINE, isPath, foot)), 14, linePaint, lineLayout))
             below("road_minor", layer("vela-bikeroutes", "line", "transportation", JSONArray(listOf("all", LINE, isPath, bike)), 14, linePaint, lineLayout))
         }
-        // Google's traffic raster, where the phone puts it: under the labels, over the buildings.
+        fun stack() = MapLayerOrder.ListStack(
+            out.map { l ->
+                val type = l.optString("type")
+                MapLayerOrder.info(l.optString("id"), type == "symbol", l.optString("source-layer").takeIf { type == "line" || type == "fill" })
+            },
+        )
+        // Google's traffic raster, where the phone puts it: under the labels, over the roads and
+        // buildings.
         sources.put(TRAFFIC_SRC, JSONObject().put("type", "raster").put("tiles", JSONArray(listOf(trafficTiles))).put("tileSize", 256))
         val traffic = JSONObject().apply {
             put("id", TRAFFIC_LAYER); put("type", "raster"); put("source", TRAFFIC_SRC)
             put("layout", JSONObject().put("visibility", "none"))
             put("paint", JSONObject().put("raster-opacity", TRAFFIC_OPACITY).put("raster-fade-duration", 0))
         }
-        when {
-            "building-3d" in ids -> above("building-3d", traffic)
-            "building" in ids -> above("building", traffic)
-            else -> out.add(out.indexOfFirst { it.optString("type") == "symbol" }.takeIf { it >= 0 } ?: out.size, traffic)
+        when (val slot = MapLayerOrder.traffic(stack())) {
+            is MapLayerOrder.Slot.Above -> above(slot.id, traffic)
+            is MapLayerOrder.Slot.Below -> below(slot.id, traffic)
+            MapLayerOrder.Slot.Top -> out.add(traffic)
         }
         // The phone's style light, so the car's building tops keep the palette color.
         style.put("light", (style.optJSONObject("light") ?: JSONObject()).put("intensity", LIGHT_INTENSITY))

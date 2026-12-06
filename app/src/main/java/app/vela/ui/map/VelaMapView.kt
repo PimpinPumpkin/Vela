@@ -7934,8 +7934,7 @@ private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_
  * tunnel moves to just below it, in their own order; Dark already has its `water_name` there.
  * Placement follows draw order, so the names place after the one-way arrows and yield to them; no
  * other symbol layer changes order. Run on every style load. Not with satellite imagery on: the
- * photo sits above the building layer, which in Liberty is above the roads, and would cover the
- * names.
+ * photo sits above the roads and would cover the names.
  */
 private fun sinkWaterLabels(style: Style) {
     val sink = MapLayerOrder.waterSink(StyleStack(style)) ?: return
@@ -8660,13 +8659,13 @@ private fun ensureTraffic(style: Style, on: Boolean) {
             // overlay, and traffic has no detail that a slower fade can smear.
             PropertyFactory.rasterFadeDuration(900f),
         )
-        // Below the labels, ABOVE the buildings. "Below the first symbol layer" used to put it
-        // under Liberty's building fills: the first symbol is the one-way arrow, which sits
-        // before `building` / `building-3d` in the style, so at street zoom the gray footprints
-        // (and the 3D extrusions) painted over the congestion colors (issue #521). Anchoring on
-        // the topmost building layer keeps POI icons and labels on top and the buildings under.
-        // With satellite on, anchor above the imagery instead - the raster otherwise buries the
-        // traffic tiles entirely.
+        // Below the labels, above the roads and buildings (MapLayerOrder.traffic). "Below the
+        // first symbol layer" used to put it under Liberty's building fills: the first symbol is
+        // the one-way arrow, which sits before `building` / `building-3d` in the style, so at
+        // street zoom the gray footprints (and the 3D extrusions) painted over the congestion
+        // colors (issue #521). The other looks draw their buildings under their roads, so the
+        // anchor is the top road, bridge or building layer, whichever is last. With satellite on,
+        // anchor above the imagery instead - the raster otherwise buries the traffic tiles entirely.
         style.place(layer, MapLayerOrder.traffic(StyleStack(style)))
     } else if (!on && present) {
         style.removeLayer(TRAFFIC_LAYER)
@@ -9138,10 +9137,10 @@ private fun ensureSatellite(style: Style, on: Boolean) {
             PropertyFactory.rasterBrightnessMax(0.80f),
             PropertyFactory.rasterSaturation(-0.1f),
         )
-        // Anchor ABOVE the building stack: that's where the basemap's geometry ends and its
-        // labels begin. "Below the first symbol layer" was wrong - Liberty interleaves a low
-        // symbol layer beneath the road/building fills, so the raster sank under half the
-        // geometry and blue footprints + roads drew on top of the photo (user 2026-07-13).
+        // Above the top road, bridge or building layer, where the basemap's geometry ends
+        // (MapLayerOrder.satellite). Liberty draws its buildings above its roads, the other looks
+        // under them, so a photo above `building` sat under their roads. "Below the first symbol
+        // layer" sank it under half of Liberty's geometry the same way (user 2026-07-13).
         style.place(layer, MapLayerOrder.satellite(StyleStack(style)))
         // Ghost roads over the photo (Google hybrid does this): a single translucent white line
         // layer from the basemap's transportation source, above the raster, below the labels -
