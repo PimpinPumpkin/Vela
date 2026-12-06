@@ -1495,8 +1495,13 @@ class MapViewModel @Inject constructor(
         // instantly (and are the only thing that shows offline). Independent of the debounced
         // Google fetch below, which appends behind them.
         _state.update { it.copy(localSuggestions = localMatches(term)) }
+        // Google is asked from `suggestMinChars` characters (dial, default 2) only.
+        if (term.length < SuggestDials.minChars()) {
+            _state.update { it.copy(suggestions = emptyList(), querySuggestions = emptyList()) }
+            return
+        }
         suggestJob = viewModelScope.launch {
-            delay(320) // only fire once typing pauses
+            delay(SuggestDials.debounceMs()) // only fire once typing pauses (dial `suggestDebounceMs`)
             val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) // suggestions near the viewport, like search
             val vp0 = viewport
             val spanM0 = vp0?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
@@ -4457,7 +4462,7 @@ class MapViewModel @Inject constructor(
             // taken as "this place has none".
             fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null)
             val fidKey = p.featureId
-            val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, DETAILS_CACHE_MS) }
+            val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, PlaceCacheDials.detailsMs()) }
             // Each reply is shown as it lands; only popular times wait on the retries.
             var focused = if (cachedDetails == null && tuneOn("nativeDetails")) focusedSearch()?.also { mergeDetails(p, it) } else null
             if (placeTries() >= 2 && cachedDetails == null && tuneOn("nativeDetails") && focused?.popularTimes == null) {
@@ -4655,7 +4660,7 @@ class MapViewModel @Inject constructor(
                 // A brand-new Google session answers its first seconds stripped (the slim flavor
                 // nearbyPlaces heals too): one short, jittered retry of the ONE request beats
                 // falling through to a whole page load (seen on the 4a: 0 photos, then 10).
-                val cached = placeCacheGet(photoCache, fid, PHOTOS_CACHE_MS)
+                val cached = placeCacheGet(photoCache, fid, PlaceCacheDials.photosMs())
                 var page = cached ?: runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
                 if (placeTries() >= 2 && page?.photos.isNullOrEmpty()) {
                     delay(placeRetryWait(1))
@@ -4951,7 +4956,7 @@ class MapViewModel @Inject constructor(
             // on that same session gets the full list. `nativeReviewFeed` 1 turns this path on once
             // a capture shows the feed answering in full.
             if (!fullLoad && tuneOn("nativeReviewFeed", default = false)) {
-                val cached = placeCacheGet(feedCache, fid, REVIEWS_CACHE_MS)
+                val cached = placeCacheGet(feedCache, fid, PlaceCacheDials.reviewsMs())
                 var feed = cached ?: runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
                 // Same fresh-session retry as the photos. Unless the count is KNOWN to be 0: a stripped
                 // search reply (the same fresh-session window) has no count at all.
@@ -7839,6 +7844,7 @@ class MapViewModel @Inject constructor(
         val missing = listOf(TravelMode.DRIVE, TravelMode.WALK, TravelMode.BICYCLE, TravelMode.TRANSIT)
             .filter { it != except && it !in known }
             .filter { it != TravelMode.TRANSIT || app.vela.core.data.RoutingPrefs.googleTraffic || googleOff() } // a Google page load, unless the planner answers
+            .filter { ModeEtaDials.on(it) } // a mode's dial can turn its prefetch off
         if (missing.isEmpty()) return
         modeEtaJob = viewModelScope.launch {
             for (m in missing) {
@@ -8449,8 +8455,9 @@ class MapViewModel @Inject constructor(
      *
      * The lookups take minutes on a long list, so they run in [viewModelScope], one import at a
      * time: a caller that leaves the screen neither loses nor cancels them, and the outcome goes to
-     * the status card as well as to the caller. Listing rows are looked up [TAKEOUT_LOOKUP_GAP_MS]
-     * apart, so a long list does not read as a bot; a pin row waits for nothing.
+     * the status card as well as to the caller. Listing rows are looked up [TakeoutDials.gapMs]
+     * apart (default [TAKEOUT_LOOKUP_GAP_MS]), so a long list does not read as a bot; a pin row
+     * waits for nothing.
      */
     private suspend fun importTakeoutCsv(text: String, name: String): app.vela.core.data.ImportResult {
         val rows = app.vela.core.data.TakeoutCsv.parse(text)
@@ -8504,7 +8511,7 @@ class MapViewModel @Inject constructor(
                 googleOff -> needGoogle++
                 else -> {
                     val key = link?.featureKey
-                    if (lookups++ > 0) delay(TAKEOUT_LOOKUP_GAP_MS)
+                    if (lookups++ > 0) delay(TakeoutDials.gapMs())
                     // A feature id's first half is an S2 cell, so a listing row says roughly
                     // where its place is: the search is biased there, which is what finds one
                     // branch of a chain in a list made on a trip.
@@ -8513,7 +8520,7 @@ class MapViewModel @Inject constructor(
                     // gets one unbiased search, matched on the key alone.
                     val wide = if (key != null && app.vela.core.data.TakeoutCsv.byKey(hits, key) == null) {
                         lookups++
-                        delay(TAKEOUT_LOOKUP_GAP_MS)
+                        delay(TakeoutDials.gapMs())
                         runCatching { dataSource.search(title, near = null) }.getOrNull()?.places.orEmpty()
                     } else emptyList()
                     val hit = app.vela.core.data.TakeoutCsv.pick(hits, wide, key, title)
@@ -9268,13 +9275,14 @@ class MapViewModel @Inject constructor(
         val spanM: Double,
         val places: List<app.vela.core.model.Place>,
         val atMs: Long,
+        /** Loaded from the disk store: repaints at once, never counts as fresh. */
+        val fromDisk: Boolean = false,
     )
     private val ambientCache = ArrayDeque<AmbientEntry>()
 
-    // How long a completed fetch is served AS-IS for views it covers (no refetch). Short on
-    // purpose: it only needs to absorb the tap-a-POI-and-close camera shift, not stand in for
-    // the moved-gate's refresh loop.
-    private val AMBIENT_FRESH_MS = 3 * 60_000L
+    // How long a completed fetch is served AS-IS for views it covers (no refetch):
+    // `AmbientDials.freshMs`, 3 min by default. Short on purpose: it only needs to absorb the
+    // tap-a-POI-and-close camera shift, not stand in for the moved-gate's refresh loop.
 
     private fun cacheAmbient(center: LatLng, spanM: Double, places: List<app.vela.core.model.Place>) {
         ambientCache.removeAll { it.center.distanceTo(center) < 400.0 } // replace a near-duplicate area
@@ -9336,11 +9344,11 @@ class MapViewModel @Inject constructor(
             android.util.Log.d("VelaAmbient", "disk load: ${entries.size} areas, ${fresh.size} fresh")
             if (fresh.isEmpty()) return@launch
             val loaded = fresh.map { e ->
-                // Backdated past the fresh-skip window: disk entries repaint instantly but MUST
-                // NOT satisfy the fresh-and-covering no-refetch path - they are paint-then-refine
-                // (a day-old pool trusted for even 3 minutes would hide the slim-flavor heal and
-                // any overnight closures on the first view).
-                AmbientEntry(LatLng(e.lat, e.lng), e.spanM, e.places.map { it.toPlace() }, nowElapsed - AMBIENT_FRESH_MS)
+                // Marked and backdated: disk entries repaint instantly but MUST NOT satisfy the
+                // fresh-and-covering no-refetch path, whatever the freshness dial says - they are
+                // paint-then-refine (a day-old pool trusted for even 3 minutes would hide the
+                // slim-flavor heal and any overnight closures on the first view).
+                AmbientEntry(LatLng(e.lat, e.lng), e.spanM, e.places.map { it.toPlace() }, nowElapsed - AmbientDials.FRESH_MS, fromDisk = true)
             }
             // Main-thread hop: the cache deque is only ever touched from the main dispatcher.
             withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -9367,6 +9375,7 @@ class MapViewModel @Inject constructor(
      *  cached, sequential (never bursts 52 parallel requests at Google), one round per fetch. */
     private var prefetchJob: Job? = null
     private fun prefetchAmbientNeighbors(center: LatLng, span: Double, zoom: Double) {
+        if (!AmbientDials.prefetch()) return // dial `ambientPrefetch`
         if (zoom < 14.5) return // wide views cover the neighbors already
         // Google-only mode only (2026-09-23): four neighbors x the category fan-out is ~60 requests
         // to Google per settle for areas nobody has panned to yet. With Vela's own places layer
@@ -9412,7 +9421,7 @@ class MapViewModel @Inject constructor(
         if (!settled && app.vela.ui.MapPoiPrefs.openPlaces && s.placesOverlays.isNotEmpty() && app.vela.ui.MapPoiPrefs.showPois.value) {
             ambientJob?.cancel()
             ambientJob = viewModelScope.launch {
-                delay(1500)
+                delay(AmbientDials.bothSettleMs())
                 maybeLoadAmbientPois(center, zoom, viewRadiusMeters, settled = true)
             }
             return
@@ -9439,7 +9448,8 @@ class MapViewModel @Inject constructor(
             s.streetView != null || s.streetViewLoading
         ) return
         // Zoomed out past neighborhood level → drop the dots (and let the OSM POIs come back).
-        if (zoom < 14.0) {
+        // `ambientMinZoom` (dial, default 14).
+        if (zoom < AmbientDials.minZoom()) {
             ambientJob?.cancel()
             lastAmbientCenter = null
             app.vela.ui.map.AmbientStability.reset()
@@ -9457,9 +9467,10 @@ class MapViewModel @Inject constructor(
                 viewRadiusMeters <= lastAmbientSpan * 0.55
             if (covers != s.ambientCoversView) _state.update { it.copy(ambientCoversView = covers) }
         }
-        // Re-query only on a real pan or a real zoom change (not every settle).
-        val moved = lastAmbientCenter?.let { it.distanceTo(center) >= 180.0 } ?: true
-        val zoomed = abs(zoom - lastAmbientZoom) >= 0.8
+        // Re-query only on a real pan or a real zoom change (not every settle). Dials
+        // `ambientMoveM` (180 m) and `ambientZoomDelta` (0.8).
+        val moved = lastAmbientCenter?.let { it.distanceTo(center) >= AmbientDials.moveM() } ?: true
+        val zoomed = abs(zoom - lastAmbientZoom) >= AmbientDials.zoomDelta()
         if (!moved && !zoomed && s.ambientPois.isNotEmpty()) return
         // A real pan or zoom: the view the painted ranking was frozen for is gone, so rank the new
         // one from scratch (AmbientStability).
@@ -9486,7 +9497,7 @@ class MapViewModel @Inject constructor(
             // icons ("the ones around it disappear then reload"). Same-area data seconds apart
             // is not fresher, just different. Coverage = the ambientCoversView predicate; the
             // window is short so lingering somewhere still refreshes on the next real pan.
-            val fresh = android.os.SystemClock.elapsedRealtime() - entry.atMs < AMBIENT_FRESH_MS
+            val fresh = !entry.fromDisk && android.os.SystemClock.elapsedRealtime() - entry.atMs < AmbientDials.freshMs()
             val covers = entry.center.distanceTo(center) < entry.spanM * 0.35 &&
                 viewRadiusMeters <= entry.spanM * 0.55
             if (fresh && covers) {
@@ -9503,7 +9514,7 @@ class MapViewModel @Inject constructor(
         // radio is a FLAKY link, where every one of them hangs to the call timeout.
         if (googleOff()) return
         ambientJob = viewModelScope.launch {
-            delay(300) // brief settle so a flick doesn't scrape — but snappy
+            delay(AmbientDials.settleMs()) // brief settle so a flick doesn't scrape, but snappy (dial `ambientSettleMs`)
             // PROGRESSIVE paint: the fan-out streams its accumulated pool as category terms
             // land, so first dots show ~1 s in instead of waiting for the slowest request
             // (the tail was most of the perceived wait; user 2026-07-11). Each partial passes
@@ -11614,7 +11625,7 @@ class MapViewModel @Inject constructor(
         const val CLOSED_OPEN_PLACES_CAP = 2000
         const val STATUS_AUTO_MS = 10_000L
         /** Gap between two Google lookups of a Takeout import: a list of hundreds searched back to
-         *  back reads as a bot. */
+         *  back reads as a bot. The default of `TakeoutDials.gapMs`. */
         const val TAKEOUT_LOOKUP_GAP_MS = 400L
         /** A running Takeout import saves its list after this many lookups (issue #761). */
         const val TAKEOUT_SAVE_EVERY = 25
@@ -11636,6 +11647,7 @@ class MapViewModel @Inject constructor(
         /** What a place tap loads before "More photos" / All reviews (2026-09-23, FullPlaceLoad off). */
         const val FIRST_PHOTOS = 6
         const val FIRST_REVIEWS = 10
+        /** Per-place cache ages, the defaults of [PlaceCacheDials]. */
         const val PHOTOS_CACHE_MS = 6 * 3_600_000L
         const val REVIEWS_CACHE_MS = 6 * 3_600_000L
         const val DETAILS_CACHE_MS = 15 * 60_000L

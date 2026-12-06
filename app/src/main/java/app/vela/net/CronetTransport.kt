@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import app.vela.ui.AppTune
 import okhttp3.CookieJar
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
@@ -169,7 +170,10 @@ class CronetTransport(
             i.negotiatedProtocol == "h2" -> Protocol.HTTP_2
             else -> Protocol.HTTP_1_1
         }
-        return Response.Builder().request(req).protocol(proto).code(i.httpStatusCode).message(i.httpStatusText ?: "")
+        // The request that answered, after redirects, as OkHttp reports it: a reply that landed on
+        // Google's sorry page or consent wall says so (`GoogleRefusal`).
+        val landed = i.url.takeIf { it != req.url.toString() }?.toHttpUrlOrNull()?.let { req.newBuilder().url(it).build() } ?: req
+        return Response.Builder().request(landed).protocol(proto).code(i.httpStatusCode).message(i.httpStatusText ?: "")
             .headers(headers)
             .body(out.toByteArray().toResponseBody(headers["Content-Type"]?.toMediaTypeOrNull()))
             .build()

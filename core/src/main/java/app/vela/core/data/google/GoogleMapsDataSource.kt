@@ -489,11 +489,15 @@ class GoogleMapsDataSource @Inject constructor(
         // that otherwise OOMs. Roomier devices are unaffected.
         // Lean fan-out on a constrained heap OR a constrained LINK (issue #235): fewer terms,
         // smaller page - the satellite case wants bytes back, not just heap.
-        val terms = if (LowRamMode.enabled || LowDataMode.enabled) {
-            listOf("places", "restaurants", "coffee", "stores", "grocery store", "gas station", "school", "park")
-        } else {
-            allTerms
-        }
+        // Either set is cut to the `ambientTerms` dial (FanoutDials), school and park kept first.
+        val terms = FanoutDials.terms(
+            if (LowRamMode.enabled || LowDataMode.enabled) {
+                listOf("places", "restaurants", "coffee", "stores", "grocery store", "gas station", "school", "park")
+            } else {
+                allTerms
+            },
+            cal,
+        )
         suspend fun fetchTerm(term: String): List<Place> = ambientFanout.withPermit {
             runCatching {
                 val pb = SearchPb.build(term, center, cal.searchPb)
@@ -584,8 +588,9 @@ class GoogleMapsDataSource @Inject constructor(
         // refetch ONCE; by then the session is warm and the rich pool overwrites the slim one
         // (and the disk cache stores real counts). Doubles the request burst only on a cold start.
         // Majority (not all-slim): the session can warm MID-burst, leaving a mixed pool.
+        // The `ambientSlimRefetch` dial (FanoutDials) turns the refetch off.
         val rated = all.count { it.rating != null }
-        if (rated >= 3 && all.count { it.rating != null && it.reviewCount == null } > rated / 2) {
+        if (FanoutDials.slimRefetch(cal) && rated >= 3 && all.count { it.rating != null && it.reviewCount == null } > rated / 2) {
             delay(app.vela.core.util.Jitter.around(1200))
             val healed = coroutineScope { terms.map { term -> async { fetchTerm(term) } }.awaitAll().flatten() }
             if (healed.any { it.reviewCount != null }) {
@@ -915,7 +920,9 @@ class GoogleMapsDataSource @Inject constructor(
         // planning fetch but can hold a reroute past NavSession's hard deadline on a flaky cell
         // link, so the fetch gets canceled mid-flight and the driver waits on the next attempt
         // (issues #185/#236). The recheck loop upgrades the lean result minutes later anyway.
+        // Google's own tries are dials (`DirectionsDials`), with the same 1 and 3 as defaults.
         val tries = if (urgent) 1 else 3
+        val googleTries = DirectionsDials.tries(urgent, calibration.current())
         // BOUNDED fetches (issue #557): a reroute carries its deadline in. A diagnostics export
         // showed FOSSGIS's car router hanging while its foot router answered: each urgent attempt
         // sat 20 s on the open router (the shared client's timeouts) and never consulted Google or
@@ -972,8 +979,8 @@ class GoogleMapsDataSource @Inject constructor(
                 val viaD = if (phoneFirst) abandonableAsync { viaCall() } else async { viaCall() }
                 // Same urgent grace as the single-destination path below (issue #397).
                 val gD = if (bounded) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
-                    googleDirectionsRetried(origin, destination, mode, tries, avoidTolls, avoidHighways, avoidFerries, waypoints)
-                } else async { googleDirectionsRetried(origin, destination, mode, tries, avoidTolls, avoidHighways, avoidFerries, waypoints) }
+                    googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints)
+                } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints) }
                 // PHONE FIRST for a trip with stops: the legs chained on the downloaded region.
                 val phoneD = if (phoneFirst) {
                     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
@@ -1169,8 +1176,8 @@ class GoogleMapsDataSource @Inject constructor(
             val gAskedMs = budget.elapsedMs()
             val gTookMs = java.util.concurrent.atomic.AtomicLong(-1L)
             val googleD = if (bounded) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
-                googleDirectionsRetried(origin, destination, mode, tries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
-            } else async { googleDirectionsRetried(origin, destination, mode, tries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
+                googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
+            } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
             // PHONE FIRST: an urgent reroute over a downloaded region computes the on-device route
             // in parallel and takes it when the open router is not back inside the short wait.
             val phoneD = if (phoneFirst) {
@@ -2171,17 +2178,17 @@ class GoogleMapsDataSource @Inject constructor(
      *  whose white, trafficless ETAs read minutes faster than anything traffic-aware and varied
      *  drastically between restarts (user real-drive report 2026-07-14). Two short backoff
      *  retries recover the routine blips; a genuinely unreachable Google still degrades to
-     *  free-flow exactly as before, just honestly rarer. */
-    private suspend fun googleDirectionsRetried(origin: LatLng, destination: LatLng, mode: TravelMode, tries: Int = 3, avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false, waypoints: List<LatLng> = emptyList()): List<Route> {
-        var routes: List<Route> = emptyList()
-        if (!app.vela.core.data.RoutingPrefs.googleTraffic) return routes
-        for (attempt in 0 until tries) {
-            if (attempt > 0) kotlinx.coroutines.delay(app.vela.core.util.Jitter.around(300L * attempt, 0.5))
-            routes = runCatching { googleDirections(origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, waypoints) }.getOrNull().orEmpty()
-            if (routes.isNotEmpty()) return routes
+     *  free-flow exactly as before, just honestly rarer. Tries and backoff are dials
+     *  ([DirectionsDials]). A refusal (HTTP 429, the sorry page, the consent wall) is not retried:
+     *  the next try gets the same answer and adds to the count that caused it. */
+    private suspend fun googleDirectionsRetried(origin: LatLng, destination: LatLng, mode: TravelMode, tries: Int, avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false, waypoints: List<LatLng> = emptyList()): List<Route> {
+        if (!app.vela.core.data.RoutingPrefs.googleTraffic) return emptyList()
+        val asked = DirectionsDials.retried(tries, DirectionsDials.retryMs(calibration.current())) {
+            googleDirections(origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, waypoints)
         }
-        diag.record("directions", "google directions empty after $tries attempt(s) — trafficless fetch")
-        return routes
+        if (asked.refused) diag.record("directions", "google refused directions (429, sorry or consent page) on try ${asked.tries}, not retried: trafficless fetch")
+        else if (asked.answer.isEmpty()) diag.record("directions", "google directions empty after $tries attempt(s): trafficless fetch")
+        return asked.answer
     }
 
     /** Google's keyless directions — now the FALLBACK router (OSRM unreachable) and the
@@ -2205,7 +2212,7 @@ class GoogleMapsDataSource @Inject constructor(
         )
         val url = "${cal.directionsEndpoint}&pb=${pb.enc()}"
         val routes = try {
-            DirectionsParser.parse(GoogleResponse.parse(get(url)), cal.directionsPaths)
+            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true)), cal.directionsPaths)
         } catch (e: CalibrationNeededException) {
             diag.record("drift", "directions parse drift: ${e.message}", url)
             throw e
@@ -2285,7 +2292,10 @@ class GoogleMapsDataSource @Inject constructor(
     private fun agedTag(b: Request.Builder, aged: Boolean): Request.Builder =
         if (aged && calibration.current().tune("agedSession", 1.0) >= 0.5) b.tag(app.vela.core.net.AgedSession::class.java, app.vela.core.net.AgedSession) else b
 
-    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http): String {
+    /** [refusals]: throw [GoogleRefusedException] when Google refused the request
+     *  ([GoogleRefusal]), so the caller can stop retrying. Off, a refusal is drift like any other
+     *  failed reply. */
+    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http, refusals: Boolean = false): String {
         val cal = calibration.current()
         val req = Request.Builder()
             .url(url)
@@ -2294,6 +2304,9 @@ class GoogleMapsDataSource @Inject constructor(
             .let { agedTag(it, aged) }
             .build()
         client.newCall(req).execute().use { resp ->
+            if (refusals && GoogleRefusal.refused(resp.code, resp.request.url)) {
+                throw GoogleRefusedException("HTTP ${resp.code} from ${req.url.encodedPath}")
+            }
             if (!resp.isSuccessful) {
                 throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
             }

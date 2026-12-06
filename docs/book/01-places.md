@@ -307,7 +307,8 @@ tiles.
 ### Google's own ranking, when Google is drawing
 
 In Google or Both mode, and wherever no archive covers the view, the pins come from a fan-out
-of 15 category searches (8 on a low-RAM or low-data device). Each is ordered by its own
+of 15 category searches (8 on a low-RAM or low-data device), fewer when the remote dial
+`ambientTerms` caps them, which keeps schools and parks. Each is ordered by its own
 relevance, so Vela computes one ranking:
 
 ```
@@ -380,10 +381,10 @@ Three rules also take the places' kinds (their icon groups):
 ### Both mode: which copy is drawn
 
 Google's copy wins a twin: its coordinate is the storefront and its rank comes from reviews.
-The fan-out waits until the view has settled for 1.5 s. The twin pass (`hideOpenTwins`) runs
-400 ms and 2 s after each upload, once the map has been still for `TWIN_PASS_STILL_MS`
-(700 ms). It compares the archive icons rendered on screen with the Google places drawn, and
-hides an archive pin when:
+The fan-out waits until the view has settled for 1.5 s (`ambientBothSettleMs`). The twin pass
+(`hideOpenTwins`) runs 400 ms and 2 s after each upload, once the map has been still for
+`TWIN_PASS_STILL_MS` (700 ms). It compares the archive icons rendered on screen with the Google
+places drawn, and hides an archive pin when:
 
 - its normalized name equals a Google place's within `DEDUPE_SAME_NAME_M` (150 m), or
 - `sameFuelLot` says they are one forecourt, or

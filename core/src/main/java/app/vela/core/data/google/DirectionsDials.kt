@@ -1,0 +1,56 @@
+package app.vela.core.data.google
+
+import app.vela.core.config.Calibration
+import app.vela.core.config.CalibrationStore
+
+/**
+ * How many times one route fetch asks Google for directions, and how long it waits between tries
+ * (SPEC 4.1), as the fleet runs it: compiled defaults, each overridable from the signed
+ * calibration's `tuning` map (SPEC 11) and clamped, so a bad push can neither stop the asks nor
+ * flood Google. A dial that is not a finite number is the default.
+ */
+object DirectionsDials {
+    /** Tries on a planning fetch. */
+    const val PLAN_TRIES = 3
+    /** Tries on a reroute under a deadline. */
+    const val REROUTE_TRIES = 1
+    /** The wait before retry n is this times n, jittered by half. */
+    const val RETRY_MS = 300L
+
+    private fun Calibration.dial(key: String, def: Double): Double = tune(key, def).takeIf { it.isFinite() } ?: def
+
+    /** Dials `directionsTries` (planning) and `directionsRerouteTries` (urgent), each 1 to 3. */
+    fun tries(urgent: Boolean, c: Calibration = CalibrationStore.latest): Int =
+        if (urgent) c.dial("directionsRerouteTries", REROUTE_TRIES.toDouble()).toInt().coerceIn(1, 3)
+        else c.dial("directionsTries", PLAN_TRIES.toDouble()).toInt().coerceIn(1, 3)
+
+    /** Dial `directionsRetryMs`, 200 to 5000. */
+    fun retryMs(c: Calibration = CalibrationStore.latest): Long = c.dial("directionsRetryMs", RETRY_MS.toDouble()).coerceIn(200.0, 5000.0).toLong()
+
+    /** What [retried] got: the answer (empty when no try answered), the tries spent, and whether
+     *  Google refused. */
+    data class Asked<T>(val answer: List<T>, val tries: Int, val refused: Boolean)
+
+    /**
+     * Asks [once] up to [tries] times until it answers something, pausing [retryMs] times the
+     * attempt number before each retry. An empty answer or a failure is retried: the keyless
+     * endpoint hands back an empty reply now and then, worst right after a burst of requests. A
+     * [GoogleRefusedException] ends it at once.
+     */
+    suspend fun <T> retried(
+        tries: Int,
+        retryMs: Long,
+        pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(app.vela.core.util.Jitter.around(it, 0.5)) },
+        once: suspend () -> List<T>,
+    ): Asked<T> {
+        var answer: List<T> = emptyList()
+        for (attempt in 0 until tries) {
+            if (attempt > 0) pause(retryMs * attempt)
+            val r = runCatching { once() }
+            answer = r.getOrNull().orEmpty()
+            if (answer.isNotEmpty()) return Asked(answer, attempt + 1, refused = false)
+            if (r.exceptionOrNull() is GoogleRefusedException) return Asked(answer, attempt + 1, refused = true)
+        }
+        return Asked(answer, tries, refused = false)
+    }
+}

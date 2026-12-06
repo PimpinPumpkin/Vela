@@ -71,7 +71,14 @@ region. Directions requests are not rewritten.
 
 The search box's suggestions come from Google's autocomplete endpoint (`suggestEndpoint`),
 because the search endpoint ranks a partial address by prominence over the whole window. The
-request goes out 320 ms after typing pauses ([chapter 6](06-search.md)).
+request goes out 320 ms after typing pauses, from the second character
+([chapter 6](06-search.md)).
+
+Google refuses a client it takes for a bot with HTTP 429, often after a redirect to its "sorry"
+page, and an EU session without the consent cookies lands on `consent.google.com`.
+`GoogleRefusal` reads both from the reply's status and its last URL (`CronetTransport` reports
+the end of a redirect as OkHttp does). Directions retry an empty or failed reply but never a
+refused one: the next try gets the same answer and adds to the count that caused it.
 
 ### The first answers of a new session
 
@@ -85,7 +92,8 @@ same request a few seconds later is complete. Three parts of the app handle this
 megabytes and parsing all of them together filled a 512 MB heap. The map sizes Google's places
 by review count, so a pool without counts draws flat. When at least 3 places are rated and more
 than half of those have no count, the fan-out runs once more about 1.2 s later, and its places
-go first in the merged pool so de-duplication keeps the complete copies.
+go first in the merged pool so de-duplication keeps the complete copies. The dial
+`ambientTerms` caps the searches and `ambientSlimRefetch` 0 turns the second run off.
 
 A name search that lands on one branch of a chain looks up the other branches with 1 to 5
 extra requests, one of them the plain search again when the first reply was stripped. With
@@ -195,6 +203,18 @@ the file that reads it. The ones on the Google path:
 | `nativeReviewFeed` | 0 | 1 asks the review feed for the first reviews |
 | `placeTries`, `placeRetryMs`, `placeRetryStepMs` | 3, 2500, 1000 | the per-place retry schedule |
 | `ambientFanoutPermits` | 4 | parallel parses in the map fan-out, read at process start |
+| `directionsTries`, `directionsRerouteTries`, `directionsRetryMs` | 3, 1, 300 | Google directions tries per planning fetch and per reroute (1 to 3), and the backoff step (200 to 5000 ms) |
+| `recheckSec`, `crawl*`, `degradedRecheckSec`, `degradedTries`, `offLineRecheckM` | SPEC 4.6 | a drive's traffic re-checks |
+| `ambientTerms`, `ambientSlimRefetch` | 15, 1 | searches per map fan-out (1 to 15, schools and parks kept first) and the cold-start refetch |
+| `ambientMinZoom`, `ambientMoveM`, `ambientZoomDelta` | 14, 180, 0.8 | the map asks for Google's places from this zoom (13 to 17), after a pan (50 to 2000 m) or a zoom change (0.3 to 3) |
+| `ambientSettleMs`, `ambientBothSettleMs`, `ambientFreshSec`, `ambientPrefetch` | 300, 1500, 180, 1 | the wait after the view settles (100 to 3000 ms; Both mode 300 to 5000), how long a covering fetch is reused (0 to 1800 s), the neighbor prefetch |
+| `suggestDebounceMs`, `suggestMinChars` | 320, 2 | autocomplete after this pause (150 to 1500 ms), from this many characters (2 to 5) |
+| `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike`, `modeEtaTransit` | 1 each | the other modes' times fetched when directions open |
+| `photosCacheSec`, `reviewsCacheSec`, `detailsCacheSec` | 21600, 21600, 900 | per-place cache ages (60 to 86400 s) |
+| `takeoutGapMs` | 400 | the gap between a Takeout import's lookups (250 to 5000 ms) |
+
+The dials that set how often the app asks Google are clamped, so a bad push can neither stop a
+feature nor flood Google, and a value that is not a finite number is the compiled default.
 
 The live bundle sets `webProxy` to 1 for every install. Its other dials are
 `ambientFanoutPermits`, three browse zooms, `overlayCoverFrac`, `ambientCapMin`,
@@ -353,7 +373,8 @@ Google often answers a place's first request stripped, so each one-request piece
 `placeTries` tries (3). The wait before a retry is `placeRetryMs` (2500 ms) plus
 `placeRetryStepMs` (1000 ms) for each later try, jittered. Details retry while popular times
 are missing. Answers are cached per place for the life of the process: photos and the feed for
-6 hours, details for 15 minutes because popular times are read against the current hour.
+6 hours, details for 15 minutes because popular times are read against the current hour
+(dials `photosCacheSec`, `reviewsCacheSec`, `detailsCacheSec`).
 
 The switches that put a piece back on its page:
 

@@ -24,6 +24,17 @@ object RecheckDials {
     /** A crawl this long over starts the count again. Dial `crawlResetSec`, 30 to 600. */
     fun crawlResetMs(c: Calibration = CalibrationStore.latest): Long = (c.dial("crawlResetSec", NavSession.CRAWL_RESET_MS / 1000.0).coerceIn(30.0, 600.0) * 1000).toLong()
 
+    /** The interval while the route is degraded or off Google's line (the fast heal). Dial
+     *  `degradedRecheckSec`, 10 to 120, never over [recheckMs]. */
+    fun degradedRecheckMs(c: Calibration = CalibrationStore.latest): Long = minOf((c.dial("degradedRecheckSec", NavSession.DEGRADED_RECHECK_INTERVAL_MS / 1000.0).coerceIn(10.0, 120.0) * 1000).toLong(), recheckMs(c))
+
+    /** Fast-heal asks per degraded route. Dial `degradedTries`, 0 (fast heal off) to 10. */
+    fun degradedTries(c: Calibration = CalibrationStore.latest): Int = c.dial("degradedTries", NavSession.DEGRADED_FAST_TRIES.toDouble()).toInt().coerceIn(0, 10)
+
+    /** A route off Google's line still re-checks this near the end, while its fast heal lasts.
+     *  Dial `offLineRecheckM`, 100 to [NavSession.MIN_RECHECK_DISTANCE_M]. */
+    fun offLineMinRecheckM(c: Calibration = CalibrationStore.latest): Double = c.dial("offLineRecheckM", NavSession.OFF_LINE_MIN_RECHECK_M).coerceIn(100.0, NavSession.MIN_RECHECK_DISTANCE_M)
+
     /** Under this share of the step's own pace is a crawl. Dial `crawlFraction`, 0.1 to 0.8. */
     fun crawlFraction(c: Calibration = CalibrationStore.latest): Double = c.dial("crawlFraction", NavSession.CRAWL_FRACTION).coerceIn(0.1, 0.8)
 

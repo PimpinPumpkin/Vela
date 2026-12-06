@@ -582,6 +582,8 @@ OkHttp (no GREASE, ECH or ALPS)
   `zstd` is not sent.
 - Coil loads images through the shared client with `GoogleTransport.imageHeaders` in front, so
   photos carry the browser headers and ride Cronet.
+- Redirects are followed, and the reply's `request` is the last hop's, as OkHttp reports it, so
+  `GoogleRefusal` (4.1) sees a reply that landed on the sorry page or the consent wall.
 
 #### WebViews
 
@@ -713,7 +715,9 @@ requests per load, measured on a Pixel 9.
   retries.
 - Photos and details start a jittered 700 ms after the tap resolves.
 - Per-place cache, process lifetime, 80 places each: photos and the feed 6 hours
-  (`PHOTOS_CACHE_MS`, `REVIEWS_CACHE_MS`), details 15 minutes (`DETAILS_CACHE_MS`).
+  (`PHOTOS_CACHE_MS`, `REVIEWS_CACHE_MS`), details 15 minutes (`DETAILS_CACHE_MS`). Dials
+  `photosCacheSec`, `reviewsCacheSec` and `detailsCacheSec` (`PlaceCacheDials`), each 60 to
+  86,400 s.
 - Kill switches in `tuning` (1 = the one-request path, 0 = the page path): `nativePlacePhotos`
   (default 1), `nativeDetails` (default 1), `nativeReviewFeed` (default 0).
 - With `nativePlacePhotos` 0 the first batch is a page walk stopped at `FIRST_PHOTOS` (6).
@@ -723,7 +727,8 @@ requests per load, measured on a Pixel 9.
   throwaway view, at a quiet moment after the map settles, so Chromium's start does not land on
   the first place tap. Creating WebViews ahead of a cold search held results at 13 s against
   4 s.
-- The ambient neighbor prefetch runs only when Google is the sole places source.
+- The ambient neighbor prefetch runs only when Google is the sole places source, on an
+  unmetered network, and with dial `ambientPrefetch` on (the default).
 - A place with no category, rating, review count or featured review (`isListing()` false: an
   address or a pin) gets no Reviews tab, no review scrape, no popular-times placeholder and no
   limited-view note.
@@ -985,6 +990,13 @@ Driving to one destination: the open router and Google are asked at once, three 
 with backoff on a planning request (the open router's capped by `osrmTries`, 11). The line driven is Google's, because Google knows closures
 and traffic. The steps come from open data. A turn whose street cannot be confirmed goes out
 without a name.
+
+Google's tries are dials (`DirectionsDials`, SPEC 11): `directionsTries` (3, planning) and
+`directionsRerouteTries` (1, a reroute), each 1 to 3, and `directionsRetryMs` (300, 200 to 5000):
+the wait before retry n is that times n, jittered by half. An empty or failed reply is retried.
+A refusal is not, since the next try gets the same answer and adds to the count that caused it:
+HTTP 429, or a reply that landed on Google's sorry page (path `/sorry/`) or consent wall (host
+`consent.google.*`) (`GoogleRefusal`, the rule the health probe reports as BLOCKED).
 
 | Situation | Line | Steps | `RouteSource` |
 | --- | --- | --- | --- |
@@ -2841,14 +2853,16 @@ STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the 
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
 ```
 
-`RecheckDials` reads six of these from calibration's `tuning` (11.5), so the cadence can
+`RecheckDials` reads nine of these from calibration's `tuning` (11.5), so the cadence can
 change without a release, each clamped so a bad push can neither stop the re-checks nor flood
 Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
 (`CRAWL_RECHECK_INTERVAL_MS`, 20 to 120, never over `recheckSec`), `crawlTries`
 (`CRAWL_FAST_TRIES`, 0 to 10, 0 turns the crawl watch off), `crawlResetSec` (`CRAWL_RESET_MS`,
-30 to 600), `crawlFraction` (`CRAWL_FRACTION`, 0.1 to 0.8) and `crawlMinPaceMps`
-(`CRAWL_MIN_PACE_MPS`, 5 to 30). A missing or non-number dial is the compiled value. PRIVACY.md
-states the clamped range.
+30 to 600), `crawlFraction` (`CRAWL_FRACTION`, 0.1 to 0.8), `crawlMinPaceMps`
+(`CRAWL_MIN_PACE_MPS`, 5 to 30), `degradedRecheckSec` (`DEGRADED_RECHECK_INTERVAL_MS`, 10 to
+120, never over `recheckSec`), `degradedTries` (`DEGRADED_FAST_TRIES`, 0 to 10, 0 turns the fast
+heal off) and `offLineRecheckM` (`OFF_LINE_MIN_RECHECK_M`, 100 to 1,500). A missing or
+non-number dial is the compiled value. PRIVACY.md states the clamped range.
 
 A car crawling where the route expected it to move rechecks on `CRAWL_RECHECK_INTERVAL_MS`, up
 to `CRAWL_FAST_TRIES` times per crawl (`NavSession.crawling`, issue #973). Each trusted fix adds
@@ -2919,7 +2933,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   turning the car round adopts the open router's route, and that route keeps the open router's
   way into the destination, which can be the street next to the right one (a real drive,
   2026-11-17). Such a route is re-checked on the fast cadence, and down to
-  `OFF_LINE_MIN_RECHECK_M` (300 m) from the end instead of `MIN_RECHECK_DISTANCE_M`.
+  `OFF_LINE_MIN_RECHECK_M` (300 m, dial `offLineRecheckM`) from the end instead of
+  `MIN_RECHECK_DISTANCE_M`.
 - Same road (`RouteGeometry.sameRoad`: every point along the candidate, every 50 m or more
   with at most 400 read, past its first 100 m, within 40 m of the current line): never offered.
   Its lower time is fresher traffic, and the recalibration above has taken it.
@@ -4257,6 +4272,7 @@ Sacramento under `hl=it`, 849 drew as `default` by category and 87 by type.
 
 #### Both mode
 
+The fan-out waits until the view has been still for `ambientBothSettleMs` (1.5 s, 5.4).
 Google wins a twin: its point is the storefront and its rank comes from review counts.
 `hideOpenTwins` is debounced (400 ms and 2 s after an upload, camera still for
 `TWIN_PASS_STILL_MS`, 700); a pass costs 80 to 190 ms in Manhattan on a Pixel 4a.
@@ -4581,11 +4597,21 @@ sinks.
 - Slim flavor: a fresh session's first seconds return rating without review count.
   `nearbyPlaces` detects it (at least 3 rated, a majority without counts) and refetches once
   about 1.2 s later, healed places first so `distinctBy` keeps the rich copy. Before diagnosing
-  a flat ambient layer, check whether the pool's counts are null.
+  a flat ambient layer, check whether the pool's counts are null. Dial `ambientSlimRefetch` 0
+  turns the refetch off (`FanoutDials`).
 - Fan-out: `nearbyPlaces` fires 15 category requests (8 on the lean path), each parsed whole
   into a JSON tree of roughly 30 MB in a dense area. A `Semaphore(4)` (`ambientFanoutPermits`,
   read at construction) bounds them; unbounded, a fresh launch held about 400 MB of parse trees
   (Pixel 9). Do not unbound it.
+- Dial `ambientTerms` (15, 1 to 15) caps the terms of either set. The cap keeps terms in
+  `FanoutDials.KEEP_ORDER`, with school and park right after "places" because nothing else draws
+  them while the ambient layer hides the basemap's icons, so a cap of 3 or more keeps them and a
+  cap of 8 is the lean set. The terms kept are asked in the set's own order.
+- `maybeLoadAmbientPois` asks from `ambientMinZoom` (14, 13 to 17; below it the dots clear),
+  after a pan of `ambientMoveM` (180 m, 50 to 2,000) or a zoom change of `ambientZoomDelta`
+  (0.8, 0.3 to 3), `ambientSettleMs` (300 ms, 100 to 3,000) after the view settles, or
+  `ambientBothSettleMs` (1,500 ms, 300 to 5,000) in Both mode. Each is a dial in `AmbientDials`,
+  read through `AppTune`. Dial `ambientPrefetch` 0 turns off the neighbor prefetch (3.7).
 - Partial paints escalate their batch (25 places, then 50 more, then 80 more once 100 are
   painted), because each re-runs whole-layer placement. A partial never shrinks the painted set.
 - Offline or with Google off (`googleOff()`), `maybeLoadAmbientPois` returns after the cache
@@ -4597,9 +4623,9 @@ sinks.
 - `ambient_cache.json` holds 32 areas of 200 slim places (14-day TTL, write-through from
   non-empty results, blank areas dropped at load). Entries carry their fetch span and a hit is
   within `span * 0.45`. The cache repaint is unconditional.
-- A fetch under `AMBIENT_FRESH_MS` (3 min) old that still covers the view is served as is:
-  Google's ranking jitters between identical requests, and the tap-frame camera shift trips the
-  moved gate.
+- A fetch under `ambientFreshSec` (180 s, 0 to 1,800) old that still covers the view is served
+  as is: Google's ranking jitters between identical requests, and the tap-frame camera shift
+  trips the moved gate. An area loaded from `ambient_cache.json` is never fresh.
 
 ### 5.5 Tap resolution
 
@@ -4905,7 +4931,10 @@ when the feature ids match. Two requests at most.
 #### Suggestions and addresses
 
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
-  the keyless `/s?tbm=map&suggest=p` call biased to the viewport). A row without a location
+  the keyless `/s?tbm=map&suggest=p` call biased to the viewport). It goes out once typing has
+  paused for `suggestDebounceMs` (320 ms, 150 to 1,500) and only from `suggestMinChars`
+  characters (2, 2 to 5) (`SuggestDials`). A newer keystroke cancels a pending one. Local
+  suggestions start at 2 characters whatever the dial says. A row without a location
   runs as a search, and so does a row of kind 2 (search) or 3 (chain) with no feature id
   (`SuggestParser`, `suggestPaths.kind`): its location is a town's center and its title is the
   whole query ("Olive Garden near Sacramento, CA"). Kind 0 rows are places and addresses, some
@@ -5356,8 +5385,9 @@ the shared 12 s timeout cuts it off.
   (`importTakeoutCsv` starts them with `async` and awaits), one import at a time
   (`ImportResult.Busy` for a second), so leaving Settings neither loses nor cancels them; the
   outcome (`MapViewModel.takeoutOutcome`) goes to the status card as well as to the caller's
-  toast. Listing rows are looked up `TAKEOUT_LOOKUP_GAP_MS` (400 ms) apart; a pin row waits for
-  nothing. The status card shows `settings_takeout_progress` every five rows.
+  toast. Listing rows are looked up `TAKEOUT_LOOKUP_GAP_MS` (400 ms, dial `takeoutGapMs`, 250
+  to 5,000) apart; a pin row waits for nothing. The status card shows
+  `settings_takeout_progress` every five rows.
   The list is saved every `TAKEOUT_SAVE_EVERY` (25) lookups as well as at the end, so an import
   Android stops part way keeps what it found; a running save is `TakeoutCsv.partial` (the places
   found so far, then the list's earlier places not found again yet), so it never shrinks the list
@@ -7987,6 +8017,11 @@ or last chip scrolls the row all the way to that end.
   the picker to the summary, so the map shows the step, and `startNav` clears the previewed
   step.
 - Off: the classic `DirectionsPanel`, which lists every route. Transit always uses it.
+- The other modes' times on the tabs are fetched in the background when directions open
+  (`MapViewModel.prefetchModeEtas`): drive, walk and bike from the routers, then transit, a
+  hidden Google page load. Dials `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike` and
+  `modeEtaTransit` (`ModeEtaDials`, default 1) turn each off; that tab then has a time once it is
+  opened.
 - Swap (`swapDirections`) flips `directionsReversed`: the place becomes the start and
   `directionsOrigin` (or your position) the end, so on a swapped trip the End row edits the
   origin. "Choose on map" keeps the end as shown in `pickOnMap` (`shownPick`), so the banner and

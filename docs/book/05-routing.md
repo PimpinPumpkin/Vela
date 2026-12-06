@@ -42,8 +42,10 @@ Transit directions are [chapter 9](09-transit.md).
 ### Driving online: Google's line
 
 A planning request asks Google and the open router at the same time, each up to three times
-with a short jittered backoff. The line you drive is Google's top route, because Google knows
-about closures and traffic and the open router does not. The steps come from open data.
+with a short jittered backoff. Google's tries and backoff are remote dials, and Google is not
+asked again once it refuses ([chapter 7](07-talking-to-google.md)). The line you drive is
+Google's top route, because Google knows about closures and traffic and the open router does
+not. The steps come from open data.
 `GoogleMapsDataSource.directions` runs the request and `HybridRoute` joins the pieces.
 
 ### A turn Google takes that OpenStreetMap bans

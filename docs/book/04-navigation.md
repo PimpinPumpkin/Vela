@@ -438,6 +438,9 @@ FASTER_THRESHOLD_S            = 90        // an offer must save more than this
 MIN_PLAUSIBLE_ETA_FRACTION    = 0.4       // a candidate under 40% of the time left is a bad route
 ```
 
+The first three, and how near the end a route off Google's line still re-checks, are remote
+dials with clamps (`RecheckDials`, SPEC 4.6), so the cadence can change without a release.
+
 While driving, the session asks for the route again from where you are. It skips the recheck
 while off route and while an offer is on screen. A drive on a degraded route, most often one
 planned on the phone's own router because the network dropped as it started (leaving home Wi-Fi),

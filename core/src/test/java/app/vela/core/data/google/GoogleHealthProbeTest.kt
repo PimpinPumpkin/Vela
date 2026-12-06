@@ -75,8 +75,8 @@ class GoogleHealthProbeTest {
         val req = Request.Builder().url(url).browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER).build()
         http.newCall(req).execute().use { r ->
             val body = r.body?.string().orEmpty()
-            val finalUrl = r.request.url.toString()
-            if (r.code == 403 || r.code == 429 || "/sorry/" in finalUrl || "consent.google" in finalUrl) {
+            // The app's own refusal rule (a 429, the sorry page, the consent wall), plus a 403.
+            if (r.code == 403 || GoogleRefusal.refused(r.code, r.request.url)) {
                 throw Blocked("HTTP ${r.code} ${r.request.url.encodedPath}")
             }
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code} ${r.request.url.encodedPath}")

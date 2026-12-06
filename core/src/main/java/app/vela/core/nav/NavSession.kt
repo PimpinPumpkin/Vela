@@ -1267,11 +1267,11 @@ class NavSession @Inject constructor(
         }
         // A car on a route that is not Google's line (a reroute that had to take the open
         // router's) is back on Google's line within seconds of a re-check that brings it forward,
-        // so the fast cadence asks for it, and asks down to [OFF_LINE_MIN_RECHECK_M] from the
-        // end: the open router's way into the destination is where it goes wrong.
+        // so the fast cadence asks for it, and asks down to [OFF_LINE_MIN_RECHECK_M] (dial) from
+        // the end: the open router's way into the destination is where it goes wrong.
         val offLine = currentRoute != null && mode == TravelMode.DRIVE && RouteHeal.offGoogleLine(currentRoute)
         val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute) || offLine)
-        val fastHeal = degraded && degradedFastRechecks < DEGRADED_FAST_TRIES
+        val fastHeal = degraded && degradedFastRechecks < RecheckDials.degradedTries()
         // A car crawling where the route expected it to move is in traffic the route does not
         // show yet: it asks again sooner, a few times per crawl, until the jam shows or the car
         // moves on (`crawling`).
@@ -1281,11 +1281,11 @@ class NavSession @Inject constructor(
         val fastCrawl = crawl && crawlFastRechecks < crawlTries
         // Spread by +/-25%, redrawn after every recheck: an exact 120 s beat is a rhythm every
         // install shares (see Jitter).
-        val interval = ((when { fastHeal -> DEGRADED_RECHECK_INTERVAL_MS; fastCrawl -> RecheckDials.crawlRecheckMs(); else -> RecheckDials.recheckMs() }) * recheckSpread).toLong()
+        val interval = ((when { fastHeal -> RecheckDials.degradedRecheckMs(); fastCrawl -> RecheckDials.crawlRecheckMs(); else -> RecheckDials.recheckMs() }) * recheckSpread).toLong()
         // A stand-in that waited for a turn to pass asks again soon, whatever the cadence.
         val retryDue = standInRetryAtMs in 1..now
         if (!retryDue && now - lastRecheckMs < interval) return
-        if (nav.offRoute || nav.remainingDistance < (if (offLine && fastHeal) OFF_LINE_MIN_RECHECK_M else MIN_RECHECK_DISTANCE_M)) return
+        if (nav.offRoute || nav.remainingDistance < (if (offLine && fastHeal) RecheckDials.offLineMinRecheckM() else MIN_RECHECK_DISTANCE_M)) return
         if (recheckJob?.isActive == true) return
         // An offer is already on screen — don't fetch/re-speak over it every interval.
         if (_state.value.fasterRoute != null) return
@@ -2046,21 +2046,21 @@ class NavSession @Inject constructor(
         /** A paused drive resumes itself only going within this of the route's own way. */
         const val AUTO_RESUME_DEG = 45.0
         const val RECHECK_INTERVAL_MS = 120_000L   // re-check traffic every ~2 min
-        const val DEGRADED_RECHECK_INTERVAL_MS = 20_000L // fast heal cadence while the route is degraded
+        const val DEGRADED_RECHECK_INTERVAL_MS = 20_000L // fast heal cadence while the route is degraded (RecheckDials)
         const val NETWORK_BACK_MIN_GAP_MS = 10_000L // [onNetworkBack] at most this often
         const val BACK_TO_ROUTE_BEHIND_M = 500.0  // the way back may point this far behind where the car left the route
         const val REJOIN_MIN_LEFT_MS = 3_000L     // a reroute asks for the way back only with this much of its deadline left
         const val STAND_IN_RETRY_MS = 15_000L     // a stand-in whose new first turn was out of reach asks again after this
         const val STAND_IN_TURN_RETRY_MS = 6_000L // ...and one whose Google route turned the car round, once past the corner
         const val STAND_IN_TURN_WAITS = 4         // asks per stand-in before a turning-round Google route is taken as meant
-        const val DEGRADED_FAST_TRIES = 6          // ~2 min of fast heal attempts per degraded route
+        const val DEGRADED_FAST_TRIES = 6          // ~2 min of fast heal attempts per degraded route (RecheckDials)
         // A recheck candidate whose sampled points all sit within this of the current route line
         // counts as the SAME course -> its fresh ETA recalibrates the shown arrival time. Tighter
         // than the 700 m divergence default: a parallel arterial can sit inside 700 m of a highway
         // for miles, and calibrating our ETA from a route we are not driving would lie.
         const val SAME_COURSE_M = 250.0
         const val MIN_RECHECK_DISTANCE_M = 1_500.0 // don't bother near the destination
-        const val OFF_LINE_MIN_RECHECK_M = 300.0    // ...except to bring back Google's line (RouteHeal.offGoogleLine)
+        const val OFF_LINE_MIN_RECHECK_M = 300.0    // ...except to bring back Google's line (RouteHeal.offGoogleLine; RecheckDials)
         /** A recheck starts only from a fix rated this good or better. */
         const val RECHECK_MAX_ACC_M = 30.0
         /** What a recheck brings back is taken only when the last trusted fix is this recent... */

@@ -43,4 +43,29 @@ class RecheckDialsTest {
         // A dial that is not a number is the default.
         assertEquals(NavSession.RECHECK_INTERVAL_MS, RecheckDials.recheckMs(with("recheckSec" to Double.NaN)))
     }
+
+    @Test fun theDegradedFastHealIsADialWithinClamps() {
+        val c = Calibration.DEFAULT
+        assertEquals(NavSession.DEGRADED_RECHECK_INTERVAL_MS, RecheckDials.degradedRecheckMs(c))
+        assertEquals(NavSession.DEGRADED_FAST_TRIES, RecheckDials.degradedTries(c))
+        assertEquals(NavSession.OFF_LINE_MIN_RECHECK_M, RecheckDials.offLineMinRecheckM(c), 0.0)
+        val pushed = with("degradedRecheckSec" to 30.0, "degradedTries" to 3.0, "offLineRecheckM" to 600.0)
+        assertEquals(30_000L, RecheckDials.degradedRecheckMs(pushed))
+        assertEquals(3, RecheckDials.degradedTries(pushed))
+        assertEquals(600.0, RecheckDials.offLineMinRecheckM(pushed), 0.0)
+        val low = with("degradedRecheckSec" to 0.0, "degradedTries" to -1.0, "offLineRecheckM" to 0.0)
+        assertEquals(10_000L, RecheckDials.degradedRecheckMs(low))
+        assertEquals(0, RecheckDials.degradedTries(low)) // 0 turns the fast heal off
+        assertEquals(100.0, RecheckDials.offLineMinRecheckM(low), 0.0)
+        val high = with("degradedRecheckSec" to 1e9, "degradedTries" to 1e9, "offLineRecheckM" to 1e9)
+        assertEquals(120_000L, RecheckDials.degradedRecheckMs(high))
+        assertEquals(10, RecheckDials.degradedTries(high))
+        assertEquals(NavSession.MIN_RECHECK_DISTANCE_M, RecheckDials.offLineMinRecheckM(high), 0.0)
+        // Never slower than the normal cadence, and a non-number is the default.
+        assertEquals(60_000L, RecheckDials.degradedRecheckMs(with("recheckSec" to 60.0, "degradedRecheckSec" to 120.0)))
+        val bad = with("degradedRecheckSec" to Double.POSITIVE_INFINITY, "degradedTries" to Double.NaN, "offLineRecheckM" to Double.NaN)
+        assertEquals(NavSession.DEGRADED_RECHECK_INTERVAL_MS, RecheckDials.degradedRecheckMs(bad))
+        assertEquals(NavSession.DEGRADED_FAST_TRIES, RecheckDials.degradedTries(bad))
+        assertEquals(NavSession.OFF_LINE_MIN_RECHECK_M, RecheckDials.offLineMinRecheckM(bad), 0.0)
+    }
 }

@@ -61,7 +61,9 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md).
 1. Under two characters everything clears.
 2. `localMatches()` matches the text against your own data with no network, so those rows are
    instant.
-3. It waits 320 ms. A newer keystroke cancels the pending one.
+3. Under `suggestMinChars` characters (2) it stops there. Otherwise it waits
+   `suggestDebounceMs` (320 ms), and a newer keystroke cancels the pending one. Both are remote
+   dials, clamped to 2 to 5 characters and 150 to 1,500 ms ([chapter 7](07-talking-to-google.md)).
 4. If the text looks like an address, two lookups start in parallel: Photon when it starts with
    a house number and a word (`PhotonGeocoder.looksLikeAddress`), and the on-device geocoder
    when it starts with a digit or names a street type (`OfflineAddressStore.looksLikeAddress`).
