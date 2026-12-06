@@ -1017,6 +1017,14 @@ Found reading everything since 0.4.1912 and not fixed yet.
   never starts, or read a voice mode Vela publishes to it. Neither has been tried. Until then
   Gearslip's own Spoken directions switch is the way to silence it.
 
+- The car map looks choppy next to OsmAnd in Gearslip and its forks (Gearslip #99, issue 179).
+  It is drawn by `MapSnapshotter`, one still picture at a time: the render loop ticks every 70 ms
+  (`TICK_MS`), so it tops out near 14 frames a second, and each snapshot took 37 ms median, 51
+  ms at the 90th percentile, on a 4a at 1280 x 720. A small step: a shorter tick, measured on the
+  Desktop Head Unit for frame rate and heat. The real fix: a live `MapView` drawn into the car's
+  surface through a `VirtualDisplay`, a rewrite of `CarMapRenderer`. Car work waits behind the
+  phone app.
+
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a
   bundled outline set from Natural Earth (public domain; countries, plus states and provinces in
