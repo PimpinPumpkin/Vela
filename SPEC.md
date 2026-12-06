@@ -8419,8 +8419,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   `NavSession.state` and, when a drive starts on the car or on the phone, pops to the landing
   screen and pushes the drive screen. `onCreateScreen` returns the drive screen over the landing
   screen when the car connects during a drive.
-- A map surface whose locks fail for `CarMapRenderer.STUCK_SURFACE_MS` (2 s) is stuck on a dead
-  Vela process's connection. The session pushes `MapReloadCarScreen`, a loading `ListTemplate`,
+- A map surface whose locks (snapshots) or probes (the live map) fail for
+  `CarMapRenderer.STUCK_SURFACE_MS` (2 s) is stuck on a dead Vela process's connection. The session pushes `MapReloadCarScreen`, a loading `ListTemplate`,
   which pops 300 ms after the host destroys the surface (3 s at most), and the host gives the map
   a new one. Once until a lock works again.
 - Screens: `MainCarScreen` (the landing, below) to `SearchCarScreen` (`SearchTemplate`) to
@@ -8537,8 +8537,7 @@ the same `:core` singletons as the phone (`CarDeps`).
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
-- When a snapshot returns, the car splits the current route at the displayed arrow's projection
-  inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
+- Each frame splits the current route at the displayed arrow's projection inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
   at that point, and the gray stroke ends and the ahead stroke starts there. The remaining part of that segment keeps
   its full segment's traffic grade (first span containing the midpoint, end exclusive), or
   lavender while paused. Off route, without a puck or without a match within `SNAP_MAX_M`
@@ -8564,17 +8563,93 @@ the same `:core` singletons as the phone (`CarDeps`).
 
 The map:
 
-- The map is MapLibre's public `MapSnapshotter` rendered to a bitmap and drawn on the car
-  surface. One `CarMapRenderer` lives for the session. A renderer per screen freezes the map.
+- One `CarMapRenderer` lives for the session and owns the map's state: the location feed, the
+  camera, the gestures and the overlay drawing. A renderer per screen freezes the map. It draws
+  the map two ways, chosen at each new surface by the `carLiveMap` dial (11.5, default 1): the
+  live map (`CarLiveMap`) or snapshots. Both take the same camera (`cameraFor`, a `CarCam`) and
+  paint the overlays with the same canvas code through a `CarProjector`.
+- The live map is a MapLibre `MapView` in a `Presentation` on a `VirtualDisplay`
+  (`VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY`) made on the host's surface at its size and dpi. It
+  renders on its own GL thread at the display's rate. Its pixel ratio is 1, as the snapshots', so
+  the camera math and every size in this section are surface pixels. It is a `SurfaceView` unless
+  the phone's `texture_render` is set, with no gestures, compass, logo or attribution of its own.
+- The live map's surface lifecycle:
+  - A surface with no display on it is probed first: a copy of the `Surface` object, made through
+    a `Parcel`, takes a lock, posts one frame in the map's background color and is released, which
+    frees the connection again. A display on a surface that a dead Vela process still holds draws
+    nothing and reports nothing. A probe that fails for `STUCK_SURFACE_MS` (2 s) pushes
+    `MapReloadCarScreen`, as a failed snapshot lock does, and retries every 500 ms meanwhile.
+  - A new `Surface` object, as each screen change delivers, gets the display with
+    `VirtualDisplay.setSurface` once the old object is released.
+  - A new size resizes the display and builds a new presentation and map, because Android dismisses
+    a presentation whose display's metrics change. A presentation dismissed for any other reason is
+    built again, and a fourth such dismissal in a session (`DISMISSALS_MAX`, 3) counts as a failure.
+  - `onSurfaceDestroyed` takes the display off the surface (`setSurface(null)`) and pauses and
+    stops the `MapView` before the surface object is released. The session's end releases the map,
+    the presentation and the display.
+- A frame loop on the main thread's `Choreographer` steps the renderer (`liveFrame`) and moves the
+  camera with `moveCamera` when it changed (`CarCam.near`). It steps at no more than the cap, the
+  display's rate held between 30 and 60 (`CarLiveMath.capFor`) and 30 while the phone is hot
+  (`HeatCap`), which also goes to `MapView.setMaximumFps`. It stops after `IDLE_FRAMES` (3) frames
+  with nothing moved, set or gliding; a fix, a state change, a gesture or a new surface wakes it,
+  so a parked map draws nothing. The overlay view draws again on a wake, when the arrow moves
+  0.3 px or turns 0.3 degrees on the screen, and on each camera move while the preview's bubbles or
+  result pins show.
+- A jump of the camera (a zoom button, recenter, the overview, a preview, results, a framing
+  again) glides from the camera shown to the new one over `CarLiveMath.GLIDE_MS` (350 ms,
+  smoothstep), with the target still moving under it. A finger moves the camera at once. The
+  drive's overview is framed again once the car has moved `OVERVIEW_STEP_M` (25 m), or when the
+  route or the fit area changed.
+- The live map loads the snapshots' style: the patched style JSON through `CarStyle.inject`, or
+  the plain URL until that file exists, checked every 2 s and then loaded again. The palette goes on
+  through `StyleHost` when the style loads. Until then the overlay view covers the map in the
+  background color, since a style handed over as JSON can draw a frame before its load callback.
+  `applyOverlays` (the traffic raster, the place icon tiers) runs on each frame step and sets a
+  layer only when its state changes.
+- On the live map the route, the preview's routes, the turn arrows, the destination and the
+  corridor furniture are style layers (`CarLiveLayers`, ids `vela-car-*`) in the snapshot path's
+  colors and pixel widths. The lines and arrows sit under the first label above the last
+  `bridge_` layer, where the phone seats its route (`CarLiveMath.routeAnchor`); the furniture and
+  the destination go on top. Data goes up only when it changes. The drive's line is three pieces:
+  the whole route in the driven gray, the line ahead from the piece's start split by traffic grade
+  (each segment takes its midpoint's grade, the snapshots' rule, `CarLiveMath.runs`), and a
+  `PIECE_M` (400 m) piece with line metrics drawn over it at the line's width, whose gradient is
+  gray up to the arrow's cut and clear after it. Moving the cut is a paint change, made when it
+  crosses one of the gradient's 256 texels (about 1.6 m). A piece starts `PIECE_BEHIND_M` (60 m)
+  behind the cut and moves on when the cut comes within `PIECE_AHEAD_MIN_M` (80 m) of its end;
+  the line ahead goes up again with it. A turn arrow is two line layers and its head a symbol
+  turned and pitched with the map. The lights and stop signs are symbols sized by zoom stops from
+  `controlGlyphPx` (`CarLiveMath.glyphSizeStops`) and the other furniture circles, all from z13.5.
+  Style images are added at 160 dpi, which MapLibre reads as one pixel per pixel.
+- The puck, the preview's time bubbles, the result pins, the speed badge and limit sign, the road
+  pill and the credit are an overlay view over the map, drawn by the snapshot path's canvas code
+  with the map's projection and `FrontClip`.
+- The live map falls back to snapshots for the rest of the session when building or attaching it
+  throws, when it has drawn no frame `FIRST_FRAME_MS` (6 s) after it started (a style still
+  loading gets up to `STYLE_WAIT_MS`, 20 s), or when MapLibre reports a render error or a failed
+  shader compile. Snapshots start `LIVE_HANDOVER_MS` (300 ms) after the display is released,
+  because a lock fails while the display still holds the buffer queue. The dial set to 0 does the
+  same at the next surface, and set back to 1 the next surface goes live again.
+- `VelaCar` at debug level logs, once a second while the live map renders, `live map N fps` with
+  the frames, the worst gap between them, MapLibre's own figure (`setOnFpsChangedListener`) and the
+  cap, and `live map loop` with the frame loop's steps and camera moves.
+- On AARE's car preview on an Android 14 emulator whose GL is SwiftShader, at the Wilmington
+  fixture, the same three tilt eases drew 106 live frames in 18 s, with the frame loop at 59 steps
+  a second, and 120 snapshots in 19 s (median 106 ms each). The emulator's software GL bounds both
+  there. A phone's GPU has not been measured.
+- The snapshot path is MapLibre's public `MapSnapshotter` rendered to a bitmap and drawn on the
+  car surface with a canvas, one snapshot at a time, asked for every `TICK_MS` (70 ms) while
+  anything moves.
 - `onSurfaceAvailable` releases the `Surface` it held before taking the new one. A screen change
   delivers a new object for the same buffer queue, and the old object keeps the queue's CPU
   connection until it is released or collected. Until then `lockCanvas` fails on the new one
   and no frame is drawn. A failed lock logs once under `VelaCar`.
 - It resolves the same patched style file as the phone map (a plain style URL leaves the car on
   Noto) and takes the phone's palette through the `StyleLayers` interface
-  (`applyMapTheme(SnapshotterHost(...), dark, amoled)`). The palette is applied from the first
-  snapshot callback, because the style observer never fires for a style handed over as JSON, and
-  that first frame is discarded. It is re-applied when the car's day/night changes.
+  (`applyMapTheme(SnapshotterHost(...), dark, amoled)`; `StyleHost` on the live map). The snapshot
+  path applies the palette from the first snapshot callback, because the style observer never
+  fires for a style handed over as JSON, and that first frame is discarded. Both paths apply it
+  again when the car's day/night changes.
 - The snapshotter cannot add a layer or a source, so the layers the phone's `ensureLayers` adds
   to Liberty at runtime are written into the patched style's JSON before it loads (`CarStyle.inject`):
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
@@ -8600,13 +8675,14 @@ The map:
   snaps the puck to the route during a drive, glides it between the roughly 1 Hz fixes with
   `FollowEstimator`, and eases the heading (`BEARING_EASE` 0.22 per `TICK_MS` 70 ms tick), the
   camera bearing (`CAM_BEARING_EASE` 0.3, then equal to the heading), the tilt (`TILT_EASE` 0.05)
-  and the zoom (`ZOOM_EASE` 0.06). With Zoom to the next turn, `followZoom` frames the turn for
+  and the zoom (`ZOOM_EASE` 0.06). Each ease is taken in time, `1 - (1 - e)^(dt / 0.07)`
+  (`CarLiveMath.ease`), so a display frame and a snapshot tick follow the same curve. With Zoom to the next turn, `followZoom` frames the turn for
   the flatter of the camera's tilt now and the tilt it is heading for (`turnZoom` at the current
   tilt while it is more than `TILT_FRAME_SLACK_DEG` short of `tiltAt` of the solved zoom): framed
   for a tilt not yet reached, the turn slid off the top, under the turn card, where the view
   tilts up from top-down about a mile out on a freeway (#995). The solve also takes the arrow's
-  place under the snapshot's center (`belowCenterDp`, the arrow's row less half the surface
-  height): the snapshot moves its target rather than padding the view, so a tilted row above the
+  place under the camera's center (`belowCenterDp`, the arrow's row less half the surface
+  height): the camera moves its target rather than padding the view, so a tilted row above the
   arrow reaches less ground than the same row above the center. Taken as the center, the reach
   at 55 degrees was overstated about 2.6 times on an 800x480 head unit, and from about 1.5 km to
   0.3 km out at town speed the turn sat past the top of the map. A fix with no speed takes the distance since the last fix over
@@ -8649,23 +8725,24 @@ The map:
   distance from the surface's middle. A tilted camera draws the road straight ahead straight up
   only through that center, and with the target moved across, a straight road through an arrow
   234 px right of the middle of a 1280 px surface leaned 14 degrees toward it.
-- The route, its driven part, the destination and the dots along it are drawn on the snapshot
-  with `MapSnapshot.pixelForLatLng`, and only for ground in front of the camera. Tilted, the
+- On the snapshot path the route, its driven part, the destination and the dots along it are
+  drawn with `MapSnapshot.pixelForLatLng`, and only for ground in front of the camera; the live
+  map's overlay projects through the same clip. Tilted, the
   camera has ground behind it, and the projection answers for a point there with its mirror
-  image through the screen. `FrontClip` (`CarFraming.kt`), built with the camera each snapshot
-  is taken from, keeps the points no more than `CarFraming.behindLimitPx` behind the target:
+  image through the screen. `FrontClip` (`CarFraming.kt`), built with the camera each frame
+  is drawn with, keeps the points no more than `CarFraming.behindLimitPx` behind the target:
   `(1 - FRONT_MARGIN) * cameraDistance / sin(tilt)`, with `FRONT_MARGIN` 0.15, which at the drive
   tilt lands about six screen heights below the center. `project` drops a point past it, and
   `pathOf` ends the line at the crossing and picks it up where it comes back. Flat, there is no
   limit.
 - The arrow is the phone's puck bitmap, turned to its heading as the map draws it: a point
   `PUCK_AIM_PX` (40) ground pixels ahead of it along the heading is projected, and the arrow
-  points at it. The heading minus the snapshot's bearing is the flat answer and the fallback;
+  points at it. The heading minus the camera's bearing is the flat answer and the fallback;
   tilted, a turn on the ground is a wider turn in the picture.
 - A pan moves the center by the finger's travel in meters (`shiftCenter`). Reading the new center
   off the last snapshot's `latLngForPixel` adds the visible-area offset to every scroll event. A
   pinch keeps the point under the fingers in place. A fling decays exponentially (`FLING_TAU_S`
-  0.35 s, stops under `FLING_STOP_PX_S` 40 px/s), stepped by the render ticker and stopped by
+  0.35 s, stops under `FLING_STOP_PX_S` 40 px/s), stepped by the render loop and stopped by
   recenter, zoom, overview and route preview. The map recenters `RECENTER_MS` (6 s) after a pan.
 - From z13.5 the renderer draws the `CarBridge` lights and stop signs as the phone's glyphs
   (`trafficLightBitmap`, `stopSignBitmap`; issue #844), and rail crossings, speed humps, speed
@@ -9008,6 +9085,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `camLeadS` | 0.4 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow the drive camera aims; 0 aims at the arrow. Read every 2 s |
 | `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
+| `carLiveMap` | 1 | switch | remote+adb | `CarMapRenderer.kt` | the car screen's map is the live `MapView` (10.6); 0 draws it with snapshots. Read at each new car surface |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
 | `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |
 | `crawlMinPaceMps` | 12 (`CRAWL_MIN_PACE_MPS`) | 5 to 30 | remote+adb | `RecheckDials.kt` | a step timed slower than this, in m/s, never counts as a crawl |

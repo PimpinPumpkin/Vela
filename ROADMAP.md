@@ -1021,13 +1021,20 @@ Found reading everything since 0.4.1912 and not fixed yet.
   never starts, or read a voice mode Vela publishes to it. Neither has been tried. Until then
   Gearslip's own Spoken directions switch is the way to silence it.
 
-- The car map looks choppy next to OsmAnd in Gearslip and its forks (Gearslip #99, issue 179).
-  It is drawn by `MapSnapshotter`, one still picture at a time: the render loop ticks every 70 ms
-  (`TICK_MS`), so it tops out near 14 frames a second, and each snapshot took 37 ms median, 51
-  ms at the 90th percentile, on a 4a at 1280 x 720. A small step: a shorter tick, measured on the
-  Desktop Head Unit for frame rate and heat. The real fix: a live `MapView` drawn into the car's
-  surface through a `VirtualDisplay`, a rewrite of `CarMapRenderer`. Car work waits behind the
-  phone app.
+- The car map is a live map now (Gearslip #99, issue 179): a `MapView` in a `Presentation` on a
+  `VirtualDisplay` on the car's surface, at the display's rate up to 60 frames a second, in place
+  of `MapSnapshotter` stills that topped out near 14 (SPEC 10.6). Snapshots stay as the fallback,
+  by the `carLiveMap` dial or when the live map fails to draw. Seen on AARE's car preview on an
+  Android 14 emulator at the Wilmington fixture: the landing, search results, the route preview,
+  Go and a demo drive to Baltimore, day and night, a resize from AARE's home panel to full screen,
+  screen changes, the screen off and on, and the dial flipped both ways. That emulator's GL is
+  software, so both renderers drew about 6 frames a second there and the frame rate is not yet
+  measured; there the snapshot path also crashes in the emulator's GL driver (`Snapshotter`
+  thread) as a drive starts, and the live map does not. Not seen: a phone's GPU, a real head
+  unit, Google's Android Auto, the Desktop Head Unit, Gearslip, the stuck-surface probe, the
+  fallback firing on its own, and heat on a long drive. Open: with Vela in picture-in-picture over
+  a phone-side host (Gearslip, AARE) the phone's map draws beside the car's; whether to skip
+  picture-in-picture while a car session is live is the user's call.
 
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a
