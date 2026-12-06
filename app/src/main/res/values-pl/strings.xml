@@ -1017,8 +1017,8 @@
     <string name="nav_steps_handle_cd">Pokaż etapy</string>
     <string name="settings_route_trail">Droga za tobą</string>
     <string name="settings_route_trail_hint">Zachowuje przejechaną część trasy narysowaną na szaro za strzałką. Wył. ukrywa ją, więc rysowana jest tylko droga przed tobą.</string>
-    <string name="settings_bike_safe">Trasy rowerowe preferują ścieżki rowerowe i spokojne ulice</string>
-    <string name="settings_bike_safe_hint">Trasy rowerowe wybierają oznakowane szlaki rowerowe, pasy dla rowerów i ulice osiedlowe zamiast najszybszej drogi, tak jak wyznacza je Google. Korzysta z mapy offline tam, gdzie ją pobrałeś, w przeciwnym razie z otwartego routera online. Wył. daje zwykłą najszybszą trasę rowerową.</string>
+    <string name="settings_bike_safe">Trasy rowerowe prowadzą głównie przez ścieżki rowerowe i spokojne ulice</string>
+    <string name="settings_bike_safe_hint">Trasy rowerowe preferują oznakowane trasy rowerowe, ścieżki rowerowe i ulice osiedlowe zamiast najszybszej drogi, tak jak wyznacza trasy rowerowe Google. Korzysta z mapy offline, jeśli została pobrana a w przeciwnym razie z tras dostępnych online. Opcja „Wyłącz” wyznacza najszybszą trasę rowerową bez dodatkowych ograniczeń.</string>
     <string name="settings_route_picker">Wybór trasy w stylu Google</string>
     <string name="settings_route_picker_hint">Pokazuje jedną trasę naraz, pozostałe po dotknięciu z czasami na mapie a Start na dole. Wyłącz aby wrócić do klasycznego panelu Veli który pokazuje wszystkie trasy naraz.</string>
     <string name="settings_route_bar">Pasek drogi przed tobą</string>
@@ -1153,7 +1153,7 @@
         <item quantity="other">%1$d fragmentu ma nowszą wersję</item>
     </plurals>
     <string name="settings_confirm_end_nav">Pytaj przed zakończeniem nawigacji</string>
-    <string name="settings_confirm_end_nav_hint">Podczas jazdy system zawsze najpierw pyta o potwierdzenie. Gdy ta funkcja jest włączona czerwony symbol X również wymaga potwierdzenia.</string>
+    <string name="settings_confirm_end_nav_hint">Podczas jazdy system zawsze najpierw pyta o potwierdzenie. Gdy ta funkcja jest włączona, pytanie pojawia się również po kliknięciu czerwonego znaku X</string>
     <string name="nav_end_confirm_title">Zakończyć nawigację?</string>
     <string name="nav_end_confirm_body">Trasa i jej przystanki zostaną usunięte.</string>
     <string name="nav_end_confirm_end">Zakończ</string>
@@ -1684,7 +1684,7 @@
     <string name="place_bike_share_updated_now">Zaktualizowano przed chwilą</string>
     <string name="place_bike_share_own_bike">Twój rower</string>
     <string name="place_bike_share_now_only">Wypożyczanie rowerów służy teraz wyłącznie do oddawania rowerów</string>
-    <string name="place_bike_share_no_stops">Wypożyczania rowerów nie obsługuje jeszcze przystanków.</string>
+    <string name="place_bike_share_no_stops">Wypożyczania rowerów nie obsługuje jeszcze przystanków</string>
     <string name="place_bike_share_none">W tej chwili nie ma możliwości skorzystania z wypożyczalni rowerów</string>
     <string name="place_bike_share_at">%1$s w %2$s</string>
     <string name="place_bike_share_ebike">Rower elektryczny</string>
@@ -1706,8 +1706,8 @@
     <string name="place_bike_share_station">Stacja wypożyczalni rowerów</string>
     <plurals name="settings_backup_confirm_text">
         <item quantity="one">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
-        <item quantity="few">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
-        <item quantity="many">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienie). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
+        <item quantity="few">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawienia). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
+        <item quantity="many">Twoje ustawienia zostaną zastąpione tymi z pliku (zapisano %1$d ustawień). Wszystkie parametry dla których w pliku pozostawiono wartości domyślne powrócą do ustawień domyślnych. Następnie program Vela zostanie uruchomiony ponownie.</item>
         <item quantity="other">Je instellingen worden die uit het bestand (%1$d opgeslagen instellingen). Alles wat het bestand op de standaardwaarde liet staan, gaat terug naar de standaard. Daarna start Vela opnieuw.</item>
     </plurals>
     <string name="settings_backup_confirm_ok">Zastąp i uruchom ponownie</string>
