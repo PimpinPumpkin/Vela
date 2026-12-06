@@ -233,9 +233,6 @@ Things reviewers got stuck on, each small:
 
 On branches, waiting for checks on a phone or a car:
 
-- `car/live-map-2`: the car screen's map drawn live by MapLibre at up to 60 frames a second,
-  with the still-picture map as a fallback; the phone shows the next turn in place of its map
-  while a car screen is up; the car map follows "Road behind you".
 - `feat/light-in-bubble-2`: the blue street bubble at the next turn shows the light or stop sign
   the turn is at.
 - `feat/countdown-dismiss`: a prompt that goes away by itself shows the time left on the button
@@ -683,6 +680,11 @@ Each says what a check would look at. Take one off the list when it has been see
   the files in about 35 s, drew labeled streets from zoom 15 to 19 with the phone's own map open
   beside it, and went back to streaming 15 s after Wi-Fi returned. Not yet seen on a real head
   unit, with the world view and no fix, with Traffic on, or on a car Wi-Fi with no internet.
+- The live car map (`CarLiveMap`; Gearslip #99, issue 179; SPEC 10.6), with snapshots as the
+  fallback (`carLiveMap` 0 or a failed draw): seen on AARE's car preview on an Android 14 emulator. Not seen: a phone's GPU, a
+  real head unit, Google's Android Auto, the Desktop Head Unit, Gearslip, the stuck-surface probe,
+  the fallback firing on its own, and heat on a long drive. Open: in picture-in-picture over a
+  phone-side host the phone's map draws beside the car's.
 
 #### Recording and replay
 
@@ -788,12 +790,6 @@ Found reading everything since 0.4.1912 and not fixed yet.
   could speak a turn only while the hosted app's own guidance audio plays, which a muted Vela
   never starts, or read a voice mode Vela publishes to it. Neither has been tried. Until then
   Gearslip's own Spoken directions switch is the way to silence it.
-
-- The car map looks choppy next to OsmAnd in Gearslip and its forks (Gearslip #99, issue 179).
-  It is drawn by `MapSnapshotter`, one still picture at a time: the render loop ticks every 70 ms
-  (`TICK_MS`), so it tops out near 14 frames a second, and each snapshot took 37 ms median, 51
-  ms at the 90th percentile, on a 4a at 1280 x 720. A live map drawn into the car's surface is
-  on the branch `car/live-map-2` (In progress).
 
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a

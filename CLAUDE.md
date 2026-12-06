@@ -611,7 +611,8 @@ signed file the app fetches at launch (SPEC 11).
   `VelaNavTrace` (`setprop debug.vela.tune.navTraceLog 1`: the arrow's progress and headings per
   frame, for `scripts/mockdrive/lagcheck.py`).
 - The Android Auto desktop head unit shows Vela's car screens but skips the car's install
-  check. Book chapter 10 has the setup.
+  check. Book chapter 10 has the setup. Its console sends taps only; a pan or a pinch is injected
+  on Android Auto's display on the phone (`input -d`, `VELA_DISPLAY` for `two-finger.sh`).
 - Restore whatever a test changed on the phone.
 
 Checks to run before trusting a routing change: `core/nav/StepAudit`, then

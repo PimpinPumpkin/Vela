@@ -125,87 +125,136 @@ all the time and its battery use is unrestricted. Opening Vela on the phone star
 time with location (`MainActivity.onStart`), and from then on the car keeps its position with the
 phone locked. Android 10 has neither limit.
 
-### The map is snapshots
+### The map is a live map
 
-The host gives a navigation app a `Surface`, and MapLibre's live map is a View that needs a
-window. `CarMapRenderer` uses MapLibre's `MapSnapshotter`, which renders a camera position to a
-bitmap off screen. The renderer draws the bitmap on the car surface with a `Canvas`, then draws
-its own layers on top:
+The host gives a navigation app a `Surface`, and MapLibre's map is a View that needs a window.
+`CarLiveMap` makes a `VirtualDisplay` on that surface, puts a `Presentation` on the display and a
+plain `MapView` in it. The map then renders on its own GL thread into the car's surface at the
+display's rate, as on the phone. The `carLiveMap` dial turns it off ([SPEC 11.5](../../SPEC.md)),
+and then the map is drawn with snapshots, below.
 
-- The gray route meets the blue or traffic-colored line under the arrow, even between two map
-  points. On a road driven twice, the color follows the pass you are driving
-  ([SPEC 10.6](../../SPEC.md#106-android-auto)).
-- From zoom 13.5, lights and stop signs as the phone's glyphs, sized to the screen and the zoom,
-  and dots for level crossings, speed humps and cameras. With no route, the plate cameras in view
-  when "Surveillance cameras" is on, read for an area larger than the view and read again as the
-  view leaves it, as the phone's map does.
-- During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
-  `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
-  under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of
-  its arrow. Settings > Navigation "Turn arrows" turns them off here too.
-- The limit sign while navigating and on the map-only landing, and the speed badge beside it
-  when "Your speed on the car screen" is on, unless Settings > Navigation "Show speed and speed
-  limit" is off. Both scale with the screen.
-- One credit line, `© OpenStreetMap`. `QuietSnapshotter` overrides the library's overlay, which
-  prints every tile source's attribution and stays when the logo is turned off.
+The method goes wrong three ways, and the live map is built around each:
+
+- A new virtual display on every surface it is handed draws nothing after the first screen
+  change: the host hands over a new `Surface` object for the same buffer queue, which the first
+  display still holds. The live map keeps one display and moves it onto each new object
+  (`VirtualDisplay.setSurface`).
+- Android dismisses a presentation when its display's size or density changes. A new surface size
+  resizes the display and builds a new presentation and map.
+- A map torn down whenever the host destroys the surface reloads its style on every return to
+  the map. The live map takes the display off the surface and pauses, and is released only when
+  the car session ends.
 
 A Vela process that dies while the car is connected (an update, a crash, a low-memory kill) can
-leave the host's surface connected to it. Every lock from the new process then fails ("already
-connected" in the log) and the car keeps showing the dead process's last frame, an old route line
-included, with the buttons doing nothing. Setting the surface callback again hands back the same
-surface. When the locks have failed for `STUCK_SURFACE_MS` (2 s), the car session shows
+leave the host's surface connected to it, and a display put on that surface draws nothing and
+reports nothing. So a surface with no display on it is probed first: a copy of the `Surface` object
+takes one lock and is released, which frees the connection again. When the probes, or the snapshot
+path's locks, have failed for `STUCK_SURFACE_MS` (2 s), the car session shows
 `MapReloadCarScreen`, a loading list titled "Loading the map", and goes back as soon as the host
 drops the surface. A list, because the host keeps the map surface alive behind a message screen.
 Back on the map the host builds a new surface and the map draws again.
 
+The live map draws the route, the turn arrows, the destination and the lights and stop signs as
+style layers, so they move with the map in the same frame:
+
+- The gray route meets the blue or traffic-colored line under the arrow. Moving that cut every
+  frame is a paint change on a 400 m piece of the line, not new geometry: a line source uploaded
+  per frame drops frames ([SPEC 10.6](../../SPEC.md#106-android-auto)). On a road driven twice,
+  the color follows the pass you are driving.
+- During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
+  `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
+  under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of its
+  arrow. Settings > Navigation "Turn arrows" turns them off here too.
+- From zoom 13.5, lights and stop signs as the phone's glyphs, sized to the screen and the zoom,
+  and dots for level crossings, speed humps and cameras. With no route, the plate cameras in view
+  when "Surveillance cameras" is on, read for an area larger than the view and read again as the
+  view leaves it, as the phone's map does.
+
+The arrow, the speed badge and limit sign, the road name pill, the preview's time bubbles, the
+result pins and one credit line, `© OpenStreetMap`, are a view over the map, painted by the same
+canvas code the snapshots use. The library's own logo and attribution are off. The limit sign
+shows while navigating and on the map-only landing, and the speed badge beside it when "Your
+speed on the car screen" is on, unless Settings > Navigation "Show speed and speed limit" is off.
+Both scale with the screen.
+
+The map moves on a frame loop that runs only while something moves: the car, an easing camera,
+a fling. A parked car, or a map left alone, draws nothing. The easing is the snapshot loop's, a
+share of the gap per 70 ms tick, taken in time so that a 60 Hz frame follows the same curve. A
+jump, such as a zoom button, recenter or a new preview, glides over 350 ms instead of snapping.
+The map runs at the car display's rate, at most 60 frames a second, and at 30 while the phone is
+hot.
+
+If the live map cannot draw, the rest of the session uses snapshots: when building it throws, when
+it has drawn no frame six seconds after it started (longer while the style still loads), or when
+MapLibre reports a render error. `VelaCar` at debug level logs its frame rate once a second.
+
+On an emulator whose GL runs in software, the live map and the snapshots both drew about six
+frames a second through the same camera eases; the emulator's GPU is the limit there.
+
+The route lines and arrows are in the map's draw-order table ([SPEC 6.3](../../SPEC.md), Draw
+order) and go where the phone puts its route: under every label, above the roads, bridges and
+buildings. The table's test replays them on each look's car style.
+
 The style itself carries what the phone adds to Liberty at runtime. The snapshotter can set a
 layer's properties but cannot add one, so `CarStyle` writes the phone's extra layers into the
-patched style's JSON before it loads: the flat fills for pedestrian areas and parking lots (the
-`vela-plaza` twin of Liberty's dotted pattern), wetlands, sports fields, commercial blocks, park
-trails and bike paths, the style light, and Google's traffic raster, hidden until wanted. They
-carry the phone's layer ids, so the palette colors them the same way. The traffic raster is shown
-with no route when the phone's Traffic layer is on, as on the phone, and the place icon tiers take
-the phone's filters (no vegetation icons; fuel only during a drive). Until the patched style exists
-on a fresh install, the plain style URL loads without any of this.
+patched style's JSON before it loads, and the live map loads the same JSON: the flat fills for
+pedestrian areas and parking lots (the `vela-plaza` twin of Liberty's dotted pattern), wetlands,
+sports fields, commercial blocks, park trails and bike paths, the style light, and Google's
+traffic raster, hidden until wanted. They carry the phone's layer ids, so the palette colors them
+the same way. The traffic raster is shown with no route when the phone's Traffic layer is on, as
+on the phone, and the place icon tiers take the phone's filters (no vegetation icons; fuel only
+during a drive). Until the patched style exists on a fresh install, the plain style URL loads
+without any of this.
 
 ### The map with no internet
 
-A snapshot fails whole when any tile, font range or icon sheet fails to load, and a failed
-snapshot draws nothing, so with no internet a streamed style leaves the car screen black. The car
-map then draws the downloaded files, as the phone map does. Before it builds a snapshotter, the
-renderer asks whether the network has reached the internet (a car Wi-Fi with
-no data counts as offline, as on the phone) and, if not, which downloaded file the view is in,
-by the phone's own offline pick. The style is the phone's offline style with the car layers added,
-then rewritten so that it needs nothing from the network: fonts and icons from the files the
-phone uses offline, Natural Earth's relief and the traffic raster dropped, and the vector tiles
-from an address no network serves, which the phone's tile hook answers from the downloaded files
-(the region whose outline holds the tile, the file picked for the view, the world file, or an
-empty tile). The snapshotter cannot mount a file the way the phone map does, because it cannot
-take layers out and put them back, and it cannot add a source to a style handed over as text.
+With no internet a streamed style cannot load. A snapshot fails whole when any tile, font range
+or icon sheet fails to load, and a failed snapshot draws nothing, so the car screen goes black;
+the live map shows only the tiles it already holds. With a downloaded basemap the car map draws
+the downloaded files instead, as the phone map does. Before it loads a style, the renderer asks
+whether the network has reached the internet (a car Wi-Fi with no data counts as offline, as on
+the phone) and, if not, which downloaded file the view is in, by the phone's own offline pick
+(`planStyle`). The live map and the snapshots load the same plan. The style is the phone's
+offline style with the car layers added, then rewritten so that it needs nothing from the
+network: fonts and icons from the files the phone uses offline, Natural Earth's relief and the
+traffic raster dropped, and the vector tiles from an address no network serves, which the phone's
+tile hook answers from the downloaded files (the region whose outline holds the tile, the file
+picked for the view, the world file, or an empty tile). The snapshotter cannot mount a file the way the phone map does, because it cannot
+take layers out and put them back, and it cannot add a source to a style handed over as text. The
+live map takes the same rewrite, so both paths draw the same map.
 
 MapLibre holds every web request while its connectivity receiver says there is no network, and
 the answered tiles are web requests as far as it knows, so while the car draws from the files it
-tells MapLibre the network is up. Every 4 s the renderer asks the two questions again and rebuilds
-the snapshotter when the answer changes, at most once every 10 s: back on the streamed map when the
-internet returns, or onto the next file when the view moves into another downloaded region. The
-rules are in [SPEC 7.5](../../SPEC.md#75-offline-basemap-rules) and
-[SPEC 10.6](../../SPEC.md#106-android-auto).
-
-Only the part of the route and the lights, signs and cameras that can land on the snapshot are
-projected onto it (`CarViewBox`, the ground at the bitmap's corners with a margin): each
-projection is a call into MapLibre, and a long route has thousands of points.
-
-A snapshot takes roughly 100 to 300 ms, so the car map moves in eased steps. The render loop ticks
-every `TICK_MS` (70 ms) and asks for one snapshot at a time. A request that arrives while one is
-in flight marks the map dirty, and the next snapshot starts when the current one lands.
+tells MapLibre the network is up. Every 4 s the renderer asks the two questions again and builds
+the style again when the answer changes, at most once every 10 s: back on the streamed map when
+the internet returns, or onto the next file when the view moves into another downloaded region.
+The snapshot path builds a new snapshotter; the live map loads the new style into the same map,
+under its cover until the palette is on. The rules are in
+[SPEC 7.5](../../SPEC.md#75-offline-basemap-rules) and [SPEC 10.6](../../SPEC.md#106-android-auto).
 
 All screens share one renderer and switch its mode: following (the landing screen and the
 drive), preview (the chosen route framed in blue, the other listed routes in gray under
 it, a red dot at the destination, and each route's time in a bubble on its own stretch, as
 Google's car preview labels them: blue on the chosen route, white on the others) and results (numbered pins framed with the car). A renderer per
-screen freezes the map, because the host does not deliver the surface again to a new callback. The
-snapshotter is kept across screens while the surface size is unchanged, since a new one reloads
-the style and the map flashes.
+screen freezes the map, because the host does not deliver the surface again to a new callback.
+
+### The snapshot fallback
+
+With the dial off, or after the live map failed, `CarMapRenderer` uses MapLibre's
+`MapSnapshotter`, which renders a camera position to a bitmap off screen, draws the bitmap on the
+car surface with a `Canvas`, and paints the route, the arrows, the furniture and the overlays on
+top with the same projection rules. `QuietSnapshotter` overrides the library's overlay, which
+prints every tile source's attribution and stays when the logo is turned off.
+
+A snapshot takes roughly 40 to 300 ms, so the car map moves in eased steps. The render loop ticks
+every `TICK_MS` (70 ms) and asks for one snapshot at a time, which tops out near 14 frames a
+second. A request that arrives while one is in flight marks the map dirty, and the next snapshot
+starts when the current one lands. The snapshotter is kept across screens while the surface size
+is unchanged, since a new one reloads the style and the map flashes.
+
+Only the part of the route and the lights, signs and cameras that can land on the snapshot are
+projected onto it (`CarViewBox`, the ground at the bitmap's corners with a margin): each
+projection is a call into MapLibre, and a long route has thousands of points.
 
 On a screen change the host hands over a new `Surface` object for the same buffer queue. The
 queue takes one CPU connection, and the old object holds it until it is released, so the renderer
@@ -267,20 +316,21 @@ bearing takes the direction from the last fix once it has moved a few meters.
 
 A pan, a pinch or a zoom button stops following until `RECENTER_MS` (6 s) has passed or you
 press recenter. A zoom button, a pinch and a framing also set the zoom the camera eases toward,
-so a zoom made while a snapshot is drawing holds where it was put. A pan moves the center by the
-finger's travel in ground meters. Reading the new center off the last snapshot adds the framing
-offset to every scroll event. A pinch zooms about the fingers, and a fling glides to a stop. The
-overview button frames the remaining route north up and holds it until you press it again or
-recenter.
+so a zoom holds where it was put, even one made while a snapshot is drawing. A pan moves the
+center by the finger's travel in ground meters. Reading the new center off the last frame adds
+the framing offset to every scroll event. A pinch zooms about the fingers, and a fling glides to
+a stop. The overview button frames the remaining route north up and holds it until you press it
+again or recenter.
 
 [SPEC section 10.6](../../SPEC.md#106-android-auto) lists the rest of the car constants.
 
 ### Theme
 
-The car map runs the phone's `applyMapTheme` on the snapshotter. The snapshotter's style-loaded
-observer never fires for a style passed as JSON, because parsing finishes before the observer is
-attached. The renderer takes the first returned snapshot as proof that the style is loaded,
-applies the palette, discards that frame and renders again.
+The car map runs the phone's `applyMapTheme` on its style. The live map applies it when the style
+loads and covers the map until then, since a style passed as JSON can draw one frame first. The
+snapshotter's style-loaded observer never fires for a style passed as JSON, because parsing
+finishes before the observer is attached, so the snapshot path takes the first returned snapshot
+as proof that the style is loaded, applies the palette, discards that frame and renders again.
 
 | Theme on the phone | Car map |
 | --- | --- |
@@ -290,7 +340,7 @@ applies the palette, discards that frame and renders again.
 | Follow system | the car's own day or night signal |
 
 An explicit choice on the phone holds on the car, so a driver who set Vela to dark does not get a
-light map because the head unit says day. Before each render the renderer checks that the look it
+light map because the head unit says day. Before each frame the renderer checks that the look it
 applied is still the current one and applies the palette again if it changed, so the map goes
 dark with the car.
 
@@ -533,6 +583,14 @@ through it. The head unit shows the card's swaps, not the bug a phone-side host 
 `tap <x> <y>`, `screenshot <file>`, `day` and `night`. After reinstalling Vela, quit the head
 unit and start it again.
 
+The console has no swipe or pinch. Android Auto draws the car screen on a virtual display on the
+phone, and input injected there reaches the app as the head unit's touches would: find the display
+named `com.google.android.projection.gearhead/...` at the map's size in `adb shell dumpsys display`,
+then `adb shell input -d <id> swipe ...` pans (a swipe of about 60 ms flings), and
+`VELA_DISPLAY=<id> scripts/touch/two-finger.sh ...` pinches. Android Auto's layout button moves the
+app between full screen and the split view; at 1280 by 720 that changes the visible area, not the
+surface's size.
+
 A config with `instrumentcluster = true` makes Android Auto forward the turn data to the head
 unit's cluster. Version 2.0 of the head unit has no cluster display, so it never opens
 `ClusterSession`.
@@ -544,8 +602,8 @@ phone. It says nothing about the gate either.
 
 - On a head unit that runs the ownership check, a plain sideload of Vela is not listed. With
   sandboxed Play no install of Vela is.
-- The map moves in snapshot steps, well under the phone's frame rate. A live map needs a
-  View-backed renderer, which the template surface does not offer.
+- The live map runs a second MapLibre map beside the phone's. With the phone's screen off the
+  phone's map is stopped; with Vela in picture-in-picture over a phone-side host, both draw.
 - Only typed search has an offline fallback. Nearby needs a connection.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
@@ -573,6 +631,6 @@ phone. It says nothing about the gate either.
   trusts, so a sideloaded Vela may still be grayed out while driving.
 
 Not yet seen on a real head unit: the icon-only buttons, the badge and credit in the stable area,
-the palette applied from the first snapshot, category markers on list rows, autocomplete search,
-finger pan, pinch and fling, the "Allow location" row, the Nearby, Saved and Settings screens, and
-the cluster session.
+the live map (its frame rate, the surface probe, a resize, the fallback to snapshots), the
+snapshot path's palette applied from the first snapshot, category markers on list rows, autocomplete search, finger pan, pinch and fling, the "Allow location" row,
+the Nearby, Saved and Settings screens, and the cluster session.
