@@ -257,10 +257,6 @@ class MapLayerOrderTest {
 
     private val KNOWN: List<Known> = listOf(
         Known(
-            setOf("fiord", "dark"), Side.HIGH, setOf("exit numbers"),
-            "no road_shield_us to sit on, so the exit numbers go on top, above the location dot",
-        ),
-        Known(
             ALL, Side.HIGH, setOf("drawing labels and points"),
             "added on top with the first drawing, above the stations, the location dot and the callouts",
         ),

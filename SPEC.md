@@ -6147,7 +6147,8 @@ twins), `road_path_pedestrian`, `bridge_path_pedestrian`, `bridge_path_pedestria
 
 Route shields are Vela's own images (`RoadShields`, `vela-shield-*`, one per ref length 1 to 6),
 installed after the theme pass. They carry the sign's colors in every palette.
-`vela-exit-shield` adds motorway exit numbers from z12.5.
+`vela-exit-shield` adds motorway exit numbers from z12.5, above the basemap's road shields, or its
+road names on a look without them (Fiord, Black).
 
 A drive hides the basemap's three shield layers: every numbered road in view carried them, the
 other carriageway's too. The driven road gets its own instead (`core/nav/RouteShields`, layer

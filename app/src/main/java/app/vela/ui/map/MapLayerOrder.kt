@@ -386,5 +386,6 @@ object MapLayerOrder {
     /** Painted roads (a developer dial): above the roads and bridges, each next one above the last. */
     fun paintedRoads(stack: LayerStack): Slot = stack.topIn(ROADS)?.let { Slot.Above(it) } ?: Slot.Top
 
-    fun exitShields(stack: LayerStack): Slot = stack.firstOf(ROAD_SHIELD_US)?.let { Slot.Above(it) } ?: Slot.Top
+    /** Exit numbers: above the basemap's road shields, else its road names. */
+    fun exitShields(stack: LayerStack): Slot = stack.topIn(setOf("shields", "road names"))?.let { Slot.Above(it) } ?: Slot.Top
 }
