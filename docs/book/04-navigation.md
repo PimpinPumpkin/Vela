@@ -136,7 +136,9 @@ turn. The voice says "turn left" 25 m out either way.
   as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
   than half the lanes take.
 - An English fork is "Keep left" or "Keep right", never "Keep slight left", as Google's voice and
-  card say it.
+  card say it. When the instruction says only "Take 5", the voice uses the fork side and the
+  signed route entered, including on trip replay and with street names off
+  ([SPEC 4.6](../../SPEC.md#46-the-navigation-loop)).
 - A fork toward places says them as a sentence of their own, as Google's does: "Keep left.
   Follow signs for Sacramento and South Lake Tahoe". A fork toward a route keeps it in the line.
 - A turn with no street name right after a short ramp is the ramp splitting, said "Keep right"

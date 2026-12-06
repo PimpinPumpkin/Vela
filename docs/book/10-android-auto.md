@@ -297,6 +297,7 @@ session's place list is not allowed on that display and crashes the app there.
 - A roundabout takes its direction of travel from the route's geometry when it has one, and
   counter-clockwise otherwise. The exit number comes from the router, with a floor of 1 because
   the car API throws on a roundabout with none.
+- A number-only fork uses the same signed arm as the voice, such as "Keep right onto I-5 S".
 - The card leads with the next turn however far off it is, as the phone's does, and shows its
   lanes from 800 m out. The turn after it shows as "then" only by the phone's rule (`thenShown`):
   it follows within 500 m and the first turn is within 800 m. The road you are on is a pill at
