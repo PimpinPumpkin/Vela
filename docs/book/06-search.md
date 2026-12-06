@@ -63,9 +63,14 @@ takes only the street and town ([SPEC 5.5](../../SPEC.md#55-tap-resolution)).
 
 The phone keeps each answer for 30 days, one per spot about 10 m across, so a second pin there
 asks no one. Without Google, or when Google fails, refuses or names nothing, the downloaded
-address packs answer next: a mapped house within 60 m ends the search. Only then does the point go
-to OpenStreetMap's Nominatim, whose answer wins over a pack answer that has the street alone.
-Offline, the pin takes what the phone has, the street included. The remote settings can space
+address packs answer next: a mapped house within 60 m ends the search. With none that near, a
+point along a street between two of its mapped houses gets a number estimated from them, odd or
+even as that side of the street runs, written as a plain address ("1459 W Covell Blvd"). There
+is no estimate when the two are over 300 m apart, when another street meets this one between
+them, or near a corner. Only then does the point go to OpenStreetMap's Nominatim, whose answer
+wins over a pack answer that has the street alone, and over an estimate when it names a house
+within 60 m of the point. Offline, the pin takes what the phone has, the street or the estimate
+included. The remote settings can space
 Nominatim lookups a second or more apart, as its usage policy asks, or switch them off; a spaced
 lookup waits its turn and none is dropped ([SPEC 11](../../SPEC.md#community-services)).
 

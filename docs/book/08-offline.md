@@ -308,6 +308,9 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
   phone. Bundling the file with the region download would fix both.
 - Address interpolation takes the nearest house numbers on any street of that name in the
   pack, so where several towns share a street name the estimate can land in the wrong town.
+- A dropped pin's estimated number needs the street's own centerline within 250 m, under the
+  name its houses carry. The packs hold no OSM interpolation lines, so a block mapped only by
+  one gets no estimate unless its two end houses qualify.
 - A borrowed city and ZIP is a vote. A place just across a town or ZIP line from most of its
   neighbors can be given theirs.
 - The Storage rows do not count the small place and address indexes an area save fills where
