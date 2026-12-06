@@ -260,6 +260,8 @@ data class MapUiState(
     // frame; empty whenever the bar has nothing honest to show.
     val routeBar: app.vela.core.nav.RouteBar.Model? = null,
     val routeBarEnabled: Boolean = false,
+    /** Pref `route_bar_hide_empty`: the bar hides while its window has nothing to show. */
+    val routeBarHideEmpty: Boolean = false,
     val speedCameras: List<app.vela.core.data.SpeedCamera> = emptyList(), // fixed radar cameras (OSM), opt-in layer
     val transitStops: List<app.vela.core.data.transit.Transitous.MapStop> = emptyList(), // canonical GTFS stops (Transitous), high zoom
     // Rail track around the view with each line's own color (Transitous map/routes), while
@@ -8194,7 +8196,12 @@ class MapViewModel @Inject constructor(
     /** Reflect the persisted route-bar flag into UI state (pref `route_bar`, default off - it is
      *  extra chrome on the nav screen, so it should be asked for, not imposed). */
     fun refreshRouteBar() =
-        _state.update { it.copy(routeBarEnabled = settingsPrefs.getBoolean("route_bar", false)) }
+        _state.update {
+            it.copy(
+                routeBarEnabled = settingsPrefs.getBoolean("route_bar", false),
+                routeBarHideEmpty = settingsPrefs.getBoolean("route_bar_hide_empty", false),
+            )
+        }
 
     fun refreshTripRecording() =
         _state.update {
@@ -8720,6 +8727,7 @@ class MapViewModel @Inject constructor(
     fun finishNav() = nav.finishNav()
     /** Show or hide the route bar (pref `route_bar`). */
     fun setRouteBar(on: Boolean) = nav.setRouteBar(on)
+    fun setRouteBarHideEmpty(on: Boolean) = nav.setRouteBarHideEmpty(on)
     fun resumeNav() = nav.resumeNav()
     fun dismissResume() = nav.dismissResume()
     fun acceptFasterRoute() = nav.acceptFasterRoute()

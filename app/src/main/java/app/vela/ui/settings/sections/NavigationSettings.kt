@@ -129,6 +129,17 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             onCheckedChange = { routeBar = it; vm.setRouteBar(it) },
             hint = stringResource(R.string.settings_route_bar_hint),
         )
+        if (routeBar) {
+            // Off by default: a bar the driver turned on stays visible (issue #1058).
+            var hideEmpty by remember { mutableStateOf(prefs.getBoolean("route_bar_hide_empty", false)) }
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_route_bar_hide_empty),
+                checked = hideEmpty,
+                onCheckedChange = { hideEmpty = it; vm.setRouteBarHideEmpty(it) },
+                hint = stringResource(R.string.settings_route_bar_hide_empty_hint),
+            )
+        }
         GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_nav_north_up),

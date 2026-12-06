@@ -1287,6 +1287,12 @@ internal class NavController(
     private fun barLimitDrops(route: Route): List<app.vela.core.nav.LimitDrops.Drop> =
         if (route.polyline === limitPoly) limitDrops else emptyList()
 
+    /** Hide the route bar while its window holds nothing (pref `route_bar_hide_empty`). */
+    fun setRouteBarHideEmpty(on: Boolean) {
+        settingsPrefs.edit().putBoolean("route_bar_hide_empty", on).apply()
+        _state.update { it.copy(routeBarHideEmpty = on) }
+    }
+
     /** Show or hide the route bar (pref `route_bar`). */
     fun setRouteBar(on: Boolean) {
         settingsPrefs.edit().putBoolean("route_bar", on).apply()

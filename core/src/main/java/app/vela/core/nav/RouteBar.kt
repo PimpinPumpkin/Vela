@@ -41,6 +41,10 @@ object RouteBar {
         val reachesDestination: Boolean,
     ) {
         val isEmpty: Boolean get() = bands.isEmpty() && pins.isEmpty()
+
+        /** Whether the strip draws: always, unless [hideEmpty] (Settings > Navigation, "Hide when
+         *  nothing is ahead") and the window holds no congestion and no mark. */
+        fun shown(hideEmpty: Boolean): Boolean = !hideEmpty || !isEmpty
     }
 
     /** Marks closer together than this along the route collapse into one, so a junction with a

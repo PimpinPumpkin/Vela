@@ -31,6 +31,17 @@ class RouteBarTest {
         trafficSpans = spans,
     )
 
+    @Test fun `an empty window shows unless hide-when-empty is on`() {
+        val empty = RouteBar.build(route(3_000.0), traveledM = 0.0)
+        assertTrue(empty.isEmpty)
+        assertTrue("shown by default, so a bar the driver turned on is visible", empty.shown(hideEmpty = false))
+        assertTrue("hidden with the option on", !empty.shown(hideEmpty = true))
+        val shortTrip = RouteBar.build(route(361.0), traveledM = 0.0)
+        assertTrue("a trip under the minimum still draws its track by default", shortTrip.shown(hideEmpty = false))
+        val jam = RouteBar.build(route(3_000.0, listOf(TrafficSpan(2, 500.0, 400.0))), traveledM = 0.0)
+        assertTrue(jam.shown(hideEmpty = true))
+    }
+
     @Test fun `a jam ahead is placed by how far ahead it is`() {
         // 10 km trip, 2 km driven, jam from 6 km to 8 km: half to three quarters of the 8 km left.
         val m = RouteBar.build(route(10_000.0, listOf(TrafficSpan(2, 6_000.0, 2_000.0))), traveledM = 2_000.0, windowM = 20_000.0)

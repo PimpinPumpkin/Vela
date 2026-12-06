@@ -1232,9 +1232,10 @@ fun MapScreen(
         // #297 is already about landscape being crowded, and adding a permanent strip there would
         // make that worse rather than better.
         state.routeBar?.let { bar ->
-            if (state.navigating && !landscapeChrome && !pipUi && !bar.isEmpty) {
+            if (state.navigating && !landscapeChrome && !pipUi && bar.shown(state.routeBarHideEmpty)) {
                 app.vela.ui.nav.RouteBarStrip(
                     model = bar,
+                    hideEmpty = state.routeBarHideEmpty,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 8.dp)

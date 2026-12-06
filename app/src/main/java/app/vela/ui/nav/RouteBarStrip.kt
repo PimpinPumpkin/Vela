@@ -42,8 +42,8 @@ import app.vela.ui.formatDistance
  * unreadable in practice (user 2026-09-04).
  */
 @Composable
-fun RouteBarStrip(model: RouteBar.Model, modifier: Modifier = Modifier) {
-    if (model.isEmpty) return
+fun RouteBarStrip(model: RouteBar.Model, hideEmpty: Boolean, modifier: Modifier = Modifier) {
+    if (!model.shown(hideEmpty)) return
     val track = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
     val chip = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
