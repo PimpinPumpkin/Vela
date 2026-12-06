@@ -680,7 +680,7 @@ requests per load, measured on a Pixel 9.
 #### Dials
 
 - Any `tuning` dial can be overridden on one device with
-  `adb shell setprop debug.vela.tune.<key> <n>` (`ui/AppTune`).
+  `adb shell setprop debug.vela.tune.<key> <n>`. 11.5 lists every dial and how it is read.
 - `netLog` (Cronet's network log for 90 s and the WebView remote inspector) and `feedDump` (raw
   review-feed replies saved to the app's files) read the property alone (`AppTune.localOn`). A
   bundle cannot turn them on. Nor can it turn on `carReadiness`, the switch for the Android Auto
@@ -2835,7 +2835,7 @@ STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the 
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
 ```
 
-`RecheckDials` reads six of these from calibration's `tuning` (SPEC 11), so the cadence can
+`RecheckDials` reads six of these from calibration's `tuning` (11.5), so the cadence can
 change without a release, each clamped so a bad push can neither stop the re-checks nor flood
 Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
 (`CRAWL_RECHECK_INTERVAL_MS`, 20 to 120, never over `recheckSec`), `crawlTries`
@@ -4515,7 +4515,7 @@ ranks `frank`, `rank`, `crank`, `xrank`.
 
 ### 5.3 What draws, by zoom
 
-Density is decided by rank, not by collision. The named numbers are calibration dials.
+Density is decided by rank, not by collision. The named numbers are dials (11.5).
 
 | From zoom | Icon and label when |
 | --- | --- |
@@ -6096,20 +6096,10 @@ drawn under them (issue #840).
 
 #### Dials
 
-"adb" is `setprop debug.vela.tune.<key>` (`AppTune.local`).
-
-| Dial | Default | Read from | Scales or switches |
-| --- | --- | --- | --- |
-| `roadWidthScale` | 1.0, clamped 0 to 3 | adb, then calibration | road, route and alternate meters. 0 leaves the base curves |
-| `roadEdge` | on | adb, then calibration | road edges |
-| `turnZoomMin` | 12 | adb, then calibration | the floor of Zoom to the next turn (`NavFraming.turnFloor`) |
-| `routeOutline` | on | adb, then calibration, at style load | route outlines |
-| `roadNameSpacing` | 140 | adb | name spacing up to z16 |
-| `roadNameSpacingClose` | 300 | adb | name spacing at z18 |
-| `roadNameSpacingMax` | 1500 | adb | name spacing at z21 |
-| `openGenericMinProminence` | 4.0 | adb, then calibration | packed-area rule |
-| `openGenericHideRank` | 120 | adb, then calibration | packed-area rule |
-| `overlayCoverFrac` | 0.18 | calibration | overlay gate threshold (6.4) |
+The map's dials are in 11.5: the road widths, edges, names and outlines (`roadWidthScale`,
+`roadEdge`, the `roadNameSpacing` three, `routeOutline`), the open places' budgets (`open*`), the
+overlay gate (`overlayCoverFrac`, 6.4), the browse zooms, the turn zoom floor (`turnZoomMin`)
+and the tile level of detail (`lod*`).
 
 ### 6.4 The building-overlay gate
 
@@ -8713,9 +8703,7 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   agencies keep theirs. A value that is not a color is skipped.
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
-- `tuning`: name-to-number dials read with `Calibration.tune(key, compiledDefault)`. View code
-  reads `CalibrationStore.latest`. A switch that opens the app for inspection reads
-  `AppTune.localOn`, the adb property alone, so no bundle can set it.
+- `tuning`: name-to-number dials, listed in 11.5 with how each is read.
 - `notices`: `id`, `level`, `title`, `body`, `url`. Level `urgent` is a modal dialog, any other
   a dismissable card on the map.
 - `carApps`: the Android Auto replacements Settings > Android Auto lists and its card names
@@ -8777,6 +8765,125 @@ the new places from then on, the settings file included; then change the default
 `VelaLinks` for the next release. If GitHub stops answering before that push, the website's
 copy is where the bundle goes. The browser identity for the project's own requests
 (`VelaConfig.VELA_UA`) carries the repository link and follows it.
+
+### 11.5 Tuning dials
+
+`Calibration.tune(key, compiledDefault)` reads a dial: the phone's adb override first, then the
+bundle's `tuning`, then the compiled default. A value that is not a finite number is skipped.
+The override is `adb shell setprop debug.vela.tune.<key> <n>`. `AppTune.install` hands its
+reader to `:core` as `TuneOverride.reader` before `VelaApp` injects anything, so a dial read in
+`:core` (`RecheckDials`, the nearby-places fan-out) takes the override too. App code reads
+through `AppTune.value` and `AppTune.on`, which are the same read. Each key's property is read
+at most once a second, so a setprop applies within a second and a dial read every frame costs a
+map lookup.
+
+An `adb-only` key is read with `AppTune.local`, `localOn` or `text`, never from the bundle. A
+switch that opens the app up for inspection is one of these.
+
+A pushed value reaches a phone at its next launch and only a newer push undoes it, so a remote
+dial that sizes or times something is clamped where it is read. A Clamp of `none` is an
+adb-only number or a threshold where any value is safe. A switch is on at 0.5 and above unless
+its row says otherwise.
+
+`TuningDialsTest` scans the `:core` and `:app` sources and fails when a key read there has no
+row, a row names a key nothing reads, a row's Reach does not match how the key is read, or the
+rows are out of order. One row per key on one line, sorted by key with case ignored.
+
+| Key | Default | Clamp | Reach | Read in | What it does |
+| --- | --- | --- | --- | --- | --- |
+| `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
+| `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
+| `ambientCapMax` | 140 | 20 to 300, not under `ambientCapMin` | remote+adb | `MapViewModel.kt` | nearby places on screen from z17.5 in (5.4) |
+| `ambientCapMin` | 45 | 10 to 200 | remote+adb | `MapViewModel.kt` | nearby places on screen at z14 and out; the cap ramps to `ambientCapMax` by z17.5 |
+| `ambientFanoutPermits` | 4 | 1 to 13 | remote+adb | `GoogleMapsDataSource.kt` | parses at a time in the nearby-places fan-out; read once per process |
+| `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to, of Re-center with nothing open, and of a fly to a place with its sheet up |
+| `browseZoomFocus` | 16.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of Re-center with a sheet or side panel up |
+| `browseZoomWide` | 14.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of a fly to a target with no sheet up |
+| `camLeadS` | 0.4 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow the drive camera aims; 0 aims at the arrow. Read every 2 s |
+| `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |
+| `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
+| `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
+| `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |
+| `crawlMinPaceMps` | 12 (`CRAWL_MIN_PACE_MPS`) | 5 to 30 | remote+adb | `RecheckDials.kt` | a step timed slower than this, in m/s, never counts as a crawl |
+| `crawlRecheckSec` | 45 (`CRAWL_RECHECK_INTERVAL_MS`) | 20 to 120, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while the car crawls |
+| `crawlResetSec` | 120 (`CRAWL_RESET_MS`) | 30 to 600 | remote+adb | `RecheckDials.kt` | a crawl this long over starts the count again |
+| `crawlTries` | 4 (`CRAWL_FAST_TRIES`) | 0 to 10 | remote+adb | `RecheckDials.kt` | early re-checks per crawl; 0 turns the crawl watch off |
+| `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
+| `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
+| `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
+| `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
+| `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
+| `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
+| `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
+| `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
+| `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
+| `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
+| `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
+| `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
+| `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
+| `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
+| `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
+| `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |
+| `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt` | zoom levels the tilted view's tiles are shifted down |
+| `nativeDetails` | 1 | switch | remote+adb | `MapViewModel.kt` | reads a place's details with one request; 0 from the hidden page (3.7) |
+| `nativePlacePhotos` | 1 | switch | remote+adb | `MapViewModel.kt` | reads a place's first photos with one request; 0 from the hidden page |
+| `nativeReviewFeed` | 0 | switch | remote+adb | `MapViewModel.kt` | 1 asks the review feed for a place's first reviews |
+| `navBubblesDetached` | 0 | switch | remote+adb | `VelaMapView.kt` | 1 keeps the cross-street bubbles while the drive camera is off the car |
+| `navTraceLog` | 0 | switch | adb-only | `NavTrace.kt` | writes each nav trace row to logcat (`VelaNavTrace`); read every 5 s |
+| `netLog` | 0 | switch | adb-only | `CronetTransport.kt`, `VelaApp.kt` | Cronet's network log for 90 s and the WebView remote inspector |
+| `noMatch` | 0 | switch | adb-only | `VelaApp.kt` | routes without the map matcher (`ValhallaRouter.matchOff`); read at launch |
+| `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
+| `onewayTwins` | 1 | switch, above 0 | adb-only | `VelaMapView.kt` | one-way roads drawn on a twin layer; 0 for the single layer |
+| `openGenericBlockTop` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | a generic place (default, health) keeps its icon only in its block's top this many (5.3) |
+| `openGenericHideRank` | 120 (`GENERIC_HIDE_RANK`) | 10 to 1000 | remote+adb | `VelaMapView.kt` | a generic place ranked past this in its 400 m cell is not drawn |
+| `openGenericMinProminence` | 4 | 0 to 15 | remote+adb | `VelaMapView.kt` | a generic place this prominent is exempt from both generic rules |
+| `openIconCapClose` | 16 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z18.5 |
+| `openIconCapMax` | 40 | 1 to 200 | remote+adb | `VelaMapView.kt` | icons per block from z19.5 |
+| `openIconCapNear` | 8 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z17.5 |
+| `openLabelCap` | 20 | 1 to 100 | remote+adb | `VelaMapView.kt` | names kept per 400 m cell from z17.5 |
+| `openPromZ16` | 5.5 | 0 to 15 | remote+adb | `VelaMapView.kt` | a place this prominent gets its icon at z16 whatever its rank |
+| `openPromZ17` | 5 | 0 to 15 | remote+adb | `VelaMapView.kt` | the same at z17 |
+| `openRankZ16` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | the top this many per 400 m cell get icons at z16 |
+| `openRankZ17` | 8 | 0 to 50 | remote+adb | `VelaMapView.kt` | the same at z17 |
+| `openRouterDown` | 0 | switch | adb-only | `VelaApp.kt` | takes OSRM and Valhalla as down, to try the fallbacks; read at launch |
+| `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
+| `paintedRoads` | 0 | 1 or 2, else off | adb-only | `VelaMapView.kt` | the painted-roads test layers: 1 the baked file, 2 built on the phone |
+| `parkBtTest` | 0 | switch | adb-only | `CarBluetoothReceiver.kt` | lets a test broadcast run the parking save path |
+| `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |
+| `pinchStartInch` | 0.1 | 0.02 to 0.5 | remote+adb | `MapZoomGestures.kt` | span change, in inches, before a pinch zooms |
+| `placeDictionary` | 1 | switch | remote+adb | `PlaceDictionary.kt` | an English voice speaks with the app's place-name dictionary; 0 restores the voice's own. Read at voice load (9.1) |
+| `placeRetryMs` | 2500 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | wait before a place load's second try |
+| `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
+| `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |
+| `placeTries` | 3 | 1 to 5 | remote+adb | `MapViewModel.kt` | tries per place load while Settings retries them |
+| `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
+| `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
+| `quickZoomPerHeight` | 4 | 1 to 10 | remote+adb | `MapZoomGestures.kt` | one-finger zoom levels per map height of drag |
+| `recheckSec` | 120 (`RECHECK_INTERVAL_MS`) | 60 to 600 | remote+adb | `RecheckDials.kt` | a drive's re-check interval before its 25% spread (4.6) |
+| `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
+| `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
+| `roadNameSpacing` | 140 | none | adb-only | `VelaMapView.kt` | street-name spacing in px up to z16 |
+| `roadNameSpacingClose` | 300 | not under `roadNameSpacing` | adb-only | `VelaMapView.kt` | street-name spacing at z18 |
+| `roadNameSpacingMax` | 1500 | not under `roadNameSpacingClose` | adb-only | `VelaMapView.kt` | street-name spacing at z21 |
+| `roadSnapOff` | 0 | switch | remote+adb | `VelaMapView.kt` | 1 stops moving the fix onto the road on a drive with no route (`RoadSnap`) |
+| `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
+| `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
+| `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |
+| `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
+| `synthThreads` | 2 | 1 to 4 | adb-only | `PiperSynth.kt` | speech synthesis threads; read at engine load |
+| `transitAppLanguage` | 1 | switch | remote+adb | `WebDirectionsFetcher.kt` | transit directions in the app's language; 0 in English |
+| `transitHl` | unset | text | adb-only | `WebDirectionsFetcher.kt` | forces one language for transit directions |
+| `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
+| `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
+| `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
+| `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
+| `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
+| `voiceText` | unset | text | adb-only | `MapViewModel.kt` | dictation returns these words as heard |
+| `webProxy` | 0 | switch | remote+adb | `WebProxy.kt` | 1 sends a hidden Google page's requests from the app (3.6) |
+| `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
+| `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |
+| `xlabelFixed` | 0 | switch | adb-only | `VelaMapView.kt` | cross-street bubbles at fixed meters at every zoom, for A/B |
 
 ## 12. Degoogled constraints
 

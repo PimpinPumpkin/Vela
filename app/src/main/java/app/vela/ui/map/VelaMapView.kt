@@ -208,6 +208,12 @@ internal const val NAV_TILT_FLAT_ZOOM = 12.5
 private const val TILE_LOD_PITCH_DEG = 30.0
 private const val TILE_LOD_RADIUS = 1.0
 private const val TILE_LOD_SCALE = 6.0
+/** The browse zooms (dials, SPEC 11.5), each held to 12 to 18: the launch fly-to, Re-center with
+ *  nothing open and a fly to a place with its sheet up (~1000 ft); a fly to a target with no sheet
+ *  up; Re-center with a sheet or side panel up. */
+private fun browseZoom() = app.vela.ui.AppTune.value("browseZoom", 15.5).coerceIn(12.0, 18.0)
+private fun browseZoomWide() = app.vela.ui.AppTune.value("browseZoomWide", 14.5).coerceIn(12.0, 18.0)
+private fun browseZoomFocus() = app.vela.ui.AppTune.value("browseZoomFocus", 16.5).coerceIn(12.0, 18.0)
 private const val IDLE_WORK_GAP_MS = 1000L
 /** In a drive the house-number box only moves below this speed (10 mph). */
 private const val HOUSE_NUMBER_NAV_MAX_MPS = 4.5f
@@ -2371,15 +2377,15 @@ fun VelaMapView(
                 // place, so a pre-frank city drew every tenant from z17.5, measured in Midtown).
                 // From z19.5 the budget is `openIconCapMax` per block, not unlimited: a diamond-
                 // district block holds hundreds of jewellers.
-                val iconCapMax = app.vela.ui.AppTune.value("openIconCapMax", 40.0).toInt()
+                val iconCapMax = app.vela.ui.AppTune.value("openIconCapMax", 40.0).coerceIn(1.0, 200.0).toInt()
                 // Street-zoom budget per 400 m cell (2026-09-17, against Google Maps on the same
                 // Midtown blocks: Google drew ~15 icons where Vela drew ~25, and this layer was the
                 // largest remaining frame cost there, 45 -> 58 fps when hidden). Google holds a dense
                 // block back until you are close; these are the dials.
-                val rankZ16 = app.vela.ui.AppTune.value("openRankZ16", 3.0).toInt()
-                val promZ16 = app.vela.ui.AppTune.value("openPromZ16", 5.5)
-                val rankZ17 = app.vela.ui.AppTune.value("openRankZ17", 8.0).toInt()
-                val promZ17 = app.vela.ui.AppTune.value("openPromZ17", 5.0)
+                val rankZ16 = app.vela.ui.AppTune.value("openRankZ16", 3.0).coerceIn(0.0, 50.0).toInt()
+                val promZ16 = app.vela.ui.AppTune.value("openPromZ16", 5.5).coerceIn(0.0, 15.0)
+                val rankZ17 = app.vela.ui.AppTune.value("openRankZ17", 8.0).coerceIn(0.0, 50.0).toInt()
+                val promZ17 = app.vela.ui.AppTune.value("openPromZ17", 5.0).coerceIn(0.0, 15.0)
                 fun blockBudget(n: Int, prom: Double, value: Expression) = Expression.switchCase(
                     Expression.any(
                         Expression.switchCase(
@@ -2398,8 +2404,8 @@ fun VelaMapView(
                 // ~100 m block (`frank`, or the 400 m `rank` with a 4x cut on older archives) or
                 // prominent on its own; the rest draw as dots. A suburban office or clinic is usually
                 // the top of its block, so it keeps its icon.
-                val genericCap = app.vela.ui.AppTune.value("openGenericBlockTop", 3.0)
-                val genericMinProm = app.vela.ui.AppTune.value("openGenericMinProminence", 4.0)
+                val genericCap = app.vela.ui.AppTune.value("openGenericBlockTop", 3.0).coerceIn(0.0, 50.0)
+                val genericMinProm = app.vela.ui.AppTune.value("openGenericMinProminence", 4.0).coerceIn(0.0, 15.0)
                 // A shop's own counters (its pharmacy, its coffee bar, a Redbox, a Coinstar, the
                 // brand's fuel kiosk out in the lot) are baked with `tenant` = 1 and only reach the
                 // z17 tiles. They stay DOTS until 18.5, so the store keeps the block's icon and its
@@ -2435,7 +2441,7 @@ fun VelaMapView(
                 // office on a residential street or a tenant in a business park ranks far above
                 // that in its cell and stays. Zoomed right in they come back: dots from
                 // GENERIC_REVEAL_ZOOM, pins and names from GENERIC_ICON_ZOOM. Search finds them at any zoom.
-                val genericHideRank = app.vela.ui.AppTune.value("openGenericHideRank", GENERIC_HIDE_RANK)
+                val genericHideRank = app.vela.ui.AppTune.value("openGenericHideRank", GENERIC_HIDE_RANK).coerceIn(10.0, 1000.0)
                 val packedGeneric = Expression.all(
                     // Only where the archive says which rows are landmarks or named buildings
                     // (`mark`, baked from 2026-10-04): a famous tower's own listing is often a
@@ -2450,9 +2456,9 @@ fun VelaMapView(
                     Expression.lt(Expression.get("prominence"), Expression.literal(genericMinProm)),
                     Expression.gt(Expression.coalesce(Expression.get("rank"), Expression.literal(0)), Expression.literal(genericHideRank)),
                 )
-                val labelCap = app.vela.ui.AppTune.value("openLabelCap", 20.0).toInt()
-                val iconCapNear = app.vela.ui.AppTune.value("openIconCapNear", 8.0).toInt()
-                val iconCapClose = app.vela.ui.AppTune.value("openIconCapClose", 16.0).toInt()
+                val labelCap = app.vela.ui.AppTune.value("openLabelCap", 20.0).coerceIn(1.0, 100.0).toInt()
+                val iconCapNear = app.vela.ui.AppTune.value("openIconCapNear", 8.0).coerceIn(1.0, 100.0).toInt()
+                val iconCapClose = app.vela.ui.AppTune.value("openIconCapClose", 16.0).coerceIn(1.0, 100.0).toInt()
                 // Dots come in by rank too, Google-style: none at z14 (icons only), the top six
                 // per 400 m cell at z15, the top fifteen at z16, everything from z17. Opacity, not
                 // a filter: a hidden dot still costs nothing, and MapLibre filters cannot read
@@ -3433,7 +3439,7 @@ fun VelaMapView(
         didLaunchCenter[0] = true
         runCatching {
             flightDepth[0]++
-            cam.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), app.vela.core.config.CalibrationStore.latest.tune("browseZoom", 15.5)), 650, flightCb())
+            cam.animateCamera(CameraUpdateFactory.newLatLngZoom(MLLatLng(loc.lat, loc.lng), browseZoom()), 650, flightCb())
         }
     }
 
@@ -4514,12 +4520,13 @@ fun VelaMapView(
                 // map requests with it off, 55 fps and 95 requests with it on, the near field the
                 // same in screenshots. A zoom shift of -1 goes further (55 fps, 66 requests) but
                 // drops the whole view a level: no buildings near the car. Dials: lodPitch
-                // (degrees; 90 turns it off), lodRadius, lodScale, lodShift.
+                // (degrees; 90 turns it off), lodRadius, lodScale, lodShift, each held to a narrow
+                // range because MapLibre's native code takes them as they are.
                 runCatching {
-                    map.setTileLodPitchThreshold(Math.toRadians(app.vela.ui.AppTune.value("lodPitch", TILE_LOD_PITCH_DEG)))
-                    map.setTileLodMinRadius(app.vela.ui.AppTune.value("lodRadius", TILE_LOD_RADIUS))
-                    map.setTileLodScale(app.vela.ui.AppTune.value("lodScale", TILE_LOD_SCALE))
-                    map.setTileLodZoomShift(app.vela.ui.AppTune.value("lodShift", 0.0))
+                    map.setTileLodPitchThreshold(Math.toRadians(app.vela.ui.AppTune.value("lodPitch", TILE_LOD_PITCH_DEG).coerceIn(20.0, 90.0)))
+                    map.setTileLodMinRadius(app.vela.ui.AppTune.value("lodRadius", TILE_LOD_RADIUS).coerceIn(0.5, 4.0))
+                    map.setTileLodScale(app.vela.ui.AppTune.value("lodScale", TILE_LOD_SCALE).coerceIn(1.0, 10.0))
+                    map.setTileLodZoomShift(app.vela.ui.AppTune.value("lodShift", 0.0).coerceIn(-1.0, 0.0))
                 }
                 // Tap a labeled POI on the map to open it. (Named so the D-pad
                 // controller's OK-at-crosshair runs the EXACT same resolution path;
@@ -4996,7 +5003,7 @@ fun VelaMapView(
                                 if (idx[0] < points.size) { mv.postOnAnimation(this); return }
                                 ovlProbeRun[0] = null
                                 val cover = hits[0].toFloat() / points.size
-                                val osmDense = cover >= app.vela.core.config.CalibrationStore.latest.tune("overlayCoverFrac", OSM_COVER_FRAC.toDouble()).toFloat()
+                                val osmDense = cover >= app.vela.ui.AppTune.value("overlayCoverFrac", OSM_COVER_FRAC.toDouble()).toFloat()
                                 val want = if (osmDense) Property.NONE else Property.VISIBLE
                                 if (want == Property.VISIBLE && !ovlRenderSettled[0] && !navNow) {
                                     // Never REVEAL off a possibly-empty render: a "sparse" verdict before the
@@ -5648,7 +5655,7 @@ fun VelaMapView(
                     ) {
                         val med = navPuck.stopFixM.sorted()[1]
                         val gap = navPuck.progressM - med
-                        if (gap > maxOf(app.vela.ui.AppTune.value("stopSettleMin", STOP_SETTLE_MIN_M), 0.6 * (myAccuracyM ?: 5f))) {
+                        if (gap > maxOf(app.vela.ui.AppTune.value("stopSettleMin", STOP_SETTLE_MIN_M).coerceIn(1.0, 20.0), 0.6 * (myAccuracyM ?: 5f))) {
                             navPuck.settleToM = med
                             navPuck.targetM = med
                             navPuck.along.reseed(med, myAccuracyM)
@@ -5686,7 +5693,7 @@ fun VelaMapView(
                 // car, and then it slid back. The model now slows at whichever is harder.
                 val dtV = (now - navPuck.lastFixVAtMs) / 1000.0
                 val trend = if (!navPuck.lastFixV.isNaN() && dtV in BRAKE_MIN_GAP_S..BRAKE_MAX_GAP_S) (v - navPuck.lastFixV) / dtV else 0.0
-                navPuck.gpsBrake = if (trend <= -BRAKE_MIN_MPS2 && v < app.vela.ui.AppTune.value("gpsBrakeBelow", BRAKE_BELOW_MPS.toDouble()) && app.vela.ui.AppTune.value("gpsBrake", 1.0) >= 0.5)
+                navPuck.gpsBrake = if (trend <= -BRAKE_MIN_MPS2 && v < app.vela.ui.AppTune.value("gpsBrakeBelow", BRAKE_BELOW_MPS.toDouble()).coerceIn(0.0, 40.0) && app.vela.ui.AppTune.value("gpsBrake", 1.0) >= 0.5)
                     trend.coerceAtLeast(-BRAKE_MAX_MPS2) else 0.0
                 navPuck.lastFixV = v.toDouble()
                 navPuck.lastFixVAtMs = now
@@ -5966,13 +5973,13 @@ fun VelaMapView(
                             val mpd = (acc.toDouble() * 2 / 0.7) / screenDp
                             (Math.log((78271.517 * Math.cos(Math.toRadians(t.lat))) / mpd) / Math.log(2.0)).coerceIn(3.0, 15.0)
                         }
-                        cameraBottomInsetPx > 0 || cameraLeftInsetPx > 0 -> app.vela.core.config.CalibrationStore.latest.tune("browseZoomFocus", 16.5)
+                        cameraBottomInsetPx > 0 || cameraLeftInsetPx > 0 -> browseZoomFocus()
                         // 15.5 (~1000ft), matching the launch-center and search flies - the tap
                         // used to land at 15.0 while every other path used 15.5, so a follow-up
                         // camera move visibly changed zoom (part of the locate rubber-band).
                         // All three browse zooms are fleet-tunable through calibration.json
                         // ("browseZoom" / "browseZoomWide" / "browseZoomFocus").
-                        else -> app.vela.core.config.CalibrationStore.latest.tune("browseZoom", 15.5)
+                        else -> browseZoom()
                     }
                     if (driveFollowing && !navMode) {
                         // The free-drive ticker owns the camera and its per-frame moveCamera
@@ -6282,7 +6289,7 @@ fun VelaMapView(
                         // bigger POI cap) - searching a dense city hitched on arrival while all of it
                         // loaded (user 2026-07-17, London). At 15.5 arrival is roads+labels+POIs;
                         // buildings are one pinch away. Matches the locate-me fly (also 15.5).
-                        val base = cameraTargetZoom ?: if (cameraBottomInsetPx > 0) app.vela.core.config.CalibrationStore.latest.tune("browseZoom", 15.5) else app.vela.core.config.CalibrationStore.latest.tune("browseZoomWide", 14.5)
+                        val base = cameraTargetZoom ?: if (cameraBottomInsetPx > 0) browseZoom() else browseZoomWide()
                         // Focusing a place never zooms OUT (issue #636): tapping through places at
                         // street zoom used to drop the map to 15.5 on every tap, where the places
                         // being tapped through no longer draw. Farther out than 15.5 it still flies
@@ -6659,7 +6666,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // The outlines, one per piece on the piece's own source, all BELOW the lowest piece so an
         // outline's round cap never draws across another piece's fill. Each starts like its piece.
         // Dial `routeOutline` 0 leaves them out (read at style load).
-        val outlines = (app.vela.ui.AppTune.local("routeOutline") ?: app.vela.core.config.CalibrationStore.latest.tune("routeOutline", 1.0)) > 0.0
+        val outlines = app.vela.ui.AppTune.value("routeOutline", 1.0) > 0.0
         for (id in arrayOf(ROUTE_LAYER, ROUTE_TAIL_LAYER, ROUTE_TAIL_LAYER_B, ROUTE_AHEAD_LAYER, ROUTE_AHEAD_LAYER_B, ROUTE_CUT_LAYER, ROUTE_CUT_LAYER_B)) {
             if (!outlines) break
             val fill = style.getLayer(id) as? LineLayer ?: continue
@@ -9447,8 +9454,7 @@ private fun firstSymbolLayerId(style: Style): String? =
  *  once or twice without repeating it down the screen (4a, 2026-10-03). */
 private const val ROAD_NAME_SPACING_PX = 140.0
 
-private fun roadWidthScale(): Double = (app.vela.ui.AppTune.local("roadWidthScale")
-    ?: app.vela.core.config.CalibrationStore.latest.tune("roadWidthScale", 1.0)).coerceIn(0.0, 3.0)
+private fun roadWidthScale(): Double = app.vela.ui.AppTune.value("roadWidthScale", 1.0).coerceIn(0.0, 3.0)
 
 /** A line's width by zoom: the wider of [base] (dp stops, exponential 1.5) and [realM] meters at
  *  [roadWidthScale], capped at [capDp], less [minus] (dp) at each zoom. Stops every half level. */
@@ -9710,7 +9716,7 @@ private val EDGE_STREET = listOf("road_trunk_primary_casing", "bridge_trunk_prim
     "road_minor_casing", "road_link_casing", "bridge_street_casing", "bridge_link_casing")
 private val EDGE_SERVICE = listOf("road_service_track_casing", "bridge_service_track_casing")
 
-private fun roadEdgesOn() = (app.vela.ui.AppTune.local("roadEdge") ?: app.vela.core.config.CalibrationStore.latest.tune("roadEdge", 1.0)) > 0.0
+private fun roadEdgesOn() = app.vela.ui.AppTune.value("roadEdge", 1.0) > 0.0
 
 private fun applyRoadEdges(style: StyleLayers, dark: Boolean) {
     if (!roadEdgesOn()) return

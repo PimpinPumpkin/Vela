@@ -848,7 +848,7 @@ class MapViewModel @Inject constructor(
         // holds its model for the whole session, and a drive always passes through the chooser a few
         // seconds before the first spoken prompt.
         val voicePrefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-        val savedSpeed = voicePrefs.getFloat("voice_speed", calibration.current().defaultVoiceSpeed)
+        val savedSpeed = voicePrefs.getFloat("voice_speed", calibration.current().defaultVoiceSpeed).coerceIn(0.5f, 2.0f) // PiperSynth.speed's range
         voice.setRate(savedSpeed) // relay the saved rate to the AOSP TTS engine at startup
         voice.setVolume(voicePrefs.getFloat("voice_volume", 1.0f)) // + the guidance volume (issue #245)
         // Spoken directions on/off is PERSISTENT: the Settings toggle and the in-nav mute
@@ -4701,7 +4701,7 @@ class MapViewModel @Inject constructor(
             // not drifted), so it is NOT sent by default: a request per place tap that can only
             // come back empty is Google contact for nothing. The `photoDatesRpc` tuning dial (1 =
             // on) revives it from the signed calibration if Google ever answers again.
-            val datesJob = if (app.vela.core.config.CalibrationStore.latest.tune("photoDatesRpc", 1.0) < 0.5) null else launch {
+            val datesJob = if (app.vela.ui.AppTune.value("photoDatesRpc", 1.0) < 0.5) null else launch {
                 val rpc = runCatching { dataSource.placePhotos(fid) }.getOrDefault(emptyList())
                 rpcDates = rpc.mapNotNull { ph -> ph.postedText?.let { ph.url.substringBefore('=') to it } }.toMap()
                 // Join diagnostics (menu dates weren't showing, user 2026-07-11): how many photos
@@ -11752,9 +11752,10 @@ class MapViewModel @Inject constructor(
         fun ambientCap(zoom: Double): Int {
             // Both ends of the zoom-tiered cap are fleet-tunable through calibration.json
             // ("ambientCapMin" / "ambientCapMax") - the direct dial if a device class ever
-            // needs fewer symbols without an app release.
-            val lo = app.vela.core.config.CalibrationStore.latest.tune("ambientCapMin", AMBIENT_ONSCREEN_CAP_MIN.toDouble())
-            val hi = app.vela.core.config.CalibrationStore.latest.tune("ambientCapMax", AMBIENT_ONSCREEN_CAP.toDouble())
+            // needs fewer symbols without an app release. Held to 10-200 and 20-300, the top
+            // never under the bottom.
+            val lo = app.vela.ui.AppTune.value("ambientCapMin", AMBIENT_ONSCREEN_CAP_MIN.toDouble()).coerceIn(10.0, 200.0)
+            val hi = app.vela.ui.AppTune.value("ambientCapMax", AMBIENT_ONSCREEN_CAP.toDouble()).coerceIn(20.0, 300.0).coerceAtLeast(lo)
             return (lo + ((zoom - 14.0).coerceIn(0.0, 3.5) / 3.5) * (hi - lo)).toInt()
         }
         // Half-span (degrees) the offline geocoder's address/street fetch is padded to around the viewport

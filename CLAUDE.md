@@ -275,6 +275,9 @@ signed file the app fetches at launch (SPEC 11).
 - Read the live file before saying a dial is off. Compiled defaults and fleet values differ.
 - A dial that opens the app up for inspection (WebView inspector, network log, reply dumps)
   reads `AppTune.localOn`, which only adb can set.
+- A new dial is read through `Calibration.tune` or `AppTune` with its key as a literal, is
+  clamped if it sizes or times something, and gets a row in SPEC 11.5. `TuningDialsTest` fails
+  without the row.
 
 ## Layout
 
@@ -561,7 +564,7 @@ signed file the app fetches at launch (SPEC 11).
 - Large fonts: `adb shell settings put system font_scale 1.3`.
 - A fixed time of day for transit and opening hours: `setprop debug.vela.tune.demoClock 720`
   (minutes after midnight). Clear it afterward.
-- Any tuning dial: `setprop debug.vela.tune.<key> <n>`.
+- Any tuning dial (SPEC 11.5 lists them): `setprop debug.vela.tune.<key> <n>`.
 - A route without the map matcher (tile names, the nudged line): `setprop debug.vela.tune.noMatch 1`,
   then restart the app. `VelaDirections` logs how each stretch was named and the meters nudged.
 - Low-memory path: `setprop debug.vela.lowram true`.

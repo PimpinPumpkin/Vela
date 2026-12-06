@@ -174,10 +174,14 @@ signs and verifies its own output) and commit both files to main. A new field ne
 #### Tuning dials
 
 `tuning` is a flat name-to-number map read through `Calibration.tune(key, default)`. A missing
-key means the compiled default, so adding a dial needs no schema change. `ui/AppTune` reads
-`adb shell setprop debug.vela.tune.<key> <n>` first, then the bundle, then the default, so a
+key means the compiled default, so adding a dial needs no schema change. `tune` reads
+`adb shell setprop debug.vela.tune.<key> <n>` first, then the bundle, then the default, so any
 dial can be tried on one phone without a push. Dials that open the app up for inspection read
-the adb property alone, so a bundle cannot turn them on.
+the adb property alone, so a bundle cannot turn them on. A push is undone only by a newer one,
+so a dial that sizes or times something is held to a safe range where it is read.
+
+[SPEC 11.5](../../SPEC.md#115-tuning-dials) lists every dial with its default, its range and
+the file that reads it. The ones on the Google path:
 
 | Dial | Compiled default | Effect |
 | --- | --- | --- |

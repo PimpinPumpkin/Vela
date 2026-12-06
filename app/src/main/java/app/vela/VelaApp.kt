@@ -67,6 +67,9 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun onCreate() {
+        // Before super.onCreate injects anything: a dial read while the graph is built (the
+        // fan-out's ambientFanoutPermits) takes the adb override too.
+        app.vela.ui.AppTune.install()
         super.onCreate()
         // A build's own data links (a local test server, -PobfManifestUrl= and the like), before
         // anything fetches. Blank means the compiled default in VelaLinks.

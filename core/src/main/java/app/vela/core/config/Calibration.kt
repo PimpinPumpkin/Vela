@@ -95,13 +95,8 @@ data class Calibration(
     val classicRoutePicker: Boolean = false,
     // Fleet-tunable NUMBERS: a flat name -> value map so a new dial is a config edit, never a
     // schema change. Read through [tune]; a missing key means the compiled default passed at the
-    // call site, so an old bundle can never break a new app (and vice versa). Current dials:
-    // browseZoom (the ~1000 ft standard fly-to), browseZoomWide (plain recenter, no sheet),
-    // browseZoomFocus (recenter with a place sheet up), overlayCoverFrac (the MS-building-overlay
-    // hide threshold), ambientFanoutPermits (parallel scrape parses; restart-applied),
-    // ambientCapMin / ambientCapMax (the zoom-tiered on-screen POI cap), and the drive's re-check
-    // cadence (`nav/RecheckDials`: recheckSec, crawlRecheckSec, crawlTries, crawlResetSec,
-    // crawlFraction, crawlMinPaceMps). SPEC names every dial where it acts.
+    // call site, so an old bundle can never break a new app (and vice versa). SPEC 11.5 lists
+    // every dial; `TuningDialsTest` keeps that table and the code in step.
     val tuning: Map<String, Double> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly
@@ -177,8 +172,12 @@ data class Calibration(
     /** Full Chrome build for the client hints; see VelaConfig.CHROME_FULL_VERSION. */
     val chromeFullVersion: String = app.vela.core.VelaConfig.CHROME_FULL_VERSION,
 ) {
-    /** A fleet tuning dial: the remote value when the bundle carries [key], else [def]. */
-    fun tune(key: String, def: Double): Double = tuning[key] ?: def
+    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then the
+     *  bundle's value, then [def]. A value that is not a finite number is skipped. */
+    fun tune(key: String, def: Double): Double =
+        TuneOverride.reader?.invoke(key)?.takeIf { it.isFinite() }
+            ?: tuning[key]?.takeIf { it.isFinite() }
+            ?: def
 
     companion object {
         // libritts_r speaker 14 — picked by ear as the clearest default (2026-07-02).
@@ -413,4 +412,13 @@ data class Calibration(
             directionsPaths = DEFAULT_DIRECTIONS_PATHS,
         )
     }
+}
+
+/**
+ * The per-phone override every [Calibration.tune] read takes first, in `:core` as in `:app`.
+ * The app installs its `adb shell setprop debug.vela.tune.<key> <n>` reader (`AppTune.install`)
+ * before anything is injected. Null in unit tests: a dial then reads the bundle, then its default.
+ */
+object TuneOverride {
+    @Volatile var reader: ((String) -> Double?)? = null
 }
