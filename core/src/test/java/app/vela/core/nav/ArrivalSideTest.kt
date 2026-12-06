@@ -191,4 +191,26 @@ class ArrivalSideTest {
         val lot = NavStringsRegistry.current().intoLot(true)
         assertEquals("right", NavEngine.withArrivalSide(driveway(turnText = lot), pin).maneuvers.last().side)
     }
+
+    @Test fun `a side that agrees with the driveway's turn is kept`() {
+        // Turn left up the driveway, the house left of its end: "Turn left. Then your destination will be on the left".
+        assertEquals("left", NavEngine.withArrivalSide(driveway(), pt(288.0, 58.0)).maneuvers.last().side)
+        val sided = driveway(side = "left")
+        assertSame(sided, NavEngine.withArrivalSide(sided, pt(288.0, 58.0)))
+    }
+
+    @Test fun `a side inside a parking lot is kept against the last aisle turn`() {
+        // East 300 m, left into the lot, 60 m north up an aisle, then a bare right 40 m east to the end.
+        val poly = (0..30).map { pt(it * 10.0, 0.0) } + (1..6).map { pt(300.0, it * 10.0) } + (1..4).map { pt(300.0 + it * 10.0, 60.0) }
+        val lot = NavStringsRegistry.current().intoLot(true)
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 300.0, 30.0),
+            Maneuver(ManeuverType.TURN_LEFT, lot, pt(300.0, 0.0), 60.0, 12.0),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right", pt(300.0, 60.0), 40.0, 8.0),
+            Maneuver(ManeuverType.ARRIVE, "You have arrived", poly.last(), 0.0, 0.0),
+        )
+        val r = Route(poly, listOf(RouteLeg(400.0, 50.0, null, ms)), 400.0, 50.0, null)
+        // The place stands north of the aisle's end: left of the car heading east, across from the right turn.
+        assertEquals("left", NavEngine.withArrivalSide(r, pt(338.0, 75.0)).maneuvers.last().side)
+    }
 }

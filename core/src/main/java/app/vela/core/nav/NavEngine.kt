@@ -1391,17 +1391,14 @@ object NavEngine {
     fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
         if (last.type != ManeuverType.ARRIVE || route.legs.isEmpty()) return route
-        if (endsDownDriveway(route)) {
-            val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", null, null, null, null, null)
-            if (last.side == null && last.instruction == text) return route
-            val leg = route.legs.last()
-            return route.copy(legs = route.legs.dropLast(1) + leg.copy(maneuvers = leg.maneuvers.dropLast(1) + last.copy(side = null, instruction = text, instructionNoRoad = text)))
-        }
-        if (dest == null || last.side != null) return route
-        val total = geomFor(route).cum.lastOrNull() ?: return route
-        val side = stopSide(route, dest, total) ?: addressAt?.let { stopSide(route, it, total) } ?: return route
-        val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", side, null, null, null, null)
-        val arrive = last.copy(side = side, instruction = text, instructionNoRoad = text)
+        val side = last.side ?: dest?.let { d ->
+            val total = geomFor(route).cum.lastOrNull() ?: return route
+            stopSide(route, d, total) ?: addressAt?.let { stopSide(route, it, total) }
+        } ?: return route
+        val said = side.takeUnless { drivewaySideContradicts(route, it) }
+        if (said == last.side) return route
+        val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", said, null, null, null, null)
+        val arrive = last.copy(side = said, instruction = text, instructionNoRoad = text)
         val leg = route.legs.last()
         return route.copy(legs = route.legs.dropLast(1) + leg.copy(maneuvers = leg.maneuvers.dropLast(1) + arrive))
     }
@@ -1414,10 +1411,7 @@ object NavEngine {
 
     /**
      * True when the trip's last turn is onto a way with no name or number and the trip ends within
-     * [DRIVEWAY_MAX_M] of it: a driveway or a private road. The side read from that way's last
-     * meters says where the house stands against the driveway, while a driver hears it on the
-     * street as the side of the street, so the arrival says no side there. The turn already says
-     * which side of the street to leave by. A turn worded into a parking lot keeps its side.
+     * [DRIVEWAY_MAX_M] of it: a driveway or a private road. A turn worded into a parking lot is not.
      */
     internal fun endsDownDriveway(route: Route): Boolean {
         val ms = route.legs.lastOrNull()?.maneuvers ?: return false
@@ -1427,6 +1421,32 @@ object NavEngine {
         if (!turn.road.isNullOrBlank() || !turn.ref.isNullOrBlank()) return false
         val nav = nav()
         return turn.instruction != nav.intoLot(true) && turn.instruction != nav.intoLot(false)
+    }
+
+    /**
+     * True when a trip that ends down a driveway ([endsDownDriveway]) would say a [side] against its
+     * last turn: "Turn left. Then your destination will be on the right". Read from the driveway's
+     * end, that side places the house against the driveway, while a driver hears it on the street
+     * as the side of the street, so the arrival says no side. A side that agrees with the turn is
+     * kept, and so is one inside a parking lot (a turn worded into a lot among the last
+     * [LOT_DEST_TURNS] turns, within [LOT_DEST_BACK_M] of the end), where the place can stand
+     * across the last aisle from the turn into it.
+     */
+    internal fun drivewaySideContradicts(route: Route, side: String): Boolean {
+        if (!endsDownDriveway(route)) return false
+        val ms = route.legs.last().maneuvers
+        val turn = ms[ms.size - 2]
+        val turnLeft = turn.type == ManeuverType.TURN_LEFT || turn.type == ManeuverType.SHARP_LEFT || turn.type == ManeuverType.SLIGHT_LEFT
+        if ((side == "left") == turnLeft) return false
+        val nav = nav()
+        val lotWords = setOf(nav.intoLot(true), nav.intoLot(false))
+        var back = 0.0
+        for (i in ms.size - 2 downTo maxOf(0, ms.size - 1 - LOT_DEST_TURNS)) {
+            back += ms[i].distanceMeters
+            if (back > LOT_DEST_BACK_M) break
+            if (ms[i].instruction in lotWords) return false
+        }
+        return true
     }
 
     fun stopSide(route: Route, stop: LatLng, atM: Double): String? {
