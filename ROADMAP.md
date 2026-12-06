@@ -106,9 +106,9 @@ To do, in order:
 A phone-side sender is the other route: an app that speaks the Android Auto protocol to a
 real head unit in place of Google's app, so no install check is in the loop. The open
 implementations (aasdk, openauto, the Rust `android-auto` crate) are all the head unit side.
-The sender is Gearslip (Seb3thehacker), a separate project. It can be distributed only if
-the head unit accepts a certificate we can generate. Key material taken from Google's app or
-from head unit firmware cannot be shipped.
+The sender is Gearslip ([twinksoftware/Gearslip](https://github.com/twinksoftware/Gearslip)), a
+separate project. It can be distributed only if the head unit accepts a certificate we can
+generate. Key material taken from Google's app or from head unit firmware cannot be shipped.
 
 Vela's side of that is a small bound service that hands a projection client frames at a size
 it names, takes input back, and publishes the nav state. `CarMapRenderer` already renders to
@@ -261,6 +261,26 @@ Small items, one pull request each.
 - Timed speed limits from a downloaded region. The hosted tiles apply `maxspeed:conditional`;
   the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
   130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
+
+### Built, switched off
+
+In the code behind an adb-only switch, so no one sees it. Each says what it waits on.
+
+- The Android Auto readiness check: Settings > Android Auto, which lists the Android Auto
+  replacements from the remote `carApps` list (Gearslip and myCar by default) on every phone and
+  King Installer on a stock one, and a one-time card on the map (SPEC 10.6). On with
+  `setprop debug.vela.tune.carReadiness 1` and a restart. Unit tests, and every state on the
+  emulator through the `carCheck` dial. Waits on:
+  - A microG check. On LineageOS for microG and /e/OS, `com.google.android.gms` is microG
+    installed as a system app, so the phone reads as stock and the page offers King Installer,
+    which cannot work there. The check to build: `com.google.android.gms` signed with a
+    certificate other than Google's (microG's GmsCore signs with its own key), or carrying
+    microG's own settings activity (`org.microg.gms.ui.SettingsActivity`). Such a phone gets the
+    no-Play copy.
+  - A read on a phone with Android Auto installed, with an install recorded as Play's, and on
+    GrapheneOS with sandboxed Play, then a car.
+  - The decision to turn it on, which also adds its FEATURES line and the user guide's pointer
+    to the page.
 
 ### Built, not yet checked on a drive
 

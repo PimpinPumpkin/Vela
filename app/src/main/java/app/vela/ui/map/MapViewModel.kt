@@ -11027,6 +11027,7 @@ class MapViewModel @Inject constructor(
         if (prefs.getBoolean(ROUTING_OFFER_DONE, false)) { routingOfferChecked = true; return }
         val ob = app.vela.ui.Onboarding
         if (!ob.welcomeDone.value || ob.showLocationPrompt.value || ob.showNotifPrompt.value || ob.showVoicePrompt.value || ob.showDonatePrompt.value) return
+        if (ob.carPromptArmed) return // the Android Auto card had this launch
         val s = _state.value
         if (s.navigating || s.directionsOpen || s.selected != null || s.results.isNotEmpty() || s.offline) return
         if (s.routingDownloadingId != null) return
@@ -11044,6 +11045,8 @@ class MapViewModel @Inject constructor(
                 _state.update { it.copy(poiPackRegions = packs) }
             }
             val extras = regionExtrasMb(listOf(region))
+            if (ob.carPromptArmed) { routingOfferChecked = false; return@launch } // armed while this was out
+            ob.promptThisLaunch = true
             _state.update { it.copy(regionExtrasMb = it.regionExtrasMb + extras, routingOffer = region) }
         }
     }

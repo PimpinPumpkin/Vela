@@ -253,6 +253,7 @@ class CalibrationStore @Inject constructor(
                 reviewWords = strMap("reviewWords"),
                 reviewSelectors = strMap("reviewSelectors"),
                 links = strMap("links") ?: emptyMap(),
+                carApps = CarApp.parse(o["carApps"]) ?: d.carApps,
             )
         }.getOrNull()
 

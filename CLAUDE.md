@@ -179,7 +179,9 @@ screen silently stops recomposing.
   plus a chip digit. Another workflow would restart the count.
 - Commit subjects are the changelog users read in the app. Write them as plain sentences
   about what changed for the user. Start a docs-only commit with `Docs:`; it is left out, as
-  are changes that only touch docs paths.
+  are changes that only touch docs paths. Start work built behind a switch that is off for
+  everyone with `Hidden:`; it is left out too, and the commit that turns it on is the one
+  users read.
 - A stable's notes lead with a short hand-written "What's new" list. The in-app dialog shows
   the release body as it is.
 - `release.yml` ("Release now") takes main's head to a nightly or a stable in one manual run

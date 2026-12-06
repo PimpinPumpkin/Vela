@@ -2,7 +2,7 @@
 
 ## What you see
 
-Settings opens over the map as a list of twelve pages with a search field above it.
+Settings opens over the map as a list of thirteen pages with a search field above it.
 
 - Appearance: theme, the map's own light or dark, font, interface size, map look (the Vela look
   on Liberty, or OpenFreeMap's Bright, Positron, Fiord or Black as served), map colors, map

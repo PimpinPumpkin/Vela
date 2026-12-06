@@ -86,6 +86,7 @@ internal fun SettingsHub(
             SettingsSection.PLACES to stringResource(R.string.settings_places),
             SettingsSection.NAVIGATION to stringResource(R.string.settings_navigation),
             SettingsSection.VOICE to stringResource(R.string.settings_voice),
+            SettingsSection.ANDROID_AUTO to stringResource(R.string.settings_android_auto),
             SettingsSection.SEARCH to stringResource(R.string.settings_search),
             SettingsSection.OFFLINE to stringResource(R.string.settings_offline),
             SettingsSection.SAVED_PLACES to stringResource(R.string.settings_saved_places),
@@ -96,7 +97,8 @@ internal fun SettingsHub(
             SettingsSection.ABOUT to stringResource(R.string.settings_about),
         )
         if (searchQuery.isNotBlank()) {
-            val matches = SEARCH_INDEX.map { (res, section) -> stringResource(res) to section }
+            val matches = settingsSearchIndex(app.vela.car.CarReadiness.enabled)
+                .map { (res, section) -> stringResource(res) to section }
                 .filter { it.first.contains(searchQuery.trim(), ignoreCase = true) }
                 .take(10)
             if (matches.isEmpty()) {
@@ -178,6 +180,15 @@ internal fun SettingsHub(
             modifier = rowModifier(SettingsSection.VOICE, first = false),
             onClick = { onOpen(SettingsSection.VOICE, null) },
         )
+        if (SettingsSection.ANDROID_AUTO.offered(app.vela.car.CarReadiness.enabled)) {
+            HubRow(
+                icon = SymOutlined.DirectionsCar,
+                title = stringResource(R.string.settings_android_auto),
+                subtitle = stringResource(R.string.settings_hub_android_auto_sub),
+                modifier = rowModifier(SettingsSection.ANDROID_AUTO, first = false),
+                onClick = { onOpen(SettingsSection.ANDROID_AUTO, null) },
+            )
+        }
         HubRow(
             icon = SymOutlined.Mic,
             title = stringResource(R.string.settings_search),
@@ -277,6 +288,10 @@ private fun HubRow(
         }
     }
 }
+
+/** The search index without the pages that are not offered ([SettingsSection.offered]). */
+internal fun settingsSearchIndex(carReadiness: Boolean): List<Pair<Int, SettingsSection>> =
+    SEARCH_INDEX.filter { it.second.offered(carReadiness) }
 
 /**
  * The settings-search index: every user-facing row label, mapped to the spoke that hosts it.
@@ -422,6 +437,9 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_voice_library to SettingsSection.VOICE,
     R.string.settings_voice_advanced to SettingsSection.VOICE,
     R.string.settings_voice_test to SettingsSection.VOICE,
+    // Android Auto
+    R.string.settings_android_auto to SettingsSection.ANDROID_AUTO,
+    R.string.car_check_unknown_title to SettingsSection.ANDROID_AUTO,
     // Search
     R.string.settings_voice_search_toggle to SettingsSection.SEARCH,
     R.string.settings_contacts_search to SettingsSection.SEARCH,

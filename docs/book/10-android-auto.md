@@ -393,8 +393,19 @@ What is established:
   downloaded APK back, says "This update will drop Vela from Android Auto", and offers the file to
   save for that installer. "Update anyway" installs it. Settings > About shows who installed Vela,
   and who started the install when that differs.
+- With sandboxed Play, as on GrapheneOS, no installer gets Vela listed
+  ([SPEC 10.6](../../SPEC.md#106-android-auto) says why).
 - The Desktop Head Unit does not run the ownership check. It lists a plain sideload, so it
   previews the screens and proves nothing about the gate.
+
+A check a user could run is built and not yet turned on: a Settings > Android Auto page and a
+one-time card on the map, both hidden until `setprop debug.vela.tune.carReadiness 1` on a test
+phone. The page lists free and open source Android Auto replacements other people make, on
+every phone: Gearslip and myCar by default, from a list in the remote settings. On a stock phone
+it adds King Installer as the fiddly way to get Android Auto itself to list Vela, marks done or
+not what Vela can read (Android Auto installed, the install recorded as Play's), and describes
+Android Auto's Unknown sources switch, which another app cannot read, with the update hold. What each state shows and when the card appears
+are in [SPEC 10.6](../../SPEC.md#106-android-auto).
 
 Vela has no code that gets past the check. A Google Play listing is not the route for now. The
 open work is in [ROADMAP](../../ROADMAP.md) and the pinned issue #179.
@@ -427,7 +438,8 @@ phone. It says nothing about the gate either.
 
 ## Limits
 
-- On a head unit that runs the ownership check, a plain sideload of Vela is not listed.
+- On a head unit that runs the ownership check, a plain sideload of Vela is not listed. With
+  sandboxed Play no install of Vela is.
 - The map moves in snapshot steps, well under the phone's frame rate. A live map needs a
   View-backed renderer, which the template surface does not offer.
 - Only typed search has an offline fallback. Nearby needs a connection.

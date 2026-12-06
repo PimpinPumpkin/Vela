@@ -179,6 +179,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
             },
         )
         SettingsScreen(vm = vm, navController = navController)
+        CarPromptCheck(vm)
         if (!showSettings) {
             // Location is asked via the system dialog fired above (no rationale screen). The voice
             // offer is the next step once that's answered.
@@ -213,6 +214,19 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                         app.vela.ui.WhatsNew.dismiss(context)
                     },
                     onDismiss = { app.vela.ui.WhatsNew.dismiss(context) },
+                )
+            } else if (Onboarding.carPrompt.value != null && !app.vela.ui.theme.AppTheme.navigating.value && !DrivingMode.on.value) {
+                // Once, on a launch with no other prompt, never in a drive (CarPromptCheck).
+                CarPrompt(
+                    kind = Onboarding.carPrompt.value ?: app.vela.car.CarState.NOT_RECORDED,
+                    onOpen = {
+                        Onboarding.dismissCarPrompt(context)
+                        app.vela.ui.LockScreenNav.unlockThen(rootContext) {
+                            navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
+                            navController.navigate(app.vela.ui.settings.SettingsSection.ANDROID_AUTO.route)
+                        }
+                    },
+                    onDismiss = { Onboarding.dismissCarPrompt(context) },
                 )
             }
         }

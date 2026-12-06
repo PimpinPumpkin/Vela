@@ -1,0 +1,180 @@
+package app.vela.ui.settings.sections
+
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import app.vela.R
+import app.vela.car.CarCheck
+import app.vela.car.CarReadiness
+import app.vela.car.CarState
+import app.vela.car.PlayServices
+import app.vela.ui.dpadClickable
+import app.vela.ui.dpadHighlight // D-pad-only operation (docs/dpad.md)
+import app.vela.ui.icons.Sym
+import app.vela.ui.settings.GroupDivider
+import app.vela.ui.settings.SettingsGroup
+import app.vela.ui.settings.SettingsScaffold
+import app.vela.ui.settings.settingsAnchor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Settings > Android Auto (SPEC 10.6), offered only with `CarReadiness.enabled`. Sandboxed Play
+ * and no Play get a note first. Every phone then gets the two Android Auto replacements. A stock
+ * phone gets King Installer after them, with what Vela reads itself ([CarReadiness.read]: Android
+ * Auto installed, the install recorded as Play's) shown as done or not done; Unknown sources,
+ * which only Android Auto can see, and the update hold are steps described. Read again each time
+ * the page resumes, so installing Android Auto shows on return.
+ */
+@Composable
+internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    val check by produceState<CarCheck?>(null, resumed) {
+        if (resumed) value = withContext(Dispatchers.IO) { CarReadiness.read(context) }
+    }
+    SettingsScaffold(stringResource(R.string.settings_android_auto), onBack) { topRow ->
+        Spacer(Modifier.height(4.dp))
+        val c = check ?: return@SettingsScaffold
+        // The first focus stop takes topRow: the note where there is one, else the first app.
+        val note = when (c.state) {
+            CarState.SANDBOXED -> R.string.car_check_sandboxed_title to R.string.car_check_sandboxed_body
+            CarState.NO_PLAY -> R.string.car_check_no_play_title to R.string.car_check_no_play_body
+            else -> null
+        }
+        if (note != null) {
+            SettingsGroup {
+                CheckRow(Sym.Warning, false, stringResource(note.first), stringResource(note.second), topRow)
+            }
+        }
+        SettingsGroup(title = stringResource(R.string.car_alt_title)) {
+            val body = stringResource(R.string.car_alt_body)
+            CarReadiness.apps().forEachIndexed { i, app ->
+                if (i > 0) GroupDivider()
+                ReplacementRow(app.name, body, app.url, if (i == 0 && note == null) topRow else Modifier)
+            }
+        }
+        if (c.play == PlayServices.SYSTEM) {
+            SettingsGroup(title = stringResource(R.string.car_check_listing_title)) {
+                CheckRow(Sym.Info, false, stringResource(R.string.car_check_king_title), stringResource(R.string.car_check_king_body))
+                GroupDivider()
+                if (c.autoInstalled) {
+                    CheckRow(Sym.CheckCircle, true, stringResource(R.string.car_check_auto_yes), null)
+                } else {
+                    CheckRow(Sym.RadioButtonUnchecked, false, stringResource(R.string.car_check_auto_no), stringResource(R.string.car_check_auto_no_body))
+                }
+                GroupDivider()
+                CheckRow(
+                    if (c.recordedAsPlay) Sym.CheckCircle else Sym.RadioButtonUnchecked,
+                    c.recordedAsPlay,
+                    stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes else R.string.car_check_record_no),
+                    stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes_body else R.string.car_check_record_body),
+                )
+                FilledTonalButton(
+                    modifier = Modifier.padding(start = 56.dp, bottom = 8.dp).dpadHighlight(CircleShape),
+                    onClick = { openLink(context, app.vela.core.config.VelaLinks.androidAutoGuide()) },
+                ) { Text(stringResource(R.string.car_check_guide)) }
+            }
+            SettingsGroup(title = stringResource(R.string.car_check_manual)) {
+                CheckRow(Sym.Info, false, stringResource(R.string.car_check_unknown_title), stringResource(R.string.car_check_unknown_body))
+                GroupDivider()
+                CheckRow(Sym.Info, false, stringResource(R.string.car_check_updates_title), stringResource(R.string.car_check_updates_body))
+            }
+        }
+        Spacer(Modifier.height(56.dp))
+    }
+}
+
+private fun openLink(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+/** One Android Auto replacement from the remote list (`CarApp`): its name and the shared line
+ *  about it. The row opens [url], the app's page. */
+@Composable
+private fun ReplacementRow(name: String, body: String, url: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current.applicationContext
+    Row(
+        modifier
+            .fillMaxWidth()
+            .settingsAnchor(name)
+            .dpadHighlight(RoundedCornerShape(16.dp))
+            .dpadClickable { openLink(context, url) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(Sym.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Icon(Sym.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One item: an icon ([done] tints it the accent), a title and an optional line under it. Each
+ *  is a focus stop, so a keypad moves through the page item by item and each scrolls into view. */
+@Composable
+private fun CheckRow(icon: ImageVector, done: Boolean, title: String, body: String?, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .settingsAnchor(title)
+            .dpadHighlight(RoundedCornerShape(16.dp))
+            .focusable()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (body != null) {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}

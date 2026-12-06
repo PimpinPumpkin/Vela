@@ -161,7 +161,12 @@ lenient aftermarket unit, or a Play listing all need no proprietary code at all.
 ## Known rough edge: de-Googled and sandboxed-Play ROMs
 
 Android Auto is part of Google Play services, so it works on a de-Googled ROM only where
-sandboxed Google Play is set up and Android Auto is talking to it. The ownership check above is
-what stops sideloaded navigation apps there, Vela included, and nothing inside the app can
-answer it. A listing on Google Play, a head unit running full Android, or a car running Android
-natively are the ways around it.
+sandboxed Google Play is set up and Android Auto is talking to it. There it lists only apps
+installed from the Play Store
+([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)), so no sideloaded
+navigation app is listed, Vela included: it checks the install source, and `adb install -i` and
+King Installer do not get past it.
+[Gearslip](https://github.com/twinksoftware/Gearslip) and
+[myCar](https://github.com/SirioNero/MyCar), free and open source Android Auto replacements made
+by other people, can show Vela in the car instead. A listing on Google Play, a head unit running
+full Android, or a car running Android natively are the other ways around it.

@@ -127,7 +127,8 @@ the What's new dialog, so a subject is written as a plain sentence about what ch
 A nightly lists the commits since the previous `v0.*` tag, a stable those since the previous
 stable, and canary only the newest subject. A commit is left out when it touches only docs paths,
 when it changes only comments or blank lines, or when its subject starts with `Docs:`. A docs sweep
-would otherwise read as a feature.
+would otherwise read as a feature. A subject starting with `Hidden:` is left out too: work behind a
+switch that is off for everyone, which users read about in the commit that turns it on.
 
 The app shows notes through `plainReleaseNotes`, which strips the Markdown marks and keeps the
 first 24 lines. It drops the notes' own "What's new in <version>" heading, which the dialog and

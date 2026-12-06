@@ -1391,6 +1391,41 @@
     <string name="settings_hub_navigation_sub">Guidance, cameras, live rechecks</string>
     <string name="settings_hub_voice_sub">Spoken directions and voices</string>
     <string name="settings_hub_search_sub">Voice search, speech models and quick search buttons</string>
+    <string name="settings_android_auto">Android Auto</string>
+    <string name="settings_hub_android_auto_sub">Vela on your car\'s screen</string>
+    <!-- Settings > Android Auto. The page and the card are behind the carReadiness switch (SPEC 10.6). -->
+    <string name="car_alt_title">Android Auto replacements</string>
+    <!-- Under each Android Auto replacement's name, the same line for every app -->
+    <string name="car_alt_body">Free and open source. It shows Vela on your car\'s screen in place of Android Auto.</string>
+    <string name="car_check_listing_title">Listing Vela in Android Auto</string>
+    <string name="car_check_king_title">King Installer</string>
+    <string name="car_check_king_body">It can install Vela so that Android Auto lists it. That works, but it takes several steps, and an update can mean doing them again.</string>
+    <string name="car_check_auto_yes">Android Auto is installed</string>
+    <string name="car_check_auto_no">Android Auto is not installed</string>
+    <string name="car_check_auto_no_body">Install it from the Play Store to use Vela on your car\'s screen.</string>
+    <string name="car_check_record_yes">Vela\'s install is recorded as Play\'s</string>
+    <string name="car_check_record_no">Vela\'s install is not recorded as Play\'s</string>
+    <string name="car_check_record_yes_body">Android Auto lists only navigation apps that Play installed, and Android counts this install as one.</string>
+    <string name="car_check_record_body">Android Auto lists only navigation apps that Play installed. An install through King Installer counts as one.</string>
+    <string name="car_check_guide">Read the setup guide</string>
+    <string name="car_check_manual">Steps Vela cannot check</string>
+    <string name="car_check_unknown_title">Unknown sources in Android Auto</string>
+    <string name="car_check_unknown_body">In Android Auto\'s settings, tap Version ten times, then turn on Unknown sources under Developer settings in the menu. Vela cannot see whether it is on.</string>
+    <string name="car_check_updates_title">Updates</string>
+    <string name="car_check_updates_body">An update installed from inside Vela undoes the record, so Vela holds updates back. It offers the file instead, to install with the same tool.</string>
+    <string name="car_check_sandboxed_title">Android Auto will not list Vela on this phone</string>
+    <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
+    <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
+    <string name="car_check_no_play_body">It needs Google Play services.</string>
+    <!-- The one-time Android Auto card on the map. %1$s and %2$s are the names of two apps that replace Android Auto, such as Gearslip and myCar. The _one texts are for when there is only one such app. -->
+    <string name="car_prompt_title">Vela in your car</string>
+    <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Settings > Android Auto shows how to change that, and names %1$s and %2$s, free and open source Android Auto replacements.</string>
+    <string name="car_prompt_body_not_recorded_one">Android Auto will not list Vela as it is installed now. Settings > Android Auto shows how to change that, and names %1$s, a free and open source Android Auto replacement.</string>
+    <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s and %2$s, free and open source Android Auto replacements, can show it on your car\'s screen.</string>
+    <string name="car_prompt_body_sandboxed_one">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
+    <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s and %2$s, free and open source Android Auto replacements, can show Vela on your car\'s screen.</string>
+    <string name="car_prompt_body_no_play_one">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
+    <string name="car_prompt_open">Show me</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>

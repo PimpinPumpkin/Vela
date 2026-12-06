@@ -44,6 +44,22 @@ object Onboarding {
      *  once the model is present or the user has answered. */
     val showVoicePrompt = mutableStateOf(false)
 
+    /** The one-time Android Auto card, which variant, while it is up (SPEC 10.6). Armed by
+     *  `CarPromptCheck` through [armCarPrompt]. */
+    val carPrompt = mutableStateOf<app.vela.car.CarState?>(null)
+
+    /** The Android Auto card was answered on this install. */
+    @Volatile var carPromptDone = false
+        private set
+
+    /** The Android Auto card armed this launch. The routing offer waits for another launch. */
+    @Volatile var carPromptArmed = false
+        private set
+
+    /** Another one-time prompt armed this launch: the first-run steps, the donate prompt, What's
+     *  new or the routing offer. The Android Auto card waits for a launch with none. */
+    @Volatile var promptThisLaunch = false
+
     // Forks: point this at your own funding page.
     val DONATE_URL: String get() = app.vela.core.config.VelaLinks.donate()
 
@@ -90,7 +106,31 @@ object Onboarding {
         // arms the location step, whose dismissal arms this one.
         val voicePromptDone = p.getBoolean("voice_prompt_done", false)
         showVoicePrompt.value = welcomeDone.value && !voicePromptDone && !VelaPiper.isReady(context)
+
+        carPromptDone = p.getBoolean(CAR_PROMPT_DONE, false)
+        // A launch that shows the welcome or arms any of these is never the Android Auto card's.
+        promptThisLaunch = !welcomeDone.value || showDonatePrompt.value || showLocationPrompt.value ||
+            showVoicePrompt.value
     }
+
+    /** Whether the Android Auto card can still show this launch, before anything is read. */
+    fun carPromptDue(): Boolean = welcomeDone.value && !carPromptDone && !promptThisLaunch && !carPromptArmed
+
+    /** Show the Android Auto card ([kind] picks the text). */
+    fun armCarPrompt(kind: app.vela.car.CarState) {
+        carPromptArmed = true
+        carPrompt.value = kind
+    }
+
+    /** Mark the Android Auto card answered, either button, so it never shows again. */
+    fun dismissCarPrompt(context: Context) {
+        carPrompt.value = null
+        carPromptDone = true
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(CAR_PROMPT_DONE, true).apply()
+    }
+
+    private const val CAR_PROMPT_DONE = "car_prompt_done"
 
     private fun hasLocation(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==

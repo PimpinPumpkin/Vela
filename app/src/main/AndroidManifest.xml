@@ -67,6 +67,11 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Settings > Android Auto (CarReadiness): whether Android Auto is installed, and whether
+             Play services is part of the system, sandboxed or missing. Declared while the page is
+             switched off too (SPEC 10.6). -->
+        <package android:name="com.google.android.projection.gearhead" />
+        <package android:name="com.google.android.gms" />
     </queries>
 
     <application

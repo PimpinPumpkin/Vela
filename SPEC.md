@@ -682,7 +682,8 @@ requests per load, measured on a Pixel 9.
   `adb shell setprop debug.vela.tune.<key> <n>` (`ui/AppTune`).
 - `netLog` (Cronet's network log for 90 s and the WebView remote inspector) and `feedDump` (raw
   review-feed replies saved to the app's files) read the property alone (`AppTune.localOn`). A
-  bundle cannot turn them on.
+  bundle cannot turn them on. Nor can it turn on `carReadiness`, the switch for the Android Auto
+  readiness check that is built and not shipped (10.6).
 - `demoClock <minutes since midnight>` is the screenshot clock (`ui/DemoClock`), property only.
   It pins "now" to that time's next occurrence: status lines are recomputed from the place's
   hours, the arrival clock counts from it, and transit boards and itineraries are fetched for
@@ -8095,7 +8096,8 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   update-checker marks, map crash counters, the popular-times miss count, speech model strikes,
   the simulators, the Google session (`google_session_started`, `browser_viewport`,
   `google_limited_session`), the cached sun position, and the
-  location and notification permission prompts. Import applies the same rules, so a
+  location and notification permission prompts, and the Android Auto card's answer
+  (`car_prompt_done`, read against this phone's install). Import applies the same rules, so a
   hand-edited file cannot set a skipped key and a file made without places sets none. It reads
   at most 17 MB, asks before writing, writes with `commit`, puts the font beside its target and
   renames it over (`AppFont.init` drops it at launch if the platform cannot build it), and
@@ -8172,7 +8174,53 @@ the same `:core` singletons as the phone (`CarDeps`).
   Android Auto app asks the Play Store for the app's owners and denies a package Play never
   installed (`CAR.VALIDATOR: Package DENIED`). The "Unknown sources" developer setting and the
   install fields do not change that. On a stock Pixel an install routed through Google's own
-  package installer passes. The desktop head unit skips the check.
+  package installer passes. The desktop head unit skips the check. With sandboxed Play
+  (GrapheneOS) no sideloaded navigation app is listed, whatever installed it (the page's
+  sandboxed note, below, says why).
+- The Android Auto readiness check (Settings > Android Auto and a one-time card) is built and
+  off. One switch, `CarReadiness.enabled`, holds it: the `carReadiness` dial read with
+  `AppTune.localOn`, so only `adb shell setprop debug.vela.tune.carReadiness 1` turns it on and a
+  signed bundle cannot. It is read once per launch. Off, the hub has no Android Auto row
+  (`SettingsSection.offered`), settings search has no entry for the page (`settingsSearchIndex`),
+  a back stack restored onto the page returns to the list, `CarPromptCheck` does nothing (no wait,
+  no package reads), `CarReadiness.card` answers none, and nothing is written. What is missing
+  before it is turned on is in the roadmap.
+- Settings > Android Auto (`AndroidAutoSettingsScreen`, `car/CarReadiness`) reads Android Auto
+  (`com.google.android.projection.gearhead`) installed and enabled, either install record naming
+  Play (`InstallSource.setForCar`), and the phone's Play services (`PlayServices`):
+  `com.google.android.gms` with `FLAG_SYSTEM` is a stock phone, without it sandboxed, absent none.
+  Both packages are in the manifest's `<queries>` whether the switch is on or off: from Android 11
+  the package manager hides an undeclared package, and the check would read both as absent. The
+  `<queries>` entries let Vela see whether those two apps are installed and nothing else.
+- The page, top to bottom: with sandboxed Play, a note that Android Auto will not list Vela. On
+  GrapheneOS, Google's Android Auto lists only apps installed from the Play Store
+  ([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)). It checks the install
+  source, and an install through `adb install -i` or King Installer is not listed there. With no
+  Play services, a note that Android Auto cannot run. Then, on every phone, "Android Auto
+  replacements": one row per entry of the remote `carApps` list (11), by default Gearslip and
+  myCar. Each row has the app's name, one shared line ("Free and open source. It shows Vela on
+  your car's screen in place of Android Auto.") and opens the app's page. The list is remote
+  because these apps are forks that come and go. A stock phone then gets "Listing Vela in
+  Android Auto": King Installer, said to work but to take several steps that an update can undo;
+  Android Auto installed, and the install recorded as Play's, each marked done or not; "Read the
+  setup guide", which opens `VelaLinks.androidAutoGuide()`. Last, "Steps Vela cannot check":
+  Unknown sources, Android Auto's own setting, which another app cannot read, and the update
+  hold. Each item is a focus stop, so a keypad steps through the page. The page reads again each
+  time it resumes.
+  `setprop debug.vela.tune.carCheck <n>` (adb only) stands in a phone state: 1 not recorded, 2
+  ready, 3 sandboxed, 4 no Play with Android Auto, 5 no Android Auto.
+- The one-time card on the map ("Vela in your car", `CarPrompt`) shows where Android Auto is
+  installed and would not list Vela (`CarReadiness.card`): not recorded as Play's, sandboxed
+  Play whatever the record, or no Play services. Each text names the first two `carApps`
+  entries, passed in as arguments, or the one entry when the list has one. "Show me"
+  opens Settings > Android Auto. Either button writes `car_prompt_done` in `vela_onboarding`, so
+  it shows once. `CarPromptCheck` decides once per launch, `CARD_DELAY_MS` (8 s) after the map
+  opens, and never on a launch that armed another one-time prompt (`Onboarding.promptThisLaunch`:
+  the welcome and first-run steps, the donate prompt, What's new, the routing offer), during a
+  drive, a demo, driving mode or a car session, or with a route, a place or results open. A drive
+  or driving mode that starts while it is up takes it down for the launch without marking it.
+  When it armed, the routing offer waits for another launch (`carPromptArmed`). It is last in
+  `VelaRoot`'s prompt chain.
 - A car with an instrument cluster opens a second session (`DISPLAY_TYPE_CLUSTER`). It gets
   `ClusterSession`, one bare `NavigationTemplate`, because that display rejects the place-list
   template. Its content comes from `updateTrip()`.
@@ -8612,6 +8660,12 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `AppTune.localOn`, the adb property alone, so no bundle can set it.
 - `notices`: `id`, `level`, `title`, `body`, `url`. Level `urgent` is a modal dialog, any other
   a dismissable card on the map.
+- `carApps`: the Android Auto replacements Settings > Android Auto lists and its card names
+  (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip"},
+  ...]`. An entry with a blank name, or a `url` that is not https with a host, is dropped; at
+  most six are kept (`CarApp.parse`). Missing, not a list, or nothing left: the compiled list,
+  Gearslip (`https://github.com/twinksoftware/Gearslip`) and myCar
+  (`https://github.com/SirioNero/MyCar`).
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
@@ -8644,7 +8698,8 @@ Every address the app has of its own project is in `core/config/VelaLinks`: the 
 its API, the download releases, the raw files on main, the website (`site`, velamaps.org), the
 GitHub Pages address (`pages`, where the map fonts, the F-Droid repository and the docs live)
 and the donate page, and the files derived from them (the settings file, each data manifest,
-the world basemap, the map fonts, the speech models, the UK fuel file, the painted roads).
+the world basemap, the map fonts, the speech models, the UK fuel file, the painted roads, and
+the Android Auto guide on the docs site, `androidAutoGuide`).
 The website and the Pages address are separate keys on purpose: the site can move without
 touching what installed apps fetch. Settings > About offers both the website and the
 repository, each through its own key, so either host can go away without the other door
@@ -8962,7 +9017,8 @@ and in `location-guard.yml`.
 - Never name a release `v0.5.0`. The updater takes the run number from the tag, reads code 2000
   and never offers it. Keep local development builds below versionCode 1000.
 - Release notes are the commit subjects since the previous `v0.[0-9]*` tag
-  (`scripts/changelog.sh`, which leaves out docs-only commits). The in-app dialog shows the body
+  (`scripts/changelog.sh`, which leaves out docs-only commits and `Docs:` and `Hidden:`
+  subjects). The in-app dialog shows the body
   as it is, so a stable's notes lead with a hand-written "What's new" list.
 - Docs-only pushes skip CI (`paths-ignore`). A mixed push builds. An `fdroid/metadata` change
   alone also starts no index rebuild.

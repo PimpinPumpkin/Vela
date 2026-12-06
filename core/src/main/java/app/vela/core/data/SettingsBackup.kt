@@ -63,6 +63,8 @@ object SettingsBackup {
         "theme_sun_lat", "theme_sun_lng", "theme_sun_at",
         // permission prompts: the new phone has not granted them
         "location_prompt_done", "notif_prompt_done",
+        // the Android Auto card: read against this phone's install, which the new phone does not share
+        "car_prompt_done",
     )
     private val SKIP_PREFIX = listOf("asr_load_strikes_", "asr_model_bad_")
 
