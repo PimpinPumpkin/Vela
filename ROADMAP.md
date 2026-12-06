@@ -262,6 +262,16 @@ Small items, one pull request each.
 - Timed speed limits from a downloaded region. The hosted tiles apply `maxspeed:conditional`;
   the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
   130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
+- The map's draw order where it is not its table's (SPEC 6.3, Draw order; each cause is an entry
+  in `MapLayerOrderTest.KNOWN`). On Black the route line, its turn arrows, the traffic controls
+  and the place dots draw under `highway_motorway_subtle` and the railways: Black has no
+  `bridge_` layers, and its lowest label after the water name is the one-way arrows, among its
+  road lines. On Bright and Black the one-way arrows draw over the route line, and a drive hides
+  only Liberty's. On Bright, Positron, Fiord and Black the place dots, drawings and transit lines
+  draw over the route line, and imagery and the traffic raster go under the roads. On the Vela look
+  the place dots and drawings draw under the bridges and buildings. On Fiord and Black the exit
+  numbers draw over the location dot, and on every look a drawing's labels do. The car map's
+  style keeps the water names above the roads.
 
 ### Built, switched off
 

@@ -391,8 +391,11 @@ signed file the app fetches at launch (SPEC 11).
 - A label along its line flips to stay upright when its first letter passes its last on screen,
   with no margin, so on a line running up a drive's screen it flips back and forth. A level label
   (`text-rotation-alignment` viewport) cannot flip.
-- The water names draw under the roads. "Below the first label" is `firstSymbolLayerId`, which
-  skips them; a raw first `SymbolLayer` lookup puts a layer under the roads.
+- The draw order is the table in `ui/map/MapLayerOrder.kt`. A new layer goes in a group there
+  and is placed by a rule there; `MapLayerOrderTest` fails on a layer in no group or out of order.
+- The water names draw under the roads. "Under every label" is `MapLayerOrder.firstLabel`, which
+  skips them; a raw first `SymbolLayer` lookup puts a layer under the roads. Even so, on Liberty
+  and Black it is a one-way arrow layer among the roads.
 - A filter change or a data-driven paint change re-runs placement for the whole layer. Do not
   key either on drive progress.
 - The style's own source id changes when a downloaded basemap is mounted. Reach the basemap

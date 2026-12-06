@@ -6011,6 +6011,32 @@ basemap anyway. A walk or a ride keeps it at opacity 0.
 
 ### 6.3 Layer rules
 
+#### Draw order
+
+The order of every layer on the map is one table, `MapLayerOrder.GROUPS`
+(`app/src/main/java/app/vela/ui/map/MapLayerOrder.kt`): groups from the background to the
+location dot, each with the ids and id prefixes it covers, under Liberty's ids (the Vela look and
+the offline map) and those of Bright, Positron, Fiord and Black. The table is the source of truth
+for the order, and this section does not repeat it. A group may span levels where the looks
+disagree and nothing on the map shows it (flat building footprints never overlap a road).
+
+- Where Vela puts each layer it adds is a rule in the same file, a function over the style's
+  layer list (`routeAnchor`, `controls`, `traffic` and the rest). `VelaMapView` calls them through
+  `StyleStack` and `place`.
+- `MapLayerOrderTest` replays the app's insertions on Liberty and on the other looks' layer lists
+  (`app/src/test/resources/map-looks`, as served on 2026-12-06) for browse, a route preview, a
+  drive, every optional layer, and satellite imagery, and checks the car map's style. It fails on
+  a layer in no group, on a layer constructor whose id it cannot place, and on two groups out of
+  order unless its `KNOWN` list names the cause. A `KNOWN` entry that stops happening fails it
+  too.
+- "Under every label" (`MapLayerOrder.firstLabel`) is the style's lowest symbol layer that is not
+  a water name. On Liberty and Black that is the one-way arrows, among the roads: on Liberty under
+  the bridges and buildings, on Black under `highway_motorway_subtle` and the railways. What is
+  anchored there sinks with it (`KNOWN`).
+- A live map: `scripts/map-layer-order.sh <label> <folder>` dumps the stack
+  (`debug.vela.tune.layerDump`, tag `VelaLayers`), and `--check <folder>` runs the test over the
+  dumps and against the replay.
+
 #### MapLibre behavior
 
 - A layer's `maxzoom` is exclusive. Liberty's `building` fill is minzoom 13, maxzoom 14, so the
@@ -6151,10 +6177,11 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   order. Black's `water_name` is already there. The names place after the one-way arrows and
   yield to them; no other symbol layer changes order. Not with satellite imagery on: the photo
   sits above the building layer, which in Liberty is above the roads.
-- "The basemap's first symbol layer" (`firstSymbolLayerId`) and the route line's anchor skip the
-  water names, so a layer put below the labels still draws above the roads. On Black, whose
-  `water_name` sits under the roads, the route line and Vela's own layers anchored there draw above
-  the roads too.
+- "The basemap's first symbol layer" (`MapLayerOrder.firstLabel`) and the route line's anchor
+  skip the water names (`StyleStack.labelsUnderRoads`), so a layer put below the labels does not
+  land under Black's `water_name`, which sits under its roads. Black's next label is its one-way
+  arrows, among its road lines, so the route line and the layers anchored there still draw under
+  `highway_motorway_subtle` and the railways (Draw order, above).
 - In a drive (drive navigation, not walking, cycling or the route preview) the line-placed water
   names (`LINE_PLACED_LABEL_LAYERS`) read level with the screen: `DriveWaterLabels` sets their
   `text-rotation-alignment` to viewport and puts the style's own value back when the drive ends.
@@ -9244,6 +9271,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
+| `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
 | `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |

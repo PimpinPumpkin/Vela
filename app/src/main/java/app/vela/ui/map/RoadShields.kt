@@ -38,7 +38,7 @@ internal object RoadShields {
     private val WIDTHS = mapOf(1 to 22f, 2 to 27f, 3 to 33f, 4 to 40f, 5 to 47f, 6 to 54f)
     /** Exit-number badge width per ref length, dp (9.5 pt bold). */
     private val EXIT_WIDTHS = mapOf(1 to 18f, 2 to 23f, 3 to 29f, 4 to 35f)
-    const val EXIT_LAYER = "vela-exit-shield" // "shield" in the id: satellite's white-text pass skips it
+    const val EXIT_LAYER = MapLayerOrder.EXIT_SHIELD // "shield" in the id: satellite's white-text pass skips it
 
     /**
      * Which badge a non-US ref gets. The tile's `network` is only set for a few sign systems
@@ -119,7 +119,7 @@ internal object RoadShields {
                     PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
                     PropertyFactory.iconPadding(4f),
                 ).apply { minZoom = 12.5f }
-            if (style.getLayer("road_shield_us") != null) style.addLayerAbove(layer, "road_shield_us") else style.addLayer(layer)
+            style.place(layer, MapLayerOrder.exitShields(StyleStack(style)))
         }
     }
 

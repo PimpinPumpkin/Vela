@@ -79,7 +79,7 @@ private const val ROUTE_SRC = "vela-route-src"
 private const val HOLD_VIEW_SPAN_M = 2_500.0
 internal const val HOLD_VIEW_HITS_NAME = 1
 internal const val HOLD_VIEW_HITS_KIND = 3
-private const val ROUTE_LAYER = "vela-route"
+private const val ROUTE_LAYER = MapLayerOrder.ROUTE
 
 // The active route stripe's zoom curve (and the alt routes a step thinner): 6 px was constant at
 // every zoom and read THIN at nav zooms next to Google's fat stripe (user 2026-07-15). Values are
@@ -230,7 +230,7 @@ private const val TRAVERSED_LIGHT = "#B9BDC2"
 private const val TRAVERSED_DARK = "#54585C"
 private const val TRAVERSED_AMOLED = "#26282B"
 private const val ALT_ROUTE_SRC = "vela-alt-route-src"
-private const val ALT_ROUTE_LAYER = "vela-alt-route"
+private const val ALT_ROUTE_LAYER = MapLayerOrder.ALT_ROUTE
 private const val ALT_ROUTE_EDGE_LAYER = "vela-alt-route-edge" // a darker outline on both sides of an alternate
 
 // Transit itinerary preview (issue #233): the expanded chooser row's legs drawn on the map.
@@ -260,7 +260,7 @@ data class RouteBubble(
     val sub: String? = null,
 )
 private const val MARKERS_SRC = "vela-markers-src"
-private const val MARKERS_LAYER = "vela-markers"
+private const val MARKERS_LAYER = MapLayerOrder.MARKERS
 // Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
 // collides (best rank wins the slot); a result whose pin is culled still shows as its dot, which
 // "expands" into the pin as you zoom in - Google's dense-results behavior.
@@ -312,8 +312,8 @@ private fun basemapSrc(style: StyleLayers): String? = when {
 private fun basemapSrc(style: Style): String? = basemapSrc(StyleHost(style))
 
 private val localBasemapLayerIds = HashSet<String>() // the JSON layers re-pointed at it, re-attached after load
-private const val AMBIENT_LAYER = "vela-ambient"
-private const val AMBIENT_DOT_LAYER = "vela-ambient-dots"
+private const val AMBIENT_LAYER = MapLayerOrder.AMBIENT
+private const val AMBIENT_DOT_LAYER = MapLayerOrder.AMBIENT_DOTS
 // Fraction of viewport grid-sample points that must sit on an OSM building for the (redundant) MS
 // footprint overlay to be HIDDEN. We measure AREA coverage, not feature COUNT: OSM building tiles are
 // generalized, so a dense block (Manhattan) merges into 2-3 giant polygons - a feature count read that
@@ -338,8 +338,8 @@ private const val NAV_OVL_FIRST_MS = 2500L // the first verdict of a drive, afte
 private const val NAV_OVL_TICK_MS = 4000L // then how often the drive asks (a no-op inside one cell)
 
 private const val CONTROLS_SRC = "vela-controls-src" // OSM traffic lights + stop signs drawn at high zoom
-private const val CONTROLS_LAYER = "vela-controls"
-private const val CONTROLS_CLAIM_LAYER = "vela-controls-claim" // invisible collision box over the labels
+private const val CONTROLS_LAYER = MapLayerOrder.CONTROLS
+private const val CONTROLS_CLAIM_LAYER = MapLayerOrder.CONTROLS_CLAIM // invisible collision box over the labels
 private const val SIGNAL_IMG = "vela-signal"
 private const val STOP_IMG = "vela-stop"
 private const val RAILX_IMG = "vela-railx" // railway level crossing (static OSM road aid, 2026-08-08)
@@ -348,7 +348,7 @@ private const val SPEEDCAM_SRC = "vela-speedcam-src" // fixed radar cameras (OSM
 private const val SPEEDCAM_LAYER = "vela-speedcam"
 private const val SPEEDCAM_IMG = "vela-speedcam-badge"
 private const val FLOCK_SRC = "vela-flock-src" // ALPR/Flock cameras (DeFlock/OSM) drawn at high zoom
-private const val FLOCK_LAYER = "vela-flock"
+private const val FLOCK_LAYER = MapLayerOrder.FLOCK
 // Below street zoom the per-head nodes of one install merge to a single badge (Flock corners
 // typically mount 2-4 single-direction heads); the raw per-camera layer + cones take over at
 // FLOCK_DETAIL_ZOOM where the facing data is actually legible.
@@ -370,7 +370,7 @@ private const val CONTROL_NUDGE_PROP = "cnudge"
 /** Browse map: lights, stop signs, crossings and humps from here (scale bar ~50 ft on a 4a). */
 private const val CONTROLS_BROWSE_SHOW_ZOOM = 19.0f
 private const val TRANSIT_STOPS_SRC = "vela-transit-stops-src" // canonical GTFS stops (Transitous)
-private const val TRANSIT_STOPS_LAYER = "vela-transit-stops"
+private const val TRANSIT_STOPS_LAYER = MapLayerOrder.TRANSIT_STOPS
 private const val TRANSIT_STOP_IMG = "vela-transit-stop"
 private const val TRANSIT_STOP_INDEX_PROP = "vela_transit_stop_index"
 // Rail and subway stations from the basemap's poi layer (issue #999), below street zoom.
@@ -514,7 +514,7 @@ private fun houseNumberFade(): Expression = Expression.interpolate(
 )
 
 private const val DEM_SRC = "vela-dem"
-private const val HILLSHADE_LAYER = "vela-hillshade"
+private const val HILLSHADE_LAYER = MapLayerOrder.HILLSHADE
 // Keyless open elevation tiles (AWS Open Data, terrarium-encoded) — no key, and
 // no CORS to worry about on native. Gives Google-style terrain relief.
 private const val TERRARIUM_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
@@ -524,7 +524,7 @@ private const val PRE_ENGAGE_COURSE_MPS = 2.0f
 private const val TRAFFIC_SRC = "vela-traffic-src"
 private const val STOPNUM_SRC = "vela-stopnums-src"
 private const val STOPNUM_LAYER = "vela-stopnums"
-private const val TRAFFIC_LAYER = "vela-traffic"
+private const val TRAFFIC_LAYER = MapLayerOrder.TRAFFIC
 // Rail-highlight layer (train + subway/tram), drawn over the basemap's own transportation lines.
 private const val TRANSIT_LAYER = "vela-transit"
 private const val TRANSIT_RAIL = "#7E57C2"   // heavy rail — purple
@@ -2078,7 +2078,7 @@ fun VelaMapView(
             darkTheme -> MODERN_DARK.buildingLine
             else -> "#c4c9d1" // classic-light + modern-light share this outline
         }
-        val below = runCatching { style.getLayer("building")?.id }.getOrNull() // beneath OSM buildings so they win wherever OSM has them
+        val below = runCatching { MapLayerOrder.buildingOverlay(StyleStack(style)) }.getOrNull() ?: MapLayerOrder.Slot.Top // beneath OSM buildings so they win wherever OSM has them
         prefetchStreamed(buildingOverlays)
         buildingOverlays.forEachIndexed { i, uri ->
             runCatching {
@@ -2098,7 +2098,7 @@ fun VelaMapView(
                         PropertyFactory.visibility(Property.NONE),
                     )
                 }
-                if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+                style.place(layer, below)
             }
         }
         ovlGateKey[0] = "" // fresh layers -> stale verdict; next idle/render pass re-evaluates
@@ -2619,11 +2619,10 @@ fun VelaMapView(
                 // win the collision slots and Google's extras fill the gaps, not the other way
                 // around. Dots under icons: an icon that renders simply covers its own dot.
                 if (hiddenFilter != null) { layer.setFilter(hiddenFilter); dots.setFilter(hiddenFilter) }
-                if (style.getLayer(AMBIENT_LAYER) != null) style.addLayerAbove(layer, AMBIENT_LAYER) else style.addLayer(layer)
+                style.place(layer, MapLayerOrder.openPlaces(StyleStack(style)))
                 // Dots go UNDER every label (basemap street names included), so a label's halo
                 // covers its dot and no dot ever sits on text. See the ambient dot tier.
-                val under = firstSymbolLayerId(style)
-                if (under != null) style.addLayerBelow(dots, under) else style.addLayerBelow(dots, layer.id)
+                style.place(dots, MapLayerOrder.openPlaceDots(StyleStack(style), layer.id))
             }
         }
         // The OSM basemap business POIs stay up under the open layer; osmFillIn (camera idle)
@@ -2716,10 +2715,7 @@ fun VelaMapView(
                 )
                 // Beside the result markers in the stack: above the route line and geometry,
                 // below the basemap labels the markers already sit under.
-                when {
-                    style.getLayer(MARKERS_LAYER) != null -> style.addLayerAbove(layer, MARKERS_LAYER)
-                    else -> style.addLayer(layer)
-                }
+                style.place(layer, MapLayerOrder.besideResults(StyleStack(style)))
             }
         }
     }
@@ -2856,11 +2852,7 @@ fun VelaMapView(
                 // (2026-07-09): the numbers sank with it, below bridge geometry and the building
                 // extrusions - drawn "under the buildings", and yielding to every basemap label
                 // so only the odd out-of-footprint number survived.
-                when {
-                    style.getLayer(CONTROLS_CLAIM_LAYER) != null -> style.addLayerBelow(layer, CONTROLS_CLAIM_LAYER)
-                    style.getLayer(AMBIENT_LAYER) != null -> style.addLayerBelow(layer, AMBIENT_LAYER)
-                    else -> style.addLayer(layer) // defensive - top is better than absent
-                }
+                style.place(layer, MapLayerOrder.addressNumbers(StyleStack(style))) // top if neither: better than absent
             }
         }
     }
@@ -5167,6 +5159,7 @@ fun VelaMapView(
                 }.getOrDefault("") == "true"
                 // Always on, a counter per frame: the trip recorder's map frame rate (MapPerf).
                 mv.addOnDidFinishRenderingFrameListener { fully, _, _ -> MapPerf.mapFrame(fully) }
+                MapLayerDump.arm(map) // adb only: the live layer stack under VelaLayers
                 if (fpsProbeOn) {
                     var frames = 0
                     var since = android.os.SystemClock.elapsedRealtime()
@@ -6564,11 +6557,8 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // vanishes on a bridge" bug) but BELOW text labels. In Liberty the FIRST symbol layer is
         // `road_one_way_arrow` (idx ~61), which sits BELOW the `bridge_*` layers (~63-82) — anchoring there
         // hid the route on bridges. Anchor instead to the first symbol AFTER the last bridge (a real label),
-        // falling back to the first symbol / top if a style has no bridge layers. Water names are
-        // skipped: they draw under the roads (sinkWaterLabels).
-        val lastBridge = style.layers.indexOfLast { it.id.startsWith("bridge_") }
-        val firstLabel = (if (lastBridge >= 0) style.layers.drop(lastBridge + 1) else style.layers)
-            .firstOrNull { it is SymbolLayer && it.id !in WATER_LABEL_LAYERS }?.id
+        // falling back to the first symbol / top if a style has no bridge layers.
+        val firstLabel = MapLayerOrder.routeAnchor(StyleStack(style))
         if (firstLabel != null) style.addLayerBelow(routeLine, firstLabel) else style.addLayer(routeLine)
         // The route preview's traffic stretches, each its own exact line over the route (see
         // ROUTE_TRAFFIC_SRC). Hidden outside the preview.
@@ -6686,9 +6676,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
         // Below the selected route's outline too, or a shared stretch loses the outline.
-        val under = if (style.getLayer(ROUTE_LAYER + ROUTE_OUTLINE_SUFFIX) != null) ROUTE_LAYER + ROUTE_OUTLINE_SUFFIX else ROUTE_LAYER
-        if (style.getLayer(under) != null) style.addLayerBelow(alt, under)
-        else style.addLayer(alt)
+        style.place(alt, MapLayerOrder.alternates(StyleStack(style)))
         // The outline: a thin line each side of the fill (line-gap-width = the fill's width). A
         // gray fill alone sank into a dense street grid, whose roads are a blue-gray of about the
         // same weight (discussion #639).
@@ -6916,7 +6904,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // above the symbol layers could sit on a street name or a POI label. Below the first
         // symbol layer every label's halo covers its dot instead (user 2026-09-14, "small dots
         // should never cover a large POI text or icon").
-        style.addLayerBelow(
+        style.place(
             CircleLayer(AMBIENT_DOT_LAYER, AMBIENT_SRC).withProperties(
                 PropertyFactory.circleColor(Expression.toColor(Expression.get("dotColor"))),
                 PropertyFactory.circleRadius(
@@ -6929,7 +6917,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
                 PropertyFactory.circleStrokeColor("#FFFFFF"),
                 PropertyFactory.circleOpacity(0.92f),
             ),
-            firstSymbolLayerId(style) ?: AMBIENT_LAYER,
+            MapLayerOrder.ambientDots(StyleStack(style)),
         )
     }
     // Traffic controls (OSM `highway=traffic_signals`/`stop`): non-interactive icons drawn at high zoom
@@ -6965,7 +6953,6 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // an always-on collision box at every sign, so labels dodge sign positions no matter
         // where the visible icons paint. They still always draw (allowOverlap + ignorePlacement):
         // sparse, one per junction.
-        val firstSymbol = firstSymbolLayerId(style)
         val visible = SymbolLayer(CONTROLS_LAYER, CONTROLS_SRC).apply {
             setMinZoom(16f)
             setProperties(
@@ -6987,13 +6974,7 @@ PropertyFactory.iconPadding(2f),
         // Above the CUT piece too (the 400 m of route around the arrow, drawn over the ahead line):
         // anchored on the ahead line alone, the lights and stops nearest the driver were exactly
         // the ones painted over (user drive 2026-09-16).
-        when {
-            style.getLayer(ROUTE_CUT_LAYER_B) != null -> style.addLayerAbove(visible, ROUTE_CUT_LAYER_B)
-            style.getLayer(ROUTE_CUT_LAYER) != null -> style.addLayerAbove(visible, ROUTE_CUT_LAYER)
-            style.getLayer(ROUTE_AHEAD_LAYER) != null -> style.addLayerAbove(visible, ROUTE_AHEAD_LAYER)
-            firstSymbol != null -> style.addLayerBelow(visible, firstSymbol)
-            else -> style.addLayerBelow(visible, AMBIENT_LAYER)
-        }
+        style.place(visible, MapLayerOrder.controls(StyleStack(style)))
         // An INVISIBLE claim twin sits where the visible layer used to (above the basemap
         // labels, below Vela's own pins/POIs): it places first with a real collision box, so
         // street names shift away from sign positions instead of printing right next to or on
@@ -7059,16 +7040,10 @@ PropertyFactory.iconPadding(2f),
                     PropertyFactory.iconPadding(2f),
                 )
             }
-        val topBubble = topNavBubbleLayer(style)
-        when {
-            // Above the nav street bubbles when they exist (user drive 2026-09-25: a bubble sat on
-            // a camera): the higher layer claims its space first and draws on top, so the bubble
-            // now steps aside for the camera instead of covering it.
-            topBubble != null -> style.addLayerAbove(flockLayer, topBubble)
-            style.getLayer(AMBIENT_LAYER) != null -> style.addLayerBelow(flockLayer, AMBIENT_LAYER)
-            style.getLayer(CONTROLS_CLAIM_LAYER) != null -> style.addLayerBelow(flockLayer, CONTROLS_CLAIM_LAYER)
-            else -> style.addLayer(flockLayer)
-        }
+        // Above the nav street bubbles when they exist (user drive 2026-09-25: a bubble sat on
+        // a camera): the higher layer claims its space first and draws on top, so the bubble
+        // now steps aside for the camera instead of covering it.
+        style.place(flockLayer, MapLayerOrder.flock(StyleStack(style)))
         // The clustered twin: below street zoom a multi-head corner draws ONE badge at the
         // cluster centroid (no count, no cones - zooming in reveals the detail). Its own source
         // so the zoom handoff is pure renderer work, no re-uploads on zoom crossings.
@@ -7142,13 +7117,7 @@ PropertyFactory.iconPadding(2f),
                 PropertyFactory.iconPadding(2f),
             )
         }
-        val topBubble = topNavBubbleLayer(style)
-        when {
-            style.getLayer(FLOCK_LAYER) != null -> style.addLayerBelow(camLayer, FLOCK_LAYER)
-            topBubble != null -> style.addLayerAbove(camLayer, topBubble) // same rule as the Flock badges
-            style.getLayer(AMBIENT_LAYER) != null -> style.addLayerBelow(camLayer, AMBIENT_LAYER)
-            else -> style.addLayer(camLayer)
-        }
+        style.place(camLayer, MapLayerOrder.speedCameras(StyleStack(style))) // over the callouts, as the Flock badges
     }
 
     // Canonical GTFS transit stops (Transitous). One icon per station (bays dedupe in the VM);
@@ -7261,7 +7230,7 @@ PropertyFactory.iconPadding(2f),
                 PropertyFactory.textHaloWidth(1.1f),
             )
         }
-        if (style.getLayer(TRANSIT_STOPS_LAYER) != null) style.addLayerBelow(stations, TRANSIT_STOPS_LAYER) else style.addLayer(stations)
+        style.place(stations, MapLayerOrder.osmStations(StyleStack(style)))
     }
     if (style.getSource(ACCURACY_SRC) == null) {
         style.addSource(GeoJsonSource(ACCURACY_SRC, GeoJsonOptions().withMaxZoom(14)))
@@ -7352,8 +7321,7 @@ private fun ensureHillshade(style: Style) {
         hs.setMaxZoom(16f)
         // Below the first road layer → above water/landuse (so terrain shades the
         // land) but under roads + labels (which stay readable).
-        val firstRoad = style.layers.firstOrNull { it.id.startsWith("road") }?.id
-        if (firstRoad != null) style.addLayerBelow(hs, firstRoad) else style.addLayer(hs)
+        style.place(hs, MapLayerOrder.hillshade(StyleStack(style)))
     }
 }
 
@@ -7369,14 +7337,8 @@ private fun ensureTopography(style: Style, on: Boolean) {
 
 /** Toggle Google's live-traffic raster overlay. Inserted below the route line +
  *  labels so they stay on top; keyless public tiles, removed cleanly when off. */
-private const val NAV_ROADLABEL_LAYER = "vela-nav-roadlabels"
-/** Camera badges the nav street bubbles must never cover (see topNavBubbleLayer). */
-private val CAMERA_BADGE_LAYERS = setOf(FLOCK_LAYER, FLOCK_CLUSTER_LAYER, SPEEDCAM_LAYER)
-
-/** The highest nav street-bubble layer on the map, or null; camera badges are added above it. */
-private fun topNavBubbleLayer(style: Style): String? =
-    style.layers.lastOrNull { it.id == NAV_ROADLABEL_LAYER || it.id == NAV_ROADLABEL_MINOR_LAYER }?.id
-private const val NAV_ROADLABEL_MINOR_LAYER = "vela-nav-roadlabels-minor"
+private const val NAV_ROADLABEL_LAYER = MapLayerOrder.NAV_LABELS
+private const val NAV_ROADLABEL_MINOR_LAYER = MapLayerOrder.NAV_LABELS_MINOR
 // The cross-street bubbles are POINTS we compute (2026-09-16): one per crossing street, placed a
 // short way up that street from where it meets the route. Line-center placement on the basemap's
 // road-name lines put a bubble at the middle of the street's piece in the tile, often a block or
@@ -7676,7 +7638,7 @@ private const val NAV_EXIT_BUBBLE_IMG = "vela-nav-exit-bubble"
 private const val NAV_EXIT_SRC = "vela-nav-exit-src"
 private const val NAV_EXIT_LAYER = "vela-nav-exit"
 private const val NAV_SHIELD_SRC = "vela-nav-shields-src"
-private const val NAV_SHIELD_LAYER = "vela-nav-shields" // "vela-nav-": kept through turns, hidden in the overview
+private const val NAV_SHIELD_LAYER = MapLayerOrder.NAV_SHIELDS // "vela-nav-": kept through turns, hidden in the overview
 
 /** The route shield layer: the basemap's shield images (RoadShields.install), upright, under the
  *  signs and the callouts so those win a collision. */
@@ -7705,8 +7667,7 @@ private fun ensureNavShieldLayer(style: Style) {
         PropertyFactory.iconOptional(false),
         PropertyFactory.textOptional(false),
     ).apply { minZoom = 11f }
-    val below = listOf(CONTROLS_LAYER, NAV_ROADLABEL_LAYER, NAV_TURN_LAYER).firstOrNull { style.getLayer(it) != null }
-    if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+    style.place(layer, MapLayerOrder.routeShields(StyleStack(style)))
 }
 
 private const val NAV_TURN_BUBBLE_IMG = "vela-nav-turn-bubble"
@@ -7715,7 +7676,7 @@ private const val NAV_TURN_BUBBLE_L_IMG = "vela-nav-turn-bubble-l" // tail at it
 // The side-tailed bubble's tail, in from its end: just past the 8 dp corner.
 private const val NAV_TURN_TAIL_DP = 9f
 private const val NAV_TURN_SRC = "vela-nav-turn-src"
-private const val NAV_TURN_LAYER = "vela-nav-turn"
+private const val NAV_TURN_LAYER = MapLayerOrder.NAV_TURN
 /** How far the turn bubble moves off a corner with a light, stop sign or camera on it, dp. */
 private const val NAV_TURN_NUDGE_DP = 32.0
 // The turn bubble's room check (turnCalloutSide): text padding and tail, the gap kept to the
@@ -7965,14 +7926,11 @@ private val PLACE_LABEL_LAYERS = listOf(
  *  text is ignored, so they take the one-line form of a two-script name. */
 private val LINE_PLACED_LABEL_LAYERS = setOf("water_name_line_label", "waterway_line_label", "water_name")
 
-/** Every water name layer, under Liberty's ids (Bright and Positron share them) and under Fiord's
- *  and Dark's. [sinkWaterLabels] draws them under the roads, so [firstSymbolLayerId] and the route
- *  line's anchor skip them: "below the first label" must still mean above the roads. */
-private val WATER_LABEL_LAYERS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")
-
 /**
  * Water names draw under the roads and the route, as Google draws them: a road or bridge crossing
- * a river covers the name instead of the name running over the road. Each water name layer above
+ * a river covers the name instead of the name running over the road. "Under every label"
+ * (`MapLayerOrder.firstLabel`) and the route line's anchor skip them (`StyleStack.labelsUnderRoads`),
+ * so it still means above the roads. Each water name layer (`MapLayerOrder.WATER_LABELS`) above
  * the style's lowest road layer that is not a tunnel moves to just below it, in their own order;
  * Dark already has its `water_name` there. Placement follows draw order, so the names place after
  * the one-way arrows and yield to them; no other symbol layer changes order. Run on every style
@@ -7980,18 +7938,11 @@ private val WATER_LABEL_LAYERS = setOf("waterway_line_label", "water_name_point_
  * is above the roads, and would cover the names.
  */
 private fun sinkWaterLabels(style: Style) {
-    val layers = style.layers
-    val road = layers.indexOfFirst {
-        val sourceLayer = (it as? LineLayer)?.sourceLayer ?: (it as? FillLayer)?.sourceLayer
-        sourceLayer == "transportation" && !it.id.contains("tunnel")
-    }
-    if (road < 0) return
-    val anchor = layers[road].id
-    val move = layers.drop(road + 1).filter { it.id in WATER_LABEL_LAYERS }.map { it.id }
-    for (id in move) runCatching {
+    val sink = MapLayerOrder.waterSink(StyleStack(style)) ?: return
+    for (id in sink.move) runCatching {
         val l = style.getLayer(id) ?: return@runCatching
         style.removeLayer(l)
-        style.addLayerBelow(l, anchor)
+        style.addLayerBelow(l, sink.under)
     }
 }
 
@@ -8326,12 +8277,12 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
         run {
             // Under any camera badge already on the map (Flock, fixed speed cameras), so the badge
             // is placed first and the bubble dodges it; the camera layers do the same in reverse
-            // when they arrive second (topNavBubbleLayer).
+            // when they arrive second (MapLayerOrder.topCallout).
             // ...and under the traffic-control claim and the POIs (2026-10-03, owner: "labels
             // occluding anything"): MapLibre places the top layer first, so a callout above the
             // claim won every collision and sat on the light. Below the LOWEST of them, the
             // callout yields to lights, stop signs, cameras and places alike.
-            val underCamera = style.layers.firstOrNull { it.id in CAMERA_BADGE_LAYERS || it.id == CONTROLS_CLAIM_LAYER || it.id == AMBIENT_LAYER }?.id
+            val underCamera = MapLayerOrder.callouts(StyleStack(style))
             val bubble = SymbolLayer(id, NAV_XLABEL_SRC)
                     .withFilter(navLabelPassedFilter(filter))
                     .withProperties(
@@ -8357,7 +8308,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                         PropertyFactory.textPadding(26f),
                         PropertyFactory.textHaloWidth(0f), // the bubble IS the backing now
                     ).apply { minZoom = minZ }
-            if (underCamera != null) style.addLayerBelow(bubble, underCamera) else style.addLayer(bubble)
+            style.place(bubble, underCamera)
         }
         // The nav camera's zoom is SPEED-SCALED (z18 crawling -> z15.5 at highway speed), so a
         // hard minZoom cut made the whole cross-street tier pop in/out at once as speed crossed
@@ -8429,7 +8380,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
 // turn ahead, inside the blue line, as Google draws it. Read from the TurnArrows holder, so
 // MapScreen carries no parameter for it.
 private const val TURN_ARROW_SRC = "vela-turn-arrows-src"
-private const val TURN_ARROW_CASING_LAYER = "vela-turn-arrows-casing"
+private const val TURN_ARROW_CASING_LAYER = MapLayerOrder.TURN_ARROWS_CASING
 private const val TURN_ARROW_LAYER = "vela-turn-arrows"
 private const val TURN_ARROW_HEAD_CASING_LAYER = "vela-turn-arrows-head-casing"
 private const val TURN_ARROW_HEAD_LAYER = "vela-turn-arrows-head"
@@ -8575,10 +8526,10 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
     // each placed under the first label, which put them over the arrows (seen on a 4a).
     // Every route line layer, the pieces' pending "-b" copies included (vela-route-cut-b sat
     // above the arrows and hid their bodies on a 4a); the route's bubbles are symbols and skipped.
-    val layers = style.layers
-    val routeTop = layers.indexOfLast { it.id.startsWith("vela-route") && it !is SymbolLayer }
-    val mine = layers.indexOfFirst { it.id == TURN_ARROW_CASING_LAYER }
-    if (mine < 0 || (routeTop >= 0 && mine < routeTop)) {
+    val stack = StyleStack(style)
+    val reseat = MapLayerOrder.turnArrowsNeedSeat(stack)
+    if (reseat) {
+        val seat = MapLayerOrder.turnArrows(stack) // read before the old arrows come off
         val nearIds = (0 until TURN_ARROW_NEAR).map { turnArrowNearIds(it) }
         for (id in listOf(TURN_ARROW_HEAD_LAYER, TURN_ARROW_LAYER, TURN_ARROW_HEAD_CASING_LAYER, TURN_ARROW_CASING_LAYER) + nearIds.flatten()) {
             runCatching { style.removeLayer(id) }
@@ -8619,8 +8570,8 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
         for (i in 0 until TURN_ARROW_NEAR) ordered += shaft(nearIds[i][2], turnArrowNearSrc(i), "#FFFFFF", turnArrowBodyWidth(), near = true)
         ordered += head(TURN_ARROW_HEAD_LAYER, TURN_ARROW_HEAD_IMG)
         for (i in 0 until TURN_ARROW_NEAR) ordered += head(nearIds[i][3], TURN_ARROW_HEAD_IMG, turnArrowNearSrc(i), near = true)
-        var prev = layers.getOrNull(routeTop)?.id
-        for (l in ordered) { if (prev != null) style.addLayerAbove(l, prev) else style.addLayer(l); prev = l.id }
+        var slot = seat
+        for (l in ordered) { style.place(l, slot); slot = MapLayerOrder.Slot.Above(l.id) }
         // Seated again, the shown slots start hidden: paint them now, the car may be parked.
         for (i in 0 until TURN_ARROW_NEAR) if (!cut.pending[i] && cut.arrows[i] != null) cut.repaint(style, i)
     }
@@ -8647,7 +8598,7 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
     // Until a slot shows its arrow, the shared source draws it as well.
     val shared = cut.rest + (0 until TURN_ARROW_NEAR).filter { cut.pending[it] }.mapNotNull { cut.arrows[it] }
     (style.getSource(TURN_ARROW_SRC) as? GeoJsonSource)?.setGeoJson(turnArrowFeatures(shared))
-    android.util.Log.i("VelaTurnArrows", "set ${arrows.size} arrow(s), seated ${if (mine < 0 || (routeTop >= 0 && mine < routeTop)) "now" else "before"}")
+    android.util.Log.i("VelaTurnArrows", "set ${arrows.size} arrow(s), seated ${if (reseat) "now" else "before"}")
 }
 
 /** The head's dark edge at icon size 1, in dp: the shaft's own, half the gap between its dark and white widths. */
@@ -8716,15 +8667,7 @@ private fun ensureTraffic(style: Style, on: Boolean) {
         // the topmost building layer keeps POI icons and labels on top and the buildings under.
         // With satellite on, anchor above the imagery instead - the raster otherwise buries the
         // traffic tiles entirely.
-        val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
-        val buildingTop = style.getLayer("building-3d") ?: style.getLayer("building")
-        val firstSymbol = firstSymbolLayerId(style)
-        when {
-            satTop != null -> style.addLayerAbove(layer, satTop.id)
-            buildingTop != null -> style.addLayerAbove(layer, buildingTop.id)
-            firstSymbol != null -> style.addLayerBelow(layer, firstSymbol)
-            else -> style.addLayer(layer)
-        }
+        style.place(layer, MapLayerOrder.traffic(StyleStack(style)))
     } else if (!on && present) {
         style.removeLayer(TRAFFIC_LAYER)
         style.getSource(TRAFFIC_SRC)?.let { runCatching { style.removeSource(it) } }
@@ -8781,24 +8724,14 @@ private fun ensureTransit(style: Style, on: Boolean, metro: Boolean = true, trai
         }
         // Above the satellite raster when imagery is on (the raster otherwise buries this -
         // same anchor bug the building overlay had); below the labels either way.
-        val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
-        val bridge = topBridgeLayer(style)
-        val firstSymbol = firstSymbolLayerId(style)
-        when {
-            satTop != null -> style.addLayerAbove(layer, satTop.id)
-            bridge != null -> style.addLayerAbove(layer, bridge)
-            firstSymbol != null -> style.addLayerBelow(layer, firstSymbol)
-            else -> style.addLayer(layer)
-        }
+        style.place(layer, MapLayerOrder.transit(StyleStack(style)))
     } else if (!on && present) {
         runCatching { style.removeLayer(TRANSIT_LAYER) }
     }
 }
 
-/** The basemap's topmost bridge layer. Transit lines go above it: under the bridges' casing and
- *  fill, a line crossing a river on a bridge vanished for the length of the bridge (#648). */
-private fun topBridgeLayer(style: Style): String? =
-    style.layers.lastOrNull { it.id.startsWith("bridge_") }?.id
+// Transit lines go above the basemap's topmost bridge layer (MapLayerOrder.transit): under the
+// bridges' casing and fill, a line crossing a river on a bridge vanished for its length (#648).
 
 private const val TRANSIT_LINES_SRC = "vela-transit-lines-src"
 private const val TRANSIT_LINES_LAYER = "vela-transit-lines"
@@ -8873,17 +8806,7 @@ private fun ensureTransitLines(style: Style, lines: List<app.vela.core.data.tran
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         )
     }
-    val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
-    val accent = style.getLayer(TRANSIT_LAYER)
-    val bridge = topBridgeLayer(style)
-    val firstSymbol = firstSymbolLayerId(style)
-    when {
-        accent != null -> style.addLayerAbove(layer, accent.id)
-        satTop != null -> style.addLayerAbove(layer, satTop.id)
-        bridge != null -> style.addLayerAbove(layer, bridge)
-        firstSymbol != null -> style.addLayerBelow(layer, firstSymbol)
-        else -> style.addLayer(layer)
-    }
+    style.place(layer, MapLayerOrder.transitLines(StyleStack(style)))
 }
 
 private const val TRANSIT_LABELS_SRC = "vela-transit-labels-src"
@@ -8995,10 +8918,7 @@ private fun ensureTransitLabels(style: Style, lines: List<app.vela.core.data.tra
         PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
         PropertyFactory.textPadding(6f),
     ).apply { setMinZoom(13f) }
-    when {
-        style.getLayer(AMBIENT_LAYER) != null -> style.addLayerBelow(layer, AMBIENT_LAYER)
-        else -> style.addLayer(layer)
-    }
+    style.place(layer, MapLayerOrder.transitLabels(StyleStack(style)))
 }
 
 private const val SAT_SRC = "vela-sat-src"
@@ -9222,12 +9142,7 @@ private fun ensureSatellite(style: Style, on: Boolean) {
         // labels begin. "Below the first symbol layer" was wrong - Liberty interleaves a low
         // symbol layer beneath the road/building fills, so the raster sank under half the
         // geometry and blue footprints + roads drew on top of the photo (user 2026-07-13).
-        val geomTop = style.getLayer("building-3d") ?: style.getLayer("building")
-        when {
-            geomTop != null -> style.addLayerAbove(layer, geomTop.id)
-            else -> style.layers.lastOrNull { it !is SymbolLayer }?.let { style.addLayerAbove(layer, it.id) }
-                ?: style.addLayer(layer)
-        }
+        style.place(layer, MapLayerOrder.satellite(StyleStack(style)))
         // Ghost roads over the photo (Google hybrid does this): a single translucent white line
         // layer from the basemap's transportation source, above the raster, below the labels -
         // without it the road network disappears into tree cover and the map stops being
@@ -9381,8 +9296,6 @@ private fun withLocalBasemap(context: android.content.Context, json: String, arc
     }.getOrElse { android.util.Log.w("VelaBasemap", "style rewrite failed", it); json }
 }
 
-/** The bottom-most symbol layer on the style (the basemap's first label layer): anything added
- *  below it draws under every label and icon. */
 private const val SHAPES_SRC = "vela-shapes-src"
 private const val SHAPES_FILL = "vela-shapes-fill"
 private const val SHAPES_LINE = "vela-shapes-line"
@@ -9408,8 +9321,7 @@ private fun ensureShapeLayers(style: Style) {
     // Above the satellite imagery when it is on: anchored under the labels alone, the lines and
     // fills sat under the raster and a drawing showed as bare points (issue #816). The satellite
     // toggle drops these four layers and calls back here, so they re-seat on the fresh raster.
-    val satTop = style.getLayer(SAT_ROADS_LAYER) ?: style.getLayer(SAT_LAYER)
-    val below = firstSymbolLayerId(style)
+    var slot = MapLayerOrder.shapes(StyleStack(style))
     val isArea = Expression.eq(Expression.get("area"), Expression.literal(true))
     fun fill(id: String, src: String) = FillLayer(id, src).withFilter(isArea).withProperties(
         PropertyFactory.fillColor(Expression.toColor(Expression.get("fill"))),
@@ -9421,16 +9333,12 @@ private fun ensureShapeLayers(style: Style) {
         PropertyFactory.lineWidth(Expression.get("width")),
         PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
-    var anchor = satTop?.id
     for (l in listOf(
         fill(SHAPES_FILL, SHAPES_SRC), fill(SHAPES_DRAFT_FILL, SHAPES_DRAFT_SRC),
         line(SHAPES_LINE, SHAPES_SRC), line(SHAPES_DRAFT_LINE, SHAPES_DRAFT_SRC),
     )) {
-        when {
-            anchor != null -> { style.addLayerAbove(l, anchor); anchor = l.id } // in order, each on the last
-            below != null -> style.addLayerBelow(l, below)
-            else -> style.addLayer(l)
-        }
+        style.place(l, slot)
+        if (slot is MapLayerOrder.Slot.Above) slot = MapLayerOrder.Slot.Above(l.id) // in order, each on the last
     }
     if (style.getLayer(SHAPES_LABEL) != null) return // the labels and the dots sit on top already
     fun label(id: String, area: Boolean) = SymbolLayer(id, SHAPES_SRC)
@@ -9501,11 +9409,6 @@ private fun ensureShapeDraft(style: Style, draft: app.vela.core.model.MapShape?,
         FeatureCollection.fromFeatures(listOfNotNull(draft?.let { shapeFeature(it, -1) }) + dotFeatures),
     )
 }
-
-/** The style's lowest label layer, the anchor for Vela's layers that draw under every label. The
- *  water names are skipped: they draw under the roads ([sinkWaterLabels]). */
-private fun firstSymbolLayerId(style: Style): String? =
-    style.layers.firstOrNull { it is SymbolLayer && it.id !in WATER_LABEL_LAYERS }?.id
 
 /** Street-name spacing along a line (Liberty leaves MapLibre's 250): at 250 most blocks of a town
  *  grid carried no name at street zoom while Google names every street; 140 names each block's street
@@ -11116,15 +11019,15 @@ private fun applyGpxTrack(style: Style, context: android.content.Context, track:
         val line = LineLayer(GPX_TRACK_LAYER, GPX_TRACK_SRC).withProperties(
             PropertyFactory.lineColor("#7B1FA2"), PropertyFactory.lineWidth(width(3f, 7f)),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
-        if (style.getLayer(ROUTE_LAYER) != null) { style.addLayerBelow(casing, ROUTE_LAYER); style.addLayerBelow(line, ROUTE_LAYER) }
-        else { style.addLayer(casing); style.addLayer(line) }
+        val under = MapLayerOrder.gpxTrack(StyleStack(style))
+        style.place(casing, under); style.place(line, under)
         style.addSource(GeoJsonSource(GPX_START_SRC))
         val start = SymbolLayer(GPX_START_LAYER, GPX_START_SRC).withProperties(
             PropertyFactory.iconImage(PoiIcons.ensureStopNumberIcon(style, PoiIcons.START_PIN, context)),
             PropertyFactory.iconSize(0.9f), PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
             PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true))
         // with the trip's other pins: above the route line, below the basemap labels
-        if (style.getLayer(MARKERS_LAYER) != null) style.addLayerAbove(start, MARKERS_LAYER) else style.addLayer(start)
+        style.place(start, MapLayerOrder.besideResults(StyleStack(style)))
         gpxTrackShown = null
     }
     if (gpxTrackShown === track) return
