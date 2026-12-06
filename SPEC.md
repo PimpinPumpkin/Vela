@@ -8094,11 +8094,17 @@ the same `:core` singletons as the phone (`CarDeps`).
   card in place (`PlaceListNavigationTemplate`, north-up like the other list screens) and a car
   button on it puts the card away (issue #899). Without the location permission the card stays,
   since its first row asks for it.
-- `SearchCarScreen` with nothing typed lists the destinations (`MainCarScreen.destinations`:
-  Home, Work, recents, saved places, one row per location, each with its kind's icon and its
-  address), five at most, then "More nearby", as Google's car search opens on its Recent tab. The
-  keyboard waits for a tap on the box when there is a row to show.
-- The landing list has six rows. At most `MAX_DESTINATIONS` (3) are destinations. Nearby
+- The landing list and empty Search use `CarDestination.suggestions`: Home, Work, pinned saved
+  places, other saved places, then recents. Home and Work use their translated labels and keep
+  both rows if their points match. Other rows need a nonblank name and a point not already shown.
+  Store order holds within each group. Each row keeps its kind's icon and its address when it
+  differs from the title. A tap previews the stored point under the displayed title.
+- Each list allows up to six rows or the host's lower limit (`CONTENT_LIMIT_TYPE_PLACE_LIST` on
+  the landing list, `CONTENT_LIMIT_TYPE_LIST` in Search; six on car API 1). Empty Search shows
+  up to five destinations, then "More nearby" if there is room. The keyboard waits for a tap on
+  the box when there is a destination to show.
+- The permission row has first claim on the landing list. At most `MAX_DESTINATIONS` (3) rows
+  are destinations. Nearby
   categories fill the rest (`NearbyCarScreen.driving()`: gas, EV charging, restaurants, coffee,
   parking), ending in "More nearby" when they do not all fit. `NearbyCarScreen` lists the six
   nearest results with a distance span (a gas station's price on a second line, 5.8), and a row

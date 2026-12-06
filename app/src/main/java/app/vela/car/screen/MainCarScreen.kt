@@ -4,6 +4,7 @@ import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
@@ -17,14 +18,14 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import app.vela.car.CarLocationAccess
 import app.vela.car.CarMapRenderer
-import app.vela.core.model.LatLng
+import app.vela.core.model.CarDestination
 import app.vela.core.model.ShortcutKind
 
 /**
  * Car landing screen. It opens on the map alone, the way Google Maps' car screen does: a
  * `NavigationTemplate` with Search, a list button, Saved and Settings, the map tilted and turning
  * with the car and the speed badge drawn. The list button shows the destinations card in place
- * (Home, Work, recents, saved places, nearby categories) and the map button on it puts it away
+ * (Home, Work, saved places, recents, nearby categories) and the map button on it puts it away
  * (issue #899). With no location permission yet the card stays, since its first row asks for it.
  * Tapping a row previews a route to it ([RoutePreviewCarScreen]).
  *
@@ -95,23 +96,19 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
 
         val list = ItemList.Builder()
 
-        // PlaceListNavigationTemplate caps the list at MAX_ROWS (6) — adding more THROWS. Build the
-        // candidates (Home, Work, recents, saved) and take the first 6, de-duped by location.
-        val rows = destinations(deps)
-
         // A car can connect before Vela was set up on the phone, so onboarding never asked for
         // location. The first row asks here; the map shows the world until the answer comes back.
-        val needsLocation = !CarLocationAccess.check(carContext)
-        if (needsLocation) list.addItem(locationRow())
-        var free = if (needsLocation) MAX_ROWS - 1 else MAX_ROWS
+        var free = suggestionRowLimit(carContext, ConstraintManager.CONTENT_LIMIT_TYPE_PLACE_LIST)
+        if (free > 0 && !CarLocationAccess.check(carContext)) {
+            list.addItem(locationRow())
+            free--
+        }
 
         // Destinations first (at most MAX_DESTINATIONS; Saved has the rest), then nearby
         // categories fill what is left, so the list is never empty on a new install. When not
         // every category fits, the last row opens all of them.
-        val shown = rows.take(minOf(MAX_DESTINATIONS, free))
-        shown.forEach { d ->
-            list.addItem(destinationRow(carContext, d, browsable = true) { screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location)) })
-        }
+        val shown = destinations(deps, minOf(MAX_DESTINATIONS, free))
+        shown.forEach { list.addItem(destinationRow(deps, it, browsable = true)) }
         free -= shown.size
         val categories = NearbyCarScreen.driving()
         // The last free row is always "More nearby": with exactly as many categories as rows
@@ -186,32 +183,35 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         CarIcon.Builder(IconCompat.createWithResource(carContext, res)).build()
 
     companion object {
-        // PlaceListNavigationTemplate hard-caps its list at 6 rows (exceeding it throws at build).
-        private const val MAX_ROWS = 6
+        internal const val MAX_ROWS = 6
         // Destinations on the landing list; the rest of the rows are nearby categories.
         private const val MAX_DESTINATIONS = 3
         // A map narrower than this has no room for the card and a titled Search side by side.
         private const val NARROW_MAP_DP = 960
-
-        /** A destination row: Home, Work, a recent or a saved place, with its kind's icon. */
-        data class Destination(val name: String, val location: LatLng, val address: String?, val iconRes: Int)
-
-        /** Home, Work, the recents and the saved places, one row per location. */
-        fun destinations(deps: CarDeps): List<Destination> = buildList {
-            deps.shortcuts.get(ShortcutKind.HOME)?.let { add(Destination(it.name, it.location, it.address, app.vela.R.drawable.ic_car_home)) }
-            deps.shortcuts.get(ShortcutKind.WORK)?.let { add(Destination(it.name, it.location, it.address, app.vela.R.drawable.ic_car_work)) }
-            deps.recentPlaces.recent().forEach { add(Destination(it.place.name, it.place.location, it.place.address, app.vela.R.drawable.ic_car_history)) }
-            deps.savedPlaces.saved().forEach { add(Destination(it.name, it.location, it.address, app.vela.R.drawable.ic_car_saved)) }
-        }.distinctBy { it.location.lat to it.location.lng }
-
-        /** A destination's row: its icon, the name and, when it adds something, the address. */
-        fun destinationRow(ctx: CarContext, d: Destination, browsable: Boolean, onClick: () -> Unit): Row =
-            Row.Builder()
-                .setTitle(d.name)
-                .setImage(CarIcon.Builder(IconCompat.createWithResource(ctx, d.iconRes)).build(), Row.IMAGE_TYPE_ICON)
-                .apply { d.address?.takeIf { it.isNotBlank() && it != d.name }?.let { addText(it) } }
-                .apply { if (browsable) setBrowsable(true) }
-                .setOnClickListener(onClick)
-                .build()
     }
+}
+
+internal fun suggestionRowLimit(ctx: CarContext, type: Int): Int =
+    if (ctx.carAppApiLevel < 2) MainCarScreen.MAX_ROWS
+    else ctx.getCarService(ConstraintManager::class.java).getContentLimit(type).coerceIn(0, MainCarScreen.MAX_ROWS)
+
+internal fun destinations(deps: CarDeps, limit: Int): List<CarDestination> = CarDestination.suggestions(
+    deps.shortcuts.get(ShortcutKind.HOME), deps.shortcuts.get(ShortcutKind.WORK),
+    deps.savedPlaces.saved(), deps.recentPlaces.recent().map { it.place }, limit,
+)
+
+internal fun Screen.destinationRow(deps: CarDeps, d: CarDestination, browsable: Boolean): Row {
+    val (title, icon) = when (d.kind) {
+        CarDestination.Kind.HOME -> carContext.getString(app.vela.R.string.car_home) to app.vela.R.drawable.ic_car_home
+        CarDestination.Kind.WORK -> carContext.getString(app.vela.R.string.car_work) to app.vela.R.drawable.ic_car_work
+        CarDestination.Kind.SAVED -> d.place.name to app.vela.R.drawable.ic_car_saved
+        CarDestination.Kind.RECENT -> d.place.name to app.vela.R.drawable.ic_car_history
+    }
+    return Row.Builder()
+        .setTitle(title)
+        .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, icon)).build(), Row.IMAGE_TYPE_ICON)
+        .apply { d.place.address?.takeIf { it.isNotBlank() && it != title }?.let { addText(it) } }
+        .setBrowsable(browsable)
+        .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, title, d.place.location)) }
+        .build()
 }
