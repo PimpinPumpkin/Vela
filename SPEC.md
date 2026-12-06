@@ -1583,6 +1583,33 @@ reply with no step list at all gets a start covering the trip and an arrival
   54 stored Google lines it adds the Davis corner Google words "Turn left onto 2nd St" and, on
   OSRM's own route, a left from one street onto another in Boston, and nothing else.
   `RenameCornerTest`.
+- `RouteGeometry.curveSaid`: a "continue" with a slight modifier where the street only curves is
+  made a "new name", folded silently into the step before with its rename kept. OSRM's car
+  profile counts names that differ only by a compass word as one name (its suffix list), so at a
+  junction it does not call obvious, a street that bends as it goes from "West" to "East" is a
+  "continue slight left", which read "Bear slight left onto East ..." where Google's directions
+  have no step. Where a road goes on straight Google says "Slight left to stay on" the street,
+  and the step stays. 45 covers OSRM's slight (20 to 40 degrees at its junction angle) and
+  stays under `RENAME_TURN_DEG`. 60 is `RENAME_TURN_DEG`, under which Vela does not read a bend
+  as a turn, so a driver may take such a road for the street. 2 is OSRM's own ratio for telling
+  one turn from another (`DISTINCTION_RATIO`): a fork whose branches bend about alike (45
+  degrees left, 60 right) is a choice. A "continue" said left or right, and every other step
+  type, is left alone. The open router's routes for the 46 stored Google lines have six such
+  junctions, each with another way on (a road 0 to 45 degrees off straight on, or that fork, in
+  Chicago), so no step there changes (`NamingStudyTest.replayCapturedLines` lists them).
+  `StreetCurveTest`. All of these must hold:
+  - The road before and after is one (`sameStreet`): the same name apart from one compass word
+    at its start or end (North, South, East, West, the four between, or their letters, with or
+    without a period) in a name of three words or more, street words compared in short form
+    (`streetCore`), or a route number both refs carry. "North Street" and "South Street" are
+    two streets.
+  - The line turns less than `CURVE_QUIET_DEG` (45) degrees within 10 m of the step, read as
+    `bentRenames` reads it (`StepAudit.bendAt`).
+  - No road the car may enter leaves the junction within `RIVAL_AHEAD_DEG` (55) degrees of
+    straight on, nor within `RIVAL_RATIO` (1.8) times the route's own angle off straight on there
+    (`rivalAhead`, from OSRM's `intersections[0]`: `bearings`, `in`, `out`, and `entry` false
+    for a road the car may not take). A junction with no bearings keeps the step.
+  - No lane that is not the route's goes straight on (`continueHasGenuineFork`).
 - A ferry leg says the language's `ferry()` phrase ("Take the ferry") with a straight arrow: an
   OSRM step with mode `ferry` (foot) or the intersection class `ferry` (bicycle, where the mode
   is `pushing bike`), and Valhalla's ferry entry (type 28). Leaving the ferry is a continue.

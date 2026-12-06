@@ -304,6 +304,10 @@ off the list when it has been.
   route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2,
   `LineNamer.curveThenRename`): unit tests for every test it is held to, and the tile census
   (no change on the 46 stored lines). Not yet heard on a drive.
+- A street that goes from "West" to "East" (or keeps its name) round a bend of under 45
+  degrees, with no road going on straight and no fork, says nothing where the open router said
+  "Bear slight left onto" it (SPEC 4.2, `RouteGeometry.curveSaid`): unit tests for every test it is held to
+  and the replay study. Not yet heard on a drive.
 - The gray cross-street bubbles keep their side of the road as the drive camera zooms, and move
   only when the zoom settles at another of three levels (SPEC 4.9, Street callouts,
   `XLabelPick`, `XLabelScale`): unit tests on a synthetic zoom trace; not yet seen on a drive.

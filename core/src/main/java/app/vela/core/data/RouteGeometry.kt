@@ -415,6 +415,8 @@ object RouteGeometry {
             ?.takeIf { it.size >= 2 } ?: return null
         val dist = r["distance"]?.jsonPrimitive?.doubleOrNull ?: return null
         val dur = r["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+        val cum by lazy { app.vela.core.nav.RouteProjection.cumulative(poly) }
+        var along = 0.0 // where the step sits on the line: the steps of every leg tile it in order
         val raw = (r["legs"]?.jsonArray ?: return null).flatMap { leg ->
             val steps: List<JsonObject> =
                 leg.jsonObject["steps"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
@@ -423,8 +425,11 @@ object RouteGeometry {
             // rather than inside osrmStep, which only ever sees one.
             val geoms = roundaboutGeometries(steps)
             steps.mapIndexedNotNull { i, s ->
+                val here = along
+                along += s["distance"]?.jsonPrimitive?.doubleOrNull ?: 0.0
                 val prevRef = steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull
-                osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1))?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
+                osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1)) { cornerAt(poly, cum, here) }
+                    ?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
             }
         }
         // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
@@ -641,13 +646,7 @@ object RouteGeometry {
             if (i == 0 || i == list.lastIndex || m.type != ManeuverType.CONTINUE || road.isNullOrBlank() || prev == null ||
                 app.vela.core.model.continueHasGenuineFork(m.lanes) || here < RENAME_TURN_REACH_M || here > total - RENAME_TURN_REACH_M ||
                 road.equals(prev.road ?: prev.ref, ignoreCase = true)) return@mapIndexed m
-            var bend = 0.0
-            var o = -RENAME_TURN_REACH_M
-            while (o <= RENAME_TURN_REACH_M) {
-                val b = app.vela.core.nav.StepAudit.bendAt(poly, cum, here + o)
-                if (kotlin.math.abs(b) > kotlin.math.abs(bend)) bend = b
-                o += 10.0
-            }
+            val bend = cornerAt(poly, cum, here) ?: return@mapIndexed m
             if (kotlin.math.abs(bend) < RENAME_TURN_DEG) return@mapIndexed m
             val sharp = kotlin.math.abs(bend) >= RENAME_SHARP_DEG
             val mod = (if (sharp) "sharp " else "") + if (bend > 0) "right" else "left"
@@ -657,6 +656,20 @@ object RouteGeometry {
                 instructionNoRoad = osrmPhrase("turn", mod, null, null, null, null),
             )
         }
+    }
+
+    /** The most the line turns within [RENAME_TURN_REACH_M] of [at] meters along it, signed
+     *  ([app.vela.core.nav.StepAudit.bendAt]), or null that close to either end of the line. */
+    private fun cornerAt(poly: List<LatLng>, cum: DoubleArray, at: Double): Double? {
+        if (poly.size < 2 || at < RENAME_TURN_REACH_M || at > cum.last() - RENAME_TURN_REACH_M) return null
+        var bend = 0.0
+        var o = -RENAME_TURN_REACH_M
+        while (o <= RENAME_TURN_REACH_M) {
+            val b = app.vela.core.nav.StepAudit.bendAt(poly, cum, at + o)
+            if (kotlin.math.abs(b) > kotlin.math.abs(bend)) bend = b
+            o += 10.0
+        }
+        return bend
     }
 
     /** How far a rename's corner must turn the line to be said as a turn (degrees). */
@@ -1191,7 +1204,11 @@ object RouteGeometry {
         return if (turn < SHARP_TURN_DEG) mod.removePrefix("sharp ") else mod
     }
 
-    private fun osrmStep(s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null, prev: JsonObject? = null): Maneuver? {
+    /** [corner] is how far the line turns at the step ([cornerAt]), read only for a step that may be a curve. */
+    private fun osrmStep(
+        s: JsonObject, rb: app.vela.core.model.RoundaboutGeometry? = null, prevRef: String? = null, prev: JsonObject? = null,
+        corner: () -> Double? = { null },
+    ): Maneuver? {
         val man = s["maneuver"]?.jsonObject ?: return null
         val type = man["type"]?.jsonPrimitive?.contentOrNull ?: return null
         val mod = sharpMod(
@@ -1223,8 +1240,21 @@ object RouteGeometry {
             ?.any { it.jsonPrimitive.contentOrNull == "motorway" } == true
         val prevType = prev?.get("maneuver")?.jsonObject?.get("type")?.jsonPrimitive?.contentOrNull
         val prevDest = prev?.get("destinations")?.jsonPrimitive?.contentOrNull
-        val effType = if (ferry) "ferry"
-        else joinReclass(sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef), mod, prevType, prevDest, ref, motorway)
+        val joined = joinReclass(sameRouteReclass(rampReclass(type, mod, dest), mod, ref, prevRef), mod, prevType, prevDest, ref, motorway)
+        val effType = when {
+            ferry -> "ferry"
+            joined == "continue" && mod in CURVE_MODS -> {
+                val said = curveSaid(
+                    sameStreet(name, ref, prev?.get("name")?.jsonPrimitive?.contentOrNull, prevRef),
+                    rivalAhead(s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject),
+                    corner(),
+                    app.vela.core.model.continueHasGenuineFork(lanes),
+                )
+                onCurve?.invoke(road, mod!!, LatLng(lat, lng), said)
+                if (said == null) "new name" else joined
+            }
+            else -> joined
+        }
         return Maneuver(
             type = osrmType(effType, mod),
             instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
@@ -1319,9 +1349,100 @@ object RouteGeometry {
      *  before it (OSRM's "CA 1;US 101" form); one route number in both is enough. */
     internal fun sameRouteReclass(type: String, mod: String?, ref: String?, prevRef: String?): String {
         if (type != "turn" || mod != "straight") return type
-        fun nums(s: String?) = s.orEmpty().split(';').mapNotNull { roadKey(it) }.toSet()
-        val here = nums(ref)
-        return if (here.isNotEmpty() && here.any { it in nums(prevRef) }) "new name" else type
+        return if (routeNums(ref).any { it in routeNums(prevRef) }) "new name" else type
+    }
+    /** The route numbers in OSRM's "CA 1;US 101" form, as [roadKey]s. */
+    private fun routeNums(s: String?): Set<String> = s.orEmpty().split(';').mapNotNull { roadKey(it) }.toSet()
+
+    /**
+     * Why a "continue" with a slight modifier is said, or null when it is the street's own curve:
+     * then it is a "new name", a silent CONTINUE that [foldRenames] folds into the step before with
+     * its rename kept, as Google's directions have no step there. OSRM's guidance counts names that
+     * differ only by a compass word at either end as one name ("West Covell Boulevard" and "East
+     * Covell Boulevard", its profile's suffix list), so where such a street bends at a junction OSRM
+     * does not call obvious it says "continue slight left". It is quiet when all of these hold,
+     * and otherwise the first that fails is returned, for the naming study:
+     * - the road after is the road before ([sameStreet]);
+     * - the line turns less than [CURVE_QUIET_DEG] at the step ([bendDeg], from [cornerAt]);
+     * - no other road the car may enter is a way on ([rivalAhead]): none leaves within
+     *   [RIVAL_AHEAD_DEG] of straight on, where Google says "Slight left to stay on" the street,
+     *   nor within [RIVAL_RATIO] times the route's own angle, a fork; a junction whose bearings
+     *   cannot be read keeps the step;
+     * - no lane that is not the route's goes straight on ([laneFork],
+     *   [app.vela.core.model.continueHasGenuineFork]).
+     */
+    internal fun curveSaid(sameStreet: Boolean, rivalAhead: Boolean?, bendDeg: Double?, laneFork: Boolean): String? = when {
+        !sameStreet -> "another street"
+        bendDeg == null -> "no bend read"
+        kotlin.math.abs(bendDeg) >= CURVE_QUIET_DEG -> "bends ${kotlin.math.abs(bendDeg).toInt()} deg"
+        rivalAhead == null -> "no bearings"
+        rivalAhead -> "another way on"
+        laneFork -> "a lane goes on ahead"
+        else -> null
+    }
+    private val CURVE_MODS = setOf("slight left", "slight right")
+    /** A street's curve is quiet under this many degrees of turn on the line. OSRM's slight runs
+     *  from 20 to 40 degrees at its own junction angle and the line reads the whole curve round the
+     *  node, a few degrees more. It stays under [RENAME_TURN_DEG], where a rename becomes a turn. */
+    const val CURVE_QUIET_DEG = 45.0
+    /** A road the car may enter that leaves this close to straight on (degrees) is a way on, and
+     *  the curve is said: a driver may take that road for the street. Kept under [RENAME_TURN_DEG]
+     *  with room to spare, so a side road that is a plain turn (60 degrees off, on a street curving
+     *  30 the other way, where Google gives no step) does not sit on the line. */
+    const val RIVAL_AHEAD_DEG = 55.0
+    /** So is one that leaves less than this many times as far from straight on as the route does
+     *  at the junction: a fork whose branches bend about alike (45 degrees left, 60 right) is a
+     *  choice. Under OSRM's own `DISTINCTION_RATIO` (2) for the same room: a 30 degree curve with
+     *  a road 60 degrees the other way is the street's curve. */
+    const val RIVAL_RATIO = 1.8
+
+    /** Desk studies only (NamingStudyTest): every "continue" said slight, with the test that kept
+     *  it said, or null when it went quiet. */
+    @Volatile internal var onCurve: ((road: String?, mod: String, at: LatLng, said: String?) -> Unit)? = null
+
+    /** The road after a step is the one before it: the same name apart from a compass word at
+     *  either end ([streetCore]), or a route number both carry. */
+    internal fun sameStreet(name: String?, ref: String?, prevName: String?, prevRef: String?): Boolean {
+        val core = name?.let(::streetCore)
+        if (core != null && core == prevName?.let(::streetCore)) return true
+        return routeNums(ref).any { it in routeNums(prevRef) }
+    }
+
+    /** [name] lowercased, without a compass word at its start or end, its street word short:
+     *  "West Covell Boulevard", "Covell Boulevard East" and "W Covell Blvd" are all "covell blvd".
+     *  As on a sign ([app.vela.core.util.RoadNameShort]) a compass word is dropped only from a name
+     *  of three words or more: "North Street" and "South Street" are two streets. */
+    internal fun streetCore(name: String): String? {
+        var words = name.trim().split(' ').filter { it.isNotEmpty() }.map { it.lowercase().removeSuffix(".") }
+        if (words.size >= 3) {
+            if (words.first() in COMPASS) words = words.drop(1)
+            if (words.last() in COMPASS) words = words.dropLast(1)
+        }
+        if (words.isEmpty()) return null
+        return app.vela.core.util.RoadNameShort.shorten(words.joinToString(" ")).lowercase()
+    }
+    private val COMPASS = setOf(
+        "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest",
+        "n", "s", "e", "w", "ne", "nw", "se", "sw",
+    )
+
+    /** Whether a road the car may enter, other than the route's, leaves the step's junction within
+     *  [RIVAL_AHEAD_DEG] of straight on, or within [RIVAL_RATIO] times the route's own angle off
+     *  straight on. Read from OSRM's `intersections[0]`: `bearings` point away from the junction,
+     *  `in` is the road arrived on, `out` the one taken, and `entry` false marks a road the car may
+     *  not take (one way toward it, a turn ban). Null with no bearings. */
+    internal fun rivalAhead(ix: JsonObject?): Boolean? {
+        val bearings = ix?.get("bearings")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull ?: return null } ?: return null
+        val inAt = ix["in"]?.jsonPrimitive?.intOrNull ?: return null
+        val outAt = ix["out"]?.jsonPrimitive?.intOrNull ?: return null
+        if (inAt !in bearings.indices || outAt !in bearings.indices) return null
+        val entry = ix["entry"]?.jsonArray?.map { it.jsonPrimitive.booleanOrNull }
+        val ahead = bearings[inAt] + 180.0
+        val near = maxOf(RIVAL_AHEAD_DEG, RIVAL_RATIO * kotlin.math.abs(bearingDelta(ahead, bearings[outAt])))
+        return bearings.indices.any { k ->
+            k != inAt && k != outAt && entry?.getOrNull(k) != false &&
+                kotlin.math.abs(bearingDelta(ahead, bearings[k])) < near
+        }
     }
 
     /** OSRM `maneuver.type` + `modifier` → Vela [ManeuverType] (for the arrow + haptic). */
@@ -1352,7 +1473,8 @@ object RouteGeometry {
             // few-degrees "slight left"/"slight right" bearing artifact on a dead-straight rename node, so
             // treat those as straight too → CONTINUE (silent, like Google). "Olive Dr becomes Richards
             // Way" going straight must NOT be announced. Keep "continue" NARROW: a "continue"+slight is more
-            // plausibly a real gentle bend that keeps its name and should stay spoken.
+            // plausibly a real gentle bend that keeps its name and should stay spoken. The exception, a
+            // street that only curves with no other way on ahead, is made a "new name" first (curveSaid).
             "new name" -> if (mod == null || mod == "straight" || mod == "slight left" || mod == "slight right")
                 ManeuverType.CONTINUE else byMod()
             "continue" -> if (mod == null || mod == "straight") ManeuverType.CONTINUE else byMod()

@@ -163,6 +163,14 @@ matched road pieces (`trace_attributes`) and checks every turn against them (`ch
   came out "straight" and was not said. A rename where its line turns 60 degrees or more within
   10 m is said as a turn. A nameless slip lane followed by "straight onto" a street is one turn
   onto that street, as Google says it.
+- OSRM counts a street as one name when only a compass word at its start or end changes ("West
+  Covell Boulevard" to "East Covell Boulevard"), and where that street bends at a junction it
+  can say "continue slight left". When the line turns less than 45 degrees there, no road the
+  car may enter leaves within 55 degrees of straight on or within 1.8 times the route's own angle
+  (a fork), and no lane goes on straight, that is the street's curve and nothing is said, as in
+  Google's directions. The new name still reaches the road pill. Where a road does go on
+  straight, Google says "Slight left to stay on" the street, and the step stays. The tests are
+  in [SPEC 4.2](../../SPEC.md).
 - The open map draws a turn lane as a way of its own, which splits one turn in two: "Turn slight
   left", then "Turn left" onto the street. The pair is said as one turn when the lane is short
   and leaves the road gently. A left into a parking lot through a median's turn pocket is one

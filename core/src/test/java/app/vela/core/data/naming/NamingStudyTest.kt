@@ -335,6 +335,7 @@ class NamingStudyTest {
         app.vela.core.data.ValhallaRouter.onChanged = { stated, len, runs, out -> if (stated.isNotEmpty()) changed += "'$stated' (step ${len.toInt()} m) -> '$out' | $runs" }
         RouteGeometry.onTurnLane = { a, b, peel, whole, fold -> if (fold) changed += "turn lane folded: ${a.distanceMeters.toInt()} m bend ${peel.toInt()} whole ${whole.toInt()} | ${a.instruction} | ${b.instruction} @${"%.5f,%.5f".format(a.location.lat, a.location.lng)}" }
         RouteGeometry.onExitToward = { a, b, out -> changed += "exit toward next: '${a.instruction}' -> '$out' (from '${b.instruction}', ${a.distanceMeters.toInt()} m) @${"%.5f,%.5f".format(a.location.lat, a.location.lng)}" }
+        RouteGeometry.onCurve = { road, mod, at, said -> changed += "continue $mod onto '$road': ${said?.let { "said, $it" } ?: "quiet"} @${"%.5f,%.5f".format(at.lat, at.lng)}" }
         val src = IntArray(3); val audit = IntArray(5); val fitTotals = IntArray(3); val names = IntArray(3); var suspects = 0; var steps = 0; var lanes = 0; var turnsOnStretch = 0
         val notes = ArrayList<String>()
         for (f in dir.listFiles { x -> x.name.endsWith(".txt") }!!.sortedBy { it.name }) {
@@ -428,6 +429,7 @@ class NamingStudyTest {
         notes.filterNot { " STRAIGHT " in it && "DRIVE" in it }.forEach { println("LINES $it") }
         app.vela.core.data.ValhallaRouter.onChanged = null
         RouteGeometry.onTurnLane = null
+        RouteGeometry.onCurve = null
 
         changed.distinct().forEach { println("LINES CHANGED $it") }
     }
