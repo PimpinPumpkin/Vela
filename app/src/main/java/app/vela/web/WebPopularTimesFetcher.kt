@@ -89,7 +89,7 @@ class WebPopularTimesFetcher @Inject constructor(
         warm = w
         warmFinishes = 0
         val wv = ensureWebView()
-        wv.loadUrl("https://www.google.com/?hl=en&gl=us")
+        wv.loadUrl(calibration.current().homeWarmUrl)
         main.postDelayed({ if (!w.isCompleted) w.complete(Unit) }, MAX_WARM_MS)
         w.await()
         // The surrounding session() pauses the view once the fetch is done.

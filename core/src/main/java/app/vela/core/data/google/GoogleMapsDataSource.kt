@@ -665,8 +665,7 @@ class GoogleMapsDataSource @Inject constructor(
         val token = pageToken.filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == '=' }
         val inner = cal.reviewFeedProto.replace("{FID}", featureId).replace("{TOKEN}", token)
         val freq = "[[[\"qv9Egd\",${JsonPrimitive(inner)},null,\"generic\"]]]"
-        val url = "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us" +
-            "&_reqid=${RequestShape.nextReqId()}&rt=c"
+        val url = RequestShape.batchUrl(cal.reviewFeedEndpoint)
         runCatching {
             val raw = post(url.localized(hl), "f.req=${freq.enc()}&", aged = true)
             ReviewFeedDebug.sink?.let { sink -> runCatching { sink(raw) } }
@@ -732,11 +731,9 @@ class GoogleMapsDataSource @Inject constructor(
 
     override suspend fun streetView(location: LatLng, preferStreet: String?): app.vela.core.model.StreetViewPano? = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io null
-        // Keyless nearest-pano lookup - the JS Maps API's own GeoPhotoService.SingleImageSearch,
-        // authorized by referer (the get() helper already sends it). The parser returns null with no
-        // imagery near the point.
-        val cal = calibration.current()
-        val nearest = streetViewNearest(cal.streetViewMetaUrl, location.lat, location.lng) ?: return@io null
+        // Keyless nearest-pano lookup, authorized by referer. The parser returns null with no imagery
+        // near the point.
+        val nearest = streetViewNearest(location.lat, location.lng) ?: return@io null
 
         // Address-street preference (Google-like). Google's address geocode can sit SET-BACK from the
         // street - a mid-block building has the frontage on the avenue and a service alley behind, and
@@ -759,7 +756,7 @@ class GoogleMapsDataSource @Inject constructor(
             listOf(location.destinationPoint(it, perpA), location.destinationPoint(it, perpB))
         }
         val match = coroutineScope {
-            probes.map { pt -> async { streetViewNearest(cal.streetViewMetaUrl, pt.lat, pt.lng) } }.awaitAll()
+            probes.map { pt -> async { streetViewNearest(pt.lat, pt.lng) } }.awaitAll()
         }.filterNotNull()
             .filter { StreetViewParser.streetMatches(it.addressLabel, preferStreet) }
             .distinctBy { it.panoId }
@@ -767,12 +764,10 @@ class GoogleMapsDataSource @Inject constructor(
         match ?: nearest
     }
 
-    /** The nearest pano to a point. [metaUrl] is the old GET lookup, which Google switched off on
-     *  2026-10-05 (it answers "decommissioned"); the POST its own web library makes now is tried
-     *  first and the old one only if that fails, in case a region still serves it. */
     private val STREETVIEW_RADII_M = listOf(50, 200)
 
-    private suspend fun streetViewNearest(metaUrl: String, lat: Double, lng: Double): app.vela.core.model.StreetViewPano? {
+    /** The nearest pano to a point: the POST Google's own web library makes. */
+    private suspend fun streetViewNearest(lat: Double, lng: Double): app.vela.core.model.StreetViewPano? {
         val cal = calibration.current()
         // 50 m first (the pano on the place's own frontage), then wider: a store set back behind its
         // lot, or a point whose only close image is a user's photo sphere, has Google's imagery
@@ -784,7 +779,7 @@ class GoogleMapsDataSource @Inject constructor(
                 .replace("{RADIUS}", radius.toString())
             runCatching {
                 val req = Request.Builder()
-                    .url(app.vela.core.config.Calibration.STREETVIEW_SEARCH_URL)
+                    .url(cal.streetViewSearchUrl)
                     .post(body.toRequestBody("application/json+protobuf".toMediaType()))
                     .browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER)
                     .header("x-user-agent", "grpc-web-javascript/0.1")
@@ -792,11 +787,7 @@ class GoogleMapsDataSource @Inject constructor(
                 http.newCall(req).execute().use { resp -> if (resp.isSuccessful) StreetViewParser.parse(resp.body?.string().orEmpty(), lat, lng) else null }
             }.getOrNull()?.let { return it }
         }
-        val url = metaUrl
-            .replace("callback=cb", "callback=${RequestShape.callbackName()}")
-            .replace("{LAT}", "%.7f".format(java.util.Locale.US, lat))
-            .replace("{LNG}", "%.7f".format(java.util.Locale.US, lng))
-        return runCatching { StreetViewParser.parse(get(url), lat, lng) }.getOrNull()
+        return null
     }
 
     override suspend fun streetViewByPano(panoId: String): app.vela.core.model.StreetViewPano? = io {
@@ -811,10 +802,8 @@ class GoogleMapsDataSource @Inject constructor(
     override suspend fun streetViewTile(panoId: String, x: Int, y: Int, zoom: Int): ByteArray? = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io null
         // The consumer equirect tile endpoint (what maps.google.com renders) - keyless, JPEG,
-        // needs only the Google referer. Fixed template, no calibration: the panoid + x/y/zoom
-        // fully address a tile in the standard SV pyramid.
-        val url = "https://streetviewpixels-pa.googleapis.com/v1/tile" +
-            "?cb_client=maps_sv.tactile&panoid=$panoId&x=$x&y=$y&zoom=$zoom&nbt=1&fover=2"
+        // needs only the Google referer. The panoid + x/y/zoom address a tile in the SV pyramid.
+        val url = calibration.current().streetViewTile(panoId, x, y, zoom)
         runCatching { getBytes(url) }.getOrNull()
     }
 
@@ -2267,9 +2256,10 @@ class GoogleMapsDataSource @Inject constructor(
     override suspend fun importMyMap(mid: String): app.vela.core.model.ImportedList? = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io null
         runCatching {
-            val kml = get("https://www.google.com/maps/d/kml?mid=${mid.enc()}&forcekml=1", kind = "my map", client = largeReplyHttp)
+            val cal = calibration.current()
+            val kml = get(cal.myMapsKml(mid.enc()), kind = "my map", client = largeReplyHttp)
             // The viewer page names the map's marker icons; without it the pins keep their colors.
-            val viewer = if (kml.contains("#icon-")) runCatching { get("https://www.google.com/maps/d/viewer?mid=${mid.enc()}", kind = "my map", client = largeReplyHttp) }.getOrNull() else null
+            val viewer = if (kml.contains("#icon-")) runCatching { get(cal.myMapsViewer(mid.enc()), kind = "my map", client = largeReplyHttp) }.getOrNull() else null
             app.vela.core.data.MyMapKml.parse(kml, mid, viewer)
         }.getOrNull()
     }

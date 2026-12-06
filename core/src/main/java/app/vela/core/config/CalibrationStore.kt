@@ -14,7 +14,6 @@ import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -119,15 +118,22 @@ class CalibrationStore @Inject constructor(
         BundleSignature.verify(content, sigBase64, PINNED_PUBLIC_KEY)
 
 
-    /** Security gate: every endpoint must point at an allow-listed host, so a
-     *  compromised config can never exfiltrate requests to an attacker's server. */
-    private fun isAllowed(c: Calibration): Boolean {
-        val hosts = listOf(c.searchEndpoint, c.directionsEndpoint, c.reviewsEndpoint, c.photosEndpoint, c.sessionWarmUrl, c.suggestEndpoint)
-            .map { runCatching { URI(it).host }.getOrNull() }
-        return hosts.all { it != null && it in ALLOWED_HOSTS } && VelaLinks.acceptable(c.links)
-    }
-
     companion object {
+        /** Security gate: every request URL must name an allow-listed host, so a compromised
+         *  config can never send requests to an attacker's server. */
+        internal fun isAllowed(c: Calibration): Boolean =
+            c.requestUrls.all { hostOf(it) in ALLOWED_HOSTS } && VelaLinks.acceptable(c.links)
+
+        /** The host of an https URL or URL template: everything between `https://` and the first
+         *  `/`, `?` or `#`, read as written, so a placeholder elsewhere in a template cannot hide it.
+         *  A port, user info or placeholder there makes it match no allowed host. */
+        internal fun hostOf(url: String): String? {
+            if (!url.startsWith("https://")) return null
+            val rest = url.substring("https://".length)
+            val end = rest.indexOfFirst { it == '/' || it == '?' || it == '#' }.let { if (it < 0) rest.length else it }
+            return rest.substring(0, end).takeIf { it.isNotEmpty() }
+        }
+
         private val BUNDLE_JSON = Json { ignoreUnknownKeys = true }
 
         /** Lenient JSON → Calibration: any missing field falls back to [DEFAULT], so
@@ -136,6 +142,9 @@ class CalibrationStore @Inject constructor(
             val o = BUNDLE_JSON.parseToJsonElement(body).jsonObject
             fun str(k: String, fallback: String): String =
                 (o[k] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: fallback
+            // A URL template missing a placeholder the code fills in keeps the compiled one.
+            fun template(k: String, fallback: String): String =
+                str(k, fallback).takeIf { t -> Calibration.TEMPLATE_PLACEHOLDERS[k].orEmpty().all { it in t } } ?: fallback
             val version = (o["version"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return@runCatching null
             val d = Calibration.DEFAULT
         // SANITIZED, not merely defaulted: an unsendable value (a control character, an absurd
@@ -223,7 +232,21 @@ class CalibrationStore @Inject constructor(
                 photosProto = str("photosProto", d.photosProto),
                 rpcContext = (o["rpcContext"] as? JsonPrimitive)?.content?.let { BrowserHeaders.sanitize(it) ?: "" } ?: d.rpcContext,
                 reviewFeedProto = str("reviewFeedProto", d.reviewFeedProto),
+                streetViewSearchUrl = str("streetViewSearchUrl", d.streetViewSearchUrl),
                 streetViewSearchBody = str("streetViewSearchBody", d.streetViewSearchBody),
+                streetViewPanoUrl = template("streetViewPanoUrl", d.streetViewPanoUrl),
+                streetViewTileUrl = template("streetViewTileUrl", d.streetViewTileUrl),
+                streetViewThumbUrl = template("streetViewThumbUrl", d.streetViewThumbUrl),
+                reviewFeedEndpoint = str("reviewFeedEndpoint", d.reviewFeedEndpoint),
+                trafficTileUrl = template("trafficTileUrl", d.trafficTileUrl),
+                satelliteTileUrl = template("satelliteTileUrl", d.satelliteTileUrl),
+                transitPageUrl = template("transitPageUrl", d.transitPageUrl),
+                placePageUrl = template("placePageUrl", d.placePageUrl),
+                cidPageUrl = template("cidPageUrl", d.cidPageUrl),
+                homeWarmUrl = str("homeWarmUrl", d.homeWarmUrl),
+                photoWarmUrl = str("photoWarmUrl", d.photoWarmUrl),
+                myMapsKmlUrl = template("myMapsKmlUrl", d.myMapsKmlUrl),
+                myMapsViewerUrl = template("myMapsViewerUrl", d.myMapsViewerUrl),
                 paths = Calibration.DEFAULT_PATHS + remotePaths,
                 notices = notices,
                 transformsJs = transformsJs,
@@ -285,7 +308,10 @@ class CalibrationStore @Inject constructor(
         var latest: Calibration = Calibration.DEFAULT
             private set
 
-        private val ALLOWED_HOSTS = setOf("www.google.com", "google.com")
+        /** The hosts the compiled request URLs name, and `google.com`. Matched exactly. */
+        internal val ALLOWED_HOSTS = setOf(
+            "www.google.com", "google.com", "maps.googleapis.com", "streetviewpixels-pa.googleapis.com", "mt1.google.com",
+        )
 
         // EC P-256 public key (SPKI, base64) — the private half lives only in
         // ~/.vela-signing/vela-calibration.key, never in the repo. Embedding the

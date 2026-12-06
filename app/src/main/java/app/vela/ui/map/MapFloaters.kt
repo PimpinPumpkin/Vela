@@ -80,10 +80,7 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     val room by remember(windowH) { derivedStateOf { sheetTop.value > windowH * 0.35f } }
     if (!landscape && !room) return
     val url = remember(pano, place.svYawDeg) {
-        pano?.let {
-            "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=$it&cb_client=maps_sv.tactile.gps" +
-                "&w=408&h=240&yaw=${place.svYawDeg ?: 0.0}&pitch=0&thumbfov=100"
-        }
+        pano?.let { app.vela.core.config.CalibrationStore.latest.streetViewThumb(it, place.svYawDeg ?: 0.0) }
     }
     // No picture (Google refused it): the window stays, as the tap-to-open kind.
     // Per place, not per picture: two neighbors can share a pano, and the first one's refusal

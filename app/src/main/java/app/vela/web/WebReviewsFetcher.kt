@@ -113,7 +113,7 @@ class WebReviewsFetcher @Inject constructor(
                     evaluate("try{document.documentElement.innerHTML=''}catch(e){}")
                     val hl = reviewsHl()
                     diag.record("reviews", "load hl=$hl app=${app.vela.ui.AppLocale.language.value.ifBlank { "system" }} region=${DiagRegion.of(context)}", "cid=$cid")
-                    load("https://www.google.com/maps?cid=$cid&hl=$hl&gl=us", id)
+                    load(app.vela.core.config.CalibrationStore.latest.placePage(cid, hl), id)
                     // Proceed even if the SPA's onPageFinished is slow.
                     main.postDelayed({ inject(id) }, MAX_LOAD_MS)
                 }

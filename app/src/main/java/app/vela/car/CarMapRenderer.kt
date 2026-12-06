@@ -635,7 +635,7 @@ class CarMapRenderer(
         // look nothing would color them, so only the traffic raster goes in.
         val patchedJson = if (effectiveStyle.startsWith("file://")) {
             runCatching { java.io.File(effectiveStyle.removePrefix("file://")).readText() }
-                .getOrNull()?.takeIf { it.isNotBlank() }?.let { CarStyle.inject(it, app.vela.ui.map.TRAFFIC_TILES, twins = look.painted) }
+                .getOrNull()?.takeIf { it.isNotBlank() }?.let { CarStyle.inject(it, app.vela.core.config.CalibrationStore.latest.trafficTileUrl, twins = look.painted) }
         } else null
         loadedPlain = patchedJson == null
         // The layer ids of the style being loaded, for the palette's blanket passes: the patched

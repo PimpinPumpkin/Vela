@@ -529,14 +529,6 @@ private const val TRAFFIC_LAYER = "vela-traffic"
 private const val TRANSIT_LAYER = "vela-transit"
 private const val TRANSIT_RAIL = "#7E57C2"   // heavy rail — purple
 private const val TRANSIT_SUBWAY = "#12B5A5" // subway / light rail / tram — teal
-// Google's LIVE traffic, as a raster overlay (congestion-colored roads +
-// incidents) — the web map's own `/maps/vt` tile, which is a public, keyless PNG
-// on www.google.com (the same host we already scrape). The trimmed `pb` (no map
-// version epoch, so it doesn't rot): `!2straffic` = the traffic layer, `!1e2` =
-// overlay. Standard XYZ tile coords (`!1i{z}!2i{x}!3i{y}`).
-internal const val TRAFFIC_TILES =
-    "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
-        "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
 
 /** A tappable search-result pin on the map. [prominence] (0 = unknown/low) drives the ambient dot's
  *  size + keep-distance so anchor stores read bigger and show from farther, Google-style. */
@@ -8636,7 +8628,7 @@ private fun ensureTraffic(style: Style, on: Boolean) {
             // for z17 and z18 tiles meant up to 16 requests per z16 tile, Google throttled them
             // per connection, and the ones that never came left z13 tiles stretched into fat bands
             // next to bare patches.
-            style.addSource(RasterSource(TRAFFIC_SRC, TileSet("2.2.0", TRAFFIC_TILES).apply { maxZoom = 16f }, 256))
+            style.addSource(RasterSource(TRAFFIC_SRC, TileSet("2.2.0", app.vela.core.config.CalibrationStore.latest.trafficTileUrl).apply { maxZoom = 16f }, 256))
         }
         val layer = RasterLayer(TRAFFIC_LAYER, TRAFFIC_SRC).withProperties(
             // Subdue it: it's a browse-only overlay now (nav uses the per-segment route
@@ -8952,11 +8944,6 @@ private const val SAT_TILES = "https://services.arcgisonline.com/ArcGIS/rest/ser
 
 private const val SAT_DEEP_LAYER = "vela-sat-deep"
 private const val SAT_DEEP_SRC = "vela-sat-deep-src" // suffixed with the provider+level so a change swaps cleanly
-// Google's imagery tiles (the same keyless surface the rest of the app scrapes) - the DEEP-ZOOM
-// FALLBACK only, used where Esri's native coverage stops at z19. Outside cities Google upsamples
-// rather than 404s, so the fallback never paints holes; true 404s (open ocean) fall back to the
-// overzoomed parent tile like any failed raster fetch.
-private const val SAT_G_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
 
 /** The deep-imagery layer for the current area: Esri at its probed native max level, or the Google
  *  fallback to z21. The source id carries provider+level, so moving between areas with different
@@ -8976,7 +8963,10 @@ private fun ensureSatelliteDeep(style: Style, on: Boolean, deep: Int) {
     style.sources.filter { it.id.startsWith(SAT_DEEP_SRC) }.forEach { runCatching { style.removeSource(it) } }
     if (wantId == null) return
     val base = style.getLayer(SAT_LAYER) ?: return // base imagery must exist to sit on
-    val tiles = if (google) SAT_G_TILES else SAT_TILES
+    // Google's imagery (calibration `satelliteTileUrl`) is the deep-zoom fallback only, where Esri's
+    // coverage stops. Outside cities Google upsamples rather than 404s, so it never paints holes;
+    // a true 404 (open ocean) falls back to the overzoomed parent tile like any failed raster fetch.
+    val tiles = if (google) app.vela.core.config.CalibrationStore.latest.satelliteTileUrl else SAT_TILES
     // Google to z21; Esri at its own level, which MapLibre stretches past it.
     val max = if (google) 21f else deep.toFloat()
     val (fadeFrom, fadeTo) = SatDeep.fade(deep)

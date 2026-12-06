@@ -153,9 +153,10 @@ It adopts the remote bundle only if all three hold:
 
 1. The signature verifies: ECDSA over P-256 with SHA-256, against `PINNED_PUBLIC_KEY`. The
    private key is never in the repository.
-2. Every endpoint host is in `ALLOWED_HOSTS` (`www.google.com`, `google.com`), so a correctly
-   signed bundle still cannot point search, directions, reviews, photos, autocomplete or the
-   session warm-up anywhere else. Every link in its `links` is `https` and has a known name.
+2. Every Google address in it is `https` on a host in `ALLOWED_HOSTS` (`www.google.com`,
+   `google.com`, `maps.googleapis.com`, `streetviewpixels-pa.googleapis.com`, `mt1.google.com`),
+   matched exactly, so a correctly signed bundle still cannot send a request anywhere else.
+   Every link in its `links` is `https` and has a known name.
 3. Its `version` is higher than the active one. `DEFAULT.version` is 1 so that any published
    bundle wins.
 
@@ -165,6 +166,12 @@ can override only the thing that moved. The bundle carries:
 - Request and response shape: endpoint URLs, request templates, `rpcContext`, and the
   positional paths the search, directions and autocomplete parsers read. Paths merge key by key
   over the compiled ones, so a moved field is a one-line edit.
+- Every other Google address: the review feed (`reviewFeedEndpoint`), Street View
+  (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
+  traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
+  (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
+  (`myMapsKmlUrl`, `myMapsViewerUrl`). A template that drops a placeholder the code fills in,
+  such as `{PANOID}` or `{z}`, keeps the compiled address.
 - The browser identity.
 - Word tables, for the places where the app reads localized text to decide something: open and
   closed words per language, transit-category words, and the review page's words and CSS

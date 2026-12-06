@@ -21,7 +21,7 @@ class GoogleUsageTest {
         assertEquals("suggestions", GoogleUsage.kindOf("www.google.com", "/s", "tbm=map"))
         assertEquals("search", GoogleUsage.kindOf("www.google.com", "/search", "tbm=map"))
         assertEquals("images", GoogleUsage.kindOf("lh3.googleusercontent.com", "/p/abc", null))
-        assertEquals("street view", GoogleUsage.kindOf("maps.googleapis.com", "/maps/api/js/GeoPhotoService.SingleImageSearch", "pb=1"))
+        assertEquals("street view", GoogleUsage.kindOf("maps.googleapis.com", "/\$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch", null))
         assertEquals("session", GoogleUsage.kindOf("www.google.com", "/maps", "hl=en&gl=us"))
     }
 

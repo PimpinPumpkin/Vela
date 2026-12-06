@@ -261,9 +261,8 @@ UI shows as a notice.
 
 ### 3.1 Endpoints
 
-No request carries a key or an account. A bundle is rejected unless `searchEndpoint`,
-`directionsEndpoint`, `reviewsEndpoint`, `photosEndpoint`, `sessionWarmUrl` and
-`suggestEndpoint` are on `www.google.com` or `google.com` (`CalibrationStore.ALLOWED_HOSTS`).
+No request carries a key or an account. A bundle is rejected unless every Google address in it
+is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOSTS`, section 11).
 
 | Purpose | Request |
 | --- | --- |
@@ -278,10 +277,10 @@ No request carries a key or an account. A bundle is rejected unless `searchEndpo
 | Reviews | hidden scrape of the place's `?cid=` page; the `qv9Egd` feed behind `nativeReviewFeed` (3.7) |
 | Place details | the search endpoint with name plus address (`placeDetails`); the details page as last resort |
 | Shared list | `/maps/preview/entitylist/getlist`, the request built from the list id in the share link, or lifted from the share page for a link without one (3.5) |
-| My Maps | `GET /maps/d/kml?mid=<id>&forcekml=1` (5.6) |
-| Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (section 8) |
-| Street View metadata | `POST` to `Calibration.STREETVIEW_SEARCH_URL`; by pano id `photometa/v1` (10.7) |
-| Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` |
+| My Maps | `GET /maps/d/kml?mid=<id>&forcekml=1` (`myMapsKmlUrl`), then the viewer page (`myMapsViewerUrl`) (5.6) |
+| Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
+| Street View metadata | `POST` to `streetViewSearchUrl`; by pano id `photometa/v1` (`streetViewPanoUrl`) (10.7) |
+| Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` (`streetViewTileUrl`) |
 | Reverse geocoding | Nominatim `/reverse`, at most one lookup a second for the whole app (`NominatimGate`). Google's map search does not reverse a coordinate |
 
 The OSRM, Valhalla, Transitous and Overpass addresses are bundle fields, and each open service
@@ -635,7 +634,6 @@ and `BrowserViewport` produce these:
 | batchexecute `_reqid` | random start per process, plus 100000 per call (`nextReqId`) |
 | batchexecute URL and body | localized, a `gl` added, `source-path` encoded as `%2Fmaps`, body ending in `&` (`batchUrl`) |
 | autocomplete `ech` | counts up per request (`nextEch`) |
-| Street View JSONP callback (the old GET) | `_xdc_._` plus 6 random characters (`callbackName`) |
 | map span `!1d` | a long decimal within 0.2% of the asked value (`span`) |
 | directions viewport | centered on the trip, spanning it at 1.35x, at least 1.5 km (`fitDirections`) |
 | window size | one of `BrowserViewport.CHOICES` (maximized desktop Chrome sizes, weighted toward 1920x945), picked once per install (pref `browser_viewport`) |
@@ -765,12 +763,14 @@ and its parser.
 | Fetcher (log tag) | Page | Timeout |
 | --- | --- | --- |
 | `WebReviewsFetcher` (`reviews`) | `/maps?cid=<cid>&hl=<reviewsHl()>&gl=us`, 1200x1000 CSS px | 45 s |
-| `WebPhotoFetcher` (`photos`) | `/maps?cid=<cid>&hl=en&gl=us`, 1200x3200 px | 55 s |
-| `WebPopularTimesFetcher` (`popular`) | `google.com/`, then `sessionWarmUrl`, then a same-origin `fetch` of the details search URL | 22 s |
+| `WebPhotoFetcher` (`photos`) | `/maps?hl=en` to warm, then `/maps?cid=<cid>&hl=en&gl=us`, 1200x3200 px | 55 s |
+| `WebPopularTimesFetcher` (`popular`) | `google.com/?hl=en&gl=us`, then `sessionWarmUrl`, then a same-origin `fetch` of the details search URL | 22 s |
 | `WebDirectionsFetcher` (`directions`) | `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3?hl=<lang>&gl=us` | 20 s |
 | `WebStopDeparturesFetcher` (`stops`) | `/maps?cid=<cid>&hl=en&gl=us` | 20 s |
 
-`cid` is the low half of the feature id as unsigned decimal.
+`cid` is the low half of the feature id as unsigned decimal. The page addresses are calibration
+fields (11): `placePageUrl` (`{CID}`, `{HL}`) for the reviews, photos and stops pages and the
+reviews panel, `photoWarmUrl`, `homeWarmUrl`, `transitPageUrl` and `cidPageUrl` (`WebCidResolver`).
 
 The base class owns:
 
@@ -5142,7 +5142,8 @@ when the feature ids match. Two requests at most.
 
 A link `google.com/maps/d/<viewer|edit|embed>?mid=<id>` (`MapLinkParser.myMapId`) opens like a
 shared list. `MapDataSource.importMyMap` fetches the KML
-(`https://www.google.com/maps/d/kml?mid=<id>&forcekml=1`) and the public viewer page, with no
+(`myMapsKmlUrl`, `https://www.google.com/maps/d/kml?mid=<id>&forcekml=1`) and the public viewer page
+(`myMapsViewerUrl`), with no
 key and no session; it is refused under "Use Vela without Google". `core/data/MyMapKml` reads
 it with regexes, each compiled once in the object and none per placemark. Both fetches use
 `GoogleMapsDataSource.largeReplyHttp`, the shared client with a 90 s call timeout
@@ -6105,7 +6106,7 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   `MapUiState.satDeep` holds the answer (`SatDeep`): 20 to 22 for Esri's own deeper level, -17 to
   -19 for Google's imagery past Esri's last level.
 - `ensureSatelliteDeep` adds one raster layer above the base: Esri at the probed level, or
-  Google's imagery to z21. "Use Vela without Google" replaces Google with Esri's own last level
+  Google's imagery to z21 (`satelliteTileUrl`). "Use Vela without Google" replaces Google with Esri's own last level
   stretched where it ends at 17 or 18, and leaves the cover out where it ends at 19 (the base
   stretches its own z19).
 - Over Esri's own deeper tiles and over Google where Esri ends at 19, the cover cross-fades in,
@@ -8502,7 +8503,7 @@ The map:
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
   and `vela-commercial` above `park`, `vela-trails` and `vela-bikeroutes` below `road_minor`, the
   style light at `LIGHT_INTENSITY` (0.25, the phone's `B3D_LIGHT`), and Google's traffic raster
-  (`vela-traffic-src`, the phone's `TRAFFIC_TILES`, `raster-opacity` 0.6, no fade) above the
+  (`vela-traffic-src`, the phone's calibration `trafficTileUrl`, `raster-opacity` 0.6, no fade) above the
   topmost building layer with visibility `none`. The ids are the phone's, so the palette functions
   color them. On a look Vela does not paint only the raster goes in (`twins = look.painted`). The twins' filters and anchors are kept the same as `ensureLayers` by hand. While
   the patched style does not exist yet the plain URL loads, without them; the next render after
@@ -8609,20 +8610,21 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
 
 #### Requests
 
-- Metadata by location is a POST to `Calibration.STREETVIEW_SEARCH_URL` (Google's
+- Metadata by location is a POST to `streetViewSearchUrl` (Google's
   `MapsJsInternalService/SingleImageSearch`, content type `application/json+protobuf`) with the
   JSON body `streetViewSearchBody` (`{LAT}`, `{LNG}`, `{RADIUS}`; remotely replaceable). It is
   asked at 50 m, then 200 m (`STREETVIEW_RADII_M`): a store behind its lot has imagery within
   that. The body asks for Google's own imagery only (`[2,1,2]`), because the tile loader cannot
   show user photo spheres. The reply is bare JSON.
 - The old GET, `GeoPhotoService.SingleImageSearch`, has answered "decommissioned" since
-  2026-10-05 and is tried only after the POST fails. Builds from before that date lack the POST
-  and cannot be repaired remotely.
-- Metadata by pano id comes from `photometa/v1`, whose response nests the pano node one level
+  2026-10-05 (checked again 2026-12-05 at the Davis fixture) and is not asked. Builds from
+  before that date lack the POST and cannot be repaired remotely.
+- Metadata by pano id comes from `photometa/v1` (`streetViewPanoUrl`, `{PANOID}`), whose response nests the pano node one level
   deeper and carries a `)]}'` guard. Both lookups are authorized by a
   `Referer: https://www.google.com/maps/` header. The address, copyright and position are inside
   the pano node, not at the root.
-- Tiles come from `streetviewpixels-pa.googleapis.com/v1/tile`. The `/v1/thumbnail` path answers
+- Tiles come from `streetviewpixels-pa.googleapis.com/v1/tile` (`streetViewTileUrl`, `{PANOID}`
+  `{X}` `{Y}` `{ZOOM}`). The `/v1/thumbnail` path (`streetViewThumbUrl`, `{PANOID}` `{YAW}`) answers
   only with the full parameter set Google's own pages send (`cb_client`, size, yaw, pitch, field
   of view) and a browser `User-Agent` (the calibrated one, which the app's image loader sends to
   that host; no referer is needed, checked 2026-10-10). Bare, it returns 403.
@@ -8725,7 +8727,10 @@ website, `https://velamaps.org/calibration.json` (`VelaLinks`, 11.4). It adopts 
 bundle only if:
 
 1. the signature verifies (ECDSA P-256 with SHA-256 against `PINNED_PUBLIC_KEY`);
-2. every endpoint host is `google.com` or `www.google.com`;
+2. every request URL in it (`Calibration.requestUrls`) names one of `www.google.com`,
+   `google.com`, `maps.googleapis.com`, `streetviewpixels-pa.googleapis.com` or `mt1.google.com`
+   (`ALLOWED_HOSTS`). The host is read as written, between `https://` and the first `/`, `?` or
+   `#`, and must match exactly: a port, user info, a placeholder or another scheme fails;
 3. `version` is higher than the active one (`Calibration.DEFAULT.version` stays 1).
 
 Otherwise the active bundle stands. A cache that fails the same checks falls back to
@@ -8737,6 +8742,13 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Requests: endpoint URLs, pb templates, `photosProto`, `reviewFeedProto`,
   `streetViewSearchBody`, the search-as-you-type request (`suggestEndpoint`, `suggestPb` with
   `{SPAN} {LNG} {LAT} {W} {H}`) and the RPC header value `rpcContext`.
+- Other Google addresses: `reviewFeedEndpoint`, `streetViewSearchUrl`, `streetViewPanoUrl`
+  (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`), `streetViewThumbUrl`
+  (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
+  MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
+  (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
+  `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
+  (`Calibration.TEMPLATE_PLACEHOLDERS`) keeps the compiled value; the other fields still apply.
 - Positions: `paths`, `directionsPaths`, `suggestPaths`, `stopBoardIndices`.
 - The browser identity fields.
 - Word tables: `statusClosedWords`, `statusOpenWords`, `transitCategoryWords`,

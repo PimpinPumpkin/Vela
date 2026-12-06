@@ -39,21 +39,41 @@ data class Calibration(
     val rpcContext: String = DEFAULT_RPC_CONTEXT,
     /** The review feed (`qv9Egd`) inner proto: {FID} the feature id, {TOKEN} the page token. */
     val reviewFeedProto: String = DEFAULT_REVIEW_FEED_PROTO,
-    // Street View metadata: the keyless `GeoPhotoService.SingleImageSearch` the JS Maps API uses
-    // (no API key - authorized by referer, like the rest of the scrape). `{LAT}`/`{LNG}` are the
-    // query point; the response carries the nearest pano's id, tile pyramid, and true heading.
-    // The equirect TILES come from a fixed template (streetviewpixels-pa) that needs no calibration.
-    val streetViewMetaUrl: String = DEFAULT_STREETVIEW_META,
-    // Since 2026-10-05 Google answers that URL "decommissioned and turned off". The lookup its own
-    // web library makes now is a POST of this JSON body ({LAT}/{LNG} the point, {RADIUS} meters)
-    // to [STREETVIEW_SEARCH_URL]; the reply is the same pano node with no callback wrapper. It asks
-    // for Google's own imagery only ([2,1,2]): with user photo spheres allowed ([10,1,2]) the nearest
-    // answer beside a store was often one of those, which the tile loader cannot show.
+    // Street View metadata by location: a POST of this JSON body ({LAT}/{LNG} the point, {RADIUS}
+    // meters) to [streetViewSearchUrl], the lookup Google's own web library makes. The reply is the
+    // nearest pano's node (id, tile pyramid, true heading). It asks for Google's own imagery only
+    // ([2,1,2]): with user photo spheres allowed ([10,1,2]) the nearest answer beside a store was
+    // often one of those, which the tile loader cannot show.
+    val streetViewSearchUrl: String = DEFAULT_STREETVIEW_SEARCH_URL,
     val streetViewSearchBody: String = DEFAULT_STREETVIEW_SEARCH_BODY,
     // Street View metadata BY PANO ID (walking to a neighbor / a historical capture): the
     // consumer photometa/v1 RPC, keyless. `{PANOID}` is the target pano; returns the SAME node
     // shape as the lat/lng search (nested one level deeper, )]}' guarded - the parser handles both).
     val streetViewPanoUrl: String = DEFAULT_STREETVIEW_PANO,
+    // Street View equirect tiles ({PANOID} {X} {Y} {ZOOM}) and the map's preview picture of an open
+    // place ({PANOID} {YAW}). Both keyless; the thumbnail answers only with the full parameter set.
+    val streetViewTileUrl: String = DEFAULT_STREETVIEW_TILE,
+    val streetViewThumbUrl: String = DEFAULT_STREETVIEW_THUMB,
+    // The review feed (`qv9Egd`) batchexecute URL. `_reqid` is replaced per call and `hl` localized,
+    // as for [photosEndpoint].
+    val reviewFeedEndpoint: String = DEFAULT_REVIEW_FEED_ENDPOINT,
+    // Raster tiles MapLibre fills itself ({z} {x} {y}): the live traffic overlay (phone and car
+    // map) and the satellite close-ups past Esri's last level.
+    val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
+    val satelliteTileUrl: String = DEFAULT_SATELLITE_TILES,
+    // Pages the hidden WebViews load. [transitPageUrl]: Google's transit directions ({ORIGIN} and
+    // {DESTINATION} as "lat,lng", {DATA} the `!4m` block, {HL}). [placePageUrl]: a place's own page
+    // ({CID} {HL}) for photos, reviews and departure boards. [cidPageUrl]: the page a `?cid=` link
+    // opens to learn its place. [homeWarmUrl] and [photoWarmUrl]: the first page of the details and
+    // photo pages' warm-up.
+    val transitPageUrl: String = DEFAULT_TRANSIT_PAGE,
+    val placePageUrl: String = DEFAULT_PLACE_PAGE,
+    val cidPageUrl: String = DEFAULT_CID_PAGE,
+    val homeWarmUrl: String = DEFAULT_HOME_WARM,
+    val photoWarmUrl: String = DEFAULT_PHOTO_WARM,
+    // A shared My Maps map ({MID}, URL-encoded): its KML and the viewer page that names its icons.
+    val myMapsKmlUrl: String = DEFAULT_MY_MAPS_KML,
+    val myMapsViewerUrl: String = DEFAULT_MY_MAPS_VIEWER,
     // Phase 2: the positional field-index paths the search parser reads. A missing
     // key falls back to [DEFAULT_PATHS], so a remote file can override just the one
     // that drifted. Paths are relative to a result entry (whose place node is [1]),
@@ -186,6 +206,38 @@ data class Calibration(
             ?: tuning[key]?.takeIf { it.isFinite() }
             ?: def
 
+    /** Every request URL and URL template in the bundle. [CalibrationStore.isAllowed] checks each
+     *  one's host, so a new URL field goes in this list. */
+    val requestUrls: List<String>
+        get() = listOf(
+            searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
+            reviewFeedEndpoint, streetViewSearchUrl, streetViewPanoUrl, streetViewTileUrl, streetViewThumbUrl,
+            trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl, cidPageUrl, homeWarmUrl, photoWarmUrl,
+            myMapsKmlUrl, myMapsViewerUrl,
+        )
+
+    // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
+    fun streetViewTile(panoId: String, x: Int, y: Int, zoom: Int): String =
+        streetViewTileUrl.replace("{X}", x.toString()).replace("{Y}", y.toString()).replace("{ZOOM}", zoom.toString())
+            .replace("{PANOID}", panoId)
+
+    fun streetViewThumb(panoId: String, yawDeg: Double): String =
+        streetViewThumbUrl.replace("{YAW}", yawDeg.toString()).replace("{PANOID}", panoId)
+
+    /** [origin] and [destination] as "lat,lng"; [data] the `!4m` block. */
+    fun transitPage(origin: String, destination: String, data: String, hl: String): String =
+        transitPageUrl.replace("{ORIGIN}", origin).replace("{DESTINATION}", destination).replace("{HL}", hl)
+            .replace("{DATA}", data)
+
+    fun placePage(cid: String, hl: String): String = placePageUrl.replace("{HL}", hl).replace("{CID}", cid)
+
+    fun cidPage(cid: String): String = cidPageUrl.replace("{CID}", cid)
+
+    /** [mid] already URL-encoded. */
+    fun myMapsKml(mid: String): String = myMapsKmlUrl.replace("{MID}", mid)
+
+    fun myMapsViewer(mid: String): String = myMapsViewerUrl.replace("{MID}", mid)
+
     companion object {
         // libritts_r speaker 14 — picked by ear as the clearest default (2026-07-02).
         // Browser identity for the scrape. Mirrors VelaConfig's compiled fallback; the live value
@@ -204,17 +256,47 @@ data class Calibration(
         const val DEFAULT_PHOTOS_ENDPOINT =
             "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=hspqX&source-path=/maps&hl=en&_reqid=1&rt=c"
 
-        // Street View nearest-pano search. The `pb` is the JS Maps API's own form (verified keyless
-        // 2026-07-15): !2m4!1m2!3d{LAT}!4d{LNG} is the query point, !2d50 the search radius (m).
-        const val STREETVIEW_SEARCH_URL =
+        // Street View nearest-pano search (MapsJsInternalService/SingleImageSearch).
+        const val DEFAULT_STREETVIEW_SEARCH_URL =
             "https://maps.googleapis.com/\$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch"
         const val DEFAULT_STREETVIEW_SEARCH_BODY =
             "[[\"apiv3\",null,null,null,\"US\",null,null,null,null,null,[[0]]],[[null,null,{LAT},{LNG}],{RADIUS}]," +
                 "[null,[\"en\",\"US\"],null,null,null,null,null,null,[2],null,[[[2,1,2]]]],[[1,2,3,4,8,6]]]"
-        const val DEFAULT_STREETVIEW_META =
-            "https://maps.googleapis.com/maps/api/js/GeoPhotoService.SingleImageSearch?pb=" +
-                "!1m5!1sapiv3!5sUS!11m2!1m1!1b0!2m4!1m2!3d{LAT}!4d{LNG}!2d50!3m10!2m2!1sen!2sUS" +
-                "!9m1!1e2!11m4!1m3!1e2!2b1!3e2!4m10!1e1!1e2!1e3!1e4!1e8!1e6!5m1!1e2!6m1!1e2&callback=cb"
+        const val DEFAULT_STREETVIEW_TILE =
+            "https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=maps_sv.tactile&panoid={PANOID}&x={X}&y={Y}&zoom={ZOOM}&nbt=1&fover=2"
+        const val DEFAULT_STREETVIEW_THUMB =
+            "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid={PANOID}&cb_client=maps_sv.tactile.gps" +
+                "&w=408&h=240&yaw={YAW}&pitch=0&thumbfov=100"
+        const val DEFAULT_REVIEW_FEED_ENDPOINT =
+            "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us&_reqid=1&rt=c"
+        // The web map's own `/maps/vt` traffic tile, trimmed: no map version epoch, so it does not
+        // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile.
+        const val DEFAULT_TRAFFIC_TILES =
+            "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
+                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
+        const val DEFAULT_SATELLITE_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+        const val DEFAULT_TRANSIT_PAGE = "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}&gl=us"
+        const val DEFAULT_PLACE_PAGE = "https://www.google.com/maps?cid={CID}&hl={HL}&gl=us"
+        const val DEFAULT_CID_PAGE = "https://www.google.com/maps?cid={CID}&hl=en"
+        const val DEFAULT_HOME_WARM = "https://www.google.com/?hl=en&gl=us"
+        const val DEFAULT_PHOTO_WARM = "https://www.google.com/maps?hl=en"
+        const val DEFAULT_MY_MAPS_KML = "https://www.google.com/maps/d/kml?mid={MID}&forcekml=1"
+        const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
+
+        /** The placeholders the code fills in each URL template. A pushed template missing one keeps
+         *  the compiled value (`CalibrationStore.parseBundle`). */
+        val TEMPLATE_PLACEHOLDERS: Map<String, List<String>> = mapOf(
+            "streetViewPanoUrl" to listOf("{PANOID}"),
+            "streetViewTileUrl" to listOf("{PANOID}", "{X}", "{Y}", "{ZOOM}"),
+            "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
+            "trafficTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "satelliteTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "transitPageUrl" to listOf("{ORIGIN}", "{DESTINATION}", "{DATA}", "{HL}"),
+            "placePageUrl" to listOf("{CID}", "{HL}"),
+            "cidPageUrl" to listOf("{CID}"),
+            "myMapsKmlUrl" to listOf("{MID}"),
+            "myMapsViewerUrl" to listOf("{MID}"),
+        )
 
         // By-panoid metadata (photometa/v1). `!3m3!1m2!1e2!2s{PANOID}` selects the pano.
         const val DEFAULT_STREETVIEW_PANO =
@@ -413,7 +495,6 @@ data class Calibration(
             sessionWarmUrl = "https://www.google.com/maps?hl=en&gl=us",
             photosEndpoint = DEFAULT_PHOTOS_ENDPOINT,
             photosProto = DEFAULT_PHOTOS_PROTO,
-            streetViewMetaUrl = DEFAULT_STREETVIEW_META,
             streetViewPanoUrl = DEFAULT_STREETVIEW_PANO,
             paths = DEFAULT_PATHS,
             directionsPaths = DEFAULT_DIRECTIONS_PATHS,

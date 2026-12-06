@@ -73,6 +73,11 @@ Valhalla, Transitous and Overpass requests at another server, which then gets wh
 lists for the service it replaces. They can also turn off the requests to Overpass, Transitous
 and Nominatim, and the open router's route requests.
 
+The signed remote settings can change the address of a Google request, but only to one of the
+Google hosts above: `www.google.com`, `google.com`, `maps.googleapis.com`,
+`streetviewpixels-pa.googleapis.com` or `mt1.google.com`. A settings file that names any other
+host is refused whole.
+
 Settings > Privacy > "Live traffic only when I tap" keeps a planned route on the open routers
 alone until you tap Show traffic on the route list. Until then Google is not asked.
 

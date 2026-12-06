@@ -79,9 +79,9 @@ class WebDirectionsFetcher @Inject constructor(
             (if (timeMode == 0 || localSec == null) emptyList() else listOf("6e$timeRef", "7e2", "8j$localSec"))
         val data = if (entries.isEmpty()) "!4m2!4m1!3e3"
         else "!4m${entries.size + 3}!4m${entries.size + 2}!2m${entries.size}!" + entries.joinToString("!") + "!3e3"
-        val url = "https://www.google.com/maps/dir/" +
-            "${origin.lat},${origin.lng}/${destination.lat},${destination.lng}" +
-            "/data=$data?hl=${pageLanguage()}&gl=us"
+        val url = app.vela.core.config.CalibrationStore.latest.transitPage(
+            "${origin.lat},${origin.lng}", "${destination.lat},${destination.lng}", data, pageLanguage(),
+        )
         val raw = request(TOTAL_TIMEOUT_MS) { id -> load(url, id) }
         // CAPTURE for the parser's fixtures: the raw payload to logcat in pieces, only when a
         // developer asks (adb shell setprop log.tag.VelaCapture DEBUG). Never a URL: Google's

@@ -234,6 +234,8 @@ the longest candidate because a short stub sits beside it.
 https://www.google.com/maps/dir/<origin>/<destination>/data=!4m2!4m1!3e3?hl=<language>&gl=us
 ```
 
+The address is the calibration field `transitPageUrl`.
+
 - The page is asked for in the app's language, so names read as a local rider expects. The
   tuning dial `transitAppLanguage` at 0 returns every phone to English.
 - Options go in one group before `!3e3`, in order: `!4e2` fewer transfers or `!4e3` less walking,
