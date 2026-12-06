@@ -489,6 +489,60 @@ class LineNamerTest {
         assertEquals(listOf(ManeuverType.SLIGHT_LEFT to "Ring Road"), m.map { it.type to it.road })
     }
 
+    // The bend is said, as it is without the curve rule: a step onto B Street, no rename to it.
+    private fun saidAsTurn(label: String, m: List<app.vela.core.model.Maneuver>) {
+        assertTrue("$label: ${m.map { it.type to it.road }}", m.any { (it.road == "B Street" || it.road == null) && it.type in setOf(ManeuverType.SLIGHT_LEFT, ManeuverType.TURN_LEFT) })
+        assertTrue("$label: renames ${m.first().renames.map { it.road }}", m.first().renames.none { it.road == "B Street" })
+    }
+
+    @Test fun aCurveWithAStreetMeetingItIsStillATurn() {
+        // As the rename case, with Side Street leaving the curve's peak to the right, or crossing
+        // there: a junction on the curve is a choice.
+        val (drive, lines) = curveThenCrossing(60.0)
+        val peak = Walk(0.0, -100.0, 0.0).go(500.0).go(20.0, -30.0).pts.last()
+        for (side in listOf(line("Side Street", Walk(peak.first, peak.second, 90.0).go(200.0)), across("Side Street", peak, 90.0)))
+            for (strict in listOf(false, true))
+                saidAsTurn("strict=$strict", LineNamer.name(route(drive), lines + side, TravelMode.DRIVE, strict)!!.maneuvers)
+    }
+
+    @Test fun aCurveWhereGoogleHasATurnIsStillATurn() {
+        val (drive, lines) = curveThenCrossing(60.0)
+        val peak = Walk(0.0, -100.0, 0.0).go(500.0).go(20.0, -30.0).pts.last()
+        val r = route(drive).copy(stepNames = listOf(app.vela.core.model.StepName(pt(peak.first, peak.second), "B Street", true)))
+        for (strict in listOf(false, true)) saidAsTurn("strict=$strict", LineNamer.name(r, lines, TravelMode.DRIVE, strict)!!.maneuvers)
+    }
+
+    @Test fun aCurveThenASecondBendPastTheRenameIsStillATurn() {
+        // A Street curves 60 degrees left into B Street, which bends 40 degrees more 40 m on: a left
+        // in all. Without the turn at the curve nothing would be said, as B Street keeps its name.
+        val a = Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -60.0)
+        val c = a.pts.last()
+        val b = Walk(c.first, c.second, -60.0).go(40.0).go(16.0, -40.0).go(300.0)
+        val drive = Walk(0.0, 0.0, 0.0).go(400.0).go(40.0, -60.0).go(40.0).go(16.0, -40.0).go(300.0)
+        val lines = listOf(line("A Street", a), line("B Street", b), across("Cross Street", c, 30.0))
+        for (strict in listOf(false, true))
+            saidAsTurn("strict=$strict", LineNamer.name(route(drive.pts.map { pt(it.first, it.second) }), lines, TravelMode.DRIVE, strict)!!.maneuvers)
+    }
+
+    @Test fun aCurveWhoseRoadTurnsAwaySharplyAtTheRenameIsStillATurn() {
+        // A Street curves 60 degrees left and at its end turns 105 degrees right; the line goes
+        // straight on onto B Street.
+        val (drive, lines) = curveThenCrossing(60.0)
+        val c = Walk(0.0, -100.0, 0.0).go(500.0).go(40.0, -60.0).pts.last()
+        val away = Walk(c.first, c.second, 45.0).go(300.0)
+        for (strict in listOf(false, true))
+            saidAsTurn("strict=$strict", LineNamer.name(route(drive), lines + line("A Street", away), TravelMode.DRIVE, strict)!!.maneuvers)
+    }
+
+    @Test fun aHighwayCurveIntoANewNameIsLeftToTheHighwayRules() {
+        val (drive, lines) = curveThenCrossing(60.0)
+        val trunk = lines.map { if (it.name == "A Street" || it.name == "B Street") it.copy(cls = "trunk") else it }
+        for (strict in listOf(false, true)) {
+            val m = LineNamer.name(route(drive), trunk, TravelMode.DRIVE, strict)!!.maneuvers
+            assertTrue("strict=$strict: ${m.map { it.type to it.road }}", m.first().renames.none { it.road == "B Street" })
+        }
+    }
+
     @Test fun anglesClassify() {
         assertEquals(ManeuverType.SLIGHT_LEFT, LineNamer.classify(-40.0).first)
         assertEquals(ManeuverType.TURN_RIGHT, LineNamer.classify(90.0).first)

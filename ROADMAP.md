@@ -272,9 +272,10 @@ off the list when it has been.
   seen on a drive.
 - The gray cross-street bubbles keep their side of the road as the drive camera zooms (SPEC
   4.9, Street callouts, `XLabelPick`): builds; not yet seen on a drive.
-- A road that curves on its own line and crosses straight on into a new name is a rename on a
-  route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2, LineNamer): unit
-  tests and the tile census. Not yet heard on a drive.
+- A street that curves on its own line and crosses straight on into a new name is a rename on a
+  route named from the map tiles, not "Turn left onto" the new name (SPEC 4.2,
+  `LineNamer.curveThenRename`): unit tests for every test it is held to, and the tile census
+  (no change on the 46 stored lines). Not yet heard on a drive.
 - A route named from the map tiles gives an interstate, US or state route its shield and system
   ("I 80", "CA 99"), and Google's compass letter beside it (SPEC 4.2, `tileRef`, `LineNamer`
   calls `headRoute`): unit tests and the tile census. Not yet seen on a drive.

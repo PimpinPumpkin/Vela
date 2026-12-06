@@ -1224,26 +1224,32 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   change without a turn is a rename folded into the step before.
 - A bend under 70 degrees that the line makes on the road it came from, going straight on
   where that road ends and the next begins, keeps the road: it is that road's curve, and the
-  new name a rename, as in Google's directions, which give no step there. All of these hold:
+  new name a rename, as in Google's directions, which give no step there
+  (`LineNamer.curveThenRename`). Every test below must pass; one that fails, or cannot be read
+  (no tile line there), leaves the bend said as before.
+  - Both roads are streets: neither is a motorway or a trunk, and the line is on no link road.
   - From the bend's peak to within 16 m of where the name changes, at most 64 m past the peak,
     the line is on the old road's own tile line, within 35 degrees and `STRICT_MAX_OFF_M`
     (12 m). A corner where that road runs straight on fails at the peak.
-  - From there the line goes on within half the bend of the old road's last heading. A fork off
-    a straight road leaves at the whole bend.
-  - The two roads meet end to end. No part of the old road is 16 to 32 m on past that point (it
-    forks or turns away there). No part of the new one is 16 to 32 m back (a road the line
-    joins, a roundabout's ring), other than a carriageway running the old road's way. No other
-    street runs the line's way beside it within 30 m just past that point or just before.
-  - Measured with `NamingStudyTest.tileStepCensus` on the 46 lines in `google_lines`, both
-    modes: 5 of 983 steps change. Three slight turns where the road curves through a crossing
-    into a new name are renames (`boston-2` lenient, `hospital-1` both modes). On `denver-1` and
-    `denver-2` (lenient) a left made of two bends 32 m apart, the first on the old road's curve,
-    is a slight left at the second; Google's step there has no side. `StepAudit` over the same
-    steps: no turn the other way before or after, stated turns with no bend 4 to 2, bends unsaid
-    27 both. The end-to-end test keeps 5 steps the bend tests alone would drop: two roundabout
-    entries (`mk-1`, `prague-2`), a fork where the old road goes on east (`london-2`, both
-    modes) and a bend where the old road is divided and its other carriageway goes on
-    (`boston-2`).
+  - Google's own step list has no step with a side within `CURVE_STEP_M` (40 m) of the peak or
+    of where the old road ends. A step with no side ("Continue onto") does not count.
+  - No other street comes within 12 m of the line from 16 m before the peak to the peak: a
+    junction on the curve is a choice.
+  - For 64 m past the name change every heading of the line is within
+    `CURVE_RENAME_STRAIGHT_DEG` (25) of the old road's last heading. A fork off a straight road
+    leaves at the whole bend, and a curve followed by a second bend past the rename, whose peaks
+    can run together into one, is a turn.
+  - The two roads meet end to end. No part of the old road is 16 to 32 m on past that point, on
+    ahead or turned away up to 120 degrees (it runs on, forks or turns off there). No part of the
+    new one is 16 to 32 m back (a road the line joins, a roundabout's ring). A carriageway
+    running the old road's way is left out of both. No other street runs the line's way beside
+    it within 30 m just past that point or just before.
+  - Measured with `NamingStudyTest.tileStepCensus`, both modes: on the 46 lines in
+    `google_lines` no step changes (983 steps). A junction on the curve keeps three slight turns
+    a looser version dropped (`boston-2`, `hospital-1`: Causeway Street and Alhambra Boulevard
+    meet the curve), and the straight-on test keeps a left made of two bends 32 m apart
+    (`denver-1`, `denver-2`). `LineNamerTest` holds the rename (a 60 and a 68 degree curve 20 m
+    before a straight crossing) and one case per test above that fails it.
 - Driving phrases come from link roads (`ramp=1` in `transportation`, car classes only), said
   once each the way a router that reads junctions says them. A sample is on a link when a link
   running its way is within `LINK_OFF_M` (12 m) and no named street is more than `LINK_TIE_M`

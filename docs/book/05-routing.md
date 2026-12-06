@@ -106,12 +106,13 @@ Where Google's line leaves the open route, the steps come from the first of thes
    bare, such as the short middle of a jog through a street grid, takes the street of Google's
    own step at the same corner when that step turns the same way, and a bare slight bend on
    what the tiles read as one street, with no step of Google's near it, is a curve and is not
-   said. A road that curves on its own line and then crosses straight on into a new name is
+   said. A street that curves on its own line and then crosses straight on into a new name is
    read the same way as a curve that keeps its name: under 70 degrees it is not a turn, and the
-   new name is a rename. Google's directions give no step there either. That holds only where
-   the two roads meet end to end, so a fork, a roundabout entry or a road the line joins is
-   still said. On the 46 stored lines this changed 5 of 983 steps. The tests are in
-   [SPEC 4.2](../../SPEC.md).
+   new name is a rename. Google's directions give no step there either. It is held to every
+   test that could make the bend a real choice, and any one that fails leaves the bend said: no
+   street meets the curve, Google has no turn there, the line goes straight on for 64 m after,
+   the two roads meet end to end, and neither is a highway. On the 46 stored lines no step
+   changes. The tests are in [SPEC 4.2](../../SPEC.md).
 3. The bends alone: "Turn right".
 
 Tiles come second because, on 90 test routes, naming from the tiles alone put a wrong name on

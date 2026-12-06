@@ -32,6 +32,7 @@ object LineNamer {
     private const val TURN_WINDOW_M = 32.0 // a turn is the heading change across +-32 m
     private const val TURN_MIN_DEG = 35.0
     private const val TURN_SAME_NAME_DEG = 70.0 // a bend that keeps the name is only a turn past this
+    private const val CURVE_RENAME_STRAIGHT_DEG = 25.0 // past a curve into a new name, the line holds this close to straight on
     private const val EVENT_GAP_M = 30.0
     private const val ALIGN_DEG = 35.0
     private const val SHORT_RUN_M = 40.0
@@ -266,32 +267,51 @@ object LineNamer {
         // A bend at [i] that the line makes on the before-road's own line, then goes straight on
         // where that road ends and the next begins: the road curving, and a rename. Strict naming
         // leaves a junction's samples unsure and the runs give them to the road before, so the
-        // name may change up to two turn windows past the peak.
-        fun curveThenRename(i: Int, before: NameRun): Boolean {
-            if (runName[i]?.name != before.name) return false
+        // name may change up to two turn windows past the peak. Null when it is one; otherwise
+        // the first test it failed, for the desk hook. Every test that cannot be read (no tile
+        // line, no heading) fails it, and the bend is said as before.
+        var curveDrift = 0.0
+        fun curveThenRename(i: Int, before: NameRun): String? {
+            if (runName[i]?.name != before.name) return "not on the road before at the peak"
             var j = i + 1
             while (j < s.size && j <= i + 2 * w && runName[j]?.name == before.name) j++
-            if (j >= s.size || j > i + 2 * w) return false
-            val onward = runName[j]?.name ?: return false
+            if (j >= s.size || j > i + 2 * w) return "no new name within two turn windows"
+            val onwardRun = runName[j] ?: return "no name after"
+            val onward = onwardRun.name
+            // Streets only: a highway's own rules (links, forks, keeps) decide there.
+            if (drive && (before.cls in FAST || onwardRun.cls in FAST || onLink[i] || onLink[j])) return "highway or link"
             // On the before-road's own line from the peak to within half a turn window of the
             // name change. A corner where that road runs straight on fails at the peak.
             var k = i; var last = Double.NaN
             while (k < j) { last = idx.alignedBearing(s[k].pt, s[k].brg, before.name, STRICT_MAX_OFF_M) ?: break; k++ }
-            if (k == i || j - k > w / 2) return false
-            // Then on within half the bend of that road's last heading (a fork off a straight
-            // road leaves at the whole bend).
+            if (k == i || j - k > w / 2) return "off the road's own line"
+            val x = s[k - 1].pt
+            // Google says something here with a side: a turn, as it says.
+            if (route.stepNames.any { g -> g.left != null && (g.at.distanceTo(s[i].pt) <= CURVE_STEP_M || g.at.distanceTo(x) <= CURVE_STEP_M) }) return "Google has a turn here"
+            // No street meets the line on the curve itself: a junction there is a choice.
+            for (c in (i - w / 2).coerceAtLeast(0)..i) idx.touching(s[c].pt, before.name, STRICT_MAX_OFF_M)?.let { return "a street meets the curve ($it, ${(s[i].m - s[c].m).toInt()} m before the peak)" }
+            // Then straight on: every heading for two turn windows past the name change within
+            // CURVE_RENAME_STRAIGHT_DEG of that road's last heading. A fork off a straight road
+            // leaves at the whole bend, and a turn made of the road's curve and a second bend past
+            // the rename (whose peaks can run together into one) is still that turn.
             val p = (j + w / 2).coerceAtMost(s.lastIndex)
             val ahead = s[p].brg
-            if (abs(RouteGeometry.bearingDelta(last, ahead)) >= abs(delta[i]) / 2) return false
-            // End to end: the before-road goes no farther (it forks or turns away there), the next
-            // road comes from no farther back (a road the line joins, a roundabout), and no other
-            // street runs beside the line just past that point or just before it.
-            val x = s[k - 1].pt
+            if (j + 2 * w > s.lastIndex) return "the line ends"
+            val drift = (j..j + 2 * w).maxOf { abs(RouteGeometry.bearingDelta(last, s[it].brg)) }
+            if (drift >= CURVE_RENAME_STRAIGHT_DEG) return "does not go straight on (${drift.toInt()} deg)"
+            curveDrift = drift
+            // End to end: the before-road goes no farther (it runs on, forks or turns away there),
+            // the next road comes from no farther back (a road the line joins, a roundabout), and
+            // no other street runs beside the line just past that point or just before it.
             val q = (k - 1 - w / 2).coerceAtLeast(i)
-            return !idx.reaches(x, before.name, last) &&
-                !idx.reaches(x, onward, (ahead + 180.0) % 360.0, except = last) &&
-                !idx.besideOther(s[p].pt, ahead, onward, LOOSE_OFF_M) &&
-                !idx.besideOther(s[q].pt, s[q].brg, before.name, LOOSE_OFF_M)
+            return when {
+                idx.reaches(x, before.name, last) -> "the road before runs on"
+                idx.reaches(x, before.name, last, except = last, fromDeg = 90.0, toDeg = 120.0) -> "the road before turns away"
+                idx.reaches(x, onward, (ahead + 180.0) % 360.0, except = last) -> "the new road comes from behind"
+                idx.besideOther(s[p].pt, ahead, onward, LOOSE_OFF_M) -> "a street beside, after"
+                idx.besideOther(s[q].pt, s[q].brg, before.name, LOOSE_OFF_M) -> "a street beside, before"
+                else -> null
+            }
         }
 
         for (i in turns) {
@@ -335,9 +355,14 @@ object LineNamer {
             // A bend on the before-road's own line that goes straight on into a new name is held
             // to the same-name rule: under TURN_SAME_NAME_DEG it is that road's curve, and the new
             // name a rename.
-            if (before != null && abs(a) < TURN_SAME_NAME_DEG && curveThenRename(i, before)) {
-                onBend?.invoke("  curve of ${before.name}, then a rename")
-                continue
+            if (before != null && abs(a) < TURN_SAME_NAME_DEG) {
+                val why = curveThenRename(i, before)
+                if (why == null) {
+                    onBend?.invoke("  curve of ${before.name}, then a rename; nearest other street to the curve ${((i - w / 2).coerceAtLeast(0)..i).minOf { idx.otherDist(s[it].pt, before.name) }.toInt()} m")
+                    onBend?.invoke("  straight on after: ${curveDrift.toInt()} deg at most")
+                    continue
+                }
+                onBend?.invoke("  said as a turn: $why")
             }
             if (before == null && after == null && abs(a) < 45.0) continue
             val bIn = drive && beforeFar?.cls in FAST; val aIn = drive && afterFar?.cls in FAST
@@ -648,6 +673,21 @@ object LineNamer {
             }
             return best
         }
+        /** Meters from [p] to the nearest street not named [except], any way, within a grid cell. */
+        fun otherDist(p: LatLng, except: String): Double {
+            val gx = (p.lng * kx / cell).toInt(); val gy = (p.lat * 111_320.0 / cell).toInt()
+            var d = Double.POSITIVE_INFINITY
+            for (dx in -1..1) for (dy in -1..1) for (seg in grid[key(gx + dx, gy + dy)].orEmpty())
+                if (seg.line.name != except) d = minOf(d, segDist(p, seg.a, seg.b))
+            return d
+        }
+        /** The name of a street not named [except] within [maxOff] of [p], any way, or null. */
+        fun touching(p: LatLng, except: String, maxOff: Double): String? {
+            val gx = (p.lng * kx / cell).toInt(); val gy = (p.lat * 111_320.0 / cell).toInt()
+            for (dx in -1..1) for (dy in -1..1) for (seg in grid[key(gx + dx, gy + dy)].orEmpty())
+                if (seg.line.name != except && segDist(p, seg.a, seg.b) < maxOff) return seg.line.name
+            return null
+        }
         /** True when a street not named [except] runs [brg]'s way beside [p]: within [maxOff] and
          *  ALIGN_DEG, with [p] abreast of one of its segments rather than past either end. */
         fun besideOther(p: LatLng, brg: Double, except: String, maxOff: Double): Boolean {
@@ -662,9 +702,10 @@ object LineNamer {
             return false
         }
         /** True when a street named [name] has part of its line [HEADING_SPAN_M] to [TURN_WINDOW_M]
-         *  from [x] on the side [toward] points to, leaving out segments that run [except]'s way
-         *  (within ALIGN_DEG: the other carriageway of a divided road). */
-        fun reaches(x: LatLng, name: String, toward: Double, except: Double? = null): Boolean {
+         *  from [x] at [fromDeg] up to [toDeg] off [toward] (by default the side [toward] points
+         *  to), leaving out segments that run [except]'s way (within ALIGN_DEG: the other
+         *  carriageway of a divided road). */
+        fun reaches(x: LatLng, name: String, toward: Double, except: Double? = null, fromDeg: Double = 0.0, toDeg: Double = 90.0): Boolean {
             val gx = (x.lng * kx / cell).toInt(); val gy = (x.lat * 111_320.0 / cell).toInt()
             val ox = x.lng * kx; val oy = x.lat * 111_320.0
             for (dx in -1..1) for (dy in -1..1) for (seg in grid[key(gx + dx, gy + dy)].orEmpty()) {
@@ -678,7 +719,7 @@ object LineNamer {
                     val d = hypot(px, py)
                     if (d < HEADING_SPAN_M || d > TURN_WINDOW_M) continue
                     val brg = (Math.toDegrees(atan2(px, py)) + 360.0) % 360.0
-                    if (abs(RouteGeometry.bearingDelta(toward, brg)) < 90.0) return true
+                    if (abs(RouteGeometry.bearingDelta(toward, brg)).let { it >= fromDeg && it < toDeg }) return true
                 }
             }
             return false
