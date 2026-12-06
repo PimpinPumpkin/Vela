@@ -681,10 +681,11 @@ Each says what a check would look at. Take one off the list when it has been see
   beside it, and went back to streaming 15 s after Wi-Fi returned. Not yet seen on a real head
   unit, with the world view and no fix, with Traffic on, or on a car Wi-Fi with no internet.
 - The live car map (`CarLiveMap`; Gearslip #99, issue 179; SPEC 10.6), with snapshots as the
-  fallback (`carLiveMap` 0 or a failed draw): seen on AARE's car preview on an Android 14 emulator. Not seen: a phone's GPU, a
-  real head unit, Google's Android Auto, the Desktop Head Unit, Gearslip, the stuck-surface probe,
-  the fallback firing on its own, and heat on a long drive. Open: in picture-in-picture over a
-  phone-side host the phone's map draws beside the car's.
+  fallback (`carLiveMap` 0 or a failed draw): seen on AARE's car preview on an Android 14 emulator
+  and on a Pixel 4a through the Desktop Head Unit (a median 56 frames a second against 12.6). Not
+  seen: a real head unit, Google's Android Auto in a car, Gearslip, pan and pinch, the
+  stuck-surface probe, the fallback firing on its own, and heat on a drive longer than a few
+  minutes.
 
 #### Recording and replay
 

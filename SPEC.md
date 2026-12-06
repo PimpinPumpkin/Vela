@@ -10201,7 +10201,13 @@ The map:
 - On AARE's car preview on an Android 14 emulator whose GL is SwiftShader, at the Wilmington
   fixture, the same three tilt eases drew 106 live frames in 18 s, with the frame loop at 59 steps
   a second, and 120 snapshots in 19 s (median 106 ms each). The emulator's software GL bounds both
-  there. A phone's GPU has not been measured.
+  there.
+- On a Pixel 4a through the Desktop Head Unit (a 1190 x 700 map at 160 dpi), on a demo drive from
+  Davis toward Sacramento with the phone's screen off, the live map drew a median 56 frames a
+  second (10th percentile 31) and the app used about 85% of one core. The snapshot path on the same
+  drive drew 12.6 a second (median 48 ms each) at about 184%. With the phone's own map drawing too,
+  the live map's median was 38. The CPU stayed at 54 C with no thermal status over about four
+  minutes. The dial reads at the next surface, so the A/B restarted the head unit between arms.
 - The snapshot path is MapLibre's public `MapSnapshotter` rendered to a bitmap and drawn on the
   car surface with a canvas, one snapshot at a time, asked for every `TICK_MS` (70 ms) while
   anything moves.
