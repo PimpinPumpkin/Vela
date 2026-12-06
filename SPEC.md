@@ -7390,6 +7390,41 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   readings split by eSpeak's `?3` / `?!3` flags. `scripts/build-espeak-dict.sh <espeak-ng-data>`
   rebuilds it and stops unless the source reproduces the stock file byte for byte. The location
   guard skips the list (`scripts/check-location.sh` and `location-guard.yml`, kept in step).
+- sherpa-onnx 1.13.3 takes text only. Its Kotlin and JNI calls have no phoneme or token input,
+  and its `lexicon` mode for a Piper voice drops the `_` between symbols, the `^` and `$`, the
+  clause marks and every word the file lacks. eSpeak itself reads `[\u0002<mnemonics>]]` inside
+  the text as phonemes in `espeak_TextToPhonemes`, the call sherpa-onnx makes (`[[ ]]` works only
+  in eSpeak's own speak call). A `:` in the mnemonics needs a `|` after it or eSpeak leaves
+  phoneme mode there. Fed back this way, eSpeak's own mnemonics give the same tokens for 3,441
+  of the 3,443 names in `places.tsv` read alone, and for 1,468 of the 1,469 US ones inside a
+  guidance line. A word given this way keeps the stress it is given, so function words stay
+  with eSpeak.
+- `tools/pronunciation/` checks pronunciation off the phone. `scripts/build-espeak-lib.sh` builds
+  the phone's eSpeak (sherpa-onnx compiles csukuangfj/espeak-ng f6fed6c5, which is the
+  dictionary's rhasspy commit plus build fixes). `espeak_piper.py` reads text through it as
+  sherpa-onnx does: Piper's clause marks, NFD code points, ids `^`, then each symbol and `_`,
+  then `$` (sherpa puts no `_` after `^`). Brew's espeak-ng 1.52.0 gives the same phonemes on the
+  voices' data for all 117,493 plain CMUdict words but lacks the clause-mark call; with its own
+  data 2.6% differ (`oːɹ` became `ɔːɹ`), so a lexicon is always built on a voice's
+  `espeak-ng-data`. `compare.py` scores another phonemizer against eSpeak symbol by symbol.
+  `listen_check.py` speaks `guidance-lines.txt` with a Piper voice the way `PiperSynth` does and
+  lists the lines Whisper hears differently; `SpokenLinesTest` writes those lines as the voice
+  gets them.
+- On the 543 US names in `places.tsv` that CMUdict lists, stock eSpeak misses 33% of the
+  symbols of the local reading and CMUdict 23%. On the 926 it lacks, eSpeak misses 39% and the
+  g2p_en GRU model 44%. Of all 117,493 plain CMUdict words, 42% come out of eSpeak exactly as
+  CMUdict gives them; much of the rest is notation (`oːɹ` against `ɔːɹ`, `ᵻ` and `ɐ` for reduced
+  vowels, secondary stress).
+- HFC Female on the 81 fixture lines of `guidance-lines.txt` (Mac, Whisper large-v2): 21 lines
+  misheard once. Real misreadings: names such as Northgate, Divisadero, Taraval, Stanyan, and
+  "toward" at the start of a clause, heard as "Ford" in four lines. Others are spellings of a
+  right reading ("Goff" for Gough). The voice samples noise, so the same tokens can lose a first
+  consonant in one render and not the next ("Take" heard as "Ake"). Reading the names CMUdict
+  knows from CMUdict changed the tokens of 19 lines; over three renders each, 10 of 57 renders
+  were misheard with eSpeak and 11 of 57 with CMUdict (Covell fixed, the rest plosives lost).
+  "toward" opening the clause `expandForSpeech` splits off was misheard in 12 of 21 renders, and
+  CMUdict's "tord" in 20 of 21: the voice softens a fragment's first plosive whatever the
+  phonemes say.
 - Two threads: the `piper-tts` worker renders (spoken lines and prepared ones, one engine call at
   a time) and `piper-say` plays the spoken lines in the order asked and owns the `AudioTrack`.
   A line whose audio was prepared goes straight to `piper-say` and never waits for the worker; a

@@ -214,9 +214,11 @@ Small items, one pull request each.
   its distance when it plays; say a line's short form when the full one cannot be ready by the
   time it is needed, from the voice's measured render speed; and in Settings, suggest a faster
   voice when the chosen one cannot keep up.
-- The neural voice's phonemizer. espeak, in front of the Piper model, misreads text that is
-  not prose: "5:49 PM" came out as "five foot nine". `SpeechText` works around it case by
-  case. The fix is a model that normalizes its own input and is fast enough on a Pixel 4a.
+- The neural voice's phonemizer (#1100). espeak, in front of the Piper model, misreads text that
+  is not prose ("5:49 PM" came out as "five foot nine"; `SpeechText` works around it case by
+  case) and guesses names by rule. Next: a word list from CMUdict and the region bakes, handed to
+  eSpeak as inline phonemes (SPEC 9.1), with eSpeak kept for every word the list lacks; judged
+  with `tools/pronunciation/listen_check.py` and timed on a Pixel 4a before it ships.
 - Why one basemap layer stalls a dense city. With Liberty's `poi_r20` layer drawn, New York at
   100 ft runs at 0 to 25 fps on a Pixel 4a, and at 59 with it hidden. Vela hides it over
   region archives of rev 20260923 or later (`placesOneSetRev`). Elsewhere the stall remains.
