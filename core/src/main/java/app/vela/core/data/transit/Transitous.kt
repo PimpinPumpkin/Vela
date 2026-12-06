@@ -36,8 +36,13 @@ import java.util.Locale
  * the app per the Transitous policy.
  */
 object Transitous {
-    // The community instance. A self-hosted MOTIS is a drop-in swap if Vela ever outgrows fair use.
+    // The community instance. A self-hosted MOTIS is a drop-in swap if Vela ever outgrows fair use:
+    // a bundle's `transitousBaseUrl` replaces this compiled one ([base]).
     const val BASE = "https://api.transitous.org"
+    private fun base(): String = app.vela.core.data.OpenServiceDials.transitousBase()
+    /** `transitousOff` in the remote settings: no request is made and every call answers as a
+     *  failed one (null, or empty where a failure is empty). */
+    private fun off(): Boolean = app.vela.core.data.OpenServiceDials.transitousOff()
     // Single-sourced: Transitous is community infrastructure under fair use, so its contact string
     // must not drift from the app's real version the way the Overpass/Nominatim copies had.
     private val UA: String get() = app.vela.core.VelaConfig.VELA_UA
@@ -91,7 +96,7 @@ object Transitous {
     /** All transit stops inside the bbox. Null on FAILURE (network/decode) vs empty on a clean
      *  "no stops here" - callers area-cache success only, like the traffic-controls layer. */
     fun stopsInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double): List<MapStop>? {
-        val body = get(http, "$BASE/api/v1/map/stops?min=$south,$west&max=$north,$east") ?: return null
+        val body = get(http, "${base()}/api/v1/map/stops?min=$south,$west&max=$north,$east") ?: return null
         return runCatching { json.decodeFromString<List<MapStop>>(body) }.getOrNull()
     }
 
@@ -134,8 +139,8 @@ object Transitous {
      * the map keeps its plain rail highlight.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    fun linesInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double, zoom: Int): List<MapLine>? = runCatching {
-        http.newCall(Request.Builder().url("$BASE/api/experimental/map/routes?min=$south,$west&max=$north,$east&zoom=$zoom").header("User-Agent", UA).build()).execute().use { resp ->
+    fun linesInBox(http: OkHttpClient, south: Double, west: Double, north: Double, east: Double, zoom: Int): List<MapLine>? = if (off()) null else runCatching {
+        http.newCall(Request.Builder().url("${base()}/api/experimental/map/routes?min=$south,$west&max=$north,$east&zoom=$zoom").header("User-Agent", UA).build()).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val body = resp.body ?: return null
             // Read as a stream: a city's answer is tens of megabytes of text once unpacked.
@@ -323,12 +328,12 @@ object Transitous {
         /** Only these provider groups' stations, when given: central Paris with `Paris` alone is
          *  176 stations in 9.2 KB, against 4,251 in 241 KB with every operator's (2026-11-04). */
         groups: Collection<String>? = null,
-    ): List<BikeStation>? = runCatching {
+    ): List<BikeStation>? = if (off()) null else runCatching {
         val box = "min=${coord(south)},${coord(west)}&max=${coord(north)},${coord(east)}"
         val only = groups?.takeIf { it.isNotEmpty() }
             ?.joinToString(",", prefix = "&providerGroups=") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
             .orEmpty()
-        val url = withLanguage("$BASE/api/v1/rentals?$box$only&withProviders=false&withVehicles=false&withZones=false")
+        val url = withLanguage("${base()}/api/v1/rentals?$box$only&withProviders=false&withVehicles=false&withZones=false")
         val reply = http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val body = resp.body ?: return null
@@ -347,7 +352,7 @@ object Transitous {
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     private fun learnReturnRules(http: OkHttpClient, box: String, providers: List<String>) = runCatching {
         val ids = providers.joinToString(",") { URLEncoder.encode(it, "UTF-8") }
-        val url = "$BASE/api/v1/rentals?$box&providers=$ids&withStations=false&withProviders=true&withVehicles=false&withZones=false"
+        val url = "${base()}/api/v1/rentals?$box&providers=$ids&withStations=false&withProviders=true&withVehicles=false&withZones=false"
         http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { resp ->
             if (!resp.isSuccessful) return@runCatching
             val body = resp.body ?: return@runCatching
@@ -490,7 +495,7 @@ object Transitous {
     /** The next [n] departures at [stopId] (a parent-station id aggregates all its child stops),
      *  from now or from [timeEpochSec]. */
     fun stopTimes(http: OkHttpClient, stopId: String, n: Int = 50, timeEpochSec: Long? = null): List<StopTime> {
-        val url = "$BASE/api/v1/stoptimes?stopId=${URLEncoder.encode(stopId, "UTF-8")}&n=$n" +
+        val url = "${base()}/api/v1/stoptimes?stopId=${URLEncoder.encode(stopId, "UTF-8")}&n=$n" +
             (timeEpochSec?.let { "&time=" + java.time.Instant.ofEpochSecond(it) } ?: "")
         val body = get(http, url) ?: return emptyList()
         return runCatching { json.decodeFromString<StopTimesResp>(body).stopTimes }.getOrDefault(emptyList())
@@ -738,7 +743,7 @@ object Transitous {
      * to the itinerary-reuse path.
      */
     fun tripStops(http: OkHttpClient, tripId: String, atLat: Double, atLng: Double, atEpochSec: Long? = null): TransitStep? {
-        val body = get(http, "$BASE/api/v1/trip?tripId=${URLEncoder.encode(tripId, "UTF-8")}") ?: return null
+        val body = get(http, "${base()}/api/v1/trip?tripId=${URLEncoder.encode(tripId, "UTF-8")}") ?: return null
         val leg = runCatching { json.decodeFromString<TripResp>(body).legs.firstOrNull() }.getOrNull() ?: return null
         return buildTripStep(leg, atLat, atLng, atEpochSec)
     }
@@ -820,7 +825,7 @@ object Transitous {
      *  buses that ARRIVE before 08:30 whenever Google's answer was empty and this one was shown:
      *  issue #649.) */
     internal fun planUrl(origin: LatLng, destination: LatLng, timeMode: Int, timeEpochSec: Long?, prefer: Set<Int>, max: Int = PLAN_MAX): String = buildString {
-        append(BASE).append("/api/v1/plan?fromPlace=").append(origin.lat).append(',').append(origin.lng)
+        append(base()).append("/api/v1/plan?fromPlace=").append(origin.lat).append(',').append(origin.lng)
         append("&toPlace=").append(destination.lat).append(',').append(destination.lng)
         append("&numItineraries=").append(max)
         if (timeEpochSec != null && timeMode != 0) {
@@ -868,7 +873,7 @@ object Transitous {
      */
     fun legShape(http: OkHttpClient, board: LatLng, alight: LatLng, departEpochSec: Long?): List<LatLng>? {
         val url = buildString {
-            append(BASE).append("/api/v1/plan?fromPlace=").append(board.lat).append(',').append(board.lng)
+            append(base()).append("/api/v1/plan?fromPlace=").append(board.lat).append(',').append(board.lng)
             append("&toPlace=").append(alight.lat).append(',').append(alight.lng)
             // No maxTransfers: the public instance answers nothing at all with maxTransfers=0
             // (seen 2026-10-07); a leg is matched by its two stops instead.
@@ -943,9 +948,9 @@ object Transitous {
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     fun bikeShareGroupsInBox(
         http: OkHttpClient, south: Double, west: Double, north: Double, east: Double,
-    ): List<String>? = runCatching {
+    ): List<String>? = if (off()) null else runCatching {
         val url = withLanguage(
-            "$BASE/api/v1/rentals?min=${coord(south)},${coord(west)}&max=${coord(north)},${coord(east)}" +
+            "${base()}/api/v1/rentals?min=${coord(south)},${coord(west)}&max=${coord(north)},${coord(east)}" +
                 "&withProviders=false&withStations=false&withVehicles=false&withZones=false",
         )
         val groups = http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { resp ->
@@ -996,7 +1001,7 @@ object Transitous {
      *  no bike-share trip alone, since the walks to and from the stations are counted too. */
     internal fun bikeSharePlanUrl(origin: LatLng, destination: LatLng, groups: Collection<String>): String = buildString {
         val g = groups.joinToString(",") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-        append(BASE).append("/api/v1/plan?fromPlace=").append(coord(origin.lat)).append(',').append(coord(origin.lng))
+        append(base()).append("/api/v1/plan?fromPlace=").append(coord(origin.lat)).append(',').append(coord(origin.lng))
         append("&toPlace=").append(coord(destination.lat)).append(',').append(coord(destination.lng))
         append("&numItineraries=").append(BIKE_PLAN_MAX)
         append("&directModes=RENTAL&preTransitModes=WALK,RENTAL&postTransitModes=WALK,RENTAL")
@@ -1225,7 +1230,7 @@ object Transitous {
         return url + (if ('?' in url) "&" else "?") + "language=" + lang
     }
 
-    private fun get(http: OkHttpClient, url: String): String? = runCatching {
+    private fun get(http: OkHttpClient, url: String): String? = if (off()) null else runCatching {
         http.newCall(Request.Builder().url(withLanguage(url)).header("User-Agent", UA).build()).execute().use { resp ->
             if (!resp.isSuccessful) null else resp.body?.string()
         }

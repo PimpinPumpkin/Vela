@@ -41,7 +41,11 @@ hosted one if its version is higher. Until the file has loaded, Overpass answers
 
 Speed cameras are OSM `highway=speed_camera` nodes in the per-region `road-features` file,
 rebaked every 30 days. The phone downloads its region's file once and answers from memory
-(`RoadFeatures`). Overpass is asked only where no region exists.
+(`RoadFeatures`). Overpass is asked only where no region exists. Every live Overpass query goes
+through `OverpassEndpoints`, which tries the public servers in order; when every one refuses (429
+or a 5xx), none is asked for a minute, so a refusing server is not asked again on every pan. The
+remote settings can replace the servers, change that minute or turn Overpass off
+([SPEC 11](../../SPEC.md#community-services)).
 
 Plate camera counts and alerts make no request. Each try of the side-street pass is a full
 directions request to the open router and to Google, so it is off by default and capped at six

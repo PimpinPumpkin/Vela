@@ -153,6 +153,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     RouteCorridor         search along a route; ahead() during a drive
     PhotonGeocoder, ShortLinks, PlaceCache, StreetViewCache
     OverpassPois, OverpassEndpoints, OverpassTrafficSignals, OverpassAlprCameras
+    OpenServiceDials, NominatimGate   remote limits of the open services (11)
     NdwBridgeOpenings     Dutch bridge openings (NDW open data); BridgeAlerts
     OfflinePoiStore, OfflineAddressStore, OfflinePacks, OfflineRank
     transit/Transitous    MOTIS client: stops, boards, trips, plans, bike-share stations and trips
@@ -281,7 +282,10 @@ No request carries a key or an account. A bundle is rejected unless `searchEndpo
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (section 8) |
 | Street View metadata | `POST` to `Calibration.STREETVIEW_SEARCH_URL`; by pano id `photometa/v1` (10.7) |
 | Street View tiles | `streetviewpixels-pa.googleapis.com/v1/tile` |
-| Reverse geocoding | Nominatim `/reverse`. Google's map search does not reverse a coordinate |
+| Reverse geocoding | Nominatim `/reverse`, at most one lookup a second for the whole app (`NominatimGate`). Google's map search does not reverse a coordinate |
+
+The OSRM, Valhalla, Transitous and Overpass addresses are bundle fields, and each open service
+has an off switch and its limits there (11, Community services).
 
 A bare `q=` returns an empty envelope; results come from the viewport in the `pb`. `hl=en` is
 rewritten to the app language when `SearchParser.STATUS_LANGS` has it (Chinese as `zh-CN` or
@@ -978,7 +982,7 @@ column; in landscape the whole left column plus 28 dp, with 12% top and bottom.
 | On-device router | `ObfRouteEngine` over downloaded region files (4.5) |
 
 Driving to one destination: the open router and Google are asked at once, three attempts each
-with backoff on a planning request. The line driven is Google's, because Google knows closures
+with backoff on a planning request (the open router's capped by `osrmTries`, 11). The line driven is Google's, because Google knows closures
 and traffic. The steps come from open data. A turn whose street cannot be confirmed goes out
 without a name.
 
@@ -1740,7 +1744,8 @@ Sacramento walks). There is no traffic row for walking. Logcat `VelaWalk` gives 
 `RoutingPrefs.bikeSafe` is on by default. `bikeSafeRoutes` tries the on-device bicycle profile
 when a region is installed (`BIKE_ONDEVICE_TIMEOUT_MS` 6 s, `BIKE_ONDEVICE_URGENT_MS` 3 s),
 then Valhalla `route` with `costing: bicycle`, `use_roads` 0.1, `use_hills` 0.5 and
-`bicycle_type` Hybrid. Valhalla maneuver types map into the OSRM grammar (`osrmGrammar`) and are
+`bicycle_type` Hybrid, two tries on a planning request (`valhallaTries`, 11) and one on a
+reroute. Valhalla maneuver types map into the OSRM grammar (`osrmGrammar`) and are
 phrased by `osrmPhrase`, so voice, banner and step list match every other route. These routes
 carry no Google traffic. With the setting off, or when neither answers, `routed-bike` runs
 through the driving chain without the hybrid.
@@ -2718,7 +2723,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   least leads while it costs little more (`RouteGeometry.leastTurning`, the `turnRank` and
   allowance of the turn-round rules below), and their `RC` lines carry the same flags. The
   adb switch `debug.vela.tune.openRouterDown` at 1 (read at launch, `RouterTestHooks`) makes the
-  open router answer nothing, to try these paths on a test phone.
+  open router answer nothing, to try these paths on a test phone. The bundle's `openRouterOff`
+  does the same for every install (11, Community services).
 - A reroute pins its departure heading. OSRM gets `bearings=<heading>,65` for the first
   waypoint and an empty entry for every later one; the count must match the coordinates or the
   request is rejected. Planning fetches and stationary fixes send none, and neither does a fix
@@ -6899,11 +6905,13 @@ update setting (7.3).
 ## 8. Transit
 
 Google plus Transitous (MOTIS over GTFS and GTFS-Realtime, `core/data/transit/Transitous.kt`).
+The Transitous address, an off switch and the dials named below are in the remote settings
+(11, Community services); each dial named here is clamped there.
 
 | Piece | Source |
 | --- | --- |
 | Departure boards | Transitous: every route at a stop, realtime lateness, agency colors. Google's place page, which embeds as little as one route at a hub, is the fallback. A realtime time more than `Transitous.EARLY_DOUBT_S` (180 s) before its timetable time is replaced by the timetable time and loses its realtime mark (`trustLive`), on boards, trip stop lists and planned legs: a vehicle waiting to start its run is predicted as already on its way. |
-| Stop icons | Transitous positions from z15; OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. The box is asked through `ViewFetch` (bike-share stations below), so a request that is out lands before the next view is asked. |
+| Stop icons | Transitous positions from z15 (`transitStopsMinZoom`, 15 to 18); OSM basemap icons without coverage, and the basemap's rail and subway stations from z13. A tapped icon opens its board by stop id. The box is asked through `ViewFetch` (bike-share stations below), so a request that is out lands before the next view is asked. |
 | Route stop list | The run's own stops (`/trip` by the tapped run); the Google itinerary as fallback. |
 | Directions | Google's page, for traffic-aware times; `Transitous.plan` when Google is off, answers nothing, or answers with walking only. After a walk-only answer the planner's itineraries that ride something are listed first and Google's walk last (`TransitOrder.ridesBeforeWalk`); Google's feed misses lines the open feeds carry (Niš's suburban lines). |
 | Bike-share stations | Transitous `/api/v1/rentals` from z15, behind the "Bike share" layer, off by default. A tapped station opens a sheet with its counts. |
@@ -6932,7 +6940,8 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   On a constrained link nothing is asked either, and the cells kept on the phone are drawn.
 - Lines come per grid cell: `TRANSIT_LINE_CELL_METRO_DEG` (0.05) at subway level,
   `TRANSIT_LINE_CELL_RAIL_DEG` (0.5) for rail only. A view padded by a quarter takes at most
-  `TRANSIT_LINE_CELLS_PER_VIEW` (24), nearest first, three at a time, each drawn as it lands;
+  `TRANSIT_LINE_CELLS_PER_VIEW` (24, dial `transitLineCells`, 4 to 48), nearest first, three at
+  a time (`transitLineConcurrency`, 1 to 6), each drawn as it lands;
   `TRANSIT_LINE_CELLS_KEPT` (96) stay in an LRU. A line returned by two cells draws once. Pixel
   4a over Midtown Manhattan: a four-step zoom-out takes 19 cells in 4.5 s.
 - Every fetched cell is kept on the phone (`TransitLineCache`, `files/transit_lines/`, one JSON
@@ -7040,8 +7049,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   `Transitous.bikeStationsInBox` for the view padded by half on each side (`padded`), from z15
   (`MIN_ZOOM`, the stop icons' fetch zoom), after a 350 ms settle (`SETTLE_MS`). It asks again
   when the view no longer fits in that box or its center leaves the box's middle half (`covers`),
-  and every 60 s (`REFRESH_MS`) for the box around the view while the app is on screen, timed on
-  the elapsed-time clock so a change of the phone's clock cannot stall it. A request that is out
+  and every 60 s (`REFRESH_MS`, dial `bikeShareRefreshSec`, 30 to 600) for the box around the
+  view while the app is on screen, timed on the elapsed-time clock so a change of the phone's
+  clock cannot stall it. A request that is out
   is not canceled for a newer view (`ViewFetch`); when it lands, a view it no longer covers is
   asked for next. One out longer than 15 s (`WIRE_DEADLINE_MS`, past the shared client's 12 s
   call timeout) is canceled by the next view and its late reply dropped, since a socket read that
@@ -7052,8 +7062,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - Two requests, with `VELA_UA` and the app language, read from the stream. The systems with
   stations come first (`Transitous.bikeShareGroupsInBox`, the groups-only `rentals` request of
   Bike share in directions, 256 bytes over central Oslo), over the stations' box padded by half
-  on each side (`groupsBox`). They are kept for `GROUPS_TTL_MS` (10 minutes) and reused while their box holds
-  the stations' box. Then the stations:
+  on each side (`groupsBox`). They are kept for `GROUPS_TTL_MS` (10 minutes, dial
+  `bikeShareGroupsMin`, 5 to 120) and reused while their box holds the stations' box. Then the
+  stations:
   `/api/v1/rentals?min=..&max=..&providerGroups=..&withProviders=false&withVehicles=false&withZones=false`.
   Central Paris on 2026-11-04: 4,251 stations in 241 KB with every operator's, 176 in 9.2 KB with
   `providerGroups=Paris`. Lyon center at z15 on a 411x923 dp screen, every operator's: 218
@@ -7206,8 +7217,8 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   this session has its stations in the box asked for once (`providerGroups=` those groups),
   which teaches the rules about it. Central Paris: five groups, one with stations (Vélib',
   group `Paris`). With no group, no plan is asked for. A group id with a comma is left out: the
-  planner reads its lists comma-separated. The groups are kept 10 min (`GROUPS_TTL_MS`) for the
-  same two ends on a 0.01 degree grid (`areaKey`). A failed lookup is not kept.
+  planner reads its lists comma-separated. The groups are kept 10 min (`GROUPS_TTL_MS`,
+  `bikeShareGroupsMin`) for the same two ends on a 0.01 degree grid (`areaKey`). A failed lookup is not kept.
 - The plan request (`bikeSharePlanUrl`) asks for 3 itineraries (`BIKE_PLAN_MAX`) with
   `directModes=RENTAL`, `WALK,RENTAL` as the pre- and post-transit modes, the `BICYCLE` form
   factor, the groups in all three `*RentalProviderGroups`, no time, and raised time limits: a
@@ -8713,12 +8724,59 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   Gearslip (`https://github.com/twinksoftware/Gearslip`), myCar
   (`https://github.com/SirioNero/MyCar`), AARE (`https://github.com/prototux/AARE`) and Graphene
   Auto (`https://github.com/psychobarge/graphene-auto`). The card names the first two.
+- The community services' addresses: `overpassMirrors` (a list), `osrmBaseUrl`,
+  `valhallaBaseUrl` and `transitousBaseUrl` (Community services, below).
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`
   and `transformPlaces(placesJson)` over the flat `PlaceJson` contract. No script, a missing
   function or any error leaves the compiled Kotlin result. Logic it cannot express ships as a
   release.
+
+#### Community services
+
+The bundle can move, slow or stop the requests to the open services (`data/OpenServiceDials`),
+so a server that moves, goes down or asks Vela to back off is a push, not a release. An address
+field is https with a host, printable ASCII, no query or fragment, at most 300 characters; a
+trailing slash is dropped (`CalibrationStore.serviceUrl`). A bad address is dropped and the
+compiled one stands. It never rejects the bundle, and these hosts are not held to the Google
+host check above. A switch is on at 0.5 and above. Every number is clamped, and one that is not
+a number is the compiled default.
+
+- Overpass (`OverpassEndpoints.run`). `overpassMirrors` replaces the four compiled mirrors:
+  tried in order, at most eight, bad entries dropped, none left means the compiled list.
+  `overpassOff` makes no request and returns null, which every caller reads as every mirror
+  failing. When every mirror answers 429 or 5xx, no Overpass request is made for
+  `overpassCooldownSec` (60 s, 0 to 3600, 0 for none), and each call in that time returns the
+  same null at once, so the map does not ask all of them again on every pan while they refuse.
+  A network error or timeout on any mirror, any other status or an unreadable body starts no
+  cooldown: that is the phone's connection or the query, not the servers refusing.
+- FOSSGIS OSRM. `osrmBaseUrl` is the server (`https://routing.openstreetmap.de`); the backend
+  path (`routed-car` and the others) follows it. `osrmTries` (3, 1 to 3) caps the tries of
+  every OSRM route request; a reroute's single try stays one. `openRouterOff` does what the adb
+  switch `openRouterDown` does (4.6): the open router's route for a trip, with or without stops,
+  answers nothing, and the route comes from Google or the downloaded region. The open router's
+  other requests still go out (walking routes, lanes for a matched stretch, naming a provisional
+  Google route, the turn-ban probes, the line for a Google route without one), and so does every
+  Valhalla request.
+- FOSSGIS Valhalla. `valhallaBaseUrl` is the server (`https://valhalla1.openstreetmap.de`);
+  `/route`, `/trace_route` and `/trace_attributes` follow it. `valhallaTries` (2, 1 to 3) is the
+  tries of a planning bike route; a reroute makes one, and the matcher and the car routes make
+  one each.
+- Transitous. `transitousBaseUrl` is the server (`https://api.transitous.org`); `/api/...`
+  follows it. `transitousOff` makes no request, and each call answers as it does when Transitous
+  fails (section 8 names each fallback): kept line cells and cached stops still draw. The dials
+  are in section 8: `transitLineCells`, `transitLineConcurrency`, `transitStopsMinZoom`,
+  `bikeShareRefreshSec` and `bikeShareGroupsMin`.
+- Nominatim. Its usage policy allows one request a second at most and asks that an app can be
+  switched off it without an update. `NominatimGate`, shared by every
+  `GoogleMapsDataSource.reverseGeocode`, starts lookups at least `nominatimGapMs` (1000 ms, 1000
+  to 10000) apart in the order they came. A caller waits its turn and none is dropped; one
+  canceled while it waits uses no turn. `nominatimOff` makes no lookup and answers null, as a
+  failed lookup does: a pin reads "Dropped pin" and a house-number tap keeps its number without
+  a street. A link's bare point waits for its name at most `LINK_PIN_NAME_MS` (6 s), inside the
+  link's 8 s per place (`LINK_PLACE_TIMEOUT_MS`), and stays a dropped pin after it, so a trip of
+  many points still finds every one.
 
 #### Daily health check
 

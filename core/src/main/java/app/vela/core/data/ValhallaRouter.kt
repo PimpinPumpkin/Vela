@@ -41,7 +41,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * localized by the active NavStrings rather than by Valhalla's own English text.
  */
 object ValhallaRouter {
-    private const val BASE = "https://valhalla1.openstreetmap.de/route"
+    /** The compiled server; a bundle's `valhallaBaseUrl` replaces it ([OpenServiceDials.valhallaBase]). */
+    internal const val DEFAULT_BASE = "https://valhalla1.openstreetmap.de"
+    /** Tries of a planning [route]. The dial `valhallaTries` ([OpenServiceDials.valhallaTries]) sets it. */
+    internal const val TRIES = 2
+    private fun at(action: String) = OpenServiceDials.valhallaBase() + "/" + action
     private const val PRECISION = 6 // Valhalla shapes are polyline6
     private val ROUTE_NUMBER = Regex("""^(I|US|SR|CR|CA|[A-Z]{1,3})[ -]?\d+""")
 
@@ -55,7 +59,7 @@ object ValhallaRouter {
 
     /** Safety-weighted bicycle route(s) through [points] (origin, stops, destination). Alternates
      *  only for a plain origin-to-destination trip, like OSRM. Empty on any failure. */
-    fun route(http: OkHttpClient, points: List<LatLng>, alternates: Boolean, tries: Int = 2): List<Route> {
+    fun route(http: OkHttpClient, points: List<LatLng>, alternates: Boolean, tries: Int = OpenServiceDials.valhallaTries()): List<Route> {
         if (points.size < 2) return emptyList()
         val body = buildJsonObject {
             putJsonArray("locations") {
@@ -80,7 +84,7 @@ object ValhallaRouter {
             if (alternates && points.size == 2) put("alternates", 2)
         }.toString()
         val req = Request.Builder()
-            .url(BASE)
+            .url(at("route"))
             .header("User-Agent", VelaConfig.USER_AGENT)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
@@ -167,7 +171,7 @@ object ValhallaRouter {
             put("units", "kilometers")
         }.toString()
         val req = Request.Builder()
-            .url(BASE)
+            .url(at("route"))
             .header("User-Agent", VelaConfig.USER_AGENT)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
@@ -329,7 +333,7 @@ object ValhallaRouter {
             put("units", "kilometers")
         }.toString()
         val req = Request.Builder()
-            .url(BASE.removeSuffix("/route") + "/trace_route")
+            .url(at("trace_route"))
             .header("User-Agent", VelaConfig.VELA_UA)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
@@ -422,7 +426,7 @@ object ValhallaRouter {
             put("units", "kilometers")
         }.toString()
         val req = Request.Builder()
-            .url(BASE)
+            .url(at("route"))
             .header("User-Agent", VelaConfig.VELA_UA)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
@@ -493,7 +497,7 @@ object ValhallaRouter {
             }
         }.toString()
         val req = Request.Builder()
-            .url(BASE.removeSuffix("/route") + "/trace_attributes")
+            .url(at("trace_attributes"))
             .header("User-Agent", VelaConfig.VELA_UA)
             .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()

@@ -3553,7 +3553,9 @@ class MapViewModel @Inject constructor(
         val la = o.lat; val ln = o.lng
         if (la != null && ln != null) {
             val pt = LatLng(la, ln)
-            return runCatching { dataSource.reverseGeocode(pt) }.getOrNull()?.copy(location = pt)
+            // A trip of many bare points waits its turn for each name (Nominatim, one lookup a
+            // second): a point not named by LINK_PIN_NAME_MS is a dropped pin, still found.
+            return runCatching { kotlinx.coroutines.withTimeoutOrNull(LINK_PIN_NAME_MS) { dataSource.reverseGeocode(pt) } }.getOrNull()?.copy(location = pt)
                 ?: Place(id = "pin:$la,$ln", name = appContext.getString(R.string.mapvm_dropped_pin), location = pt)
         }
         val q = o.query?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -10737,7 +10739,7 @@ class MapViewModel @Inject constructor(
         // region would otherwise ask for hundreds.
         val cells = (i0..i1).flatMap { i -> (j0..j1).map { j -> i to j } }
             .sortedBy { (i, j) -> (i - ci) * (i - ci) + (j - cj) * (j - cj) }
-            .take(TRANSIT_LINE_CELLS_PER_VIEW)
+            .take(app.vela.core.data.OpenServiceDials.transitLineCells())
         val key = "$apiZoom:" + cells.joinToString(",") { "${it.first}/${it.second}" }
         if (key == transitLinesKey) return
         transitLinesKey = key
@@ -10767,9 +10769,10 @@ class MapViewModel @Inject constructor(
             // "Use less data" shows what is kept and asks for nothing.
             if (app.vela.core.data.LowDataMode.enabled) return@launch
             var fetched = 0; var failed = 0
-            // Three at a time, nearest first; each lands on the map as it arrives. A cell with
-            // nothing kept, and a kept one past a week old, which stays on the map meanwhile.
-            val gate = kotlinx.coroutines.sync.Semaphore(3)
+            // Three at a time (dial transitLineConcurrency), nearest first; each lands on the map as
+            // it arrives. A cell with nothing kept, and a kept one past a week old, which stays on
+            // the map meanwhile.
+            val gate = kotlinx.coroutines.sync.Semaphore(app.vela.core.data.OpenServiceDials.transitLineConcurrency())
             cells.filter { c -> transitLineCells[cellKey(c)].let { it == null || !transitLineCache.isFresh(it) } }.map { c ->
                 launch {
                     val lines = gate.withPermit {
@@ -10804,7 +10807,7 @@ class MapViewModel @Inject constructor(
         // whole drive would otherwise fire at nav zoom.
         if (_state.value.navigating) return
         // Transit-stop toggle (user 2026-07-15): treat "off" like zoomed-out - clear + skip.
-        if (!app.vela.ui.MapPoiPrefs.showTransit.value || zoom < TRANSIT_STOPS_MIN_ZOOM) {
+        if (!app.vela.ui.MapPoiPrefs.showTransit.value || zoom < app.vela.core.data.OpenServiceDials.transitStopsMinZoom()) {
             transitStopsBox = null
             transitStopsFetch.cancel()
             if (_state.value.transitStops.isNotEmpty()) _state.update { it.copy(transitStops = emptyList()) }
@@ -11661,6 +11664,8 @@ class MapViewModel @Inject constructor(
         private const val LINK_VIAS_MAX = 12
         /** How long one place of a link's trip may take to look up before it counts as not found. */
         private const val LINK_PLACE_TIMEOUT_MS = 8_000L
+        /** A bare point's name in a link, under [LINK_PLACE_TIMEOUT_MS] so the point is kept. */
+        private const val LINK_PIN_NAME_MS = 6_000L
         private const val ROUTING_OFFER_DONE = "routing_offer_done"
         const val TRIP_AUTO_CLEAR = "trip_auto_clear"
         const val KEY_DISMISSED = "dismissed"
@@ -11700,9 +11705,12 @@ class MapViewModel @Inject constructor(
         /** Transit line grid cells, degrees: ~5 km at subway level, ~50 km for rail only. */
         const val TRANSIT_LINE_CELL_METRO_DEG = 0.05
         const val TRANSIT_LINE_CELL_RAIL_DEG = 0.5
-        const val TRANSIT_LINE_CELLS_PER_VIEW = 24
+        /** Compiled; the dial `transitLineCells` sets it (`OpenServiceDials`). */
+        const val TRANSIT_LINE_CELLS_PER_VIEW = app.vela.core.data.OpenServiceDials.TRANSIT_LINE_CELLS
         const val TRANSIT_LINE_CELLS_KEPT = 96
-        const val TRANSIT_STOPS_MIN_ZOOM = 15.0 // GTFS stop icons from street-ish zoom (denser than cameras)
+        /** GTFS stop icons from street-ish zoom (denser than cameras). Compiled; the dial
+         *  `transitStopsMinZoom` raises it (`OpenServiceDials`). */
+        const val TRANSIT_STOPS_MIN_ZOOM = app.vela.core.data.OpenServiceDials.TRANSIT_STOPS_MIN_ZOOM
         /** A saved or recent place takes a listing's details only from one this close to it. */
         const val SAVED_ENRICH_MAX_M = 250.0
         const val SAVED_ENRICH_SAME_SPOT_M = 30.0

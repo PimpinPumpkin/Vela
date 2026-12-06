@@ -41,13 +41,16 @@ import okhttp3.Request
  * profile.) Point it at a self-hosted OSRM/Valhalla before any real release.
  */
 object RouteGeometry {
+    /** The compiled server; a bundle's `osrmBaseUrl` replaces it ([OpenServiceDials.osrmBase]). */
     internal const val OSRM_BASE = "https://routing.openstreetmap.de"
     /** We ask OSRM for `geometries=polyline6`. The default `polyline` is 1e5-scaled, i.e. a
      *  1.11 m latitude grid — every vertex of a physically straight road snapped to a meter-ish
      *  step, which the nav puck then has to smooth back out (issue #251). Verified supported by
      *  the FOSSGIS community server: same vertex count, same distance, ten times the resolution. */
     private const val OSRM_PRECISION = 6
-    private const val OSRM_TRIES = 3 // FOSSGIS community server blips on mobile; a miss = nameless Google fallback
+    // FOSSGIS community server blips on mobile; a miss = nameless Google fallback. The dial
+    // `osrmTries` ([OpenServiceDials.osrmTries]) caps every request's tries below it.
+    internal const val OSRM_TRIES = 3
     // Max gap (m) between an exit ramp and a following fork/merge for them to count as ONE exit complex
     // (consolidateExits). Generous enough for a long ramp, short enough that a genuine km-away fork isn't folded.
     private const val EXIT_COMPLEX_GAP_M = 500.0
@@ -96,7 +99,7 @@ object RouteGeometry {
         // The "/driving/" service keyword is fixed in OSRM's URL grammar; the real
         // transport profile is chosen by which backend (routed-car/bike/foot) we hit.
         val backend = backend(mode) ?: return emptyList()
-        val url = "$OSRM_BASE/$backend/route/v1/driving/" +
+        val url = "${OpenServiceDials.osrmBase()}/$backend/route/v1/driving/" +
             "${origin.lng},${origin.lat};${dest.lng},${dest.lat}" +
             "?overview=full&geometries=polyline6" + if (alternatives) "&alternatives=3" else ""
         val req = Request.Builder()
@@ -228,7 +231,7 @@ object RouteGeometry {
         fun deg(h: Double) = (((h % 360.0) + 360.0) % 360.0).toInt()
         val tol = app.vela.core.data.naming.TurnBans.PROBE_HEADING_TOL_DEG
         val r = app.vela.core.data.naming.TurnBans.PROBE_RADIUS_M.toInt()
-        val url = "$OSRM_BASE/routed-car/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}" +
+        val url = "${OpenServiceDials.osrmBase()}/routed-car/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}" +
             "?overview=full&geometries=polyline$OSRM_PRECISION&steps=false&alternatives=false" +
             "&bearings=${deg(ha)},$tol;${deg(hb)},$tol&radiuses=$r;$r"
         val client = http.newBuilder().callTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
@@ -315,7 +318,7 @@ object RouteGeometry {
     ): List<Route> {
         val backend = backend(mode) ?: return emptyList()
         val coords = points.joinToString(";") { "${it.lng},${it.lat}" }
-        val url = "$OSRM_BASE/$backend/route/v1/driving/$coords" +
+        val url = "${OpenServiceDials.osrmBase()}/$backend/route/v1/driving/$coords" +
             "?overview=full&geometries=polyline6&steps=true" +
             (if (alternatives) "&alternatives=3" else "") +
             (waypointBearings?.takeIf { it.size == points.size }
@@ -328,7 +331,8 @@ object RouteGeometry {
         // a couple times with a short backoff. A SUCCESSFUL response (even an empty route list = genuine
         // "no route") returns immediately; only transport/5xx failures retry.
         var lastFailure = "no attempt"
-        repeat(tries) { attempt ->
+        val asks = tries.coerceAtMost(OpenServiceDials.osrmTries())
+        repeat(asks) { attempt ->
             // A bounded fetch (issue #557) never starts an attempt it cannot finish, and each
             // attempt gets only what is left: a hung FOSSGIS used to hold a reroute for the shared
             // client's 12 s per try, three times over, before any fallback was asked.
@@ -373,7 +377,7 @@ object RouteGeometry {
                 // network blip / timeout — fall through to retry
                 lastFailure = if (e is java.io.InterruptedIOException) "timeout" else e.javaClass.simpleName
             }
-            if (attempt < tries - 1) {
+            if (attempt < asks - 1) {
                 val backoff = app.vela.core.util.Jitter.around(200L * (attempt + 1), 0.5)
                 val after = budget.remainingMs()
                 if (after != null && after - backoff < RouteBudget.MIN_TRY_MS) {
@@ -383,7 +387,7 @@ object RouteGeometry {
                 runCatching { Thread.sleep(backoff) }
             }
         }
-        onFailure?.invoke("$lastFailure x$tries after ${budget.elapsedMs()} ms")
+        onFailure?.invoke("$lastFailure x$asks after ${budget.elapsedMs()} ms")
         return emptyList()
     }
 

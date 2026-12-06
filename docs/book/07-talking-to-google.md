@@ -32,7 +32,9 @@ Most of this is invisible. It shows in four places:
   are covered in [chapter 5](05-routing.md), [chapter 6](06-search.md) and
   [chapter 9](09-transit.md). They and the calibration fetch are sent `VelaConfig.VELA_UA`
   (`VelaMaps/0.4 (+https://github.com/PimpinPumpkin/Vela)`), never the browser identity,
-  because their usage policies ask for a client they can contact.
+  because their usage policies ask for a client they can contact. Their addresses, an off
+  switch for each and their limits are in the signed bundle below
+  ([SPEC 11](../../SPEC.md#community-services)).
 
 Request shapes, response paths, headers and constants are in
 [SPEC section 3](../../SPEC.md). This chapter explains how the parts fit.

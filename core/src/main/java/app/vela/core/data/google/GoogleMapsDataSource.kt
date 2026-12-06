@@ -605,10 +605,11 @@ class GoogleMapsDataSource @Inject constructor(
         throw CalibrationNeededException("placeDetails RPC not yet mapped")
     }
 
-    override suspend fun reverseGeocode(location: LatLng): Place? = io {
+    override suspend fun reverseGeocode(location: LatLng): Place? = NOMINATIM.pass { io {
         // OpenStreetMap's Nominatim — keyless, on-ethos (open data), and a stable
         // documented API, so unlike the Google endpoints it needs no recalibration.
-        // Best-effort: any failure (network, rate-limit, no match) → null.
+        // Best-effort: any failure (network, rate-limit, no match) → null. Lookups start at
+        // least a second apart app-wide, and `nominatimOff` makes one a failed lookup (NOMINATIM).
         runCatching {
             val url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18" +
                 "&lat=${location.lat}&lon=${location.lng}"
@@ -632,7 +633,7 @@ class GoogleMapsDataSource @Inject constructor(
                 addressAt = matched?.takeIf { str("house_number") != null && it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M },
             )
         }.getOrNull()
-    }
+    } }
 
     override suspend fun reviews(featureId: String): List<Review> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
@@ -960,7 +961,7 @@ class GoogleMapsDataSource @Inject constructor(
             return@io coroutineScope {
                 val phoneFirst = urgent && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
                 val viaCall = {
-                    if (app.vela.core.data.RouterTestHooks.openRouterDown) emptyList() else RouteGeometry.routeVia(
+                    if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.routeVia(
                         http, listOf(origin) + waypoints + destination, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg,
                         tries = tries, callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail,
                     )
@@ -1147,7 +1148,7 @@ class GoogleMapsDataSource @Inject constructor(
             // (a 6-mi route came back with 2 of ~10 turns), so Google is only the FALLBACK + the
             // live-traffic source. Fetch both in parallel so the traffic round-trip is free.
             val openCall = {
-                if (app.vela.core.data.RouterTestHooks.openRouterDown) emptyList() else RouteGeometry.route(
+                if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.route(
                     http, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, tries, departBearingDeg,
                     callTimeoutMs = osrmTryMs, budget = osrmBudget, onFailure = onOsrmFail,
                 )
@@ -1887,7 +1888,7 @@ class GoogleMapsDataSource @Inject constructor(
                 return onDevice
             }
         }
-        val online = ValhallaRouter.route(http, points, alternates = waypoints.isEmpty(), tries = if (urgent) 1 else 2)
+        val online = ValhallaRouter.route(http, points, alternates = waypoints.isEmpty(), tries = if (urgent) 1 else app.vela.core.data.OpenServiceDials.valhallaTries())
         if (online.isNotEmpty()) {
             diag.record("directions", "BICYCLE safe → valhalla ${online.size} routes / ${online.first().maneuvers.size} steps", "")
             return online
@@ -2402,6 +2403,8 @@ class GoogleMapsDataSource @Inject constructor(
     }
 
     private companion object {
+        /** Every Nominatim lookup of the process waits its turn here (Nominatim's usage policy). */
+        val NOMINATIM = app.vela.core.data.NominatimGate()
         // Cap on waiting for the on-device avoid route: the obf engine can take many seconds on a
         // long route, and the route chooser must not hang.
         /** The autocomplete window when the caller has no viewport: a town, like the web page's default. */

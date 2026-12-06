@@ -254,8 +254,28 @@ class CalibrationStore @Inject constructor(
                 reviewSelectors = strMap("reviewSelectors"),
                 links = strMap("links") ?: emptyMap(),
                 carApps = CarApp.parse(o["carApps"]) ?: d.carApps,
+                overpassMirrors = (o["overpassMirrors"] as? JsonArray)
+                    ?.mapNotNull { serviceUrl((it as? JsonPrimitive)?.content) }
+                    ?.distinct()?.take(MAX_OVERPASS_MIRRORS)?.takeIf { it.isNotEmpty() }
+                    ?: d.overpassMirrors,
+                osrmBaseUrl = serviceUrl((o["osrmBaseUrl"] as? JsonPrimitive)?.content) ?: d.osrmBaseUrl,
+                valhallaBaseUrl = serviceUrl((o["valhallaBaseUrl"] as? JsonPrimitive)?.content) ?: d.valhallaBaseUrl,
+                transitousBaseUrl = serviceUrl((o["transitousBaseUrl"] as? JsonPrimitive)?.content) ?: d.transitousBaseUrl,
             )
         }.getOrNull()
+
+        /** Most Overpass mirrors a bundle's list keeps. */
+        const val MAX_OVERPASS_MIRRORS = 8
+
+        /** A community service's address from a bundle: https with a host, printable ASCII, no
+         *  query or fragment (the caller adds its own), no trailing slash. Null otherwise, and the
+         *  compiled address stands. */
+        internal fun serviceUrl(raw: String?): String? {
+            val s = raw?.trim()?.trimEnd('/') ?: return null
+            if (!s.startsWith("https://") || s.length > 300 || !s.all { it.code in 0x21..0x7E }) return null
+            if ('?' in s || '#' in s) return null
+            return s.takeIf { runCatching { !URI(it).host.isNullOrBlank() }.getOrDefault(false) }
+        }
 
         /** The last applied bundle, readable WITHOUT an injected store - the view layer's
          *  tuning dials (zoom defaults, overlay threshold) live too deep in composables to

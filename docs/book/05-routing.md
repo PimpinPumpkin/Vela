@@ -26,6 +26,10 @@ modes and situations differ, as described below. The full list of thresholds is 
 - Valhalla on the FOSSGIS server (`valhalla1.openstreetmap.de`): map matching of a line another
   router drew, the road pieces under a line, safety-weighted bicycle routes, and car routes that
   keep off tolls, highways, ferries or farm tracks.
+
+  The remote settings hold both servers' addresses and their tries, and a switch that stops the
+  open router's route requests, so a server that moves or asks Vela to back off is a push, not a
+  release ([SPEC 11](../../SPEC.md#community-services)).
 - The map's own vector tiles (zoom 14), from a downloaded region's basemap file when it holds
   the tile, else from OpenFreeMap. `RoadNameTiles` reads street names and shapes from them.
 - The on-phone router: OsmAnd's Java router (GPLv3, vendored) over the `.obf` region files you

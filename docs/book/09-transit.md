@@ -47,7 +47,9 @@ teal and the free bikes at the station where the bike is taken.
 Transitous (`api.transitous.org`) is a community-run service with no key or account. It serves
 the GTFS and GTFS-Realtime feeds that agencies publish, through the MOTIS engine. Every call
 carries Vela's real version string (`VelaConfig.VELA_UA`) and the app language, so stop names
-come back in that language where a feed has them.
+come back in that language where a feed has them. The remote settings hold its address, a
+switch that stops every request to it (each fallback below then takes over), and the fetch
+limits named in [SPEC section 8](../../SPEC.md#8-transit).
 
 The Google pieces are read from Google's pages in a hidden WebView
 ([chapter 7](07-talking-to-google.md)). "Use Vela without Google" skips them.
@@ -123,9 +125,10 @@ back from the stops on its approaches.
 
 ### Stops on the map
 
-Stops are fetched from zoom 15 (`TRANSIT_STOPS_MIN_ZOOM`), one icon per station with bays
-collapsed onto their parent. A station is drawn and named from 15, about the size of a place
-icon. A bus stop is drawn from 16, smaller, and named from 17. The fetch covers the view padded
+Stops are fetched from zoom 15 (`TRANSIT_STOPS_MIN_ZOOM`, which the remote settings can raise),
+one icon per station with bays collapsed onto their parent. A station is drawn and named from 15,
+about the size of a place icon. A bus stop is drawn from 16, smaller, and named from 17. The
+fetch covers the view padded
 by half on each side and repeats only when the view's center leaves the middle half of that box. A
 request that is out is left to land before the next view is asked (`ViewFetch`, as for bike-share
 stations below).

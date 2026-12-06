@@ -158,6 +158,13 @@ data class Calibration(
     // Remote because these apps are forks that come and go. Missing in the bundle: the compiled
     // [CarApp.DEFAULTS].
     val carApps: List<CarApp> = CarApp.DEFAULTS,
+    // The community services' addresses (SPEC 11, Community services), so a moved or refusing
+    // server is a push, not a release. Https only; a bad entry is dropped and the compiled value
+    // stands. Overpass mirrors are tried in order, at most eight.
+    val overpassMirrors: List<String> = app.vela.core.data.OverpassEndpoints.ENDPOINTS,
+    val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
+    val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
+    val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:
