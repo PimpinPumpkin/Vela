@@ -141,6 +141,11 @@ class NavSession @Inject constructor(
     private var crawlLine: List<LatLng>? = null
     private var crawlFastRechecks = 0
     private var crawlSeenMs = 0L
+    /** The last fix's crawl judgment with shown traffic counted too (`crawling(whereShown =
+     *  true)`): the car's own evidence that the road under it is congested, for [trafficHold]. */
+    @Volatile private var slowNow = false
+    /** Keeps the congestion near the car steady across rechecks ([TrafficHold]). */
+    private val trafficHold = TrafficHold()
     private var tripStartMs = 0L
     private var recheckJob: Job? = null
     // Reroute discipline: SINGLE-FLIGHT (two racing fetches used to swap the route twice, last
@@ -329,6 +334,8 @@ class NavSession @Inject constructor(
         // The last drive's road and course say nothing about this one.
         synchronized(trackLock) { track.clear() }
         movingCourse = null; movingCourseAt = null; lastAdoptQuick = false
+        // Nor do the last drive's held stretches or its crawl.
+        trafficHold.reset(); slowNow = false
         dismissedFasterKey = 0L
         dismissedFasterSaving = 0.0
         etaScale = 1.0
@@ -1233,7 +1240,8 @@ class NavSession @Inject constructor(
     }
 
     /** Feeds the crawl watch with this fix's progress along [route] and says whether the car
-     *  is crawling over the last [CRAWL_WINDOW_MS] (`crawling`). A new line starts it over. */
+     *  is crawling over the last [CRAWL_WINDOW_MS] (`crawling`). A new line starts it over.
+     *  Sets [slowNow], the same judgment with shown traffic counted too. */
     private fun crawlNow(now: Long, traveledM: Double, route: Route): Boolean {
         if (route.polyline !== crawlLine) {
             crawlLine = route.polyline
@@ -1245,8 +1253,8 @@ class NavSession @Inject constructor(
         val (t0, m0) = crawlSamples.first()
         val age = now - t0
         // Too short, or a gap in the fixes (a tunnel) stretched it: no judgment.
-        if (age < CRAWL_WINDOW_MS || age > CRAWL_WINDOW_MS * 3 / 2) return false
-        return crawling(route, m0, traveledM, age / 1000.0)
+        slowNow = age in CRAWL_WINDOW_MS..CRAWL_WINDOW_MS * 3 / 2 && crawling(route, m0, traveledM, age / 1000.0, whereShown = true)
+        return slowNow && crawling(route, m0, traveledM, age / 1000.0)
     }
 
     private fun maybeRecheck(loc: LatLng, nav: NavState) {
@@ -1434,19 +1442,27 @@ class NavSession @Inject constructor(
             // jams of now: they are carried onto the current line ahead of the car.
             // A candidate that goes another way gives its traffic to the stretch the two share,
             // up to where it turns off, unless Google's alternate on this road gave all of it.
+            // Near the car the hold keeps a stretch from flickering out between answers
+            // (TrafficHold), longer while the car itself crawls.
             if (trafficAware) {
                 val traveled = _state.value.nav.traveledM
-                val spans = when {
-                    sameCourse -> liveSpans(current, candidate, traveled)
-                    courseAlt != null -> liveSpans(current, courseAlt, traveled)
-                    else -> partsAtM(current, candidate, traveled)?.let { liveSpans(current, candidate, traveled, it) }
+                val read = if (sameCourse || courseAlt == null) candidate else courseAlt
+                val until = if (sameCourse || courseAlt != null) Double.POSITIVE_INFINITY else partsAtM(current, candidate, traveled)
+                val slow = slowNow
+                val live = until?.let {
+                    liveSpans(current, read, traveled, it, trafficHold, RecheckDials.trafficHoldM(), if (slow) traveled + TrafficHold.CRAWL_M else traveled)
                 }
                 val from = when { sameCourse -> "the re-check"; courseAlt != null -> "Google's alternate on this road"; else -> "the shared stretch" }
-                spans?.let {
-                    if (swapSameLine(current, current.copy(trafficSpans = it))) {
-                        note("recheck: traffic ahead updated from $from, ${it.count { sp -> sp.startMeters + sp.lengthMeters > traveled }} congestion stretches " +
-                            "(was ${current.trafficSpans.count { sp -> sp.startMeters + sp.lengthMeters > traveled }})")
+                val near = if (live == null || live.held + live.eased == 0) "" else
+                    ", near the car ${live.held} held unreported and ${live.eased} eased a level" + if (slow) " (the car crawling)" else ""
+                val next = live?.spans?.let { current.copy(trafficSpans = it) }
+                if (next != null) {
+                    if (swapSameLine(current, next)) {
+                        note("recheck: traffic ahead updated from $from, ${next.stretchesAhead(traveled)} congestion stretches " +
+                            "(was ${current.stretchesAhead(traveled)})$near")
                     }
+                } else if (near.isNotEmpty()) {
+                    note("recheck: traffic ahead kept from $from, ${current.stretchesAhead(traveled)} congestion stretches$near")
                 }
             }
             val saving = baseline - candidateEta
@@ -2082,10 +2098,13 @@ class NavSession @Inject constructor(
          * heavy traffic (level 2 or worse) there, and no traffic light, stop sign or step of the
          * route lies from [CRAWL_SIGNAL_BEHIND_M] behind the window's start to
          * [CRAWL_SIGNAL_AHEAD_M] ahead of the car: a queue at a light or a turn is not a jam.
+         * With [whereShown] the shown traffic does not count: the car's own evidence of a jam,
+         * for [TrafficHold], where the jam may be on the line already.
          */
         fun crawling(
             route: Route, fromM: Double, toM: Double, seconds: Double,
             fraction: Double = RecheckDials.crawlFraction(), minPaceMps: Double = RecheckDials.crawlMinPaceMps(),
+            whereShown: Boolean = false,
         ): Boolean {
             val ms = route.maneuvers
             if (ms.size < 2 || seconds <= 0.0) return false
@@ -2100,7 +2119,7 @@ class NavSession @Inject constructor(
             if (toM - fromM >= fraction * pace * seconds) return false
             val lo = fromM - CRAWL_SIGNAL_BEHIND_M
             val hi = toM + CRAWL_SIGNAL_AHEAD_M
-            if (route.trafficSpans.any { it.level >= 2 && it.startMeters < hi && it.startMeters + it.lengthMeters > fromM }) return false
+            if (!whereShown && route.trafficSpans.any { it.level >= 2 && it.startMeters < hi && it.startMeters + it.lengthMeters > fromM }) return false
             for (k in 1 until ms.size) {
                 val mk = ms[k]
                 if (at[k] in lo..hi && mk.type != ManeuverType.ARRIVE) return false
@@ -2121,23 +2140,57 @@ class NavSession @Inject constructor(
         const val CRAWL_FAST_TRIES = 4
         const val CRAWL_RESET_MS = 120_000L
 
+        /** What a recheck makes of the route's congestion spans ([liveSpans]): [spans] is the new
+         *  list, null when the stretch it read did not change; [held] and [eased] are the counts
+         *  of [TrafficHold.Step] for the near window. */
+        data class LiveSpans(val spans: List<TrafficSpan>?, val held: Int = 0, val eased: Int = 0)
+
         /**
          * The congestion spans of [current] with the stretch from [traveledM] to [untilM] taken
          * from [fresh], a route fetched from the car with live traffic, carried onto [current]'s
          * line by where they lie (`RouteGeometry.transferSpans`). The driven part and the part
-         * past [untilM] keep their spans. Null when nothing in the stretch changed.
+         * past [untilM] keep their spans. With a [hold], the first [nearM] of the stretch follow
+         * its rules ([TrafficHold]; a miss before [slowToM] does not count) and the rest is
+         * replaced whole. Pieces of one level that touch are joined, so a stretch cut at the car
+         * by an earlier recheck is one stretch again.
          */
-        fun liveSpans(current: Route, fresh: Route, traveledM: Double, untilM: Double = Double.POSITIVE_INFINITY): List<TrafficSpan>? {
-            if (untilM <= traveledM) return null
-            val ahead = clip(app.vela.core.data.RouteGeometry.transferSpans(fresh, current), traveledM, untilM)
-            val oldAhead = clip(current.trafficSpans, traveledM, untilM)
+        fun liveSpans(
+            current: Route, fresh: Route, traveledM: Double, untilM: Double = Double.POSITIVE_INFINITY,
+            hold: TrafficHold? = null, nearM: Double = 0.0, slowToM: Double = traveledM,
+        ): LiveSpans {
+            if (untilM <= traveledM) return LiveSpans(null)
+            val read = clip(app.vela.core.data.RouteGeometry.transferSpans(fresh, current), traveledM, untilM)
+            val nearTo = minOf(traveledM + nearM, untilM)
+            val near = if (hold != null && nearTo > traveledM) {
+                hold.step(current.polyline, clip(current.trafficSpans, traveledM, nearTo), clip(read, traveledM, nearTo), traveledM, nearTo, slowToM)
+            } else null
+            val ahead = joinSpans(if (near == null) read else near.spans + clip(read, nearTo, untilM))
+            val oldAhead = joinSpans(clip(current.trafficSpans, traveledM, untilM))
             val same = oldAhead.size == ahead.size && oldAhead.zip(ahead).all { (a, b) ->
                 a.level == b.level && kotlin.math.abs(a.startMeters - b.startMeters) < SPAN_SAME_M &&
                     kotlin.math.abs((a.startMeters + a.lengthMeters) - (b.startMeters + b.lengthMeters)) < SPAN_SAME_M
             }
-            if (same) return null
-            return clip(current.trafficSpans, Double.NEGATIVE_INFINITY, traveledM) + ahead +
-                clip(current.trafficSpans, untilM, Double.POSITIVE_INFINITY)
+            val held = near?.held ?: 0
+            val eased = near?.eased ?: 0
+            if (same) return LiveSpans(null, held, eased)
+            return LiveSpans(
+                joinSpans(clip(current.trafficSpans, Double.NEGATIVE_INFINITY, traveledM) + ahead + clip(current.trafficSpans, untilM, Double.POSITIVE_INFINITY)),
+                held, eased,
+            )
+        }
+
+        /** [spans] in order along the line, with pieces of one level that touch or overlap joined. */
+        fun joinSpans(spans: List<TrafficSpan>): List<TrafficSpan> {
+            if (spans.size < 2) return spans
+            val out = ArrayList<TrafficSpan>(spans.size)
+            for (sp in spans.sortedBy { it.startMeters }) {
+                val last = out.lastOrNull()
+                val lastEnd = last?.let { it.startMeters + it.lengthMeters }
+                if (last != null && lastEnd != null && last.level == sp.level && sp.startMeters <= lastEnd + SPAN_TOUCH_M) {
+                    out[out.size - 1] = last.copy(lengthMeters = maxOf(lastEnd, sp.startMeters + sp.lengthMeters) - last.startMeters)
+                } else out += sp
+            }
+            return out
         }
 
         /** [spans] cut to the stretch from [fromM] to [toM]; what falls outside goes. */
@@ -2185,6 +2238,9 @@ class NavSession @Inject constructor(
 
         /** Span ends this close (meters) are the same span: a fresh fetch moves them a little. */
         private const val SPAN_SAME_M = 50.0
+
+        /** Pieces of one level this close (meters) end to start are one stretch ([joinSpans]). */
+        private const val SPAN_TOUCH_M = 0.5
 
         /** The steps the car has to be in place for: a turn it slows down for, or a ramp, an exit
          *  or a fork it needs the right lane for. A slight bend needs neither. Without the ramps a

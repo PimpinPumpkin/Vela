@@ -333,8 +333,11 @@ off the list when it has been.
   re-check's jams replace the line's ahead of the car; one that goes round reads the road being
   driven from Google's alternate on it (arrival time, colors, and the baseline for an offer), or
   colors only the stretch the two share. A car crawling where the route expected it to move asks
-  every 45 s, four times per crawl (`crawling`). Unit and session tests; a jam that forms
-  mid-drive cannot be staged on the rigs. Not yet seen on a drive.
+  every 45 s, four times per crawl (`crawling`). In the first 1.5 km ahead of the car a stretch
+  holds until two re-checks in a row leave it out, eases a level per re-check, and does not
+  clear in the 300 m ahead of a crawling car (`TrafficHold`). Unit and session tests, the hold
+  with synthetic answer sequences; a jam that forms mid-drive cannot be staged on the rigs. Not
+  yet seen on a drive.
 - A drive whose start would say nothing says its first step with the distance on the first fix
   (SPEC 4.6, `openingStepLine`): session tests and a Davis mock drive on the emulator (580 m to the
   first turn). Not yet heard on a rolling start onto a freeway ramp.

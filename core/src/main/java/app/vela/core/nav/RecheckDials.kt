@@ -35,6 +35,10 @@ object RecheckDials {
      *  Dial `offLineRecheckM`, 100 to [NavSession.MIN_RECHECK_DISTANCE_M]. */
     fun offLineMinRecheckM(c: Calibration = CalibrationStore.latest): Double = c.dial("offLineRecheckM", NavSession.OFF_LINE_MIN_RECHECK_M).coerceIn(100.0, NavSession.MIN_RECHECK_DISTANCE_M)
 
+    /** How far ahead of the car a recheck's traffic follows [TrafficHold]'s rules; past it the
+     *  spans are replaced whole. Dial `trafficHoldM`, 0 (the hold off) to 5,000. */
+    fun trafficHoldM(c: Calibration = CalibrationStore.latest): Double = c.dial("trafficHoldM", TrafficHold.NEAR_M).coerceIn(0.0, 5_000.0)
+
     /** Under this share of the step's own pace is a crawl. Dial `crawlFraction`, 0.1 to 0.8. */
     fun crawlFraction(c: Calibration = CalibrationStore.latest): Double = c.dial("crawlFraction", NavSession.CRAWL_FRACTION).coerceIn(0.1, 0.8)
 

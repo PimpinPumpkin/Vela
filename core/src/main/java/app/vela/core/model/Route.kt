@@ -360,6 +360,10 @@ data class Route(
 ) {
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 
+    /** The congestion stretches the car at [traveledM] along the line has not yet passed, the one
+     *  in it included: the count the trip notes give. */
+    fun stretchesAhead(traveledM: Double): Int = trafficSpans.count { it.startMeters + it.lengthMeters > traveledM }
+
     /** The plain turns of this route: lefts, rights and U-turns. Ramps, exits, merges, forks and
      *  roundabouts are not counted: a sign names them, and no fallback produces them bare. */
     val turns: Int get() = maneuvers.count { it.type in PLAIN_TURNS }

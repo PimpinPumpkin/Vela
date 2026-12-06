@@ -462,10 +462,13 @@ MIN_RECHECK_DISTANCE_M        = 1_500     // no rechecks this close to the desti
 SAME_COURSE_M                 = 250       // a candidate within this of the line is the same course
 FASTER_THRESHOLD_S            = 90        // an offer must save more than this
 MIN_PLAUSIBLE_ETA_FRACTION    = 0.4       // a candidate under 40% of the time left is a bad route
+TrafficHold.NEAR_M            = 1_500     // the colors this far ahead of the car hold steady
+TrafficHold.MISSES            = 2         // rechecks in a row that leave a jam out before it clears
 ```
 
-The first three, and how near the end a route off Google's line still re-checks, are remote
-dials with clamps (`RecheckDials`, SPEC 4.6), so the cadence can change without a release.
+The first three, how near the end a route off Google's line still re-checks, and how far ahead
+the colors hold, are remote dials with clamps (`RecheckDials`, SPEC 4.6), so they can change
+without a release.
 
 While driving, the session asks for the route again from where you are. It skips the recheck
 while off route and while an offer is on screen. A drive on a degraded route, most often one
@@ -479,9 +482,17 @@ starts on a degraded route asks on its first fix, since the network is usually b
   Without it the arrival time would carry the traffic measured at the last route fetch for the
   rest of the drive.
 - Same course, with live traffic: its congestion replaces the route's ahead of you, so a jam
-  that formed after the route was fetched turns the line red, on the car screen and in the
-  notification too, and one that cleared goes back to blue. The road behind you keeps what it
-  had. The route itself is not swapped: the same line, with fresher colors.
+  that formed after the route was fetched turns the line red, on the car screen, in the
+  notification and on the road-ahead bar too, and one that cleared goes back to blue. The road
+  behind you keeps what it had. The route itself is not swapped: the same line, with fresher
+  colors.
+- The first 1.5 km ahead of you hold steady (`TrafficHold`). Google's answers for one jam come
+  and go a minute apart: a stretch left out of one answer keeps its color, and clears only when
+  two in a row leave it out. One reported lighter eases a level per recheck instead of going
+  straight to blue. One reported worse shows at once. While you crawl, the 300 m ahead of you do
+  not clear at all. Past 1.5 km each recheck replaces the colors whole. The trip notes say how
+  many stretches were held or eased, and the `eta:` note counts the stretches ahead of you the
+  same way the recheck notes do.
 - Stuck in traffic the route does not show: the next recheck comes sooner. When the car has
   covered under a third of what the route's pace expects over the last minute, on a road timed
   at 12 m/s or faster, it asks every 45 seconds instead of two minutes, four times at most per

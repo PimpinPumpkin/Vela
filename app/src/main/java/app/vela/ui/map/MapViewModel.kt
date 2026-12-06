@@ -723,7 +723,7 @@ class MapViewModel @Inject constructor(
                     app.vela.diag.TripNote.add(
                         "eta: ${(s.nav.remainingDuration / 60).toInt()} min and ${(s.nav.remainingDistance / 1000).toInt()} km left, step ${s.nav.stepIndex}" +
                             (s.activeRoute?.trafficRatio?.let { ", traffic x%.2f".format(java.util.Locale.US, it) } ?: ", no traffic figure") +
-                            ", ${s.activeRoute?.trafficSpans?.size ?: 0} congestion stretches, source ${s.activeRoute?.source?.name}",
+                            ", ${s.activeRoute?.stretchesAhead(s.nav.traveledM) ?: 0} congestion stretches, source ${s.activeRoute?.source?.name}",
                     )
                 }
             }

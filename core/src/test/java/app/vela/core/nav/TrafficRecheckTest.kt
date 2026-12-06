@@ -16,6 +16,7 @@ import app.vela.core.model.RouteSource
 import app.vela.core.model.TrafficSpan
 import app.vela.core.model.distanceTo
 import app.vela.core.voice.VoiceGuide
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,27 +70,37 @@ class TrafficRecheckTest {
 
     /** Drives the road from x = 0 with [answer] as every re-check's reply until a re-check note
      *  lands; returns the session and the notes. */
-    private fun drive(current: Route, answer: (fromX: Double) -> List<Route>): Pair<NavSession, List<String>> {
+    private fun drive(current: Route, answer: (fromX: Double) -> List<Route>): Pair<NavSession, List<String>> =
+        drive(current, 1) { _, x -> answer(x) }
+
+    /** Drives the road from x = 0 through [rechecks] re-checks, the k-th answered by [answer];
+     *  each ends at its closing note. */
+    private fun drive(current: Route, rechecks: Int, answer: (k: Int, fromX: Double) -> List<Route>): Pair<NavSession, List<String>> {
         NavStringsRegistry.setLocale(Locale.ENGLISH)
         val ctx = object : ContextWrapper(null) {
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = NoPrefs
             override fun getSystemService(name: String): Any? = null
             override fun getApplicationContext(): Context = this
         }
+        val asked = java.util.concurrent.atomic.AtomicInteger()
         val data = java.lang.reflect.Proxy.newProxyInstance(MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java)) { _, m, args ->
             if (m.name != "directions") throw AssertionError("unexpected fetch: ${m.name}")
-            answer(((args[0] as LatLng).lng - lng0) * mPerDegLng)
+            answer(asked.getAndIncrement(), ((args[0] as LatLng).lng - lng0) * mPerDegLng)
         } as MapDataSource
         val s = NavSession(data, VoiceGuide(ctx).apply { muted = true }, Haptics(ctx), DiagLog(ctx)).apply { replayMode = false }
         val notes = java.util.Collections.synchronizedList(ArrayList<String>())
         s.onNote = { notes += it }
         s.start(current, dest, "Davis Depot")
-        // The JVM's SystemClock reads 0: put the last re-check in the past so the next fix asks.
-        NavSession::class.java.getDeclaredField("lastRecheckMs").apply { isAccessible = true }.setLong(s, -10_000_000L)
+        val clock = NavSession::class.java.getDeclaredField("lastRecheckMs").apply { isAccessible = true }
         var x = 0.0
-        val end = System.currentTimeMillis() + 4000
-        while (notes.none { it.startsWith("recheck") } && System.currentTimeMillis() < end) {
-            x += 10.0; s.onLocation(at(x, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0); Thread.sleep(100)
+        fun closed() = notes.count { "recheck: kept current route" in it || "recheck: offering" in it }
+        for (k in 0 until rechecks) {
+            // The JVM's SystemClock reads 0: put the last re-check in the past so the next fix asks.
+            clock.setLong(s, -10_000_000L)
+            val end = System.currentTimeMillis() + 4000
+            while (closed() <= k && System.currentTimeMillis() < end) {
+                x += 10.0; s.onLocation(at(x, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0); Thread.sleep(100)
+            }
         }
         Thread.sleep(200)
         return s to notes
@@ -107,6 +118,24 @@ class TrafficRecheckTest {
         assertTrue("the same route goes on", now.polyline === current.polyline)
         val jam = now.trafficSpans.single()
         assertTrue("jam at ${jam.startMeters}", jam.level == 3 && jam.startMeters in 500.0..1000.0)
+        s.stop()
+    }
+
+    @Test fun `a jam left out of one answer stays on the line and goes after the second`() {
+        val current = route(road(0.0), 600.0, 600.0, RouteSource.GOOGLE_HYBRID)
+        val (s, notes) = drive(current, 3) { k, x ->
+            val spans = if (k == 0) listOf(TrafficSpan(3, 300.0, 400.0)) else emptyList()
+            listOf(route(road(x), 580.0, 700.0, RouteSource.GOOGLE_HYBRID, spans))
+        }
+        val ups = notes.filter { it.startsWith("recheck: traffic ahead") }
+        assertEquals("$notes", 3, ups.size)
+        assertTrue(ups[0], "updated from the re-check, 1 congestion stretches (was 0)" in ups[0])
+        // The second answer has no jam: kept, and the note says so with counts only.
+        assertTrue(ups[1], ups[1].startsWith("recheck: traffic ahead kept from the re-check, 1 congestion stretches, near the car 1 held unreported"))
+        // The third has none either: gone.
+        assertTrue(ups[2], "updated from the re-check, 0 congestion stretches (was 1)" in ups[2])
+        assertEquals(emptyList<TrafficSpan>(), s.state.value.route!!.trafficSpans)
+        assertTrue("the same route goes on", s.state.value.route!!.polyline === current.polyline)
         s.stop()
     }
 

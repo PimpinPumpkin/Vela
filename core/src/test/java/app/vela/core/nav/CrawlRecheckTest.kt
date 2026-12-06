@@ -52,6 +52,30 @@ class CrawlRecheckTest {
         assertTrue(NavSession.crawling(route(spans = listOf(TrafficSpan(1, 2500.0, 1000.0))), 3000.0, 3090.0, 60.0))
     }
 
+    @Test fun `the car's own crawl counts where the jam is shown, for the hold`() {
+        val jam = route(spans = listOf(TrafficSpan(2, 2500.0, 1000.0)))
+        assertTrue(NavSession.crawling(jam, 3000.0, 3090.0, 60.0, whereShown = true))
+        // The rest of the rules still apply: moving, or a queue at a light, is no crawl.
+        assertFalse(NavSession.crawling(jam, 3000.0, 3000.0 + 0.36 * 25.0 * 60.0, 60.0, whereShown = true))
+        assertFalse(NavSession.crawling(route(spans = jam.trafficSpans, lightsBefore = listOf(5900.0)), 3000.0, 3050.0, 60.0, whereShown = true))
+    }
+
+    @Test fun `the watch keeps the crawl in a shown jam for the hold`() {
+        val s = newSession()
+        val crawlNow = NavSession::class.java.getDeclaredMethod("crawlNow", Long::class.java, Double::class.java, Route::class.java)
+            .apply { isAccessible = true }
+        val slow = NavSession::class.java.getDeclaredField("slowNow").apply { isAccessible = true }
+        val r = route(spans = listOf(TrafficSpan(2, 2500.0, 1000.0)))
+        var m = 3000.0
+        for (t in 0..59) crawlNow.invoke(s, t * 1000L, m, r).also { m += 1.5 }
+        // No early ask (the jam is shown), but the car's crawl is noted.
+        assertFalse(crawlNow.invoke(s, 60_000L, m, r) as Boolean)
+        assertTrue(slow.getBoolean(s))
+        // Moving again: not slow.
+        for (t in 61..121) crawlNow.invoke(s, t * 1000L, m, r).also { m += 25.0 }
+        assertFalse(slow.getBoolean(s))
+    }
+
     @Test fun `a queue at a light, a stop sign or the turn is not a jam`() {
         // The light 9000 - 5900 = 3100 m along, just ahead of the car.
         assertFalse(NavSession.crawling(route(lightsBefore = listOf(5900.0)), 3000.0, 3050.0, 60.0))

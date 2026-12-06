@@ -3007,9 +3007,12 @@ MIN_PLAUSIBLE_ETA_FRACTION       0.4   a candidate under this share of the time 
 STAND_IN_RETRY_MS             15_000   a stand-in whose new first turn was out of reach asks again after this
 STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the car round asks again after this
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
+TrafficHold.NEAR_M             1_500   a re-check's traffic is held this far ahead of the car
+TrafficHold.MISSES                 2   re-checks in a row that leave a shown stretch out before it clears
+TrafficHold.CRAWL_M              300   ahead of a crawling car its misses do not count
 ```
 
-`RecheckDials` reads nine of these from calibration's `tuning` (11.5), so the cadence can
+`RecheckDials` reads ten of these from calibration's `tuning` (11.5), so the cadence can
 change without a release, each clamped so a bad push can neither stop the re-checks nor flood
 Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
 (`CRAWL_RECHECK_INTERVAL_MS`, 20 to 120, never over `recheckSec`), `crawlTries`
@@ -3017,8 +3020,9 @@ Google: `recheckSec` (`RECHECK_INTERVAL_MS`, 60 to 600), `crawlRecheckSec`
 30 to 600), `crawlFraction` (`CRAWL_FRACTION`, 0.1 to 0.8), `crawlMinPaceMps`
 (`CRAWL_MIN_PACE_MPS`, 5 to 30), `degradedRecheckSec` (`DEGRADED_RECHECK_INTERVAL_MS`, 10 to
 120, never over `recheckSec`), `degradedTries` (`DEGRADED_FAST_TRIES`, 0 to 10, 0 turns the fast
-heal off) and `offLineRecheckM` (`OFF_LINE_MIN_RECHECK_M`, 100 to 1,500). A missing or
-non-number dial is the compiled value. PRIVACY.md states the clamped range.
+heal off), `offLineRecheckM` (`OFF_LINE_MIN_RECHECK_M`, 100 to 1,500) and `trafficHoldM`
+(`TrafficHold.NEAR_M`, 0 to 5,000, 0 turns the hold off). A missing or non-number dial is the
+compiled value. PRIVACY.md states the clamped range.
 
 A car crawling where the route expected it to move rechecks on `CRAWL_RECHECK_INTERVAL_MS`, up
 to `CRAWL_FAST_TRIES` times per crawl (`NavSession.crawling`, issue #973). Each trusted fix adds
@@ -3030,7 +3034,9 @@ window's start to `CRAWL_SIGNAL_AHEAD_M` ahead of the car. A town street and a q
 or a turn never count. A window stretched past 1.5 times its length by a gap in the fixes is not
 judged, and a new line starts it over. Once a recheck brings the jam onto the line, the stretch
 shows heavy traffic and the normal interval resumes. The trip notes each early ask
-(`recheck: crawling where the route expected to move`).
+(`recheck: crawling where the route expected to move`). The same test with the shown traffic
+counted too (`crawling(whereShown = true)`) is kept from each fix as `slowNow`, the car's own
+evidence for the hold (below).
 
 A validated default network (the view model's network callback) calls `onNetworkBack`: on a
 degraded route it clears the recheck clock, so the next fix rechecks. A drive that starts on a
@@ -3053,13 +3059,16 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
 - Same course, with traffic, nothing to heal: its congestion spans replace the current route's
   ahead of the car (`NavSession.liveSpans`, issue #973), carried onto the current line by where
   they lie (`RouteGeometry.transferSpans`); the driven part keeps its own, and a span the car is
-  in is cut at the car. Spans that moved less than 50 m at both ends are no change. The new
-  spans go out on a copy of the route on the same line, swapped in with every reference to the
-  old one (`swapSameLine`, as the traffic lights are), so it is not a route swap: no trip block,
-  no `etaScale` reset, no callout reset. The line, the car's line, the notification and the
-  road-ahead bar then show a jam that formed after the route was fetched. The trip notes
-  `recheck: traffic ahead updated from the re-check` with the count of stretches ahead, before
-  and after.
+  in is cut at the car. In the first `TrafficHold.NEAR_M` ahead of the car they are held
+  instead (Holding the traffic near the car, below). Pieces of one level that touch are joined
+  (`joinSpans`), so a stretch cut at the car by an earlier re-check is one stretch again. Spans
+  that moved less than 50 m at both ends are no change. The new spans go out on a copy of the
+  route on the same line, swapped in with every reference to the old one (`swapSameLine`, as
+  the traffic lights are), so it is not a route swap: no trip block, no `etaScale` reset, no
+  callout reset. The line, the car's line, the notification, the road-ahead bar and the trip's
+  `eta:` note all read the route's spans, so all of them show the held set and a jam that
+  formed after the route was fetched. The trip notes `recheck: traffic ahead updated from the
+  re-check` with the count of stretches ahead (`Route.stretchesAhead`), before and after.
 - Different course, with traffic: the road being driven is read from Google's own alternate in
   the same reply that keeps to it (`NavSession.onCourseAlternate`: `GOOGLE_PROVISIONAL`, live
   traffic, ends within `REACH_TOLERANCE_M` of the destination, starts at the car, not
@@ -3071,7 +3080,7 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   spans replace the current route's only on the stretch the two share, from the car to where the
   candidate leaves the line (`NavSession.partsAtM`: the last point read along the candidate
   every 25 m that lies within 35 m of the current line); past it the current route keeps its
-  own (`from the shared stretch`).
+  own (`from the shared stretch`). The hold applies to both, its window cut at that point.
 - Same course, better quality (`RouteHeal.gains`): the candidate replaces the current route
   silently. Full steps replace abbreviated ones, a named route replaces one short of names, and
   a traffic-carrying route replaces a trafficless one. None of the three is given up for
@@ -3116,6 +3125,29 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   it at once. Nor does a same-course gain take one. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears
   to beat traffic. A dismissed candidate returns only when it saves 60 s more than before.
+
+Holding the traffic near the car (`TrafficHold`): Google's spans for one jam come and go between
+answers a minute apart; replaced whole, they would change the line's color under the car at
+every re-check. From the car to `NEAR_M` ahead (dial `trafficHoldM`), each re-check cuts the
+window at every span and miss edge and takes, piece by piece:
+
+- reported at the shown level or worse, or where nothing was shown: the reported level, at once;
+- reported at a lower level: one level under the shown one, never under the reported one;
+- not reported: the shown level, until `MISSES` re-checks in a row have left it out, then clear;
+- not reported, from the car to `CRAWL_M` ahead while the car crawls (`slowNow`): the shown
+  level, and the miss does not count.
+
+The misses are the only memory, kept per line (by identity): a new route starts them over, and
+a miss behind the car is dropped. Past the window each re-check replaces the spans whole.
+`NEAR_M` is 1,500 m because the drive camera at 30 m/s frames about 1,000 m ahead of the arrow
+(4.7, Framing), and a car crawling (under `CRAWL_FRACTION` of a 30 m/s road's pace) covers at
+most about 470 m in the 45 s between crawl re-checks, so a stretch held at the far edge of the
+view is still in the window at the next re-check. `CRAWL_M` is under that, so the crawl keeps
+only road the car is about to be on. A
+re-check that held or eased a stretch adds `near the car <n> held unreported and <m> eased a
+level` to its note, and `(the car crawling)` while the car crawls; one that changed nothing
+else notes `recheck: traffic ahead kept from ...` with the count. Counts only. The trip's `eta:`
+note counts stretches the same way (`Route.stretchesAhead`).
 
 The offer resolves itself. A bar across the card drains over 10 s, and focus anywhere on the
 card freezes it until focus leaves. Then the route is taken, or dismissed when `FasterRouteAuto`
@@ -4274,7 +4306,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   coordinate or a name: a stop reached is noted by count. A recheck's note gives the named
   turns of the candidate against the current route's. An `eta:` note every 30 s records
   minutes and kilometers left, the step, the traffic ratio, the number of congestion stretches
-  and the route's source.
+  ahead of the car (`Route.stretchesAhead`: the ones whose end is past the car, the one it is in
+  included, as the re-check notes count them) and the route's source.
 - An `N` line is one call of the nav engine as the drive made it:
   `N,<t>,<kind>,<msSinceFix>,<lat>,<lng>,<speed>,<accuracy>,<bearing>`. Kind `f` is the position
   filter's position for a fix it took, `h` its position for a fix it refused, `r` the fix as it
@@ -9231,6 +9264,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `synthThreads` | 2 | 1 to 4 | adb-only | `PiperSynth.kt` | speech synthesis threads; read at engine load |
 | `takeoutGapMs` | 400 | 250 to 5000 | remote+adb | `MapAskDials.kt` | gap between two Google lookups of a Takeout import |
+| `trafficHoldM` | 1500 (`TrafficHold.NEAR_M`) | 0 to 5000 | remote+adb | `RecheckDials.kt` | how far ahead of the car a re-check's traffic is held instead of replaced (4.6); 0 turns the hold off |
 | `transitAppLanguage` | 1 | switch | remote+adb | `WebDirectionsFetcher.kt` | transit directions in the app's language; 0 in English |
 | `transitHl` | unset | text | adb-only | `WebDirectionsFetcher.kt` | forces one language for transit directions |
 | `transitLineCells` | 24 | 4 to 48 | remote+adb | `OpenServiceDials.kt` | transit line grid cells a view takes |
