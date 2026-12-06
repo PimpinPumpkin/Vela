@@ -46,11 +46,13 @@ class CarAppsCalibrationTest {
         assertEquals(CarApp.DEFAULTS, Calibration.DEFAULT.carApps)
     }
 
-    @Test fun `the compiled list is Gearslip and myCar on their repositories`() {
+    @Test fun `the compiled list is Gearslip, myCar, AARE and Graphene Auto on their repositories`() {
         assertEquals(
             listOf(
                 CarApp("Gearslip", "https://github.com/twinksoftware/Gearslip"),
                 CarApp("myCar", "https://github.com/SirioNero/MyCar"),
+                CarApp("AARE", "https://github.com/prototux/AARE"),
+                CarApp("Graphene Auto", "https://github.com/psychobarge/graphene-auto"),
             ),
             CarApp.DEFAULTS,
         )

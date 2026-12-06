@@ -267,10 +267,10 @@ Small items, one pull request each.
 In the code behind an adb-only switch, so no one sees it. Each says what it waits on.
 
 - The Android Auto readiness check: Settings > Android Auto, which lists the Android Auto
-  replacements from the remote `carApps` list (Gearslip and myCar by default) on every phone and
-  King Installer on a stock one, and a one-time card on the map (SPEC 10.6). On with
-  `setprop debug.vela.tune.carReadiness 1` and a restart. Unit tests, and every state on the
-  emulator through the `carCheck` dial. Waits on:
+  replacements from the remote `carApps` list (Gearslip, myCar, AARE and Graphene Auto by
+  default) on every phone and King Installer on a stock one, and a one-time card on the map
+  (SPEC 10.6). On with `setprop debug.vela.tune.carReadiness 1` and a restart. Unit tests, and
+  every state on the emulator through the `carCheck` dial. Waits on:
   - A microG check. On LineageOS for microG and /e/OS, `com.google.android.gms` is microG
     installed as a system app, so the phone reads as stock and the page offers King Installer,
     which cannot work there. The check to build: `com.google.android.gms` signed with a

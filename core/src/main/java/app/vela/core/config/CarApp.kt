@@ -16,6 +16,8 @@ data class CarApp(val name: String, val url: String) {
         val DEFAULTS: List<CarApp> = listOf(
             CarApp("Gearslip", "https://github.com/twinksoftware/Gearslip"),
             CarApp("myCar", "https://github.com/SirioNero/MyCar"),
+            CarApp("AARE", "https://github.com/prototux/AARE"),
+            CarApp("Graphene Auto", "https://github.com/psychobarge/graphene-auto"),
         )
 
         /**

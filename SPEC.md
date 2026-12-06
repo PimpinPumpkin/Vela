@@ -8197,8 +8197,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   ([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)). It checks the install
   source, and an install through `adb install -i` or King Installer is not listed there. With no
   Play services, a note that Android Auto cannot run. Then, on every phone, "Android Auto
-  replacements": one row per entry of the remote `carApps` list (11), by default Gearslip and
-  myCar. Each row has the app's name, one shared line ("Free and open source. It shows Vela on
+  replacements": one row per entry of the remote `carApps` list (11), by default Gearslip,
+  myCar, AARE and Graphene Auto. Each row has the app's name, one shared line ("Free and open source. It shows Vela on
   your car's screen in place of Android Auto.") and opens the app's page. The list is remote
   because these apps are forks that come and go. A stock phone then gets "Listing Vela in
   Android Auto": King Installer, said to work but to take several steps that an update can undo;
@@ -8664,8 +8664,9 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip"},
   ...]`. An entry with a blank name, or a `url` that is not https with a host, is dropped; at
   most six are kept (`CarApp.parse`). Missing, not a list, or nothing left: the compiled list,
-  Gearslip (`https://github.com/twinksoftware/Gearslip`) and myCar
-  (`https://github.com/SirioNero/MyCar`).
+  Gearslip (`https://github.com/twinksoftware/Gearslip`), myCar
+  (`https://github.com/SirioNero/MyCar`), AARE (`https://github.com/prototux/AARE`) and Graphene
+  Auto (`https://github.com/psychobarge/graphene-auto`). The card names the first two.
 - `transformsJs`: JavaScript run by `JsSandbox` in Rhino with `optimizationLevel = -1` (ART
   cannot run Rhino's bytecode), `initSafeStandardObjects` (no Java or IO) and a 2 s kill switch.
   Keep rules are in `core/consumer-rules.pro`. `JsTransforms` exposes `parseSearch(rawResponse)`

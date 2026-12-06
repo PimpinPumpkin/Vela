@@ -401,7 +401,8 @@ What is established:
 A check a user could run is built and not yet turned on: a Settings > Android Auto page and a
 one-time card on the map, both hidden until `setprop debug.vela.tune.carReadiness 1` on a test
 phone. The page lists free and open source Android Auto replacements other people make, on
-every phone: Gearslip and myCar by default, from a list in the remote settings. On a stock phone
+every phone: Gearslip, myCar, AARE and Graphene Auto by default, from a list in the remote
+settings. On a stock phone
 it adds King Installer as the fiddly way to get Android Auto itself to list Vela, marks done or
 not what Vela can read (Android Auto installed, the install recorded as Play's), and describes
 Android Auto's Unknown sources switch, which another app cannot read, with the update hold. What each state shows and when the card appears
