@@ -633,9 +633,11 @@ class GoogleMapsDataSource @Inject constructor(
      *  3. the downloaded address packs ([addressPacks]); a house-number answer ends the search;
      *  4. OpenStreetMap's Nominatim ([nominatimReverse]).
      * Offline ([online] false) only the cache and the packs are asked. A pack answer that names
-     * only the street is used when Nominatim is not asked or has nothing. Every other answer is
-     * kept in [pinCache]; a failure never is. [packs] false skips the packs, for a caller that has
-     * just asked them.
+     * only the street is used when Nominatim is not asked or has nothing. A pack's number
+     * estimated between two houses stands unless Nominatim names a house within
+     * `OfflineAddressStore.REV_ADDR_M` of the point. An answer chosen once Nominatim answered, and
+     * every earlier one, is kept in [pinCache]; a failure never is, nor a pack answer used for want
+     * of Nominatim. [packs] false skips the packs, for a caller that has just asked them.
      */
     override suspend fun reverseGeocode(location: LatLng, packs: Boolean): Place? = io {
         val cache = pinCache
@@ -653,8 +655,24 @@ class GoogleMapsDataSource @Inject constructor(
             diag.record("reverse", "answered from the address packs")
             return@io keep(packPin(location, hit))
         }
-        if (online) nominatimReverse(location)?.let { return@io keep(it) }
-        hit?.let { diag.record("reverse", "the address packs' street, not kept"); packPin(location, it) }
+        if (online) nominatimReverse(location)?.let { n ->
+            if (hit != null && hit.estimate && !n.houseNear(location)) {
+                diag.record("reverse", "the address packs' estimate, Nominatim named no house nearer")
+                return@io keep(packPin(location, hit))
+            }
+            return@io keep(n.pin)
+        }
+        hit?.let {
+            diag.record("reverse", if (it.estimate) "the address packs' estimate, not kept" else "the address packs' street, not kept")
+            packPin(location, it)
+        }
+    }
+
+    /** Nominatim's answer: the [pin], and [house] when it named a house number, matched at [at]. */
+    private class NominatimAnswer(val pin: Place, val house: Boolean, val at: LatLng?) {
+        /** A house number standing within `REV_ADDR_M` of [location], or with no point to tell. */
+        fun houseNear(location: LatLng): Boolean =
+            house && (at == null || at.distanceTo(location) <= app.vela.core.data.OfflineAddressStore.REV_ADDR_M)
     }
 
     /** A pack answer as a pin, the shape [nominatimReverse] builds. The matched house's own point
@@ -684,7 +702,7 @@ class GoogleMapsDataSource @Inject constructor(
         }
     } }
 
-    private suspend fun nominatimReverse(location: LatLng): Place? = NOMINATIM.pass { io {
+    private suspend fun nominatimReverse(location: LatLng): NominatimAnswer? = NOMINATIM.pass { io {
         // OpenStreetMap's Nominatim — keyless, on-ethos (open data), and a stable
         // documented API, so unlike the Google endpoints it needs no recalibration.
         // Best-effort: any failure (network, rate-limit, no match) → null. Lookups start at
@@ -704,13 +722,15 @@ class GoogleMapsDataSource @Inject constructor(
             val matched = runCatching {
                 LatLng((root["lat"] as JsonPrimitive).content.toDouble(), (root["lon"] as JsonPrimitive).content.toDouble())
             }.getOrNull()
-            Place(
+            val house = str("house_number") != null
+            val pin = Place(
                 id = "pin:${location.lat},${location.lng}",
                 name = street ?: city ?: "Dropped pin",
                 location = location,
                 address = addressLine,
-                addressAt = matched?.takeIf { str("house_number") != null && it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M },
+                addressAt = matched?.takeIf { house && it.distanceTo(location) in ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M },
             )
+            NominatimAnswer(pin, house, matched)
         }.getOrNull()
     } }
 

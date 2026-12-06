@@ -311,7 +311,10 @@ ones before it have no answer:
 
 Offline (the app's `offlineNow()`) only 1 and 3 are asked. A pack answer that names only the
 street is used when Nominatim is not asked or has nothing; online, Nominatim's answer wins, since
-it usually has the house number. The app sets the cache, the packs and the offline test on the
+it usually has the house number. A pack's estimated number (below) is used offline and when
+Nominatim fails. Online it gives way only to a Nominatim house number matched within
+`REV_ADDR_M` (60 m) of the point, or given with no point: Nominatim reads OSM's interpolation
+lines, which the packs lack, while a farther house is one the packs passed over. The app sets the cache, the packs and the offline test on the
 data source at startup (`pinCache`, `addressPacks`, `online`). `fillUnlinkedAddress` asks the
 packs itself and passes `packs = false`.
 
@@ -340,16 +343,41 @@ packs itself and passes `packs = false`.
   `{key, savedAtMs, name, address, atLat, atLng}`. The key is the point rounded to 0.0001°
   (`CELLS_PER_DEG`, 11 m north to south). An answer is kept `MAX_AGE_MS` (30 days), at most
   `MAX_ENTRIES` (2000) with the oldest dropped first; the file is rewritten whole on each new
-  answer (`AtomicFiles`). Answers from Google, a pack house number and Nominatim are kept. A
-  failure and the street-only pack answer are not, so the next look online asks again. A kept
+  answer (`AtomicFiles`). Answers from Google, a pack house number, Nominatim, and a pack
+  estimate chosen over Nominatim's answer are kept. A failure, and a street-only or estimated
+  pack answer used for want of Nominatim, are not, so the next look online asks again. A kept
   answer comes back as a pin at the pressed point, its `addressAt` checked against that point.
   "Clear history", "Clear map cache" and Android's Clear cache empty it.
 - The packs (`OfflineAddressStore.reverseHit`): the nearest mapped house within `REV_ADDR_M`
-  (60 m), else the nearest street centerline point within `REV_STREET_M` (150 m), from the
-  store's own index and every installed pack, with the city, state and ZIP filled in
-  (`completeAddress`). It is a house-number answer when the row has a number and a street. The
-  pin: `id` `pin:<lat>,<lng>`, the name the street line, the address the whole line, and
-  `addressAt` the house's own point under the same 5 to 150 m rule.
+  (60 m), else an estimated number between two mapped houses (below), else the nearest street
+  centerline point within `REV_STREET_M` (150 m), from the store's own index and every
+  installed pack, with the city, state and ZIP filled in (`completeAddress`). It reads a box
+  `HouseNumberEstimate.REACH_M` (250 m) each way. It is a house-number answer when the row has
+  a number and a street. The pin: `id` `pin:<lat>,<lng>`, the name the street line, the address
+  the whole line, and `addressAt` the house's own point under the same 5 to 150 m rule.
+  `reverseGeocode`, which fills a business's missing address, keeps its 0.0016° box and never
+  estimates.
+- The estimate (`HouseNumberEstimate`, rows within `REACH_M`): each street name is its own
+  group, so houses around a corner are never mixed. A line is fitted through the street's
+  centerline points, with its houses too when the points span under `LINE_SPAN_M` (60 m). The
+  point and each house with a plain number ("1451", "1451A") are placed along it and to one
+  side. A side whose houses, two or more, are at least `PARITY_SHARE` (80%) odd or even keeps
+  that parity; a side with at most one house takes the other parity of the far side. The
+  neighbors are the nearest houses before and after the point along the street, of the point's
+  side and parity when that side has both, else of either side. They are blended by distance
+  along the street and rounded to the nearest whole number of the side's parity strictly
+  between theirs. Among streets with an estimate, the one nearest the point wins.
+- No estimate when the street has under two centerline points in reach or bends more than
+  `STRAIGHT_M` (25 m) off the line; the point is over `OFF_STREET_M` (50 m) from the
+  centerline, or another street passes nearer; a neighbor is missing; the neighbors are over
+  `MAX_GAP_M` (300 m, as `INTERP_MAX_GAP_M`) apart; another street meets the line between them
+  (a point within `CROSS_NEAR_M`, 20 m, of it, or two points under `CHORD_M`, 250 m, apart on
+  either side of it), since numbers jump or restart at a corner; the numbers turn back past a
+  neighbor (the next house of its parity on the same block); or no number is left between
+  them.
+- An estimate's name is the plain number and street ("1459 W Covell Blvd"), as Google's card
+  writes an estimated number. No word marks it: the text is saved, shared and geocoded again,
+  and is never translated. It sets no `addressAt`, since no house stands at that point.
 
 ### 3.2 Search response
 
@@ -8901,8 +8929,8 @@ a number is the compiled default.
   `bikeShareRefreshSec` and `bikeShareGroupsMin`.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
   switched off it without an update, and asks for caching. It answers a point's address when
-  the phone's earlier answers, Google (unless it is off) and the address packs have no house
-  number for it (3.1). Its answers are kept 30 days (`PinAddressCache`). `NominatimGate`, shared by every Nominatim
+  the phone's earlier answers, Google (unless it is off) and the address packs have no mapped
+  house number for it (3.1). Its answers are kept 30 days (`PinAddressCache`). `NominatimGate`, shared by every Nominatim
   lookup, starts this phone's lookups at least `nominatimGapMs`
   apart in the order they came: 0 by default, which spaces nothing, and 1000 to 10000 ms when a
   bundle sets it above 0. A caller waits its turn and none is dropped; one canceled while it

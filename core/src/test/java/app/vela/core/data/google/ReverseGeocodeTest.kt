@@ -325,6 +325,63 @@ class ReverseGeocodeTest {
         assertEquals("1451 West Covell Boulevard", nominatimCache.get(at)!!.name)
     }
 
+    // ---- A number the packs estimated between two houses ----
+
+    private val packEstimate = OfflineAddressStore.ReverseHit(
+        street = "17 Market St", address = "17 Market St, San Francisco, CA 94105", house = false, at = null, estimate = true,
+    )
+
+    /** Nominatim naming the fixture house matched at ([lat], [lng]); without a number when not [house]. */
+    private fun nominatimAt(lat: Double, lng: Double, house: Boolean = true): (Request) -> Response = { r ->
+        val number = if (house) "\"house_number\":\"1451\"," else ""
+        reply(r, 200, """{"lat":"$lat","lon":"$lng","address":{$number"road":"West Covell Boulevard","city":"Davis","state":"California","postcode":"95616"}}""")
+    }
+
+    @Test fun anEstimateIsUsedOfflineAndNotKept() = flags {
+        val cache = newCache()
+        val pin = source(cache, packs = packEstimate, online = false).ask()!!
+        assertEquals(listOf("packs"), order)
+        assertEquals("17 Market St", pin.name)
+        assertEquals("17 Market St, San Francisco, CA 94105", pin.address)
+        assertEquals("pin:37.788,-122.401", pin.id)
+        assertNull(pin.addressAt)
+        assertNull(cache.get(at))
+    }
+
+    @Test fun onlineNominatimBeatsAnEstimateOnlyWithAHouseNearThePoint() = flags(noGoogle = true) {
+        // A house 11 m off, or a number with no point to tell: Nominatim's.
+        for (answer in listOf(nominatimAt(37.7881, -122.401), { r: Request -> reply(r, 200, nominatim) })) {
+            order.clear()
+            assertEquals("1451 West Covell Boulevard", source(packs = packEstimate, nominatimAnswer = answer).ask()!!.name)
+            assertEquals(listOf("packs", "nominatim"), order)
+        }
+        // A house 167 m off, or the road alone: the estimate, kept like any answer.
+        for (answer in listOf(nominatimAt(37.7895, -122.401), nominatimAt(37.7881, -122.401, house = false))) {
+            order.clear()
+            val cache = newCache()
+            val pin = source(cache, packs = packEstimate, nominatimAnswer = answer).ask()!!
+            assertEquals(listOf("packs", "nominatim"), order)
+            assertEquals("17 Market St", pin.name)
+            assertNull(pin.addressAt)
+            assertEquals("17 Market St", cache.get(at)!!.name)
+        }
+        // Nominatim failing: the estimate, not kept, so the next look asks again.
+        order.clear()
+        val cache = newCache()
+        assertEquals("17 Market St", source(cache, packs = packEstimate, nominatimAnswer = { reply(it, 503) }).ask()!!.name)
+        assertEquals(listOf("packs", "nominatim"), order)
+        assertNull(cache.get(at))
+    }
+
+    @Test fun withGoogleAnEstimateWaitsForGoogle() = flags {
+        assertEquals("55 New Montgomery St", source(packs = packEstimate).ask()!!.name)
+        assertEquals(listOf("google"), order)
+        order.clear()
+        val pin = source(packs = packEstimate, googleAnswer = { reply(it, 500) }, nominatimAnswer = nominatimAt(37.7895, -122.401)).ask()!!
+        assertEquals(listOf("google", "packs", "nominatim"), order)
+        assertEquals("17 Market St", pin.name)
+    }
+
     @Test fun aCallerThatAskedThePacksSkipsThem() = flags(noGoogle = true) {
         val pin = source(packs = packHouse).ask(packs = false)!!
         assertEquals(listOf("nominatim"), order)

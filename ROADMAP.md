@@ -972,11 +972,18 @@ off the list when it has been.
 - Address lookups without Google and without Nominatim (SPEC 3.1, Reverse geocoding). Nominatim's
   policy limits the whole app to one lookup a second and asks for caching. Built: a phone cache of
   earlier answers (`PinAddressCache`, 30 days, 2000 answers) asked first, and the downloaded
-  address packs asked before Nominatim; a house number from the packs ends the search. Unit
-  tests for the order, the cache's age, cap and cells, and the street-only answer online and
-  offline. Not yet seen on a phone: a second pin on the same spot asking nothing, a pin in a
-  downloaded region without Google, offline pins, and the clear buttons. Planned: house-number
-  tiles baked in CI and served as static files, asked before Nominatim.
+  address packs asked before Nominatim; a house number from the packs ends the search. With no
+  house within 60 m, the packs estimate the number between the two nearest houses of the street
+  on the point's side (`HouseNumberEstimate`); online, Nominatim replaces it only with a house
+  within 60 m of the point. Unit tests for the order, the cache's age, cap and cells, the
+  street-only answer and the estimate online and offline, and the estimate's rules on synthetic
+  rows (mid-block, parity per side, neighbors too far apart, one neighbor, a corner, an
+  intersection). Not yet seen on a phone: a second pin on the same spot asking nothing, a pin in
+  a downloaded region without Google, offline pins, an estimated pin, and the clear buttons. Not
+  yet measured on a real pack: how often the estimate answers and how far it lands from the
+  real number. Planned: house-number tiles baked in CI and served as static files, asked before
+  Nominatim; OSM's `addr:interpolation` lines in the place packs (the bake drops them today),
+  asked before the two-house estimate.
 
 ### Open from the October 2026 audit
 
