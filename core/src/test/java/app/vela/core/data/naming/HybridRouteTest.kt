@@ -326,6 +326,95 @@ class HybridRouteTest {
         assertTrue("the shared right turn is inside a stretch: $st", st.any { 555.0 >= it.fromM && 555.0 <= it.toM })
     }
 
+    // A freeway north along the open route. Google takes an exit at 2 km whose ramp runs 8 m beside
+    // the freeway (inside OFF_M and TIGHT_M) to a fork at about 2.27 km, keeps left there (the
+    // other branch bears off harder) and bears off east. The open route goes straight on with no
+    // step at the gore, so Google's line leaves it only past the fork.
+    private val gore = p(0.018, 0.0)
+    private val rampFork = p(0.0204, 0.000092)
+    private val exitLine = listOf(p(0.0, 0.0), gore, p(0.0185, 0.000092), rampFork, p(0.0225, 0.0006), p(0.024, 0.004), p(0.04, 0.004))
+    private val goreM get() = HybridRoute.lengthOf(listOf(p(0.0, 0.0), gore))
+    private val forkM get() = HybridRoute.lengthOf(listOf(p(0.0, 0.0), gore, p(0.0185, 0.000092), rampFork))
+    private val straightOn = route(openLine, listOf(man(ManeuverType.DEPART, p(0.0, 0.0), 4440.0, "I 80"), man(ManeuverType.ARRIVE, p(0.04, 0.0), 0.0)), RouteSource.OSRM)
+    private val exit4 = app.vela.core.model.ExitSign(gore, "4", "Covell Blvd", left = false)
+
+    @Test fun anExitWhoseGoreIsOnTheOpenRoutesPartGetsAStretchBackToBeforeIt() {
+        // Without Google's exit the stretch begins near the fork on the ramp, past the gore.
+        val plain = HybridRoute.stretchesFor(exitLine, straightOn)
+        assertEquals(1, plain.size)
+        assertTrue("from ${plain[0].fromM}, gore $goreM", plain[0].fromM > goreM)
+        // With it, the stretch reaches back onto the freeway before the gore.
+        val st = HybridRoute.stretchesFor(exitLine, straightOn, exits = listOf(exit4))
+        assertEquals(1, st.size)
+        assertTrue("from ${st[0].fromM}, gore $goreM", st[0].fromM <= goreM - 150.0)
+        assertEquals(plain[0].toM, st[0].toM, 1.0)
+    }
+
+    @Test fun theExitIsSaidOnceItsStretchReachesBackOverTheGore() {
+        val google = route(exitLine, emptyList(), RouteSource.GOOGLE_NAMED).copy(exitSigns = listOf(exit4))
+        // What the matcher gives for the stretch: the exit when the slice starts before the gore,
+        // and the keep left at the fork on the ramp.
+        fun named(s: HybridRoute.Stretch, withExit: Boolean) = s to listOfNotNull(
+            man(ManeuverType.DEPART, p(0.0, 0.0), (if (withExit) goreM else forkM) - s.fromM),
+            if (withExit) Maneuver(ManeuverType.RAMP_RIGHT, "Take exit 4 toward Covell Blvd", gore, forkM - goreM, 15.0) else null,
+            Maneuver(ManeuverType.KEEP_LEFT, "Keep left toward Covell Blvd", rampFork, 2000.0, 90.0),
+            man(ManeuverType.ARRIVE, p(0.04, 0.004), 0.0),
+        )
+        fun unsaid(r: app.vela.core.model.Route): List<HybridRoute.GoogleStep> {
+            var at = 0.0
+            return HybridRoute.googleStepsWithout(r.maneuvers.map { m -> HybridRoute.StepAt(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)).also { at += m.distanceMeters } }, exitLine, listOf(exit4), emptyList())
+        }
+        // The stretch as it was: its steps begin at the fork, and the exit has no step.
+        val before = HybridRoute.stitch(google, straightOn, listOf(named(HybridRoute.stretchesFor(exitLine, straightOn).single(), withExit = false)))!!
+        assertTrue(before.maneuvers.none { it.type == ManeuverType.RAMP_RIGHT })
+        assertEquals(1, unsaid(before).size)
+        // Widened back over the gore, the stretch's own exit step is kept, at the gore.
+        val st = HybridRoute.stretchesFor(exitLine, straightOn, exits = google.exitSigns).single()
+        val after = HybridRoute.stitch(google, straightOn, listOf(named(st, withExit = true)))!!
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.RAMP_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.ARRIVE), after.maneuvers.map { it.type })
+        assertEquals(goreM, after.maneuvers[0].distanceMeters, 30.0)
+        assertTrue(unsaid(after).isEmpty())
+    }
+
+    @Test fun anExitTheOpenRouteAlreadySaysAddsNoStretch() {
+        val takes = route(
+            exitLine,
+            listOf(
+                man(ManeuverType.DEPART, p(0.0, 0.0), 2000.0, "I 80"),
+                Maneuver(ManeuverType.RAMP_RIGHT, "Take exit 4 toward Covell Blvd", gore, 2700.0, 150.0),
+                man(ManeuverType.ARRIVE, p(0.04, 0.004), 0.0),
+            ),
+            RouteSource.OSRM,
+        )
+        assertTrue(HybridRoute.stretchesFor(exitLine, takes, exits = listOf(exit4)).isEmpty())
+        // Google's exit on the other side, with no number to tie it to this one, is not this one.
+        assertEquals(1, HybridRoute.stretchesFor(exitLine, takes, exits = listOf(exit4.copy(left = true, number = null))).size)
+        // Google's point for the exit 250 m past the router's step, outside the window that starts
+        // 150 m before Google's point: the exit's own number still says it is this one.
+        val late = exit4.copy(at = p(0.02025, 0.000092))
+        assertTrue(HybridRoute.stretchesFor(exitLine, takes, exits = listOf(late)).isEmpty())
+        assertEquals(1, HybridRoute.stretchesFor(exitLine, takes, exits = listOf(late.copy(number = "5"))).size)
+    }
+
+    @Test fun aGoogleTurnTheOpenRouteDoesNotSayGetsAStretch() {
+        // North 1.1 km, a right-angle right, east 1.3 km: both routes, and the open router says
+        // nothing at the corner.
+        val corner = p(0.01, 0.0)
+        val line = listOf(p(0.0, 0.0), corner, p(0.01, 0.015))
+        val cornerM = HybridRoute.lengthOf(listOf(p(0.0, 0.0), corner))
+        val silent = route(line, listOf(man(ManeuverType.DEPART, p(0.0, 0.0), 2400.0, "First St"), man(ManeuverType.ARRIVE, p(0.01, 0.015), 0.0)), RouteSource.OSRM)
+        val right = app.vela.core.model.StepName(corner, "B Street", left = false)
+        assertTrue(HybridRoute.stretchesFor(line, silent).isEmpty())
+        val st = HybridRoute.stretchesFor(line, silent, turns = listOf(right)).single()
+        assertTrue("$st", st.fromM <= cornerM - 60.0 && st.toM >= cornerM + 60.0)
+        // The open router's own right turn there is that turn.
+        val says = route(line, listOf(man(ManeuverType.DEPART, p(0.0, 0.0), cornerM, "First St"), man(ManeuverType.TURN_RIGHT, corner, 1300.0, "B Street"), man(ManeuverType.ARRIVE, p(0.01, 0.015), 0.0)), RouteSource.OSRM)
+        assertTrue(HybridRoute.stretchesFor(line, says, turns = listOf(right)).isEmpty())
+        // A Google step with a side where the line does not bend (a keep on a straight road) is no turn.
+        val keep = app.vela.core.model.StepName(p(0.005, 0.0), "First St", left = true)
+        assertTrue(HybridRoute.stretchesFor(line, silent, turns = listOf(keep)).isEmpty())
+    }
+
     @Test fun theStepsLengthsAddUpToWhereEachTurnIs() {
         // A stretch from the trip's start whose matched path begins 90 m along the line.
         val g = route(listOf(p(0.0, 0.0), p(0.01, 0.0), p(0.01, 0.01)), emptyList(), RouteSource.GOOGLE_NAMED)

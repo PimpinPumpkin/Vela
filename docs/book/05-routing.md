@@ -82,6 +82,14 @@ nearest that exit; an on-ramp just past it is not. A step is used only if the op
 arrives at it and leaves it along Google's line (80 m before, up to 400 m after). A step that
 fails gets a stretch of its own, so no step is dropped without something covering its place.
 
+Google's reply lists its own exits and turns too, and each one needs a step. An exit with no
+open-router step to its side from 150 m before Google's point to 400 m after, or a turn (where
+Google's line bends 45 degrees or more) with none within 60 m, gets a stretch around it, so the
+stretch's steps say it. An exit ramp can run beside the freeway, inside the 15 m test, all the
+way to a fork on the ramp; the stretch then began at that fork, the exit's gore sat on the open
+router's part of the line, where its route went straight on with no step, and only the fork was
+said. After the stitch the same check counts what is still missing, for the trip file.
+
 With no stretches at all, the open router's route is the route, with Google's time and traffic
 colors on it.
 

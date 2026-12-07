@@ -200,8 +200,17 @@ object HybridRoute {
      * where the routes part. Without this such a step was simply dropped and, when both routes
      * make the turn and Google leaves that street 200 m later, nobody said it (end-to-end
      * study, 2026-10-02).
+     *
+     * Then every exit in Google's own steps ([exits], `Route.exitSigns`) and every turn ([turns],
+     * `Route.stepNames` with a side) that the open route has no step for gets a stretch around it
+     * too, unless one already reaches round it ([googleUncovered]): the stretch's naming then says
+     * it. An exit whose gore lay on the open route's part of the line, with Google's line leaving
+     * the open route only at a fork on the ramp past it, was never said.
      */
-    fun stretchesFor(google: List<LatLng>, open: Route): List<Stretch> {
+    fun stretchesFor(
+        google: List<LatLng>, open: Route,
+        exits: List<app.vela.core.model.ExitSign> = emptyList(), turns: List<app.vela.core.model.StepName> = emptyList(),
+    ): List<Stretch> {
         val base = stretches(google, open.polyline)
         if (google.size < 2 || open.polyline.size < 2) return base
         val cum = cumulative(google)
@@ -210,21 +219,124 @@ object HybridRoute {
         val openMs = open.maneuvers
         val openCum = cumulative(open.polyline)
         val more = ArrayList<Stretch>(base)
+        // Each open step's place on Google's line, for Google's own steps below.
+        val openSteps = ArrayList<StepAt>()
         var openAt = 0.0
         for ((k, man) in openMs.withIndex()) {
             val here = openAt
             openAt += man.distanceMeters
             if (k == 0 || k == openMs.lastIndex) continue
             val a = grid.along(man.location, SNAP_M) ?: continue
+            openSteps += StepAt(a, man.type, app.vela.core.nav.ExitLabel.of(man.instruction))
             if (base.any { a >= it.fromM && a <= it.toM }) continue
             val (bk, on) = unvouched(openMs, k, here, grid, open.polyline, openCum) ?: continue
             more += Stretch((a - bk - PAD_M).coerceAtLeast(0.0), (a + on + PAD_M).coerceAtMost(total))
         }
+        more += googleUncovered(google, cum, grid, openSteps, more, exits, turns)
         if (more.size == base.size) return base
         val out = ArrayList<Stretch>()
         for (r in more.sortedBy { it.fromM }) {
             val last = out.lastOrNull()
             if (last != null && r.fromM <= last.toM) out[out.lastIndex] = Stretch(last.fromM, maxOf(last.toM, r.toM)) else out += r
+        }
+        return out
+    }
+
+    /** A Google turn counts only where its line bends at least this much within [FLAT_REACH_M]:
+     *  a corner, not a keep or a lane that drifts aside. */
+    private const val GOOGLE_TURN_DEG = 45.0
+    /** A step this close to a Google turn's point is that turn. */
+    private const val GOOGLE_TURN_M = 60.0
+
+    /** One of Google's own steps with no step for it: [atM] along Google's line, an [exit] or a turn. */
+    data class GoogleStep(val atM: Double, val exit: Boolean)
+
+    /** A step placed on Google's line for [googleStepsWithout]: [atM] along it, its [type], and the
+     *  exit number its words carry ([app.vela.core.nav.ExitLabel]). */
+    data class StepAt(val atM: Double, val type: ManeuverType, val exit: String? = null)
+
+    /** A step with Google's exit number counts for that exit this far either side of its point:
+     *  the router's step sits at the gore, Google's where the exit lane starts, and on a captured
+     *  Boston line the two were 252 m apart. */
+    private const val SAME_EXIT_NUMBER_M = 600.0
+
+    /**
+     * Google's own steps on [line] that [steps] (each step's place along [line] and its type) have
+     * no step for: an exit of [exits] with none to its side from [EXIT_SIGN_EARLY_M] before its
+     * point to [EXIT_SIGN_LATE_M] after (the window [numberOpenExits] reads Google's exits in) and
+     * none with its exit number within [SAME_EXIT_NUMBER_M], and a turn of [turns] that has a side, where the line bends at least [GOOGLE_TURN_DEG], with
+     * none within [GOOGLE_TURN_M]. A merge, a roundabout or a U-turn counts for either side, and
+     * so does any step for an exit whose side Google does not give. A straight on, a start or an
+     * arrival counts for none. The trip's own first and last [FLAT_CHECK_FROM_M] are left out.
+     */
+    fun googleStepsWithout(
+        steps: List<StepAt>, line: List<LatLng>,
+        exits: List<app.vela.core.model.ExitSign>, turns: List<app.vela.core.model.StepName>,
+    ): List<GoogleStep> {
+        if (line.size < 2 || (exits.isEmpty() && turns.none { it.left != null })) return emptyList()
+        val cum = cumulative(line)
+        return googleStepsWithout(steps, line, cum, RouteGeometry.SegmentGrid(line, cum), exits, turns)
+    }
+
+    private fun googleStepsWithout(
+        steps: List<StepAt>, line: List<LatLng>, cum: DoubleArray, grid: RouteGeometry.SegmentGrid,
+        exits: List<app.vela.core.model.ExitSign>, turns: List<app.vela.core.model.StepName>,
+    ): List<GoogleStep> {
+        val total = cum.last()
+        val out = ArrayList<GoogleStep>()
+        for (sg in exits) {
+            val g = grid.along(sg.at, SNAP_M) ?: continue
+            val number = sg.number?.trim()?.uppercase()
+            if (steps.none { s ->
+                    (s.atM - g in -EXIT_SIGN_EARLY_M..EXIT_SIGN_LATE_M && saysSide(s.type, sg.left)) ||
+                        (number != null && s.exit == number && kotlin.math.abs(s.atM - g) <= SAME_EXIT_NUMBER_M)
+                }) out += GoogleStep(g, true)
+        }
+        for (sn in turns) {
+            val left = sn.left ?: continue
+            val g = grid.along(sn.at, SNAP_M) ?: continue
+            if (g < FLAT_CHECK_FROM_M || g > total - FLAT_CHECK_FROM_M) continue
+            var most = 0.0
+            var o = -FLAT_REACH_M
+            while (o <= FLAT_REACH_M) {
+                most = maxOf(most, kotlin.math.abs(app.vela.core.nav.StepAudit.bendAt(line, cum, g + o)))
+                o += 10.0
+            }
+            if (most < GOOGLE_TURN_DEG) continue
+            if (steps.none { kotlin.math.abs(it.atM - g) <= GOOGLE_TURN_M && saysSide(it.type, left) }) out += GoogleStep(g, false)
+        }
+        return out.sortedBy { it.atM }
+    }
+
+    /** Whether a step of type [t] can be the one Google gives to side [left] (null: either). */
+    private fun saysSide(t: ManeuverType, left: Boolean?): Boolean = when (t) {
+        ManeuverType.MERGE, ManeuverType.ROUNDABOUT, ManeuverType.EXIT_ROUNDABOUT, ManeuverType.UTURN -> true
+        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT,
+        ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.RAMP_LEFT -> left != false
+        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT,
+        ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT, ManeuverType.RAMP_RIGHT -> left != true
+        else -> false
+    }
+
+    /**
+     * The stretches [stretchesFor] adds for Google's own steps that the open route ([openSteps],
+     * each step's place on [google] and its type) has no step for ([googleStepsWithout]). An exit
+     * gets one from [EXIT_SIGN_EARLY_M] plus [PAD_M] before Google's point to [EXIT_SIGN_LATE_M]
+     * plus [PAD_M] after, so that wherever its gore is in that window the slice reaches the road
+     * before it; a turn gets [PAD_M] either side. None where a stretch in [have] already reaches
+     * from that start to the window's end (to [PAD_M] past a turn).
+     */
+    private fun googleUncovered(
+        google: List<LatLng>, cum: DoubleArray, grid: RouteGeometry.SegmentGrid, openSteps: List<StepAt>,
+        have: List<Stretch>, exits: List<app.vela.core.model.ExitSign>, turns: List<app.vela.core.model.StepName>,
+    ): List<Stretch> {
+        val total = cum.last()
+        val out = ArrayList<Stretch>()
+        for (g in googleStepsWithout(openSteps, google, cum, grid, exits, turns)) {
+            val from = (g.atM - (if (g.exit) EXIT_SIGN_EARLY_M else 0.0) - PAD_M).coerceAtLeast(0.0)
+            val reach = (g.atM + if (g.exit) EXIT_SIGN_LATE_M else PAD_M).coerceAtMost(total)
+            if ((have + out).any { it.fromM <= from && it.toM >= reach }) continue
+            out += Stretch(from, (g.atM + (if (g.exit) EXIT_SIGN_LATE_M else 0.0) + PAD_M).coerceAtMost(total))
         }
         return out
     }

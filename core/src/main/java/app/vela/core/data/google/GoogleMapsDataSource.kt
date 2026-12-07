@@ -1505,8 +1505,10 @@ class GoogleMapsDataSource @Inject constructor(
             } else null
             val gHyb = banCheck?.first ?: gTop
             banCheck?.second?.let { o -> runCatching { android.util.Log.i("VelaDirections", "turn bans: ${o.banned} of ${o.candidates} asked (${o.known} known), ${o.spliced} replaced (+${o.extraM.toInt()} m), ${o.kept.size} kept and marked" + (if (o.late) ", routers late" else "")) } }
+            // Google's own exits and turns go in too: one the open route has no step for gets a
+            // stretch, so it is named and said.
             val hybridStretches = if (mode == TravelMode.DRIVE && open.isNotEmpty() && gHyb != null && gHyb.polyline.size >= 5)
-                app.vela.core.data.naming.HybridRoute.stretchesFor(gHyb.polyline, open.first()) else emptyList()
+                app.vela.core.data.naming.HybridRoute.stretchesFor(gHyb.polyline, open.first(), gHyb.exitSigns, gHyb.stepNames) else emptyList()
             // Which stretch ends the trip is read off the line's own length: stretches are meters
             // along the line, and Google's stated distance is not.
             val gLineM = if (hybridStretches.isEmpty() || gHyb == null) 0.0 else app.vela.core.data.naming.HybridRoute.lengthOf(gHyb.polyline)
@@ -1651,6 +1653,15 @@ class GoogleMapsDataSource @Inject constructor(
                     app.vela.core.data.naming.StretchNamer.Source.BARE -> stretchSource[2]++
                 }
             }
+            // Google's own exits and turns that still have no step in the hybrid (a stretch whose
+            // naming did not give one), counted for the trip file.
+            val googleUnsaid = hybridBuilt?.let { h ->
+                var at = 0.0
+                app.vela.core.data.naming.HybridRoute.googleStepsWithout(
+                    h.maneuvers.map { m -> app.vela.core.data.naming.HybridRoute.StepAt(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)).also { at += m.distanceMeters } },
+                    gHyb!!.polyline, gHyb.exitSigns, gHyb.stepNames,
+                ).size
+            } ?: 0
             // How the steps were made rides on the route into the trip file (Route.made): which
             // source named each stretch, how long it took, and whether the deadline passed first.
             val hybrid = hybridBuilt?.copy(
@@ -1660,6 +1671,7 @@ class GoogleMapsDataSource @Inject constructor(
                     "stretchM=${hybridStretches.sumOf { it.toM - it.fromM }.toInt()}",
                     "matched=${stretchSource[0]}", "tiled=${stretchSource[1]}", "bare=${stretchSource[2]}", "lanes=${stretchSource[3]}",
                     "unchecked=${stretchNames[3]}".takeIf { stretchNames[3] > 0 },
+                    "gUnsaid=$googleUnsaid".takeIf { googleUnsaid > 0 },
                     "naming=${System.currentTimeMillis() - tHybrid}ms",
                     "nudged=${nudgedM.get()}m".takeIf { nudgedM.get() > 0 },
                     "namingLate".takeIf { !namedInTime },
@@ -1673,7 +1685,7 @@ class GoogleMapsDataSource @Inject constructor(
             if (hybridStretches.isNotEmpty()) runCatching {
                 android.util.Log.i("VelaDirections", "google line: ${hybridStretches.size} stretch(es) off the open route, " +
                     "${hybridStretches.sumOf { it.toM - it.fromM }.toInt()} m of ${gLineM.toInt()} m (Google states ${gTop?.distanceMeters?.toInt()} m), " +
-                    (if (hybrid != null) "hybrid ${hybrid.maneuvers.size} steps (open ${open.first().maneuvers.size}); stretches matched ${stretchSource[0]} (${stretchSource[3]} with lane detail), from tiles ${stretchSource[1]}, bare ${stretchSource[2]}; their turn names kept ${stretchNames[0]} renamed ${stretchNames[1]} dropped ${stretchNames[2]}, no edges for ${stretchNames[3]}, off the line in ${untrusted.size} place(s), ${nudgedM.get()} m drawn on the roads' middle" else "NOT placed, older path") +
+                    (if (hybrid != null) "hybrid ${hybrid.maneuvers.size} steps (open ${open.first().maneuvers.size}); stretches matched ${stretchSource[0]} (${stretchSource[3]} with lane detail), from tiles ${stretchSource[1]}, bare ${stretchSource[2]}; their turn names kept ${stretchNames[0]} renamed ${stretchNames[1]} dropped ${stretchNames[2]}, no edges for ${stretchNames[3]}, off the line in ${untrusted.size} place(s), ${nudgedM.get()} m drawn on the roads' middle, Google's exits and turns with no step $googleUnsaid" else "NOT placed, older path") +
                     " in ${System.currentTimeMillis() - tHybrid} ms")
                 // Do the steps describe Google's line? Counts only (StepAudit).
                 if (hybrid != null) {

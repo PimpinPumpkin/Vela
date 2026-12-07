@@ -1181,6 +1181,23 @@ sampled every 40 m and at the leg's end. A step that fails gets a stretch around
 open-router step is dropped without a stretch covering its place. With no stretches the open
 route goes out.
 
+Google's own exits (`Route.exitSigns`) and turns (`Route.stepNames` with a side) are checked
+against the open route's steps placed on Google's line (`HybridRoute.googleStepsWithout`). An
+exit is covered by a step to its side (a merge, roundabout or U-turn counts for either, and any
+step for an exit with no side) from `EXIT_SIGN_EARLY_M` (150 m) before Google's point to
+`EXIT_SIGN_LATE_M` (400 m) after it, the window `numberOpenExits` reads, or by a step with its exit
+number within `SAME_EXIT_NUMBER_M` (600 m) either side: Google's point is where the exit lane
+starts, and on the captured Boston line it was 252 m past the router's step. A turn counts only where
+Google's line bends at least `GOOGLE_TURN_DEG` (45 degrees) within 40 m of its point, and is
+covered by a step to its side within `GOOGLE_TURN_M` (60 m). One that is not covered gets a
+stretch, unless a stretch already reaches round it: an exit from 150 + `PAD_M` m before its point
+to 400 + `PAD_M` m after, a turn `PAD_M` either side. The stretch's naming then says it. Without
+this, an exit whose ramp runs within `TIGHT_M` of the open route's freeway up to a fork on the
+ramp got a stretch that began at the fork, and the exit itself was never said. The hybrid's own
+steps are checked the same way after the stitch:
+`Route.made` gets `gUnsaid=<n>` and the `VelaDirections` line the count of Google's exits and
+turns still with no step. `HybridRouteTest`.
+
 #### Steps for a stretch
 
 The first source that answers:

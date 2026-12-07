@@ -36,6 +36,64 @@ class NamingStudyTest {
         Area("Houston suburbs", 29.700, -95.560, 29.760, -95.470),
     )
 
+    /** Google's exits kept beside a captured line ([f]'s `<name>.exits`: lat,lng|number|signs|L or R). */
+    private fun exitsBeside(f: java.io.File): List<app.vela.core.model.ExitSign> =
+        java.io.File(f.parentFile, f.name.removeSuffix(".txt") + ".exits").takeIf { it.exists() }?.readLines().orEmpty().mapNotNull { row ->
+            val c = row.split("|").takeIf { it.size == 4 } ?: return@mapNotNull null
+            val (la, lo) = c[0].split(",").map { it.toDouble() }
+            app.vela.core.model.ExitSign(LatLng(la, lo), c[1].ifBlank { null }, c[2].ifBlank { null }, when (c[3]) { "L" -> true; "R" -> false; else -> null })
+        }
+
+    /** Google's step names kept beside a captured line ([f]'s `<name>.names`: lat,lng|road|L or R). */
+    private fun namesBeside(f: java.io.File): List<app.vela.core.model.StepName> =
+        java.io.File(f.parentFile, f.name.removeSuffix(".txt") + ".names").takeIf { it.exists() }?.readLines().orEmpty().mapNotNull { row ->
+            val c = row.split("|").takeIf { it.size == 3 } ?: return@mapNotNull null
+            val (la, lo) = c[0].split(",").map { it.toDouble() }
+            app.vela.core.model.StepName(LatLng(la, lo), c[1].ifBlank { null }, when (c[2]) { "L" -> true; "R" -> false; else -> null })
+        }
+
+    /**
+     * Google's own exits and turns on [line] that [route] has no step for: an exit with no step to
+     * its side from 150 m before its point to 400 m after and none with its number within 600 m, a turn (a side, and the line bending at
+     * least 45 degrees within 40 m) with none within 60 m. A merge, a roundabout or a U-turn counts
+     * for either side. Meters along the line, for a study note.
+     */
+    private fun googleStepsMissing(
+        route: app.vela.core.model.Route, line: List<LatLng>, exits: List<app.vela.core.model.ExitSign>, names: List<app.vela.core.model.StepName>,
+    ): List<String> {
+        val cum = app.vela.core.nav.RouteProjection.cumulative(line)
+        val grid = RouteGeometry.SegmentGrid(line, cum)
+        val total = cum.last()
+        val steps = ArrayList<Triple<Double, ManeuverType, String?>>()
+        var at = 0.0
+        for (m in route.maneuvers) { steps += Triple(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)); at += m.distanceMeters }
+        fun says(t: ManeuverType, left: Boolean?): Boolean = when (t) {
+            ManeuverType.MERGE, ManeuverType.ROUNDABOUT, ManeuverType.EXIT_ROUNDABOUT, ManeuverType.UTURN -> true
+            ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT, ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.RAMP_LEFT -> left != false
+            ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT, ManeuverType.RAMP_RIGHT -> left != true
+            else -> false
+        }
+        val out = ArrayList<String>()
+        for (e in exits) {
+            val g = grid.along(e.at, 40.0) ?: continue
+            val number = e.number?.trim()?.uppercase()
+            if (steps.none { (m, t, x) -> (m - g in -150.0..400.0 && says(t, e.left)) || (number != null && x == number && kotlin.math.abs(m - g) <= 600.0) }) {
+                out += "exit ${g.toInt()} m ${when (e.left) { true -> "L"; false -> "R"; null -> "?" }}"
+            }
+        }
+        for (n in names) {
+            val left = n.left ?: continue
+            val g = grid.along(n.at, 40.0) ?: continue
+            if (g < 50.0 || g > total - 50.0) continue
+            var most = 0.0
+            var o = -40.0
+            while (o <= 40.0) { most = maxOf(most, kotlin.math.abs(app.vela.core.nav.StepAudit.bendAt(line, cum, g + o))); o += 10.0 }
+            if (most < 45.0) continue
+            if (steps.none { (m, t, _) -> kotlin.math.abs(m - g) <= 60.0 && says(t, left) }) out += "turn ${g.toInt()} m ${if (left) "L" else "R"}"
+        }
+        return out
+    }
+
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
     private fun same(a: String, b: String): Boolean {
         val x = norm(a); val y = norm(b)
@@ -340,13 +398,16 @@ class NamingStudyTest {
         RouteGeometry.onLanesToNext = { a, b, kept -> changed += "lanes to next fork: ${a.type} ${laneMask(a.lanes)} -> ${laneMask(kept)} '${a.instruction}' (then ${b.type} ${laneMask(b.lanes)} '${b.instruction}', ${a.distanceMeters.toInt()} m)" }
         RouteGeometry.onStayOn = { a, b -> changed += "stay on: ${a.type} '${a.instruction}' -> ${b.type} '${b.instruction}' @${"%.5f,%.5f".format(a.location.lat, a.location.lng)}" }
         val src = IntArray(3); val audit = IntArray(5); val fitTotals = IntArray(3); val names = IntArray(3); var suspects = 0; var steps = 0; var lanes = 0; var turnsOnStretch = 0
+        var googleSteps = 0; var googleMissed = 0
         val notes = ArrayList<String>()
         for (f in dir.listFiles { x -> x.name.endsWith(".txt") }!!.sortedBy { it.name }) {
             val line = app.vela.core.data.google.PolylineCodec.decode(f.readText().trim())
             if (line.size < 5) continue
             val len = app.vela.core.nav.RouteProjection.cumulative(line).last()
+            // Google's exits and step names from the same reply, where they were kept beside the line.
             val google = app.vela.core.model.Route(
                 polyline = line, legs = emptyList(), distanceMeters = len, durationSeconds = len / 13.0, durationInTrafficSeconds = null,
+                exitSigns = exitsBeside(f), stepNames = namesBeside(f),
             )
             Thread.sleep(1100)
             val open = RouteGeometry.route(http, line.first(), line.last(), TravelMode.DRIVE).firstOrNull() ?: continue
@@ -354,9 +415,13 @@ class NamingStudyTest {
             // Baseline: the open router's own route down its own line, through the same replay.
             baseline += app.vela.core.nav.NavReplay.analyze(open, app.vela.core.location.DemoTrace.fromRoute(open.polyline).map { LatLng(it.lat, it.lng) })
                 .suspects.count { it.type != ManeuverType.STRAIGHT }
-            val st = HybridRoute.stretchesFor(line, open)
+            val st = HybridRoute.stretchesFor(line, open, google.exitSigns, google.stepNames)
             val tag = f.name.removeSuffix(".txt")
-            if (st.isEmpty()) { noStretch++; continue }
+            if (st.isEmpty()) {
+                noStretch++
+                open.maneuvers.fold(0.0) { m0, m -> println("STEP $tag open ${m0.toInt()} ${m.type} lanes=${laneMask(m.lanes)} | ${m.instruction}"); m0 + m.distanceMeters }
+                continue
+            }
             Thread.sleep(600)
             val openChecked = app.vela.core.data.ValhallaRouter.edges(http, open.polyline, timeoutMs = 20_000)
                 ?.let { app.vela.core.data.ValhallaRouter.recheck(open, it, keepUnplaced = true) } ?: open
@@ -382,6 +447,8 @@ class NamingStudyTest {
             val hybrid = if (named.any { it.second == null }) null else HybridRoute.stitch(google, openChecked, named.map { it.first to it.second!! }, untrusted)
             if (hybrid == null) { notPlaced++; notes += "$tag: NOT PLACED (${st.size} stretches)"; continue }
             steps += hybrid.maneuvers.size; lanes += hybrid.maneuvers.count { it.lanes.isNotEmpty() }
+            googleSteps += google.exitSigns.size + google.stepNames.size
+            googleStepsMissing(hybrid, line, google.exitSigns, google.stepNames).forEach { googleMissed++; notes += "$tag: GOOGLE STEP UNSAID $it" }
             // A sign still naming both directions of one route (RouteGeometry.exitTowardNext leaves
             // it when no fork past it picks one).
             val nav = app.vela.core.i18n.NavStringsRegistry.current()
@@ -418,6 +485,8 @@ class NamingStudyTest {
             rep.suspects.forEach { notes += "$tag: DRIVE [${it.index}] ${it.type} \"${it.instruction.take(50)}\" ${it.flags.joinToString("; ")}" }
             var at = 0.0
             println("LINES $tag ${len.toInt()} m, ${st.size} stretch(es), ${hybrid.maneuvers.size} steps | ${a.summary()} | drive suspects ${rep.suspects.size}")
+            // Every step, for diffing two runs.
+            hybrid.maneuvers.fold(0.0) { m0, m -> println("STEP $tag ${m0.toInt()} ${m.type} lanes=${laneMask(m.lanes)} | ${m.instruction}"); m0 + m.distanceMeters }
             if (System.getProperty("velaOne") != null) rep.summary().lines().forEach { println("LINES    $it") }
             if (System.getProperty("velaOne") != null) {
                 var stN = app.vela.core.nav.NavState()
@@ -429,6 +498,7 @@ class NamingStudyTest {
         println("LINES trips=$trips sameWay=$noStretch notPlaced=$notPlaced | stretches matched ${src[0]} tiles ${src[1]} bare ${src[2]} | matched turn names kept ${names[0]} renamed ${names[1]} bare ${names[2]}")
         println("LINES steps on the line: ${fitTotals[2]} routes changed, turns off their bend ${fitTotals[0]} -> ${fitTotals[1]}")
         println("LINES audit: ${audit[0]} turns, ${audit[1]} agree, ${audit[2]} other way, ${audit[3]} no bend, ${audit[4]} bends unsaid | drive suspects $suspects (the open router's own routes: $baseline) | steps $steps, with lanes $lanes")
+        println("LINES google steps on stitched lines: $googleSteps, exits or turns with no step: $googleMissed")
         notes.filterNot { " STRAIGHT " in it && "DRIVE" in it }.forEach { println("LINES $it") }
         app.vela.core.data.ValhallaRouter.onChanged = null
         RouteGeometry.onTurnLane = null
