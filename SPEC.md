@@ -1681,9 +1681,11 @@ second run changes nothing. The road the car is on is the end of the step before
 rename).
 
 - A fork or keep whose sign's first route (`NavStrings.signParts`, `routeKey`: I, US or a state
-  or provincial route and its number, however written) is that road says so: "Keep left to stay
-  on I 80 West" (`NavStrings.stayOn`). Read as "toward" the same road it sounded like a road to
-  join. Only the instruction changes; the no-street form keeps "Keep left".
+  or provincial route and its number, however written) is that road, with the same words after
+  the number (`routeKeyWithRest`: "I 80 West" is I 80, "I 80 Business" is not), says so: "Keep
+  left to stay on I 80 West" (`NavStrings.stayOn`). Read as "toward" the same road it sounded like
+  a road to join. A fork toward the business route of the road being driven keeps its sign
+  (`ForkRouteNamesTest`). Only the instruction changes; the no-street form keeps "Keep left".
 - A fork or keep with no sign, said "Keep right onto" the road the car is on (`stayOnKeep`),
   says "Keep right to stay on" it. LineNamer's link off a freeway and back onto it, and a
   router's fork with no sign, read as joining the road being driven. Only the language's plain

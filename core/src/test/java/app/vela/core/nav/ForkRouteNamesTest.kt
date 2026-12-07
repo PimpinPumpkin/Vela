@@ -68,6 +68,13 @@ class ForkRouteNamesTest {
         assertEquals("Keep left to stay on I 80 West", byName[2].instruction)
     }
 
+    @Test fun `a fork toward a business route of the road being driven is not staying on it`() {
+        val out = RouteGeometry.stayOnForks(steps("I 80 Business, Sacramento", "I 80"))
+        assertEquals("Keep left toward I 80 Business, Sacramento", out[2].instruction)
+        // On the business route, a fork toward it is.
+        assertEquals("Keep left to stay on I 80 Business", RouteGeometry.stayOnForks(steps("I 80 Business", "I 80 Business"))[2].instruction)
+    }
+
     @Test fun `a language with no stay-on line keeps its text`() {
         NavStringsRegistry.setLocale(Locale.forLanguageTag("sv"))
         val s = steps("I 80 West", "I 80")

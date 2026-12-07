@@ -954,12 +954,13 @@ object RouteGeometry {
             val prev = list[i - 1]
             val (name, ref) = prev.roadAt(prev.distanceMeters)
             if (name.isNullOrBlank() && ref.isNullOrBlank()) return@mapIndexed m
+            // By route and the words after its number: "I 80 West" is I 80, "I 80 Business" is not.
             val on = listOfNotNull(ref, name).flatMap { it.split(';', '/') }
-                .mapNotNull { app.vela.core.nav.routeKey(it) }.toSet()
+                .mapNotNull { app.vela.core.nav.routeKeyWithRest(it) }.toSet()
             val first = nav.signParts(m.instruction).firstOrNull { app.vela.core.nav.routeKey(it) != null }
             val out = when {
                 ramp -> stayOnRamp(m, ref, name, first, nav)
-                first != null -> if (app.vela.core.nav.routeKey(first) in on) nav.stayOn(m.instruction, first)?.let { m.copy(instruction = it) } else null
+                first != null -> if (app.vela.core.nav.routeKeyWithRest(first) in on) nav.stayOn(m.instruction, first)?.let { m.copy(instruction = it) } else null
                 else -> stayOnKeep(m, ref, name, nav)
             } ?: return@mapIndexed m
             onStayOn?.invoke(m, out)

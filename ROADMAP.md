@@ -1030,6 +1030,8 @@ off the list when it has been.
   phone or a drive, nor through a phone's own speech engine.
 - An exit whose sign names both directions of a route keeps its number and takes the direction
   and towns of the fork past it (SPEC 4.2, `disambiguateDest`). Unit tests. Not yet heard on a drive.
+- A fork toward a business route of the road being driven keeps its sign, not "stay on" (SPEC 4.2,
+  `stayOnForks`). Unit tests. Not yet heard on a drive.
 
 ### Open from the October 2026 audit
 
