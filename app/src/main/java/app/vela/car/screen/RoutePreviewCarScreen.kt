@@ -29,12 +29,14 @@ import kotlinx.coroutines.launch
 
 /** Route preview for a chosen destination: fetches routes via [app.vela.core.data.MapDataSource],
  *  lists them with live ETAs on a map showing the route framed, and on "Go" names the picked route
- *  and starts [NavSession]. */
+ *  and starts [NavSession]. [place], when the destination is a Google place, is asked for as the
+ *  place, so the route ends at its entrance as the phone's does ([app.vela.core.data.DestinationPlaces]). */
 class RoutePreviewCarScreen(
     carContext: CarContext,
     private val deps: CarDeps,
     private val destName: String,
     private val dest: LatLng,
+    private val place: app.vela.core.model.Place? = null,
 ) : Screen(carContext), DefaultLifecycleObserver {
 
     private var routes: List<Route> = emptyList()
@@ -147,6 +149,8 @@ class RoutePreviewCarScreen(
                 tries++
             }
             origin = from
+            // Reroutes and rechecks to the same point ask for the place too.
+            place?.let { p -> app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId) }
             routes = if (from == null) emptyList()
             else runCatching {
                 // The avoid settings (car Settings or the phone's chooser); without them a car

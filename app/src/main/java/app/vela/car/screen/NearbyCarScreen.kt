@@ -106,7 +106,7 @@ class NearbyCarScreen(
         p.fuelPrice?.let { row.addText(it) }
         return row
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location)) }
+            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location, p)) }
             .build()
     }
 

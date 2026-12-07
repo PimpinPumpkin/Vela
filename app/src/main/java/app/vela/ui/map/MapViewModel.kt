@@ -7148,7 +7148,7 @@ class MapViewModel @Inject constructor(
         // A Google place is asked for as the place, so the route ends at its entrance point
         // (DestinationPlaces); reroutes and rechecks to the same point ask the same way.
         (if (s.directionsReversed) s.directionsOrigin else s.selected)?.let { p ->
-            p.featureId?.let { fid -> app.vela.core.data.DestinationPlaces.remember(dest, listOfNotNull(p.name, p.address).filter { it.isNotBlank() }.joinToString(", "), fid) }
+            app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId)
         }
         // Stops are ALWAYS stored in travel order (swapDirections physically reverses the list), so no
         // per-call reversal here — display, reorder arrows and routing all agree on one order.

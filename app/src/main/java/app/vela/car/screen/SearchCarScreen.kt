@@ -112,7 +112,7 @@ class SearchCarScreen(
                             // NOT browsable — SearchTemplate rows are plain clickable results (browsable
                             // implies a drill-in sublist and isn't valid here). onClick pushes preview.
                             .setOnClickListener {
-                                screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location))
+                                screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location, p))
                             }
                             .build(),
                     )
@@ -198,7 +198,7 @@ class SearchCarScreen(
             val hit = runCatching { deps.mapDataSource.search(e.address, near).places.firstOrNull() }.getOrNull()
             searching = false
             if (hit != null) {
-                screenManager.push(RoutePreviewCarScreen(carContext, deps, e.name, hit.location))
+                screenManager.push(RoutePreviewCarScreen(carContext, deps, e.name, hit.location, hit))
             } else {
                 invalidate()
             }

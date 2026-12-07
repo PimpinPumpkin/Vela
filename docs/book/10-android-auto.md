@@ -254,8 +254,10 @@ OkHttp's per-host limit, because canceling a coroutine does not abort a call alr
 With no signal, or an empty answer, typed search reads the downloaded place packs and addresses.
 
 The route preview passes the avoid settings to the directions call and waits up to 15 s for a
-first fix. The template refuses a list without a Go action, so an empty result shows a plain
-message. Go names a provisional route first, the way the phone does. A row's time is rounded to
+first fix. A search or nearby result that is a Google place is asked for as the place, so the
+route ends at its entrance as the phone's does (`DestinationPlaces`); a saved place, a recent or
+a navigation intent goes as its point. The template refuses a list without a Go action, so an
+empty result shows a plain message. Go names a provisional route first, the way the phone does. A row's time is rounded to
 the minute before it goes to the host, which drops the seconds, so the row and the bubble agree.
 
 The drive's button row holds two actions, the voice and end. The voice button steps on, alerts

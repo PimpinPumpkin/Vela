@@ -425,6 +425,11 @@ off the list when it has been.
   a Davis fixture whose snap cuts along a side street. Not yet driven: pick a slower alternate on
   a real trip and check that the `RD` line says `GOOGLE_HYBRID` with `picked` in how it was
   made, and that its turns read like Google's.
+- A route started from a car search or nearby result ends at the place's entrance, as the phone's
+  does (SPEC 3.4, `DestinationPlaces.rememberPlace` in `RoutePreviewCarScreen`): a unit test for
+  the shared remember, and the car screens compile. Not yet seen on the Desktop Head Unit: route
+  to a large store from the car's search and check that `VelaDirections` logs Google's line
+  ending at the entrance, not the pin.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.
