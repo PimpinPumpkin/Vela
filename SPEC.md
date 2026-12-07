@@ -8621,10 +8621,22 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   pronoun came out as "a"). With the comma, HFC Female's "toward" itself was heard in 3 of 24;
   in one phrase, in 24. On four lines with an Interstate elsewhere, "eye" was heard in 16, 16
   and 15 of 16, "I" in 15, 16 and 14. A glottal stop before the I was heard as "tie". "US-50"
-  is "US 50". A state or provincial
-  code ("CA 113", "SR 99", "CA-99") is "State Route": the bare code mangled its consonant. With
-  a space only a known code (`STATE_PROVINCE`, or SR) with up to four digits counts, so an
-  address's "CA 95616" is left alone.
+  is "US 50". A state code ("CA 113", "SR 99", "CA-99") is "State Route": the bare code mangled
+  its consonant. Only a known code (`STATE_PROVINCE`, or SR) with up to four digits counts, so an
+  address's "CA 95616", Spain's "AP-7" and Brazil's "BR-116" are left alone (switch
+  `stateRouteKnownCodes`; off, a hyphen after any two capitals counts). A Canadian province's
+  code is "Highway" ("ON 401" is "Highway four oh one") and Quebec's "Route" (switch
+  `provinceHighway`; off, "State Route"). India's "NH 48" and Spain's "CA-33" share a state's code
+  and are still said "State Route": Vela has no country for a route.
+- `expandForSpeech` (English) writes a route number made of one capital, a space and up to four
+  digits and a letter, as OpenStreetMap writes them in much of Europe ("E 4", "N 7", "A 100", "D
+  301", "N 186b"), joined ("E4"), so a compass letter is not said as its word ("East 4") and an
+  "A" is not read as the article ("onto a hundred"); eSpeak reads a letter written against a
+  number as the letter. A capitalized word after the number makes it a street ("W 7 Mile Road"),
+  an ordinal is a street's ("N 1st Street"), and "I" is the Interstate's. Switch
+  `letterRouteJoin`. On the world lines (`WorldDrivesTest`) it changes 18 English lines, in
+  Berlin, Munich, Lyon and Paris, where "toward A 9" went to the voice with the "A" alone. Not
+  yet heard on a Piper voice.
 - `expandForSpeech` (English) spells out road words and compass letters ("N Main St" is "North
   Main Street"). A lone compass letter stays a letter before a street word, which makes it a
   lettered street ("E Street"; "N St NW" is "N Street Northwest"), touching a period, an
@@ -10332,6 +10344,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
+| `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |
 | `lineNamedFallback` | 1 | switch | remote+adb | `DirectionsDials.kt` | with the open router silent, Google's top route has its turns named from the map tiles, marked short of names (4.1); 0 sends Google's abbreviated steps |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
@@ -10385,6 +10398,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
 | `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |
 | `placeTries` | 3 | 1 to 5 | remote+adb | `MapViewModel.kt` | tries per place load while Settings retries them |
+| `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
 | `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
 | `quickZoomPerHeight` | 4 | 1 to 10 | remote+adb | `MapZoomGestures.kt` | one-finger zoom levels per map height of drag |
@@ -10399,6 +10413,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |

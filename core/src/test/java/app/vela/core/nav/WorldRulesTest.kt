@@ -125,6 +125,31 @@ class WorldRulesTest {
         }
     }
 
+    @Test fun `a world route number is not read as a compass word or a state route`() {
+        assertEquals("Merge onto E4", say("Merge onto E 4"))
+        assertEquals("Turn right onto N7", say("Turn right onto N 7"))
+        assertEquals("In 150 meters, Merge onto N186b", say("In 150 meters, Merge onto N 186b"))
+        assertEquals("Take the exit, toward A100: Berlin", say("Take the exit toward A 100: Berlin"))
+        assertEquals("Merge onto AP-7", say("Merge onto AP-7"))
+        assertEquals("Merge onto BR-116", say("Merge onto BR-116"))
+        // A Canadian province's route is a highway, Quebec's a route.
+        assertEquals("Continue on Highway four oh one for 11 kilometers", say("Continue on ON 401 for 11 kilometers"))
+        assertEquals("Merge onto Highway four oh one East", say("Merge onto ON-401 E"))
+        assertEquals("Turn right onto Route one thirty two", say("Turn right onto QC 132"))
+        // American ones keep their reading.
+        assertEquals("Merge onto eye 80", say("Merge onto I 80"))
+        assertEquals("Merge onto State Route 99", say("Merge onto CA-99"))
+        assertEquals("Turn left onto North 1st Street", say("Turn left onto N 1st St"))
+        assertEquals("Turn left onto West 7 Mile Road", say("Turn left onto W 7 Mile Rd"))
+    }
+
+    @Test fun `the world route rules switch off`() {
+        TuneOverride.reader = { k -> if (k == "letterRouteJoin" || k == "stateRouteKnownCodes" || k == "provinceHighway") 0.0 else null }
+        assertEquals("Merge onto East 4", say("Merge onto E 4"))
+        assertEquals("Merge onto State Route 7", say("Merge onto AP-7"))
+        assertEquals("Continue on State Route four oh one", say("Continue on ON 401"))
+    }
+
     @Test fun `every language table names a roundabout exit by its count`() {
         for (lang in listOf("en", "fr", "de", "es", "it", "pt", "pt-br", "nl", "sv", "pl", "ja", "he", "zh", "ru")) {
             val t = NavStringsRegistry.forLanguage(lang)

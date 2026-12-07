@@ -382,6 +382,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Steps and names
 
+- English says a route number written "E 4" or "A 100" as the letter and the number, a Canadian
+  provincial route as "Highway", and no longer "State Route" for "AP-7" or "BR-116" (SPEC 9.1,
+  dials `letterRouteJoin`, `provinceHighway`, `stateRouteKnownCodes`): heard on a Piper voice,
+  "A100" read as the letter, not the article, and "E4" and "D301" as a letter and a number.
 - A US or state route through a town keeps its street name now that an Interstate or a named
   freeway goes by its number (SPEC 10.2, `signedByNumber`, dial `stepsByNumber`); the car card
   agrees with the voice on a freeway merge.

@@ -280,6 +280,12 @@ voice drops the first sound of "toward" and runs the I into it. Exit numbers of 
 digits are said in pairs too: "take the one eighty six exit", "exit five nineteen B". Distances
 and house numbers stay plain numbers. The banner, the road pill and the car screen keep the
 written "I 280" ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+
+Abroad, English reads a route number the way it is signed. One letter, a space and a number, as
+the map writes much of Europe's ("E 4", "A 100"), is said as the letter and the number, never
+"East 4" or "a hundred". A Canadian province's route is a highway ("Highway four oh one"), and
+only an American state's code is a state route. India's "NH 48" still is one: Vela does not
+know which country a route is in.
 Road words are spelled out ("N Main St" is "North Main Street"), but a lettered street keeps its
 letter ("E Street", "N Street Northwest"), as do "U.S." and a transit line ("Take N"). "St" and
 "Dr" at the start of a name are "Saint" and "Doctor": "Saint Johns Road", "Doctor Martin Luther

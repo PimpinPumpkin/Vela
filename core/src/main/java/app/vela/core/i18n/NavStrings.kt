@@ -516,12 +516,28 @@ object EnNavStrings : NavStrings {
         if (!eye) s = EN_TOWARD_INTERSTATE.replace(s) { "${it.groupValues[1]} Interstate ${it.groupValues[2]}" }
         s = EN_INTERSTATE.replace(s) { (if (eye) "eye " else "I ") + it.groupValues[1] }
         s = EN_US_HYPHEN.replace(s) { "US ${it.groupValues[1]}" }
+        // A Canadian province's route is a highway, not a state route (dial `provinceHighway`):
+        // "ON 401" is "Highway 401", and Quebec's numbered roads are routes ("Route 132").
+        if (app.vela.core.config.CalibrationStore.latest.tune("provinceHighway", 1.0) >= 0.5) {
+            s = EN_PROVINCE_ROUTE.replace(s) { (if (it.groupValues[1] == "QC") "Route " else "Highway ") + it.groupValues[2] }
+        }
         // State/province highway refs (CA 99, CA-99, SR 99) → "State Route N". Reading the bare
         // 2-letter code (e.g. "CA") makes espeak's G2P mangle the K/C onset. Runs AFTER I/US so those keep
         // their spoken forms. With a space only a known code with up to four digits counts, so an
         // address's "CA 95616" is left alone.
         s = EN_STATE_ROUTE.replace(s) { "State Route ${it.groupValues[1]}" }
-        s = EN_STATE_ROUTE_HYPHEN.replace(s) { "State Route ${it.groupValues[1]}" }
+        // With a hyphen too only a known code counts (dial `stateRouteKnownCodes`): Spain's
+        // "AP-7", Brazil's "BR-116" and India's "SH-17" are no American state routes.
+        val known = app.vela.core.config.CalibrationStore.latest.tune("stateRouteKnownCodes", 1.0) >= 0.5
+        s = (if (known) EN_STATE_ROUTE_HYPHEN_KNOWN else EN_STATE_ROUTE_HYPHEN).replace(s) { "State Route ${it.groupValues[1]}" }
+        // A route number written as one capital, a space and the number, as OpenStreetMap writes
+        // them in much of Europe ("E 4", "N 7", "A 100", "D 301"), is said as the letter and the
+        // number (dial `letterRouteJoin`): written apart, a compass letter read as "East 4" and
+        // an "A" as the article ("onto a hundred"). A capitalized word after the number makes it a
+        // street ("W 7 Mile Road"), and an ordinal is a street's ("N 1st Street").
+        if (app.vela.core.config.CalibrationStore.latest.tune("letterRouteJoin", 1.0) >= 0.5) {
+            s = EN_LETTER_ROUTE.replace(s) { it.groupValues[1] + it.groupValues[2] }
+        }
         // Break the maneuver clause off the sign destination with a comma before " toward ":
         // espeak's G2P is context-sensitive, and on a full "take the ramp toward Woodland" it
         // mis-voweled "take" to "tyke" — chopping "toward Woodland" made it correct (user
@@ -574,6 +590,13 @@ private val EN_INTERSTATE = Regex("""\bI[ -](\d+)""")
 private val EN_US_HYPHEN = Regex("""\bUS-(\d+)""")
 private val EN_STATE_ROUTE = Regex("""\b(?:${(app.vela.core.nav.STATE_PROVINCE + "SR").joinToString("|")}) (\d{1,4})\b""")
 private val EN_STATE_ROUTE_HYPHEN = Regex("""\b[A-Z]{2}-(\d{1,4})(?!\d)""")
+private val EN_PROVINCE_ROUTE = Regex("""\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|NT|YT|NU)[ -](\d{1,4})\b""")
+private val EN_STATE_ROUTE_HYPHEN_KNOWN = Regex("""\b(?:${(app.vela.core.nav.STATE_PROVINCE + "SR").joinToString("|")})-(\d{1,4})(?!\d)""")
+
+/** One capital other than I, a space and a route number of up to four digits and a letter ("E 4",
+ *  "A 100", "N 186b"), not inside a word or an abbreviation, not an ordinal, and not before a
+ *  capitalized word. */
+private val EN_LETTER_ROUTE = Regex("""(?<![\w.'’&-])([A-HJ-Z]) (\d{1,4}[A-Za-z]?)(?!\w)(?! [A-Z][a-z])""")
 
 /** Where a name starts, for [EN_NAME_TITLE] and [EN_DOTTED_DIRECTION]: the start of the line, or
  *  after a lowercase word ("onto", "toward"), a number ("1451 St Johns Road") or a comma, colon,
