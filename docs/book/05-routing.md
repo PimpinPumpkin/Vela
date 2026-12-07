@@ -332,6 +332,13 @@ Cut whole, the open router's steps were placed on whichever pass of Google's lin
 and a trip that goes out to a stop and back on the same road has two. The `stopsGoogleLine` dial
 turns this off.
 
+A reroute through stops goes the way the car is going, as one without stops does. Google's route
+through the stops is asked with no heading and can start back the way the car came; when the open
+router's, asked with the heading, turns the car round less before the first stop and costs little
+more, it leads, on Google's clock (dial `stopsTurnRound`). When a reroute takes the open router's
+route because Google was late or its line through the stops was not built in time, the route is a
+stand-in, and the first re-check that brings Google's line through the stops takes its place.
+
 When a stop cannot be found on either line, or a leg cannot be built, or Google missed a stop,
 the older comparison stands:
 

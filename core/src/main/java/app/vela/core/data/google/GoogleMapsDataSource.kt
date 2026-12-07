@@ -1061,6 +1061,12 @@ class GoogleMapsDataSource @Inject constructor(
         // the course (traffic, an avoid, an out-and-back the open router makes) = the open router is
         // snapped along Google's line leg by leg, with the stops as vias between the samples.
         // A waypointed trip is a single path: neither router returns alternates for one.
+        // Does a route turn the car round where it is ([RouteGeometry.turnRank]): judged on a
+        // fetch with a heading or a track, a reroute.
+        val turnsNow: (Route) -> Boolean = { r ->
+            departBearingDeg != null && (RouteGeometry.startsAgainst(r.polyline, departBearingDeg) || RouteGeometry.startsBehind(r.polyline, departBearingDeg))
+        }
+        val judged = departBearingDeg != null || behind.size >= 2
         if (waypoints.isNotEmpty()) {
             return@io coroutineScope {
                 val phoneFirst = urgent && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
@@ -1149,9 +1155,30 @@ class GoogleMapsDataSource @Inject constructor(
                 // THE GUARD: Google's line has to pass every stop, or the reply is the direct trip
                 // (a template without the waypoint groups, or a drift) and gets the old direct-trip
                 // handling, never adopted as if it called at the stops.
-                val gStops = g?.takeIf { it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints) }
+                val gHonors = g?.takeIf { it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints) }
+                // A REROUTE THROUGH STOPS GOES THE WAY THE CAR IS GOING, as one without does: Google
+                // is asked with no heading, so its route through the stops can begin back the way the
+                // car came. Judged up to the first stop (a stop off the road is driven to and back
+                // from), it is set aside for the open router's, asked with the heading, when that one
+                // turns the car round less and costs little more (RouteGeometry.forwardChoice); its
+                // clock still times the open route.
+                val toFirstStop = { r: Route -> app.vela.core.nav.NavEngine.stopMarks(r, waypoints.take(1))[0] ?: r.distanceMeters }
+                val stopsBack: (Route) -> Boolean = { r ->
+                    val m = toFirstStop(r)
+                    turnsNow(r) || RouteGeometry.goesBack(r.polyline, behind) || RouteGeometry.doublesBack(r.polyline, m) || RouteGeometry.loopsBack(r, m)
+                }
+                val stopsRank = { r: Route -> RouteGeometry.turnRank(r, stopsBack, turnsNow) }
+                val stopsJudged = judged && mode == TravelMode.DRIVE && DirectionsDials.stopsTurnRound()
+                val gStops = if (stopsJudged && gHonors != null && via != null) {
+                    RouteGeometry.forwardChoice(listOf(gHonors), stopsRank, stopsRank(via), via.durationSeconds, via.distanceMeters).firstOrNull()
+                } else gHonors
+                if (stopsJudged && gHonors != null && via != null) {
+                    val lead = gStops ?: via
+                    turnRound?.lessCostsMore = stopsRank(lead) > 0 && listOf(gHonors, via).any { stopsRank(it) < stopsRank(lead) }
+                    if (gStops == null) diag.record("directions", "$stage: google's route through the stops turns the car round, set aside for the open router's, on google's clock")
+                }
                 // What each router said, into the recorded drive, as the single-destination path does.
-                if (mode == TravelMode.DRIVE) recordAnswers(answerStage, listOfNotNull(via), viaTookMs, listOfNotNull(g), listOfNotNull(gStops), gTookMs.get(), departBearingDeg, null) { false }
+                if (mode == TravelMode.DRIVE) recordAnswers(answerStage, listOfNotNull(via), viaTookMs, listOfNotNull(g), listOfNotNull(gStops), gTookMs.get(), departBearingDeg, stopsBack.takeIf { stopsJudged }, turnsNow)
                 val avoidWantedHere = (avoidTolls || avoidHighways || avoidFerries) && mode == TravelMode.DRIVE
                 var divergentStops = false
                 var snapKeptStops = false
@@ -1204,8 +1231,9 @@ class GoogleMapsDataSource @Inject constructor(
                             else -> listOf(applyTraffic(via, gStops, freeFlowCal = speedCal(via, gStops)))
                         }
                     }
-                    // Google answered with the direct trip (or not at all): the old calibration, a
-                    // speed ratio so the distance difference cancels, spans kept off other roads.
+                    // Google answered with the direct trip (or not at all), or its route through the
+                    // stops was set aside: the old calibration, a speed ratio so the distance
+                    // difference cancels, spans kept off other roads.
                     via != null -> listOf(applyTraffic(via, g, freeFlowCal = speedCal(via, g)))
                     onDevice != null -> listOf(onDevice)
                     else -> listOfNotNull(g).map { it.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
@@ -1215,6 +1243,16 @@ class GoogleMapsDataSource @Inject constructor(
                 if (avoidWantedHere && via != null && !honoredByGoogle) {
                     result = result.map { it.copy(avoidNotHonored = true) }
                 }
+                // A reroute's open route through the stops in place of Google's line stands in for it
+                // (Route.standIn), as on a trip without stops: Google was not back in time, or its
+                // line through the stops was not built in time. One taken because Google's turned
+                // the car round is not, unless it loops.
+                if (bounded && mode == TravelMode.DRIVE && !avoidWantedHere && via != null && result.firstOrNull()?.polyline === via.polyline &&
+                    app.vela.core.nav.RouteHeal.reroutesStandIn(
+                        via, googleBack = g != null,
+                        googleElsewhere = gStops != null && onGoogleLine == null && DirectionsDials.stopsGoogleLine(),
+                    )
+                ) result = result.map { it.copy(standIn = true) }
                 // The plain trip's farm-track check, for a trip through stops: when the line
                 // offered is the open router's own and it cuts through a track, the other
                 // service's car route through the same points takes its place.
@@ -1239,17 +1277,12 @@ class GoogleMapsDataSource @Inject constructor(
         var avoidHonored = false
         var openEdgesD: kotlinx.coroutines.Deferred<List<app.vela.core.data.ValhallaRouter.Edge>?>? = null
         var openLine: List<LatLng>? = null
-        // Does a route turn the car round where it is, or further on along its own track
-        // ([RouteGeometry.turnRank]): judged on a fetch with a heading or a track, a reroute.
-        val turnsNow: (Route) -> Boolean = { r ->
-            departBearingDeg != null && (RouteGeometry.startsAgainst(r.polyline, departBearingDeg) || RouteGeometry.startsBehind(r.polyline, departBearingDeg))
-        }
+        // ...or further on along its own track.
         val turnsBack: (Route) -> Boolean = { r ->
             val firstLegM = r.legs.firstOrNull()?.distanceMeters ?: Double.MAX_VALUE
             turnsNow(r) || RouteGeometry.goesBack(r.polyline, behind) ||
                 RouteGeometry.doublesBack(r.polyline, firstLegM) || RouteGeometry.loopsBack(r, firstLegM)
         }
-        val judged = departBearingDeg != null || behind.size >= 2
         val turnRank = { r: Route -> RouteGeometry.turnRank(r, turnsBack, turnsNow) }
         fun turnFlags(r: Route): List<String> = when (if (judged) turnRank(r) else 0) { 0 -> emptyList(); 2 -> listOf("back"); else -> listOf("back", "later") }
         // One router's answers alone (Google's with the open router out, the phone's): the one

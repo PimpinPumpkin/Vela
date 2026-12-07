@@ -2214,7 +2214,20 @@ router offers alternates for one.
   `STOP_ON_LINE_M` (250 m) of a vertex of its line, in trip order. A reply that missed one is
   the direct trip and only calibrates speed (`speedCal`).
 - Both routers' answers go into a drive's trip file as `route answers` notes and `RC` lines
-  (4.10), Google's reply flagged `aside` when it missed a stop.
+  (4.10), Google's reply flagged `aside` when it missed a stop or was set aside for turning the
+  car round.
+- A reroute (a heading or the car's track) weighs the two as a reroute without stops does
+  (4.6, Rerouting): each route is ranked by how it turns the car round up to the first stop
+  (`turnRank`, with `doublesBack` and `loopsBack` read only that far, since a stop off the road
+  is driven to and back from), and Google's route through the stops is set aside for the open
+  router's, asked with the heading, when that one turns round less and costs no more than the
+  `forwardChoice` allowance (dial `stopsTurnRound`). The open route then takes Google's clock
+  (`speedCal`), and the drive's `TurnRoundVerdict` is filled in.
+- A bounded reroute that answers with the open router's route through the stops marks it
+  `standIn` (`RouteHeal.reroutesStandIn`) when Google gave nothing in time, or when Google's line
+  through the stops was not built in time (`stopsGoogleLine` on); not when Google's was set aside
+  for turning the car round, unless the open route loops. A re-check's Google line through the
+  stops then replaces it at once (4.5).
 
 | Case | Result |
 | --- | --- |
@@ -10131,6 +10144,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |
 | `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.1, Trips with stops); 0 keeps the open router's route through the stops |
+| `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |

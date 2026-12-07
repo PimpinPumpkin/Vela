@@ -438,6 +438,10 @@ off the list when it has been.
   4.4, `NavSession.setStops`): a unit test that removes the last stop while driving east. Not yet
   driven: remove a stop just past a junction on a two-way road and check that the new route goes
   on, with no "Make a U-turn".
+- A reroute through stops sets aside Google's route through them when it turns the car round, and
+  marks the open router's route a stand-in when Google was late (SPEC 4.4, dial `stopsTurnRound`):
+  unit tests on a Davis fixture with one stop. Not yet driven: miss a turn on a trip with a stop
+  and check the `route answers` note and that no reroute says "Make a U-turn" when going on works.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

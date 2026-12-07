@@ -37,6 +37,12 @@ object DirectionsDials {
      *  stops with Google's traffic, snapped along Google's line only where the two part. */
     fun stopsGoogleLine(c: Calibration = CalibrationStore.latest): Boolean = c.dial("stopsGoogleLine", 1.0) >= 0.5
 
+    /** Switch `stopsTurnRound`, on: a reroute through stops sets Google's route through them
+     *  aside for the open router's when Google's turns the car round and the open router's turns
+     *  it round less for little more time, as a reroute without stops does; off, Google's route
+     *  through the stops is taken whichever way it starts. */
+    fun stopsTurnRound(c: Calibration = CalibrationStore.latest): Boolean = c.dial("stopsTurnRound", 1.0) >= 0.5
+
     /** Switch `pickedOnLine`, on: one of Google's other routes, picked from the list or leading a
      *  drive's answer, is built on its own line the way the top route is (`nameRoute`); off, the
      *  open router is snapped through 12 points of it first. */
