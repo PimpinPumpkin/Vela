@@ -2185,21 +2185,54 @@ object NavEngine {
      *  NON-DECREASING: each stop is projected only onto the route AFTER the previous stop's mark, so an
      *  out-and-back route that passes a later stop's location on the way to an earlier one can't hand the
      *  later stop its first (wrong) pass and fire its cue early. Pure + testable. */
-    fun stopMarks(route: Route, stops: List<LatLng>): List<Double?> {
+    fun stopMarks(route: Route, stops: List<LatLng>, byLeg: Boolean = stopMarksByLeg()): List<Double?> {
         if (stops.isEmpty() || route.polyline.size < 2) return stops.map { null }
         val cum = cumulative(route.polyline)
         val total = cum.lastOrNull() ?: 0.0
         var from = 0.0
-        return stops.map { s ->
+        // A route with one leg time per leg ([Route.legTimes]: Google's answer through the stops, the
+        // on-device chain) says about where each stop is: the stop is the point nearest its pin
+        // within [STOP_LEG_WINDOW_M] of the end of its leg, when that is not the window's edge. On a divided road with the pin across
+        // it, the nearest pass of the whole line was the far side, after the route had turned
+        // round past the stop, and the stop was said after the U-turn.
+        val legs = route.legTimes.takeIf { byLeg && it.size == stops.size + 1 }
+        val legSum = legs?.sumOf { it.distanceMeters } ?: 0.0
+        val scale = if (legSum > 0.0) total / legSum else 0.0
+        val window = maxOf(STOP_LEG_WINDOW_M, total * STOP_LEG_WINDOW_SHARE)
+        var legEnd = 0.0
+        return stops.mapIndexed { i, s ->
             // Nudge the window start past the previous mark: a segment ENDING exactly at `from` still
             // "overlaps" the window, and its projection (before `from`) would win projectAlong's
             // strictly-less tie against the true later pass. Clamp the result for the same reason —
             // ordering is what the cue logic needs; a meter of positional slack is irrelevant at
             // STOP_ARRIVE tolerances.
-            val (m, d) = projectAlong(route.polyline, cum, s, from + 0.5, total)
-            if (d <= STOP_ON_ROUTE_M) { from = m.coerceAtLeast(from); from } else null
+            var mark: Double? = null
+            if (legs != null && scale > 0.0) {
+                legEnd += legs[i].distanceMeters * scale
+                val lo = maxOf(from + 0.5, legEnd - window)
+                val hi = minOf(total, legEnd + window)
+                if (hi > lo) {
+                    val (m, d) = projectAlong(route.polyline, cum, s, lo, hi)
+                    // At the window's edge the nearest point lies outside it: the legs do not say.
+                    if (d <= STOP_ON_ROUTE_M && m > lo + 1.0 && m < hi - 1.0) mark = m
+                }
+            }
+            if (mark == null) {
+                val (m, d) = projectAlong(route.polyline, cum, s, from + 0.5, total)
+                if (d <= STOP_ON_ROUTE_M) mark = m
+            }
+            mark?.let { from = it.coerceAtLeast(from); from }
         }
     }
+
+    /** Where a stop's leg ends ([stopMarks]), its mark is looked for this far either side, or this
+     *  share of the line when that is more. */
+    const val STOP_LEG_WINDOW_M = 400.0
+    const val STOP_LEG_WINDOW_SHARE = 0.03
+
+    /** Switch `stopMarksByLeg`, on: a stop's mark is found near the end of its own leg when the
+     *  route has one leg time per leg ([stopMarks]); off, the nearest pass of the whole line. */
+    fun stopMarksByLeg(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stopMarksByLeg", 1.0) >= 0.5
 
     /** How many of the stops the drive has passed at [traveledM], counting on from [from] ([marks]
      *  from [stopMarks], [tolM] the arrival tolerance). A stop with no mark is not on this route: it

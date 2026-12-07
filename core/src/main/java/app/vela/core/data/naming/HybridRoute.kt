@@ -367,12 +367,13 @@ object HybridRoute {
     /**
      * [google] with maneuvers stitched from [open] (outside the stretches) and from [named]
      * (inside them; each list is LineNamer's maneuvers for that stretch's slice, DEPART and ARRIVE
-     * included, in order). Null when the result would not start with a departure and end with an
-     * arrival, which means a piece could not be placed.
+     * included, in order). With no stretches at all the open router's steps are put on Google's
+     * line as they are (a leg of a trip with stops, [StopLegs]). Null when the result would not
+     * start with a departure and end with an arrival, which means a piece could not be placed.
      */
     fun stitch(google: Route, open: Route, named: List<Pair<Stretch, List<Maneuver>>>, untrusted: List<Stretch> = emptyList()): Route? {
         val g = google.polyline
-        if (g.size < 2 || named.isEmpty()) return null
+        if (g.size < 2) return null
         val cum = cumulative(g)
         val total = cum.last()
         val grid = RouteGeometry.SegmentGrid(g, cum)

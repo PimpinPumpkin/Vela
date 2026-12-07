@@ -1115,14 +1115,16 @@ files read back.
 
 ### 4.2 The hybrid route, traffic and alternates
 
-`HybridRoute` builds the `GOOGLE_HYBRID` route for DRIVE. Nothing is routed through sampled
-points, so the result cannot loop, and it is Google's line exactly, except where a turn on it is
-banned (below).
+`HybridRoute` builds the `GOOGLE_HYBRID` route for DRIVE: the single-destination route, and each
+leg of a trip with stops (4.4), both through `GoogleMapsDataSource.hybridOn`. Nothing is routed
+through sampled points, so the result cannot loop, and it is Google's line exactly, except where
+a turn on it is banned (below).
 
 #### Turn bans
 
 Google's line can take a turn that OpenStreetMap bans (issue #947). `TurnBans.check` runs before
-the stretches, on Google's top line and the open route's top.
+the stretches, on Google's top line and the open route's top (on each leg of both, for a trip
+with stops).
 
 - A candidate is a corner of Google's line of at least `CORNER_DEG` (35 degrees), `END_CLEAR_M`
   (60 m) from either trip end, where some pass of the open route comes within `SAME_JUNCTION_M`
@@ -1551,8 +1553,8 @@ from its TileJSON, cached 6 h).
   arterials. Route, leg and step durations scale by Google's typical, times the ratio of the two
   distances, over the open router's duration, clamped 0.5 to 3.0.
 - One calibration is computed per response and applied to every open-router route in it. The
-  basis is the open top route when it is not `RouteGeometry.divergent` from Google's top, else a
-  via-snap. The hybrid is never the basis and takes no calibration: its times are Google's.
+  basis is the open top route when it is on Google's course (`offGoogle`, The via-snap below),
+  else a via-snap. The hybrid is never the basis and takes no calibration: its times are Google's.
 - A route that does not follow Google's course (a trip with stops where Google skipped a stop
   or took another way) uses `speedCal`: the ratio of the two average speeds, same clamp.
 - On a same-course route Google's typical spread carries over, scaled by distance.
@@ -1614,9 +1616,14 @@ tolerance and a 40 m minimum. Road Google did not drive stays uncolored.
 
 The older way to follow Google's course: `sampleVias` takes 12 interior points of Google's line
 and `routeVia` routes OSRM through them (`OSRM_VIA_SNAP`). The code still uses it in four
-places: a DRIVE route whose stitch failed, cycling on the general chain, a trip with stops
-(4.4), and `nameRoute`. The first three require `RouteGeometry.divergent` (one of five points
-sampled on Google's line over 700 m from the open route), and a planning fetch or an avoid.
+places: a DRIVE route whose stitch failed, cycling on the general chain, a trip with stops not on
+Google's line (4.4), and `nameRoute`. The first three require the two routes to go different
+ways (`offGoogle`), and a planning fetch or an avoid. Different ways is one of five points
+sampled on Google's line over 700 m from the open route (`RouteGeometry.divergent`), or, with
+the `divergeBack` dial on, a point of the open route, read every `divergeBackStepM` (100 m), over
+`divergeBackM` (500 m) from every segment of Google's line (`RouteGeometry.strays`). Google's line
+stays near an open route that runs out one exit the wrong way and back, so only the second test
+sees that. The same test decides whether `applyTraffic` maps Google's spans by fraction.
 
 - Twelve vias, because a via landing on a turn replaces the turn: at 60 vias about 1 in 10
   named turns is lost.
@@ -1643,8 +1650,8 @@ reply with no step list at all gets a start covering the trip and an arrival
 
 - Google's other routes are offered as provisional alternates (`GOOGLE_PROVISIONAL`), each with
   its own `duration_in_traffic`.
-- Open-router routes offered beside a hybrid: none when `RouteGeometry.divergent` holds,
-  otherwise all but its top route. With an avoid on: none.
+- Open-router routes offered beside a hybrid: none when the open top route is off Google's course
+  (`offGoogle`), otherwise all but its top route. With an avoid on: none.
 - The list sorts by `durationInTrafficSeconds ?: durationSeconds`, the figure the picker
   displays, with named routes ahead of provisional ones on a tie. Sort key and displayed value
   must stay the same expression, or the "fastest" tag lands on a row that is not first.
@@ -2187,19 +2194,62 @@ router offers alternates for one.
 - `RouteGeometry.stopsOnLine` decides whether Google honored the stops: each within
   `STOP_ON_LINE_M` (250 m) of a vertex of its line, in trip order. A reply that missed one is
   the direct trip and only calibrates speed (`speedCal`).
+- Both routers' answers go into a drive's trip file as `route answers` notes and `RC` lines
+  (4.10), Google's reply flagged `aside` when it missed a stop.
 
 | Case | Result |
 | --- | --- |
+| DRIVE, Google honored the stops, `stopsGoogleLine` on | Google's line leg by leg (`GOOGLE_HYBRID`, below). When a stop cannot be found on either line or a leg cannot be built, the rows below |
 | Google honored the stops, same course | The open route with Google's time and spans |
 | Google's course diverges (planning, or an avoid on) | The open router snapped along Google's line leg by leg (`sampleViasThrough`: 12 samples per leg with the real stop between them). Stops are exempt from the via-snap distance refusal (`looseVias`). Kept under the reach, length, spur and ETA-margin rules of 4.2 |
 | Avoid on, no usable snap | Google's route through the stops, `GOOGLE_ABBREVIATED` |
 | Detour not worth it, or Google missed a stop | The open route with `speedCal` and transferred spans |
 | Open router silent | The legs chained on the device (`chainOnDevice`), else Google's route, abbreviated |
 
+#### Trips with stops on Google's line
+
+`GoogleMapsDataSource.stopsOnGoogleLine` builds a trip with stops the way 4.2 builds a
+single-destination route, one leg at a time (`StopLegs`). Cut whole, the open router's steps were
+placed on whichever pass of Google's line came nearest, and a trip out to a stop and back on the
+same road has two.
+
+- `StopLegs.cuts` finds each stop on a line, in order. On Google's line it looks within
+  `CUT_WINDOW_M` (400 m, or `CUT_WINDOW_SHARE`, 3%, of the line) of where Google's own leg
+  lengths (`Route.legTimes`, scaled onto the line) put the leg's end, for the point nearest the
+  pin; with no leg lengths, or nothing within `STOP_ON_LINE_M` there but the window's edge, it
+  takes the nearest point past the cut before. On a divided road with the pin across it, the nearest pass of Google's
+  line is the far side after Google has turned round. The open route is cut at the point
+  nearest each pin past the cut before: the open router snaps a stop to the nearest road, so
+  that is where its leg ends. Cuts under `MIN_LEG_M` (5 m) apart are no cut.
+- `StopLegs.googleLegs` gives each leg its slice of Google's line, the Google exits, named steps
+  and step points on it, its traffic spans and its own times (Google's leg figures, else its
+  share by length). `StopLegs.openLegs` gives each leg its slice of the open route with a
+  departure, the steps that begin on it and an arrival. A step that runs through a stop ends
+  there; the rest of it, later name changes included, is the next leg's departure, on the road
+  the step was on at the stop.
+- Each leg goes through the turn-ban check and `hybridOn`, all legs at once under the hybrid's
+  wait. The open route's names are checked once for its whole line (`ValhallaRouter.recheck`,
+  the request sent as soon as the open router answers) and cut the same way. A leg whose line
+  never leaves the open route still has the open router's steps put on Google's line
+  (`whole`), so every leg is Google's line.
+- `StopLegs.join` puts the legs back together: the line and drawn line joined, one `RouteLeg`
+  per leg (its Google time and distance), Google's leg figures as `Route.legTimes`, the traffic
+  spans in trip order. The arrival ending each leg and the departure starting the next are
+  dropped, their length and time going to the step before; where the departure's road is not
+  the road that step was on, it becomes a name change at the stop (`RoadRename`), or the road
+  pill kept the old road for the whole next leg. Distances are Google's stated scale.
+- `made` reads `stopLegs=N` with the stretch counts summed over the legs. `VelaDirections` logs
+  `stops on google line:` with the legs, steps, stretches per leg and time, or why not.
+
 During a drive:
 
 - `NavEngine.stopMarks(route, stops)` projects each stop onto the line in order. A stop over
-  `STOP_ON_ROUTE_M` (150 m) from it has a null mark.
+  `STOP_ON_ROUTE_M` (150 m) from it has a null mark. When the route has one leg time per leg
+  (`Route.legTimes`) and the `stopMarksByLeg` dial is on, a stop's mark is the point nearest its
+  pin within `STOP_LEG_WINDOW_M` (400 m, or 3% of the line) of where the legs put its leg's end,
+  unless that point is the window's edge, else the nearest pass after the mark before: on a divided road with the pin across it, the
+  nearest pass of the line was the far side, after the route had turned round past the stop, and
+  the stop was said after the U-turn.
 - `NavSession` holds the stops, the marks and a passed counter, and speaks one cue per stop when
   progress comes within `STOP_ARRIVE_TOL_M` (25 m) of its mark. With each cue it calls
   `onStopReached` with the stop's label, and buzzes once (`Haptics.stopReached`, 120 ms, a 100 ms
@@ -9819,6 +9869,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `directionsRerouteTries` | 1 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a reroute (urgent fetch) |
 | `directionsRetryMs` | 300 | 200 to 5000 | remote+adb | `DirectionsDials.kt` | backoff step: the wait before retry n is this times n, jittered by half |
 | `directionsTries` | 3 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a planning fetch |
+| `divergeBack` | 1 | switch | remote+adb | `DirectionsDials.kt` | the open route also leaves Google's course where its own line runs `divergeBackM` from Google's (4.1, Trips with stops); 0 reads only Google's line |
+| `divergeBackM` | 500 | 100 to 5000 | remote+adb | `DirectionsDials.kt` | meters a point of the open route may be from Google's line before the two go different ways |
+| `divergeBackStepM` | 100 | 25 to 1000 | remote+adb | `DirectionsDials.kt` | the open route is read every this many meters for `divergeBack` |
 | `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
 | `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
@@ -9901,8 +9954,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |
+| `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.1, Trips with stops); 0 keeps the open router's route through the stops |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |

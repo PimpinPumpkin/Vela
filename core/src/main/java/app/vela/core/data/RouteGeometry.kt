@@ -2440,6 +2440,54 @@ object RouteGeometry {
         }
     }
 
+    /**
+     * True when a point of [open], read every [stepM] meters along it, lies farther than [thresholdM]
+     * from every segment of [google]: the other half of [divergent], which reads only Google's line.
+     * An open route that runs out along a freeway one exit the wrong way and comes back stays near
+     * Google's line at every point of Google's, so only this side sees it.
+     */
+    internal fun strays(open: List<LatLng>, google: List<LatLng>, thresholdM: Double, stepM: Double): Boolean {
+        if (open.size < 2 || google.size < 2 || stepM <= 0.0) return false
+        val cum = app.vela.core.nav.RouteProjection.cumulative(open)
+        val total = cum.last()
+        var hint = 0
+        var m = 0.0
+        while (m <= total) {
+            val p = app.vela.core.nav.RouteProjection.pointAt(open, cum, m)
+            hint = segmentWithin(google, p, thresholdM, hint) ?: return true
+            m += stepM
+        }
+        return false
+    }
+
+    /** The index of a segment of [line] within [tolM] of [p], looked for outward from [hint]
+     *  (the open route's points come in order, so the last match is usually next to the next
+     *  one), or null when none is. */
+    private fun segmentWithin(line: List<LatLng>, p: LatLng, tolM: Double, hint: Int): Int? {
+        val n = line.size - 1
+        val k = Math.cos(Math.toRadians(p.lat))
+        val tolDeg = tolM / 111_320.0
+        val tol2 = tolDeg * tolDeg
+        fun near(i: Int): Boolean {
+            val a = line[i]; val b = line[i + 1]
+            val bx = (b.lng - a.lng) * k; val by = b.lat - a.lat
+            val px = (p.lng - a.lng) * k; val py = p.lat - a.lat
+            val len2 = bx * bx + by * by
+            val t = if (len2 <= 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+            val dx = px - bx * t; val dy = py - by * t
+            return dx * dx + dy * dy <= tol2
+        }
+        val h = hint.coerceIn(0, n - 1)
+        for (d in 0 until n) {
+            val up = h + d
+            val down = h - d
+            if (up < n && near(up)) return up
+            if (d > 0 && down >= 0 && near(down)) return down
+            if (up >= n && down < 0) break
+        }
+        return null
+    }
+
     /** True when [candidate] runs on [current]'s roads all the way: every point read along it
      *  (every [STEP_M] or more, at most [SAME_ROAD_SAMPLES] of them, past its first
      *  [SAME_ROAD_SKIP_M]) lies within [tolM] of [current]'s line. [divergent]'s five samples at

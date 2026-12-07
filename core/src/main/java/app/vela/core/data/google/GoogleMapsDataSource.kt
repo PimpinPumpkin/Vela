@@ -1041,13 +1041,13 @@ class GoogleMapsDataSource @Inject constructor(
         if (mode == TravelMode.WALK && waypoints.isEmpty()) {
             walkRoutes(origin, destination, tries, osrmTryMs, osrmBudget, onOsrmFail, urgent)?.let { return@io it }
         }
-        // Multi-stop (rebuilt 2026-09-21, issue #600): Google is asked for the trip THROUGH the stops
-        // (DirectionsPb.withWaypoints) and the open router is routed through them too. Same course =
-        // the open route with Google's real through-the-stops time and spans; Google left the course
-        // (traffic, an avoid) = the open router is snapped along Google's line leg by leg, with the
-        // stops as vias between the samples, exactly as the single-destination path snaps below.
-        // Before this Google was only ever asked for the DIRECT trip and its answer calibrated a
-        // speed; every trip with stops was the open router's free-flow choice with a ratio on it.
+        // Multi-stop (issue #600): Google is asked for the trip THROUGH the stops
+        // (DirectionsPb.withWaypoints) and the open router is routed through them too. A drive
+        // whose Google reply passes every stop follows Google's line leg by leg, built the way a
+        // single-destination route is (stopsOnGoogleLine, dial `stopsGoogleLine`). Otherwise, same
+        // course = the open route with Google's real through-the-stops time and spans; Google left
+        // the course (traffic, an avoid, an out-and-back the open router makes) = the open router is
+        // snapped along Google's line leg by leg, with the stops as vias between the samples.
         // A waypointed trip is a single path: neither router returns alternates for one.
         if (waypoints.isNotEmpty()) {
             return@io coroutineScope {
@@ -1063,9 +1063,11 @@ class GoogleMapsDataSource @Inject constructor(
                 // rest of URGENT_OSRM_TIMEOUT_MS.
                 val viaD = if (phoneFirst) abandonableAsync { viaCall() } else async { viaCall() }
                 // Same urgent grace as the single-destination path below (issue #397).
+                val gAskedMs = budget.elapsedMs()
+                val gTookMs = java.util.concurrent.atomic.AtomicLong(-1L)
                 val gD = if (bounded) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
-                    googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints)
-                } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints) }
+                    googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
+                } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
                 // PHONE FIRST for a trip with stops: the legs chained on the downloaded region.
                 val phoneD = if (phoneFirst) {
                     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
@@ -1089,6 +1091,13 @@ class GoogleMapsDataSource @Inject constructor(
                         (early ?: viaD.await()).firstOrNull()
                     }
                 }
+                val viaTookMs = budget.elapsedMs()
+                // The road pieces under the open route, for checking its turn names on the legs of
+                // Google's line (stopsOnGoogleLine), asked beside Google's reply.
+                val viaEdgesD = if (mode == TravelMode.DRIVE && via?.source == RouteSource.OSRM && DirectionsDials.stopsGoogleLine())
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+                        runCatching { app.vela.core.data.ValhallaRouter.edges(http, via.polyline, timeoutMs = if (urgent) 1_000 else 2_500) }.getOrNull()
+                    } else null
                 if (bounded && via == null) {
                     // Bounded + open router empty (issue #557): Google's direct route if it is back,
                     // else the on-device legs, else nothing; never past the budget.
@@ -1129,13 +1138,20 @@ class GoogleMapsDataSource @Inject constructor(
                 // (a template without the waypoint groups, or a drift) and gets the old direct-trip
                 // handling, never adopted as if it called at the stops.
                 val gStops = g?.takeIf { it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints) }
+                // What each router said, into the recorded drive, as the single-destination path does.
+                if (mode == TravelMode.DRIVE) recordAnswers(answerStage, listOfNotNull(via), viaTookMs, listOfNotNull(g), listOfNotNull(gStops), gTookMs.get(), departBearingDeg, null) { false }
                 val avoidWantedHere = (avoidTolls || avoidHighways || avoidFerries) && mode == TravelMode.DRIVE
                 var divergentStops = false
                 var snapKeptStops = false
                 var honoredByGoogle = false
+                // GOOGLE'S LINE, LEG BY LEG: the route the single-destination path builds, for each
+                // leg between stops. Null keeps the open router's route through the stops below.
+                val onGoogleLine = if (mode == TravelMode.DRIVE && via != null && gStops != null && DirectionsDials.stopsGoogleLine())
+                    stopsOnGoogleLine(gStops, via, waypoints, mode, urgent, departBearingDeg, viaEdgesD) else null
                 var result = when {
+                    onGoogleLine != null -> { honoredByGoogle = true; listOf(onGoogleLine) }
                     via != null && gStops != null -> {
-                        divergentStops = RouteGeometry.divergent(via, gStops)
+                        divergentStops = offGoogle(via, gStops)
                         var snapped: Route? = null
                         if (divergentStops && (!urgent || avoidWantedHere)) {
                             val pts = RouteGeometry.sampleViasThrough(gStops.polyline, waypoints)
@@ -1197,7 +1213,7 @@ class GoogleMapsDataSource @Inject constructor(
                     }
                 }
                 val line = "$mode multi-stop ×${waypoints.size} → via=${via != null} onDevice=${onDevice != null} " +
-                    "googleStops=${when { g == null -> "none"; gStops != null -> "honored"; else -> "IGNORED" }} " +
+                    "googleStops=${when { g == null -> "none"; gStops != null -> "honored"; else -> "IGNORED" }} googleLine=${onGoogleLine != null} " +
                     "divergent=$divergentStops snapKept=$snapKeptStops " +
                     "googleDirect=${result.isNotEmpty() && via == null && onDevice == null}" +
                     if (via == null && onDevice == null && gStops == null) " (STOPS DROPPED if google won)" else ""
@@ -1466,7 +1482,7 @@ class GoogleMapsDataSource @Inject constructor(
             // through Google's path so we follow the traffic-smart route WITH full street-named steps.
             // (Only on real divergence, so the normal case stays the fast single OSRM call.)
             val topDivergent = open.isNotEmpty() && gTop != null && gTop.polyline.size >= 5 &&
-                RouteGeometry.divergent(open.first(), gTop)
+                offGoogle(open.first(), gTop)
             // GOOGLE'S LINE, ALWAYS (2026-10-02, a real drive: Google routed around a closed road,
             // Vela drove into it twice). The open router knows nothing of closures, and the test
             // above samples five points and asks for 700 m, so a detour of a few blocks read as
@@ -1506,205 +1522,26 @@ class GoogleMapsDataSource @Inject constructor(
             val gHyb = banCheck?.first ?: gTop
             banCheck?.second?.let { o -> runCatching { android.util.Log.i("VelaDirections", "turn bans: ${o.banned} of ${o.candidates} asked (${o.known} known), ${o.spliced} replaced (+${o.extraM.toInt()} m), ${o.kept.size} kept and marked" + (if (o.late) ", routers late" else "")) } }
             // Google's own exits and turns go in too: one the open route has no step for gets a
-            // stretch, so it is named and said.
-            val hybridStretches = if (mode == TravelMode.DRIVE && open.isNotEmpty() && gHyb != null && gHyb.polyline.size >= 5)
-                app.vela.core.data.naming.HybridRoute.stretchesFor(gHyb.polyline, open.first(), gHyb.exitSigns, gHyb.stepNames) else emptyList()
-            // Which stretch ends the trip is read off the line's own length: stretches are meters
-            // along the line, and Google's stated distance is not.
-            val gLineM = if (hybridStretches.isEmpty() || gHyb == null) 0.0 else app.vela.core.data.naming.HybridRoute.lengthOf(gHyb.polyline)
-            val tHybrid = System.currentTimeMillis()
-            // Each stretch where Google leaves the open route gets its steps from the best source
-            // that answers, in this order (how many took each is logged):
-            //  1. a MAP MATCH of the stretch (ValhallaRouter.match): the road network's own steps
-            //     for the roads the line is on, so a name is never a guess. Checked against the
-            //     line before it is trusted.
-            //  2. the map tiles, strictly (LineNamer): a name only where the map is sure. A study
-            //     of 90 routes put this at 1.4% wrong names, which is why it is second.
-            //  3. the line's bends alone: bare "Turn right".
-            // It is always Google's line. A missing street name costs nothing; a wrong one, or the
-            // open router's own route through whatever Google went around, sends the driver wrong
-            // (the owner's rule, 2026-10-02).
-            val untrusted = java.util.Collections.synchronizedList(ArrayList<app.vela.core.data.naming.HybridRoute.Stretch>()) // where a kept match is off Google's line
-            val stretchNames = IntArray(4) // on matched stretches: turn names kept, renamed, bare; stretches whose edges did not come back
-            val stretchSource = IntArray(4) // matched, from tiles, bare, and of the matched: with the open router's lane detail
-            // The matched road shape per stretch (OpenStreetMap geometry), for the line to DRAW.
-            val matchedShapes = java.util.concurrent.ConcurrentHashMap<app.vela.core.data.naming.HybridRoute.Stretch, List<LatLng>>()
-            // Each stretch's steps from the best source in hand when the route has to go out
-            // (StretchNamer). The tiles are read beside the matcher, so a slow matcher costs no
-            // names; and what a stretch has when the deadline passes is kept, so one slow stretch
-            // does not strip the others, and a matched stretch keeps its road shape for the line.
-            val matches = java.util.concurrent.ConcurrentHashMap<app.vela.core.data.naming.HybridRoute.Stretch, app.vela.core.data.ValhallaRouter.Match>()
-            val nudgedM = java.util.concurrent.atomic.AtomicInteger(0) // meters of the drawn line moved onto the roads' middle
-            fun pieceOf(st: app.vela.core.data.naming.HybridRoute.Stretch) = app.vela.core.data.naming.HybridRoute.slice(gHyb!!.polyline, st.fromM, st.toM)
-            val namer = app.vela.core.data.naming.StretchNamer(
-                match = { st ->
-                    val (startSlack, endSlack) = app.vela.core.data.naming.HybridRoute.tripEndSlack(st, gLineM, MATCH_TRIP_END_SLACK_M)
-                    val m = if (st.toM - st.fromM <= MATCH_MAX_M && !app.vela.core.data.ValhallaRouter.matchOff)
-                        app.vela.core.data.ValhallaRouter.matchWithEdges(
-                            http, pieceOf(st), timeoutMs = if (urgent) 1_200 else 2_500,
-                            startSlackM = startSlack, endSlackM = endSlack,
-                            // Only a stretch that starts the trip has its first step said.
-                            departSaid = st.fromM <= 0.0,
-                        ) else null
-                    m?.let {
-                        matches[st] = it
-                        it.off.forEach { o -> untrusted += app.vela.core.data.naming.HybridRoute.Stretch(st.fromM + o.first, st.fromM + o.second) }
-                        if (it.off.isEmpty()) matchedShapes[st] = it.route.polyline
-                        app.vela.core.data.naming.StretchNamer.Named(
-                            it.route.maneuvers, app.vela.core.data.naming.StretchNamer.Source.MATCHED,
-                            names = it.names.copyOf(3), noEdges = it.edges == null,
-                        )
-                    }
-                },
-                // LANES: the matcher gives names, exit numbers and signs but no lane arrows; only
-                // the open router has those. The matched path is on the road network exactly, so
-                // the open router can be led along it with a point in the middle of each step
-                // (never at a turn, which a via swallows), each with the path's heading. Its steps
-                // are used only when its path is the matched path (8 m); else the matcher's stand.
-                // Those steps carry the open router's names, so they pass the same check against
-                // the matched edges; borrowed lanes sit on the matcher's steps, whose names are
-                // already checked. Without edges the matcher's stand.
-                lanes = { st, plain ->
-                    val m = matches[st]
-                    val edges = m?.edges
-                    if (urgent || m == null || edges == null) null else {
-                        val (startSlack, endSlack) = app.vela.core.data.naming.HybridRoute.tripEndSlack(st, gLineM, MATCH_TRIP_END_SLACK_M)
-                        laneDetail(m.route, LANE_TRY_MS, trimStartM = startSlack, trimEndM = endSlack)?.let { (ms, replaced) ->
-                            val dt = IntArray(4)
-                            val steps = if (replaced) app.vela.core.data.ValhallaRouter.recheck(ms, edges, keepUnplaced = false, tally = dt) else ms
-                            app.vela.core.data.naming.StretchNamer.Named(
-                                steps, app.vela.core.data.naming.StretchNamer.Source.MATCHED, lanes = true,
-                                names = if (replaced) intArrayOf(dt[0], dt[1], dt[2] + dt[3]) else plain.names,
-                            )
-                        }
-                    }
-                },
-                tiles = { st, fetch ->
-                    val piece = pieceOf(st)
-                    val len = st.toM - st.fromM
-                    val sub = gHyb!!.copy(
-                        polyline = piece, distanceMeters = len, legs = emptyList(), trafficSpans = emptyList(),
-                        durationSeconds = if (gHyb.distanceMeters > 0) gHyb.durationSeconds * len / gHyb.distanceMeters else 0.0,
-                    )
-                    val lines = app.vela.core.data.naming.RoadNameTiles.linesAlong(piece, fetchMissing = fetch).orEmpty()
-                    app.vela.core.data.naming.LineNamer.name(sub, lines, mode, strict = true)?.maneuvers?.let {
-                        app.vela.core.data.naming.StretchNamer.Named(
-                            it, if (lines.isEmpty()) app.vela.core.data.naming.StretchNamer.Source.BARE else app.vela.core.data.naming.StretchNamer.Source.TILES,
-                        )
-                    }
-                },
-                // On a link where bytes are precious the tiles wait for the matcher to fail.
-                hedgeAfterMs = when {
-                    app.vela.core.data.LowDataMode.enabled -> TILE_HEDGE_NEVER_MS
-                    urgent -> TILE_HEDGE_URGENT_MS
-                    else -> TILE_HEDGE_MS
-                },
-            )
-            suspend fun hybridOf(online: Boolean): Route? = coroutineScope {
-                val named = hybridStretches.map { st ->
-                    async(Dispatchers.IO) { st to (if (online) namer.name(st) else namer.inHand(st))?.steps }
-                }.awaitAll()
-                if (named.any { it.second == null }) return@coroutineScope null
+            // stretch, so it is named and said (hybridOn).
+            val built = if (mode == TravelMode.DRIVE && open.isNotEmpty() && gHyb != null && gHyb.polyline.size >= 5) hybridOn(
+                gHyb, open.first(), mode, urgent,
                 // The open router's steps that are carried over get their names checked first, at
                 // their own positions (the stitch moves them onto Google's line). The request has
                 // been running since the open router answered.
                 // The edges were asked for the open router's own best; an alternate that leads
                 // instead (forwardPick) is not checked against them.
-                val ed = openEdgesD?.takeIf { open.firstOrNull()?.polyline === openLine }
-                val tally = IntArray(4)
-                val openChecked = (if (online && ed != null) kotlinx.coroutines.withTimeoutOrNull(if (urgent) OPEN_NAMES_WAIT_URGENT_MS else OPEN_NAMES_WAIT_MS) { ed.await() } else null)
-                    ?.let { app.vela.core.data.ValhallaRouter.recheck(open.first(), it, keepUnplaced = true, tally = tally) }
-                if (openChecked != null) runCatching { android.util.Log.i("VelaDirections", "open names (hybrid): kept ${tally[0]} renamed ${tally[1]} bare ${tally[2]} unplaced ${tally[3]}") }
-                val openUsed = openChecked ?: open.first()
-                // THE DRAWN LINE ON THE ROADS' MIDDLE: a stretch with no matched shape would be
-                // drawn on Google's own line, which runs in the driving lane and hangs off a
-                // street drawn from OpenStreetMap. Its points are moved onto the map's roads
-                // where one is within RoadCenter.MAX_OFF_M, from the tiles the naming already
-                // read (nothing is requested for this), and left alone past that.
-                val unshaped = hybridStretches.filter { matchedShapes[it] == null }
-                val roads = unshaped.flatMap { app.vela.core.data.naming.RoadNameTiles.roadsAlong(pieceOf(it), fetchMissing = false, maxTiles = DRAW_ROADS_MAX_TILES).orEmpty() }
-                nudgedM.set(0)
-                val nudge: ((List<LatLng>) -> List<LatLng>)? = if (roads.isEmpty()) null else { piece ->
-                    app.vela.core.data.naming.RoadCenter.nudgeCounted(piece, roads).let { (line, movedM) -> nudgedM.addAndGet(movedM); line }
-                }
-                app.vela.core.data.naming.HybridRoute.stitch(gHyb!!, openUsed, named.map { it.first to it.second!! }, untrusted.toList())
-                    ?.let { r -> r.copy(drawPolyline = app.vela.core.data.naming.HybridRoute.drawLine(gHyb.polyline, openUsed.polyline, hybridStretches, matchedShapes, nudge)) }
-            }
-            // Anything the matching or the stitch throws costs the hybrid, never the route: the
-            // paths below it still answer. (A cancellation is the deadline or the caller, and passes.)
-            suspend fun hybridOrNull(online: Boolean): Route? = try { hybridOf(online) } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
-                runCatching { android.util.Log.w("VelaDirections", "hybrid failed: ${t.javaClass.simpleName}") }
-                null
-            }
-            var namedInTime = false
-            val hybridBuilt = if (hybridStretches.isEmpty()) null else
-                kotlinx.coroutines.withTimeoutOrNull(if (urgent) HYBRID_WAIT_URGENT_MS else HYBRID_WAIT_MS) { hybridOrNull(online = true).also { namedInTime = true } }
-                    ?: hybridOrNull(online = false)
-            for (st in hybridStretches) {
-                val r = namer.result(st) ?: continue
-                when (r.source) {
-                    app.vela.core.data.naming.StretchNamer.Source.MATCHED -> {
-                        stretchSource[0]++
-                        if (r.lanes) stretchSource[3]++
-                        for (k in 0..2) stretchNames[k] += r.names[k]
-                        if (r.noEdges) stretchNames[3]++
-                    }
-                    app.vela.core.data.naming.StretchNamer.Source.TILES -> stretchSource[1]++
-                    app.vela.core.data.naming.StretchNamer.Source.BARE -> stretchSource[2]++
-                }
-            }
-            // Google's own exits and turns that still have no step in the hybrid (a stretch whose
-            // naming did not give one), counted for the trip file.
-            val googleUnsaid = hybridBuilt?.let { h ->
-                var at = 0.0
-                app.vela.core.data.naming.HybridRoute.googleStepsWithout(
-                    h.maneuvers.map { m -> app.vela.core.data.naming.HybridRoute.StepAt(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)).also { at += m.distanceMeters } },
-                    gHyb!!.polyline, gHyb.exitSigns, gHyb.stepNames,
-                ).size
-            } ?: 0
-            // How the steps were made rides on the route into the trip file (Route.made): which
-            // source named each stretch, how long it took, and whether the deadline passed first.
-            val hybrid = hybridBuilt?.copy(
-                made = listOfNotNull(
-                    "open=${open.first().source.name.lowercase()}${open.first().maneuvers.size}",
-                    "stretches=${hybridStretches.size}",
-                    "stretchM=${hybridStretches.sumOf { it.toM - it.fromM }.toInt()}",
-                    "matched=${stretchSource[0]}", "tiled=${stretchSource[1]}", "bare=${stretchSource[2]}", "lanes=${stretchSource[3]}",
-                    "unchecked=${stretchNames[3]}".takeIf { stretchNames[3] > 0 },
-                    "gUnsaid=$googleUnsaid".takeIf { googleUnsaid > 0 },
-                    "naming=${System.currentTimeMillis() - tHybrid}ms",
-                    "nudged=${nudgedM.get()}m".takeIf { nudgedM.get() > 0 },
-                    "namingLate".takeIf { !namedInTime },
-                    "urgent".takeIf { urgent },
-                    banCheck?.second?.note(),
-                ).joinToString(";"),
-                // A stretch that went out bare is asked for again during the drive (RouteHeal), and
-                // so is a match whose road pieces did not come: its turns carry no names either.
-                namesShort = !namedInTime || stretchSource[2] > 0 || stretchNames[3] > 0,
-            )?.let { h -> banCheck?.second?.kept?.let { app.vela.core.data.naming.TurnBans.mark(h, it) } ?: h }
-            if (hybridStretches.isNotEmpty()) runCatching {
-                android.util.Log.i("VelaDirections", "google line: ${hybridStretches.size} stretch(es) off the open route, " +
-                    "${hybridStretches.sumOf { it.toM - it.fromM }.toInt()} m of ${gLineM.toInt()} m (Google states ${gTop?.distanceMeters?.toInt()} m), " +
-                    (if (hybrid != null) "hybrid ${hybrid.maneuvers.size} steps (open ${open.first().maneuvers.size}); stretches matched ${stretchSource[0]} (${stretchSource[3]} with lane detail), from tiles ${stretchSource[1]}, bare ${stretchSource[2]}; their turn names kept ${stretchNames[0]} renamed ${stretchNames[1]} dropped ${stretchNames[2]}, no edges for ${stretchNames[3]}, off the line in ${untrusted.size} place(s), ${nudgedM.get()} m drawn on the roads' middle, Google's exits and turns with no step $googleUnsaid" else "NOT placed, older path") +
-                    " in ${System.currentTimeMillis() - tHybrid} ms")
-                // Do the steps describe Google's line? Counts only (StepAudit).
-                if (hybrid != null) {
-                    val audit = app.vela.core.nav.StepAudit.check(hybrid)
-                    android.util.Log.i("VelaDirections", audit.summary())
-                    // The whole list with where each step came from, for reading a trip by hand:
-                    // adb shell setprop log.tag.VelaSteps DEBUG. Distances along the route only.
-                    if (android.util.Log.isLoggable("VelaSteps", android.util.Log.DEBUG)) {
-                        var at = 0.0
-                        hybrid.maneuvers.forEach { m ->
-                            val from = if (hybridStretches.any { at >= it.fromM && at <= it.toM }) "stretch" else "open"
-                            android.util.Log.d("VelaSteps", "${at.toInt()} m [$from] ${m.type} len=${m.distanceMeters.toInt()} lanes=${m.lanes.size} | ${m.instruction}")
-                            at += m.distanceMeters
-                        }
-                        hybridStretches.forEach { android.util.Log.d("VelaSteps", "stretch ${it.fromM.toInt()}..${it.toM.toInt()} m") }
-                        audit.findings.forEach { android.util.Log.d("VelaSteps", "audit ${it.atM.toInt()} m: ${it.what}") }
-                    }
-                }
-            }
+                openChecked = {
+                    val ed = openEdgesD?.takeIf { open.firstOrNull()?.polyline === openLine }
+                    val tally = IntArray(4)
+                    (if (ed != null) kotlinx.coroutines.withTimeoutOrNull(if (urgent) OPEN_NAMES_WAIT_URGENT_MS else OPEN_NAMES_WAIT_MS) { ed.await() } else null)
+                        ?.let { app.vela.core.data.ValhallaRouter.recheck(open.first(), it, keepUnplaced = true, tally = tally) }
+                        ?.also { runCatching { android.util.Log.i("VelaDirections", "open names (hybrid): kept ${tally[0]} renamed ${tally[1]} bare ${tally[2]} unplaced ${tally[3]}") } }
+                },
+                bans = banCheck?.second, statedM = gTop?.distanceMeters,
+            ) else null
+            val hybridStretches = built?.stretches.orEmpty()
+            val hybrid = built?.route
+            val stretchSource = intArrayOf(built?.matched ?: 0, built?.tiled ?: 0, built?.bare ?: 0)
             val viaRoute = when {
                 hybrid != null -> hybrid
                 (!urgent || avoidWanted) && topDivergent -> RouteGeometry.routeVia(
@@ -1765,8 +1602,8 @@ class GoogleMapsDataSource @Inject constructor(
             val freeFlowCal = gTop?.takeIf { it.durationSeconds > 0 && it.polyline.size >= 5 }?.let { g ->
                 // Never the hybrid: its times ARE Google's, so it says nothing about the open
                 // router's speed model, which is what this factor corrects.
-                val basis = open.firstOrNull()?.takeIf { !RouteGeometry.divergent(it, g) }
-                    ?: trafficRoute?.takeIf { it.source != RouteSource.GOOGLE_HYBRID && !RouteGeometry.divergent(it, g) }
+                val basis = open.firstOrNull()?.takeIf { !offGoogle(it, g) }
+                    ?: trafficRoute?.takeIf { it.source != RouteSource.GOOGLE_HYBRID && !offGoogle(it, g) }
                 basis?.takeIf { it.durationSeconds > 0 }?.let { b ->
                     val dScale = if (g.distanceMeters > 0) b.distanceMeters / g.distanceMeters else 1.0
                     ((g.durationSeconds * dScale) / b.durationSeconds).coerceIn(0.5, 3.0)
@@ -1794,7 +1631,7 @@ class GoogleMapsDataSource @Inject constructor(
                     "ratio=${gTop?.durationInTrafficSeconds?.let { t -> gTop?.durationSeconds?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.2f", t / it) } }}); " +
                     "rerouted=${trafficRoute != null} hybrid=${hybrid != null} stretches=${hybridStretches.size} (matched ${stretchSource[0]} tiles ${stretchSource[1]} bare ${stretchSource[2]}) snapKept=$snapWorthIt snapReaches=$snapReaches " +
                     "(gEta=${googleEtaS?.toInt()}s osrmFF=${open.firstOrNull()?.durationSeconds?.toInt()}s " +
-                    "sameCourse=${open.firstOrNull()?.let { t -> gTop?.takeIf { it.polyline.size >= 5 }?.let { !RouteGeometry.divergent(t, it) } }} " +
+                    "sameCourse=${open.firstOrNull()?.let { t -> gTop?.takeIf { it.polyline.size >= 5 }?.let { !offGoogle(t, it) } }} " +
                     "cal=${freeFlowCal?.let { String.format(java.util.Locale.US, "%.2f", it) }}); " +
                     "onDevice=${onDevice.size}$avoidTag",
                 "",
@@ -1897,6 +1734,294 @@ class GoogleMapsDataSource @Inject constructor(
         if ((avoidTolls || avoidHighways || avoidFerries) && mode == TravelMode.DRIVE && !avoidHonored) {
             planned.map { it.copy(avoidNotHonored = true) }
         } else planned
+    }
+
+    /** A route on Google's line ([HybridRoute]) and how it was made, for the logs. */
+    private class HybridBuild(
+        val route: Route?,
+        val stretches: List<app.vela.core.data.naming.HybridRoute.Stretch>,
+        val matched: Int, val tiled: Int, val bare: Int,
+    )
+
+    /**
+     * Google's line [g] with the open router's steps from [open] where the two share the road, and
+     * each stretch where they part named by the best source that answers (HybridRoute,
+     * StretchNamer). The single-destination route is built here, and so is each leg of a trip
+     * with stops ([StopLegs]). [openChecked] gives [open] with its names checked against the road
+     * pieces under it, or null when that answer is not in. [whole]: put the open router's steps
+     * on Google's line even where the line never leaves the open route (a leg of a trip with
+     * stops, whose legs are all on Google's line). [bans] is what the turn-ban check did to [g].
+     * The route is null when nothing needed building or a stretch could not be placed.
+     */
+    private suspend fun hybridOn(
+        g: Route, open: Route, mode: TravelMode, urgent: Boolean,
+        openChecked: (suspend () -> Route?)?, whole: Boolean = false,
+        bans: app.vela.core.data.naming.TurnBans.Outcome? = null, statedM: Double? = g.distanceMeters, logAs: String = "google line",
+    ): HybridBuild {
+        // Google's own exits and turns go in too: one the open route has no step for gets a
+        // stretch, so it is named and said.
+        val hybridStretches = if (mode == TravelMode.DRIVE && g.polyline.size >= 5)
+            app.vela.core.data.naming.HybridRoute.stretchesFor(g.polyline, open, g.exitSigns, g.stepNames) else emptyList()
+        // Which stretch ends the trip is read off the line's own length: stretches are meters
+        // along the line, and Google's stated distance is not.
+        val gLineM = if (hybridStretches.isEmpty()) 0.0 else app.vela.core.data.naming.HybridRoute.lengthOf(g.polyline)
+        val tHybrid = System.currentTimeMillis()
+        // Each stretch where Google leaves the open route gets its steps from the best source
+        // that answers, in this order (how many took each is logged):
+        //  1. a MAP MATCH of the stretch (ValhallaRouter.match): the road network's own steps
+        //     for the roads the line is on, so a name is never a guess. Checked against the
+        //     line before it is trusted.
+        //  2. the map tiles, strictly (LineNamer): a name only where the map is sure. A study
+        //     of 90 routes put this at 1.4% wrong names, which is why it is second.
+        //  3. the line's bends alone: bare "Turn right".
+        // It is always Google's line. A missing street name costs nothing; a wrong one, or the
+        // open router's own route through whatever Google went around, sends the driver wrong
+        // (the owner's rule, 2026-10-02).
+        val untrusted = java.util.Collections.synchronizedList(ArrayList<app.vela.core.data.naming.HybridRoute.Stretch>()) // where a kept match is off Google's line
+        val stretchNames = IntArray(4) // on matched stretches: turn names kept, renamed, bare; stretches whose edges did not come back
+        val stretchSource = IntArray(4) // matched, from tiles, bare, and of the matched: with the open router's lane detail
+        // The matched road shape per stretch (OpenStreetMap geometry), for the line to DRAW.
+        val matchedShapes = java.util.concurrent.ConcurrentHashMap<app.vela.core.data.naming.HybridRoute.Stretch, List<LatLng>>()
+        // Each stretch's steps from the best source in hand when the route has to go out
+        // (StretchNamer). The tiles are read beside the matcher, so a slow matcher costs no
+        // names; and what a stretch has when the deadline passes is kept, so one slow stretch
+        // does not strip the others, and a matched stretch keeps its road shape for the line.
+        val matches = java.util.concurrent.ConcurrentHashMap<app.vela.core.data.naming.HybridRoute.Stretch, app.vela.core.data.ValhallaRouter.Match>()
+        val nudgedM = java.util.concurrent.atomic.AtomicInteger(0) // meters of the drawn line moved onto the roads' middle
+        fun pieceOf(st: app.vela.core.data.naming.HybridRoute.Stretch) = app.vela.core.data.naming.HybridRoute.slice(g.polyline, st.fromM, st.toM)
+        val namer = app.vela.core.data.naming.StretchNamer(
+            match = { st ->
+                val (startSlack, endSlack) = app.vela.core.data.naming.HybridRoute.tripEndSlack(st, gLineM, MATCH_TRIP_END_SLACK_M)
+                val m = if (st.toM - st.fromM <= MATCH_MAX_M && !app.vela.core.data.ValhallaRouter.matchOff)
+                    app.vela.core.data.ValhallaRouter.matchWithEdges(
+                        http, pieceOf(st), timeoutMs = if (urgent) 1_200 else 2_500,
+                        startSlackM = startSlack, endSlackM = endSlack,
+                        // Only a stretch that starts the trip has its first step said.
+                        departSaid = st.fromM <= 0.0,
+                    ) else null
+                m?.let {
+                    matches[st] = it
+                    it.off.forEach { o -> untrusted += app.vela.core.data.naming.HybridRoute.Stretch(st.fromM + o.first, st.fromM + o.second) }
+                    if (it.off.isEmpty()) matchedShapes[st] = it.route.polyline
+                    app.vela.core.data.naming.StretchNamer.Named(
+                        it.route.maneuvers, app.vela.core.data.naming.StretchNamer.Source.MATCHED,
+                        names = it.names.copyOf(3), noEdges = it.edges == null,
+                    )
+                }
+            },
+            // LANES: the matcher gives names, exit numbers and signs but no lane arrows; only
+            // the open router has those. The matched path is on the road network exactly, so
+            // the open router can be led along it with a point in the middle of each step
+            // (never at a turn, which a via swallows), each with the path's heading. Its steps
+            // are used only when its path is the matched path (8 m); else the matcher's stand.
+            // Those steps carry the open router's names, so they pass the same check against
+            // the matched edges; borrowed lanes sit on the matcher's steps, whose names are
+            // already checked. Without edges the matcher's stand.
+            lanes = { st, plain ->
+                val m = matches[st]
+                val edges = m?.edges
+                if (urgent || m == null || edges == null) null else {
+                    val (startSlack, endSlack) = app.vela.core.data.naming.HybridRoute.tripEndSlack(st, gLineM, MATCH_TRIP_END_SLACK_M)
+                    laneDetail(m.route, LANE_TRY_MS, trimStartM = startSlack, trimEndM = endSlack)?.let { (ms, replaced) ->
+                        val dt = IntArray(4)
+                        val steps = if (replaced) app.vela.core.data.ValhallaRouter.recheck(ms, edges, keepUnplaced = false, tally = dt) else ms
+                        app.vela.core.data.naming.StretchNamer.Named(
+                            steps, app.vela.core.data.naming.StretchNamer.Source.MATCHED, lanes = true,
+                            names = if (replaced) intArrayOf(dt[0], dt[1], dt[2] + dt[3]) else plain.names,
+                        )
+                    }
+                }
+            },
+            tiles = { st, fetch ->
+                val piece = pieceOf(st)
+                val len = st.toM - st.fromM
+                val sub = g.copy(
+                    polyline = piece, distanceMeters = len, legs = emptyList(), trafficSpans = emptyList(),
+                    durationSeconds = if (g.distanceMeters > 0) g.durationSeconds * len / g.distanceMeters else 0.0,
+                )
+                val lines = app.vela.core.data.naming.RoadNameTiles.linesAlong(piece, fetchMissing = fetch).orEmpty()
+                app.vela.core.data.naming.LineNamer.name(sub, lines, mode, strict = true)?.maneuvers?.let {
+                    app.vela.core.data.naming.StretchNamer.Named(
+                        it, if (lines.isEmpty()) app.vela.core.data.naming.StretchNamer.Source.BARE else app.vela.core.data.naming.StretchNamer.Source.TILES,
+                    )
+                }
+            },
+            // On a link where bytes are precious the tiles wait for the matcher to fail.
+            hedgeAfterMs = when {
+                app.vela.core.data.LowDataMode.enabled -> TILE_HEDGE_NEVER_MS
+                urgent -> TILE_HEDGE_URGENT_MS
+                else -> TILE_HEDGE_MS
+            },
+        )
+        suspend fun hybridOf(online: Boolean): Route? = coroutineScope {
+            val named = hybridStretches.map { st ->
+                async(Dispatchers.IO) { st to (if (online) namer.name(st) else namer.inHand(st))?.steps }
+            }.awaitAll()
+            if (named.any { it.second == null }) return@coroutineScope null
+            // The open router's steps that are carried over get their names checked first, at
+            // their own positions (the stitch moves them onto Google's line).
+            val openUsed = (if (online) openChecked?.invoke() else null) ?: open
+            // THE DRAWN LINE ON THE ROADS' MIDDLE: a stretch with no matched shape would be
+            // drawn on Google's own line, which runs in the driving lane and hangs off a
+            // street drawn from OpenStreetMap. Its points are moved onto the map's roads
+            // where one is within RoadCenter.MAX_OFF_M, from the tiles the naming already
+            // read (nothing is requested for this), and left alone past that.
+            val unshaped = hybridStretches.filter { matchedShapes[it] == null }
+            val roads = unshaped.flatMap { app.vela.core.data.naming.RoadNameTiles.roadsAlong(pieceOf(it), fetchMissing = false, maxTiles = DRAW_ROADS_MAX_TILES).orEmpty() }
+            nudgedM.set(0)
+            val nudge: ((List<LatLng>) -> List<LatLng>)? = if (roads.isEmpty()) null else { piece ->
+                app.vela.core.data.naming.RoadCenter.nudgeCounted(piece, roads).let { (line, movedM) -> nudgedM.addAndGet(movedM); line }
+            }
+            app.vela.core.data.naming.HybridRoute.stitch(g, openUsed, named.map { it.first to it.second!! }, untrusted.toList())
+                ?.let { r -> r.copy(drawPolyline = app.vela.core.data.naming.HybridRoute.drawLine(g.polyline, openUsed.polyline, hybridStretches, matchedShapes, nudge)) }
+        }
+        // Anything the matching or the stitch throws costs the hybrid, never the route: the
+        // paths below it still answer. (A cancellation is the deadline or the caller, and passes.)
+        suspend fun hybridOrNull(online: Boolean): Route? = try { hybridOf(online) } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
+            runCatching { android.util.Log.w("VelaDirections", "hybrid failed: ${t.javaClass.simpleName}") }
+            null
+        }
+        var namedInTime = false
+        val hybridBuilt = if (hybridStretches.isEmpty() && !whole) null else
+            kotlinx.coroutines.withTimeoutOrNull(if (urgent) HYBRID_WAIT_URGENT_MS else HYBRID_WAIT_MS) { hybridOrNull(online = true).also { namedInTime = true } }
+                ?: hybridOrNull(online = false)
+        for (st in hybridStretches) {
+            val r = namer.result(st) ?: continue
+            when (r.source) {
+                app.vela.core.data.naming.StretchNamer.Source.MATCHED -> {
+                    stretchSource[0]++
+                    if (r.lanes) stretchSource[3]++
+                    for (k in 0..2) stretchNames[k] += r.names[k]
+                    if (r.noEdges) stretchNames[3]++
+                }
+                app.vela.core.data.naming.StretchNamer.Source.TILES -> stretchSource[1]++
+                app.vela.core.data.naming.StretchNamer.Source.BARE -> stretchSource[2]++
+            }
+        }
+        // Google's own exits and turns that still have no step in the hybrid (a stretch whose
+        // naming did not give one), counted for the trip file.
+        val googleUnsaid = hybridBuilt?.let { h ->
+            var at = 0.0
+            app.vela.core.data.naming.HybridRoute.googleStepsWithout(
+                h.maneuvers.map { m -> app.vela.core.data.naming.HybridRoute.StepAt(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)).also { at += m.distanceMeters } },
+                g.polyline, g.exitSigns, g.stepNames,
+            ).size
+        } ?: 0
+        // How the steps were made rides on the route into the trip file (Route.made): which
+        // source named each stretch, how long it took, and whether the deadline passed first.
+        val hybrid = hybridBuilt?.copy(
+            made = listOfNotNull(
+                "open=${open.source.name.lowercase()}${open.maneuvers.size}",
+                "stretches=${hybridStretches.size}",
+                "stretchM=${hybridStretches.sumOf { it.toM - it.fromM }.toInt()}",
+                "matched=${stretchSource[0]}", "tiled=${stretchSource[1]}", "bare=${stretchSource[2]}", "lanes=${stretchSource[3]}",
+                "unchecked=${stretchNames[3]}".takeIf { stretchNames[3] > 0 },
+                "gUnsaid=$googleUnsaid".takeIf { googleUnsaid > 0 },
+                "naming=${System.currentTimeMillis() - tHybrid}ms",
+                "nudged=${nudgedM.get()}m".takeIf { nudgedM.get() > 0 },
+                "namingLate".takeIf { !namedInTime },
+                "urgent".takeIf { urgent },
+                bans?.note(),
+            ).joinToString(";"),
+            // A stretch that went out bare is asked for again during the drive (RouteHeal), and
+            // so is a match whose road pieces did not come: its turns carry no names either.
+            namesShort = !namedInTime || stretchSource[2] > 0 || stretchNames[3] > 0,
+        )?.let { h -> bans?.kept?.let { app.vela.core.data.naming.TurnBans.mark(h, it) } ?: h }
+        if (hybridStretches.isNotEmpty() || (whole && hybrid != null)) runCatching {
+            android.util.Log.i("VelaDirections", "$logAs: ${hybridStretches.size} stretch(es) off the open route, " +
+                "${hybridStretches.sumOf { it.toM - it.fromM }.toInt()} m of ${gLineM.toInt()} m (Google states ${statedM?.toInt()} m), " +
+                (if (hybrid != null) "hybrid ${hybrid.maneuvers.size} steps (open ${open.maneuvers.size}); stretches matched ${stretchSource[0]} (${stretchSource[3]} with lane detail), from tiles ${stretchSource[1]}, bare ${stretchSource[2]}; their turn names kept ${stretchNames[0]} renamed ${stretchNames[1]} dropped ${stretchNames[2]}, no edges for ${stretchNames[3]}, off the line in ${untrusted.size} place(s), ${nudgedM.get()} m drawn on the roads' middle, Google's exits and turns with no step $googleUnsaid" else "NOT placed, older path") +
+                " in ${System.currentTimeMillis() - tHybrid} ms")
+            // Do the steps describe Google's line? Counts only (StepAudit).
+            if (hybrid != null) {
+                val audit = app.vela.core.nav.StepAudit.check(hybrid)
+                android.util.Log.i("VelaDirections", audit.summary())
+                // The whole list with where each step came from, for reading a trip by hand:
+                // adb shell setprop log.tag.VelaSteps DEBUG. Distances along the route only.
+                if (android.util.Log.isLoggable("VelaSteps", android.util.Log.DEBUG)) {
+                    var at = 0.0
+                    hybrid.maneuvers.forEach { m ->
+                        val from = if (hybridStretches.any { at >= it.fromM && at <= it.toM }) "stretch" else "open"
+                        android.util.Log.d("VelaSteps", "${at.toInt()} m [$from] ${m.type} len=${m.distanceMeters.toInt()} lanes=${m.lanes.size} | ${m.instruction}")
+                        at += m.distanceMeters
+                    }
+                    hybridStretches.forEach { android.util.Log.d("VelaSteps", "stretch ${it.fromM.toInt()}..${it.toM.toInt()} m") }
+                    audit.findings.forEach { android.util.Log.d("VelaSteps", "audit ${it.atM.toInt()} m: ${it.what}") }
+                }
+            }
+        }
+        return HybridBuild(hybrid, hybridStretches, stretchSource[0], stretchSource[1], stretchSource[2])
+    }
+
+    /**
+     * A trip with stops on Google's line ([app.vela.core.data.naming.StopLegs]): [g], Google's
+     * route through [stops], and [via], the open router's through the same stops, are cut at each
+     * stop; each leg is built as a single-destination route is ([hybridOn], with the turn-ban
+     * check first), all legs at once; and the legs are joined with one RouteLeg each. Null when a
+     * stop cannot be found on either line or a leg cannot be built: the open router's route
+     * through the stops stands.
+     */
+    private suspend fun stopsOnGoogleLine(
+        g: Route, via: Route, stops: List<LatLng>, mode: TravelMode, urgent: Boolean, departBearingDeg: Double?,
+        viaEdgesD: kotlinx.coroutines.Deferred<List<app.vela.core.data.ValhallaRouter.Edge>?>?,
+    ): Route? = coroutineScope {
+        val t0 = System.currentTimeMillis()
+        val legsOf = app.vela.core.data.naming.StopLegs
+        fun no(why: String): Route? {
+            runCatching { android.util.Log.i("VelaDirections", "stops on google line: no, $why") }
+            return null
+        }
+        val gCuts = legsOf.cuts(g.polyline, stops, g.legTimes.map { it.distanceMeters }) ?: return@coroutineScope no("a stop is not on google's line")
+        val oCuts = legsOf.cuts(via.polyline, stops) ?: return@coroutineScope no("a stop is not on the open route")
+        val gLegs = legsOf.googleLegs(g, gCuts)
+        val oLegs = legsOf.openLegs(via, oCuts) ?: return@coroutineScope no("the open route's steps do not fit its line")
+        // The open router's names, checked once against the road pieces under its whole line and
+        // cut the same way: the request has been running since the open router answered.
+        val checked = viaEdgesD?.let { d ->
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async {
+                val tally = IntArray(4)
+                kotlinx.coroutines.withTimeoutOrNull(if (urgent) OPEN_NAMES_WAIT_URGENT_MS else OPEN_NAMES_WAIT_MS) { d.await() }
+                    ?.let { app.vela.core.data.ValhallaRouter.recheck(via, it, keepUnplaced = true, tally = tally) }
+                    ?.also { runCatching { android.util.Log.i("VelaDirections", "open names (stops): kept ${tally[0]} renamed ${tally[1]} bare ${tally[2]} unplaced ${tally[3]}") } }
+                    ?.let { legsOf.openLegs(it, oCuts) }
+            }
+        }
+        val built = gLegs.indices.map { j ->
+            async {
+                val bans = if (gLegs[j].polyline.size >= 5) try {
+                    app.vela.core.data.naming.TurnBans.check(
+                        http, gLegs[j], oLegs[j],
+                        if (urgent) app.vela.core.data.naming.TurnBans.PROBE_TIMEOUT_URGENT_MS else app.vela.core.data.naming.TurnBans.PROBE_TIMEOUT_MS,
+                        reroute = urgent || departBearingDeg != null,
+                    )
+                } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { null } else null
+                val gl = bans?.first ?: gLegs[j]
+                hybridOn(
+                    gl, oLegs[j], mode, urgent, openChecked = { checked?.await()?.getOrNull(j) }, whole = true,
+                    bans = bans?.second, statedM = gl.distanceMeters, logAs = "google line, leg ${j + 1} of ${gLegs.size}",
+                )
+            }
+        }.awaitAll()
+        if (built.any { it.route == null }) return@coroutineScope no("leg ${built.indexOfFirst { it.route == null } + 1} of ${built.size} could not be built")
+        val routes = built.map { it.route!! }
+        // How the steps were made, summed over the legs (Route.made: counts and milliseconds only).
+        val made = listOfNotNull(
+            "stopLegs=${built.size}",
+            "open=${via.source.name.lowercase()}${via.maneuvers.size}",
+            "stretches=${built.sumOf { it.stretches.size }}",
+            "stretchM=${built.sumOf { b -> b.stretches.sumOf { it.toM - it.fromM } }.toInt()}",
+            "matched=${built.sumOf { it.matched }}", "tiled=${built.sumOf { it.tiled }}", "bare=${built.sumOf { it.bare }}",
+            "naming=${System.currentTimeMillis() - t0}ms",
+            "namingLate".takeIf { routes.any { "namingLate" in it.made } },
+            "urgent".takeIf { urgent },
+        ).joinToString(";")
+        val joined = legsOf.join(g, routes, made) ?: return@coroutineScope no("the legs could not be joined")
+        runCatching {
+            android.util.Log.i("VelaDirections", "stops on google line: ${built.size} legs, ${joined.maneuvers.size} steps (open ${via.maneuvers.size}), " +
+                "stretches ${built.joinToString("/") { it.stretches.size.toString() }} in ${System.currentTimeMillis() - t0} ms")
+            android.util.Log.i("VelaDirections", app.vela.core.nav.StepAudit.check(joined).summary())
+        }
+        joined
     }
 
     /**
@@ -2122,7 +2247,7 @@ class GoogleMapsDataSource @Inject constructor(
         // different path) can inherit the caller's calibration (the bias is the road network's,
         // not one route's); with none it keeps the old ratio-only overlay.
         val sameCourse = route.durationSeconds > 0 && route.polyline.size >= 2 &&
-            g.polyline.size >= 5 && !RouteGeometry.divergent(route, g)
+            g.polyline.size >= 5 && !offGoogle(route, g)
         val cal = freeFlowCal ?: if (sameCourse) ((typical * scale) / route.durationSeconds).coerceIn(0.5, 3.0) else 1.0
         val calibrated = if (cal == 1.0) route else route.copy(
             durationSeconds = route.durationSeconds * cal,
@@ -2222,6 +2347,13 @@ class GoogleMapsDataSource @Inject constructor(
             limitSpans = limitSpans,
         )
     }
+
+    /** True when the open router's [open] and Google's [g] go different ways: a point of Google's
+     *  line far from the open route ([RouteGeometry.divergent]), or, with the `divergeBack` dial
+     *  on, a point of the open route far from Google's ([RouteGeometry.strays]). */
+    private fun offGoogle(open: Route, g: Route): Boolean =
+        RouteGeometry.divergent(open, g) ||
+            (DirectionsDials.divergeBack() && RouteGeometry.strays(open.polyline, g.polyline, DirectionsDials.divergeBackM(), DirectionsDials.divergeBackStepM()))
 
     /** Free-flow calibration for a route that does NOT follow Google's course (a stops trip is
      *  routed through its stops while Google's keyless answer is the direct trip): compare average

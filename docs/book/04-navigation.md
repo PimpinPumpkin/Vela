@@ -738,6 +738,11 @@ LOT_DEST_BACK_M = 400   // the turn into a parking lot is looked for this far be
 - Brief puts the stop on its turn's one line. Highway exits only stays quiet for the turn in town
   and says the stop's own line, as it says the destination's.
 
+A stop's mark is where the drive counts it reached. On a route with Google's leg lengths, the
+mark is the point nearest the stop's pin near the end of its leg (`stopMarksByLeg`); the nearest
+point of the whole line could be the far side of a divided road, after the route had already
+turned round.
+
 While a stop is ahead, the bottom bar's time, distance and arrival clock are for that stop, with
 "To <stop>" under them and the whole trip under that ("Trip 1 hr 5 min · 3:40 PM"). The step
 list's stops row has it in full: "Whole trip: 1 hr 5 min · 42 mi · arrive 3:40 PM". The

@@ -490,8 +490,13 @@ class HybridRouteTest {
         assertEquals(0.0 to 0.0, HybridRoute.tripEndSlack(HybridRoute.Stretch(900.0, 2700.0), lineM, 150.0))
     }
 
-    @Test fun nothingNamedMeansNoHybrid() {
-        assertNull(HybridRoute.stitch(google, open, emptyList()))
+    @Test fun withNoStretchTheOpenStepsGoOnGooglesLine() {
+        // A leg of a trip with stops that never leaves the open route (StopLegs).
+        val r = HybridRoute.stitch(google, open, emptyList())!!
+        assertEquals(RouteSource.GOOGLE_HYBRID, r.source)
+        assertEquals(google.polyline, r.polyline)
+        assertEquals(ManeuverType.DEPART, r.maneuvers.first().type)
+        assertEquals(ManeuverType.ARRIVE, r.maneuvers.last().type)
     }
 
     @Test fun sliceCutsTheLineBetweenTwoDistances() {

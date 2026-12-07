@@ -27,6 +27,28 @@ object DirectionsDials {
     /** Dial `directionsRetryMs`, 200 to 5000. */
     fun retryMs(c: Calibration = CalibrationStore.latest): Long = c.dial("directionsRetryMs", RETRY_MS.toDouble()).coerceIn(200.0, 5000.0).toLong()
 
+    /** How far a point of the open route may run from Google's line before the two routes go
+     *  different ways ([divergeBackM]), and how often the open route is read for it. */
+    const val DIVERGE_BACK_M = 500.0
+    const val DIVERGE_BACK_STEP_M = 100.0
+
+    /** Switch `stopsGoogleLine`, on: a drive with stops follows Google's line leg by leg when
+     *  Google's route passes every stop (StopLegs); off, it is the open router's route through the
+     *  stops with Google's traffic, snapped along Google's line only where the two part. */
+    fun stopsGoogleLine(c: Calibration = CalibrationStore.latest): Boolean = c.dial("stopsGoogleLine", 1.0) >= 0.5
+
+    /** Switch `divergeBack`, on: the open route also leaves Google's course where a point of its
+     *  own line is [divergeBackM] from Google's ([app.vela.core.data.RouteGeometry.strays]), so an
+     *  out-and-back Google does not make counts; off, only Google's line is read against the open
+     *  route's. */
+    fun divergeBack(c: Calibration = CalibrationStore.latest): Boolean = c.dial("divergeBack", 1.0) >= 0.5
+
+    /** Dial `divergeBackM`, 100 to 5000. */
+    fun divergeBackM(c: Calibration = CalibrationStore.latest): Double = c.dial("divergeBackM", DIVERGE_BACK_M).coerceIn(100.0, 5000.0)
+
+    /** Dial `divergeBackStepM`, 25 to 1000: the open route is read every this many meters. */
+    fun divergeBackStepM(c: Calibration = CalibrationStore.latest): Double = c.dial("divergeBackStepM", DIVERGE_BACK_STEP_M).coerceIn(25.0, 1000.0)
+
     /** What [retried] got: the answer (empty when no try answered), the tries spent, and whether
      *  Google refused. */
     data class Asked<T>(val answer: List<T>, val tries: Int, val refused: Boolean)

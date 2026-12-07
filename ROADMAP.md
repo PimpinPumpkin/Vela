@@ -383,6 +383,11 @@ off the list when it has been.
 - On a car route a street that bends at a fork and keeps its name is said as a keep where the map
   matcher's junction shows another road going on (SPEC 4.2, The name check, `carSlight`): unit
   tests and the replay study (three keeps back on the stored lines). Not yet heard on a drive.
+- A drive with stops follows Google's line leg by leg (SPEC 4.4, Trips with stops on Google's line,
+  `StopLegs`), and a stop's mark is found near the end of its own leg: unit tests on Davis fixture
+  trips with one stop (an out-and-back only the open router makes, and a stop across a divided
+  road), and a mock trip on the emulator. Not yet driven: check on a real trip with stops that
+  the `RD` line says `GOOGLE_HYBRID` with `stopLegs=` and that the step list reads like Google's.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

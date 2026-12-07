@@ -240,8 +240,9 @@ becomes the turn onto that road. A match through a parking lot hops between aisl
 a pair of turns 30 to 60 m from the corners the line actually turns at; the pass leaves one turn
 on each corner, and the parking-lot wording then lands on the turn that enters the lot.
 
-If the pieces cannot be joined, the older via snap runs when Google's line strays more than
-700 m from the open route (see Alternates). Failing that, the open route is driven.
+If the pieces cannot be joined, the older via snap runs when the two routes go different ways:
+Google's line strays more than 700 m from the open route, or the open route more than 500 m from
+Google's line (see Alternates). Failing that, the open route is driven.
 
 ### When a source does not answer
 
@@ -267,8 +268,8 @@ it, and the trip log records it.
 The other rows are mostly Google's own alternates, since those account for traffic. They
 arrive provisional (`GOOGLE_PROVISIONAL`): the line and the in-traffic time are Google's, and
 the steps are placeholders until you pick the route. The open router's second and third routes
-are offered only when its top route follows Google's course (no sampled point more than 700 m
-off). Otherwise their times are uncalibrated and would sort ahead of Google's. Its top route
+are offered only when its top route follows Google's course (no sampled point of Google's line
+more than 700 m off it, and none of its own more than 500 m off Google's). Otherwise their times are uncalibrated and would sort ahead of Google's. Its top route
 is never offered beside Google's line, since it is the way Google chose not to go.
 
 Rows are sorted by the time each row shows (`durationInTrafficSeconds ?: durationSeconds`), so
@@ -303,13 +304,37 @@ group per stop between the origin and the destination. The open router is routed
 stops at the same time. A trip with stops gets one route, because neither router returns
 alternates for one.
 
-This path does not build the hybrid. It compares the two routes the older way:
+`RouteGeometry.stopsOnLine` checks that Google's line passes every stop, in order, within
+`STOP_ON_LINE_M` (250 m), wide because a stop is often set back in a parking lot. A reply that
+misses a stop is the direct trip, used only to compare speeds.
 
-- `RouteGeometry.stopsOnLine` checks that Google's line passes every stop, in order, within
-  `STOP_ON_LINE_M` (250 m), wide because a stop is often set back in a parking lot. A reply
-  that misses a stop is the direct trip, used only to compare speeds.
-- Google's line stays within 700 m of the open route: the open route, with Google's time and
-  traffic colors.
+When Google's line passes every stop, a drive follows it the way a trip without stops does, one
+leg at a time (`StopLegs`, `stopsOnGoogleLine`):
+
+1. Both lines are cut at each stop. On Google's line the cut is the point nearest the stop's pin
+   within 400 m of where Google's own leg lengths put the end of the leg; on a divided road the
+   nearest pass of the whole line can be the far side, after Google has turned round. The open
+   router's line is cut where it comes nearest the pin, which is where it put the stop.
+2. Each leg is built as above: the turn-ban check, the stretches where Google's line leaves the
+   open route, each named by the matcher, the tiles or the line's bends, and the open router's
+   steps everywhere else. A leg on which the two never part still gets the open router's steps
+   put on Google's line, so the whole trip is Google's line.
+3. The legs are joined, one `RouteLeg` each, with Google's own time for each leg. The arrival
+   and departure at each stop are dropped, as the open router's are, and the drive announces
+   the stop by itself. When the road after a stop is not the one before it, the step that runs
+   through the stop gets a name change there, so the road pill shows the new road.
+
+Cut whole, the open router's steps were placed on whichever pass of Google's line came nearest,
+and a trip that goes out to a stop and back on the same road has two. The `stopsGoogleLine` dial
+turns this off.
+
+When a stop cannot be found on either line, or a leg cannot be built, or Google missed a stop,
+the older comparison stands:
+
+- The two go the same way: the open route, with Google's time and traffic colors. The same way
+  means no point of Google's line more than 700 m from the open route, and (`divergeBack`, on
+  by default) no point of the open route more than 500 m from Google's: an open route that
+  runs out one exit the wrong way and comes back stays close to every point of Google's line.
 - Google went another way: the via snap, leg by leg, with 12 points per leg and the real stop
   between them. A stop may snap farther than 40 m. The snap is used when Google's time is
   within `SNAP_ETA_MARGIN` (1.2) of the open route's calibrated time, or when an avoid is on.
@@ -634,10 +659,9 @@ way you drove". A replayed trip never offers it.
   tried and dropped (roadmap history, dead ends).
 - The open router's turn names go out unchecked when the road pieces under its line are late.
   On the 90 test routes the check removed 5 turn names and kept 457.
-- Trips with stops and picked alternates still use the via snap. On a trip with stops, Google's
-  line is followed only when it strays more than 700 m, so a detour of a few blocks around a
-  closure is missed. A picked alternate whose snap is refused is named from the tiles in the
-  lenient mode, which can put a neighboring street's name on a turn. Building both with
+- Picked alternates still use the via snap, and so does a trip with stops whose Google reply
+  misses a stop. A picked alternate whose snap is refused is named from the tiles in the
+  lenient mode, which can put a neighboring street's name on a turn. Building it with
   `HybridRoute` would fix it.
 - With Google down or off, only a downloaded region can honor an avoid, and the on-phone
   attempt gets 4 s.
