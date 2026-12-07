@@ -9200,10 +9200,11 @@ or last chip scrolls the row all the way to that end.
   in the live card's colors (`turnCardColors`): the flag (54 dp), "Arrived at <stop>" (`titleLarge`
   semibold, at most 3 lines; "Arrived at your stop" for a stop with no name) and Continue, a
   `CountdownPillButton` whose fill is the wait's clock, started at the time already spent since
-  the session keeps the time. On Vela's own green or teal card the pill takes the card's colors
-  (`PillColors.onCard`): unfilled, the card's color 25 percent toward black with white text (10:1
-  on the day green, 10.5:1 on the night teal); the fill white with the card's color as its text
-  (7.1:1 and 7.5:1); a white outline. With wallpaper colors it keeps the theme's. `NavTurnBanner` draws it in the turn card's place, with the same
+  the session keeps the time. The pill takes the card's own colors (`PillColors.onCard`), Vela's
+  green or teal or the wallpaper's container alike: unfilled, the card's color moved 25 percent
+  away from the card's text color, with that text color as its ink (10:1 on the day green, 10.5:1
+  on the night teal); the fill the card's text color with the card's color as its ink (7.1:1 and
+  7.5:1); an outline in the fill's color. `NavTurnBanner` draws it in the turn card's place, with the same
   edges reported, so MapScreen takes nothing new. The bar's pause button shows resume, which is
   Continue.
 - A drive's first step shows Google's straight arrow with a dashed tail (`HeadToward` in

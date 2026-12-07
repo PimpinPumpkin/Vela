@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -302,11 +303,18 @@ private const val PILL_OUTLINE_DP = 1.5f
  */
 data class PillColors(val fill: Color, val fillInk: Color, val base: Color, val baseInk: Color) {
     companion object {
-        /** On a card with white text ([card], the turn card's green or teal): the unfilled part a
-         *  shade darker than the card with white text (10:1 on Vela's green), the fill white with
-         *  the card's color as its text (7:1). */
-        fun onCard(card: Color): PillColors =
-            PillColors(fill = Color.White, fillInk = card, base = lerp(card, Color.Black, CARD_BASE_DARKEN), baseInk = Color.White)
+        /** On a card whose text is [ink] (the turn card's white on Vela's green or teal, or the
+         *  wallpaper container's on-color): the unfilled part the card's color moved 25 percent
+         *  away from the ink, with the ink as its text (10:1 on Vela's green); the fill the ink,
+         *  with the card's color as its text (7:1). Both halves keep about the card's own contrast,
+         *  and the pill never matches the card. */
+        fun onCard(card: Color, ink: Color = Color.White): PillColors =
+            PillColors(
+                fill = ink,
+                fillInk = card,
+                base = lerp(card, if (ink.luminance() > 0.5f) Color.Black else Color.White, CARD_BASE_DARKEN),
+                baseInk = ink,
+            )
 
         private const val CARD_BASE_DARKEN = 0.25f
     }
