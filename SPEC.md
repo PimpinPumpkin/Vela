@@ -10401,7 +10401,10 @@ recomposition. Neither can be parallelized, so the rules send each less work.
 - Per-frame work goes in the layout or draw phase, never composition. A value read per frame
   lives in a `mutableFloatStateOf` holder, not `MapUiState`.
 - Gate high-frequency writes to `MapUiState`. The scale bar reports past a 1 percent change,
-  the compass heading past 2 degrees and at most every 200 ms.
+  on every camera move and at the end of an animated camera change
+  (`MapView.addOnCameraDidChangeListener`): a zoom by the buttons or a key (`MapLibreMap.setZoom`)
+  goes straight to the native map and reaches neither the move nor the idle listener. The compass heading reports past 2 degrees and
+  at most every 200 ms.
 - A `queryRenderedFeatures` call in a dense view costs 37 to 55 ms even when it returns nothing.
   Debounce it, gate it on camera stillness, and never run it unthrottled from an idle event.
 - A dense GeoJSON source needs a high `maxzoom` (section 5.3). Ambient places, traffic controls

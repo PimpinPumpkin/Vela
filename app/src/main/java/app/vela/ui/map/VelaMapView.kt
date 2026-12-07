@@ -5452,6 +5452,12 @@ fun VelaMapView(
                         map.getStyle { st -> regenRouteDots(map, st, dashDotPoly) }
                     }
                 }
+                // And when an animated camera change ends: a zoom by the +/- buttons or a key
+                // (`MapDpadController.zoomBy`, MapLibre's `setZoom`) goes straight to the native
+                // map, so neither the move nor the idle listener hears it, and the bar kept the old
+                // scale until the next pan. Only the end of a transition: the drive's per-frame
+                // `moveCamera` ends unanimated and the move listener has already reported it.
+                mv.addOnCameraDidChangeListener { animated -> if (animated) reportScale() }
                 reportScale()
                 // Press-and-hold anywhere → drop a pin and reverse-geocode it.
                 map.addOnMapLongClickListener { p ->
