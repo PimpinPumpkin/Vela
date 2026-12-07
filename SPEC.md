@@ -2851,6 +2851,18 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   right"): once per stop (`NavState.stopCuedAtM`), never off route, never in a fix that already
   speaks, never within 50 m. `BRIEF` puts the clause on the maneuver's one line; `EXITS` says the
   stop's own line, as it says the arrival's.
+- The stop first. A step at least `StopAhead.holdGapM` (`stopFirstGapM`, 100 m) past the next
+  stop says nothing until the car is within `STOP_ARRIVE_TOL_M` of the stop's mark: none of its
+  approach lines, its line at the turn, a "then" that names it from the step before, or a
+  "Continue on" line whose distance runs to it. The stop's own line is said before the stop and
+  "You've reached" at it (the session says that before the fix's own lines), then the step's
+  first line with its distance. Google's order is the same: the stop, then the way on from it.
+  Said before it, "Make a U-turn" came before the stop it follows. A step closer to the stop
+  keeps its lines, so a stop driven through does not leave its turn unsaid until the corner.
+  Meanwhile `NavState.stopFirstM` is the distance to the stop, and the phone's turn card shows
+  the stop (its name, the arrival glyph and that distance) with the waiting step as its "then".
+  Android Auto and the notification still show the step. The `stopFirst` dial (on) turns the
+  rule off.
 - The side is `NavEngine.stopSide`: where the stop's pin sits against the line's direction
   through its mark, read 25 m either way. It is null ("will be ahead") when the pin is within
   `SIDE_MIN_OFF_M` (5 m) of the line or the line bends more than 45 degrees through the mark.
@@ -9954,6 +9966,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
+| `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |
 | `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |

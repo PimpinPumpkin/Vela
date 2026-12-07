@@ -896,7 +896,14 @@ class NavSession @Inject constructor(
         if (i < 0) return null
         val mark = stopMarks[i] ?: return null
         val s = stops[i]
-        return StopAhead(mark, s.label, NavEngine.stopSide(route, s.location, mark), lotTurn(route, mark))
+        // The step after the stop waits for it (NavEngine's stop first), unless a signed push
+        // turns that off.
+        val cal = app.vela.core.config.CalibrationStore.latest
+        return StopAhead(
+            mark, s.label, NavEngine.stopSide(route, s.location, mark), lotTurn(route, mark),
+            holdsNext = cal.tune("stopFirst", 1.0) >= 0.5,
+            holdGapM = cal.tune("stopFirstGapM", NavEngine.STOP_FIRST_GAP_M).coerceIn(0.0, 1000.0),
+        )
     }
 
     /** One map lookup per route and stop: which of the bare turns before the stop enters its

@@ -23,6 +23,8 @@ data class NavState(
     val rerouteBlocked: Boolean = false, // an off-route excursion latched INSIDE the destination zone —
                                          // the deferred reroute fires if it leaves the zone (edge-only
                                          // suppression was a permanent silent limbo)
+    val stopFirstM: Double = -1.0,     // meters to the next stop while it comes before the step at [stepIndex] and that step waits
+                                        // for it (NavEngine's stop first); the banner shows the stop. -1 otherwise
     val stopCuedAtM: Double = -1.0,    // the mark of the stop whose approach has been said ([StopAhead]),
                                        // so it is said once; a new route starts a fresh NavState
     val chainedStep: Int = -1,         // the step already said as the "then ..." of the turn before it
@@ -53,8 +55,13 @@ data class NavState(
  * "ahead". [lotTurn] is the index of the maneuver that turns into the stop's parking lot, read
  * from the map's own road data ([ParkingLotTurn], [NavEngine.lotTurnsBefore]), so that turn can
  * be said as "into the parking lot"; -1 when none does or the map has not answered yet.
+ * [holdsNext]: a step [holdGapM] or more past the stop says nothing until the stop is reached
+ * (NavEngine's stop first; dials `stopFirst` and `stopFirstGapM`).
  */
-data class StopAhead(val atM: Double, val label: String, val side: String? = null, val lotTurn: Int = -1)
+data class StopAhead(
+    val atM: Double, val label: String, val side: String? = null, val lotTurn: Int = -1,
+    val holdsNext: Boolean = false, val holdGapM: Double = NavEngine.STOP_FIRST_GAP_M,
+)
 
 /** Side-effects the engine asks the UI layer to perform. */
 sealed interface NavEvent {

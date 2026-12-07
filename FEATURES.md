@@ -260,7 +260,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - In a tunnel Vela keeps estimating your position.
 - A stop is announced as it comes up ("then Davis Food Co-op will be on your right", "turn left into
   the parking lot" where the map shows one) and when you reach it, with a card naming it (also with
-  the voice off) and a buzz when "Vibrate on turns" is on. Arrival is announced with the trip's
+  the voice off) and a buzz when "Vibrate on turns" is on. A turn after a stop is said once you
+  reach the stop, and until then the turn card shows the stop. Arrival is announced with the trip's
   time and distance. Parking near the destination and walking off ends the drive as arrived.
 - The turn off the street at the end of a trip reads "Turn left into the parking lot" when the
   map shows it entering the destination's lot, where it used to be a bare "Turn left".

@@ -4379,11 +4379,15 @@ private fun BoxScope.NavTurnBanner(
     // A roundabout's own EXIT step is not a "then", nor a step to swipe to: it repeats the same
     // roundabout. The "then" is the maneuver after it, at the combined distance (CardSteps).
     val nextIdx = mans?.let { app.vela.core.nav.CardSteps.next(it, shownIdx) } ?: (shownIdx + 1)
-    val next = mans?.getOrNull(nextIdx)
     // A GPX track ride away from its line (NavState.toTrackM): the text is "Go to the start of the
     // route" or "Return to the route" and the distance is to it, with no turn, lanes or "then"
     // (those count from the track).
     val toTrack = state.nav.toTrackM.takeIf { it >= 0.0 && !previewing }
+    // A stop before the next step, which waits for it (NavState.stopFirstM): the card is the stop,
+    // with the distance to it, and the step after it is its "then", as on Google's card.
+    val stopName = app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label
+    val stopCard = !previewing && toTrack == null && state.nav.stopFirstM >= 0.0 && !stopName.isNullOrBlank()
+    val next = if (stopCard) shown else mans?.getOrNull(nextIdx)
     // Show the real romanized road name where the basemap gave us one (issue #184): swap the
     // local-script name in the instruction for its Latin form. No ICU fallback here - a name we
     // have no real romanization for keeps its local script (a skeleton on a sign reads broken).
@@ -4395,7 +4399,7 @@ private fun BoxScope.NavTurnBanner(
     // says what the card was given.
     // The road inside the text is abbreviated the way the pill does it (issue #837); the
     // voice keeps the full words from `maneuverText`.
-    val cardText = navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
+    val cardText = if (stopCard) stopName.orEmpty() else navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
     // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
     // distanceMeters is the travel AFTER it (Route.kt convention): showing it here
     // put the leg-after on the previewed step's headline ("3.1 mi, Turn right onto
@@ -4404,15 +4408,15 @@ private fun BoxScope.NavTurnBanner(
     val cardDistance = if (previewing) {
         mans?.getOrNull(shownIdx - 1)?.distanceMeters ?: state.nav.distanceToNextManeuver
     } else {
-        toTrack ?: state.nav.distanceToNextManeuver
+        toTrack ?: if (stopCard) state.nav.stopFirstM else state.nav.distanceToNextManeuver
     }
-    val cardType = if (toTrack != null) ManeuverType.DEPART else shown?.type ?: ManeuverType.STRAIGHT
-    val cardRef = shown?.shieldRef.takeIf { toTrack == null }
+    val cardType = if (toTrack != null) ManeuverType.DEPART else if (stopCard) ManeuverType.ARRIVE else shown?.type ?: ManeuverType.STRAIGHT
+    val cardRef = shown?.shieldRef.takeIf { toTrack == null && !stopCard }
     // The same road text the line above puts into `text` (shortened, then romanized), so the
     // card can set it on its own line.
-    val cardRoad = shown?.road?.takeIf { it.isNotBlank() && toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
-    val cardLaneHint = shown?.laneHint.takeIf { toTrack == null }
-    val cardLanes = if (toTrack != null) emptyList() else shown?.lanes.orEmpty()
+    val cardRoad = shown?.road?.takeIf { it.isNotBlank() && toTrack == null && !stopCard }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
+    val cardLaneHint = shown?.laneHint.takeIf { toTrack == null && !stopCard }
+    val cardLanes = if (toTrack != null || stopCard) emptyList() else shown?.lanes.orEmpty()
     val cardNextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) }
     // The road being driven = the one entered by the LIVE maneuver last passed
     // (never the previewed one - previewing shouldn't change where you "are").
@@ -4422,11 +4426,12 @@ private fun BoxScope.NavTurnBanner(
     // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
     // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
     // suppressed true exit-then-merge compounds whose merge had a long following leg.
-    val cardNextDistance = shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
+    val cardNextDistance = if (stopCard) (state.nav.distanceToNextManeuver - state.nav.stopFirstM).coerceAtLeast(0.0)
+        else shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
     // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
     // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
     val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())
-    val cardBanned = shown?.mayBeBanned == true
+    val cardBanned = shown?.mayBeBanned == true && !stopCard
     androidx.compose.runtime.SideEffect {
         app.vela.diag.CardLog.phone(
             state.activeRoute, shownIdx, cardType, cardText, cardRoad, cardRef, cardLanes, cardLaneHint,
@@ -4440,7 +4445,7 @@ private fun BoxScope.NavTurnBanner(
         text = cardText,
         distanceMeters = cardDistance,
         type = cardType,
-        roundabout = shown?.roundabout.takeIf { toTrack == null },
+        roundabout = shown?.roundabout.takeIf { toTrack == null && !stopCard },
         ref = cardRef,
         road = cardRoad,
         laneHint = cardLaneHint,
@@ -4451,8 +4456,8 @@ private fun BoxScope.NavTurnBanner(
         nextRef = next?.shieldRef,
         currentRef = cardCurrentRef,
         nextDistanceMeters = cardNextDistance,
-        destName = state.arrivedLabel,
-        destAddress = state.navDestAddress,
+        destName = if (stopCard) null else state.arrivedLabel,
+        destAddress = if (stopCard) null else state.navDestAddress,
         laneShowM = cardLaneShow,
         previewing = previewing,
         mayBeBanned = cardBanned,

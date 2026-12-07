@@ -738,6 +738,15 @@ LOT_DEST_BACK_M = 400   // the turn into a parking lot is looked for this far be
 - Brief puts the stop on its turn's one line. Highway exits only stays quiet for the turn in town
   and says the stop's own line, as it says the destination's.
 
+The stop comes first. A step 100 m or more past the next stop (`stopFirstGapM`) says nothing
+until the stop is reached: "In 150 meters, Davis Food Co-op will be on your right", "You've
+reached Davis Food Co-op", then "In 300 meters, make a U-turn". The turn card shows the stop,
+with the distance to it and the step after it as its "Then". This is Google's order; without
+it a U-turn just past a stop is said before the stop and again after it. A step closer than that
+to the stop keeps its own lines, so driving through a stop does not leave its turn unsaid until
+the corner. Android Auto and the notification still show the step. The `stopFirst` dial turns
+this off.
+
 A stop's mark is where the drive counts it reached. On a route with Google's leg lengths, the
 mark is the point nearest the stop's pin near the end of its leg (`stopMarksByLeg`); the nearest
 point of the whole line could be the far side of a divided road, after the route had already

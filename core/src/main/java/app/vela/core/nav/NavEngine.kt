@@ -651,11 +651,21 @@ object NavEngine {
             return if (lotTurnLeft != null) nav().intoLotThen(lotTurnLeft, stop!!.label, stopLeft)
             else nav().thenStop(line, stop!!.label, stopLeft)
         }
+        // THE STOP FIRST. A step that comes [StopAhead.holdGapM] or more past the next stop says
+        // nothing until the car has reached the stop (a stop is passed [NavSession.STOP_ARRIVE_TOL_M]
+        // short of its mark), and no line before the stop names it: Google's order, the stop and
+        // then the way on from it. Said before it, "Make a U-turn" came before the stop it follows,
+        // and again after. A step closer to the stop keeps its lines, so a stop driven through
+        // does not leave its turn unsaid until the corner. The banner shows the stop meanwhile
+        // ([NavState.stopFirstM]).
+        fun pastStop(i: Int) = stop != null && stop.holdsNext && traveled < stop.atM - NavSession.STOP_ARRIVE_TOL_M &&
+            manAlong[i] - stop.atM >= stop.holdGapM
+        val stopFirst = pastStop(idxCur)
         // TWO TURNS TOO CLOSE TO SAY ONE AT A TIME. The turn after this one, when it follows
         // within CHAIN_M, rides on this one's lines: "Turn right onto Elm Street, then turn left
         // onto Oak Avenue". Said apart, the second turn's approach landed on top of the first
         // turn's own line or was cut by it. Never on a line that already carries a stop.
-        val nextIdx = if (isArrive || isDepart || thenStopHere) -1 else chainedNext(maneuvers, manAlong, idxCur, if (trackRide) TRACK_CHAIN_M else CHAIN_M)
+        val nextIdx = if (isArrive || isDepart || thenStopHere) -1 else chainedNext(maneuvers, manAlong, idxCur, if (trackRide) TRACK_CHAIN_M else CHAIN_M).takeUnless { it >= 0 && pastStop(it) } ?: -1
         // FURTHER ON, BUT DUE AT ONCE. A next step past CHAIN_M whose first prompt would fire as
         // soon as this turn is made rides on the line at this turn only: "Take the ramp, then keep
         // left". Said apart, "Take the exit" and "In a quarter mile, keep slight left" came a
@@ -663,7 +673,7 @@ object NavEngine {
         // later one is still said. A step with lanes says them in the "then". Not on a track
         // ride: there the next turn is said on its own line with its distance, so a "then" means
         // the two turns are a few meters apart ([TRACK_CHAIN_M]).
-        val laterIdx = if (nextIdx >= 0 || isArrive || isDepart || thenStopHere || trackRide) -1 else dueNext(maneuvers, manAlong, idxCur, liveFarM + v.coerceAtLeast(MIN_PACE_MPS) * BAND_MERGE_S)
+        val laterIdx = if (nextIdx >= 0 || isArrive || isDepart || thenStopHere || trackRide) -1 else dueNext(maneuvers, manAlong, idxCur, liveFarM + v.coerceAtLeast(MIN_PACE_MPS) * BAND_MERGE_S).takeUnless { it >= 0 && pastStop(it) } ?: -1
         // A merge named in the "then" is said: it has one line, and this was it.
         val laterBands = if (laterIdx < 0) emptySet() else if (maneuvers[laterIdx].type == ManeuverType.MERGE) setOf(0, 1) else {
             val gap = manAlong[laterIdx] - manAlong[idxCur]
@@ -715,7 +725,7 @@ object NavEngine {
             if (j.chained) { chainedNow = true; chainedIdx = idx; thenSaid = j.thenSaid; thenAtTurn = j.atTurn }
             return j.line
         }
-        if (!voiceSilent && detail != SpokenDetail.Mode.FULL) {
+        if (!voiceSilent && !stopFirst && detail != SpokenDetail.Mode.FULL) {
             // One short line a maneuver (see SpokenDetail): exits from far out, turns from near.
             val fromFar = !isArrive && (SpokenDetail.exitLike(target.type) || v >= SpokenDetail.FAST_MPS)
             val band = if (fromFar) farM else nearM
@@ -735,7 +745,7 @@ object NavEngine {
             }
         }
         var continuedStep = state.continuedStep
-        if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide &&
+        if (!voiceSilent && !stopFirst && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide &&
             continuedStep != idxCur && !isArrive
         ) {
             // Google's "Continue on US 50 East for 3 miles", once, just past a fork or keep onto a
@@ -749,7 +759,7 @@ object NavEngine {
         if (startContinue) {
             // Google's second line on a drive started at a standstill: "Head northeast on X", then
             // "Continue on X for three quarters of a mile" once rolling along it.
-            val line = if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide)
+            val line = if (!voiceSilent && !stopFirst && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide)
                 startContinueLine(maneuvers, manAlong, idxCur, traveled, v, imperial, farM) else null
             if (line != null) {
                 events += NavEvent.Speak(line)
@@ -776,7 +786,7 @@ object NavEngine {
         var approachTick: NavEvent.Haptic? = null
         var approachFirst = false
         var approachMarks: Array<Any?>? = null
-        if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold) {
+        if (!voiceSilent && !stopFirst && detail == SpokenDetail.Mode.FULL && !prevCornerHold) {
             val bands = bandsFor(idxCur).toList()
             val due = bands.withIndex().filter { (slot, d) ->
                 dtn <= d && slot !in spoken &&
@@ -926,7 +936,7 @@ object NavEngine {
         if (idxCur < maneuvers.lastIndex && !parkedAtEnd) {
             // Just round a quiet corner the line at a turn close after it waits too: said in the
             // hold, it played inside the corner and the near line said it again after.
-            if (dtn <= turnNowM && TURN_NOW_SLOT !in spoken && !prevCornerHold) {
+            if (dtn <= turnNowM && TURN_NOW_SLOT !in spoken && !prevCornerHold && !stopFirst) {
                 // Said as a "then" already, and the line would still be playing at the corner: the
                 // buzz only, and its near line can still come if the car stops short of the turn.
                 var runsIntoCorner = false
@@ -1048,6 +1058,7 @@ object NavEngine {
             reacquireHits = reacquireHits,
             rerouteBlocked = rerouteBlocked,
             stopCuedAtM = stopCuedAt,
+            stopFirstM = if (pastStop(stepIndex)) (stop!!.atM - traveled).coerceAtLeast(0.0) else -1.0,
             stillFixes = stillFixes,
             endOffLine = endOffLine,
             endOffFixes = endOffFixes,
@@ -1072,6 +1083,9 @@ object NavEngine {
     /** How far past the last maneuver before a stop the stop may sit for that maneuver to say it
      *  ("..., then <stop> will be on your right"): "then" means soon. */
     const val STOP_THEN_M = 300.0
+    /** A step at least this far past the next stop waits for the stop ([StopAhead.holdGapM], dial
+     *  `stopFirstGapM`). */
+    const val STOP_FIRST_GAP_M = 100.0
     /** How far before a stop, or the end of a trip, its turn into the parking lot may be, and how
      *  many bare turns back from there are looked at for it. */
     const val LOT_DEST_BACK_M = 400.0
