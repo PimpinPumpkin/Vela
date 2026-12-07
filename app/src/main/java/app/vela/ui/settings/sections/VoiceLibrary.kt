@@ -66,9 +66,11 @@ internal fun VoiceLibrary(vm: MapViewModel, state: MapUiState) {
     var query by remember { mutableStateOf("") }
 
     // The directions language - its voices are floated to the top of the browser (Google-style), and if
-    // none is installed yet we nudge the user to grab the matching voice (so nav text + voice speak the
-    // same language, not French words read by an English voice).
+    // the catalog has a voice in it and none is installed yet we nudge the user to grab one (so nav
+    // text + voice speak the same language, not French words read by an English voice). A language
+    // with no voice in the catalog gets no nudge: there is nothing below to download.
     val appLang = app.vela.ui.AppLocale.directionsEffective().language
+    val offersAppLang = catalog.any { it.langCode == appLang }
     val hasAppLangVoice = catalog.any { it.langCode == appLang && it.id in installed }
 
     Spacer(Modifier.height(6.dp))
@@ -78,7 +80,7 @@ internal fun VoiceLibrary(vm: MapViewModel, state: MapUiState) {
         else
             stringResource(R.string.settings_voice_lib_installed_hint, installedMb, installed.size),
     )
-    if (appLang != "en" && !hasAppLangVoice) {
+    if (appLang != "en" && offersAppLang && !hasAppLangVoice) {
         val langLabel = PiperCatalog.languageLabel(appLang)
         Hint(stringResource(R.string.settings_voice_lib_lang_hint, langLabel, langLabel, langLabel))
     }
