@@ -123,7 +123,10 @@ class RerouteStandInTest {
         var y = 0.0
         val end = System.currentTimeMillis() + 4000
         while (notes.none { it.startsWith("recheck:") && "traffic ahead" !in it } && System.currentTimeMillis() < end) {
-            y += 10.0; s.onLocation(at(0.0, y), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 0.0); Thread.sleep(50)
+            // Once the re-check has asked, the car holds still until it answers: the answer is judged
+            // against where the car is, so on a slow machine a car still driving would be somewhere else.
+            if (asks.get() == 0) y += 10.0
+            s.onLocation(at(0.0, y), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 0.0); Thread.sleep(50)
         }
         assertEquals("$notes", 1, asks.get())
         val route = s.state.value.route
