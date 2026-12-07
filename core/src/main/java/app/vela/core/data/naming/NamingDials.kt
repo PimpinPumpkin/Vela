@@ -1,0 +1,23 @@
+package app.vela.core.data.naming
+
+import app.vela.core.config.Calibration
+import app.vela.core.config.CalibrationStore
+
+/**
+ * The rules that name a drive's steps on Google's line that can be switched off or retuned from
+ * the signed calibration's `tuning` map (SPEC 11.5) without a release. Each number is clamped
+ * where it is read.
+ */
+object NamingDials {
+    private fun Calibration.dial(key: String, def: Double): Double = tune(key, def).takeIf { it.isFinite() } ?: def
+
+    /** A stretch's match whose road pieces did not come keeps its own steps, and the tiles only
+     *  name its bare turns ([StretchNamer]). Switch `matchKeepsSteps`, on by default; off, the
+     *  tiles' steps replace the match when they have names. */
+    fun matchKeepsSteps(c: Calibration = CalibrationStore.latest): Boolean = c.dial("matchKeepsSteps", 1.0) >= 0.5
+
+    /** How near a bare turn of such a match the tiles' step of the same type must be to name it,
+     *  in meters. Dial `matchTileNameM`, 10 to 100. */
+    fun matchTileNameM(c: Calibration = CalibrationStore.latest): Double =
+        c.dial("matchTileNameM", StretchNamer.TILE_NAME_M).coerceIn(10.0, 100.0)
+}

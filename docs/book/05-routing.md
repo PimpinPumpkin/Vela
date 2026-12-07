@@ -152,9 +152,11 @@ All of this gets `HYBRID_WAIT_MS` (5.5 s). Past that, the route goes out on Goog
 what each stretch has by then: its match if that finished, else names from the tiles already
 read, else bare turns. One slow stretch does not cost the others their names. The open router's
 own route never replaces a stretch, because it is the route through whatever Google went
-around. A route that goes out past the deadline, with any stretch bare, or with a match whose
-road pieces did not come is marked short of names, and the drive asks for it again
-([chapter 4](04-navigation.md)).
+around. A match whose road pieces did not come keeps its own steps, with no street names on its
+turns; the tiles only put names on its plain turns. Replaced by the tiles' steps, it lost the
+fork where one freeway hands over to another, which the map draws with no link road. A route that
+goes out past the deadline, with any stretch bare, or with a match whose road pieces did not come
+is marked short of names, and the drive asks for it again ([chapter 4](04-navigation.md)).
 
 ### No wrong street names
 

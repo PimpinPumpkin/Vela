@@ -1247,10 +1247,14 @@ that finished, without lanes if those were late; else the tiles already read
 (`RoadNameTiles.linesAlong(fetchMissing = false)`, no request); else bare turns. A matched
 stretch keeps its road shape for the drawn line. The open router's own route is never
 substituted for a stretch. A match whose road pieces (`trace_attributes`) did not come back has
-no name on any turn (`Named.noEdges`): the stretch takes the tiles' names instead when they have
-any, or keeps the bare match. A hybrid built past the deadline, with any stretch bare, or with a
-match left without its road pieces is marked `namesShort`, and the drive's recheck asks again on
-the degraded interval.
+no name on any turn (`Named.noEdges`). It keeps its own steps: its forks, exits and signs are the
+road network's, and the tiles have no step at a split between two freeways drawn without a link
+road. The tiles read for the stretch only name its plain turns that have no name and no sign: a
+tile step of the same type within `TILE_NAME_M` (40 m, dial `matchTileNameM`), nearest first,
+each used once (`StretchNamer.withTileNames`). With switch `matchKeepsSteps` off, the tiles' steps
+replace the match when they have names. A hybrid built past the deadline, with any stretch bare,
+or with a match left without its road pieces is marked `namesShort`, and the drive's recheck asks
+again on the degraded interval.
 
 A match is accepted by `offLine`, which samples both paths every 30 m. A sample over
 `MATCH_OFF_M` (22 m) from the other path is a stray. Strays within 90 m of each other join and
@@ -10128,6 +10132,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |
 | `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt` | zoom levels the tilted view's tiles are shifted down |
 | `lookPastQuiet` | 1 | switch | remote+adb | `VoiceDials.kt` | a silent step (a straight-on rename) does not hold back the next step's lines, which come at that step's own distances (4.6, Guidance); 0 waits until the car reaches the silent step |
+| `matchKeepsSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a stretch's match whose road pieces did not come keeps its own steps, and the tiles only name its plain turns (4.2, Steps for a stretch); 0 lets the tiles' steps replace it when they have names |
+| `matchTileNameM` | 40 (`StretchNamer.TILE_NAME_M`) | 10 to 100 | remote+adb | `NamingDials.kt` | meters from such a match's bare turn a tile step of the same type may be to name it |
 | `modeEtaBike` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the bike time |
 | `modeEtaDrive` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the drive time when directions open in another mode |
 | `modeEtaTransit` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the transit time (a hidden Google page load) |

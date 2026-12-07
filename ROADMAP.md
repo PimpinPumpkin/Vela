@@ -370,6 +370,9 @@ off the list when it has been.
   unit tests on a synthetic Sacramento freeway reply, and the step points read off saved replies.
   Not yet heard on a drive; check with `openRouterOff` set that an exit is said at its gore and
   the last turn before the destination where it is.
+- A stretch's match whose road pieces came back late keeps its own forks, exits and signs, and the
+  tiles only name its plain turns (SPEC 4.2, Steps for a stretch, `matchKeepsSteps`): unit tests.
+  Not yet seen on a drive; the trip file's `unchecked=` count in `RD` marks a route that had one.
 - An exit or turn in Google's own steps that the open route has no step for gets a stretch of its
   own on a hybrid route, so it is said (SPEC 4.2, Stretches, `googleStepsWithout`): unit tests on
   a synthetic exit whose ramp runs beside the freeway to a fork, and the replay study. Not yet

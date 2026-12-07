@@ -1,6 +1,8 @@
 package app.vela.core.data.naming
 
 import app.vela.core.model.Maneuver
+import app.vela.core.model.ManeuverType
+import app.vela.core.model.distanceTo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,8 +22,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * What a stretch has when the deadline passes is kept ([inHand]): a finished match stays when
  * its lanes did not come, and one slow stretch does not cost the others their names. A match
- * whose road pieces did not come ([Named.noEdges]) has no names on its turns, so the tiles
- * name that stretch when they have names.
+ * whose road pieces did not come ([Named.noEdges]) has no names on its turns. It keeps its own
+ * steps, its forks, exits and signs, and the tiles only name its bare turns ([withTileNames]). It
+ * stays [Named.noEdges], so the route is short of names and the drive asks for it again.
  */
 class StretchNamer(
     /** The matcher's steps for the stretch, or null when it has none. */
@@ -54,13 +57,11 @@ class StretchNamer(
         }
         val m = match(st)
         if (m != null && m.noEdges) {
-            // A match whose road pieces did not come back has no street name on any turn. The
-            // tiles name the stretch instead; the match stands only when they have no names.
+            // A match whose road pieces did not come back has no street name on any turn. Its
+            // steps are still the road network's; the tiles add names to them.
             best[st] = m
             failed.complete(Unit)
-            val t = hedge.await()
-            if (t != null && t.source == Source.TILES) best[st] = t
-            best[st]
+            withoutEdges(m, hedge.await()).also { best[st] = it }
         } else if (m != null) {
             hedge.cancel()
             best[st] = m
@@ -81,9 +82,45 @@ class StretchNamer(
         val have = best[st]
         if (have != null && !have.noEdges) return have
         val t = tiles(st, false)
-        return if (t != null && (have == null || t.source == Source.TILES)) t.also { best[st] = it } else have
+        return (if (have == null) t else withoutEdges(have, t))?.also { best[st] = it }
+    }
+
+    /** [m], a match whose road pieces did not come, with what the tiles read for the stretch
+     *  ([t]): its own steps with the tiles' names ([withTileNames]), or with the switch
+     *  `matchKeepsSteps` off the tiles' steps when they have names. */
+    private fun withoutEdges(m: Named, t: Named?): Named = when {
+        t == null || t.source != Source.TILES -> m
+        !NamingDials.matchKeepsSteps() -> t
+        else -> Named(withTileNames(m.steps, t.steps, NamingDials.matchTileNameM()), Source.MATCHED, m.lanes, m.names, noEdges = true)
     }
 
     /** What each stretch ended up with. */
     fun result(st: HybridRoute.Stretch): Named? = best[st]
+
+    companion object {
+        /** A tile step this near a bare turn of a match gives it its name ([withTileNames]). */
+        const val TILE_NAME_M = 40.0
+        private val PLAIN_TURNS = setOf(
+            ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_LEFT, ManeuverType.SLIGHT_RIGHT,
+            ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT,
+        )
+
+        /**
+         * [match] with each plain turn that has no street name and no sign named from the tiles:
+         * the tiles' step of the same type within [nearM], nearest first, each used once. Every
+         * other step of the match stays as it is: a fork, an exit or a ramp keeps its type, its
+         * place, its number and its sign, which the tiles do not have.
+         */
+        internal fun withTileNames(match: List<Maneuver>, tiles: List<Maneuver>, nearM: Double): List<Maneuver> {
+            val used = HashSet<Int>()
+            return match.map { m ->
+                if (m.type !in PLAIN_TURNS || m.road != null || m.instruction != m.instructionNoRoad) return@map m
+                val k = tiles.indices.filter { it !in used && tiles[it].type == m.type && tiles[it].road != null && tiles[it].location.distanceTo(m.location) <= nearM }
+                    .minByOrNull { tiles[it].location.distanceTo(m.location) } ?: return@map m
+                used += k
+                val t = tiles[k]
+                m.copy(instruction = t.instruction, instructionNoRoad = t.instructionNoRoad ?: m.instructionNoRoad, road = t.road, ref = t.ref, refHeading = t.refHeading ?: m.refHeading)
+            }
+        }
+    }
 }
