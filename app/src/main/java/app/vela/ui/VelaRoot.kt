@@ -56,6 +56,8 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
     val page by navController.currentBackStackEntryAsState()
     val showSettings = page?.destination?.route?.let { it != app.vela.ui.settings.MAP_ROUTE } == true
     MapKeys.mapShowing = !showSettings
+    // For a recorded drive's `view:` note (MapViewModel).
+    androidx.compose.runtime.SideEffect { app.vela.ui.AppVisibility.settingsOver.value = showSettings }
     val rootContext = androidx.compose.ui.platform.LocalContext.current
     // Over a locked phone (a drive on the lock screen), Settings waits for the unlock.
     val openSettings: () -> Unit = {

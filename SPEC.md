@@ -2892,7 +2892,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   joints, renames) keeps the folded step's time as well as its length; a via's DEPART carries
   the minutes from the stop to the next turn, and dropping it ran a trip through one stop a
   fifth short (2026-10-10).
-- Turn card shields (`roadSigns`, `ui/nav/NavOverlays.kt`): the exit tab (`EXIT_RE`: a number with
+- Turn card shields (`TurnCard.roadSigns`, `core/nav/TurnCard.kt`): the exit tab (`EXIT_RE`: a number with
   a digit after "exit" or the Romanian "ieșirea", so "the 1st exit onto" makes none), the
   maneuver's own ref with Google's direction (`shieldRef`) and every route number in the
   instruction text, deduplicated by `routeKey` (the shield's kind from `parseRouteRef` and its
@@ -2909,7 +2909,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   number's main line: a plain chip with its banner written short ("I 80 BUS", `shortQualifiers`),
   its own `routeKey`, so it neither merges with the main line's shield nor hides the current
   road's, and no route shield on the map (`RouteShields`). A frontage road ("I 5 Frontage Road")
-  is no route. An exit's own ref is not drawn when it is the road being driven (`aheadRef`): the
+  is no route. An exit's own ref is not drawn when it is the road being driven (`TurnCard.aheadRef`): the
   exit leaves that road, and the card read it as the road ahead; a sign that names the road still
   gives its shield ("Take exit 52 to stay on I 80"). A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
@@ -4503,7 +4503,43 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - An `M` line's text may be followed by tab-separated fields: the road the turn enters, its
   ref, and the step's duration. A replay needs the first two for the callout and the shield.
   Remaining time is the sum of the step durations ahead; a file without them has the route's
-  time shared out by step length at parse.
+  time shared out by step length at parse. From 2026-12-06 seven more follow, what the card and
+  the voice read off the step: its lanes, the traffic lights before it, the stop signs before it,
+  the arrival's side, the ref's compass letter (`refHeading`), Google's lane words (`laneHint`)
+  and `1` for a turn that may be banned. Lanes are written left to right, split by `|`; a lane
+  is its indications split by `+` as codes (`s` straight, `n` none, `l` left, `r` right, `sl`
+  and `sr` slight, `hl` and `hr` sharp, `u` U-turn, `ml` and `mr` merge, `t` through, `v`
+  reverse; any other is `=` and its text with `%`, spaces and the separators escaped), then `*`
+  when it is valid for the step and `~` when the router marked it valid but it does not lead to
+  the fork after (`Lane.awayFromNext`); `-` is a lane with no indication. Lights and stop signs
+  are `at` first when the turn's own junction has one, then each one's meters before the step to
+  a tenth, split by `;`. Trailing empty fields are left off, and a file without them reads back
+  with none (`TripLog.encodeLanes`, `encodeMarks`).
+- An `MU,<t>,<step>,<the step as an M line writes it>` line brings a step of the open block up to
+  date when the drive's route is replaced by the same line with more on it: the traffic lights
+  and stop signs marked after the route landed (`lightCues`), or steps that changed. One line per
+  step that differs from the block written (`TripLog.stepUpdates`, `TripStore.updateRoute`); a
+  same-line route whose steps no longer pair up is written as a whole block. A reader replaces
+  the step for the whole block. The start block is the session's copy of the route, which has the
+  arrival's side.
+- A `C,<t>,<screen>,<step>,<type>,<band>,<flags>,<words>` line, then tab-separated
+  `<signs>`, `<lanes>`, `<then>`, `<cur>`, is what a turn card showed (`TripLog.cardPayload`,
+  `TurnCard`, `diag/CardLog`). `screen` is `phone` or `car`; `step` the shown step's index in the
+  block open when it was written; `type` the step's arrow; `band` the distance as a band
+  (`TripLog.BANDS`: under 30 m, then 0.1, 0.2, 0.4, 0.8, 1.6, 3.2 and 6.4 km, then far); `flags`
+  from `preview` (a swiped-ahead step), `rerouting`, `nosignal`, `banned` (the warning shown),
+  `track` (the way to a GPX track), `narrow`, `lanesoff` and `paused` (the car's). `words` is the
+  card's text as shown, in reading order split by ` | ` (`TurnCard.words`: in the glance layout
+  the sign's streets, a roundabout's exit phrase, the large line and the line under it; else the
+  sentence and the sign's other towns); the arrival's place name and address are left out. On
+  the car it is the first cue text the host is handed, without the banned-turn note. `signs` are
+  the badges, `;`-separated (`Exit 4A` for an exit tab); `lanes` the lane picture, lanes split by
+  `|` and arrows by `+` as codes (`s`, `l`, `r`, `sl`, `sr`, `hl`, `hr`, `u`), upper case when
+  lit (`TurnCard.lanePicture`), or `hint:` and Google's lane words; `then` the "Then" row as the
+  next step's type and its short text; `cur` the shield of the road being driven. A line is
+  written when what a screen shows changes, never per frame: a gate of numbers, flags and
+  references comes first and only a change builds the line. The phone's card and the car's card
+  build it with the same `TurnCard` functions, the card's own rules.
 - A `T` line after `RD` carries the congestion spans (`level:startMeters:lengthMeters;...`), so
   a replay paints the traffic the drive was shown.
 - Every nav decision is a `K` line written through `NavSession.onNote`, never with a
@@ -4539,7 +4575,7 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   is safe to share. It keeps or drops an `M` line's extra fields with the line, and drops `T`:
   a shared copy's route is trimmed and the offsets no longer fit. `N` lines stay beside the
   fixes it keeps and `RC` lines are dropped (14.3); the `route answers` note has no position and
-  is kept.
+  is kept. `C` and `MU` lines are kept with the steps they name (14.3).
 - Replay is hermetic: `NavSession.replayMode` suppresses live reroute and recheck fetches, and
   recorded swaps play back through `replaySetRoute`.
 - A file with `N` lines replays them: the engine gets the drive's own inputs (fix, hold or
@@ -4579,15 +4615,15 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   fails on any change; `-DvelaDrivesAccept=1` makes it the baseline.
 - What `DriveReplayTest` cannot judge, because a trip file does not hold it: steps made from a live
   reply (Google's line and steps, the open router's answer, the map match, tile names, the
-  parking-lot word) and the route a reroute fetched; the steps' lanes, traffic lights, stop signs
-  and folded renames, so it says no lane line and no light or stop-sign cue; the stops of a trip
-  through stops; the session's own lines and gates (Rerouting, a stop reached, a faster route,
-  camera and speed alerts, the reroute cooldown, the back-on-course discard); whether a re-check
-  would swap routes at all (it plays the recorded swaps back, so `RouteHeal.partsNear` is never
-  asked); and the drive's voice
-  settings (it speaks English with the defaults). A trip's start block is saved before
-  `NavSession.start` adds the arrival's side, so it can end in a bare arrival where the drive said
-  the side; the summary's side is the one `withArrivalSide` gives.
+  parking-lot word) and the route a reroute fetched; folded renames; on a file from before
+  2026-12-06 the steps' lanes, traffic lights and stop signs, so it says no lane line and no light
+  or stop-sign cue there; the stops of a trip through stops; the session's own lines and gates
+  (Rerouting, a stop reached, a faster route, camera and speed alerts, the reroute cooldown, the
+  back-on-course discard); whether a re-check would swap routes at all (it plays the recorded
+  swaps back, so `RouteHeal.partsNear` is never asked); and the drive's voice settings (it speaks
+  English with the defaults). A file from before 2026-12-06 saved its start block before
+  `NavSession.start` added the arrival's side, so it can end in a bare arrival where the drive
+  said the side; the summary's side is the one `withArrivalSide` gives.
 - Demo drive (pref `demo_drive`, off by default): `DemoTrace.fromRoute` turns a planned route
   into one `ReplayFix` per second and runs it down the same hermetic path. The drive keeps a
   realistic pace: each step at its length over its time (4.5 to 38 m/s; the route's average or
@@ -4617,8 +4653,12 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   would have said is still written, as `S` with `(muted) ` in front (`VoiceGuide.onMuted`).
 - Other `K` notes: build and settings, each spoken line's wait and render time, a change of the
   voice mode (`voice: on`, `voice: alerts only`, `voice: off`, from the speaker button, Settings
-  or the car), and network, thermal, memory, screen and GPS changes. No note holds a coordinate,
-  a name or spoken text.
+  or the car), and network, thermal, memory, screen and GPS changes. What the driver could see is
+  noted at the start and at each change: `screen: on` and `screen: off` (the screen's own on and
+  off), `app: on screen` and `app: off screen` (the app in front or not), `view: map`,
+  `view: Settings over the map`, `view: turn glance` (the turn wake's glance screen) and
+  `view: picture in picture`, and `car: screen up` and `car: screen gone`. No note holds a
+  coordinate, a name or spoken text.
 - A trip replay runs at 1x, 3x (default) or 10x, pauses, and seeks. A seek restarts it and runs
   silently to the chosen moment, then sets the voice from the mode the speaker button shows
   (`MapUiState.voiceMuted`), so a mode picked during the run-up holds. Only the newest replay
@@ -8460,7 +8500,7 @@ or last chip scrolls the row all the way to that end.
   within a step of a turn, the data left the turn's lane unmarked, and each valid lane draws the
   turn's arrow too, lit: the lane the voice names ("use the right lane"). When the maneuver's type
   has no side (a merge, a roundabout, arriving) every arrow of a valid lane lights; other lanes are
-  dim (`laneArrows`, whose list form the car's lanes use too). Glyphs
+  dim (`TurnCard.laneArrows`, whose list form the car's lanes use too). Glyphs
   reach past their lane to the side, inside the row's 8 dp
   ends. The card's strip has 26 above the glyphs and 25 under the foot, where a dim dash 5 wide
   parts the lanes: 56 dp in all. No two heads of one lane touch (`LaneGlyphTest`).
@@ -8926,7 +8966,7 @@ the same `:core` singletons as the phone (`CarDeps`).
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
   from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
   words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
-  host cuts it to two lines and one. `ManeuverMapper.cueTexts` lists the cue's texts, longest
+  host cuts it to two lines and one. `TurnCard.carCueTexts` lists the cue's texts, longest
   first: the cue, then the text from the road's name on, then the name alone ("Turn right onto
   Elm St", "Elm St"). A cue with a sign and no road name gives the cue with fewer destinations,
   then the destinations alone joined with " / " ("Exit 72B toward CA 113 N", "CA 113 N /
@@ -9794,8 +9834,8 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
 deleted, and the middle keeps full precision. Rounding would protect the ends weakly and destroy
 the geometry.
 
-- An endpoint appears in six places and all are handled: the fixes, the `META` destination, the
-  `META` label, the maneuvers, the route polyline's start and the spoken lines.
+- An endpoint appears in seven places and all are handled: the fixes, the `META` destination, the
+  `META` label, the maneuvers, the route polyline's start, the spoken lines and the card lines.
 - Timestamps rebase to zero.
 - An `S` line survives only if a fix within `EVENT_NEAR_MS` (3 s) survived: it is the spoken
   text and names the street.
@@ -9805,6 +9845,12 @@ the geometry.
   has no position, but steps strung together retrace a walk, so it also needs a kept fix within
   `EVENT_NEAR_MS`. A walk or a location test shares its middle with its steps and dot.
 - `RC` lines are dropped: a router's answer runs to the destination.
+- A `C` line (what a turn card showed) has no position but names streets, so it needs both the
+  spoken line's rule and the step's: a kept fix within `EVENT_NEAR_MS`, the step it shows kept,
+  and, when it has a "Then" row, that row's step kept (the phone's skips a roundabout's exit
+  step). An `MU` line is kept with the step it updates and its own position outside every zone.
+  Both name a step by its index in its block, which is rewritten to count the kept steps only, so
+  it names the same step in the shared copy.
 - A batch share puts each trip's nav trace beside it (`<entry>-navtrace.csv`). The full share
   sends it whole. The trimmed share keeps a row only between the first and last kept fix and
   within `EVENT_NEAR_MS` of one, rebases its time with the trip's, and counts each route's

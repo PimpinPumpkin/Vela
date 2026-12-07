@@ -55,6 +55,8 @@ class TripStore @Inject constructor(
 
     @Volatile private var active: File? = null
     private val lock = Any()
+    // The route the active trip's last block holds, as brought up to date ([updateRoute]).
+    private var written: Route? = null
 
     /** Begin a trip; returns its id (or null if one's already recording). */
     fun startTrip(label: String, dest: LatLng?, startedAt: Long): String? = synchronized(lock) {
@@ -67,6 +69,7 @@ class TripStore @Inject constructor(
             // and old parsers compatible - and an audit can now say which build recorded a trip.
             f.writeText("META,$safe,$startedAt,${dest?.lat ?: ""},${dest?.lng ?: ""},${app.vela.BuildConfig.VERSION_CODE}\n")
             active = f
+            written = null
             app.vela.diag.NavTrace.attachTrip(context, id, startedAt)
         }
         return id
@@ -83,6 +86,7 @@ class TripStore @Inject constructor(
         if (!f.isFile) return false
         active = f
         lastFixWallMs = 0L
+        written = null
         readMeta(f)?.let { app.vela.diag.NavTrace.attachTrip(context, id, it.startedAt) }
         true
     }
@@ -157,7 +161,29 @@ class TripStore @Inject constructor(
     fun saveRoute(route: Route, reason: String = "") = synchronized(lock) {
         val f = active ?: return
         if (route.polyline.size < 2) return
-        runCatching { f.appendText(TripLog.encodeRoute(route, reason)) }
+        runCatching { f.appendText(TripLog.encodeRoute(route, reason)); written = route }
+        Unit
+    }
+
+    /**
+     * Bring the active trip's last block up to [route], the same line with more on it: the traffic
+     * lights and stop signs marked after it landed, the arrival's side. Each step that changed is
+     * an `MU` line ([TripLog.stepUpdates]); steps that no longer pair up write a whole block with
+     * [reason]. No-op unless recording, or when [route] is on another line.
+     */
+    fun updateRoute(route: Route, reason: String = "") = synchronized(lock) {
+        val f = active ?: return
+        val w = written ?: return
+        if (w === route || w.polyline !== route.polyline) return
+        runCatching {
+            val ups = TripLog.stepUpdates(w, route)
+            if (ups == null) f.appendText(TripLog.encodeRoute(route, reason))
+            else if (ups.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                f.appendText(ups.joinToString("") { "MU,$now,$it\n" })
+            }
+            written = route
+        }
         Unit
     }
 
@@ -173,6 +199,7 @@ class TripStore @Inject constructor(
     fun finishTrip(minFixes: Int = 5): TripMeta? = synchronized(lock) {
         val f = active ?: return null
         active = null
+        written = null
         app.vela.diag.NavTrace.detachTrip()
         return runCatching {
             if (countFixes(f) < minFixes) {

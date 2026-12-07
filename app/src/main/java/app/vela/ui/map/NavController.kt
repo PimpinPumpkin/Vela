@@ -100,6 +100,9 @@ internal class NavController(
         val last = lastTripRoute
         if (route === last) return
         if (last != null && route.polyline !== last.polyline) tripStore.saveRoute(route, navSession.lastSwapReason)
+        // The same line with more on it (its lights marked, the arrival's side): the steps that
+        // changed, as MU lines under the block already written.
+        else tripStore.updateRoute(route, navSession.lastSwapReason)
         lastTripRoute = route
     }
 
@@ -645,7 +648,9 @@ internal class NavController(
             host.pruneOldTrips()
             tripId = tripStore.startTrip(_state.value.selected?.name ?: appContext.getString(R.string.mapvm_trip_default_name), dest, System.currentTimeMillis())
                 ?: tripStore.activeId
-            tripStore.saveRoute(route, "start") // save the blue line + maneuvers so a replay drives THIS route
+            // Save the blue line + maneuvers so a replay drives THIS route: the session's copy of
+            // it, which has the arrival's side.
+            tripStore.saveRoute(navSession.state.value.route?.takeIf { it.polyline === route.polyline } ?: route, "start")
         }
         // A resumed drive records into this drive's trip, never an older drive's (null removes it).
         navResumePrefs.edit().putString("trip", tripId).apply()

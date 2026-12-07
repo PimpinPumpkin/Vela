@@ -669,14 +669,15 @@ class MapViewModel @Inject constructor(
         // EVERYTHING ELSE A DRIVE'S RECORDING NEEDS (2026-10-04): notes from outside the nav
         // code reach the trip through TripNote (the voice's timing, the network, heat, memory, the
         // app leaving the screen, GPS going quiet), only while a real drive is on.
-        // The routers' answers (TripLines): the same rule, a real drive's file only.
+        // The routers' answers and the turn cards' lines (TripLines, CardLog): the same rule, a
+        // real drive's file only.
         app.vela.core.diag.TripLines.sink = { tag, line ->
             val s = _state.value
             if (s.navigating) {
                 // A replay's (a re-drive's) answers reach logcat only: the summary always, the
                 // routes when asked for (adb shell setprop log.tag.VelaRC DEBUG).
                 if (tag == "K") android.util.Log.i("VelaTrip", line)
-                else if (android.util.Log.isLoggable("VelaRC", android.util.Log.DEBUG)) android.util.Log.d("VelaRC", line)
+                else if (tag == "RC" && android.util.Log.isLoggable("VelaRC", android.util.Log.DEBUG)) android.util.Log.d("VelaRC", line)
                 if (!s.replaying || s.demoDriving) tripStore.note(tag, line)
             }
         }
@@ -713,6 +714,12 @@ class MapViewModel @Inject constructor(
                     )
                     app.vela.diag.TripNote.add("location: " + app.vela.diag.SettingsDump.location(appContext))
                     app.vela.diag.TripNote.add("guidance: " + if (app.vela.core.location.GuidanceFix.rawWhen()) "raw fix (FreeFused off)" else "FreeFused")
+                    // What the driver could see as the drive began; the notes below say each change.
+                    app.vela.diag.TripNote.add(if (app.vela.ui.AppVisibility.screenOn.value) "screen: on" else "screen: off")
+                    app.vela.diag.TripNote.add(
+                        app.vela.ui.AppVisibility.view(app.vela.ui.AppVisibility.settingsOver.value, app.vela.ui.LockScreenNav.glance.value, app.vela.ui.PipMode.active.value),
+                    )
+                    if (app.vela.car.CarBridge.live) app.vela.diag.TripNote.add("car: screen up")
                     app.vela.core.location.Stillness.hold(appContext); stillHeld = true // the at-rest sensor, for the drive
                     app.vela.diag.NetCount.drain(); netTick = 0; lastDataNote = null
                 }
@@ -744,6 +751,17 @@ class MapViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { app.vela.ui.AppVisibility.foreground.collect { app.vela.diag.TripNote.add(if (it) "app: on screen" else "app: off screen") } }
+        // The screen going off and on, and what covers the map (Settings, the turn wake's glance
+        // screen, picture in picture): what the driver could see, for the recorded drive.
+        viewModelScope.launch { app.vela.ui.AppVisibility.screenOn.drop(1).collect { app.vela.diag.TripNote.add(if (it) "screen: on" else "screen: off") } }
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                app.vela.ui.AppVisibility.settingsOver,
+                androidx.compose.runtime.snapshotFlow { app.vela.ui.LockScreenNav.glance.value },
+                androidx.compose.runtime.snapshotFlow { app.vela.ui.PipMode.active.value },
+            ) { settings, glance, pip -> app.vela.ui.AppVisibility.view(settings, glance, pip) }
+                .distinctUntilChanged().drop(1).collect { app.vela.diag.TripNote.add(it) }
+        }
         startAutoParking()
         // "Place icons" picked in the Layers menu applies at once, not at the next pan: the
         // other place switches reach onPoiPrefsChanged from the screen, this one had no caller.

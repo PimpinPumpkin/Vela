@@ -513,6 +513,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   or delete together.
 - Sharing a trip first trims the points near its start, its end, Home and Work. The notes on what
   the drive decided and ran on are kept for the whole drive; they hold no place.
+- A recorded trip keeps what the turn cards showed on the phone and on the car, each step's
+  lanes, traffic lights and stop signs, and when the screen went off or something covered the map.
 - Diagnostics, off by default, keeps a local log that "Export debug session" shares where you
   choose.
 - A recorded trip can be saved to the phone as its full trace, in a folder you pick, besides

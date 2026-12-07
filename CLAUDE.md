@@ -608,8 +608,10 @@ drawing.
 `DriveReplayTest -DvelaDrives=<folder> -DvelaDrivesOut=<folder>` (both outside the repo) replays every recorded drive against the accepted masked summaries (SPEC 4.10).
 
 Reading a shared trip (`SPEC.md` 4.10 has the line kinds): each route block's `RD` line says
-what made the steps (`source=`, `named=KofN`, then `Route.made`), the `K` notes say what the
-drive decided, and `S` lines are what the voice said (or, marked `(muted)`, would have said).
+what made the steps (`source=`, `named=KofN`, then `Route.made`), the `M` lines carry each step's
+lanes, lights and stop signs (`MU` lines update them), the `K` notes say what the drive decided
+and what was on screen, `S` lines are what the voice said (or, marked `(muted)`, would have said)
+and `C` lines what the turn cards showed. `C` lines name streets: print them masked.
 `N` lines are what the nav engine was handed and `RC` lines every route a router answered, with
 a `route answers` note per fetch; both hold positions, so read them through masked tools only.
 To try a rerouting change on a recorded wrong turn, replay the trip on a phone with

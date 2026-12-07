@@ -332,7 +332,7 @@ session's place list is not allowed on that display and crashes the app there.
   sentence. Split screen keeps the map's surface full width and narrows its visible area, so the
   rule reads the visible area: 394 px at 800 by 480 and 414 px at 1280 by 720 in split screen,
   754 to 834 px full width.
-- The shorter texts (`ManeuverMapper.cueTexts`) still go along as variants from car API 2, for a
+- The shorter texts (`TurnCard.carCueTexts`) still go along as variants from car API 2, for a
   host that picks the longest that fits. Depart and arrival keep the sentence, as on the phone,
   and so do roundabouts: the car's roundabout arrow does not show which exit. The cluster always
   gets the sentence first.

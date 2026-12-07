@@ -49,6 +49,12 @@ import kotlin.math.sqrt
  * position but retraces the walk's shape when strung together, needs a kept fix within
  * [EVENT_NEAR_MS]. `RC` lines are dropped: a router's answer runs to the destination.
  *
+ * A `C` line (what a turn card showed) holds no position but names streets, as the spoken lines
+ * and the steps do, so it needs both rules: a kept fix within [EVENT_NEAR_MS], as an `S` line, and
+ * the step it shows kept, with the step its "Then" row shows. An `MU` line (a step brought up to
+ * date) is a step, kept with the step it updates. Both carry a step's index in its block, which is
+ * rewritten to count the kept steps only, so it still names the same step in the shared copy.
+ *
  * Unknown line kinds are DROPPED, not passed through. The format is deliberately append-only, so
  * a tag added later would otherwise be published by a scrubber written before it existed. If you
  * add a line kind to [TripLog], decide here whether it is safe to share.
@@ -141,6 +147,11 @@ object TripScrub {
         // When a route block's polyline is dropped whole, its totals and maneuvers must go too,
         // or the parser folds them into the PREVIOUS block.
         var blockDropped = false
+        // The open block's steps: whether each was kept, and its type (a card's "Then" row skips a
+        // roundabout's exit step). C and MU lines name a step by its index here.
+        val stepKept = ArrayList<Boolean>()
+        val stepType = ArrayList<String>()
+        fun keptIndex(i: Int): Int = (0 until i).count { stepKept[it] }
 
         var maneuversDropped = 0
         var spokenDropped = 0
@@ -179,6 +190,7 @@ object TripScrub {
                     val run = drivenPublicRun(poly, ::private, kept.map { it.second.latLng })
                     if (run.size != poly.size) routeTrimmed = true
                     blockDropped = run.size < 2
+                    stepKept.clear(); stepType.clear()
                     if (!blockDropped) out.append("RP,").append(PolylineCodec.encode(run)).append('\n')
                 }
                 // Distance and duration totals identify nothing on their own and are needed to
@@ -188,8 +200,39 @@ object TripScrub {
                     val f = line.split(',', limit = 6)
                     val lat = f.getOrNull(2)?.toDoubleOrNull()
                     val lng = f.getOrNull(3)?.toDoubleOrNull()
-                    if (blockDropped || lat == null || lng == null || private(LatLng(lat, lng))) maneuversDropped++
+                    val keep = !(blockDropped || lat == null || lng == null || private(LatLng(lat, lng)))
+                    stepKept += keep; stepType += f.getOrNull(1).orEmpty()
+                    if (!keep) maneuversDropped++
                     else out.append(line).append('\n')
+                }
+                // A step brought up to date: kept with the step it updates, under its new index.
+                "MU" -> {
+                    val f = line.split(',', limit = 4)
+                    val t = f.getOrNull(1)?.toLongOrNull()
+                    val i = f.getOrNull(2)?.toIntOrNull()
+                    val m = f.getOrNull(3)?.split(',', limit = 5)
+                    val lat = m?.getOrNull(1)?.toDoubleOrNull()
+                    val lng = m?.getOrNull(2)?.toDoubleOrNull()
+                    if (t == null || i == null || i !in stepKept.indices || !stepKept[i] || lat == null || lng == null || private(LatLng(lat, lng))) maneuversDropped++
+                    else out.append("MU,").append(t - tZero).append(',').append(keptIndex(i)).append(',').append(f[3]).append('\n')
+                }
+                // What a turn card showed: the street names of the step it shows and of its "Then"
+                // row's step, at a moment of the drive.
+                "C" -> {
+                    val f = line.split(',', limit = 5)
+                    val t = f.getOrNull(1)?.toLongOrNull()
+                    val i = f.getOrNull(3)?.toIntOrNull()
+                    val then = f.getOrNull(4)?.split(',', limit = 4)?.getOrNull(3)?.split('\t')?.getOrNull(3).orEmpty()
+                    // The phone's "Then" row skips a roundabout's own exit step; the car's does not.
+                    val j = when {
+                        i == null -> null
+                        f[2] != "car" && stepType.getOrNull(i) == "ROUNDABOUT" && stepType.getOrNull(i + 1) == "EXIT_ROUNDABOUT" -> i + 2
+                        else -> i + 1
+                    }
+                    val stepsKept = i != null && i in stepKept.indices && stepKept[i] &&
+                        (then.isEmpty() || j == null || j !in stepKept.indices || stepKept[j])
+                    if (f.size < 5 || t == null || t < keptFrom || t > keptTo || !nearKeptFix(t) || !stepsKept) otherDropped++
+                    else out.append("C,").append(t - tZero).append(',').append(f[2]).append(',').append(keptIndex(i!!)).append(',').append(f[4]).append('\n')
                 }
                 "S" -> {
                     // Spoken lines outside the surviving window are the ones that name the

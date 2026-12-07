@@ -80,7 +80,7 @@ object ManeuverMapper {
 
     /**
      * A map whose visible area is narrower than this, in dp, leads its turn card with the place
-     * ([CueTexts.forMap]). Beside media in split screen the host draws the card one line high, the
+     * ([app.vela.core.nav.TurnCard.CueTexts.forMap]). Beside media in split screen the host draws the card one line high, the
      * distance and the cue side by side, and cuts the cue at the card's edge without picking a
      * shorter variant. In split screen the host keeps the surface full width and narrows the
      * visible area: on the Desktop Head Unit at 800 by 480 the surface stays 750 px and the visible
@@ -97,7 +97,7 @@ object ManeuverMapper {
      *  #851) with its street words abbreviated as on the phone's pill (`RoadNameShort`, issue #837),
      *  and the road name being entered. The host gives the cue two lines on the turn card and one
      *  on the "then" strip. [narrow] (a map under [NARROW_CUE_DP]) leads with the place
-     *  ([CueTexts.forMap]). With [variants] the cue also carries the shorter texts after the first,
+     *  ([app.vela.core.nav.TurnCard.CueTexts.forMap]). With [variants] the cue also carries the shorter texts after the first,
      *  for a host that picks the longest that fits (car API 2). [lanes] false leaves the lane
      *  diagram off: the phone shows it only within [app.vela.ui.nav.LANE_SHOW_M]. */
     fun carStep(m: VelaManeuver, lanes: Boolean = true, variants: Boolean = true, narrow: Boolean = false): Step {
@@ -122,77 +122,12 @@ object ManeuverMapper {
             .build()
     }
 
-    /** A step's cue texts, longest first, and [place], the index of the first one that leads with
-     *  where the turn goes (the road, the sign's destinations, the parking lot), or -1 when none
-     *  does. */
-    internal class CueTexts(val texts: List<String>, val place: Int) {
-        /** The texts to send, the first one shown: from [place] on for a narrow map, else all. */
-        fun forMap(narrow: Boolean): List<String> = if (narrow && place > 0) texts.drop(place) else texts
-    }
-
-    /**
-     * The car cue's texts, longest first (issue #1090). The arrow already shows the turn, so a
-     * narrow card shows where it goes in place of a sentence cut off before it.
-     *
-     * The first is the short cue. A cue that names the road entered then gives the text from the
-     * road on and the road alone: "Turn right onto Elm St" gives "Elm St". A cue with a sign and no
-     * road name ("Exit 72B toward CA 113 N, Woodland") gives the cue with fewer destinations, then
-     * the destinations alone joined as the phone's card joins them ("CA 113 N / Woodland", "CA 113
-     * N"). Failing both, the route number entered leads ("CA 1 N"). A turn into the destination's
-     * parking lot gives the language's short form ("Parking lot", `NavStrings.intoLotShort`).
-     * Depart and arrival keep the sentence, as the phone's card does, and so does a roundabout,
-     * whose exit count is in its words and not in the car's arrow. Each text is shorter than the
-     * one before, and a banned turn's [note] follows every one.
-     */
+    /** A step's cue texts, longest first ([app.vela.core.nav.TurnCard.CueTexts]). */
     internal fun cueTexts(
         m: VelaManeuver,
         note: String = bannedNote,
         strings: app.vela.core.i18n.NavStrings = app.vela.core.i18n.NavStringsRegistry.current(),
-    ): CueTexts {
-        val short = app.vela.core.util.RoadNameShort
-        val said = short.inText(strings.cue(m.instruction), m.road)
-            .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(short::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }
-        // A turn OpenStreetMap bans that Google's route keeps (TurnBans) says so on the car too.
-        val noted = { s: String -> if (m.mayBeBanned && note.isNotBlank()) "$s ($note)" else s }
-        val keepsSentence = m.type == ManeuverType.DEPART || m.type == ManeuverType.ARRIVE ||
-            m.type == ManeuverType.ROUNDABOUT || m.type == ManeuverType.EXIT_ROUNDABOUT
-        if (keepsSentence) return CueTexts(listOf(noted(said)), -1)
-        val t = said.trim()
-        // Shorter texts, each with whether it leads with the place.
-        val shorter = ArrayList<Pair<String, Boolean>>()
-        var cueLeads = false
-        fun roadLed(road: String?): Boolean {
-            val r = road?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-            val parts = app.vela.core.nav.TurnCardText.split(t, r) ?: return false
-            cueLeads = parts.lead.isEmpty()
-            // split() found the road's first whole-word place, and its lead ends before it.
-            shorter += t.substring(t.indexOf(parts.main, parts.lead.length)) to true
-            shorter += parts.main to true
-            return true
-        }
-        // The parking lot; the road's name; a sign, which keeps an exit's number longest; then
-        // the route number.
-        val lot = strings.intoLotShort()?.takeIf { m.instruction == strings.intoLot(true) || m.instruction == strings.intoLot(false) }
-        val sign = strings.signDestination(t)?.takeIf { t.endsWith(it) }
-        when {
-            lot != null -> shorter += lot to true
-            roadLed(m.road?.let(short::shorten)) -> Unit
-            sign != null -> {
-                val head = t.substring(0, t.length - sign.length)
-                val dests = sign.split(", ").map { it.trim() }.filter { it.isNotEmpty() }
-                for (k in dests.size - 1 downTo 1) shorter += head + dests.take(k).joinToString(", ") to false
-                for (k in dests.size downTo 1) shorter += dests.take(k).joinToString(" / ") to true
-            }
-            else -> roadLed(m.ref)
-        }
-        val texts = arrayListOf(said)
-        var place = if (cueLeads) 0 else -1
-        for ((s, leads) in shorter) if (s.isNotBlank() && s.length < texts.last().length) {
-            texts += s
-            if (leads && place < 0) place = texts.lastIndex
-        }
-        return CueTexts(texts.map(noted), place)
-    }
+    ): app.vela.core.nav.TurnCard.CueTexts = app.vela.core.nav.TurnCard.carCueTexts(m, note, strings)
 
     /** Meters as a car [Distance] in the user's unit system: feet under 1,000 ft and meters under
      *  1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the turn so the
@@ -233,8 +168,7 @@ object ManeuverMapper {
     /** Up close, the turn after this one shows as "then" only when it follows within 500 m and this
      *  turn is within [app.vela.ui.nav.LANE_SHOW_M], the phone's rule and Google's car card's: a
      *  turn miles after the next one is not a "then". */
-    internal fun thenShown(next: VelaManeuver, distanceToNext: Double): Boolean =
-        app.vela.ui.nav.isCompoundNext(next.distanceMeters) && distanceToNext <= app.vela.ui.nav.LANE_SHOW_M
+    internal fun thenShown(next: VelaManeuver, distanceToNext: Double): Boolean = app.vela.core.nav.TurnCard.carThenShown(next, distanceToNext)
 
     /** The turn card's color: Google's car card is #006D6F on the Desktop Head Unit, and the host
      *  draws an app's card color about 20% darker, so this is that teal lifted to land on it. The

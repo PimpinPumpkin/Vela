@@ -47,6 +47,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
 
     override fun onCreate(owner: LifecycleOwner) {
         CarBridge.live = true
+        app.vela.diag.TripNote.add("car: screen up")
         ManeuverMapper.bannedNote = runCatching { carContext.getString(app.vela.R.string.nav_turn_may_be_banned_short) }.getOrDefault("")
         // Feed live GPS into NavSession while the car session is alive. Mirrors the phone's fix gate:
         // GPS fixes with accuracy ≤ 50 m drive guidance; coarser fixes are ignored for nav.
@@ -126,6 +127,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         // The car's screen going away with the car stopped after a drive: the driver is leaving it.
         app.vela.ui.AutoParking.leave("car screen disconnected")
         CarBridge.live = false
+        app.vela.diag.TripNote.add("car: screen gone")
         feedJob?.cancel()
         scope.cancel()
         deps.stopMapRenderer() // the shared map renderer lives for the session; stop its collector here

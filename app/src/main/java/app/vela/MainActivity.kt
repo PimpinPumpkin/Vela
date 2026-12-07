@@ -102,8 +102,9 @@ class MainActivity : ComponentActivity() {
                     .onFailure { android.util.Log.w("VelaLock", "turn wake failed", it) }
             }
         }
+        app.vela.ui.AppVisibility.screenOn.value = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
         androidx.core.content.ContextCompat.registerReceiver(
-            this, screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON),
+            this, screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         handleIntent(intent)
@@ -202,9 +203,13 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
-    /** The screen came on: the power button gives a drive its keep-awake back after a turn wake. */
+    /** The screen came on: the power button gives a drive its keep-awake back after a turn wake.
+     *  On and off both go to [app.vela.ui.AppVisibility.screenOn], for a recorded drive's notes. */
     private val screenOn = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            val on = intent.action != Intent.ACTION_SCREEN_OFF
+            app.vela.ui.AppVisibility.screenOn.value = on
+            if (!on) return
             val s = vm.state.value
             app.vela.ui.LockScreenNav.userActive(this@MainActivity, s.navigating && !s.navPaused, screenOn = true)
         }

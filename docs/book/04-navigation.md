@@ -938,6 +938,14 @@ try a change to rerouting on a recorded wrong turn, replay the trip with
 `adb shell setprop debug.vela.tune.replayLive 1`: it runs at the drive's pace and reroutes live
 with today's code instead of playing the recorded swaps.
 
+A trip also keeps what the driver saw. Each step carries its lanes, the traffic lights and stop
+signs before it and the arrival's side, and lights marked after the route landed are written as
+updates to their steps. Each turn card, on the phone and on the car, is a line when what it
+shows changes: the distance as a band, the words, the badges, which lanes are drawn and which
+lit, the "Then" row, and whether it was a step swiped ahead. Notes say when the screen went off
+or on, when Settings, the turn glance screen or picture in picture covered the map, and when a
+car screen came or went.
+
 ## Limits
 
 - Paused, the distance left stays the route's remaining distance, because Vela cannot know how

@@ -207,10 +207,10 @@ fun ManeuverBanner(
     // The "Then" tab hangs off the card's lower left: the card's corner is square where they meet.
     // Off the route the old route's next step and lanes are stale: neither shows while it asks
     // for a new one, nor with no signal to ask with.
-    val offLine = (offRoute || backToRoute != null) && !previewing
+    // The rules are TurnCard's, which a trip's card lines and their replay use too.
+    val offLine = app.vela.core.nav.TurnCard.offLine(offRoute, backToRoute != null, previewing)
     // A swiped-ahead step shows no "Then" tab, as Google's does not.
-    val thenShown = nextText != null && nextType != null && isCompoundNext(nextDistanceMeters) &&
-        !previewing && distanceMeters <= laneShowM && !offLine
+    val thenShown = app.vela.core.nav.TurnCard.thenShown(nextText, nextType, nextDistanceMeters, distanceMeters, laneShowM, previewing, offLine)
     // A long next step can make the tab as wide as the card: then the right corner squares off too.
     var cardW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var tabW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -314,24 +314,20 @@ fun ManeuverBanner(
         // harmless if a monster sign ellipsizes it (user-agreed design 2026-07-16).
         val headline = strings.spokenSign(full)
         val rest = if (headline.length < full.length) full.substring(headline.length).trim(':', ' ') else ""
-        val signs = if (rerouting) emptyList() else roadSigns(text, aheadRef(type, ref, currentRef))
+        val signs = app.vela.core.nav.TurnCard.signs(text, ref, type, currentRef, rerouting)
         // Glance layout, placed as Google's card places it: the arrow, then the distance on top,
         // the exit tab and shields on their own row (with the sign's streets beside them), and ONE
         // large line for where you are going: the road entered, or the sign's towns. The verb is
         // not shown (the arrow and the exit tab say it); a roundabout keeps its exit phrase.
         // Depart ("Head north"), the arrival, rerouting and a step the language cannot take apart
         // keep the sentence layout.
-        val parts = if (rerouting || type == ManeuverType.ARRIVE || type == ManeuverType.DEPART) null
-        else app.vela.core.nav.TurnCardText.of(full, road, strings.signDestination(full), signs.map { it.label })
+        val parts = app.vela.core.nav.TurnCard.textParts(full, road, type, rerouting, signs, strings)
         val glance = parts != null
         // The road you're ON, as its stylized shield - persistent for the whole stretch (user
         // 2026-07-16: on the TOP card, and always, not only when a maneuver mentions the route).
         // Skipped when the upcoming maneuver's own chips already show the same route, and while
         // rerouting (the headline owns the row).
-        val cur = if (rerouting) null else currentRef?.trim()?.replace(WS_RUN, " ")
-            ?.uppercase()?.takeIf { c ->
-                c.isNotBlank() && !app.vela.core.nav.isHistoricRef(c) && signs.none { routeKey(it.label) == routeKey(c) }
-            }
+        val cur = app.vela.core.nav.TurnCard.currentShield(currentRef, rerouting, signs)
         val padV = when {
             compact -> 8.dp
             glance -> 12.dp
@@ -340,7 +336,7 @@ fun ManeuverBanner(
         // Only show lane guidance when you're actually APPROACHING the maneuver (Google-style):
         // otherwise the arrows sit there for miles telling you to pick a lane for an exit way
         // ahead. In step preview (swiping ahead) always, since you're inspecting a step.
-        val laneOn = (previewing || distanceMeters <= laneShowM) && !offLine && (lanes.isNotEmpty() || laneHint != null)
+        val laneOn = app.vela.core.nav.TurnCard.lanesShown(distanceMeters, laneShowM, previewing, offLine, lanes, laneHint)
         // At a glance the arrow is as large as Google's and sits nearer the card's edge, so the
         // text starts where Google's does.
         val padStart = when {
@@ -560,7 +556,7 @@ fun ManeuverBanner(
         // Detached Google-style "then" strip: its own smaller, darker tab under the main
         // card - just "then <arrow> <full instruction>", no shield chip, no distance.
         // Same compound + approach gates as the old inline row.
-        if (thenShown) {
+        if (thenShown && nextText != null && nextType != null) {
             // Google's "Then" tab: hangs off the card's lower left, a shade darker than the card.
             Card(
                 // As wide as its text needs, up to the whole card.
@@ -583,7 +579,7 @@ fun ManeuverBanner(
                     // Vela says what the next step is; Google's tab shows the arrow alone. The short
                     // form ("Exit 72B toward CA 113 N"), in two lines so a long street name wraps
                     // instead of running off the tab (issue #799).
-                    Text(app.vela.core.i18n.NavStringsRegistry.current().cue(nextText), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(app.vela.core.nav.TurnCard.thenRow(nextText), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -600,9 +596,9 @@ private const val BANNER_FIT_MIN_STEP = 0.7f
 /** The instruction's most lines before it is cut with an ellipsis. */
 private const val BANNER_HEADLINE_LINES = 3
 
-// Show the lane diagram only within this distance of the maneuver (~0.5 mi) — beyond it the arrows are
+// Show the lane diagram only within this distance of the maneuver (~0.5 mi): beyond it the arrows are
 // just noise telling you to pick a lane for an exit miles ahead.
-internal const val LANE_SHOW_M = 800.0
+internal const val LANE_SHOW_M = app.vela.core.nav.TurnCard.LANE_SHOW_M
 
 /** [text] in a first-strong isolate (U+2068 .. U+2069): a figure and its unit ("15.3 mi") keep
  *  their order and stay together inside a line in a right-to-left language. */
@@ -626,44 +622,9 @@ private const val NAV_BAR_LIFT_COMMIT_DP = 56
 private const val NAV_BAR_LIFT_MAX_FRACTION = 0.5f // of the screen height: the sheet's list cap
 private const val NAV_BAR_FLING_PX_S = 900f
 
-// A "then <next>" compound preview only makes sense when the next maneuver closely follows this one
-// (~0.3 mi) — an exit-then-merge, not a turn 5 miles later. Matches Google's compound-maneuver treatment.
-private const val COMPOUND_M = 500.0
-
-/** True when the next maneuver follows closely enough to show the compound "then …" preview. */
-internal fun isCompoundNext(nextDistanceMeters: Double?): Boolean =
-    nextDistanceMeters != null && nextDistanceMeters <= COMPOUND_M
-
-// An exit number after the word for exit, in English and in Romanian ("ieșirea"), the two
-// languages whose turn card drops the sentence for the sign (TurnCardText). The number has a
-// digit, so "the 1st exit onto" and "the exit toward" make no tab.
-private val EXIT_RE = Regex("""\b(?:exit|ie[șş]irea)\s+((?=[\w-]*\d)\w[\w-]*)""", RegexOption.IGNORE_CASE)
-// I / US / SR / Hwy (space or dash), plus any 2-letter-DASH-number for state/provincial routes
-// (TX-35, ON-401, CA-99) — the dash keeps it route-like so it doesn't grab random "to 5" text;
-// parseRouteRef's state set then filters an unknown 2-letter prefix back to a plain chip.
-// The bare two-letter state alternative ("NV 28", "NV-28") is CASE-SENSITIVE inside the otherwise
-// case-insensitive pattern ((?-i:...)) - a case-blind "[a-z]{2} \d+" would turn "on 5" and "to 96"
-// into shields. It previously required the hyphen form, so OSRM's spaced "NV 28" never chipped
-// (user replay report 2026-07-16).
-// An ordinal ("12th") is a street's number, never a route's. A compass pair and a number with a
-// street word after it ("SW 3 Rd") is a street; without one, NE 2 is Nebraska's route 2.
-// A capital letter written against the number is part of it ("US 31W", "I-35E"); a direction
-// follows a space. A business, alternate, bypass, spur, loop, truck or connector route keeps its
-// banner word ("I 80 Business"), and a frontage road is no route.
-/** Street words that make "SW 3 Rd" a street ([ROUTE_RE]). */
-private const val STREET_WORDS = "St|Street|Ave|Av|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court|Pl|Place|Way|Ter|Terrace|Cir|Circle|Pkwy|Parkway|Trl|Trail|Sq|Square"
-private val ROUTE_RE = Regex(
-    """\b(?:(?:I|US|CA|SR|US-?Hwy|Hwy)[-\s]?\d+|(?-i:(?:NW|NE|SW|SE)[-\s]\d+(?!\s+(?i:$STREET_WORDS)\b)|(?!(?:NW|NE|SW|SE)\b)[A-Z]{2}[-\s]\d+))""" +
-        """(?!\d|(?:st|nd|rd|th)\b)(?-i:[A-Z](?![A-Za-z]))?(?!\s+Frontage\b)(?:\s+(?:Business|Bus|Alternate|Alt|Bypass|Byp|Spur|Loop|Truck|Connector|Conn)\b)?(?:\s[NSEW]\b)?""",
-    RegexOption.IGNORE_CASE,
-)
-
-/** A historic marker straight after a route number ("US 40 Hist"). */
-private val HIST_AFTER = Regex("""\s+Hist(oric)?\b""", RegexOption.IGNORE_CASE)
-
-/** The direction letter at the end of a route label ("I 5 N", "I 80 BUS E"). A letter written
- *  against the number ("I-35E") is part of the number. */
-private val ROUTE_DIR = Regex("""(?<=[0-9A-Z])\s([NSEW])$""")
+/** True when the next maneuver follows closely enough to show the compound "then ..." preview
+ *  ([app.vela.core.nav.TurnCard.isCompoundNext]). */
+internal fun isCompoundNext(nextDistanceMeters: Double?): Boolean = app.vela.core.nav.TurnCard.isCompoundNext(nextDistanceMeters)
 
 /** Names as the turn card writes them: each name's closing street word ("St", "Blvd") smaller,
  *  as Google's card does. Names are split at the card's " / ". */
@@ -690,81 +651,17 @@ internal fun exitOnLeft(type: ManeuverType): Boolean = when (type) {
 }
 
 /** A highway shield or exit tab extracted from an instruction. */
-internal data class Sign(val isExit: Boolean, val label: String)
+internal typealias Sign = app.vela.core.nav.CardSign
 
-/** Pull route shields ("I-80 E") and the exit tab ("Exit 71") out of an instruction so they can be
- *  rendered as Google-style badges. [explicitRef] is the maneuver's own ref field (OSRM's `ref`): a
- *  highway can have a NAME in the text and a ref that never appears there ("Continue onto Yolo Causeway",
- *  ref "I 80"), so pass it to still get the shield. */
-internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
-    val seen = HashSet<String>()
-    val bothWays = HashSet<String>()
-    val out = ArrayList<Sign>()
-    EXIT_RE.find(text)?.let {
-        val label = "Exit ${it.groupValues[1]}"
-        if (seen.add(label.lowercase())) out.add(Sign(isExit = true, label = label))
-    }
-    explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.let { app.vela.core.nav.shortQualifiers(it) }?.takeIf { it.isNotBlank() && !app.vela.core.nav.isHistoricRef(it) }?.let {
-        if (seen.add(routeKey(it))) out.add(Sign(isExit = false, label = it))
-    }
-    ROUTE_RE.findAll(text).forEach { m ->
-        // "US 40 Hist" is a historic route, not signed as US 40 today: no shield.
-        if (HIST_AFTER.matchesAt(text, m.range.last + 1)) return@forEach
-        val label = app.vela.core.nav.shortQualifiers(m.value.trim().replace(WS_RUN, " ").uppercase())
-        val k = routeKey(label)
-        // A bare "Hwy 71" in a name says no system: it is the route the card already shields with
-        // that number ("SH 71", "US 50"), not a second one.
-        val bareHwy = label.startsWith("HWY")
-        val number = app.vela.core.nav.parseRouteRef(label).number
-        if (bareHwy && number.isNotEmpty() && out.any { !it.isExit && app.vela.core.nav.parseRouteRef(it.label).number == number }) return@forEach
-        if (seen.add(k)) out.add(Sign(isExit = false, label = label))
-        else {
-            val i = out.indexOfFirst { !it.isExit && routeKey(it.label) == k }
-            if (i >= 0 && k !in bothWays) {
-                val had = out[i].label
-                val dirHad = ROUTE_DIR.find(had)?.groupValues?.get(1)
-                val dirNew = ROUTE_DIR.find(label)?.groupValues?.get(1)
-                if (dirHad != null && dirNew != null && dirHad != dirNew) {
-                    // "toward I 5 N, I 5 S": the ramp serves both ways, so the shield has none.
-                    bothWays.add(k)
-                    out[i] = Sign(isExit = false, label = had.replace(ROUTE_DIR, "").trimEnd())
-                } else if (dirNew != null && dirHad == null) {
-                    // The same route from the ref, without its direction: the text's "I 80 E" keeps the E.
-                    out[i] = Sign(isExit = false, label = label)
-                }
-            }
-        }
-    }
-    return out.take(3)
-}
+/** The turn card's badges ([app.vela.core.nav.TurnCard.roadSigns]). */
+internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> = app.vela.core.nav.TurnCard.roadSigns(text, explicitRef)
 
 /** The step's own ref for its shields, or null for an exit whose ref is the road being driven
- *  ([currentRef]): an exit leaves that road, so its number is the road behind the exit, not the
- *  one ahead. A sign that names the road still gives its shield ("Take exit 52 to stay on I 80"). */
-internal fun aheadRef(type: ManeuverType?, ref: String?, currentRef: String?): String? {
-    if (ref.isNullOrBlank() || currentRef.isNullOrBlank()) return ref
-    if (type != ManeuverType.RAMP_LEFT && type != ManeuverType.RAMP_RIGHT) return ref
-    return ref.takeUnless { routeKey(it.trim().uppercase()) == routeKey(currentRef.trim().uppercase()) }
-}
+ *  ([app.vela.core.nav.TurnCard.aheadRef]). */
+internal fun aheadRef(type: ManeuverType?, ref: String?, currentRef: String?): String? = app.vela.core.nav.TurnCard.aheadRef(type, ref, currentRef)
 
-/** One route however it is written: the maneuver's ref "I 5" and the sign text's "I-5 N" are one
- *  shield, and so are a state route's "SR 113", "CA 113" and the name's "Hwy 113" (the card
- *  shortens "State Highway 113" to "State Hwy 113"). The shield's kind and number, a trailing
- *  direction dropped; a label of no known kind keeps its letters and number. A letter written
- *  against the number is part of it ("I 35E" and "I 35W" are two routes), and so is a route's
- *  banner ("I 80 BUS" is not I 80). */
-internal fun routeKey(label: String): String {
-    val ref = app.vela.core.nav.parseRouteRef(label)
-    if (ref.number.isNotEmpty()) when (ref.type) {
-        app.vela.core.nav.ShieldType.INTERSTATE -> return "I" + ref.number
-        app.vela.core.nav.ShieldType.US_ROUTE -> return "US" + ref.number
-        app.vela.core.nav.ShieldType.STATE -> return "S" + ref.number
-        app.vela.core.nav.ShieldType.GENERIC -> Unit
-    }
-    val compact = label.uppercase().replace(Regex("[\\s-]"), "")
-    val lead = Regex("^([A-Z]*?)\\d").find(compact)?.groupValues?.get(1) ?: return compact
-    return lead + ref.number + (ref.qualifier?.let { "-$it" } ?: "")
-}
+/** One route however it is written ([app.vela.core.nav.TurnCard.routeKey]). */
+internal fun routeKey(label: String): String = app.vela.core.nav.TurnCard.routeKey(label)
 
 /** "This turn may not be allowed": OpenStreetMap bans the turn Google takes (TurnBans). */
 @Composable
@@ -953,82 +850,18 @@ internal fun LaneDiagram(
     }
 }
 
-/** A lane indication as the diagram draws it: "none" is straight and a merge is a slight turn. */
-private fun laneIndication(raw: String): String = when (val k = raw.trim().lowercase().replace('_', ' ')) {
-    "", "none", "through" -> "straight"
-    "merge to left" -> "slight left"
-    "merge to right" -> "slight right"
-    "reverse" -> "uturn"
-    else -> k
-}
+/** One lane's arrows and the ones lit for the turn ([app.vela.core.nav.TurnCard.LaneArrows]). */
+internal typealias LaneArrows = app.vela.core.nav.TurnCard.LaneArrows
 
-/** One lane's arrows ([kinds], each drawn once) and the ones lit for the turn being made. */
-internal class LaneArrows(val kinds: List<String>, val lit: Set<String>)
+/** The arrows [lane] draws for [maneuver] ([app.vela.core.nav.TurnCard.laneArrows]). */
+internal fun laneArrows(lane: Lane, maneuver: ManeuverType, unmarkedTurn: Boolean = false): LaneArrows =
+    app.vela.core.nav.TurnCard.laneArrows(lane, maneuver, unmarkedTurn)
 
-/**
- * The arrows [lane] draws for [maneuver], on the phone and on the car. In a valid lane only the
- * arrow nearest the maneuver's direction lights, so a straight-or-right lane at a right turn lights
- * its right arrow and leaves the straight one dim; and only when that arrow is within a step of
- * the maneuver's direction (a slight or sharp one for a turn), so a lane the data marks valid with
- * no arrow that way lights nothing: a straight arrow never lights for a left turn. When the
- * maneuver's type does not say which side it goes (a merge, a roundabout, arriving), every arrow
- * of a valid lane lights. Lanes that are not valid light nothing.
- *
- * With [unmarkedTurn] (see the list form) a valid lane also draws the maneuver's own arrow, and
- * that one is lit.
- */
-internal fun laneArrows(lane: Lane, maneuver: ManeuverType, unmarkedTurn: Boolean = false): LaneArrows {
-    val kinds = laneKinds(lane)
-    val target = maneuverBucket(maneuver)
-    if (unmarkedTurn && lane.valid && target != null) {
-        val turn = turnKind(target)
-        return LaneArrows((kinds + turn).distinct(), setOf(turn))
-    }
-    val lit = when {
-        !lane.valid -> emptySet()
-        target == null -> kinds.toSet()
-        else -> setOfNotNull(
-            kinds.minByOrNull { kotlin.math.abs(laneBucket(it) - target) }
-                ?.takeIf { kotlin.math.abs(laneBucket(it) - target) <= 1 },
-        )
-    }
-    return LaneArrows(kinds, lit)
-}
-
-/**
- * The arrows of each of [lanes] for [maneuver]. When the maneuver turns and no lane has an arrow
- * within a step of its direction, the data never marked the lane the turn is made from (an
- * unmarked lane, or a straight-only marking on a lane that also turns): each valid lane then
- * draws the turn's arrow too, lit, so the diagram shows the lane the voice names ("use the right
- * lane"). Otherwise each lane as [laneArrows] draws it.
- */
-internal fun laneArrows(lanes: List<Lane>, maneuver: ManeuverType): List<LaneArrows> {
-    val target = maneuverBucket(maneuver)
-    val unmarked = target != null && target != 0 && lanes.any { it.valid } &&
-        lanes.none { l -> laneKinds(l).any { kotlin.math.abs(laneBucket(it) - target) <= 1 } }
-    return lanes.map { laneArrows(it, maneuver, unmarked) }
-}
-
-private fun laneKinds(lane: Lane): List<String> =
-    lane.indications.map { laneKind(laneIndication(it)) }.ifEmpty { listOf("straight") }.distinct()
-
-/** The glyph for a maneuver's direction ([maneuverBucket]). */
-private fun turnKind(bucket: Int): String = when {
-    bucket <= -4 -> "uturn"
-    bucket == -3 -> "sharp left"
-    bucket == -2 -> "left"
-    bucket == -1 -> "slight left"
-    bucket == 1 -> "slight right"
-    bucket == 2 -> "right"
-    bucket >= 3 -> "sharp right"
-    else -> "straight"
-}
+/** The arrows of each of [lanes] for [maneuver] ([app.vela.core.nav.TurnCard.laneArrows]). */
+internal fun laneArrows(lanes: List<Lane>, maneuver: ManeuverType): List<LaneArrows> = app.vela.core.nav.TurnCard.laneArrows(lanes, maneuver)
 
 /** The glyph an indication draws: anything unknown is straight. */
-private fun laneKind(indication: String): String = when (indication) {
-    "slight right", "slight left", "right", "left", "sharp right", "sharp left", "uturn" -> indication
-    else -> "straight"
-}
+private fun laneKind(indication: String): String = app.vela.core.nav.TurnCard.laneKind(indication)
 
 // Google's lane glyph, measured off its turn card, in units of a glyph 97 tall (its pixels at 2.625x).
 internal const val LANE_GLYPH = 97f   // tip of a straight arrow above the lane's foot
@@ -1126,35 +959,6 @@ internal fun laneHeadOutline(g: LaneGlyph, u: Float): List<Offset> {
 private fun lanePath(points: List<Offset>) = Path().apply {
     moveTo(points[0].x, points[0].y)
     points.drop(1).forEach { lineTo(it.x, it.y) }
-}
-
-/** Coarse signed direction level for a lane indication (straight 0, right +, left −); used to
- *  match a lane's allowed directions against the maneuver we're actually taking. A u-turn is a
- *  hard LEFT (−4), so it matches a "uturn" indication AND, absent one, the left-most arrow. */
-private fun laneBucket(indication: String): Int = when (indication.trim().lowercase().replace('_', ' ')) {
-    "uturn" -> -4
-    "sharp left" -> -3
-    "left" -> -2
-    "slight left", "merge to left" -> -1
-    "slight right", "merge to right" -> 1
-    "right" -> 2
-    "sharp right" -> 3
-    else -> 0 // straight / none / ""
-}
-
-/** The maneuver's signed direction, or null when the type doesn't pin a side (a valid lane then
- *  lights all its arrows rather than guessing wrong). */
-private fun maneuverBucket(type: ManeuverType): Int? = when (type) {
-    ManeuverType.UTURN -> -4
-    ManeuverType.SHARP_LEFT -> -3
-    ManeuverType.TURN_LEFT -> -2
-    ManeuverType.SLIGHT_LEFT, ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.RAMP_LEFT -> -1
-    ManeuverType.SLIGHT_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT, ManeuverType.RAMP_RIGHT -> 1
-    ManeuverType.TURN_RIGHT -> 2
-    ManeuverType.SHARP_RIGHT -> 3
-    ManeuverType.STRAIGHT, ManeuverType.CONTINUE, ManeuverType.DEPART -> 0
-    // MERGE / ROUNDABOUT / EXIT_ROUNDABOUT / ARRIVE / UNKNOWN — side not encoded in the type.
-    else -> null
 }
 
 /** In-nav search-along-route chips: one row above the controls bar while the search button is
@@ -2129,5 +1933,3 @@ private fun HoldChoice(
  *  second target from the wheel; short enough that it is never still there at the next junction. */
 private const val OPEN_MS = 6_000L
 
-/** A run of whitespace, compiled once (the banner used to compile it on every fix). */
-private val WS_RUN = Regex("\\s+")

@@ -288,6 +288,11 @@ In the code behind an adb-only switch, so no one sees it. Each says what it wait
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- A recorded drive keeps what the turn cards showed (`C` lines), each step's lanes, lights, stop
+  signs and side, the light updates (`MU`), and the screen and view notes (SPEC 4.10): unit tests
+  and the desk replay of a made-up drive. Not yet recorded on a phone or with a car screen up;
+  check that a drive writes about one card line per distance band and step, none per frame, and
+  that a release build shows no stall when the card changes.
 - The arrival says "You have arrived" without a side when the car was last seen in the
   destination zone off the line or driving the other way along it (SPEC 4.6,
   `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a

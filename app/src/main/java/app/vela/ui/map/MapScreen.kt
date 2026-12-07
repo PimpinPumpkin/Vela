@@ -4387,50 +4387,71 @@ private fun BoxScope.NavTurnBanner(
     fun navRomanize(s: String): String =
         if (s.isEmpty() || state.roadNameLatin.isEmpty()) s
         else app.vela.core.voice.SpokenScript.forDisplay(s, navUiLang, state.roadNameLatin)
+    // The card's values, handed to the card and to the trip's card line (CardLog), so the line
+    // says what the card was given.
+    // The road inside the text is abbreviated the way the pill does it (issue #837); the
+    // voice keeps the full words from `maneuverText`.
+    val cardText = navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
+    // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
+    // distanceMeters is the travel AFTER it (Route.kt convention): showing it here
+    // put the leg-after on the previewed step's headline ("3.1 mi, Turn right onto
+    // Elm St" for a turn 500 ft after the previous one). The approach leg is the
+    // PREVIOUS maneuver's after-distance.
+    val cardDistance = if (previewing) {
+        mans?.getOrNull(shownIdx - 1)?.distanceMeters ?: state.nav.distanceToNextManeuver
+    } else {
+        toTrack ?: state.nav.distanceToNextManeuver
+    }
+    val cardType = if (toTrack != null) ManeuverType.DEPART else shown?.type ?: ManeuverType.STRAIGHT
+    val cardRef = shown?.shieldRef.takeIf { toTrack == null }
+    // The same road text the line above puts into `text` (shortened, then romanized), so the
+    // card can set it on its own line.
+    val cardRoad = shown?.road?.takeIf { it.isNotBlank() && toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
+    val cardLaneHint = shown?.laneHint.takeIf { toTrack == null }
+    val cardLanes = if (toTrack != null) emptyList() else shown?.lanes.orEmpty()
+    val cardNextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) }
+    // The road being driven = the one entered by the LIVE maneuver last passed
+    // (never the previewed one - previewing shouldn't change where you "are").
+    val cardCurrentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) }
+    // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
+    // the travel AFTER it, to the next maneuver; both OSRM and the Google parser use that
+    // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
+    // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
+    // suppressed true exit-then-merge compounds whose merge had a long following leg.
+    val cardNextDistance = shown?.distanceMeters?.let { d -> if (skipRbExit) d + (mans?.getOrNull(shownIdx + 1)?.distanceMeters ?: 0.0) else d }
+    // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
+    // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
+    val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())
+    val cardBanned = shown?.mayBeBanned == true
+    androidx.compose.runtime.SideEffect {
+        app.vela.diag.CardLog.phone(
+            state.activeRoute, shownIdx, cardType, cardText, cardRoad, cardRef, cardLanes, cardLaneHint,
+            cardNextText, next?.type, cardNextDistance, cardCurrentRef, cardDistance, cardLaneShow, previewing,
+            state.nav.offRoute, state.nav.backToRoute != null, toTrack != null, cardBanned,
+        )
+    }
     ManeuverBanner(
         offRoute = state.nav.offRoute,
         backToRoute = state.nav.backToRoute,
-        // The road inside the text is abbreviated the way the pill does it (issue #837); the
-        // voice keeps the full words from `maneuverText`.
-        text = navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road)),
-        // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
-        // distanceMeters is the travel AFTER it (Route.kt convention) — showing it here
-        // put the leg-after on the previewed step's headline ("3.1 mi — Turn right onto
-        // Elm St" for a turn 500 ft after the previous one). The approach leg is the
-        // PREVIOUS maneuver's after-distance.
-        distanceMeters = if (previewing) {
-            mans?.getOrNull(shownIdx - 1)?.distanceMeters ?: state.nav.distanceToNextManeuver
-        } else {
-            toTrack ?: state.nav.distanceToNextManeuver
-        },
-        type = if (toTrack != null) ManeuverType.DEPART else shown?.type ?: ManeuverType.STRAIGHT,
+        text = cardText,
+        distanceMeters = cardDistance,
+        type = cardType,
         roundabout = shown?.roundabout.takeIf { toTrack == null },
-        ref = shown?.shieldRef.takeIf { toTrack == null },
-        // The same road text the line above puts into `text` (shortened, then romanized), so the
-        // card can set it on its own line.
-        road = shown?.road?.takeIf { it.isNotBlank() && toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) },
-        laneHint = shown?.laneHint.takeIf { toTrack == null },
-        lanes = if (toTrack != null) emptyList() else shown?.lanes.orEmpty(),
-        nextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) },
+        ref = cardRef,
+        road = cardRoad,
+        laneHint = cardLaneHint,
+        lanes = cardLanes,
+        nextText = cardNextText,
         nextType = next?.type,
         nextRoundabout = next?.roundabout,
         nextRef = next?.shieldRef,
-        // The road being driven = the one entered by the LIVE maneuver last passed
-        // (never the previewed one - previewing shouldn't change where you "are").
-        currentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) },
-        // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
-        // the travel AFTER it, to the next maneuver — both OSRM and the Google parser use that
-        // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
-        // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
-        // suppressed true exit-then-merge compounds whose merge had a long following leg.
-        nextDistanceMeters = shown?.distanceMeters?.let { d -> if (skipRbExit) d + (mans?.getOrNull(shownIdx + 1)?.distanceMeters ?: 0.0) else d },
+        currentRef = cardCurrentRef,
+        nextDistanceMeters = cardNextDistance,
         destName = state.arrivedLabel,
         destAddress = state.navDestAddress,
-        // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
-        // (≤ ~60 mph), ~1 km ≈ 30 s at highway speed — Google's cadence.
-        laneShowM = maxOf(800.0, (state.mySpeed ?: 0f).toDouble() * 30.0),
+        laneShowM = cardLaneShow,
         previewing = previewing,
-        mayBeBanned = shown?.mayBeBanned == true,
+        mayBeBanned = cardBanned,
         onPreviewNext = { vm.previewStep((shownIdx + 1).coerceAtMost(mans?.lastIndex ?: liveStep)) },
         onPreviewPrev = { if (shownIdx - 1 <= liveStep) vm.clearPreview() else vm.previewStep(shownIdx - 1) },
         onExitPreview = vm::clearPreview,
