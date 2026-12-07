@@ -1,6 +1,7 @@
 package app.vela.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,14 +105,33 @@ internal fun carPhoneTurn(s: MapUiState): CarPhoneTurn? {
 /**
  * The card in the map's place while [CarPhoneMap.held]: "Vela is on your car screen", the drive's
  * next turn in large type, and "Show map here". It draws only when its text changes: the
- * distance's rounded steps, at most about once a second.
+ * distance's rounded steps, at most about once a second. Back during a drive asks to end it, as on
+ * the map; with no drive it goes to the system, as on the bare map. [backActive] is false while
+ * Settings is over the card, whose own Back comes first.
  */
 @Composable
-fun CarPhoneCard(vm: MapViewModel) {
+fun CarPhoneCard(vm: MapViewModel, backActive: Boolean) {
     val turnFlow = remember(vm) {
         vm.state.map(::carPhoneTurn).distinctUntilChanged { a, b -> a?.maneuver === b?.maneuver && a?.shown() == b?.shown() }
     }
     val turn by turnFlow.collectAsStateWithLifecycle(null)
+    // MapScreen's Back during a drive: always ask first, since a Back swipe is easy to make by
+    // accident. A card composed while Settings is open registers after Settings' own handler and
+    // would come first, so it stands down while Settings is over it.
+    val navigating = turn != null
+    var confirmEnd by remember(navigating) { mutableStateOf(false) }
+    BackHandler(enabled = navigating && backActive) { confirmEnd = true }
+    if (confirmEnd && navigating) {
+        VelaDialog(
+            onDismissRequest = { confirmEnd = false },
+            title = stringResource(R.string.nav_end_confirm_title),
+            confirmText = stringResource(R.string.nav_end_confirm_end),
+            onConfirm = { confirmEnd = false; vm.stopNav() },
+            dismissText = stringResource(R.string.nav_end_confirm_keep),
+            onDismiss = { confirmEnd = false },
+            text = { Text(stringResource(R.string.nav_end_confirm_body)) },
+        )
+    }
     val onColor = MaterialTheme.colorScheme.onSurface
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Box(

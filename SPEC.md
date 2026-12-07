@@ -10120,7 +10120,9 @@ car does not gray Vela out while in gear.
   and where the route is with no turn, away from a GPX track the way to it. It recomposes only
   when the text shown changes (the distance moves in its rounded steps). Last, "Show map here",
   ringed at its visible height (`DpadRingBox`, 10.3), which brings the map back until that session
-  ends (`CarBridge.session` counts sessions). When the session ends the map comes back by itself. The
+  ends (`CarBridge.session` counts sessions). Back during a drive asks to end it, as on the map;
+  with no drive it goes to the system, as on the bare map. The card's Back stands down while
+  Settings is over it. When the session ends the map comes back by itself. The
   map's saveable state is kept for its return (`rememberSaveableStateHolder`); the map view is
   built again, as at a launch. The map keys are off with it (`MapKeys.mapShowing`), so a key reaches
   the card's button. Settings > Android Auto > "Show the map on the phone too"

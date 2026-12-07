@@ -186,7 +186,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         // The card while a car screen is up (mapHeld, above); the map's saveable state is kept for
         // its return.
         val mapState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-        if (mapHeld) CarPhoneCard(vm) else mapState.SaveableStateProvider("map") {
+        if (mapHeld) CarPhoneCard(vm, backActive = !showSettings) else mapState.SaveableStateProvider("map") {
         MapScreen(
             vm = vm,
             onOpenSettings = openSettings,
