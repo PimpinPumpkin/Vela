@@ -685,10 +685,13 @@ Each says what a check would look at. Take one off the list when it has been see
   SPEC 10.6): seen on the Desktop Head Unit and AARE's emulator preview (roadmap history,
   December 2026). Not seen: a real head unit or a car, Gearslip, a surface that changes size
   within a session, the stuck-surface probe, the fallback firing on its own, and heat past twenty
-  minutes (a 22 minute demo drive reached thermal status 2).
-- The car map follows "Road behind you" (SPEC 10.6): off, the driven part disappears behind the
-  arrow on the live map and on snapshots; on, it stays gray. Unit tests only. Not yet seen on the
-  Desktop Head Unit: both settings, traffic colors, paused, and on snapshots (`carLiveMap` 0).
+  minutes (a 22 minute demo drive reached thermal status 2). The phone's card off the route or
+  away from a GPX track has unit tests only.
+- The car map follows "Road behind you" (`CarPieceSlots`, SPEC 10.6): seen on the Desktop Head
+  Unit with both settings on the live map and on snapshots, paused, and with a car connected
+  mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the
+  arrow in about 350 screenshots. Not seen: traffic colors on the piece, the setting changed during
+  a drive, and a real head unit.
 
 #### Recording and replay
 
