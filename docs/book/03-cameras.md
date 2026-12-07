@@ -56,9 +56,8 @@ per trip.
 ### On your route
 
 A plate camera is on a route when it is within 45 m of the line (`FlockCameras.along`) and faces
-along it. A 120 m corridor counted cameras on the parallel street a block over. A roadside
-reader sits within a lane or two of its road, and the far side of a divided highway is mostly
-beyond 45 m.
+along it. A roadside reader sits within a lane or two of its road, so 45 m keeps out the
+parallel street a block over and most of the far side of a divided highway.
 
 `CameraFacing` compares the facing with the bearing of the nearest route segment as undirected
 lines, and the camera counts when they differ by at most `MAX_AXIS_DIFF_DEG` (50). A reader
@@ -152,11 +151,11 @@ within 25 m of a drawn light or stop sign shifts up and right so both show. The 
 most `CONTROLS_ONSCREEN_CAP` (400) heads, nearest the center first.
 
 With the route chooser open or a drive running, the layer shows only the cameras on the shown
-routes. That set is computed once per set of routes. Recomputing it as the view moved kept a
-processor core busy for the whole drive.
+routes. That set is computed once per set of routes, so moving the view costs nothing.
 
 The road-ahead bar marks a plate camera within 40 m that passes the facing test, and a speed
-camera within 40 m. [SPEC section 4.9](../../SPEC.md) has the remaining thresholds.
+camera within 40 m. [SPEC 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts) has the
+remaining thresholds.
 
 ## Limits
 
