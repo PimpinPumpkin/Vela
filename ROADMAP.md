@@ -1036,6 +1036,8 @@ off the list when it has been.
   `foldRepeatedExits`). Unit tests. Not yet seen on a drive.
 - Google's exit number goes only to the exit step nearest it, never to an on-ramp just past it
   (SPEC 4.2, `numberOpenExits`). Unit tests. Not yet heard on a drive.
+- A straight link with no sign on a matched stretch is a rename, not "Take the ramp" (SPEC 4.2,
+  `rampReclass`). Unit tests. Not yet heard on a drive.
 
 ### Open from the October 2026 audit
 

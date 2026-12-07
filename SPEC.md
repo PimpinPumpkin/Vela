@@ -1605,6 +1605,10 @@ reply with no step list at all gets a start covering the trip and an arrival
   the exit leads to; with a road of its own, the second's starts as a rename where the second
   began. A bare ramp line is never folded. `OsrmRouterTest.anExitSignedTwiceOnTheLaneAndTheRampIsOneExit`,
   `OsrmRouterTest.aRepeatedExitKeepsTheRoadTheSecondRampLeadsTo`.
+- `RouteGeometry.rampReclass` (OSRM and Valhalla's straight ramp, type 17): an on-ramp with no
+  sign and a straight modifier, or none, is a divided road's link where the road goes straight on
+  and changes its name. It is a "new name", folded silently with its rename kept. An entrance
+  with a sign or a side stays a ramp. `OsrmRouterTest`, `ValhallaRouterTest`.
 - `RouteGeometry.foldSameRoadMerges` folds a merge onto the road the driver is already on into
   the step before, which takes its length, road and ref. "Already on" means the road or ref the
   earlier steps entered is the merge's, or the step before pointed toward it and has run more

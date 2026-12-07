@@ -179,6 +179,8 @@ matched road pieces (`trace_attributes`) and checks every turn against them (`ch
   "Turn left" too, from a pocket of up to 90 m that leaves the road at 25 degrees or less.
 - At a roundabout, Valhalla's enter step carries the ring's own name. Vela says the street you
   leave by.
+- A straight link with no sign, where a divided road goes on under a new name, is a rename and
+  not "Take the ramp", on the matcher's steps as on the open router's.
 - A turn onto the street the driver was just told is said without the name. What counts is the
   name the driver has heard, not the one on the map: a long road that takes the cross street's
   name for its last block still gets "Turn right onto X" at that corner.

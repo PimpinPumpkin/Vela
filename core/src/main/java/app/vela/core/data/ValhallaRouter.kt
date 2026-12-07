@@ -724,7 +724,10 @@ object ValhallaRouter {
                     else -> null
                 }
                 val sameRoad = road != null && road == prevRoad
-                val (type, mod) = osrmGrammar(vType, road, sameRoad)
+                val (grammar, mod) = osrmGrammar(vType, road, sameRoad)
+                // A straight ramp with no sign is a divided road's link, a rename, as the open
+                // router's is (RouteGeometry.rampReclass).
+                val type = RouteGeometry.rampReclass(grammar, mod, dest)
                 val rbExit = m["roundabout_exit_count"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 && type == "roundabout" }
                 // The exit step says the same thing as the enter step ("take the 2nd exit onto X"),
                 // like the open router's pair, rather than "Enter the roundabout onto X".
