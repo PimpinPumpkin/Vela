@@ -15,12 +15,15 @@ object RouteHeal {
     /** [r] is short of steps, names or traffic: the drive re-checks it on the fast interval. */
     fun degraded(r: Route): Boolean = !r.hasRealSteps || !r.hasLiveTraffic || r.namesShort
 
-    /** [r] is not Google's line: the open router's own route or an on-device one. A drive takes
-     *  one when every Google route turned the car round, when Google was out, or when a reroute
-     *  could not name Google's line in time ([Route.standIn]), and goes back to Google's line once
-     *  a re-check brings it (the "line" gain, or [standIn] on another course). */
+    /** [r] is not Google's line: the open router's own route, one snapped through points of
+     *  Google's line (which goes its own way between them), or an on-device one. A drive takes
+     *  one when every Google route turned the car round, when Google was out, when a reroute
+     *  could not name Google's line in time ([Route.standIn]), or when Google's line could not be
+     *  built, and goes back to Google's line once a re-check brings it (the "line" gain, or
+     *  [standIn] on another course). */
     fun offGoogleLine(r: Route): Boolean =
-        r.source == RouteSource.OSRM || r.source == RouteSource.OBF || r.source == RouteSource.GRAPHHOPPER
+        r.source == RouteSource.OSRM || r.source == RouteSource.OSRM_VIA_SNAP ||
+            r.source == RouteSource.OBF || r.source == RouteSource.GRAPHHOPPER
 
     /**
      * What [candidate] would put right in [current], as words for the trip note ("steps",

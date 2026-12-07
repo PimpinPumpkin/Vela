@@ -419,6 +419,12 @@ off the list when it has been.
 - A drive's opener in a voice that reads the street's own script (Russian, Hebrew, Thai, Chinese,
   Japanese) is said at once, and a waiting opener no longer cuts off the first turn's line (SPEC
   9.2, `waitsForLatin`): unit tests. Not yet heard on a phone in those languages.
+- A Google route picked from the list, or leading a drive's own answer, is built on its own line
+  the way the top route is (SPEC 4.2, `nameRoute`, dial `pickedOnLine`), and a drive on a route
+  snapped through points of Google's line goes back to Google's line at a re-check: unit tests on
+  a Davis fixture whose snap cuts along a side street. Not yet driven: pick a slower alternate on
+  a real trip and check that the `RD` line says `GOOGLE_HYBRID` with `picked` in how it was
+  made, and that its turns read like Google's.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

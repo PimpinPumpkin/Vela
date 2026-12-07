@@ -169,10 +169,10 @@ interface MapDataSource {
         turnRound: TurnRoundVerdict? = null,
     ): List<Route>
 
-    /** Name a PROVISIONAL alternate ([Route.provisional]) — the user picked it to drive, so turn its
-     *  polyline into real named turn-by-turn (map-matched on-device where the region's downloaded, else
-     *  snapped through OSRM). Returns the named route, or the input unchanged if it's already named /
-     *  can't be named. Default: no-op (Mock). */
+    /** Name a PROVISIONAL alternate ([Route.provisional]): the user picked it to drive, or it leads
+     *  a drive's own answer, so its line gets real named turn-by-turn, built the way the top route
+     *  is. Returns the named route, or the input unchanged if it's already named / can't be named.
+     *  Default: no-op (Mock). */
     suspend fun nameRoute(
         route: Route,
         origin: LatLng,
@@ -184,6 +184,8 @@ interface MapDataSource {
         // A reroute's departure heading: the snap starts the way the car points, as every other
         // reroute fetch does. Null for a pick made while planning.
         departBearingDeg: Double? = null,
+        // A reroute naming inside its deadline: the shorter waits an urgent fetch has.
+        urgent: Boolean = false,
     ): Route = route
 }
 

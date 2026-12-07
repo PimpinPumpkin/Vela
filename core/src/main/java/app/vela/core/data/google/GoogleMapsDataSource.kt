@@ -193,6 +193,18 @@ class GoogleMapsDataSource @Inject constructor(
         calibration.current().tune("ambientFanoutPermits", 4.0).toInt().coerceIn(1, 13),
     )
 
+    /** The open router's routes in the answer that offered a Google alternate, and the road pieces
+     *  asked for under the first of them ([edgesFor]), kept by the alternate's line so a picked
+     *  alternate is built against them ([pickedOnLine]). */
+    private class AltBase(
+        val open: List<Route>,
+        val edges: kotlinx.coroutines.Deferred<List<app.vela.core.data.ValhallaRouter.Edge>?>?,
+        val edgesFor: List<LatLng>?,
+    )
+    private val altBases = object : LinkedHashMap<List<LatLng>, AltBase>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<LatLng>, AltBase>?) = size > ALT_BASES_KEPT
+    }
+
     /** One result page: [offset] rows in, over a [viewport]-centered window [spanMeters] tall. A
      *  parse drift on page 0 is thrown (and recorded) so the caller can surface it; on any later
      *  page it yields an empty list, because a later page drifting must never kill page 0. */
@@ -1678,6 +1690,11 @@ class GoogleMapsDataSource @Inject constructor(
                 // only when you PICK one to drive ([nameRoute]) — so the picker loads fast and we never snap a
                 // route you don't take. Google's routes already carry duration_in_traffic + congestion spans.
                 val googleAlts = google.drop(1).filter { it.polyline.size >= 5 }.map { it.copy(provisional = true, source = RouteSource.GOOGLE_PROVISIONAL) }
+                // Picked, each is built on its own line against this answer's open routes (pickedOnLine).
+                if (mode == TravelMode.DRIVE && googleAlts.isNotEmpty()) synchronized(altBases) {
+                    val base = AltBase(open, openEdgesD, openLine)
+                    googleAlts.forEach { altBases[it.polyline] = base }
+                }
                 // Rank by live in-traffic ETA so the FASTEST-right-now route leads (Google-style), sorting by
                 // the EXACT value the picker shows (`durationInTrafficSeconds ?: durationSeconds`, RouteOption)
                 // so the top/selected route is always the one the picker tags "Fastest" — otherwise the sort
@@ -2366,48 +2383,118 @@ class GoogleMapsDataSource @Inject constructor(
         return (rSpeed / gSpeed).coerceIn(0.5, 3.0)
     }
 
-    /** Name a provisional alternate the moment the user picks it to drive: snap its (Google) polyline
-     *  through OSRM for real named turn-by-turn, guarded to reach the destination, and re-apply Google's
-     *  live-traffic overlay. Failure keeps Google's own (abbreviated) steps so nav still works.
-     *  (An on-device map-match for downloaded regions could plug in here next.) */
-    override suspend fun nameRoute(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?): Route {
-        val named = nameRoutePlain(route, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg)
-        return if (mode == TravelMode.DRIVE) io { withLotTurn(onLine(named), urgent = false) } else named
+    /** Name a provisional alternate the moment the user picks it to drive, or when it leads a
+     *  drive's own answer: built on its own line the way the top route is ([pickedOnLine]), else
+     *  its turns named from the map tiles (LineNamer), else the open router snapped through it,
+     *  else Google's abbreviated steps so nav still works. */
+    override suspend fun nameRoute(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?, urgent: Boolean): Route {
+        val named = nameRoutePlain(route, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg, urgent)
+        return if (mode == TravelMode.DRIVE) io { withLotTurn(onLine(named), urgent) } else named
     }
 
-    private suspend fun nameRoutePlain(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?): Route = io {
+    private suspend fun nameRoutePlain(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?, urgent: Boolean): Route = io {
         if (!route.provisional || route.polyline.size < 3) return@io route.copy(provisional = false)
+        // A car's pick is built as the reply's top route is: its own line, the open router's steps
+        // where the two share the road, the rest named by the matcher or the tiles, turn bans
+        // checked. The open router's snap through sampled points goes its own way between them,
+        // round what Google went round, so it comes last.
+        val onLine = mode == TravelMode.DRIVE && route.polyline.size >= 5 && DirectionsDials.pickedOnLine()
+        if (onLine) pickedOnLine(route, origin, destination, avoidTolls, avoidHighways, avoidFerries, departBearingDeg, urgent)?.let { return@io it }
         // A reroute's heading pins where the snap starts, and the samples on Google's own unheaded
         // start are left out (RouteGeometry.snapVias).
-        val vias = listOf(origin) + RouteGeometry.snapVias(route.polyline, origin, departBearingDeg) + app.vela.core.data.DestinationPlaces.routeEnd(route.polyline, destination)
         // The avoid flags ride along on the snap, but they add nothing on the public server:
         // OSRM_SUPPORTS_EXCLUDE is off, so no `exclude=` is sent and the vias alone hold the
         // snap to Google's chosen path.
         // The traffic snap's guards (issue #478): a sampled point that lands on a flyover deck, the
         // far carriageway or a dead-end lane forces an out-and-back or a loop, so the snap must reach
         // the destination, stay within SNAP_LENGTH_SLACK of the route it names, and carry no spur.
-        val named = RouteGeometry.routeVia(http, vias, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg = departBearingDeg, strictVias = true).firstOrNull()
-            ?.takeIf { it.polyline.lastOrNull()?.let { p -> p.distanceTo(destination) <= SNAP_REACH_M } == true }
-            ?.takeIf { it.distanceMeters <= route.distanceMeters * SNAP_LENGTH_SLACK + SNAP_LENGTH_SLACK_M }
-            ?.takeIf { !spurWithTurn(it, route.polyline) }
         // Keep the route's OWN time figures through the snap. The picker sorted and displayed this
         // route by its Google per-route ETA; applyTraffic here would swap in a recomputed one
         // (OSRM free-flow x the ratio) IN PLACE, which can leapfrog a neighboring row and leave
         // the "Fastest" tag sitting below a slower first row. Naming is for geometry + named
         // turn-by-turn (and the congestion spans remapped onto that geometry), not a new ETA.
-        if (named != null) applyTraffic(named, route).copy(
-            provisional = false,
-            source = RouteSource.OSRM_VIA_SNAP,
-            durationSeconds = route.durationSeconds,
-            durationInTrafficSeconds = route.durationInTrafficSeconds,
-        )
-        // The snap failed or was refused: keep Google's line and name its turns from the map tiles
-        // (LineNamer). Only when that fails too does nav run on Google's abbreviated steps, tagged so
-        // the in-drive recheck can silently upgrade to full steps once the open router answers.
-        else kotlinx.coroutines.withTimeoutOrNull(WALK_NAME_WAIT_MS) {
+        suspend fun snapped(): Route? {
+            val vias = listOf(origin) + RouteGeometry.snapVias(route.polyline, origin, departBearingDeg) + app.vela.core.data.DestinationPlaces.routeEnd(route.polyline, destination)
+            val named = RouteGeometry.routeVia(
+                http, vias, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg = departBearingDeg, strictVias = true,
+                tries = if (urgent) 1 else RouteGeometry.OSRM_TRIES, callTimeoutMs = if (urgent) URGENT_OSRM_TIMEOUT_MS else null,
+            ).firstOrNull()
+                ?.takeIf { it.polyline.lastOrNull()?.let { p -> p.distanceTo(destination) <= SNAP_REACH_M } == true }
+                ?.takeIf { it.distanceMeters <= route.distanceMeters * SNAP_LENGTH_SLACK + SNAP_LENGTH_SLACK_M }
+                ?.takeIf { !spurWithTurn(it, route.polyline) }
+                ?: return null
+            return applyTraffic(named, route).copy(
+                provisional = false,
+                source = RouteSource.OSRM_VIA_SNAP,
+                durationSeconds = route.durationSeconds,
+                durationInTrafficSeconds = route.durationInTrafficSeconds,
+            )
+        }
+        // Google's line kept, its turns named from the map tiles (LineNamer).
+        suspend fun tileNamed(): Route? = kotlinx.coroutines.withTimeoutOrNull(WALK_NAME_WAIT_MS) {
             app.vela.core.data.naming.RoadNameTiles.linesAlong(route.polyline)
                 ?.let { app.vela.core.data.naming.LineNamer.name(route, it, mode) }
-        } ?: route.copy(provisional = false, abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+        }
+        // Only when every way fails does nav run on Google's abbreviated steps, tagged so the
+        // in-drive recheck can silently upgrade to full steps once the open router answers.
+        (if (onLine) tileNamed() ?: snapped() else snapped() ?: tileNamed())
+            ?: route.copy(provisional = false, abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+    }
+
+    /**
+     * Google's route [g], one of its other routes, built on its own line as the reply's top route
+     * is ([hybridOn], with the turn-ban check first): against the open routes of the answer that
+     * offered it ([altBases]), or, when that answer is gone, the open router asked again from
+     * [origin]. Of those, the one that keeps to [g] the furthest is the base. Null when the open
+     * router gives nothing or the line cannot be built. Its own Google times are kept, as the
+     * list showed them.
+     */
+    private suspend fun pickedOnLine(
+        g: Route, origin: LatLng, destination: LatLng, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean,
+        departBearingDeg: Double?, urgent: Boolean,
+    ): Route? {
+        val kept = synchronized(altBases) { altBases[g.polyline] }
+        val open = kept?.open?.takeIf { it.isNotEmpty() } ?: runCatching {
+            if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.route(
+                http, origin, destination, TravelMode.DRIVE, avoidTolls, avoidHighways, avoidFerries,
+                tries = if (urgent) 1 else RouteGeometry.OSRM_TRIES, departBearingDeg = departBearingDeg,
+                callTimeoutMs = if (urgent) URGENT_OSRM_TIMEOUT_MS else null,
+            )
+        }.getOrDefault(emptyList())
+        if (open.isEmpty()) return null
+        val base = open.minByOrNull { o ->
+            app.vela.core.data.naming.HybridRoute.stretchesFor(g.polyline, o, g.exitSigns, g.stepNames).sumOf { it.toM - it.fromM }
+        } ?: return null
+        val bans = try {
+            app.vela.core.data.naming.TurnBans.check(
+                http, g, base,
+                if (urgent) app.vela.core.data.naming.TurnBans.PROBE_TIMEOUT_URGENT_MS else app.vela.core.data.naming.TurnBans.PROBE_TIMEOUT_MS,
+                reroute = urgent || departBearingDeg != null,
+            )
+        } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { null }
+        bans?.second?.let { o -> runCatching { android.util.Log.i("VelaDirections", "turn bans (picked route): ${o.banned} of ${o.candidates} asked (${o.known} known), ${o.spliced} replaced") } }
+        val gl = bans?.first ?: g
+        // The road pieces were asked for under the answer's first open route only.
+        val edges = kept?.let { k -> k.edges?.takeIf { k.edgesFor != null && base.polyline === k.edgesFor } }
+        val checked: (suspend () -> Route?)? = if (edges == null) null else suspend {
+            val tally = IntArray(4)
+            kotlinx.coroutines.withTimeoutOrNull(if (urgent) OPEN_NAMES_WAIT_URGENT_MS else OPEN_NAMES_WAIT_MS) { edges.await() }
+                ?.let { app.vela.core.data.ValhallaRouter.recheck(base, it, keepUnplaced = true, tally = tally) }
+        }
+        val built = hybridOn(
+            gl, base, TravelMode.DRIVE, urgent,
+            openChecked = checked,
+            // On the open route all the way, its steps still go on Google's line.
+            whole = true,
+            bans = bans?.second, statedM = g.distanceMeters, logAs = "picked google route",
+        )
+        val r = built.route ?: return null
+        return r.copy(
+            made = listOf(r.made, "picked").filter { it.isNotEmpty() }.joinToString(";"),
+            provisional = false,
+            durationSeconds = g.durationSeconds,
+            durationInTrafficSeconds = g.durationInTrafficSeconds,
+        )
     }
 
     /** [googleDirections] with the same transient-blip retry the OSRM path has (routeOsrm goes
@@ -2766,6 +2853,8 @@ class GoogleMapsDataSource @Inject constructor(
         /** ...to this far: further, the lookup matched another house. */
         const val ADDRESS_AT_MAX_M = 150.0
         const val SNAP_REACH_M = 500.0 // the snapped route's last point must be within this of the destination
+        /** Answers whose open routes are kept for building a picked Google alternate (pickedOnLine). */
+        const val ALT_BASES_KEPT = 24
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings
         // cover the usual sidewalk+setback distance; each ring probes both perpendiculars → 4 probes.

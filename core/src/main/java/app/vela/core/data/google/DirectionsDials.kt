@@ -37,6 +37,11 @@ object DirectionsDials {
      *  stops with Google's traffic, snapped along Google's line only where the two part. */
     fun stopsGoogleLine(c: Calibration = CalibrationStore.latest): Boolean = c.dial("stopsGoogleLine", 1.0) >= 0.5
 
+    /** Switch `pickedOnLine`, on: one of Google's other routes, picked from the list or leading a
+     *  drive's answer, is built on its own line the way the top route is (`nameRoute`); off, the
+     *  open router is snapped through 12 points of it first. */
+    fun pickedOnLine(c: Calibration = CalibrationStore.latest): Boolean = c.dial("pickedOnLine", 1.0) >= 0.5
+
     /** Switch `divergeBack`, on: the open route also leaves Google's course where a point of its
      *  own line is [divergeBackM] from Google's ([app.vela.core.data.RouteGeometry.strays]), so an
      *  out-and-back Google does not make counts; off, only Google's line is read against the open

@@ -1617,7 +1617,9 @@ tolerance and a 40 m minimum. Road Google did not drive stays uncolored.
 The older way to follow Google's course: `sampleVias` takes 12 interior points of Google's line
 and `routeVia` routes OSRM through them (`OSRM_VIA_SNAP`). The code still uses it in four
 places: a DRIVE route whose stitch failed, cycling on the general chain, a trip with stops not on
-Google's line (4.4), and `nameRoute`. The first three require the two routes to go different
+Google's line (4.4), and `nameRoute` when nothing else names the route. Between two samples the
+open router takes its own fastest road, so in a car a via-snap is off Google's line
+(`RouteHeal.offGoogleLine`) and the drive's re-check brings Google's line back (4.5). The first three require the two routes to go different
 ways (`offGoogle`), and a planning fetch or an avoid. Different ways is one of five points
 sampled on Google's line over 700 m from the open route (`RouteGeometry.divergent`), or, with
 the `divergeBack` dial on, a point of the open route, read every `divergeBackStepM` (100 m), over
@@ -1640,11 +1642,23 @@ sees that. The same test decides whether `applyTraffic` maps Google's spans by f
 - It leads only when Google's live ETA is within `SNAP_ETA_MARGIN` (1.2) of the calibrated open
   free-flow best. With an avoid on the margin is skipped.
 
-`nameRoute` names a provisional alternate when it is picked: the via-snap with the same
-refusals, else `LineNamer` over the tiles, else Google's abbreviated steps
-(`GOOGLE_ABBREVIATED`). The route keeps its own Google time figures through naming. A Google
-reply with no step list at all gets a start covering the trip and an arrival
-(`DirectionsParser.bareSteps`): the nav engine does nothing on a route with no steps.
+`nameRoute` names a provisional alternate when it is picked, or when it leads a drive's own
+answer (`NavSession.driveable`). In a car it is built the way the top route is
+(`pickedOnLine`, dial `pickedOnLine`): the turn-ban check, then `hybridOn` with `whole` on, so
+the route is Google's line (`GOOGLE_HYBRID`) with the open router's steps where the two share
+the road, each stretch where they part matched or named from the tiles, lanes, exit numbers and
+Google's own exits as on the top route. The open route is the one of the answer that offered
+the alternate (kept for the last `ALT_BASES_KEPT`, 24, answers, by the alternate's line) that
+keeps to it furthest; with that answer gone the open router is asked again from the origin,
+with the reroute's heading. The road pieces asked for under the answer's first open route check
+its names when that route is the base, and `Route.made` ends `picked`. A reroute names with
+the urgent waits (`urgent`). When
+the line cannot be built: `LineNamer` over the tiles (`GOOGLE_LINE_NAMED`), else the via-snap
+with the same refusals, else Google's abbreviated steps (`GOOGLE_ABBREVIATED`). With the dial
+off, and for other modes, the via-snap comes before `LineNamer`. The route keeps its own Google
+time figures through naming. A Google reply with no step list at all gets a start covering the
+trip and an arrival (`DirectionsParser.bareSteps`): the nav engine does nothing on a route with
+no steps.
 
 #### Ordering and alternates
 
@@ -3300,11 +3314,12 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   request is rejected. Planning fetches and stationary fixes send none, and neither does a fix
   under the heading term's speed or accuracy (`NavSession.departCourse`), so a reroute from a
   crawl is not told the car points the way GPS drift says.
-- A reroute that names a provisional Google route (`NavSession.driveable`, `nameRoute`) pins the
-  snap's departure the same way, and leaves out the samples within `VIA_ORIGIN_CLEAR_M` (150 m)
-  of the origin (`RouteGeometry.snapVias`): they sit on Google's own start, which Google chose
-  with no heading. An unpinned snap began a reroute on a cross street, round a block, across the
-  road the car was on.
+- A reroute that names a provisional Google route (`NavSession.driveable`, `nameRoute`) asks
+  the open router with the same heading when the answer's own open routes are gone, and a snap
+  it falls back to is pinned the same way and leaves out the samples within
+  `VIA_ORIGIN_CLEAR_M` (150 m) of the origin (`RouteGeometry.snapVias`): they sit on Google's
+  own start, which Google chose with no heading. An unpinned snap began a reroute on a cross
+  street, round a block, across the road the car was on.
 - Google's request carries no heading. On a fetch that has one, a Google route whose first 80 m
   run more than 120 degrees off it (`RouteGeometry.startsAgainst`, measured at the point 80 m
   along the line, not the first vertex past it) is set aside when the open router answered, so
@@ -3528,7 +3543,7 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   same-course test (five samples) cannot see a short detour. The note in the trip says which
   was gained.
 - Same course, and the current route is not Google's line (`RouteHeal.offGoogleLine`: the open
-  router's own route, or an on-device one) while the candidate is (`GOOGLE_HYBRID` or
+  router's own route, one snapped through points of Google's line, or an on-device one) while the candidate is (`GOOGLE_HYBRID` or
   `GOOGLE_LINE_NAMED`, real steps, names not short): in a car the candidate replaces it
   silently (the `line` gain), unless it turns the car round from its last course
   (`RouteGeometry.startsAgainst`, `startsBehind`, `goesBack` along the track since its last
@@ -10077,6 +10092,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `parkBtTest` | 0 | switch | adb-only | `CarBluetoothReceiver.kt` | lets a test broadcast run the parking save path |
 | `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |
 | `photosCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's photos are reused before a reopen asks again |
+| `pickedOnLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | one of Google's other routes, picked or leading a drive's answer, is built on its own line as the top route is (4.2, `nameRoute`); 0 snaps the open router through it first |
 | `pinchStartInch` | 0.1 | 0.02 to 0.5 | remote+adb | `MapZoomGestures.kt` | span change, in inches, before a pinch zooms |
 | `placeDictionary` | 1 | switch | remote+adb | `PlaceDictionary.kt` | an English voice speaks with the app's place-name dictionary; 0 restores the voice's own. Read at voice load (9.1) |
 | `placeRetryMs` | 2500 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | wait before a place load's second try |

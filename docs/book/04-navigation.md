@@ -579,8 +579,9 @@ starts on a degraded route asks on its first fix, since the network is usually b
   asked for again about every 20 seconds, six times, then on the normal interval. A route whose
   names missed the planning deadline gets them from the first answer that has them.
 - Same course, and you are on the open router's or the phone's own route because a reroute set
-  Google's aside (each one turned you round): the first recheck that brings Google's line
-  without turning you round takes it. With no course known it waits. Those six fast rechecks run
+  Google's aside (each one turned you round), or on the open router snapped through points of
+  Google's line because the line itself could not be built: the first recheck that brings
+  Google's line without turning you round takes it. With no course known it waits. Those six fast rechecks run
   down to 300 m from the end, because the open router's way into the destination can be the
   street next to the right one.
 - The same roads: never offered, whatever it saves. Every point along it, every 50 m or more,

@@ -2188,9 +2188,11 @@ class NavSession @Inject constructor(
     private suspend fun driveableRaw(routes: List<Route>, from: LatLng, dest: LatLng, nameWithinMs: Long? = null, departBearingDeg: Double? = null): Route? {
         val top = routes.firstOrNull() ?: return null
         if (top.drivable) return top
-        suspend fun name(): Route? = runCatching { dataSource.nameRoute(top, from, dest, mode, RoutingPrefs.avoidTollsNow, RoutingPrefs.avoidHighways, RoutingPrefs.avoidFerries, departBearingDeg) }.getOrNull()
-        // A reroute names inside what is left of its deadline (issue #557): naming is an open-router
-        // snap, the very call that may be hanging. Past the budget the full-stepped open-router
+        suspend fun name(): Route? = runCatching {
+            dataSource.nameRoute(top, from, dest, mode, RoutingPrefs.avoidTollsNow, RoutingPrefs.avoidHighways, RoutingPrefs.avoidFerries, departBearingDeg, urgent = nameWithinMs != null)
+        }.getOrNull()
+        // A reroute names inside what is left of its deadline (issue #557): naming asks the open
+        // router and the matcher, the very calls that may be hanging. Past the budget the full-stepped open-router
         // route from the same reply below is used instead. Unstructured for the usual reason: a
         // blocking HTTP read ignores cancellation.
         val named = if (nameWithinMs == null) name() else {

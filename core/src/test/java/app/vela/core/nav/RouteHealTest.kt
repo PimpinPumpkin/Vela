@@ -98,6 +98,13 @@ class RouteHealTest {
         assertNull("a candidate that turns the car round, or a walk or ride", RouteHeal.gains(open, route(), lineOk = false))
     }
 
+    @Test fun `a route snapped through points of Google's line goes back to Google's line`() {
+        val snapped = route().copy(source = RouteSource.OSRM_VIA_SNAP)
+        assertTrue(RouteHeal.offGoogleLine(snapped))
+        assertEquals("line", RouteHeal.gains(snapped, route(), lineOk = true))
+        assertNull(RouteHeal.gains(snapped, route().copy(source = RouteSource.OSRM_VIA_SNAP), lineOk = true))
+    }
+
     @Test fun `Google's line is not swapped for itself, nor for a route short of names or traffic`() {
         assertFalse(RouteHeal.offGoogleLine(route()))
         assertNull(RouteHeal.gains(route(), route(), lineOk = true))

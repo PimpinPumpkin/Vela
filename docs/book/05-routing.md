@@ -259,9 +259,9 @@ Google's line (see Alternates). Failing that, the open route is driven.
 - Neither answers and no region covers the trip: no route.
 
 During a drive, the recheck swaps in full steps, street names or traffic once the missing
-source answers. If the car is on the open router's own route, the recheck also puts it back on
-Google's line ([chapter 4](04-navigation.md)). Every route carries a `RouteSource` tag naming what produced
-it, and the trip log records it.
+source answers. If the car is on the open router's own route, or one snapped through points of
+Google's line, the recheck also puts it back on Google's line ([chapter 4](04-navigation.md)).
+Every route carries a `RouteSource` tag naming what produced it, and the trip log records it.
 
 ### Alternates and the order of the list
 
@@ -277,16 +277,20 @@ the row tagged "Fastest" is the top row. On a tie, a named route goes before a p
 one. A route whose sampled points all lie within 150 m of an earlier row is dropped, and the
 list stops at `MAX_ROUTES` (4).
 
-Picking a provisional route names it (`nameRoute`) with the via snap: the open router is
-routed through 12 points sampled on Google's line. Twelve, because a point that lands on a
-turn swallows the turn, and at 60 points about one named turn in ten went missing. The snapped
-route is refused if a point moved more than `VIA_SNAP_MAX_M` (40 m), if it ends more than
-500 m from the destination, if it is longer than Google's route by more than 5% plus 400 m, or
-if it has a spur: an out-and-back with a turn on it, which a point snapped onto a side street
-produces. When the snap is refused, Google's line is kept and `LineNamer` names its turns from
-the tiles (`GOOGLE_LINE_NAMED`, no lanes; exit numbers and signs from Google's exits). When that fails too, the route is
-driven on Google's short steps. The route keeps the Google time the list showed, so picking it
-cannot move the row.
+Picking a provisional route names it (`nameRoute`), and so does a drive whose own answer leads
+with one. In a car it is built the way the top route is: its own line, the open router's steps
+where the two share the road, the matcher or the tiles on the stretches where they part, and the
+turn-ban check first. The open route is one from the answer that offered the alternate, the one
+that keeps to it furthest, or a fresh ask when that answer is gone. When the line cannot be
+built, `LineNamer` names its turns from the tiles (`GOOGLE_LINE_NAMED`, no lanes; exit numbers
+and signs from Google's exits). Only then is the open router snapped through 12 points sampled
+on Google's line: between two points it takes its own fastest road, which is what the hybrid
+was built to stop. The snap is refused if a point moved more than `VIA_SNAP_MAX_M` (40 m), if
+it ends more than 500 m from the destination, if it is longer than Google's route by more than
+5% plus 400 m, or if it has a spur: an out-and-back with a turn on it, which a point snapped
+onto a side street produces. When that fails too, the route is driven on Google's short steps.
+A drive on a snapped route goes back to Google's line at the first re-check that builds it. The
+route keeps the Google time the list showed, so picking it cannot move the row.
 
 ### A place as the destination
 
