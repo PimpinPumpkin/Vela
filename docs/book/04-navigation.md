@@ -679,9 +679,11 @@ LOT_DEST_BACK_M = 400   // the turn into a parking lot is looked for this far be
 
 - The last maneuver the voice speaks before the stop names it after itself, on its first line and
   again at the turn: "In 400 meters, turn left onto Covell Boulevard, then Davis Food Co-op will be
-  on your right". A stop farther past its turn, or with no spoken turn before it, gets its own line
-  at the near distance: "In 150 meters, Davis Food Co-op will be on your right". Either way it is
-  said once, and never while off route.
+  on your right". On a drive, which says nothing at a town corner, a turn names it on its near
+  line, as it does the destination, and its far line says the turn alone. A stop farther past
+  its turn, or with no spoken turn before it, gets its own line at the near distance: "In 150
+  meters, Davis Food Co-op will be on your right". Either way it is said once, and never while
+  off route.
 - The side is where the stop's pin sits against the road at the stop (`NavEngine.stopSide`). A
   pin within 5 m of the line, or a line that bends more than 45 degrees there (a corner), gives
   "will be ahead" instead of a side that could be wrong.

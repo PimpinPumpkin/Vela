@@ -2669,8 +2669,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   (`NavEngine.stopLegManeuver`, a silent continue passed over), when the stop is at most
   `STOP_THEN_M` (300 m) past it, says it after itself on its first line and on its turn-now line:
   `NavStrings.thenStop`, "Turn left onto Covell Boulevard, then Davis Food Co-op will be on your
-  right". That line takes no traffic-light lead. Otherwise the stop gets its own line at the near
-  distance, `NavStrings.stopAhead` in `inThen` ("In 150 meters, Davis Food Co-op will be on your
+  right". That line takes no traffic-light lead. A drive's quiet turn (`driveQuiet`), which says
+  nothing at its corner, says it on its near line instead, as it says the destination, and its
+  far line names the turn alone: on the far line, 400 m or more out, it was the only time the
+  stop was said. The stop's own line waits for that near line. Otherwise the stop gets its own
+  line at the near distance, `NavStrings.stopAhead` in `inThen` ("In 150 meters, Davis Food Co-op will be on your
   right"): once per stop (`NavState.stopCuedAtM`), never off route, never in a fix that already
   speaks, never within 50 m. `BRIEF` puts the clause on the maneuver's one line; `EXITS` says the
   stop's own line, as it says the arrival's.

@@ -613,7 +613,9 @@ object NavEngine {
         // The next stop is said after the last maneuver before it ("Turn left onto Covell
         // Boulevard, then Davis Food Co-op will be on your right"), and "into the parking lot"
         // when the map says that turn enters one. Only on the step's first line and its turn-now
-        // line, so a stop is named at most twice for its turn.
+        // line, so a stop is named at most twice for its turn. A drive's quiet turn, which says
+        // nothing at its corner, names it on its near line instead, as it does the destination:
+        // on the far line, 400 m or more out, it was the only time the stop was said.
         val stopLeft = when (stop?.side) { "left" -> true; "right" -> false; else -> null }
         // The destination's side, said on the approach as at the arrival.
         val arriveLeft = when (target.side) { "left" -> true; "right" -> false; else -> null }
@@ -760,6 +762,7 @@ object NavEngine {
                 val firstForStep = spoken.isEmpty()
                 val spokenBefore = spoken
                 val marks = chainMarks()
+                val stopMark = stopCuedNow
                 spoken = spoken + due.map { it.index }
                 val band = due.last().value // the NEAREST due band is the one spoken
                 // Speak the REAL distance: entering a short step used to announce the literal
@@ -800,7 +803,8 @@ object NavEngine {
                 // Google says the "then" on the near line only.
                 val chainFirst = firstForStep && nextIdx >= 0 && !(quietCorner && !nearLine)
                 fun wrap(instr: String) = when {
-                    firstForStep && thenStopHere -> withStop(instr)
+                    thenStopHere && quietCorner && nearLine -> withStop(instr)
+                    firstForStep && thenStopHere && !quietCorner -> withStop(instr)
                     quietCorner && nearLine && !thenStopHere && !isArrive && chainIdx >= 0 -> {
                         val own = if (firstForStep && lane != null) instr else withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr)
                         withNext(own, chainIdx).also { if (it != own) chainedOnNear = true }
@@ -820,19 +824,20 @@ object NavEngine {
                 }
                 // "At the next stop sign, turn right onto ..." stands in for the distance, on a
                 // plain line only.
-                val nextStop = cue == LightCue.NEXT_STOP && !(firstForStep && (thenStopHere || lane != null)) && !chainFirst &&
+                val stopFirst = thenStopHere && (if (quietCorner) nearLine else firstForStep)
+                val nextStop = cue == LightCue.NEXT_STOP && !(firstForStep && (stopFirst || lane != null)) && !chainFirst &&
                     !(quietCorner && nearLine && (chainIdx >= 0 || arriveIdx >= 0))
                 val distancePhrase = spokenDistance(sayM, imperial)
                 // A far line that says the near one too keeps its distance ([mergedNeedsDistance]).
                 val mergedFar = due.last().index == 0 &&
-                    mergedNeedsDistance(cue, firstForStep && (lane != null || thenStopHere), chainIdx >= 0 || arriveIdx >= 0)
+                    mergedNeedsDistance(cue, (firstForStep && lane != null) || stopFirst, chainIdx >= 0 || arriveIdx >= 0)
                 // A quiet town turn's near line has no distance, as Google's: "At the light, turn
                 // left onto Elm Street". Said 9 to 10 s out, the number was stale by its end.
                 fun say(instr: String) = when {
                     nextStop -> withLight(LightCue.NEXT_STOP, instr)
                     // "At the next light, use the right two lanes to turn right" stands in for the
                     // distance as the stop sign's does, lanes and all.
-                    standsInForDistance(cue) && !chainFirst && !(firstForStep && thenStopHere) -> withLight(cue, instr)
+                    standsInForDistance(cue) && !chainFirst && !stopFirst -> withLight(cue, instr)
                     quietCorner && nearLine && !mergedFar -> wrap(instr)
                     else -> nav().inThen(distancePhrase, wrap(instr))
                 }
@@ -855,6 +860,7 @@ object NavEngine {
                 if (saidAsThen && due.last().index == 1 && !endsBeforeCorner(line.length)) {
                     spoken = spokenBefore
                     restoreChainMarks(marks)
+                    stopCuedNow = stopMark
                 } else {
                     approachLine = NavEvent.Speak(line).also { events += it }
                     approachFirst = firstForStep
@@ -923,10 +929,12 @@ object NavEngine {
                             withLight(lightCue(target, dtn, CueLine.NOW), nav().spokenSign(lotLine ?: target.spokenInstruction()))
                         } else turnText
                         val marks = chainMarks()
-                        val nowLine = turnNowLine(withStop(text))
+                        val stopMark = stopCuedNow
+                        val nowLine = turnNowLine(withStop(turnText))
                         runsIntoCorner = saidAsThen && !endsBeforeCorner(nowLine.length)
                         if (runsIntoCorner) {
                             restoreChainMarks(if (takeBack != null) afterApproach else marks)
+                            stopCuedNow = stopMark
                         } else {
                             if (takeBack != null) events.removeAll { it === takeBack || it === approachTick }
                             events += NavEvent.Speak(nowLine, interrupt = true)
@@ -973,7 +981,9 @@ object NavEngine {
         // per stop, in every voice setting (the stop is an arrival), never off route, and never
         // on top of another line in the same fix (the next fix still has it in range).
         var stopCuedAt = if (stopCuedNow && stop != null) stop.atM else state.stopCuedAtM
-        if (stop != null && stopCuedAt != stop.atM && !offRoute && events.none { it is NavEvent.Speak }) {
+        // A quiet turn whose near line will name the stop holds its own cue until that line.
+        val stopOnNearLine = thenStopHere && quietCorner && 1 !in spoken && TURN_NOW_SLOT !in spoken
+        if (stop != null && stopCuedAt != stop.atM && !offRoute && !stopOnNearLine && events.none { it is NavEvent.Speak }) {
             val toStop = stop.atM - traveled
             if (toStop <= nearM && toStop > ARRIVE_RADIUS_M * 2) {
                 val sayM = (if (toStop >= nearM * 0.85) nearM else round10(toStop)).coerceAtLeast(10.0)
