@@ -142,7 +142,9 @@ turn. The voice says "turn left" 25 m out either way.
   roundabout the lanes come after it: "At the roundabout, use the left lane to take the 2nd
   exit". On a drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
   as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
-  than half the lanes take.
+  than half the lanes take. Nor, on a drive, does any line said while another ramp leaves the
+  freeway to the same side before the step: there the right lane leads to that ramp. The line
+  past it says the lanes. The card still shows them.
 - An exit followed less than 500 m on by a fork on its ramp to the same side names only the
   lanes that lead to the fork's lanes. With the right two lanes leaving for the exit and the ramp's right
   lane the fork's, it says "Use the right lane to take exit 10", and the card and the car light

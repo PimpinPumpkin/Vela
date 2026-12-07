@@ -2659,6 +2659,21 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   lane to take the ramp toward ...", not "... the ramp on the right toward ...". A line that
   opens with where keeps it in front: "At the roundabout, use the left lane to take the 2nd
   exit", not "use the left lane to at the roundabout".
+- On a drive a step's lane phrase is not said while a ramp or fork branch leaves the freeway to
+  the same side between the car and the step (`NavEngine.divergeBefore`): the line says the step
+  without its lanes, and the next line after that branch is passed says them. At that moment the
+  step's lane leads to the other branch: on a freeway-to-freeway exit, "Use the right lane" said
+  well before the gore led to the ramp for the other direction of the same freeway, which split
+  off first. The
+  branches are `Route.diverges`, read from the open router's junctions between steps
+  (`RouteGeometry.divergesOf`: OSRM `intersections[1..]` whose road out is a `motorway`, each other
+  road the car may enter that leaves within 90 degrees of straight on, on its side of the road
+  out). A hybrid route takes the open route's, and only those within `DIVERGE_ON_LINE_M` (15 m) of
+  its line count; one within `DIVERGE_AT_STEP_M` (60 m) before the step is the step's own
+  junction. Steps from the matcher, the tiles, the on-phone router or Valhalla's own routes have
+  none, and say their lanes as before. The card keeps its lane picture: it shows the lanes at the
+  step's own junction, as Google's card does near the split, and is read as where to be there,
+  where a spoken "use the right lane" is read as a move to make now. `NavEngineLaneDivergeTest`.
 - On a drive an exit's near line keeps its lanes, as Google's: "Use the right lane to take exit
   519B". A turn's near line says none: Google's "At the light, turn right onto El Camino Avenue"
   followed "At the next light, use the right two lanes to turn right."

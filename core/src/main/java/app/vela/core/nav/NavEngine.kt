@@ -559,7 +559,9 @@ object NavEngine {
         // Lane guidance from OSRM's per-lane data (same info as the banner arrows) — spoken as a
         // PREFACE on the first prompt that fires for the step, Google-style ("use the right 2
         // lanes to take exit 172 toward Sacramento"), so the lanes come BEFORE the maneuver.
-        val lane = spokenLanes(target, cornerQuiet)
+        // Not while another ramp or fork leaves the freeway to the same side before the step: at
+        // that moment its lane leads there ([divergeBefore]).
+        val lane = spokenLanes(target, cornerQuiet)?.takeUnless { cornerQuiet && !trackRide && divergeBefore(geom, traveled, idxCur, target.type) }
         // ManeuverType.CONTINUE is minted ONLY for "same physical road, keep driving straight" —
         // OSRM continue/new-name+straight (RouteGeometry.osrmType) and the obf engine
         // CONTINUE_ON_STREET (ghType) — so it can never carry a turn, fork, ramp, merge or u-turn.
@@ -1633,7 +1635,8 @@ object NavEngine {
         heldFarM: Double = 0.0,
     ): List<String> {
         val ms = route.maneuvers
-        val manAlong = geomFor(route).manAlong
+        val geom = geomFor(route)
+        val manAlong = geom.manAlong
         val out = LinkedHashSet<String>()
         var taken = 0
         val far = farBand(speedMps, trackRide)
@@ -1726,7 +1729,9 @@ object NavEngine {
                 }
                 continue
             }
-            val lane = spokenLanes(m, cornerQuiet)
+            val lane = spokenLanes(m, cornerQuiet)?.takeUnless {
+                cornerQuiet && !trackRide && divergeBefore(geom, if (i == fromStep && !toTurnM.isNaN()) manAlong[i] - toTurnM else manAlong[i - 1], i, m.type)
+            }
             // update's cornerQuiet: a town turn's near line names the turn after, and it says
             // nothing at the corner.
             val quiet = cornerQuiet && !trackRide && driveQuiet(ms, i)
@@ -2133,14 +2138,52 @@ object NavEngine {
      *  once a second on the main thread, ~19 ms on a long route (measured 2026-09-03: over a
      *  frame budget by itself, so the puck dropped a frame per fix even with the banner fixed).
      *  One slot keyed by route identity: nav follows a single route and a reroute is a new object. */
-    private class RouteGeom(val route: Route, val cum: DoubleArray, val manAlong: DoubleArray)
+    private class RouteGeom(
+        val route: Route, val cum: DoubleArray, val manAlong: DoubleArray,
+        /** [Route.diverges] on the line: meters along it and side, in order. */
+        val divergeAlong: DoubleArray = DoubleArray(0), val divergeLeft: BooleanArray = BooleanArray(0),
+    )
     @Volatile private var geomCache: RouteGeom? = null
 
     private fun geomFor(route: Route): RouteGeom {
         geomCache?.let { if (it.route === route) return it }
         val cum = cumulative(route.polyline)
-        return RouteGeom(route, cum, placeSteps(route, cum)).also { geomCache = it }
+        // A diverge more than DIVERGE_ON_LINE_M from the line is on a road the route is not on (a
+        // hybrid's open route where Google's line goes another way).
+        val grid = if (route.diverges.isEmpty() || route.polyline.size < 2) null else app.vela.core.data.RouteGeometry.SegmentGrid(route.polyline, cum)
+        val on = route.diverges.mapNotNull { d -> grid?.along(d.at, DIVERGE_ON_LINE_M)?.let { it to d.left } }.sortedBy { it.first }
+        return RouteGeom(route, cum, placeSteps(route, cum), DoubleArray(on.size) { on[it].first }, BooleanArray(on.size) { on[it].second }).also { geomCache = it }
     }
+
+    /**
+     * Whether a ramp or fork branch leaves the freeway to the same side as step [idx] ([type])
+     * between [fromM] meters along the line and [DIVERGE_AT_STEP_M] before the step
+     * ([Route.diverges]). The step's lane phrase waits until it is passed: on a freeway-to-freeway
+     * exit, the right lane 900 m out led to the ramp for the other direction of the same freeway,
+     * which split off first. A step that goes neither way has no such side.
+     */
+    private fun divergeBefore(geom: RouteGeom, fromM: Double, idx: Int, type: ManeuverType): Boolean {
+        val left = when (type) {
+            ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT,
+            ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.RAMP_LEFT -> true
+            ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT,
+            ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT, ManeuverType.RAMP_RIGHT -> false
+            else -> return false
+        }
+        val until = geom.manAlong.getOrNull(idx)?.minus(DIVERGE_AT_STEP_M) ?: return false
+        for (k in geom.divergeAlong.indices) {
+            val at = geom.divergeAlong[k]
+            if (at <= fromM) continue
+            if (at >= until) break
+            if (geom.divergeLeft[k] == left) return true
+        }
+        return false
+    }
+
+    /** A diverge this close before a step is that step's own junction ([divergeBefore]). */
+    const val DIVERGE_AT_STEP_M = 60.0
+    /** A diverge farther than this from the route's line is not on it ([geomFor]). */
+    const val DIVERGE_ON_LINE_M = 15.0
 
     /** Where each step of [route] sits along its line, meters ([cum] its running length): its
      *  location projected onto the line, in order. What the engine counts turns and distances

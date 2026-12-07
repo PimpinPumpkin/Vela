@@ -544,6 +544,8 @@ object HybridRoute {
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_HYBRID,
+            // The open route's freeway diverges; NavEngine keeps the ones on Google's line.
+            diverges = open.diverges,
         )
     }
 

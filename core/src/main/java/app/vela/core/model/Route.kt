@@ -101,6 +101,11 @@ data class Maneuver(
  *  which side it leaves on ([left]; null when Google's icon does not say). */
 data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val left: Boolean? = null)
 
+/** A road leaving a freeway the route stays on, where the route does not take it: the ramp or
+ *  fork branch's point ([at]) and side ([left]). Read from the open router's junctions between
+ *  steps (`RouteGeometry.parseOsrmRoute`), for `NavEngine`'s lane advice. */
+data class Diverge(val at: LatLng, val left: Boolean)
+
 /** One of Google's steps: its point ([at]), the street it goes onto ([road], as Google writes it,
  *  "E 8th St"), and the side it turns ([left]; null when the step does not say). */
 data class StepName(val at: LatLng, val road: String?, val left: Boolean?)
@@ -362,6 +367,11 @@ data class Route(
      *  on-device obf router). Empty for every other source: the drive samples those ahead of the
      *  car instead ([app.vela.core.nav.LimitDrops.sample]). */
     val limitSpans: List<LimitSpan> = emptyList(),
+    /** The ramps and fork branches that leave a freeway along [polyline] where the route goes on,
+     *  from the open router's junctions ([Diverge]). Empty for a route with none or a router that
+     *  gives no junctions. A lane phrase is not spoken while one to the same side lies between
+     *  the car and its step (`NavEngine.divergeBefore`). */
+    val diverges: List<Diverge> = emptyList(),
 ) {
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 

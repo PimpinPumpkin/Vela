@@ -473,7 +473,41 @@ object RouteGeometry {
             durationSeconds = dur,
             durationInTrafficSeconds = null, // filled by the Google traffic overlay
             summary = maneuvers.filter { it.road != null }.maxByOrNull { it.distanceMeters }?.road,
+            diverges = r["legs"]?.jsonArray?.flatMap { leg ->
+                leg.jsonObject["steps"]?.jsonArray?.flatMap { divergesOf(it.jsonObject) }.orEmpty()
+            }.orEmpty(),
         )
+    }
+
+    /**
+     * The ramps and fork branches that leave a freeway at the junctions a step passes, after its
+     * own (OSRM's `intersections[1..]`): at a junction whose road out is a motorway (`classes`),
+     * each road other than the ones in and out that the car may enter (`entry`) and that leaves
+     * within 90 degrees of straight on, on the side its bearing lies from the road out. An
+     * on-ramp joining the freeway points back and cannot be entered, so it is not one.
+     */
+    internal fun divergesOf(step: JsonObject): List<app.vela.core.model.Diverge> {
+        val ixs = step["intersections"]?.jsonArray ?: return emptyList()
+        val out = ArrayList<app.vela.core.model.Diverge>()
+        for (k in 1 until ixs.size) {
+            val ix = ixs[k] as? JsonObject ?: continue
+            if (ix["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "motorway" } != true) continue
+            val loc = ix["location"]?.jsonArray ?: continue
+            val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: continue
+            val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: continue
+            val bearings = ix["bearings"]?.jsonArray?.map { it.jsonPrimitive.doubleOrNull ?: Double.NaN } ?: continue
+            val inAt = ix["in"]?.jsonPrimitive?.intOrNull ?: continue
+            val outAt = ix["out"]?.jsonPrimitive?.intOrNull ?: continue
+            if (inAt !in bearings.indices || outAt !in bearings.indices) continue
+            val entry = ix["entry"]?.jsonArray?.map { it.jsonPrimitive.booleanOrNull }
+            val ahead = bearings[inAt] + 180.0
+            for (b in bearings.indices) {
+                if (b == inAt || b == outAt || entry?.getOrNull(b) != true || bearings[b].isNaN()) continue
+                if (kotlin.math.abs(bearingDelta(ahead, bearings[b])) >= 90.0) continue
+                out += app.vela.core.model.Diverge(LatLng(lat, lng), left = bearingDelta(bearings[outAt], bearings[b]) < 0.0)
+            }
+        }
+        return out
     }
 
     /** A turn onto a NAMELESS road that a merge onto a named one follows within [RAMP_TURN_MAX_M]

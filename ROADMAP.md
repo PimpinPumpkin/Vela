@@ -309,6 +309,9 @@ off the list when it has been.
 - On a car route a street that bends at a fork and keeps its name is said as a keep where the map
   matcher's junction shows another road going on (SPEC 4.2, The name check, `carSlight`): unit
   tests and the replay study (three keeps back on the stored lines). Not yet heard on a drive.
+- A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
+  step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
+  400 m before it. Not yet heard on a drive.
 - A traffic signal within 25 m of a railway level crossing on the route is not counted as a light
   before a turn (SPEC 4.6, Guidance, `CROSSING_SIGNAL_M`), and the road-features bake writes a
   signal tagged `traffic_signals=level_crossing` as a crossing: unit tests. Not yet heard on a
