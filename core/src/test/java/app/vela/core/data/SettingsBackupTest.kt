@@ -14,7 +14,7 @@ class SettingsBackupTest {
     fun choicesTipsAndVoiceLevelsAreKept() {
         for ((file, k) in listOf(
             "vela_settings" to "theme_mode", "vela_settings" to "voice_volume", "vela_settings" to "ui_font_name",
-            "vela_settings" to "offline_storage", "vela_settings" to "saved_pin_tip_done", "vela_settings" to "faster_route_auto",
+            "vela_settings" to "saved_pin_tip_done", "vela_settings" to "faster_route_auto",
             "vela_settings" to "faster_route_min_save", "vela_units" to "imperial",
             "vela_onboarding" to "welcome_done", "vela_onboarding" to "donate_prompt_done", "vela_onboarding" to "voice_prompt_done",
             "vela_notices" to "dismissed", "vela_voice_level" to "en_US-amy:0",
@@ -31,6 +31,17 @@ class SettingsBackupTest {
             assertFalse(k, SettingsBackup.keep("vela_settings", k, places = true))
             assertFalse(k, SettingsBackup.keep("vela_onboarding", k, places = true))
         }
+    }
+
+    @Test
+    fun whereThisPhoneKeepsItsDownloadsIsNotCarried() {
+        // Set on import it would point the stores at another volume without moving the files, and
+        // every downloaded region would read as gone.
+        assertFalse(SettingsBackup.keep("vela_settings", "offline_storage", places = true))
+        val got = ok("""{"format":"vela-settings","version":1,"places":false,"files":{
+            "vela_settings":{"offline_storage":{"t":"s","v":"sd"},"theme_mode":{"t":"s","v":"dark"}}}}""")
+        assertEquals(mapOf("theme_mode" to "dark"), got.prefs["vela_settings"])
+        assertTrue(SettingsBackup.resets(mapOf("vela_settings" to setOf("offline_storage")), got).isEmpty())
     }
 
     @Test

@@ -9129,8 +9129,10 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   update-checker marks, map crash counters, the popular-times miss count, speech model strikes,
   the simulators, the Google session (`google_session_started`, `browser_viewport`,
   `google_limited_session`), the cached sun position, and the
-  location and notification permission prompts, and the Android Auto card's answer
-  (`car_prompt_done`, read against this phone's install). Import applies the same rules, so a
+  location and notification permission prompts, the Android Auto card's answer
+  (`car_prompt_done`, read against this phone's install), and where the downloads live
+  (`offline_storage`: set alone it would point the stores at another volume without moving the
+  files, and every region would read as gone). Import applies the same rules, so a
   hand-edited file cannot set a skipped key and a file made without places sets none. It reads
   at most 17 MB, asks before writing, writes with `commit`, puts the font beside its target and
   renames it over (`AppFont.init` drops it at launch if the platform cannot build it), and
