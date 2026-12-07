@@ -154,21 +154,25 @@ object ManeuverMapper {
 
     /** The next-turn card for the [NavigationTemplate]: the next turn and the distance to it, as on
      *  the phone however far off it is, plus the following maneuver as the "then" step (Google's
-     *  "then turn left" junction preview). The road you are on is the car map's pill
-     *  ([CarRoadName]). [narrow] leads both cues with the place, and [variants] gives each its
-     *  shorter texts ([carStep]). */
-    fun routingInfo(next: VelaManeuver?, then: VelaManeuver?, distanceToNext: Double, imperial: Boolean, variants: Boolean = true, narrow: Boolean = false): RoutingInfo {
+     *  "then turn left" junction preview), [thenGapM] after the next turn (`CardSteps`: past a
+     *  roundabout's own exit step). The road you are on is the car map's pill ([CarRoadName]).
+     *  [narrow] leads both cues with the place, and [variants] gives each its shorter texts
+     *  ([carStep]). */
+    fun routingInfo(
+        next: VelaManeuver?, then: VelaManeuver?, distanceToNext: Double, imperial: Boolean, variants: Boolean = true,
+        narrow: Boolean = false, thenGapM: Double = next?.distanceMeters ?: 0.0,
+    ): RoutingInfo {
         val b = RoutingInfo.Builder()
         if (next == null) return b.setLoading(true).build()
         b.setCurrentStep(carStep(next, lanes = distanceToNext <= app.vela.ui.nav.LANE_SHOW_M, variants = variants, narrow = narrow), carDistance(distanceToNext, imperial))
-        if (then != null && thenShown(next, distanceToNext)) runCatching { b.setNextStep(carStep(then, variants = variants, narrow = narrow)) }
+        if (then != null && thenShown(thenGapM, distanceToNext)) runCatching { b.setNextStep(carStep(then, variants = variants, narrow = narrow)) }
         return b.build()
     }
 
-    /** Up close, the turn after this one shows as "then" only when it follows within 500 m and this
-     *  turn is within [app.vela.ui.nav.LANE_SHOW_M], the phone's rule and Google's car card's: a
-     *  turn miles after the next one is not a "then". */
-    internal fun thenShown(next: VelaManeuver, distanceToNext: Double): Boolean = app.vela.core.nav.TurnCard.carThenShown(next, distanceToNext)
+    /** Up close, the turn after this one shows as "then" only when it follows within 500 m
+     *  ([gapM]) and this turn is within [app.vela.ui.nav.LANE_SHOW_M], the phone's rule and
+     *  Google's car card's: a turn miles after the next one is not a "then". */
+    internal fun thenShown(gapM: Double, distanceToNext: Double): Boolean = app.vela.core.nav.TurnCard.carThenShown(gapM, distanceToNext)
 
     /** The turn card's color: Google's car card is #006D6F on the Desktop Head Unit, and the host
      *  draws an app's card color about 20% darker, so this is that teal lifted to land on it. The

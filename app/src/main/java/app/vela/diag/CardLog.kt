@@ -71,13 +71,13 @@ object CardLog {
 
     /** The car's card: the step [m] at [step] of [route] with [then] after it, as
      *  `car/screen/ActiveNavCarScreen` hands it to the host. */
-    fun car(route: Any?, step: Int, m: Maneuver, then: Maneuver?, distanceM: Double, narrow: Boolean, lanesOn: Boolean, paused: Boolean) {
+    fun car(route: Any?, step: Int, m: Maneuver, then: Maneuver?, distanceM: Double, narrow: Boolean, lanesOn: Boolean, paused: Boolean, thenGapM: Double = m.distanceMeters) {
         val band = TripLog.bandIndex(distanceM)
-        val thenOn = then != null && TurnCard.carThenShown(m, distanceM)
+        val thenOn = then != null && TurnCard.carThenShown(thenGapM, distanceM)
         val lanes = lanesOn && distanceM <= TurnCard.LANE_SHOW_M
         val bits = bit(narrow, 0) or bit(lanesOn, 1) or bit(paused, 2) or bit(thenOn, 3) or bit(lanes, 4)
         if (!carGate.moved(route, step, band, bits, null, null)) return
-        val face = runCatching { TurnCard.carFace(step, m, then, distanceM, narrow, lanesOn, paused, TripLog.BANDS[band]) }.getOrNull() ?: return
+        val face = runCatching { TurnCard.carFace(step, m, then, distanceM, narrow, lanesOn, paused, TripLog.BANDS[band], thenGapM = thenGapM) }.getOrNull() ?: return
         val p = TripLog.cardPayload(face)
         if (carGate.fresh(p)) app.vela.core.diag.TripLines.add("C", p)
     }

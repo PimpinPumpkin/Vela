@@ -25,7 +25,7 @@ data class Maneuver(
                                   // (OSRM's arrive modifier); null = unknown/straight ahead
     val lanes: List<Lane> = emptyList(), // per-lane turn guidance (from OSRM) for the Google-style diagram
     val roundabout: RoundaboutGeometry? = null, // ROUNDABOUT/EXIT_ROUNDABOUT only: how to draw the glyph
-    val roundaboutExit: Int? = null, // ROUNDABOUT only: which exit to take (1 = first); every router phrases it, the car needs it as a number
+    val roundaboutExit: Int? = null, // ROUNDABOUT and its exit step: which exit to take (1 = first); every router phrases it, the car needs it as a number
     // Where the road you are on changes its NAME with no turn, along this maneuver's leg: the
     // "new name" steps foldRenames folded into it (a road that is called one thing here and
     // another a mile on). Ascending by [RoadRename.atMeters] from this maneuver. The banner and

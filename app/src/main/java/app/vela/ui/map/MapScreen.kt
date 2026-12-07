@@ -4370,12 +4370,10 @@ private fun BoxScope.NavTurnBanner(
     // Show the previewed step when swiping ahead, else the live maneuver.
     val shownIdx = (state.previewStepIndex ?: liveStep).coerceIn(0, (mans?.lastIndex ?: 0).coerceAtLeast(0))
     val shown = mans?.getOrNull(shownIdx)
-    // A roundabout's own EXIT step is not a "then": it repeats the same roundabout ("At the
-    // roundabout, take the 2nd exit" twice read as two roundabouts, real drive 2026-10-03). The
-    // "then" is the maneuver after it, at the combined distance.
-    val skipRbExit = shown?.type == app.vela.core.model.ManeuverType.ROUNDABOUT &&
-        mans?.getOrNull(shownIdx + 1)?.type == app.vela.core.model.ManeuverType.EXIT_ROUNDABOUT
-    val next = mans?.getOrNull(shownIdx + if (skipRbExit) 2 else 1)
+    // A roundabout's own EXIT step is not a "then", nor a step to swipe to: it repeats the same
+    // roundabout. The "then" is the maneuver after it, at the combined distance (CardSteps).
+    val nextIdx = mans?.let { app.vela.core.nav.CardSteps.next(it, shownIdx) } ?: (shownIdx + 1)
+    val next = mans?.getOrNull(nextIdx)
     // A GPX track ride away from its line (NavState.toTrackM): the text is "Go to the start of the
     // route" or "Return to the route" and the distance is to it, with no turn, lanes or "then"
     // (those count from the track).
@@ -4418,7 +4416,7 @@ private fun BoxScope.NavTurnBanner(
     // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
     // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
     // suppressed true exit-then-merge compounds whose merge had a long following leg.
-    val cardNextDistance = shown?.distanceMeters?.let { d -> if (skipRbExit) d + (mans?.getOrNull(shownIdx + 1)?.distanceMeters ?: 0.0) else d }
+    val cardNextDistance = shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
     // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
     // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
     val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())
@@ -4452,8 +4450,11 @@ private fun BoxScope.NavTurnBanner(
         laneShowM = cardLaneShow,
         previewing = previewing,
         mayBeBanned = cardBanned,
-        onPreviewNext = { vm.previewStep((shownIdx + 1).coerceAtMost(mans?.lastIndex ?: liveStep)) },
-        onPreviewPrev = { if (shownIdx - 1 <= liveStep) vm.clearPreview() else vm.previewStep(shownIdx - 1) },
+        onPreviewNext = { vm.previewStep(nextIdx.coerceAtMost(mans?.lastIndex ?: liveStep)) },
+        onPreviewPrev = {
+            val prev = mans?.let { app.vela.core.nav.CardSteps.prev(it, shownIdx) } ?: (shownIdx - 1)
+            if (prev <= liveStep) vm.clearPreview() else vm.previewStep(prev)
+        },
         onExitPreview = vm::clearPreview,
         // Landscape: the turn card becomes a LEFT column rather than a full-width banner
         // (issue #297). Spanning the width, it and the ETA bar left a thin horizontal

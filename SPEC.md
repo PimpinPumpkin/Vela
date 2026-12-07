@@ -3013,7 +3013,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed
-  distance.
+  distance, and swiping ahead or back passes over that step (`CardSteps`, `core/nav`). The glance
+  screen and the car's "then" follow the same rule.
 - Turn glyphs come from one table, `maneuverGlyph` (`ui/nav/ManeuverGlyph.kt`), for the turn
   card, the step list, picture-in-picture, the notification and Android Auto (`NavGlyphs`).
   Ramps, forks and keeps draw the slight-left or slight-right arrow: a glyph that also drew the
@@ -8454,7 +8455,8 @@ reuses it.
   back on the next touch or a power-button wake (a screen-on more than 2 s after the wake).
   A screen lit this way shows the glance screen (`nav/TurnGlance`, over everything in `VelaRoot`,
   while `LockScreenNav.glance`): black, the turn glyph at 140 dp, the distance at 64 sp, the
-  instruction, the lanes, and "then" with the next glyph when `isCompoundNext`. A touch, any key
+  instruction, the lanes, and "then" with the next glyph when `isCompoundNext` (past a
+  roundabout's own exit step, `CardSteps`). A touch, any key
   but volume (`MainActivity.dispatchKeyEvent`) or a power-button wake brings back the whole drive.
   Android 14 logs "Allowing device wake-up without android.permission.TURN_SCREEN_ON" and wakes.
 - `MapScreen` takes no new call or parameter. It is at the JVM method-size limit ("Method too
@@ -9088,7 +9090,9 @@ the same `:core` singletons as the phone (`CarDeps`).
   changes, and at most once a second (`TRIP_MIN_GAP_MS`). The host drops faster updates.
   `ManeuverMapper` maps Vela maneuvers to car `Maneuver`, `Step` and `Trip`, sets the phone's
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
-  from the route's geometry. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
+  from the route's geometry. A roundabout's exit step carries its entry's exit number
+  (`Maneuver.roundaboutExit`; Valhalla gives it on the entry only), so the arrow shown while in the
+  ring has the right exit. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
   words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
   host cuts it to two lines and one. `TurnCard.carCueTexts` lists the cue's texts, longest
   first: the cue, then the text from the road's name on, then the name alone ("Turn right onto
@@ -9144,7 +9148,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   `Trip.currentRoad`. The
   turn after the next is the next step only by the phone's "then" rule
   (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within
-  `LANE_SHOW_M`, 800 m). The card's color is `ManeuverMapper.TURN_CARD` (#008A8B, which the host
+  `LANE_SHOW_M`, 800 m). After a roundabout the "then" is the step past its own exit step, at the
+  summed distance (`CardSteps`). The card's color is `ManeuverMapper.TURN_CARD` (#008A8B, which the host
   draws as Google's #006D6F).
 - The preview draws the selected route in blue over the other listed routes in gray
   (`showPreview(route, others)`), with a red dot at the destination, and frames all of them.

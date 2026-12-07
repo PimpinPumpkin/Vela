@@ -471,8 +471,9 @@ object TurnCard {
     }
 
     /** Up close, the turn after this one shows as "then" on the car only when it follows within
-     *  [COMPOUND_M] and this turn is within [LANE_SHOW_M], the phone's rule and Google's car card's. */
-    fun carThenShown(next: Maneuver, distanceToNext: Double): Boolean = isCompoundNext(next.distanceMeters) && distanceToNext <= LANE_SHOW_M
+     *  [COMPOUND_M] ([gapM], `CardSteps.gapM`: past a roundabout's own exit step) and this turn is
+     *  within [LANE_SHOW_M], the phone's rule and Google's car card's. */
+    fun carThenShown(gapM: Double, distanceToNext: Double): Boolean = isCompoundNext(gapM) && distanceToNext <= LANE_SHOW_M
 
     /**
      * The car's turn card as a [CardFace]: the step [m] at [step], the cue text the host is handed
@@ -482,11 +483,11 @@ object TurnCard {
      */
     fun carFace(
         step: Int, m: Maneuver, then: Maneuver?, distanceM: Double, narrow: Boolean, lanesOn: Boolean, paused: Boolean,
-        band: String, strings: NavStrings = NavStringsRegistry.current(),
+        band: String, strings: NavStrings = NavStringsRegistry.current(), thenGapM: Double = m.distanceMeters,
     ): CardFace {
         if (paused) return CardFace(CardFace.CAR, step, m.type, band, listOf("paused"), "", emptyList(), "", "", "")
         val lanes = lanesOn && distanceM <= LANE_SHOW_M && m.lanes.isNotEmpty() && m.lanes.size <= MAX_LANES
-        val thenOn = then != null && carThenShown(m, distanceM)
+        val thenOn = then != null && carThenShown(thenGapM, distanceM)
         return CardFace(
             CardFace.CAR, step, m.type, band,
             flags = buildList {

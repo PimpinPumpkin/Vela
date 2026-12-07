@@ -560,7 +560,7 @@ object DriveReplay {
         val mans = route.maneuvers
         val m = mans.getOrNull(st.stepIndex) ?: return null
         val d = st.distanceToNextManeuver
-        return TurnCard.carFace(st.stepIndex, m, mans.getOrNull(st.stepIndex + 1), d, "narrow" in rec.flags, "lanesoff" !in rec.flags, false, TripLog.band(d))
+        return TurnCard.carFace(st.stepIndex, m, mans.getOrNull(app.vela.core.nav.CardSteps.next(mans, st.stepIndex)), d, "narrow" in rec.flags, "lanesoff" !in rec.flags, false, TripLog.band(d), thenGapM = app.vela.core.nav.CardSteps.gapM(mans, st.stepIndex))
     }
 
     // NavSession for its opener only: no fetch, no voice, never started.

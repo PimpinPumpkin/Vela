@@ -41,6 +41,8 @@ class ValhallaRouterTest {
         assertEquals(listOf(1, 2), rbs.map { it.roundaboutExit })
         assertTrue(rbs[1].instruction, rbs[1].instruction.contains("2nd"))
         assertEquals(2, r.maneuvers.count { it.type == ManeuverType.EXIT_ROUNDABOUT })
+        // Each exit step carries its entry's number, for the car's arrow.
+        assertEquals(listOf(1, 2), r.maneuvers.filter { it.type == ManeuverType.EXIT_ROUNDABOUT }.map { it.roundaboutExit })
     }
 
     @Test

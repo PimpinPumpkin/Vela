@@ -75,7 +75,9 @@ rule fits keep the distance row and the sentence.
 
 The "Then" tab names the next step in its short form (`NavStrings.cue`), as Android Auto does:
 "Ramp toward I 80 E" for "Take the ramp on the right toward I 80 East: Sacramento". The arrow
-beside it shows the side.
+beside it shows the side. A roundabout's own exit step repeats the roundabout, so the tab after a
+roundabout names the step past it, and swiping ahead or back skips it; the glance screen and the
+car do the same (`CardSteps`).
 
 A ramp, a fork or a keep shows the slight-left or slight-right arrow, the way you go and nothing
 else. A picture with both branches looked like a road sign offering either one. The step list,

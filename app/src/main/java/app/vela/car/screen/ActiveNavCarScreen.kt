@@ -124,8 +124,11 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     override fun onGetTemplate(): Template {
         val s = deps.navSession.state.value
         val imperial = app.vela.ui.Units.imperial.value
-        val next = s.route?.maneuvers?.getOrNull(s.nav.stepIndex)
-        val then = s.route?.maneuvers?.getOrNull(s.nav.stepIndex + 1) // "then …" junction preview
+        val mans = s.route?.maneuvers
+        val next = mans?.getOrNull(s.nav.stepIndex)
+        // The "then …" junction preview: the step after, past a roundabout's own exit step.
+        val then = mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, s.nav.stepIndex)) }
+        val thenGap = mans?.let { app.vela.core.nav.CardSteps.gapM(it, s.nav.stepIndex) } ?: 0.0
 
         // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
         val currentRoad = app.vela.car.CarRoadName.of(s)
@@ -140,9 +143,9 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         }
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
-            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial, variants, narrow)
+            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial, variants, narrow, thenGap)
         // What the car's card shows, for the recorded drive (TripLog `C`), when it changes.
-        if (next != null) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, s.nav.distanceToNextManeuver, narrow, app.vela.ui.CarLanes.on.value, s.paused)
+        if (next != null) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, s.nav.distanceToNextManeuver, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap)
         // The grade of the trip ahead, as the phone's bar takes it (TripTraffic).
         val tripGrade = s.tripTraffic(android.os.SystemClock.elapsedRealtime(), deps.navSession.trafficStale).grade
         val estimate = ManeuverMapper.destinationEstimate(

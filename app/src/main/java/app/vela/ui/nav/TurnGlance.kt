@@ -45,7 +45,8 @@ fun TurnGlance(vm: MapViewModel) {
     val mans = state.activeRoute?.maneuvers
     val step = state.nav.stepIndex
     val m = mans?.getOrNull(step)
-    val next = mans?.getOrNull(step + 1)
+    // The step after it, past a roundabout's own exit step (CardSteps), as on the turn card.
+    val next = mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, step)) }
     val white = Color.White
     val soft = Color(0xFFBDC1C6)
     Box(
@@ -95,7 +96,7 @@ fun TurnGlance(vm: MapViewModel) {
                 Spacer(Modifier.height(20.dp))
                 LaneDiagram(m.lanes, m.type, on = white)
             }
-            if (m != null && next != null && isCompoundNext(m.distanceMeters)) {
+            if (m != null && next != null && mans != null && isCompoundNext(app.vela.core.nav.CardSteps.gapM(mans, step))) {
                 Spacer(Modifier.height(28.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.nav_compound_then), color = soft, fontSize = 22.sp)

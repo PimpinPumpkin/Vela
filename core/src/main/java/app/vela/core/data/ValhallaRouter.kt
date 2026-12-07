@@ -816,7 +816,9 @@ object ValhallaRouter {
                     instruction = text,
                     instructionNoRoad = RouteGeometry.osrmPhrase(type, mod, null, signText, exitNo, rbSaid),
                     ref = ref,
-                    roundaboutExit = rbExit,
+                    // The exit step carries its entry's number too: the car draws a roundabout
+                    // arrow for it, and the number while in the ring.
+                    roundaboutExit = rbSaid,
                     side = side,
                     location = at,
                     distanceMeters = (m["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000.0,
