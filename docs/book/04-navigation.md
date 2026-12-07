@@ -1015,8 +1015,8 @@ turns at the drive's recorded rate, not the still phone's (SPEC 4.10, gyro playb
   moved. Traffic that changed while you sat is noticed by the next scheduled recheck.
 - The car screen's feed (`VelaCarSession`) steers through the phone's position filter with the
   fix's accuracy and course, but derives no speed from movement: a fix with no speed arms the
-  auto-resume and never fires it, so resume by hand there. A drive started from the car records
-  no trip.
+  auto-resume and never fires it, so resume by hand there. A drive started from the car is
+  recorded and offered for a resume only while the phone's map has been opened in that process.
 - A stop's side is the side its pin is on. A pin set on the far side of a divided road, or behind
   the building, gives that side.
 - "Into the parking lot" needs the lot's aisles mapped in OpenStreetMap and present in the map's

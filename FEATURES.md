@@ -509,7 +509,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## Recorded trips and diagnostics
 
-- "Save my trips (for replay)" records drives on the phone. A new install turns it on from its
+- "Save my trips (for replay)" records drives on the phone, and drives started on the car screen
+  while Vela's map is open on the phone. A new install turns it on from its
   first screens, with "Delete drives after 30 days" on too; older installs keep their setting.
   Replay, rename or delete them. "Select trips", or a long press on one, picks several to share
   or delete together.

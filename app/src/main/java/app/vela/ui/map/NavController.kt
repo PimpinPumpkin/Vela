@@ -89,6 +89,10 @@ internal class NavController(
     /** True while [stopNav] ends the drive itself, so the session's own end is not taken for one
      *  that came from the notification or the car screen. */
     private var endingNav = false
+    /** Set by a phone start ([launchNav], [resumeNav]) before it starts the session, and taken by
+     *  the observer's first pass of that drive, so a drive the session reports with no phone start
+     *  is known for the car screen's. */
+    private var phoneStartPending = false
     private var replayOwnsNav = false // a replay auto-started the nav session → tear it down on end/supersede
     private var runUpGen = 0 // counts replayTrip calls: the newest one owns the run-up's mute
     /** The route the recording's last block holds ([syncTripRoute]). */
@@ -167,8 +171,15 @@ internal class NavController(
                 // goes and the route leaves the map.
                 val endedElsewhere = !ns.navigating && _state.value.navigating && !ns.arrived &&
                     !endingNav && !replayOwnsNav && !_state.value.replaying
-                // A drive begun elsewhere (the car screen, a replay) ends a location test too.
-                if (navStarted) host.endLocationTest()
+                // A drive begun elsewhere (the car screen, a replay) ends a location test first, so
+                // the drive records its own trip. A drive started on the car screen, which starts the
+                // session itself, is then recorded and kept for a resume as a phone start is, before
+                // the route sync below writes to it.
+                if (navStarted) {
+                    host.endLocationTest()
+                    if (startedOnCar(phoneStartPending, _state.value.replaying)) adoptCarDrive(ns)
+                    phoneStartPending = false
+                }
                 // Record LIVE route swaps (reroute / accepted faster route) into the active trip
                 // as a new RP/RD/M block at the current fix position - without this the saved trip
                 // held only the start route while the drive continued on another, and a replay/
@@ -629,8 +640,8 @@ internal class NavController(
     private fun offerDrivenRoute() {
         val trace = driveTrace.toList()
         val planned = drivePlanned
-        // The drive is over, so its trace is too. A drive begun elsewhere (the car screen starts
-        // the session itself) never came through beginDriveTrace, and went on adding to this one.
+        // The drive is over, so its trace is too. A drive begun where this controller did not see
+        // it start never came through beginDriveTrace, and went on adding to this one.
         driveTrace.clear()
         drivePlanned = emptyList()
         if (planned.size < 2) return
@@ -660,22 +671,33 @@ internal class NavController(
         // "Avoid tolls this trip" (issue #909), or a start on the "No tolls" row, rides with this
         // drive's reroutes and rechecks; NavSession.stop clears it.
         app.vela.core.data.RoutingPrefs.tripAvoidTolls = app.vela.core.data.RoutingPrefs.tripAvoidsTolls(s.avoidTolls, s.avoidTollsTrip, route)
+        phoneStartPending = true
         navSession.start(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,
             addressAt = s.selected?.takeIf { it.location == dest }?.addressAt,
         )
+        if (!navSession.state.value.navigating) phoneStartPending = false // nothing started for the observer to take
         navSession.plannedWayName = route.savedName // a saved route: leaving it is said once (NavSession.reroute)
         beginDriveTrace(route)
         NavigationService.start(appContext)
         persistNav(dest, s.selected?.name.orEmpty(), s.travelMode) // so a process-kill mid-drive can resume
         if (_state.value.resumeNavLabel != null) _state.update { it.copy(resumeNavLabel = null) } // starting fresh clears any stale offer
-        // Record this trip's GPS trace for later replay, if the user opted in. Read
-        // the pref directly so it works even before Settings has been opened.
+        startTripRecording(route, dest, _state.value.selected?.name)
+        // If the phone has no voice engine, say so once instead of going silent - with a pill
+        // straight to the voice library. Not when spoken directions are OFF: silence is chosen.
+        if (voice.availableEngines().isEmpty() && !voice.muted) {
+            host.showStatus(appContext.getString(R.string.mapvm_no_voice_engine), voiceAction = true)
+        }
+    }
+
+    /** Record this drive's GPS trace for later replay, if the user opted in (the pref is read
+     *  directly so it works before Settings has been opened), and point a resume at its file. */
+    private fun startTripRecording(route: app.vela.core.model.Route, dest: LatLng, label: String?) {
         var tripId: String? = null
         if (settingsPrefs.getBoolean("trip_recording_on", false)) {
             host.pruneOldTrips()
-            tripId = tripStore.startTrip(_state.value.selected?.name ?: appContext.getString(R.string.mapvm_trip_default_name), dest, System.currentTimeMillis())
+            tripId = tripStore.startTrip(label ?: appContext.getString(R.string.mapvm_trip_default_name), dest, System.currentTimeMillis())
                 ?: tripStore.activeId
             // Save the blue line + maneuvers so a replay drives THIS route: the session's copy of
             // it, which has the arrival's side.
@@ -683,11 +705,18 @@ internal class NavController(
         }
         // A resumed drive records into this drive's trip, never an older drive's (null removes it).
         navResumePrefs.edit().putString("trip", tripId).apply()
-        // If the phone has no voice engine, say so once instead of going silent - with a pill
-        // straight to the voice library. Not when spoken directions are OFF: silence is chosen.
-        if (voice.availableEngines().isEmpty() && !voice.muted) {
-            host.showStatus(appContext.getString(R.string.mapvm_no_voice_engine), voiceAction = true)
-        }
+    }
+
+    /** A drive the car screen started ([startedOnCar]): the phone records it, keeps it for a resume
+     *  after a process kill, and traces the way it is driven, as for a drive started here. Only while
+     *  this controller lives: a drive started with the phone's map never opened has none. */
+    private fun adoptCarDrive(ns: NavSession.State) {
+        val route = ns.route ?: return
+        val dest = route.polyline.lastOrNull() ?: return
+        beginDriveTrace(route)
+        persistNav(dest, ns.destinationLabel, TravelMode.DRIVE)
+        if (_state.value.resumeNavLabel != null) _state.update { it.copy(resumeNavLabel = null) }
+        startTripRecording(route, dest, ns.destinationLabel.ifBlank { null })
     }
 
     fun stopNav() {
@@ -1152,7 +1181,9 @@ internal class NavController(
             // still guarantees SOMETHING shows on the arrive step (label, else the coordinates).
             val (resumedName, _) = NavSession.destinationDisplay(label, null, dest)
             resumeTrip(route, dest, label)
+            phoneStartPending = true
             navSession.start(route, dest, resumedName, _state.value.selectedEngine?.packageName, emptyList(), mode)
+            if (!navSession.state.value.navigating) phoneStartPending = false
             NavigationService.start(appContext)
             persistNav(dest, label, mode) // keep it persisted through the resumed drive
         }
@@ -1884,6 +1915,10 @@ internal fun MapUiState.acrossDriveEdge(started: Boolean, ended: Boolean): MapUi
     ended -> copy(navTapCandidate = null, navTapDetourMin = null)
     else -> this
 }
+
+/** A drive that has just started came from the car screen, which starts the session itself: no
+ *  phone start was pending ([phoneStartPending]) and no simulated drive or replay owns it. */
+internal fun startedOnCar(phoneStartPending: Boolean, replaying: Boolean): Boolean = !phoneStartPending && !replaying
 
 /** Tunnel dead reckoning runs ([NavController.tunnelDeadReckonLoop]): a live drive on its route, not
  *  paused, whose guidance feed ([lastNavFedMs]) has been quiet longer than

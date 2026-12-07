@@ -4795,7 +4795,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   active from the fix where it appears. Auditing or replaying a multi-block trip against one
   merged route corrupts it.
 - A drive resumed after its process died records into the trip it interrupted: `launchNav`
-  saves the trip id under `trip` in `vela_nav_resume`, and resume reopens that file
+  (and `adoptCarDrive` for a drive the car started, 10.6) saves the trip id under `trip` in
+  `vela_nav_resume`, and resume reopens that file
   (`TripStore.resumeTrip`), writes a `resumed:` note and its route as a block with reason
   `resume`. With no trip to continue it starts one. The fixes either side of the restart have
   a gap between them.
@@ -9293,7 +9294,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   rule. While the phone's feed has handed the engine a fix within `GuidanceFix.PHONE_FRESH_MS`
   (2.5 s), the car's stands down, and a fix both feeds received reaches the engine once: before,
   with the phone app alive, every fix reached the engine twice, the car's raw. A drive started
-  from the car records no trip (`TripStore.startTrip` runs only from the phone's `launchNav`). It handles
+  from the car is recorded, kept for a resume and traced for "save the way you drove" by the
+  phone's `NavController` when one is alive: its observer sees the drive start with no phone start
+  pending (`startedOnCar`) and runs what `launchNav` runs (`adoptCarDrive`). With the phone's map
+  never opened there is no controller, and such a drive records no trip and offers no resume. It handles
   `androidx.car.app.action.NAVIGATE` geo intents: coordinates open the route preview, and a
   free-text `q=` opens `SearchCarScreen` on that query, submitted, over the landing list. A drive started
   from the car speaks with the Piper voice when it is installed and chosen (the service attaches

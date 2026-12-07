@@ -458,7 +458,9 @@ phone. It says nothing about the gate either.
 - Only typed search has an offline fallback. Nearby needs a connection.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
-  it gets no corridor dots and no alert toasts, and it records no trip.
+  it gets no corridor dots and no alert toasts, it records no trip and it cannot be resumed after
+  the app is killed. With the phone's map open, the controller records it and keeps it for a
+  resume as a drive started on the phone.
 - The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
   and the car does not.
 - The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own

@@ -1217,6 +1217,10 @@ off the list when it has been.
 - Paused or off the route, the line stays cut where the drive left it instead of being drawn again
   from the trip's start (SPEC 4.8, `drivenFraction`). Unit tests for the cut. Not yet seen on a
   phone at a pause or a missed turn, with "Road behind you" on and off.
+- A drive started on the car screen with the phone's map open is recorded and kept for a resume
+  (SPEC 10.6, `adoptCarDrive`). Unit tests for the start rule. Not yet run on the Desktop Head
+  Unit: check that the trip file has one start block and that the drive's end closes it. A drive
+  started with the phone's map never opened still records nothing.
 
 ### Open from the October 2026 audit
 
