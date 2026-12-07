@@ -356,6 +356,11 @@ In the code behind an adb-only switch, so no one sees it. Each says what it wait
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- Directions and the voice name an Interstate or a named freeway by its number (SPEC 10.2, Drive
+  chrome, `signedByNumber`, dial `stepsByNumber`): unit tests, the tile census and the replay
+  study. Not yet heard on a drive: check that the car screen and the turn card agree with the
+  voice on a freeway merge, and that a US route through a town keeps its street name.
+
 - A recorded drive keeps what the turn cards showed (`C` lines), each step's lanes, lights, stop
   signs and side, the light updates (`MU`), and the screen and view notes (SPEC 4.10): unit tests
   and the desk replay of a made-up drive. Not yet recorded on a phone or with a car screen up;

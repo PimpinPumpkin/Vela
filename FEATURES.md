@@ -238,6 +238,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the part you have driven over disappears under the car.
 - "Current road name" goes above the bottom bar, under the arrow, inside the bar, or off. A
   freeway shows its number, with the compass direction when the signs give one ("I 80 E").
+- Directions and the voice name an Interstate or a named freeway by its number ("Merge onto
+  I 80"), as Google's do, and a numbered road through a town by its street.
 - "Road numbers first" puts the number on every road that has one, on the road name, the car
   screen and the directions of the next route, instead of a dedication name no sign shows.
 - Street-name callouts where cross streets meet your route, with your turn and exit highlighted.

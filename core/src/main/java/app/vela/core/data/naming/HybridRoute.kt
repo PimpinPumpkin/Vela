@@ -101,7 +101,7 @@ object HybridRoute {
         val noRoad = RouteGeometry.osrmPhrase("turn", mod, null, null, null, null)
         return man.copy(
             type = type,
-            instruction = if (bare) noRoad else RouteGeometry.osrmPhrase("turn", mod, man.road, null, null, null),
+            instruction = if (bare) noRoad else RouteGeometry.osrmPhrase("turn", mod, app.vela.core.nav.instructionRoad(man.road, man.ref), null, null, null),
             instructionNoRoad = noRoad,
         )
     }

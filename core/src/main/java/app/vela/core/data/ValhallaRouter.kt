@@ -826,7 +826,9 @@ object ValhallaRouter {
                         else -> null
                     }
                 } else dest
-                val text = RouteGeometry.osrmPhrase(type, mod, if (told && type == "turn") null else road, signText, exitNo, rbSaid)
+                // An Interstate or a named freeway is said by its number (instructionRoad).
+                val said = app.vela.core.nav.instructionRoad(road, ref)
+                val text = RouteGeometry.osrmPhrase(type, mod, if (told && type == "turn") null else said, signText, exitNo, rbSaid)
                 raw += Maneuver(
                     type = RouteGeometry.osrmType(type, mod),
                     instruction = text,
@@ -848,7 +850,7 @@ object ValhallaRouter {
                     // the first step of a piece cut from mid-trip, which is never said at all,
                     // nor by a ramp or merge that says only its sign ("toward X").
                     val silent = type == "new name" || (type == "continue" && mod == "straight")
-                    if (!silent && (departSaid || !firstOfPiece) && text.contains(road)) toldRoad = road
+                    if (!silent && (departSaid || !firstOfPiece) && (text.contains(road) || (said != null && text.contains(said)))) toldRoad = road
                 }
             }
         }

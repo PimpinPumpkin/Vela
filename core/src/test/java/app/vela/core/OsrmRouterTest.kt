@@ -219,6 +219,24 @@ class OsrmRouterTest {
         assertEquals("US 50", merge.ref)
     }
 
+    /** An Interstate OpenStreetMap names for a person is said by its number, as Google's steps
+     *  say it. Davis fixture: the ramp onto I 80, named Dwight D. Eisenhower Highway. */
+    @Test fun aMergeOntoANamedInterstateSaysItsNumber() {
+        val poly = (0..40).map { cornerPt(it * 10.0, 0.0) }
+        fun step(type: String, mod: String?, at: LatLng, dist: Double, name: String, ref: String? = null) =
+            """{"maneuver":{"type":"$type",${mod?.let { "\"modifier\":\"$it\"," } ?: ""}"location":[${at.lng},${at.lat}]},"name":"$name",""" +
+                (ref?.let { """"ref":"$it",""" } ?: "") + """"distance":$dist,"duration":${dist / 10},"intersections":[{}]}"""
+        val json = """{"distance":400.0,"duration":40.0,"geometry":"${app.vela.core.data.google.PolylineCodec.encode(poly, 6).replace("\\", "\\\\")}","legs":[{"steps":[
+            ${step("depart", null, poly[0], 200.0, "Richards Boulevard")},
+            ${step("merge", "slight left", poly[20], 200.0, "Dwight D. Eisenhower Highway", "I 80")},
+            ${step("arrive", null, poly.last(), 0.0, "")}]}]}"""
+        val ms = RouteGeometry.parseOsrmRoute(kotlinx.serialization.json.Json.parseToJsonElement(json).jsonObject)!!.maneuvers
+        val merge = ms.single { it.type == ManeuverType.MERGE }
+        assertEquals("Merge onto I 80", merge.instruction)
+        assertEquals("I 80", merge.road)
+        assertEquals("I 80", merge.ref)
+    }
+
     /** North 600 m, a U-turn, back south along the same road 400 m, then right: the light at 300 m
      *  north is on both passes, and the turn's own pass has it 100 m before the turn. */
     @Test fun anOutAndBackRouteKeepsItsLightOnTheWayBack() {

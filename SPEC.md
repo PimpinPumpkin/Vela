@@ -9124,9 +9124,18 @@ or last chip scrolls the row all the way to that end.
   (`RoadNumbers`, issue #836) the number wherever there is one. A road's ID (`isRouteId`) is no
   number, and a name that is only one is no name.
 - The road a direction names ("Turn right onto X") is `instructionRoad(name, ref)`: the name,
-  the number where there is no name, and the number wherever there is one with Road numbers
-  first. `RouteGeometry`, `LineNamer` and `ObfRouteEngine` call it as they phrase a step, so
-  the switch reaches the directions from the next route on and the pill at once.
+  the number where there is no name, the number on an Interstate's main line or a named freeway
+  (`signedByNumber`, dial `stepsByNumber`), and the number wherever there is one with Road
+  numbers first. Google's steps name those two by number ("Merge onto I-80 E", "US-101 N" on the
+  Santa Ana Freeway) and a US or state route through a town by its street. A name that is a
+  number already (Google's "I-80 E") stays. `RouteGeometry`, `LineNamer`, `ObfRouteEngine`,
+  `ValhallaRouter` and `HybridRoute` call it as they phrase a step, so the switch reaches the
+  directions from the next route on and the pill at once. The open router's and the region
+  file's steps record the same road in `road`, so the turn card, the car and the mini map name
+  it as the voice does; a matched or tile-named step keeps the name there. On the captured lines
+  the tile census changed 33 of 983 steps and the replay study 4 of 556, each an Interstate or a
+  named freeway now said by its number (davis-1: "Merge onto I 80"); the recorded drives replay
+  unchanged.
 - A number is followed by a compass letter when a guide sign gave one: "I 80 E".
   `signedHeading` reads it from the text of the step that entered the road ("toward I 80 East:
   Sacramento"), else from the steps before it that are unnamed or already on that route, up to
@@ -10279,6 +10288,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.1, Trips with stops); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |

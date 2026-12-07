@@ -143,7 +143,10 @@ An Interstate, a named freeway ("Capital City Freeway" reads "US 50"), or a road
 only its number in words, shows the number. An expressway or a parkway keeps its name, because
 many are known by nothing else; "Road numbers first" under Navigation puts the number on every
 road that has one, for the dedication names ("Pearl Harbor Memorial Expressway") no sign shows,
-and the directions of the next route say the number too. Street words are abbreviated the way a
+and the directions of the next route say the number too. The directions and the voice already
+name an Interstate or a named freeway by its number, as Google's do: "Merge onto I 80", where the
+map's name for the road is Dwight D. Eisenhower Highway. A numbered road through a town keeps its
+street name there too. Street words are abbreviated the way a
 sign does it, on the pill wherever it sits, inside the bar too, on the turn card and its "then" line and on the car screen; the voice
 says them in full. Only the word that closes the name is a street word ("Supreme Court Dr"), and a
 name in another language ("Rue de la Place") is left whole. The name follows a road that changes it with no turn: the step that enters the

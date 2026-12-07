@@ -204,11 +204,27 @@ object RoadNumbers {
 }
 
 /** The road a turn direction names ("Turn right onto X"): the name, or the number where there is
- *  no name; the number wherever there is one with [RoadNumbers] on. A road's ID ([isRouteId]) is
- *  no number. */
+ *  no name; the number on an Interstate or a named freeway ([signedByNumber]), as Google's
+ *  directions say "Merge onto I-80 E"; the number wherever there is one with [RoadNumbers] on. A
+ *  road's ID ([isRouteId]) is no number. */
 fun instructionRoad(name: String?, ref: String?): String? {
     val r = signedRef(ref)
-    return if (RoadNumbers.preferred && !r.isNullOrBlank()) roadLabel(name, r) else name ?: r
+    if (r.isNullOrBlank()) return name
+    return if (RoadNumbers.preferred || (name != null && signedByNumber(name, r))) roadLabel(name, r) else name ?: r
+}
+
+/**
+ * True when the road named [name] with route number [ref] is known by its number in directions:
+ * an Interstate's main line ("Dwight D. Eisenhower Highway" on I 80), or a named freeway
+ * ([isFreewayName], "Santa Ana Freeway" on US 101). A US or state route through a town keeps its
+ * street name, as Google's directions do. A name that is a route number already ("I-80 E", from
+ * Google's own step) stays as it is. The dial `stepsByNumber` (0) turns this off and the name is
+ * said.
+ */
+internal fun signedByNumber(name: String, ref: String): Boolean {
+    if (isBareRouteLabel(name)) return false
+    if (app.vela.core.config.CalibrationStore.latest.tune("stepsByNumber", 1.0) < 0.5) return false
+    return parseRouteRef(splitHeading(ref).first ?: ref).type == ShieldType.INTERSTATE || isFreewayName(name)
 }
 
 /**
