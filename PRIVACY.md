@@ -191,6 +191,12 @@ looked up as if you had typed it: it goes to Google's search, to Photon with "Us
 Google" on, or to the downloaded region's address index offline. The result opens under the
 contact's name on this phone only. The name is never sent anywhere.
 
+**Your position.** Vela asks the phone's GPS for its position while the map is open or a
+drive runs. The phone's network location, which on many phones finds you from nearby Wi-Fi and
+cell towers by asking a server run by the phone's maker or location service, is asked only
+until the GPS has a good fix and again when the GPS has had none for 5 seconds (indoors, in a
+tunnel). Vela sends your position to no one for this.
+
 **Saving where you park (off by default).** With Settings > Map > "Save where I park" on, the
 phone works out where the car was left from the location fixes Vela already gets during a drive
 and keeps the spot on the phone, like the P button does. Nothing is sent anywhere. Its option

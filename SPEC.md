@@ -2364,6 +2364,16 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
 
 #### Fixes
 
+- `LocationProvider` asks the GPS at 1 Hz. The network provider (Wi-Fi and cell) is asked only
+  while `NetworkFixGate` wants it: from the start of the feed until good GPS fixes (25 m or
+  better, `GOOD_M`, `DotFix`'s `NETWORK_GPS_POOR_M`) have come for `SETTLE_MS` (5 s) without a
+  break, and again once no good GPS fix has come for `QUIET_MS` (5 s). While the GPS is good its
+  fixes were thrown away below, and the provider scans and, on most phones, asks a server once
+  a second for the whole drive. Every collector of `updates()` (the map's view model, the car
+  screen's session and its map renderer) shares one registration (`shareIn`, while subscribed):
+  on Android Auto each had registered both providers. Emulator with a test network provider, a
+  drive in Davis: the network provider was asked for the drive's whole length before; after, for
+  9 s at the start, again 5 s after the GPS went quiet, and let go 5 s after it came back.
 - Guidance takes GPS fixes only, with accuracy of 50 m or better.
 - A network fix moves the dot only when GPS has been quiet for `NETWORK_FIX_QUIET_MS` (12 s) and
   it beats the last fix aged (`FixRules.betterThanLast`: the last fix's accuracy radius grows by

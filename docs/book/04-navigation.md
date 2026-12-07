@@ -24,7 +24,9 @@ How these are drawn is [chapter 11](11-drive-chrome.md).
   which route comes back. This chapter covers what the drive does with a route, and how a reroute
   asks for one against a deadline.
 - Your position is the phone's GPS through Android's own location service (`LocationProvider`).
-  Network (Wi-Fi and cell) fixes never reach guidance. They may move the dot only after GPS has
+  The network provider (Wi-Fi and cell) is asked only until the GPS gives good fixes and again
+  when it goes quiet for 5 s (`NetworkFixGate`), and the phone map, the car screen and its
+  renderer share one request. Network fixes never reach guidance. They may move the dot only after GPS has
   been silent for 12 s (`NETWORK_FIX_QUIET_MS`). A GPS fix with a reported accuracy worse than
   50 m moves the dot and is not fed to the loop.
 - The map screen's view model feeds the fixes. The car screen's session feeds them only while
