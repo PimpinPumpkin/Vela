@@ -314,7 +314,7 @@ fun ManeuverBanner(
         // harmless if a monster sign ellipsizes it (user-agreed design 2026-07-16).
         val headline = strings.spokenSign(full)
         val rest = if (headline.length < full.length) full.substring(headline.length).trim(':', ' ') else ""
-        val signs = if (rerouting) emptyList() else roadSigns(text, ref)
+        val signs = if (rerouting) emptyList() else roadSigns(text, aheadRef(type, ref, currentRef))
         // Glance layout, placed as Google's card places it: the arrow, then the distance on top,
         // the exit tab and shields on their own row (with the sign's streets beside them), and ONE
         // large line for where you are going: the road entered, or the sign's towns. The verb is
@@ -736,6 +736,15 @@ internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
         }
     }
     return out.take(3)
+}
+
+/** The step's own ref for its shields, or null for an exit whose ref is the road being driven
+ *  ([currentRef]): an exit leaves that road, so its number is the road behind the exit, not the
+ *  one ahead. A sign that names the road still gives its shield ("Take exit 52 to stay on I 80"). */
+internal fun aheadRef(type: ManeuverType?, ref: String?, currentRef: String?): String? {
+    if (ref.isNullOrBlank() || currentRef.isNullOrBlank()) return ref
+    if (type != ManeuverType.RAMP_LEFT && type != ManeuverType.RAMP_RIGHT) return ref
+    return ref.takeUnless { routeKey(it.trim().uppercase()) == routeKey(currentRef.trim().uppercase()) }
 }
 
 /** One route however it is written: the maneuver's ref "I 5" and the sign text's "I-5 N" are one

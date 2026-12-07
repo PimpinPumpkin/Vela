@@ -1345,6 +1345,12 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     line moves onto the link: at the bend there, else at the link's start. Back onto a highway
     of the same name it is a keep (express and local lanes), said "Keep right to stay on" it
     (`stayOnForks`, run on LineNamer's steps).
+  - An exit, a ramp or a keep takes the route number of the road at the link's far end, the road
+    it names; else that of the road a turn window on (a link with a number of its own), unless
+    that road is the one it leaves, by name or number. An exit lane runs beside the highway it
+    leaves, and took the highway's number, which the card drew as the exit's shield and road
+    numbers first said as "Take the exit onto I 80"
+    (`LineNamerTest.anExitTakesTheNumberOfTheRoadItLeadsToNotTheHighwayItLeaves`).
   - A link's side, for an exit, a ramp or a keep, is the side of the road it leaves that the
     line first moves `SIDE_MIN_M` (3 m) off to within 128 m of the link's start. That road's
     path is carried on past the start with its heading, and with its curve when the curve is
@@ -1723,10 +1729,9 @@ rename).
 
 Whether the road a step enters is the car's (`enteredSame`): the road entered is the one the
 step's line names, its road; a step with no road enters no known road. Its ref is not read on
-its own: LineNamer gives an exit the ref of the highway it leaves ("Take the exit onto Mace
-Boulevard" off I 80 carries I 80). By route number when both have one, the same route with the
-same words after the number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80; "I 80
-Business" and "I 80 Frontage Road" are not), and the step's ref is said when it is that route;
+its own. By route number when both have one, the same route with the same words after the
+number (`routeKeyWithRest`: "I-80" and "I 80 West" are I 80; "I 80 Business", "I 80 BUS" and
+"I 80 Frontage Road" are not), and the step's ref is said when it is that route;
 else by name, case and punctuation aside, and the name is said whole. Only the road the step
 itself enters counts: an exit off the road and a later ramp back onto it keep their words.
 `ForkRouteNamesTest`,
@@ -2867,7 +2872,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   number's main line: a plain chip with its banner written short ("I 80 BUS", `shortQualifiers`),
   its own `routeKey`, so it neither merges with the main line's shield nor hides the current
   road's, and no route shield on the map (`RouteShields`). A frontage road ("I 5 Frontage Road")
-  is no route. A
+  is no route. An exit's own ref is not drawn when it is the road being driven (`aheadRef`): the
+  exit leaves that road, and the card read it as the road ahead; a sign that names the road still
+  gives its shield ("Take exit 52 to stay on I 80"). A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed

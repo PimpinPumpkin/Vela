@@ -258,6 +258,33 @@ class LineNamerTest {
         assertEquals("Mace Boulevard", turn.road)
     }
 
+    @Test fun anExitTakesTheNumberOfTheRoadItLeadsToNotTheHighwayItLeaves() {
+        // A turn window into the exit lane the samples are still beside I 80: its number is not the exit's.
+        val lane = NamedLine("", null, "motorway", peelPts.map { pt(it.first, it.second) }, link = true)
+        val mace = NamedLine("Mace Boulevard", null, "secondary", listOf(pt(-100.0, 700.0), pt(900.0, 700.0)))
+        val line = peel + path(440.0 to 700.0, 900.0 to 700.0).drop(1)
+        val exit = drive(line, listOf(longHighway, lane, mace)).first()
+        assertEquals(ManeuverType.RAMP_RIGHT, exit.type)
+        assertNull(exit.ref)
+        assertEquals("Mace Boulevard", exit.road)
+        // With road numbers first it still names the road it leads to.
+        app.vela.core.nav.RoadNumbers.preferred = true
+        try {
+            assertEquals("Take the exit onto Mace Boulevard", drive(line, listOf(longHighway, lane, mace)).first().instruction)
+        } finally {
+            app.vela.core.nav.RoadNumbers.preferred = false
+        }
+        // A numbered road it leads to gives its number.
+        val numbered = mace.copy(ref = "CR 104")
+        assertEquals("CR 104", drive(line, listOf(longHighway, lane, numbered)).first().ref)
+        // So does a lane that carries a number of its own, with no named road at its end.
+        val spur = NamedLine("I 80 Business", "I 80 Business", "motorway", lane.points)
+        val toNowhere = peel + path(440.0 to 700.0, 440.0 to 1000.0).drop(1)
+        assertEquals("I 80 Business", drive(toNowhere, listOf(longHighway, lane, spur)).first().ref)
+        // With neither, the highway beside the lane gives it nothing.
+        assertNull(drive(toNowhere, listOf(longHighway, lane)).first().ref)
+    }
+
     @Test fun googlesExitWithNoSideTakesTheSideTheLineMovesTo() {
         // The tiles have no link here; Google's exit has a number but no side icon.
         val exit = signed(peel + path(440.0 to 700.0, 440.0 to 1000.0).drop(1), listOf(longHighway),

@@ -177,7 +177,8 @@ object LineNamer {
 
         // 4. Events: a turn is announced when the name changes across it or it bends hard; a name
         // change with no turn is a rename folded into the step before (as the open router's are).
-        data class Ev(val i: Int, val type: ManeuverType, val mod: String?, val road: String?, val osrm: String, val exitNo: String? = null, val dest: String? = null, val google: app.vela.core.model.StepName? = null)
+        // [onto] is the named road a link leads to, where a link made the step.
+        data class Ev(val i: Int, val type: ManeuverType, val mod: String?, val road: String?, val osrm: String, val exitNo: String? = null, val dest: String? = null, val google: app.vela.core.model.StepName? = null, val onto: NameRun? = null)
         val events = ArrayList<Ev>()
         // The nearest named run within LOOK_M either side: a ramp or a link is unnamed in the
         // tiles, and the road it leads to is what the instruction should name.
@@ -217,9 +218,9 @@ object LineNamer {
             val right = sideAfter(ls.from - w, ls.from + 2 * near) ?: (bend > 0)
             val a = abs(bend).coerceAtLeast(1.0).let { if (right) it else -it }
             return when (ls.kind) {
-                LinkKind.ON -> Ev(i, ramp(a), classify(a).second, ls.road, "on ramp")
-                LinkKind.OFF -> Ev(i, ramp(a), classify(a).second, ls.road, "off ramp")
-                LinkKind.STAY -> Ev(i, if (a > 0) ManeuverType.KEEP_RIGHT else ManeuverType.KEEP_LEFT, if (a > 0) "slight right" else "slight left", ls.road, "fork")
+                LinkKind.ON -> Ev(i, ramp(a), classify(a).second, ls.road, "on ramp", onto = ls.onto)
+                LinkKind.OFF -> Ev(i, ramp(a), classify(a).second, ls.road, "off ramp", onto = ls.onto)
+                LinkKind.STAY -> Ev(i, if (a > 0) ManeuverType.KEEP_RIGHT else ManeuverType.KEEP_LEFT, if (a > 0) "slight right" else "slight left", ls.road, "fork", onto = ls.onto)
             }
         }
         // The named road the line is on just past a link's end in [dir], skipping the link's own
@@ -245,9 +246,9 @@ object LineNamer {
                     when {
                         // Off a highway and back onto it: a link between its express and local
                         // lanes, a keep rather than an exit.
-                        from?.cls in FAST && to != null && to.name == from?.name -> out += LinkStretch(k, j, LinkKind.STAY, to.name, true)
-                        from?.cls in FAST -> out += LinkStretch(k, j, LinkKind.OFF, to?.name, toFast)
-                        toFast -> out += LinkStretch(k, j, LinkKind.ON, to?.name, true)
+                        from?.cls in FAST && to != null && to.name == from?.name -> out += LinkStretch(k, j, LinkKind.STAY, to.name, true, to)
+                        from?.cls in FAST -> out += LinkStretch(k, j, LinkKind.OFF, to?.name, toFast, to)
+                        toFast -> out += LinkStretch(k, j, LinkKind.ON, to?.name, true, to)
                     }
                 }
                 k = j + 1
@@ -510,10 +511,19 @@ object LineNamer {
         )
         for ((k, e) in events.withIndex()) {
             val a = starts[k + 1]; val b = ends[k + 1]
-            val run = (runName.getOrNull((e.i + w).coerceAtMost(s.lastIndex)) ?: if (e.osrm == "on ramp" || e.osrm == "fork") runAround(e.i, 1) else null)
+            val ahead = runName.getOrNull((e.i + w).coerceAtMost(s.lastIndex))
+            val run = if (e.osrm in LINK_STEPS) {
+                // An exit, a ramp or a keep takes the route number of the road at its link's far
+                // end, else of the road a turn window on unless that is the road it leaves: an
+                // exit lane runs beside its highway, and the highway's number was the exit's.
+                val left = runName.getOrNull((e.i - w).coerceAtLeast(0))
+                fun leaves(r: NameRun) = left != null && (r.name == left.name || (r.ref != null && r.ref == left.ref))
+                e.onto ?: ahead?.takeUnless(::leaves) ?: e.road?.let { r -> runAround(e.i, 1)?.takeIf { it.name == r && !leaves(it) } }
+            } else {
                 // A street named from Google's step takes the tiles' route number only when the
                 // tiles have the same street there.
-                ?.takeUnless { e.google != null && it.name != e.road }
+                ahead?.takeUnless { e.google != null && it.name != e.road }
+            }
             val said = app.vela.core.nav.instructionRoad(e.road, run?.ref)
             // A bend that keeps the name is a corner of the same road: "Turn left to stay on" it.
             val stayOn = if (e.osrm == "continue") RouteGeometry.cornerStayOn(e.mod, said) else null
@@ -542,7 +552,10 @@ object LineNamer {
     /** A link road the line runs on from sample [from] to [to], leaving a highway ([LinkKind.OFF])
      *  or joining one ([LinkKind.ON]), or leaving one and coming back to it ([LinkKind.STAY]).
      *  [road] is the road it leads to, [toFast] whether that is a highway. */
-    private data class LinkStretch(val from: Int, val to: Int, val kind: LinkKind, val road: String?, val toFast: Boolean)
+    private data class LinkStretch(val from: Int, val to: Int, val kind: LinkKind, val road: String?, val toFast: Boolean, val onto: NameRun? = null)
+
+    /** The steps a link road or a highway split makes. */
+    private val LINK_STEPS = setOf("off ramp", "on ramp", "fork")
 
     private fun osrmFor(t: ManeuverType) = when (t) {
         ManeuverType.UTURN -> "continue"

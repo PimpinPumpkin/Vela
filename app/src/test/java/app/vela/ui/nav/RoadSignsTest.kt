@@ -88,4 +88,14 @@ class RoadSignsTest {
         assertEquals(emptyList<String>(), roadSigns("Turn right onto I 5 Frontage Road").map { it.label })
         assertTrue(routeKey("I 80 BUS") != routeKey("I 80"))
     }
+
+    @Test fun `an exit's own ref is not drawn when it is the road being driven`() {
+        assertEquals(null, aheadRef(app.vela.core.model.ManeuverType.RAMP_RIGHT, "I 80", "I 80"))
+        assertEquals(null, aheadRef(app.vela.core.model.ManeuverType.RAMP_LEFT, "I 80", "I-80 E"))
+        assertEquals("CA 113", aheadRef(app.vela.core.model.ManeuverType.RAMP_RIGHT, "CA 113", "I 80"))
+        assertEquals("I 80", aheadRef(app.vela.core.model.ManeuverType.KEEP_LEFT, "I 80", "I 80"))
+        // The sign text still gives the shield where it names the road.
+        assertEquals(listOf("Exit 52", "I 80"), roadSigns("Take exit 52 to stay on I 80", aheadRef(app.vela.core.model.ManeuverType.RAMP_RIGHT, "I 80", "I 80")).map { it.label })
+        assertEquals(listOf("Exit 71"), roadSigns("Take exit 71 toward Mace Blvd", aheadRef(app.vela.core.model.ManeuverType.RAMP_RIGHT, "I 80", "I 80")).map { it.label })
+    }
 }

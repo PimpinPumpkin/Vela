@@ -1049,6 +1049,9 @@ off the list when it has been.
 - Turn card shields keep a route's letter ("US 31W") and banner ("I 80 BUS"), give a frontage
   road none and Nebraska's "NE 2" one (SPEC 4.6, `parseRouteRef`, `routeQualifier`). Unit tests.
   Not yet seen on a phone.
+- A tile-named exit carries the number of the road it leads to, and the card does not draw the
+  road being left as an exit's shield (SPEC 4.2 and 4.6, `LineNamer`, `aheadRef`). Unit tests; 4 exits in
+  the tile census. Not yet seen on a phone.
 
 ### Open from the October 2026 audit
 
