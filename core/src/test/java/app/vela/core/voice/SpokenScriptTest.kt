@@ -150,4 +150,17 @@ class SpokenScriptTest {
         // A reader of the name's own script keeps it, whatever the dict says.
         assertEquals("onto רחוב", SpokenScript.forDisplay("onto רחוב", "he", b))
     }
+
+    @Test fun `the drive's opener waits for a romanized name only when the voice cannot read the name`() {
+        // A Russian voice reads a Cyrillic street as it is: nothing to wait for.
+        assertEquals(false, SpokenScript.waitsForLatin("Двигайтесь на север по улице Тверская", "ru", emptyMap()))
+        // An English voice and a Hebrew street: worth the wait until the name is known.
+        assertEquals(true, SpokenScript.waitsForLatin("Head north on רחוב הרצל", "en", emptyMap()))
+        assertEquals(false, SpokenScript.waitsForLatin("Head north on רחוב הרצל", "en", mapOf("רחוב הרצל" to "Rehov Herzl")))
+        // A Russian voice and a Hebrew street still waits; an all-Latin line never does.
+        assertEquals(true, SpokenScript.waitsForLatin("Двигайтесь на север по רחוב הרצל", "ru", emptyMap()))
+        assertEquals(false, SpokenScript.waitsForLatin("Head north on Covell Boulevard", "en", emptyMap()))
+        // A Japanese voice reads its own kanji and kana.
+        assertEquals(false, SpokenScript.waitsForLatin("明治通りを北へ進みます", "ja", emptyMap()))
+    }
 }

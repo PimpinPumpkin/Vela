@@ -101,6 +101,16 @@ object SpokenScript {
         return s
     }
 
+    /** Whether a line for the [voiceLang] voice is worth holding for [dict] to fill: it has a
+     *  letter that voice cannot read (neither its own script nor Latin) and no name in [dict]
+     *  covers it yet. The drive's opener waits on this ([VoiceGuide.speakOpener]). */
+    fun waitsForLatin(text: String, voiceLang: String?, dict: Map<String, String>): Boolean {
+        val code = voiceLang?.lowercase()?.substringBefore('-')?.substringBefore('_')
+        val voiceScript = VOICE_SCRIPT[code] ?: Character.UnicodeScript.LATIN
+        if (text.none { unreadable(it, voiceScript) }) return false
+        return dict.keys.none { it.isNotEmpty() && text.contains(it) }
+    }
+
     /** [dict] digested for [applyDict]: only the entries that can ever match for a reader of
      *  [script] (a local name in a script it can't read, with a real, different Latin form),
      *  longest first. Keyed by the dict INSTANCE: the road-name map is replaced wholesale when it

@@ -471,6 +471,8 @@ class VoiceGuide @Inject constructor(
     // Bumped by stop()/a new opener so a deferred nav-start opener (see speakOpener) that is still
     // waiting for its road name to romanize gets canceled instead of speaking into a dead session.
     @Volatile private var openerToken = 0
+    // Lines asked to be spoken with the voice on, so a waiting opener can tell one came first.
+    @Volatile private var linesSpoken = 0
     private val OPENER_MAX_WAIT_MS = 2500L // cap the nav-start opener's wait for its romanized road name
 
     fun speak(text: String, interrupt: Boolean = false, ignoreMute: Boolean = false) {
@@ -478,6 +480,7 @@ class VoiceGuide @Inject constructor(
             runCatching { onMuted?.invoke(text) }
             return
         }
+        linesSpoken++
         // The line itself, only when a developer asks (adb shell setprop log.tag.VelaSpeak DEBUG):
         // it names stops and streets, which no log carries otherwise.
         runCatching { if (android.util.Log.isLoggable("VelaSpeak", android.util.Log.DEBUG)) android.util.Log.d("VelaSpeak", text) }
@@ -535,20 +538,25 @@ class VoiceGuide @Inject constructor(
     fun speakOpener(text: String) {
         val token = ++openerToken
         val deadline = SystemClock.elapsedRealtime() + OPENER_MAX_WAIT_MS
+        val spokenBefore = linesSpoken
         fun attempt() {
             if (token != openerToken) return // a newer start / a stop superseded this opener
-            val covered = roadNameLatin.keys.any { it.isNotEmpty() && text.contains(it) }
-            val ready = covered || !hasForeignRun(text) || SystemClock.elapsedRealtime() >= deadline
+            // Only a name in a script the speaking voice cannot read waits: a Russian voice reads
+            // a Cyrillic street as it is, and waited the whole 2.5 s for a romanization it never uses.
+            val ready = !SpokenScript.waitsForLatin(text, speakingLang(), roadNameLatin) || SystemClock.elapsedRealtime() >= deadline
             // Urgent: nothing is playing at a start, and it must not wait for the voice to load at
             // background priority or behind prepare-ahead work (9 s on a cold start, 4a 2026-10-03).
-            if (ready) speak(text, interrupt = true) else focusHandler.postDelayed(::attempt, 200)
+            // A line the drive said while the opener waited is not cut off: the opener follows it.
+            if (ready) speak(text, interrupt = linesSpoken == spokenBefore) else focusHandler.postDelayed(::attempt, 200)
         }
         attempt()
     }
 
-    /** True if [text] has a letter in a script other than Latin (so an English opener never waits). */
-    private fun hasForeignRun(text: String): Boolean = text.any {
-        Character.isLetter(it) && Character.UnicodeScript.of(it.code) != Character.UnicodeScript.LATIN
+    /** The language of the voice that speaks the next line, as [speakNow] picks it. */
+    private fun speakingLang(): String {
+        val t = targetLang()
+        val n = neural
+        return if (useNeural && n != null) n.voiceLanguage ?: t else t
     }
 
     private fun speakNow(text: String, interrupt: Boolean) {

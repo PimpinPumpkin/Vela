@@ -8472,7 +8472,11 @@ A road name can be in a different script than the guidance language.
   at the nav zoom: 100 to 430 features, 14 to 58 ms). When a full pass adds nothing and the
   dictionary is still empty, the region's names are all Latin and the warm-up settles at once.
 - The navigation opener is held up to `OPENER_MAX_WAIT_MS` (2.5 s), retrying every 200 ms, until
-  the dictionary covers its road. An opener with no non-Latin letter never waits.
+  the dictionary covers its road, only when it has a letter the speaking voice cannot read
+  (`SpokenScript.waitsForLatin`: neither the voice's own script nor Latin). A Russian voice reads
+  a Cyrillic street as it is, and waited the whole 2.5 s for a romanization it never uses. An
+  opener that waited is said without interrupting when the drive spoke a line meanwhile: it cut
+  the first turn's far line off, which then went unsaid.
 - Road labels use `roadLabelTextField()`, by Settings > Map > Names on the map (`MapNames`,
   pref `map_names`, issue #738): for a Latin-script UI `coalesce(name:en, name:latin, name)`
   (`english_latin`, the default), `coalesce(name:en, name)` (`english_local`, what Google shows),
