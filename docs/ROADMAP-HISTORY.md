@@ -79,6 +79,7 @@ says so.
 
 ### October 2026
 
+- Street View is the first tile of a place's photo strip, so it can be found from a place (#724).
 - Driving mode on the phone (#727): the map alone in the drive's layout with no route, with the
   speed box, the voice button, a locate button and the search bar, from the layers menu or as the
   view Vela starts in. Built. The speed and plate camera alerts, which a drive

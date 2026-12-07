@@ -224,8 +224,6 @@ one has turned into work, the item is named.
 
 Things reviewers got stuck on, each small:
 
-- Street View could not be found on a place (#724). Fixed: the place sheet's photo strip starts
-  with the Street View tile.
 - A typed search returned a different place from the one autocomplete offered for the same
   text.
 - Android Auto was reported as missing, which in a car is true today: see "Android Auto without
@@ -233,9 +231,25 @@ Things reviewers got stuck on, each small:
 
 ## In progress
 
-Nothing on a branch at the moment (2026-10-12). Contributor pull requests are read in full and
-built here before they land; what each one still needs is under "Built, not yet checked on a
-drive".
+On branches, waiting for checks on a phone or a car:
+
+- `car/live-map-2`: the car screen's map drawn live by MapLibre at up to 60 frames a second,
+  with the still-picture map as a fallback; the phone shows the next turn in place of its map
+  while a car screen is up; the car map follows "Road behind you".
+- `feat/light-in-bubble-2`: the blue street bubble at the next turn shows the light or stop sign
+  the turn is at.
+- `feat/countdown-dismiss`: a prompt that goes away by itself shows the time left on the button
+  that acts when it runs out.
+- `feat/stop-continue`, on top of `feat/countdown-dismiss`: a drive waits at each stop it
+  reaches, and the next leg starts on Continue, after 30 seconds, or when the car drives off.
+
+Parked: `aa-media-card` (navigation on the car's media screen), `sdk37` (a trial build against
+SDK 37 and OkHttp 5.5), `tts/phonemizer` (tools that read text as the Piper voices do and score
+another phonemizer against eSpeak) and `docs/aa-projection` (Android Auto docs for Gearslip and
+myCar).
+
+Contributor pull requests are read in full and built here before they land; what each one still
+needs is under "Built, not yet checked on a drive".
 
 ## Next up
 
@@ -262,12 +276,23 @@ Small items, one pull request each.
 - More places sources for the open bake: chamber-of-commerce member lists and municipal
   business-license registers, one scraper per source. The survey under "Vela's own record of
   what is still open" says how thin those registers are.
-- A Takeout CSV import runs as a plain coroutine: no Cancel, no foreground service, and the
-  list is written only at the end, so a 2,000-row file is a quarter hour the process must
-  survive. Run it through `downloadLaunch` with a Cancel on the status card.
+- A Takeout CSV import runs in the view model's scope and saves as it goes, with no Cancel and
+  no foreground service, so a 2,000-row file is a quarter hour the process must survive. Run it
+  through `downloadLaunch` with a Cancel on the status card.
 - The blind-travel hold short of a turn (#745) holds the arrow, but the engine still advances
   the step and says the turn line from the held point once the reckoned speed is over 6 m/s.
-- A stop whose pin finds no mark on the line pro-rates its countdown over two legs.
+- A stop whose pin finds no mark on the route shows no time or distance on the drive bar (SPEC
+  4.4, `nextStop`).
+- On a trip with stops, Android Auto and the notification show the step after the stop while the
+  phone's turn card shows the stop (`stopFirst`).
+- A trip with stops gets no avoiding route without Google or a downloaded region (#878).
+- Offline, a downloaded region beside the mounted one draws blank (#902).
+- The on-phone router's ferry legs are not phrased "Take the ferry" (#824).
+- The drive's `location:` note (#818, `SettingsDump.location`) comes out empty in recent trip
+  exports. It should list the providers that are on and GrapheneOS's location choices.
+- Pin addresses: house-number tiles baked in CI and served as static files, asked before
+  Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
+  them today), asked before the two-house estimate (SPEC 3.1).
 - The car map does not follow a map look change while connected; the look loaded with the
   surface stays until the next size change. Offline with a look that was never cached, the
   car gets no style at all, where the phone falls back to the bundled one. A session that
@@ -306,9 +331,6 @@ Small items, one pull request each.
 - A "download this region" nudge when an avoid option is on, Google cannot be reached and no
   downloaded region covers the trip.
 - Parking: a note or photo on the saved spot.
-- A resumed drive keeps its stops. After the app is killed mid-drive, the resume offer restores
-  the destination, label and mode only: the remaining stops and a saved route's hidden points
-  are gone (`NavController.persistNav`).
 - Street View: walking can step to a neighbor from a different year (the neighbor graph
   carries no date), higher-zoom tiles on pinch-in, and hiding the pill where there is no
   coverage.
@@ -318,7 +340,9 @@ Small items, one pull request each.
 - D-pad hardware pass on a real keypad phone: pan step, OK-hold threshold, focus ring
   visibility, traversal order, page scroll on the full-screen reviews page. Device tests 04 to
   06 in `dpad_test_suite/` count key presses for one screen size and need target-seeking
-  navigation, as tests 01 and 02 have.
+  navigation, as tests 01 and 02 have. The overflow button on a recent search row sits inside
+  the focused row, as on every `SuggestionRow`, so a recent row has no key path to Remove from
+  history (#765).
 - Voice library. Host the catalog (`PiperCatalog`) on the signed `calibration.json` so new
   voices need no app release, with the download host pinned in the allowlist. A preview
   button. One shared `espeak-ng-data` folder (about 10 MB a voice). Larger dictation models.
@@ -1414,10 +1438,8 @@ Found reading everything since 0.4.1912 and not fixed yet.
 - The car map looks choppy next to OsmAnd in Gearslip and its forks (Gearslip #99, issue 179).
   It is drawn by `MapSnapshotter`, one still picture at a time: the render loop ticks every 70 ms
   (`TICK_MS`), so it tops out near 14 frames a second, and each snapshot took 37 ms median, 51
-  ms at the 90th percentile, on a 4a at 1280 x 720. A small step: a shorter tick, measured on the
-  Desktop Head Unit for frame rate and heat. The real fix: a live `MapView` drawn into the car's
-  surface through a `VirtualDisplay`, a rewrite of `CarMapRenderer`. Car work waits behind the
-  phone app.
+  ms at the 90th percentile, on a 4a at 1280 x 720. A live map drawn into the car's surface is
+  on the branch `car/live-map-2` (In progress).
 
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a
@@ -1455,9 +1477,6 @@ Found reading everything since 0.4.1912 and not fixed yet.
   ones. Not started. The order and hidden set are keyed by the chip's query, so a custom chip
   would fit the same store; the open questions are the icon and what the offline store expands
   for a word it does not know.
-- `?cid=` links (#796): `maps.google.com/?cid=<id>` names nothing and Google answers it with a
-  page, not a redirect, so opening one needs the hidden page load the reviews panel already
-  does, reading the place off the page's final URL. Not started; short share links open.
 - The car's layers follow the phone's switches while connected (#749): the car builds its map
   once per connection, so a Traffic layer switched on afterward shows only after a reconnect.
   Not started.
