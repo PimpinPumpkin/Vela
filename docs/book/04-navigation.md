@@ -256,8 +256,10 @@ text.
 In English, route numbers are said the way drivers and Google say them, letters included:
 "Continue on I two eighty South", "Keep left to stay on US one oh one North", "Merge onto I five
 oh five North", and "CA 113" as "State Route one thirteen". A round hundred is "five hundred".
-Right after "toward" an Interstate is "Interstate 80": the voice runs "toward I" into one word
-and the I is lost. Exit numbers of three or four digits are said in pairs too: "take the one
+An Interstate is the letter I every time, stressed: the text the voice gets says "eye", because
+a lone "I" is read as the unstressed pronoun. "Take the 72 exit toward I 80" is one phrase, with
+no pause before "toward": after a pause the voice dropped the first sound of "toward" and ran the
+I into it. Exit numbers of three or four digits are said in pairs too: "take the one
 eighty six exit", "exit five nineteen B". Distances and house numbers stay plain numbers. The
 banner, the road pill and the car screen keep the written "I 280" ([SPEC
 9.1](../../SPEC.md#91-spoken-guidance)).

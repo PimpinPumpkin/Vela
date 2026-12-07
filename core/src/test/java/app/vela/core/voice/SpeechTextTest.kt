@@ -139,6 +139,7 @@ class SpeechTextTest {
         assertEquals("I five oh five", route("I 505"))
         assertEquals("US one oh one", route("US 101"))
         assertEquals("I two eighty", route("I 280"))
+        assertEquals("eye two eighty", route("eye 280")) // the spoken Interstate (expandForSpeech)
         assertEquals("I six eighty", route("I 680"))
         assertEquals("State Route one thirteen", route("State Route 113"))
         assertEquals("Interstate two eighty", route("Interstate 280"))

@@ -497,16 +497,19 @@ object EnNavStrings : NavStrings {
         return "$n$suffix"
     }
 
-    /** Whole-word road abbreviation → spoken form, route refs as drivers say them ("I 280" → "I two
-     *  eighty", "CA 113" → "State Route one thirteen"), and 3-digit street ordinals ("128th" → "one
+    /** Whole-word road abbreviation → spoken form, route refs as drivers say them ("I 280" → "eye
+     *  two eighty", "CA 113" → "State Route one thirteen"), and 3-digit street ordinals ("128th" → "one
      *  twenty eighth"). English-scoped; the display text keeps the written forms. */
     override fun expandForSpeech(text: String): String {
         var s = text
-        // An Interstate, "I 80" or "I-80", is "I 80" as Google says it. Right after "toward" the
-        // voice runs "toward I" into one word and the I is lost ("toward 80"), so there it is
-        // "Interstate 80".
-        s = EN_TOWARD_INTERSTATE.replace(s) { "${it.groupValues[1]} Interstate ${it.groupValues[2]}" }
-        s = EN_INTERSTATE.replace(s) { "I ${it.groupValues[1]}" }
+        // An Interstate, "I 80" or "I-80", is the letter I and its number everywhere, as Google
+        // says it. It is written "eye": eSpeak reads a lone "I" as the unstressed pronoun, which
+        // the voice ran into the word before it ("toward I 80" heard as "toward a 80"), and "eye"
+        // as the stressed letter. With the dial `interstateEye` off it is "I 80", and "Interstate
+        // 80" right after "toward", the older way.
+        val eye = app.vela.core.config.CalibrationStore.latest.tune("interstateEye", 1.0) >= 0.5
+        if (!eye) s = EN_TOWARD_INTERSTATE.replace(s) { "${it.groupValues[1]} Interstate ${it.groupValues[2]}" }
+        s = EN_INTERSTATE.replace(s) { (if (eye) "eye " else "I ") + it.groupValues[1] }
         s = EN_US_HYPHEN.replace(s) { "US ${it.groupValues[1]}" }
         // State/province highway refs (CA 99, CA-99, SR 99) → "State Route N". Reading the bare
         // 2-letter code (e.g. "CA") makes espeak's G2P mangle the K/C onset. Runs AFTER I/US so those keep
@@ -520,8 +523,11 @@ object EnNavStrings : NavStrings {
         // 2026-07-11). The comma is a fragment boundary (see SpeechText.speechFragments), so the
         // model phonemizes "take the ramp" in isolation, where it's right, and reads the
         // destination as its own beat (Google pauses there too). "toward" only appears on ramp/
-        // exit/highway-sign steps, so plain turns ("... onto Main St") are untouched.
-        s = Regex(" toward ", RegexOption.IGNORE_CASE).replace(s, ", toward ")
+        // exit/highway-sign steps, so plain turns ("... onto Main St") are untouched. Not before an
+        // Interstate: a clause that opens with "toward" loses its first sound, and the I after it
+        // ran into it ("toward I 80" heard as "or die 80"). Said in one breath with the clause
+        // before it, "toward eye 80" is heard (SPEC 9.1 has the counts).
+        s = (if (eye) EN_TOWARD_NOT_INTERSTATE else EN_TOWARD).replace(s, ", toward ")
         // "Take exit 186" mis-vowels the same way ("tacake") now that the short repeat forms can
         // end right after the number - "take the ..." is the onset espeak reliably gets right
         // (user ear-report 2026-07-16), so speak it as "take the 186 exit". Display keeps
@@ -552,9 +558,13 @@ private val EN_AT_LEAD = Regex("""^At [^,]+, """)
 /** "Take exit 72B", the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
 private val EN_EXIT_HEAD = Regex("""Take exit (\S+)""")
 
-/** Route refs as [EnNavStrings.expandForSpeech] rewrites them: "toward I 80", "I 80" or "I-80",
+/** Route refs as [EnNavStrings.expandForSpeech] rewrites them: "toward I 80" (dial off), "I 80" or "I-80",
  *  "US-50", "CA 113" or "SR 99" (a known state or province code, up to four digits), "CA-99". */
 private val EN_TOWARD_INTERSTATE = Regex("""\b([Tt]oward) I[ -](\d+)""")
+/** " toward " where [EnNavStrings.expandForSpeech] puts a comma before it; the second form leaves
+ *  out the one before an Interstate ("toward eye 80"). */
+private val EN_TOWARD = Regex(" toward ", RegexOption.IGNORE_CASE)
+private val EN_TOWARD_NOT_INTERSTATE = Regex(""" toward (?!eye \d)""", RegexOption.IGNORE_CASE)
 private val EN_INTERSTATE = Regex("""\bI[ -](\d+)""")
 private val EN_US_HYPHEN = Regex("""\bUS-(\d+)""")
 private val EN_STATE_ROUTE = Regex("""\b(?:${(app.vela.core.nav.STATE_PROVINCE + "SR").joinToString("|")}) (\d{1,4})\b""")

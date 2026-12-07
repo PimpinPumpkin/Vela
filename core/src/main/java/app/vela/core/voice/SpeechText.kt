@@ -106,8 +106,8 @@ object SpeechText {
      * pairs: "I 280" as "I two eighty", "US 101" as "US one oh one", "State Route 113" as "State
      * Route one thirteen", a round hundred as "five hundred". Four digits read the same way:
      * 1150 is "eleven fifty", 1100 "eleven hundred", 2005 "twenty oh five", 2000 "two thousand".
-     * Only a number right after a route word (I, Interstate, US, SR, State Route, Route, Highway,
-     * Hwy) is touched, so distances, house numbers, counts and times keep the phonemizer's own
+     * Only a number right after a route word (I, eye, Interstate, US, SR, State Route, Route,
+     * Highway, Hwy) is touched, so distances, house numbers, counts and times keep the phonemizer's own
      * reading; exit numbers are [spokenExitNumbers]. One and two digit numbers are left alone: the
      * phonemizer says them right.
      */
@@ -254,7 +254,7 @@ object SpeechText {
     private val STREET_ORDINAL = Regex("\\b([1-9])(\\d\\d)(?:st|nd|rd|th)\\b")
     // A route word, one space, then a whole three or four digit number ("State Route 113" matches
     // at "Route"). Not "I 505B" or "Route 505.5".
-    private val ROUTE_NUMBER = Regex("""\b(I|Interstate|US|SR|Route|Highway|Hwy) ([1-9]\d{2,3})\b(?!\.\d)""")
+    private val ROUTE_NUMBER = Regex("""\b(I|eye|Interstate|US|SR|Route|Highway|Hwy) ([1-9]\d{2,3})\b(?!\.\d)""")
     // An exit number of three or four digits and an optional letter, in "the 186 exit" and after
     // "exit" ("Exit 519B toward"), never a distance ("exit 300 feet").
     private val EXIT_NUMBER_BEFORE = Regex("""\b(the )([1-9]\d{2,3})([A-Z]?)( exit)\b""")

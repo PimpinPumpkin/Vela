@@ -1134,9 +1134,10 @@ off the list when it has been.
   Nominatim; OSM's `addr:interpolation` lines in the place packs (the bake drops them today),
   asked before the two-house estimate.
 - Highway numbers in the voice (SPEC 9.1, `expandForSpeech`, `SpeechText.spokenRouteNumbers`):
-  "I 280" said "I two eighty", "Interstate 80" after "toward", "CA 113" as "State Route one
-  thirteen". Unit tests and Whisper transcripts of the HFC voice on a desktop. Not yet heard on a
-  phone or a drive, nor through a phone's own speech engine.
+  "I 280" said "I two eighty" with the I stressed everywhere, "toward I 80" in one phrase, "CA
+  113" as "State Route one thirteen". Unit tests and Whisper transcripts of three Piper voices
+  (HFC Female, Lessac, HFC Male) on a desktop. Not yet heard on a phone or a drive, nor through a
+  phone's own speech engine, which is also handed "eye".
 - A ref whose number has five digits or more is a road's ID, never a route (SPEC 4.6,
   `isRouteId`, dial `routeIdDigits`): no shield on the card or the map, no road pill, no spoken
   number. Unit tests and the recorded-drive replay. Not yet seen on a phone or a drive.

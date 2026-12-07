@@ -154,16 +154,21 @@ class NavStringsTest {
 
     @Test fun `route refs are spoken the way drivers say them`() {
         val en = EnNavStrings
-        // An Interstate is "I", written with a space or a hyphen.
-        assertEquals("Continue on I two eighty South for 4 miles", en.expandForSpeech("Continue on I 280 South for 4 miles"))
-        assertEquals("Merge onto I five oh five North", en.expandForSpeech("Merge onto I-505 North"))
-        assertEquals("Keep left to stay on I six eighty North", en.expandForSpeech("Keep left to stay on I 680 N"))
-        assertEquals("Continue on I 80 East for 9 miles", en.expandForSpeech("Continue on I 80 East for 9 miles"))
-        // After "toward" it is "Interstate": "toward I" runs together and the I is not heard.
-        assertEquals("In half a mile, use the right 3 lanes to take the 72 exit, toward Interstate 80",
+        // An Interstate is the stressed letter I, written "eye" for the voice, with a space or a
+        // hyphen in the ref.
+        assertEquals("Continue on eye two eighty South for 4 miles", en.expandForSpeech("Continue on I 280 South for 4 miles"))
+        assertEquals("Merge onto eye five oh five North", en.expandForSpeech("Merge onto I-505 North"))
+        assertEquals("Keep left to stay on eye six eighty North", en.expandForSpeech("Keep left to stay on I 680 N"))
+        assertEquals("Continue on eye 80 East for 9 miles", en.expandForSpeech("Continue on I 80 East for 9 miles"))
+        // After "toward" it is the same, said in one breath with the clause before it: no comma
+        // before "toward", where the voice ran "toward I" together and the I was lost.
+        assertEquals("In half a mile, use the right 3 lanes to take the 72 exit toward eye 80",
             en.expandForSpeech("In half a mile, use the right 3 lanes to take exit 72 toward I 80"))
-        assertEquals("Take the ramp, toward Interstate 5 North", en.expandForSpeech("Take the ramp toward I-5 N"))
-        assertEquals("Keep right, toward Interstate two eighty South", en.expandForSpeech("Keep right toward I 280 South"))
+        assertEquals("Take the ramp toward eye 5 North", en.expandForSpeech("Take the ramp toward I-5 N"))
+        assertEquals("Keep right toward eye two eighty South", en.expandForSpeech("Keep right toward I 280 South"))
+        assertEquals("Keep left toward eye 80 East: Sacramento", en.expandForSpeech("Keep left toward I-80 E: Sacramento"))
+        // A town after "toward" keeps the comma, and so does an Interstate later in the sign.
+        assertEquals("take the 4A exit, toward Davis, eye 80 West", en.expandForSpeech("Take exit 4A toward Davis, I 80 W"))
         // US routes and state routes, with a space or a hyphen.
         assertEquals("Keep left to stay on US one oh one North", en.expandForSpeech("Keep left to stay on US 101 North"))
         assertEquals("Merge onto US 50 East", en.expandForSpeech("Merge onto US-50 E"))
@@ -173,6 +178,16 @@ class NavStringsTest {
         assertEquals("Merge onto State Route 99", en.expandForSpeech("Merge onto SR 99"))
         assertEquals("Turn left onto State Route one thirteen", en.expandForSpeech("Turn left onto State Route 113"))
         assertEquals("Turn right onto Highway one oh one", en.expandForSpeech("Turn right onto Hwy 101"))
+    }
+
+    @Test fun `the dial puts back I and Interstate after toward`() {
+        app.vela.core.config.TuneOverride.reader = { if (it == "interstateEye") 0.0 else null }
+        try {
+            assertEquals("Take the ramp, toward Interstate 5 North", EnNavStrings.expandForSpeech("Take the ramp toward I-5 N"))
+            assertEquals("Continue on I two eighty South for 4 miles", EnNavStrings.expandForSpeech("Continue on I 280 South for 4 miles"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
     }
 
     @Test fun `numbers that are not route numbers keep their reading`() {

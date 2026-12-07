@@ -8202,10 +8202,19 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   look, and a test.
 - `expandForSpeech` (English) puts a comma before " toward " and speaks route refs written with
   a space or a hyphen. Only the spoken text changes: the banner, the road pill and the car
-  screen keep "I 280" and "CA 113". An Interstate is "I 80", as Google says it, and "Interstate
-  80" right after "toward", where the voice runs "toward I" into one word. With the HFC voice on
-  fixture lines, Whisper heard the I after "toward" in 9 of 15 renders, "Interstate" there in
-  12 of 12, and the I in other places in 31 of 33. "US-50" is "US 50". A state or provincial
+  screen keep "I 280" and "CA 113". An Interstate is the letter I and its number everywhere, as
+  Google says it, written "eye" for the voice ("eye 80", "eye two eighty"): eSpeak reads a lone
+  "I" as the unstressed pronoun and "eye" as the stressed letter. Before an Interstate "toward"
+  gets no comma, so "take the 72 exit toward eye 80" is one phrase: a phrase that opens with
+  "toward" loses its first sound, and the I ran into it. Dial `interstateEye` (11.5); off, it
+  is "I 80", and "Interstate 80" after a comma following "toward". On six fixture lines with
+  "toward" and an Interstate, four renders each at speed 0.8, Whisper large-v2 heard the I in
+  24 of 24 with each of HFC Female, Lessac and HFC Male. Before: "I" after the comma 18, 24 and
+  23 of 24; "Interstate" after the comma 21, 24 and 24; "I" in one phrase 23, 24 and 20 (the
+  pronoun came out as "a"). With the comma, HFC Female's "toward" itself was heard in 3 of 24;
+  in one phrase, in 24. On four lines with an Interstate elsewhere, "eye" was heard in 16, 16
+  and 15 of 16, "I" in 15, 16 and 14. A glottal stop before the I was heard as "tie". "US-50"
+  is "US 50". A state or provincial
   code ("CA 113", "SR 99", "CA-99") is "State Route": the bare code mangled its consonant. With
   a space only a known code (`STATE_PROVINCE`, or SR) with up to four digits counts, so an
   address's "CA 95616" is left alone.
@@ -8221,7 +8230,7 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   word, a number, or a comma, colon, semicolon or '&'. "Ct" is "Court" only as written, so "CT
   Imaging" keeps its letters.
 - `SpeechText.spokenRouteNumbers` (English) reads a three or four digit number after a route
-  word (I, Interstate, US, SR, Route, Highway, Hwy) in pairs, as US drivers and Google do: "I
+  word (I, eye, Interstate, US, SR, Route, Highway, Hwy) in pairs, as US drivers and Google do: "I
   280" as "I two eighty", "US 101" as "US one oh one", "I 505" as "I five oh five", a round
   hundred as "five hundred", 2005 as "twenty oh five". Distances, counts and house numbers keep
   the phonemizer's reading, as do one and two digit refs.
@@ -9816,6 +9825,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gyroTraceAt` | unset | none | adb-only | `GyroTurn.kt` | the `elapsedRealtime` in ms at which the played trace's `t_ms` 0 falls; MockDrive sets it at a trip's first fix |
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
+| `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
