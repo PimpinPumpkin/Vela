@@ -577,10 +577,10 @@ A `maps.app.goo.gl` link fetched logged out redirects to
 (or off the older `/maps/placelists/list/<id>` page), and `GoogleMapsDataSource.importList`
 builds the getlist request from it: `pb=!1m4!1s<id>!2e1!3m1!1e1!2e2!3e2!4i<LIST_PAGE_SIZE>!28e2!16b1`,
 with no token from the page; the endpoint answers from the id alone (971 of 971 at 5000,
-2026-10-12). The share page used to embed that request as a link with a session token and the
-page's own count (`!4i500`); since 2026-10 it carries only the id, which is why a link's page
-is read only when its form carries no id, and then the embedded link is lifted by regex, its
-`&amp;` unescaped and its count raised to `LIST_PAGE_SIZE` (5000, issue #755). The reply rides
+2026-10-12). The share page carries only the id. A link's page is read only when its form
+carries no id: an older page embeds the request as a link with a session token and the page's
+own count (`!4i500`), lifted by regex, its `&amp;` unescaped and its count raised to
+`LIST_PAGE_SIZE` (5000, issue #755). The reply rides
 the large-reply client. The view model hands `importList` the resolved target, not the short
 link. Response after the guard
 (`EntityListParser`): `root[0][4]` title, `[5]` description, `[3][0]` author, `[8]` items.
@@ -2714,11 +2714,10 @@ nearest point.
 
 Moving with a bearing to trust (at `headingMinMps` or faster, a fix rated `HEADING_MAX_ACC_M` or better), a window match more than
 `JUMP_COURSE_M` (80 m) ahead must run within `JUMP_COURSE_DEG` (60 degrees) of the car's course.
-A loop ramp passes back beside its own entrance: its far side, 3 m from the fix while the ramp
-the car was on was 10 m off, scored better, progress jumped 346 m, and the car read as driving
-against the route and was rerouted on the ramp it was told to take (user drive 2026-12-02;
-replayed on that drive's inputs, the jump and the reroute are gone and the loop and the merge
-after it raise no hit). A far match the car's way, as after a GPS gap, is still taken.
+A loop ramp passes back beside its own entrance: without this its far side, 3 m from the fix
+while the ramp the car is on is 10 m off, scores better, progress jumps 346 m, and the car reads
+as driving against the route and is rerouted on the ramp it was told to take. A far match the
+car's way, as after a GPS gap, is still taken.
 
 A route whose start lies within `ARRIVE_PROX_M` (40 m) of its end, and under a third of its
 length from it, is a round trip (`NavEngine.loopGuardM`). Until progress is a third of the way
@@ -2757,22 +2756,22 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   light between tall buildings was read crawling backward along its own route at 2.7 to
   3.9 m/s for three fixes, on the line, and was rerouted three times in 50 s.
   A course within 60 degrees of the route's bearing `HEADING_NEAR_M` (25 m) ahead or behind is
-  not against it.
+  not against it: mid-turn the course has swung while the fix still projects before the corner,
+  or not swung enough once it projects past it, and a turn the route makes, taken as told, would
+  read as driving against it. A wrong turn points away from the road on both sides of the corner
+  and still counts.
 - Straight on where the route turns: a moving fix (from `HEADING_MIN_MPS`) a quarter-corridor or
   more off the line, whose course is within `STRAIGHT_ON_DEG` (12) of the route's bearing
   `HEADING_NEAR_M` behind and against its bearing `HEADING_NEAR_M` ahead, and ahead of the point
   it projects to along the road behind by at least `STRAIGHT_AHEAD_SHARE` (0.5) of its distance
   off, is two hits. A car short of the corner sits beside the line: in its lane on a wide road it
   is a quarter-corridor off with a good fix (8 m against 6 m with a 3 m fix), and without the
-  share every turn read as straight on from 25 m before the corner. Past the
-  corner the fix projects onto the corner, where the road behind still runs the car's way, so
-  the heading rule above never fired and the car had to get 40 m off over three fixes (7 s at
-  11 m/s past a Davis corner on a mock drive) first; now the reroute comes about two fixes after
-  the corner. A right turn from a stop with the fix lagging had swung 17 degrees one fix past the
-  corner, outside the 12. `NavEngineWrongTurnTest`, `NavEngineTurnFromStopTest`. Mid-turn the course has swung while the fix still projects before the corner,
-  or not swung enough once it projects past it, and a right turn from a stop, taken as told,
-  rerouted 3 s later (real drive 2026-11-17). A wrong turn points away from the road on both
-  sides of the corner and still counts.
+  share every turn reads as straight on from 25 m before the corner. Past the corner the fix
+  projects onto the corner, where the road behind still runs the car's way, so the heading rule
+  above does not fire. Without this rule the car has to get 40 m off over three fixes (7 s at
+  11 m/s past a Davis corner on a mock drive); with it the reroute comes about two fixes after
+  the corner. A right turn from a stop with the fix lagging swings 17 degrees one fix past the
+  corner, outside the 12. `NavEngineWrongTurnTest`, `NavEngineTurnFromStopTest`.
 - No reroute fires while both the route left and the straight-line distance to the destination
   are under `DEST_ZONE_M` (150 m). The request is held until the car leaves that zone.
 - Turn prompts are muted while off route.
@@ -2888,8 +2887,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   at a turn is kept in every value, and `upcomingPrompts` prepares the same lines.
 - The step advances at `v × 2.5 s` clamped to `ADVANCE_MIN_M` (5 m) to 90 m, so at a crawl or a
   standstill the card and the road name stay on the turn in hand until the car is at it. The
-  turn-now line is still said 25 m out, once (`TURN_NOW_SLOT` in `spoken`). Both used to happen
-  25 m out: a car waiting at a stop line 20 m short of a left turn was shown the turn after it.
+  turn-now line is still said 25 m out, once (`TURN_NOW_SLOT` in `spoken`). Advanced at 25 m
+  too, the card would show a car waiting at a stop line 20 m short of a left turn the turn after
+  it.
 - A step's first prompt carries lane guidance. Its approach repeats speak
   `NavStrings.repeatShort`. Its line at the turn, and a "then" that names it, speak
   `repeatWithRoute` for a ramp, fork or keep: the head and the first route number on its sign
@@ -3262,8 +3262,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   steps carry under 70% of the route's duration. So every fold of one step into another (a
   via's boundary steps and an exit complex in `RouteGeometry`, the on-device chain's leg
   joints, renames) keeps the folded step's time as well as its length; a via's DEPART carries
-  the minutes from the stop to the next turn, and dropping it ran a trip through one stop a
-  fifth short (2026-10-10).
+  the minutes from the stop to the next turn; without it a trip through one stop reads a fifth
+  short.
 - Turn card shields (`TurnCard.roadSigns`, `core/nav/TurnCard.kt`): the exit tab (`EXIT_RE`: a number with
   a digit after "exit" or the Romanian "ieșirea", so "the 1st exit onto" makes none), the
   maneuver's own ref with Google's direction (`shieldRef`) and every route number in the
@@ -3619,9 +3619,9 @@ own position (`onLocation`'s `fromFix`: not a dead-reckoned point, not a fix the
 refused), rated
 `RECHECK_MAX_ACC_M` (30 m) or better, with no off-route hits counted (`recheckFrom`). What it
 brings back is dropped unless the last such fix, at most `TRUSTED_FIX_MAX_AGE_MS` (5 s) old, lies
-within `CAR_ON_CANDIDATE_M` (50 m) of the candidate's first km (`startsAtCar`). A real drive
-downtown had dead reckoning carry the puck down a reroute's line the car had not taken, and a
-recheck from there swapped in a route 185 m behind the car. A degraded route (`RouteHeal.degraded`) is one
+within `CAR_ON_CANDIDATE_M` (50 m) of the candidate's first km (`startsAtCar`), so a recheck
+from a point dead reckoning carried down a line the car did not take cannot swap in a route
+behind the car. A degraded route (`RouteHeal.degraded`) is one
 with abbreviated steps, no live traffic, street names that fell short (`Route.namesShort`), or a
 reroute's matched stretches built without their lane detail (`Route.lanesShort`, dial
 `lanesHeal`).
@@ -3677,8 +3677,7 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   turn round, `doublesBack` on its own line), or loops off its road and back (`loopsBack`);
   with no course known it waits. A reroute that set every Google route aside for
   turning the car round adopts the open router's route, and that route keeps the open router's
-  way into the destination, which can be the street next to the right one (a real drive,
-  2026-11-17). Such a route is re-checked on the fast cadence, and down to
+  way into the destination, which can be the street next to the right one. Such a route is re-checked on the fast cadence, and down to
   `OFF_LINE_MIN_RECHECK_M` (300 m, dial `offLineRecheckM`) from the end instead of
   `MIN_RECHECK_DISTANCE_M`.
 - Same road (`RouteGeometry.sameRoad`: every point along the candidate, every 50 m or more
@@ -3860,9 +3859,9 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
 - GPS braking (`NavPuck.gpsBrake`): two fixes `BRAKE_MIN_GAP_S`..`BRAKE_MAX_GAP_S` (0.4 to 2.5 s)
   apart whose Doppler speeds fall by at least `BRAKE_MIN_MPS2` (0.8 m/s²), the later one under
   `BRAKE_BELOW_MPS` (20 m/s), set a deceleration (at most `BRAKE_MAX_MPS2`, 6 m/s²) that the speed
-  model's predict step takes until the next fix, when it is harder than the accelerometer's. The
-  settle above was gliding the arrow back at every stop (a real drive; mock stop at 2.5 m/s²: 5.6 m
-  past, 5.6 m back). With it the mock stop ends 0.7 m past with no glide back, at a cost of 0.3 m
+  model's predict step takes until the next fix, when it is harder than the accelerometer's. Without
+  it the settle above glides the arrow back at every stop (mock stop at 2.5 m/s²: 5.6 m past,
+  5.6 m back). With it the mock stop ends 0.7 m past with no glide back, at a cost of 0.3 m
   more behind in the 3 s after pull-away and 0.06 s more heading lag through the turn after. Dials
   `gpsBrake` (0 off) and `gpsBrakeBelow` (m/s).
 - The smoothing window's width eases toward its speed target with `PUCK_WIN_TAU_S` (2.5 s). On a
@@ -4307,7 +4306,7 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
   buttons hide as they do in a drive. The gate is
   published as `SearchGates.drivingChromeLive` for `DrivingChrome` and `NavCorner`, which get no
   parameter from `MapScreen`.
-- The browse follow flag is `FollowMe.on` (a holder, formerly a `MapScreen` local), so the mode's
+- The browse follow flag is `FollowMe.on` (a holder, not a `MapScreen` local), so the mode's
   locate button re-arms it as the browse locate button does; with no permission the tap asks.
 - A place or a route picked from search runs as usual: the chrome hides behind the sheet, the
   route picker and the drive, and the mode is still on when they close, so a drive that ends
@@ -4692,8 +4691,8 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 - Per frame only paint changes: the cut piece's gradient carries the cut at 1.6 m per texel.
   Route geometry is never moved per frame or on a short timer. The cut is a ramp a little over
   a texel wide (`NAV_CUT_SOFT`, an `interpolate` on `line-progress`), not a hard `step`: a
-  hard cut can only sit on a texel's edge, so it moved in 1.6 m jumps behind the arrow (user
-  drive 2026-12-02). The ramp changes the texel it covers a little each frame, so the edge
+  hard cut can only sit on a texel's edge, so it would move in 1.6 m jumps behind the arrow. The
+  ramp changes the texel it covers a little each frame, so the edge
   glides. With the trail off it fades from the ahead color made clear. Traffic edges past the
   ramp stay hard, and every other piece keeps its `step`.
 - The cut piece slides about every 300 m. A piece or window that already reaches the route's
@@ -4952,8 +4951,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   run off the screen's edge reaches the other way while its own side has no room
   (`turnCalloutSide`: its text measured bold at 13.5 dp, at most 12 em, plus 18 dp; 8 dp kept to
   the edge; checked every 150 ms, the feature re-sent only when the side changes). It goes back
-  once its own side has 16 dp more than it needs, so it does not flap. Before, a left turn near
-  the right edge had its street name cut off (user drive 2026-12-02). A roundabout's exit, bubble centered over its tail, steps into the new street
+  once its own side has 16 dp more than it needs, so it does not flap, and a left turn near the
+  right edge keeps its whole street name. A roundabout's exit, bubble centered over its tail, steps into the new street
   until 30 m clear (`TURN_CALLOUT_STEPS_M`, up to 60 m). That street leaves the white
   cross-street callouts.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge
@@ -4966,10 +4965,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - The main layers' filter is one `atM` threshold, lifted on re-upload over any callout whose
   street was already let go within 60 m.
 - `atM` is measured along the current route line, so a new line starts the threshold over
-  (`resetNavLabelsForLine`, at the top of the label effect). It used to be reset only when
-  navigation started, and a reroute, a healed route, an added stop or an accepted faster
-  route left every white callout of the new line hidden for as far as the old line had been
-  driven.
+  (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
+  a reroute, a healed route, an added stop or an accepted faster route would leave every white
+  callout of the new line hidden for as far as the old line had been driven.
 
 ### 4.10 Trips, replay and demo mode
 
@@ -6157,7 +6155,7 @@ when the feature ids match. Two requests at most.
   still names the place. A pair with a label pasted into the search box
   (`37.77,-122.42(Name`, with or without a space) drops the pin.
 - A whole Google Maps address in the search box (`MapLinkParser.isMapsUrl`: one token on a
-  Google host with a maps path) opens as that link. It used to be searched as text.
+  Google host with a maps path) opens as that link, not as a text search.
 
 #### Google My Maps
 
@@ -7221,8 +7219,7 @@ A tappable "© OpenStreetMap" label sits bottom-left under the scale bar in ever
 lifted over the nav bar, the minimized results bar and the free-drive speed box, and moves into
 the map strip in landscape. The scale bar (`ScaleBarReader`) is never hidden for the speed box:
 both rise by `SPEED_BOX_LIFT_DP` (78 dp) only while the box is drawn, moving without a route
-with Show speed on (`speedBoxLift`). The scale used to hide for two minutes after any motion
-while the map followed the dot, box or no box, and left the corner empty (issue #848). It opens `openstreetmap.org/copyright`. Never gate it on a chrome
+with Show speed on (`speedBoxLift`), so the corner is never left empty (issue #848). It opens `openstreetmap.org/copyright`. Never gate it on a chrome
 state: the ODbL asks for the credit wherever the map shows. MapLibre's own info button and logo
 are off. The satellite credit is a separate centered line, which adds Google where the Google
 deep layer shows. The label is `OsmCredit` in MapScreen.kt; driving mode draws its own above the
@@ -7809,7 +7806,7 @@ Every bake gets its extract through `scripts/fetch-pbf.sh`: a plain download, th
 redirects walked one hop at a time with a trailing slash dropped from a file name, then the
 region's dated files from the listings, newest first and then the one before it. Geofabrik keeps
 them in a folder of their own, `<parent>/<region>/<region>-YYMMDD.osm.pbf`, linked by full URLs
-(since 2026-11-19), and before that beside the `-latest` name, linked by name; both listings are
+(from 2026-11-19), or in older listings beside the `-latest` name, linked by name; both listings are
 read. This survives a Geofabrik that redirects `-latest.osm.pbf` in a circle or to a path that
 is not there. A `cut:` row's parent is downloaded the same way and the region cut out of it
 (7.2).
@@ -8342,8 +8339,8 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   of the alighting stop when the leg lists fewer than three stops; it posts a heads-up on the
   turn channel (id 45, 30 s) once per leg and the voice says it once (`transitAlertedLeg`).
   Arrival removes the ongoing card and posts a dismissable one (id 46); `TransitGuide.end`
-  (Done, End, closing the card) stops the service and clears it. Posting the arrival over the
-  detached ongoing card lost the race on a 4a, hence the separate id. A refused start leaves
+  (Done, End, closing the card) stops the service and clears it. The arrival has its own id, since one
+  posted over the detached ongoing card under the same id can be lost. A refused start leaves
   guidance in the app as before. A start that finds the guidance already ended promotes with a
   placeholder card ("Navigating") and stops at once (`TransitGuideService.startNotice`): a
   service started with `startForegroundService` that stops before `startForeground` takes the
@@ -9187,7 +9184,7 @@ or last chip scrolls the row all the way to that end.
   file's steps record the same road in `road`, so the turn card, the car and the mini map name
   it as the voice does; a matched or tile-named step keeps the name there. On the captured lines
   the tile census changed 33 of 983 steps and the replay study 4 of 556, each an Interstate or a
-  named freeway now said by its number (davis-1: "Merge onto I 80"); the recorded drives replay
+  named freeway said by its number (davis-1: "Merge onto I 80"); the recorded drives replay
   unchanged.
 - A number is followed by a compass letter when a guide sign gave one: "I 80 E".
   `signedHeading` reads it from the text of the step that entered the road ("toward I 80 East:
@@ -9781,7 +9778,7 @@ car does not gray Vela out while in gear.
   started with the phone UI closed has no controller and gets neither.
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
   badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
-  on the car screen" (`CarSpeed`, `car_speed_on`, default off, user 2026-10-15) draws the car's
+  on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
   own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a
   speedometer. The spoken speeding alert is a separate setting. The car's limit sign follows the
   phone's: the "SPEED LIMIT" rectangle in miles, the red-ring disc in kilometers, and a red
@@ -10013,13 +10010,13 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
 - The pano comes from the place's first search reply, else from its details reply
   (`PlaceDetails.svPanoId`, carried over in `mergeDetails` with its own yaw), else, for a Google
   listing only, from the nearest-pano lookup the Street View button makes, faced at the place
-  (`MapViewModel.thumbPano`, once the details are in; 2026-10-18, some businesses had no
-  thumbnail). Google was already asked about that listing by name, so the lookup's point tells
+  (`MapViewModel.thumbPano`, once the details are in), since some businesses have no pano in
+  either reply. Google was already asked about that listing by name, so the lookup's point tells
   it nothing new. A tapped building, a dropped pin and a saved point never trigger it.
 - With no picture to load by itself (no pano, Load photos off or on tap, or the picture failed),
   the window still shows, as the Street View figure over "360°" on the dark fill, and a tap
   opens the viewer through `openStreetView`, the card button's lookup; nothing is requested
-  before the tap (user 2026-10-18). Not for a drawn shape, and not with Google off or offline.
+  before the tap. Not for a drawn shape, and not with Google off or offline.
 
 ### 10.8 Content gating
 
@@ -10433,8 +10430,8 @@ Regressing one of these blocks a release.
   `TripStore.pruneExpired` deletes drives whose file was last written more than
   `TripRetention.KEEP_DAYS` (30) days ago, never the one recording, at launch
   (`MapViewModel.pruneOldTrips`, which opens the prefs itself: it runs from the constructor
-  before `settingsPrefs` is assigned, and reading that field there crashed every launch on a
-  test build) and at each drive's start; turning it on under Settings > Diagnostics prunes at once.
+  before `settingsPrefs` is assigned, where reading that field crashes the launch) and at each
+  drive's start; turning it on under Settings > Diagnostics prunes at once.
 - Settings > Privacy lists every switch that decides what Google is asked
   (`GoogleUsesSection`, shown while Google is on): the place source, what a place page loads,
   and what a route and a drive ask. Each row is a shared composable in
@@ -10648,7 +10645,7 @@ protect the ends weakly and destroy the geometry.
   picks with the system's save dialog (`CreateDocument("text/csv")`, `MapViewModel.saveTripTo`,
   named as the full share is, `tripFullFileName`). The file stays on the phone, so nothing is
   trimmed; it is how a trip reaches a computer over USB (`adb pull` from Downloads) without
-  passing through another app. Added 2026-10-18.
+  passing through another app.
 - The batch dialog has the same two: "Save to phone" writes the picked trips' full traces as one
   zip (`MapViewModel.saveTripsTo`, `CreateDocument("application/zip")`), and "Share full traces"
   sends that zip (`shareFullTripsZipIntent`). Each entry is named as a single full trace is
