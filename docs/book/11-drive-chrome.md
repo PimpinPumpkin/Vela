@@ -602,7 +602,9 @@ Material You.
 ### Stops during the drive
 
 At a stop the drive has reached, the turn card is the stop (`StopWaitCard`): the flag, "Arrived at
-Davis Food Co-op" and Continue, in the turn card's own colors and place. Nothing in `MapScreen`
+Davis Food Co-op" and Continue, in the turn card's own colors and place. Continue is a darker
+shade of the card with white text, and the countdown fills it white with the card's color as its
+text, so both halves read at about the card's own contrast. Nothing in `MapScreen`
 draws it: `NavTurnBanner` puts it where the turn card goes. When the wait ends the turn card
 comes back. When it ends is in [chapter 4](04-navigation.md).
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -212,7 +213,8 @@ fun CountdownCloseButton(
  * the far edge, as Android Auto draws a timed button. The label is drawn twice, in each part's own
  * on-color, so it reads on both. Without a countdown it is the plain filled pill. Built by hand
  * rather than as a Material `Button`, whose 48 dp touch box would put the fill outside the 40 dp
- * pill.
+ * pill. A pill on a surface that is not the theme's (the turn card's own green or teal) passes
+ * [colors] taken from that surface ([PillColors.onCard]).
  */
 @Composable
 fun CountdownPillButton(
@@ -220,12 +222,13 @@ fun CountdownPillButton(
     onClick: () -> Unit,
     countdown: PromptCountdown?,
     modifier: Modifier = Modifier,
+    colors: PillColors? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = scheme.primary
-    val fillInk = scheme.onPrimary
-    val base = if (countdown == null) fill else scheme.primaryContainer
-    val baseInk = if (countdown == null) fillInk else scheme.onPrimaryContainer
+    val fill = colors?.fill ?: scheme.primary
+    val fillInk = colors?.fillInk ?: scheme.onPrimary
+    val base = if (countdown == null) fill else colors?.base ?: scheme.primaryContainer
+    val baseInk = if (countdown == null) fillInk else colors?.baseInk ?: scheme.onPrimaryContainer
     val style = MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     val spoken = if (countdown == null) {
@@ -292,3 +295,19 @@ private const val CIRCLE_ALPHA = 0.5f
 /** The ring's faint end: 2:1 or more against each card. */
 private const val TAIL_ALPHA = 0.6f
 private const val PILL_OUTLINE_DP = 1.5f
+
+/**
+ * A [CountdownPillButton]'s colors: [fill] runs across the pill as the time runs out, over [base];
+ * each part draws the label in its own ink. The outline is [fill].
+ */
+data class PillColors(val fill: Color, val fillInk: Color, val base: Color, val baseInk: Color) {
+    companion object {
+        /** On a card with white text ([card], the turn card's green or teal): the unfilled part a
+         *  shade darker than the card with white text (10:1 on Vela's green), the fill white with
+         *  the card's color as its text (7:1). */
+        fun onCard(card: Color): PillColors =
+            PillColors(fill = Color.White, fillInk = card, base = lerp(card, Color.Black, CARD_BASE_DARKEN), baseInk = Color.White)
+
+        private const val CARD_BASE_DARKEN = 0.25f
+    }
+}

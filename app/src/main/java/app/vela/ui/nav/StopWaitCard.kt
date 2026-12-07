@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.vela.R
 import app.vela.core.nav.NavSession
 import app.vela.ui.CountdownPillButton
+import app.vela.ui.PillColors
 import app.vela.ui.icons.Sym
 import app.vela.ui.rememberPromptCountdown
 
@@ -32,7 +34,8 @@ import app.vela.ui.rememberPromptCountdown
  * wait's clock as a fill across it ([CountdownPillButton]); the drive keeps the time
  * ([NavSession.AtStop.sinceMs]), so a card drawn partway through starts with what is left, and the
  * leg starts at zero with the screen off too. It sits where the turn card sits and wears its
- * colors ([turnCardColors]).
+ * colors ([turnCardColors]); on Vela's own green or teal, Continue takes its colors from the card
+ * ([PillColors.onCard]), and with wallpaper colors the theme's.
  */
 @Composable
 fun StopWaitCard(at: NavSession.AtStop, onContinue: () -> Unit, modifier: Modifier = Modifier) {
@@ -67,6 +70,7 @@ fun StopWaitCard(at: NavSession.AtStop, onContinue: () -> Unit, modifier: Modifi
                 label = stringResource(R.string.nav_stop_continue),
                 onClick = onContinue,
                 countdown = clock,
+                colors = if (content == Color.White) PillColors.onCard(container) else null,
             )
         }
     }
