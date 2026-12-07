@@ -89,7 +89,7 @@ Two Gradle modules.
   offline stores, remote config, diagnostics. No MapLibre type and no Android UI type appears
   in it; coordinates convert at the view boundary. Compile-time switches are in `VelaConfig`.
 - `:app` is the Compose UI, MapLibre Native 13.6.1, the foreground navigation service, the
-  Android Auto service and the five hidden WebView scrapes. Root package `app.vela`,
+  Android Auto service and the six hidden WebView pages. Root package `app.vela`,
   application class `VelaApp`.
 
 `:app` reads `:core`; `:core` cannot read `:app`. A setting that must act inside `:core` is
@@ -192,7 +192,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   ui/theme/       AppTheme, Theme
   ui/             settings holders (section 2.3), SheetPalette, Format (Units), VelaMenu,
                   VelaDialog, DpadFocus, AdaptiveDensity, QuickCategories
-  web/            HiddenWebView and its five fetchers (WebDirectionsFetcher,
+  web/            HiddenWebView and its six pages (WebCidResolver, WebDirectionsFetcher,
                   WebPhotoFetcher, WebPopularTimesFetcher, WebReviewsFetcher,
                   WebStopDeparturesFetcher), ReviewsPanel, WebViewIdentity,
                   WebViewCookieJar, WebProxy, SessionRotation, GoogleStanding,
@@ -688,7 +688,7 @@ OkHttp (no GREASE, ECH or ALPS)
 
 #### WebViews
 
-- Every WebView (the five fetchers and the all-reviews page) calls
+- Every WebView (the six hidden pages and the all-reviews page) calls
   `app/web/WebViewIdentity.apply`. It sets the calibrated `userAgent` and, through
   androidx.webkit where the feature exists, user-agent metadata built from `secChUa`: the
   brands, mobile false, platform Windows 15.0.0, x86, 64-bit, form factor Desktop, and the full
@@ -859,7 +859,7 @@ page scrape on that session sends the token and gets the full list.
 
 #### `HiddenWebView`
 
-Five fetchers run Google's own pages anonymously, because a rendered page is served data a bare
+Six hidden pages run Google's own pages anonymously, because a rendered page is served data a bare
 request is not. Each subclasses `app/web/HiddenWebView` and is its URL, its extractor script
 and its parser.
 
@@ -870,6 +870,7 @@ and its parser.
 | `WebPopularTimesFetcher` (`popular`) | `google.com/?hl=en&gl=us`, then `sessionWarmUrl`, then a same-origin `fetch` of the details search URL | 22 s |
 | `WebDirectionsFetcher` (`directions`) | `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3?hl=<lang>&gl=us` | 20 s |
 | `WebStopDeparturesFetcher` (`stops`) | `/maps?cid=<cid>&hl=en&gl=us` | 20 s |
+| `WebCidResolver` | a `?cid=` link's page (`cidPageUrl`), read for the place it opens | see `WebCidResolver` |
 
 `cid` is the low half of the feature id as unsigned decimal. The page addresses are calibration
 fields (11): `placePageUrl` (`{CID}`, `{HL}`) for the reviews, photos and stops pages and the
@@ -1821,9 +1822,10 @@ no steps.
   have no step. Where a road goes on straight Google says "Slight left to stay on" the street,
   and the step stays. 45 covers OSRM's slight (20 to 40 degrees at its junction angle) and
   stays under `RENAME_TURN_DEG`. 60 is `RENAME_TURN_DEG`, under which Vela does not read a bend
-  as a turn, so a driver may take such a road for the street. 2 is OSRM's own ratio for telling
-  one turn from another (`DISTINCTION_RATIO`): a fork whose branches bend about alike (45
-  degrees left, 60 right) is a choice. A "continue" said left or right, and every other step
+  as a turn, so a driver may take such a road for the street. 1.8 (`RIVAL_RATIO`) sits under
+  OSRM's own ratio for telling one turn from another (`DISTINCTION_RATIO`, 2): a fork whose
+  branches bend about alike (45 degrees left, 60 right) is a choice, and a 30 degree curve with
+  a road 60 degrees the other way is the street's curve. A "continue" said left or right, and every other step
   type, is left alone. The map matcher's car steps take the same tests (`carSlight`, above). The open router's routes for the 46 stored Google lines have six such
   junctions, each with another way on (a road 0 to 45 degrees off straight on, or that fork, in
   Chicago), so no step there changes (`NamingStudyTest.replayCapturedLines` lists them).
@@ -2469,9 +2471,10 @@ not used during a drive, because the search page is never drawn then.
 
 Closing-soon warning (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
 checked at its own arrival, then the destination. Only the first place that closes within 60
-minutes after arrival, or before it, is spoken. A trip with stops arrives as one leg, so a
-stop's arrival is the trip's time scaled by the stop's along-route fraction (`stopArrivals`). A
-stop added during the drive is checked on the replanned route, waited for up to 20 s.
+minutes after arrival, or before it, is spoken. A stop's arrival (`stopArrivals`) is Google's
+time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the
+trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
+drive is checked on the replanned route, waited for up to 20 s.
 
 ### 4.5 Offline routing
 
@@ -6538,7 +6541,7 @@ prices under the Open Government Licence v3.0.
   place-pack results, places-archive results and a tapped open-data place all pass through that
   state, so the prices work with Google off. Results show at once and the prices land when the
   file is ready.
-- The car's search, nearby and search-along-route rows add the price as a second text line, US
+- The car's search and nearby rows add the price as a second text line, US
   and UK alike (rows allow two). Their results are no shared state, so each screen calls
   `UkFuelPrices.fill` (`FuelGb.fill`) after drawing them: it loads the store, and downloads the
   file, only when a row is a UK gas station without a price, and the screen redraws only if its
@@ -9226,7 +9229,7 @@ or last chip scrolls the row all the way to that end.
   (`speedBoxRightPx`) plus 8 dp and the FAB column, at least 96 dp. Every name is shortened
   by `RoadNameShort` ("W Covell Blvd"), and the text shrinks to 80 percent before it is
   ellipsized. Only the street word that closes the name is shortened: the last word, or the one
-  before a closing direction or a route number ("Russell Rd NE", "County Rd 98"); one inside the
+  before a closing direction or a route number ("Rhode Island Ave NE", "County Rd 98"); one inside the
   name stays ("Supreme Court Dr"). A name with a lowercase word English does not use ("Rue de la
   Place") is another language's and stays whole. The turn card and its "then" line shorten the road inside their text the same way
   (`RoadNameShort.inText`, the maneuver's `road`), and so does the car's step and its "Continue
@@ -10737,7 +10740,7 @@ carries `<prefix>-arm64.apk`, `-armv7.apk`, `-x86.apk`, `-x86_64.apk` and `<pref
   `armv7` as the Android chip names; an older Obtainium shows every file, the all-in-one first.
   Its x86 match also takes `x86_64` names, so a 32-bit x86 phone may be offered the x86_64 file.
 - The single APK leaves out Cronet's x86 libraries (108.4 MB). A per-chip build keeps them:
-  arm64 74.3 MB, armv7 35.4, x86 41.2, x86_64 41.5, all-in-one 121.9.
+  arm64 68.7 MB, armv7 27.4, x86 33.1, x86_64 34.6, all-in-one 118.2 (v0.5.3222).
 
 #### In-app updater
 
@@ -10842,8 +10845,10 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
   tab and on a push to the branch `feed-probe`.
 - Those two branches are triggers. They hold no work of their own, so they read as fully merged;
   deleting one removes that way of starting its test and nothing else.
-- `quarterly-data-refresh.yml` dispatches the rebakes of the building, address and speed limit
-  overlays every quarter. Routing is not in it, and place packs have their own monthly cron.
+- `quarterly-data-refresh.yml` is a manual full refresh: it dispatches the rebakes of the
+  building, address and speed limit overlays. It has no cron. The bake conductor starts those
+  bakes and the place packs (`poi-packs.yml`) on its own schedule (`tools/bake-schedule.json`).
+  Routing is not in it.
 
 #### On a device
 
