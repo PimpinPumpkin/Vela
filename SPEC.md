@@ -2503,7 +2503,8 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   - Steps with no GPS fix for 3 s widen the circle to at least a tenth of the distance walked
     since the last fix of 20 m or better (`inflate`): on steps alone the error grows with the
     distance. The accuracy circle is the model's (`accuracyM`).
-  - Steps are ignored for 5 s after a GPS fix at 4 m/s or more: a car's vibration is no walk.
+  - Steps are ignored for 5 s after a GPS fix whose speed is taken (below) at 4 m/s or more: a
+    car's vibration is no walk.
   - The tuning is a walker's (`Q_WALK`) while steps land, a car's otherwise.
   - `setprop debug.vela.tune.dotLog 1` logs each fix's distance to the dot, the circle, the
     learned step and the satellites' signal under `VelaDot`, in meters only.
@@ -2517,7 +2518,13 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     the fixes land relative to the dot (rate 0.2). When its offset is over 6 m and over 0.75 of the
     fixes' whole spread for 3 fixes in a row, the dot's uncertainty is widened to it (`inflate`)
     and the next fixes move it there. Scatter averages out; a dot that started 40 m out comes back
-    within about 6 s. A fix wider than 20 m (`DOPPLER_MAX_ACC_M`) gives no speed or course.
+    within about 6 s. A fix wider than 20 m (`DOPPLER_MAX_ACC_M`) gives no speed or course,
+    unless it and the fix before it, under `VEHICLE_RUN_GAP_S` (3 s) apart, both read at least
+    4 m/s with a speed accuracy of `WIDE_SPEED_MAX_ACC` (1.5 m/s) or better (or none given), on
+    courses under `VEHICLE_RUN_TURN_DEG` (60 degrees) apart (`vehicleRun`). Indoor scatter does not
+    hold that, and a car on 25 to 30 m fixes (a downtown street, a weak receiver) is then moving,
+    not stationary: on a Davis fixture pulling away to 15 m/s on 25 m fixes the dot's worst lag is
+    under 10 m, where taken as stationary it trailed by up to 80 m and jumped forward every 6 s.
   - While a GPS fix is under `NETWORK_GPS_FRESH_S` (5 s) old, a network fix is taken only when the
     GPS is twice as wide and wider than 25 m, and a network drift moves the dot only after 10 s
     without GPS: indoors Wi-Fi and GPS often disagree by tens of meters, and taking both pulled the

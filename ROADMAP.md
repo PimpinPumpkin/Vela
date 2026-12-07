@@ -1191,6 +1191,10 @@ off the list when it has been.
 - The car map projects only the part of the route, and the lights, signs and cameras, that can
   land on its snapshot (SPEC 10.6, `CarViewBox`). Unit tests for the box. Not yet seen on the
   Desktop Head Unit or in a car.
+- With no route, a car on GPS fixes wider than 20 m keeps its dot with it when two fixes in a row
+  read a steady vehicle speed (SPEC 4.6, the dot, `vehicleRun`). Unit tests on a Davis fixture
+  drive and indoor fixes with lone fast readings. Not yet seen downtown or on a head unit's weak
+  receiver: check with the `VelaDot` log that the dot stays within the circle of the fix.
 
 ### Open from the October 2026 audit
 

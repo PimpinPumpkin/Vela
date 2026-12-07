@@ -371,7 +371,9 @@ dot toward the compass heading by the walker's step length, so the dot moves bet
 and stops when the walker stops. The step length and the angle between the compass and the way
 the GPS says you walk are learned on the way, so a phone held crooked still steps the right way.
 A car's vibration is never taken as steps. Walking navigation steers by the same position, so
-the turn prompts follow your steps too. When you are not stepping and the GPS shows no real
+the turn prompts follow your steps too. A GPS fix wider than 20 m gives no speed, since indoors
+its speed is noise, unless two fixes in a row read a steady vehicle speed the same way: a car on
+wide fixes downtown keeps its dot with it. When you are not stepping and the GPS shows no real
 speed, the phone is taken as stationary: the dot holds and averages the fixes instead of chasing
 their scatter, and it moves only when the fixes keep landing to one side of it, so it never
 freezes on a bad first fix either. While the GPS answers, a Wi-Fi fix that disagrees with it
