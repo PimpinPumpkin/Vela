@@ -10162,7 +10162,7 @@ The map:
   the phone's `texture_render` is set, with no gestures, compass, logo or attribution of its own.
 - The live map's surface lifecycle:
   - A surface with no display on it is probed first: a copy of the `Surface` object, made through
-    a `Parcel`, takes a lock, posts one frame in the map's background color and is released, which
+    a `Parcel`, takes a lock, posts one frame in the cover's color (below) and is released, which
     frees the connection again. A display on a surface that a dead Vela process still holds draws
     nothing and reports nothing. A probe that fails for `STUCK_SURFACE_MS` (2 s) pushes
     `MapReloadCarScreen`, as a failed snapshot lock does, and retries every 500 ms meanwhile.
@@ -10190,8 +10190,11 @@ The map:
 - The live map loads the snapshots' style, from the same plan (`planStyle`, below): the patched
   style JSON through `CarStyle.inject`, or the plain URL until that file exists, checked every 2 s
   and then loaded again, or with no internet the downloaded files. The palette goes on through
-  `StyleHost` when the style loads. Until then the overlay view covers the map in the
-  background color, since a style handed over as JSON can draw a frame before its load callback.
+  `StyleHost` when the style loads. Until then the overlay view covers the map, since a style
+  handed over as JSON can draw a frame before its load callback. The cover, the presentation's
+  window and MapLibre's load color are light or dark as the map will be (`coverColor` by
+  `isNight`, 6.2): the light palette's land (`COVER_DAY`, #f8f7f7) or navy (`COVER_NIGHT`,
+  #0f1420).
   `applyOverlays` (the traffic raster, the place icon tiers) runs on each frame step and sets a
   layer only when its state changes.
 - On the live map the route, the preview's routes, the turn arrows, the destination and the

@@ -687,7 +687,8 @@ Each says what a check would look at. Take one off the list when it has been see
   within a session, the stuck-surface probe, the fallback firing on its own, and heat past twenty
   minutes (a 22 minute demo drive reached thermal status 2). The phone's card off the route or
   away from a GPX track has unit tests only.
-  Built, not yet seen: the D-pad ring on Show map here and the card's Back during a drive.
+  Built, not yet seen: the D-pad ring on Show map here, the card's Back during a drive, and the
+  light loading cover under a day car map.
 - The car map follows "Road behind you" (`CarPieceSlots`, SPEC 10.6): seen on the Desktop Head
   Unit with both settings on the live map and on snapshots, paused, and with a car connected
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the

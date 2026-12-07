@@ -369,6 +369,7 @@ again or recenter.
 
 The car map runs the phone's `applyMapTheme` on its style. The live map applies it when the style
 loads and covers the map until then, since a style passed as JSON can draw one frame first. The
+cover is light or dark by the table below, so a day map loads under a light cover. The
 snapshotter's style-loaded observer never fires for a style passed as JSON, because parsing
 finishes before the observer is attached, so the snapshot path takes the first returned snapshot
 as proof that the style is loaded, applies the palette, discards that frame and renders again.

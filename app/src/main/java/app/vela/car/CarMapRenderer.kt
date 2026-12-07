@@ -264,6 +264,9 @@ class CarMapRenderer(
         val CAMERA_DOT = Color.parseColor("#FB8C00")
         /** A released live map's display lets the buffer queue go this long before snapshots lock it. */
         const val LIVE_HANDOVER_MS = 300L
+        /** The live map's cover while its style loads: the light palette's land by day, navy by night. */
+        const val COVER_DAY = 0xFFF8F7F7.toInt()
+        const val COVER_NIGHT = 0xFF0F1420.toInt()
         /** The live map frames the drive's overview again once the car has moved this far. */
         const val OVERVIEW_STEP_M = 25.0
         /** The loaded-style key of the streamed map; a map drawn from downloaded files has its own. */
@@ -509,6 +512,10 @@ class CarMapRenderer(
             else -> runCatching { carContext.isDarkMode }.getOrDefault(false)
         }
     }
+
+    /** The live map's cover until its palette is on ([CarLiveMap]), light or dark as the map will
+     *  be ([isNight]), so a day map does not load under a dark cover. */
+    internal fun coverColor(): Int = if (isNight()) COVER_NIGHT else COVER_DAY
 
     fun start() {
         collectJob?.cancel()

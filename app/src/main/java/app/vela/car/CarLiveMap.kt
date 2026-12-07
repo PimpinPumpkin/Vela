@@ -79,7 +79,6 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         // The arrow moving less than this on the screen does not draw the overlay again.
         private const val POSE_PX = 0.3f
         private const val POSE_DEG = 0.3
-        private val BG = Color.parseColor("#0f1420")
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -254,7 +253,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         }.getOrNull() ?: return true // nothing to probe with: let the display try
         return try {
             val c = copy.lockCanvas(null)
-            c.drawColor(BG)
+            c.drawColor(r.coverColor())
             copy.unlockCanvasAndPost(c)
             true
         } catch (t: Throwable) {
@@ -306,8 +305,10 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         framesSeen = 0
         styleLoaded = false
         covered = true
+        // The cover is light or dark as the map will be (CarMapRenderer.isNight).
+        val cover = r.coverColor()
         val p = Presentation(carContext, vd.display)
-        p.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(BG))
+        p.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(cover))
         val root = FrameLayout(p.context)
         val prefs = carContext.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
         // Pixel ratio 1, as the snapshots drew: the camera math and every size here are in surface pixels.
@@ -317,7 +318,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             .compassEnabled(false).logoEnabled(false).attributionEnabled(false)
             .rotateGesturesEnabled(false).scrollGesturesEnabled(false).tiltGesturesEnabled(false)
             .zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)
-            .foregroundLoadColor(BG)
+            .foregroundLoadColor(cover)
         r.liveCamera()?.let { opts.camera(it.toPosition()) }
         val mv = MapView(p.context, opts)
         mv.isFocusable = false
@@ -612,7 +613,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         init { setWillNotDraw(false) }
 
         override fun onDraw(canvas: Canvas) {
-            if (covered) { canvas.drawColor(BG); return }
+            if (covered) { canvas.drawColor(r.coverColor()); return }
             val m = map ?: return
             val cam = shown ?: return
             val proj = m.projection
