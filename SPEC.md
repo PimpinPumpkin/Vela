@@ -2553,8 +2553,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   a divided road, OSRM puts the step on the first carriageway, where every lane goes straight
   across and all are valid, and the turn's split at the second one: with every lane valid at the
   first, the first intersection within `DIVIDED_LANES_M` (30 m) after it with the same number of
-  lanes and a split gives them (`DividedRoadLanesTest`). The second carriageway was 9 m on where
-  Google said "use the left two lanes to turn left" and Vela said none.
+  lanes and a split gives them, when it lies within `DIVIDED_AHEAD_DEG` (30) degrees of straight
+  on from the step's `bearing_before`. A junction on the road the step turns onto is past the
+  turn, and its lanes are the next junction's (`DividedRoadLanesTest`). The second carriageway
+  was 9 m on where Google said "use the left two lanes to turn left".
 - An exit, fork or keep followed by a fork or keep to the same side, under `EXIT_COMPLEX_GAP_M`
   (500 m) on, keeps only the lanes that lead to that fork's lanes
   (`RouteGeometry.lanesToNextFork`, the last pass on the open router's steps and the hybrid's, and

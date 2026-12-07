@@ -1038,6 +1038,8 @@ off the list when it has been.
   (SPEC 4.2, `numberOpenExits`). Unit tests. Not yet heard on a drive.
 - A straight link with no sign on a matched stretch is a rename, not "Take the ramp" (SPEC 4.2,
   `rampReclass`). Unit tests. Not yet heard on a drive.
+- A turn takes no lanes from a junction past it on the road it turns onto (SPEC 4.6,
+  `stepLanes`). Unit tests. Not yet seen on a drive.
 
 ### Open from the October 2026 audit
 
