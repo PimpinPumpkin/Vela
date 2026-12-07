@@ -34,7 +34,7 @@ the workflow's own token starts no other workflow, so the index would not rebuil
 
 The F-Droid repository is a copy of the same APKs, served from GitHub Pages at
 `https://pimpinpumpkin.github.io/Vela/repo`. The full list of rules and constants is
-[SPEC section 15](../../SPEC.md).
+[SPEC 15](../../SPEC.md#15-build-release-and-distribution).
 
 ## How it is decided
 
@@ -64,8 +64,9 @@ The nightly job publishes only if `main` has moved since the newest `v0.[0-9]*` 
 also skips a `main` that moved only in files that never reach the app (docs, the website, repo
 metadata; `scripts/app-changed.sh`, the same list as the push filter), so the weekly reach
 snapshot cuts no nightly. A manual dispatch of `ci.yml` cuts whenever `main` moved (`force`
-recuts the same commit) and is how a fix ships before the next cron. The title ends in "nightly" and the notes open with "Nightly build.", so that
-someone reading them in the app can tell the channel.
+recuts the same commit) and is how a fix ships before the next cron. The title ends in
+"nightly" and the notes open with "Nightly build.", so that someone reading them in the app can
+tell the channel.
 
 The promotion compares the newest prerelease and the newest full release whose tags match
 `^v0\.[0-9]+\.[0-9]+$`, and stops unless the nightly has the higher run number. It then edits the
@@ -75,6 +76,12 @@ cover everything since the previous stable. Nothing is rebuilt.
 Stables are never deleted. They are the changelog and the bisect range, and a deleted release
 loses its download count. Nightlies keep the newest 30, and the prune deletes older ones with
 their tags.
+
+Every release build compiles in the startup profile committed under
+`app/src/release/generated/baselineProfiles/`, which tells Android what to compile ahead of the
+first launch. `baseline-profile.yml` records it again on an emulator from `main`, monthly on the
+2nd at 07:15 UTC or on dispatch. A run whose profile never reached the map fails. A changed
+profile is committed to `canary`, the working branch, and reaches `main` with it.
 
 ### Version names and codes
 
@@ -115,8 +122,8 @@ With the repository variable `ABI_SPLITS` set to `true`, a release carries one A
   the distinct code it needs for every APK.
 - GitHub lists assets by name, and updaters older than `ApkChoice` take the first `.apk`.
   `vela-maps-all.apk` sorts first, so an old build keeps getting a file that runs on every chip.
-- An arm64 phone downloads 68.6 MB. The all-in-one APK is 118.1 MB, because it keeps Cronet's x86
-  libraries.
+- On v0.5.3222 an arm64 phone downloads 68.8 MB. The all-in-one APK is 118.3 MB, because it
+  keeps Cronet's x86 libraries.
 
 ### Release notes
 
@@ -131,10 +138,11 @@ would otherwise read as a feature. A subject starting with `Hidden:` is left out
 switch that is off for everyone, which users read about in the commit that turns it on.
 
 The app shows notes through `plainReleaseNotes`, which strips the Markdown marks and keeps the
-first 24 lines. It drops the notes' own "What's new in <version>" heading, which the dialog and
-the update card already show as their title, and stops at "Everything since", so a stable's
-hand-written list is shown whole and the commits under it are left to "Full notes". A stable's generated list covers a week, can run past 24 lines, and reads like a
-git log. So a stable's notes lead with a short hand-written list of the main user-facing
+first 24 lines. It drops the notes' own "What's new in <version>" or "What's changed in
+<version>" heading, which the dialog and the update card already show as their title, and stops
+at "Everything since", so a stable's hand-written list is shown whole and the commits under it
+are left to "Full notes". A stable's generated list covers a week, can run past 24 lines, and
+reads like a git log. So a stable's notes lead with a short hand-written list of the main user-facing
 changes, above the generated one. The promotion cannot write that list, but it can be handed
 it: the `whats_new` input of `release.yml` and `promote-stable.yml` puts it under "What's new
 in <version>", and the generated list follows under "Everything since <previous stable>". A
@@ -156,9 +164,9 @@ its switch (`self_update_check`) and runs at most once in 20 hours.
   check. The nightly is taken only when its code is higher and it holds canary's commit, so a
   canary that main has caught up with strands nobody. A nightly is cut from `main`. One cut after
   canary's last push, such as after a Weblate merge, has a higher run number than a canary that
-  is ahead of `main`: by code alone it would replace canary's fixes with an older `main`. The check is one
-  `compare/<nightly commit>...<canary commit>` request, made only when the nightly's code is
-  higher, and it counts when the answer is `behind` or `identical`. It asks for page 2 at one
+  is ahead of `main`: by code alone it would replace canary's fixes with an older `main`. The
+  check is one `compare/<nightly commit>...<canary commit>` request, made only when the
+  nightly's code is higher, and it counts when the answer is `behind` or `identical`. It asks for page 2 at one
   commit a page, which leaves out the file list: about 10 KB, where page 1 for a canary ahead of
   `main` carried its whole diff (450 KB measured). A failed compare keeps canary, and so does a
   canary release that cannot be read, which offers nothing: each push deletes it before making
@@ -214,7 +222,8 @@ stable, and nightlies with "include prereleases" on. It reads the version from t
 canary tag never changes, so canary users take the in-app updater or download the APK.
 
 Obtainium reads only the first hundred releases. The per-region data releases are therefore
-created where GitHub sorts them last ([SPEC section 7.6](../../SPEC.md)).
+created where GitHub sorts them last
+([SPEC 7.6.3](../../SPEC.md#763-hosting-and-manifest)).
 
 ### The F-Droid repository
 
@@ -243,17 +252,22 @@ The certificate's SHA-256 is in the README and in FDROID.md. Check an APK agains
 `apksigner verify --print-certs`. The F-Droid index is signed with a separate key, and the
 fingerprint in the repository address belongs to that key.
 
+Each release APK also carries a GitHub build attestation that names the `ci.yml` run and the
+commit that built it: `gh attestation verify <apk> -R PimpinPumpkin/Vela` checks it. A stable is
+its nightly's file, so it carries the nightly's attestation. The step never holds a release
+back when it fails.
+
 ### The other releases are data hosting
 
 Every release whose tag does not start with `v0.` holds files the app or the build downloads: the
-datasets in [chapter 2](02-data-and-rebakes.md) and the build runtimes (`tts-runtime`,
-`obf-runtime`, `cronet-runtime`). The files exist nowhere else. These releases are prereleases
-too, so a cleanup of old prereleases matches them.
+datasets in [chapter 2](02-data-and-rebakes.md) and the build inputs (`tts-runtime`,
+`obf-runtime`, `obf-tools`, `cronet-runtime`). The files exist nowhere else. These releases are
+prereleases too, so a cleanup of old prereleases matches them.
 
 Anything that deletes, edits or picks releases selects by the tag pattern `v0.*`, never by
-"prerelease" or by age. A prune that selected old prereleases deleted four data releases, and
-offline downloads failed until the data was rebuilt. A promotion that took the newest prerelease
-of any tag promoted a data release, and `releases/latest` then had no APK for the updater or the
+"prerelease" or by age. A prune by the prerelease flag would delete data releases and break
+offline downloads until the data was rebuilt. A promotion of the newest prerelease of any tag
+could promote a data release and leave `releases/latest` with no APK for the updater or the
 F-Droid build.
 
 `ci.yml`, `promote-stable.yml` and `fdroid-repo.yml` read the app's releases from
@@ -274,8 +288,10 @@ under `VelaUpdate`.
 
 ## Limits
 
-- A stable can be hours old. The promotion takes the newest nightly at Monday 16:00 UTC, the
-  nightly job runs at 10:30, and nothing checks the build's health. Keeping a bad nightly out of
+- A stable can be a nightly only hours old. The promotion takes the newest nightly at Monday
+  16:00 UTC, the nightly job runs at 10:30, and nothing gates the promotion on the build's
+  health. `old-android-smoke.yml` starts `main`'s release build on Android 8 and 9 emulators each
+  Sunday and fails when it no longer starts, but holds nothing back. Keeping a bad nightly out of
   stable means getting a fixed one out before the promotion.
 - Moving from canary or nightly to stable offers nothing until stable passes the installed build.
   The updater never offers a lower code.
