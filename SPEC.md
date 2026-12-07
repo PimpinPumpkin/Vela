@@ -6119,10 +6119,13 @@ the shared 12 s timeout cuts it off.
   - a drive ends with the driver walking off (`NavSession.onWalkedOff`);
   - Vela leaves the screen while a drive is on or has arrived, within `PARK_NEAR_DEST_M` (400 m)
     of its destination. Leaving it anywhere else (at a light) saves nothing.
-  A leave signal needs the car still for `LEAVE_STILL_S` (3 s), the last fix under
-  `LEAVE_MAX_AGE_S` (120 s) old and within `LEAVE_NEAR_M` (25 m) of the spot. One spot per
-  drive; a drive `DROVE_FORGET_S` (30 min) old with no stop since is forgotten. No fix with the
-  simulated location on counts. Log tag `VelaParking` (the trigger, never the place).
+  A leave signal needs the car still for `LEAVE_STILL_S` (3 s), and a leave signal or a step
+  the last fix under `LEAVE_MAX_AGE_S` (120 s) old and within `LEAVE_NEAR_M` (25 m) of the spot.
+  One spot per drive; a drive `DROVE_FORGET_S` (30 min) old with no stop since is forgotten. A
+  fix more than `LEAVE_MAX_AGE_S` after the one before (Vela was away) and over `LEAVE_NEAR_M`
+  from the stop forgets the drive and the stop, and the step counter stops: what the car did in
+  the gap is unknown, so neither a light it stood at before nor where Vela opens next becomes the
+  spot. No fix with the simulated location on counts. Log tag `VelaParking` (the trigger, never the place).
 - "Also when the car's Bluetooth disconnects" (`AutoParking.bluetooth`, pref `auto_parking_bt`,
   off, shown under "Save where I park") adds the car's Bluetooth dropping, as Google does.
   `CarBluetoothReceiver` takes `ACTION_ACL_DISCONNECTED` (a protected broadcast) for a device of

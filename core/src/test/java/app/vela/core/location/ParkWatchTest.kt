@@ -106,4 +106,50 @@ class ParkWatchTest {
         for (i in 4..20) w.onFix(t + i, backed, 0.0)
         assertEquals(0.0, walk(w, t + 20, 10)!!.distanceTo(backed), 0.5)
     }
+
+    @Test fun `a stop from before a gap is not saved where the driver walks later`() {
+        // Stopped at a light with Vela on screen, then Vela off screen: no fixes while the car
+        // drives on and parks. Vela opens 10 minutes later 2 km away, and the phone walks.
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        for (i in 1..12) w.onFix(t + i, end, 0.0)
+        val later = end.destinationPoint(2000.0, 0.0)
+        for (i in 1..15) w.onFix(t + 600 + i, later, 0.0)
+        assertFalse(w.parked)
+        assertNull(walk(w, t + 615, 10))
+    }
+
+    @Test fun `steps before the first fix after a gap save nothing`() {
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        for (i in 1..12) w.onFix(t + i, end, 0.0)
+        assertNull(walk(w, t + 600, 10))
+    }
+
+    @Test fun `steps far from where the car stood are not walking off from it`() {
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        for (i in 1..12) w.onFix(t + i, end, 0.0)
+        // The fixes go on 60 m away at a walk with no step heard (a phone in a bag), then steps.
+        for (i in 1..40) w.onFix(t + 12 + i, end.destinationPoint(1.5 * i, 0.0), 1.5)
+        assertNull(walk(w, t + 52.5, 10))
+    }
+
+    @Test fun `a drive last seen moving before a gap gives no spot where Vela opens next`() {
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        val office = end.destinationPoint(3000.0, 0.0)
+        for (i in 1..15) w.onFix(t + 600 + i, office, 0.0)
+        assertFalse(w.parked)
+        assertNull(walk(w, t + 615, 10))
+    }
+
+    @Test fun `back after a gap at the car where it stood, the walk-off still saves`() {
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        for (i in 1..12) w.onFix(t + i, end, 0.0)
+        for (i in 1..12) w.onFix(t + 300 + i, end.destinationPoint(5.0, 90.0), 0.0)
+        assertTrue(w.parked)
+        assertEquals(0.0, walk(w, t + 312, 10)!!.distanceTo(end), 5.5)
+    }
 }

@@ -17,7 +17,8 @@ import app.vela.core.model.distanceTo
  * the destination) while the car stands still. A fix faster than a walk means the car is moving,
  * and the spot starts over. Until the first step, still fixes within [SETTLE_M] move the spot (a
  * slow reverse into the space). A drive more than [DROVE_FORGET_S] ago with no stop since is
- * forgotten. Each drive gives at most one spot.
+ * forgotten, and so is all of it when a fix comes over [LEAVE_MAX_AGE_S] after the last one away
+ * from the stop. Each drive gives at most one spot.
  *
  * GPS fixes only. Not thread-safe; the caller holds a lock.
  */
@@ -34,6 +35,9 @@ class ParkWatch {
     /** A fix at [tSec] (boot clock) and its speed. A fix with no speed is skipped. */
     fun onFix(tSec: Double, at: LatLng, speedMps: Double?) {
         if (!lastT.isNaN() && tSec <= lastT) return
+        // After a gap with no fix (Vela away), what the car did in it is unknown: a fix that is not
+        // at the stop starts over, so neither the old stop nor wherever Vela opens next is saved.
+        if (!lastT.isNaN() && tSec - lastT > LEAVE_MAX_AGE_S && (stillAt?.distanceTo(at) ?: Double.MAX_VALUE) > LEAVE_NEAR_M) reset()
         lastT = tSec
         lastAt = at
         val sp = speedMps ?: return
@@ -65,10 +69,13 @@ class ParkWatch {
     /** Whether steps are wanted: a drive is on record and the car stands still. */
     val parked: Boolean get() = drove && stillAt != null
 
-    /** A step at [tSec] (boot clock); the spot once the steps say the driver walked off. */
+    /** A step at [tSec] (boot clock); the spot once the steps say the driver walked off, from a last
+     *  fix under [LEAVE_MAX_AGE_S] old and within [LEAVE_NEAR_M] of it, as for [onLeave]. */
     fun onStep(tSec: Double): LatLng? {
         val spot = stillAt ?: return null
         if (!drove || tSec - stillSinceS < PARKED_S) return null
+        if (lastT.isNaN() || tSec - lastT > LEAVE_MAX_AGE_S) return null
+        if ((lastAt?.distanceTo(spot) ?: Double.MAX_VALUE) > LEAVE_NEAR_M) return null
         steps.addLast(tSec)
         while (steps.isNotEmpty() && tSec - steps.first() > WINDOW_S) steps.removeFirst()
         return if (steps.size >= STEPS) take(spot) else null
