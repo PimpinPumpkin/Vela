@@ -287,7 +287,6 @@ internal fun sidePanelWidth(): androidx.compose.ui.unit.Dp {
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
-    darkTheme: Boolean,
     start: androidx.compose.ui.unit.Dp,
     bottom: androidx.compose.ui.unit.Dp,
     movingFree: Boolean,
@@ -300,7 +299,8 @@ private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
     Text(
         stringResource(R.string.map_osm_attribution),
         style = MaterialTheme.typography.labelSmall,
-        color = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
+        // Drawn on the map, so it follows the map's light or dark, as the scale bar over it does.
+        color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
         modifier = Modifier
             .align(Alignment.BottomStart)
             .navigationBarsPadding()
@@ -2356,7 +2356,7 @@ fun MapScreen(
             // Scale bar (below, ScaleBarReader): bottom-left over the credit, raised over the
             // free-drive speed box while that shows (speedBoxLift).
             // Required imagery credit while satellite is on (SatelliteCredit).
-            SatelliteCredit(state, metersPerPixelState, darkTheme, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
+            SatelliteCredit(state, metersPerPixelState, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
             // Also step aside while the free-drive speed box occupies the low corner (it moved
             // down level with the locate FAB, user 2026-07-14) - the follow gate alone missed a
             // moving-but-panned map, where both used to want the same spot.
@@ -2367,7 +2367,6 @@ fun MapScreen(
             run {
                 val navLift = if (state.navigating) with(LocalDensity.current) { navBarHeightPx.toDp() } + 6.dp else 0.dp
                 OsmCredit(
-                    darkTheme,
                     start = if (sidePanelUp) sidePanelWidthDp + 8.dp else 8.dp,
                     bottom = 2.dp + chromeLift + navLift,
                     movingFree = movingFree,

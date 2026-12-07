@@ -7230,9 +7230,10 @@ with Show speed on (`speedBoxLift`), so the corner is never left empty (issue #8
 state: the ODbL asks for the credit wherever the map shows. MapLibre's own info button and logo
 are off. The satellite credit is a separate centered line, which adds Google where the Google
 deep layer shows. The label is `OsmCredit` in MapScreen.kt; driving mode draws its own above the
-bar's middle (`DrivingChrome`). Both fade out while the speaker's three voice choices are slid
-out (`VoiceSlideOutOpen`, up to `OPEN_MS`), since that row runs across the same strip and was
-drawn under them (issue #840).
+bar's middle (`DrivingChrome`). The credits are drawn on the map, so their ink follows the map's
+light or dark (`isMapDark`), as the scale bar's does, not the app's. Both fade out while the
+speaker's three voice choices are slid out (`VoiceSlideOutOpen`, up to `OPEN_MS`), since that row
+runs across the same strip and was drawn under them (issue #840).
 
 #### Dials
 
