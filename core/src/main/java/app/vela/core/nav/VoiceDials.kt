@@ -31,6 +31,10 @@ object VoiceDials {
     fun exitEarlyMps(c: Calibration = CalibrationStore.latest): Double =
         c.dial("exitEarlyMps", NavEngine.EXIT_EARLY_MPS).coerceIn(0.0, 40.0)
 
+    /** A step the voice never says (a straight-on rename) does not hold back the next step's
+     *  lines ([NavEngine.update]). Dial `lookPastQuiet`, a switch, on by default. */
+    fun lookPastQuiet(c: Calibration = CalibrationStore.latest): Boolean = c.dial("lookPastQuiet", 1.0) >= 0.5
+
     /** The farthest out a freeway exit's first approach line comes, in meters. Dial `exitFarM`: 0
      *  turns the rule off (the speed's far band, held), else 400 to [NavEngine.FAR_HOLD_MAX_M]. */
     fun exitFarM(c: Calibration = CalibrationStore.latest): Double =

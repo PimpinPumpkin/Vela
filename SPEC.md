@@ -2957,6 +2957,20 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - CONTINUE and STRAIGHT are silent unless their lanes show a real fork
   (`continueHasGenuineFork`). The DEPART maneuver is spoken once by `NavSession.start` and
   skipped by the engine.
+- A silent step (`NavEngine.quiet`: such a CONTINUE or STRAIGHT, or a roundabout's exit step)
+  does not hold back the step after it that speaks. While the silent step is in hand, `update`
+  runs the fix again with that next step in hand and keeps its lines, its band slots
+  (`NavState.aheadStep`, `aheadSpoken`) and its per-step marks (the two-mile line, the "Continue
+  on" lines, the chain, the held far band), so its far, near and two-mile lines come at its own
+  distances, while the card still shows the silent step. When the car passes the silent step the
+  slots carry over, and a swap carries them as the step's own (`carrySaid`). The leg of a step
+  and the corner held before its first line (`CORNER_CLEAR_M`) run from the step before it that
+  speaks. A fix that already says a line of the silent step's own (the stop's approach) leaves
+  the next step to the fix after. Held until the car reached the silent step, a turn 250 m past a
+  rename had its first line at 260 m instead of 450 m, an exit with a rename in its last two
+  miles lost its two-mile line, and a start or a fork followed by a rename lost its "Continue
+  on" line. The prepared lines (`upcomingPrompts`) and `NavReplay` follow the same rule. Dial
+  `lookPastQuiet` (on).
 - A roundabout's exit step right after its entry is silent too (`NavEngine.ringExit`): both
   carry the same words, so it spoke the roundabout twice, its line at the exit cut the entry's
   off inside the ring, and as the entry's "then" it named the same roundabout again. The chain,
@@ -9981,6 +9995,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
 | `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |
 | `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt` | zoom levels the tilted view's tiles are shifted down |
+| `lookPastQuiet` | 1 | switch | remote+adb | `VoiceDials.kt` | a silent step (a straight-on rename) does not hold back the next step's lines, which come at that step's own distances (4.6, Guidance); 0 waits until the car reaches the silent step |
 | `modeEtaBike` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the bike time |
 | `modeEtaDrive` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the drive time when directions open in another mode |
 | `modeEtaTransit` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the transit time (a hidden Google page load) |

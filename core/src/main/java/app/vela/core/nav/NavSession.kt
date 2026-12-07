@@ -526,13 +526,18 @@ class NavSession @Inject constructor(
         if (nav.arrived || nav.offRoute) return
         val far = kotlin.math.round(speedMps * 35.0 / 50.0).toInt()
         val near = kotlin.math.round(speedMps * 10.0 / 50.0).toInt()
+        // A quiet step in hand: the lines to come are the next step's, which the engine looks at
+        // past it (NavState.aheadStep).
+        val from = if (nav.aheadStep > nav.stepIndex) nav.aheadStep else nav.stepIndex
+        val said = if (from != nav.stepIndex) nav.aheadSpoken else nav.spoken
+        val toTurn = nav.distanceToNextManeuver + if (from != nav.stepIndex) NavEngine.gapAlong(route, nav.stepIndex, from) else 0.0
         // The far band the engine holds for this step while the car slows (NavState.farHeldM).
-        val held = if (nav.farHeldStep == nav.stepIndex) nav.farHeldM else 0.0
-        val key = "${System.identityHashCode(route)}|${nav.stepIndex}|${nav.spoken}|$far|$near|${held.toInt()}|${nav.earlySaidStep}"
+        val held = if (nav.farHeldStep == from) nav.farHeldM else 0.0
+        val key = "${System.identityHashCode(route)}|$from|$said|$far|$near|${held.toInt()}|${nav.earlySaidStep}"
         if (key == prewarmKey && !spoke) return
         prewarmKey = key
         // After the events below are spoken: speak() runs first on the same worker.
-        val lines = NavEngine.upcomingPrompts(route, nav.stepIndex, nav.spoken, speedMps, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), toTurnM = nav.distanceToNextManeuver, chainedStep = nav.chainedStep, chainedStepBands = nav.chainedBands, cornerQuiet = mode == TravelMode.DRIVE, heldFarM = held, earlySaidStep = nav.earlySaidStep)
+        val lines = NavEngine.upcomingPrompts(route, from, said, speedMps, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), toTurnM = toTurn, chainedStep = nav.chainedStep, chainedStepBands = nav.chainedBands, cornerQuiet = mode == TravelMode.DRIVE, heldFarM = held, earlySaidStep = nav.earlySaidStep)
         // Then "Rerouting" and the distance clauses, kept for the drive (SpokenPieces).
         scope.launch { voice.prepareAll(lines, SpokenPieces.forDrive(imperial)) }
     }

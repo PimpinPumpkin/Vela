@@ -46,6 +46,9 @@ data class NavState(
     val earlySaidStep: Int = -1,       // the exit whose two-mile line ("In 2 miles, take exit 4") was said (NavEngine.earlyLine)
     val earlyKeptStep: Int = -1,       // the exit a swapped-in route keeps the two-mile line for: the route it
                                        // replaced reached it by a stretch long enough (NavEngine.carrySaid)
+    val aheadStep: Int = -1,           // while the step at [stepIndex] says nothing (NavEngine.quiet), the
+    val aheadSpoken: Set<Int> = emptySet(), // next step that does, and its band slots said meanwhile
+                                       // (NavEngine.update looks past the quiet step); -1 otherwise
 )
 
 /**

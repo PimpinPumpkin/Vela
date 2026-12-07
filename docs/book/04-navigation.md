@@ -219,7 +219,9 @@ turn. The voice says "turn left" 25 m out either way.
   the ramp's end is folded
   into the step before it. So is the end of a ramp the open router calls a slight turn onto the
   freeway the exit's sign named (`joinReclass`): it is a merge, not "Turn slight left".
-- A continue or a straight-on is silent unless its lanes show a real fork.
+- A continue or a straight-on is silent unless its lanes show a real fork. It does not hold back
+  the step after it: a turn 250 m past a street's change of name still gets its far line at its
+  own distance, an exit keeps its two-mile line, and "Continue on" is still said past a fork.
 - A roundabout is said on its approach, with the exit to take, and buzzes at its entry. A line
   at the entry would repeat the approach line while the driver is yielding, so it comes only
   when it carries what follows the roundabout, such as the next roundabout. A roundabout just

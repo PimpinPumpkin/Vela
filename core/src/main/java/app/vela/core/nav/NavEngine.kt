@@ -284,7 +284,72 @@ object NavEngine {
         return t * ((route.durationInTrafficSeconds ?: base) / base)
     }
 
+    /**
+     * One fix of the drive: progress, off-route, the step in hand and what is said ([stepUpdate]).
+     *
+     * LOOKING PAST A STEP THAT SAYS NOTHING. While the step in hand is [quiet] (a straight-on
+     * rename, a roundabout's own exit), the step after it that speaks has its lines said at its
+     * own distances: the same fix is run again with that step in hand, and its lines, its bands
+     * and its per-step marks are kept ([NavState.aheadStep]) while the quiet step stays on the
+     * card. Held until the car passed the quiet step, a turn 250 m past a rename had its far line
+     * at 260 m instead of 450, an exit with a rename in its last two miles lost its two-mile line,
+     * and a start or a fork followed by a rename lost its "Continue on" line. Dial `lookPastQuiet`.
+     */
     fun update(
+        route: Route,
+        state: NavState,
+        loc: LatLng,
+        imperial: Boolean = false,
+        speedMps: Double? = null,
+        movingFloorMps: Double = 2.0,
+        offRouteM: Double = OFF_ROUTE_M,
+        farOffM: Double = FAR_OFF_M,
+        bearingDeg: Double? = null,
+        stop: StopAhead? = null,
+        headingMinMps: Double = HEADING_MIN_MPS,
+        trackRide: Boolean = false,
+        cornerQuiet: Boolean = false,
+    ): Pair<NavState, List<NavEvent>> {
+        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet)
+        val (s, events) = pass(state)
+        val ms = route.maneuvers
+        val k = s.stepIndex
+        val looks = !s.arrived && !s.offRoute && k in 1 until ms.lastIndex && quiet(ms, k) && VoiceDials.lookPastQuiet()
+        // The marks are left as they are when nothing is looked at: a step reached past the quiet
+        // one takes its slots on the advance, and an off-route blip on the quiet one keeps them.
+        // The held far band the look kept goes on with the step it was held for.
+        if (!looks) {
+            val held = state.aheadStep == k && state.farHeldStep == k && s.farHeldStep != k
+            return (if (held) s.copy(farHeldM = state.farHeldM, farHeldStep = k) else s) to events
+        }
+        // A line said for the quiet step's own fix (the turn before it, the stop's approach) has
+        // the fix to itself; the step ahead is looked at on the next one.
+        if (events.any { it is NavEvent.Speak }) return s to events
+        val j = nextSpoken(ms, k)
+        if (j <= k) return s to events
+        val ahead = state.copy(
+            stepIndex = j,
+            spoken = if (state.aheadStep == j) state.aheadSpoken else emptySet(),
+            chainedStep = s.chainedStep, chainedBands = s.chainedBands,
+            continuedStep = s.continuedStep, startContinue = s.startContinue,
+            earlySaidStep = s.earlySaidStep, earlyKeptStep = s.earlyKeptStep, stopCuedAtM = s.stopCuedAtM,
+            farHeldM = if (state.farHeldStep == j) state.farHeldM else 0.0,
+            farHeldStep = if (state.farHeldStep == j) j else -1,
+        )
+        val (a, aheadEvents) = pass(ahead)
+        if (a.arrived || a.offRoute != s.offRoute) return s to events
+        return s.copy(
+            aheadStep = j,
+            // A step already at its turn in the look (two quiet steps in a row) is fully said.
+            aheadSpoken = if (a.stepIndex == j) a.spoken else setOf(0, 1, TURN_NOW_SLOT),
+            chainedStep = a.chainedStep, chainedBands = a.chainedBands,
+            continuedStep = a.continuedStep, startContinue = a.startContinue,
+            earlySaidStep = a.earlySaidStep, earlyKeptStep = a.earlyKeptStep, stopCuedAtM = a.stopCuedAtM,
+            farHeldM = a.farHeldM, farHeldStep = a.farHeldStep,
+        ) to (events + aheadEvents.filter { it is NavEvent.Speak || it is NavEvent.Haptic })
+    }
+
+    private fun stepUpdate(
         route: Route,
         state: NavState,
         loc: LatLng,
@@ -532,7 +597,8 @@ object NavEngine {
             traveled - maneuverAlong(idxCur) > PASSED_SLACK_M
         ) {
             idxCur += 1
-            spoken = emptySet()
+            // The step the fixes before looked at past a quiet one keeps what was said for it.
+            spoken = if (idxCur == state.aheadStep) state.aheadSpoken else emptySet()
         }
         val target = maneuvers[idxCur]
 
@@ -606,7 +672,14 @@ object NavEngine {
         // before it heard "In half a mile" where the recorded drives had "In a quarter mile".
         // Track rides, walking and cycling keep the live band.
         val heldBefore = if (state.farHeldStep == idxCur) state.farHeldM else 0.0
-        val onLeg = idxCur == 0 || traveled >= manAlong[idxCur - 1]
+        // The step before this one that speaks: a quiet step between them (a rename) is part of
+        // this step's leg, and the corner the car last turned at is that step's.
+        val prevSpoken = if (idxCur > 0 && VoiceDials.lookPastQuiet()) {
+            var p = idxCur - 1
+            while (p > 0 && quiet(maneuvers, p)) p--
+            p
+        } else idxCur - 1
+        val onLeg = idxCur == 0 || traveled >= manAlong[prevSpoken]
         val holds = cornerQuiet && !trackRide && SpokenDetail.exitLike(target.type) && target.type != ManeuverType.UTURN
         val farHeld = if (holds && onLeg && dtn <= FAR_HOLD_M) maxOf(heldBefore, minOf(liveFarM, FAR_HOLD_MAX_M)) else heldBefore
         val farM = maxOf(liveFarM, farHeld)
@@ -696,8 +769,8 @@ object NavEngine {
         val arriveIdx = if (chainIdx < 0 && stop == null && idxCur < maneuvers.lastIndex) nextSpoken(maneuvers, idxCur + 1)
             .takeIf { maneuvers[it].type == ManeuverType.ARRIVE && manAlong[it] - manAlong[idxCur] <= ARRIVE_THEN_M } ?: -1 else -1
         // Just round a quiet corner, the next turn's first line waits until the turn is made.
-        val prevCornerHold = cornerQuiet && !trackRide && idxCur > 0 && driveQuiet(maneuvers, idxCur - 1) &&
-            traveled < manAlong[idxCur - 1] + CORNER_CLEAR_M
+        val prevCornerHold = cornerQuiet && !trackRide && idxCur > 0 && driveQuiet(maneuvers, prevSpoken) &&
+            traveled < manAlong[prevSpoken] + CORNER_CLEAR_M
         var chainedOnNear = false
         var chainedNow = false
         var chainedIdx = -1
@@ -988,7 +1061,7 @@ object NavEngine {
             }
             if (dtn <= advanceM) {
                 stepIndex = idxCur + 1
-                spoken = emptySet()
+                spoken = if (stepIndex == state.aheadStep) state.aheadSpoken else emptySet()
             }
         } else {
             val crow = crowEnd
@@ -1184,6 +1257,12 @@ object NavEngine {
         val first = if (m.type == ManeuverType.MERGE) nearBand(speedMps) else farBand(speedMps)
         if (dtn - first <= speedMps.coerceAtLeast(MIN_PACE_MPS) * OPEN_DUE_S) return null
         return nav().inThen(spokenDistance(round10(dtn), imperial), m.spokenInstruction()) to k
+    }
+
+    /** Meters along [route] from step [a] to step [b]. */
+    internal fun gapAlong(route: Route, a: Int, b: Int): Double {
+        val along = geomFor(route).manAlong
+        return if (a in along.indices && b in along.indices) along[b] - along[a] else 0.0
     }
 
     /** See [openingStepLine]. */
@@ -1485,9 +1564,11 @@ object NavEngine {
         val start = if (ahead > 1) at(ahead, fresh) else fresh
         val fm = from.maneuvers
         if (fm.size < 2 || from.polyline.size < 2) return start
-        val i = old.stepIndex.coerceIn(0, fm.lastIndex)
+        // A quiet step in hand: what was said is the next step's, looked at past it ([update]).
+        val looked = old.aheadStep.takeIf { it > old.stepIndex && it <= fm.lastIndex }
+        val i = looked ?: old.stepIndex.coerceIn(0, fm.lastIndex)
         if (fm[i].type == ManeuverType.DEPART) return start
-        val said = old.spoken.ifEmpty { if (old.chainedStep == i) old.chainedBands else emptySet() }
+        val said = (if (looked != null) old.aheadSpoken else old.spoken).ifEmpty { if (old.chainedStep == i) old.chainedBands else emptySet() }
         val chained = old.chainedStep.takeIf { it > i && it < fm.size }
         // The far band held on the way to this step goes on with it: a re-check in the jam
         // before an exit put it back to the car's crawl.
@@ -1783,13 +1864,15 @@ object NavEngine {
             // this speed or, through a left or right turn, slowed to [TURN_PACE_MPS]. A short
             // step's first line says that distance, so both ends of the second are tried. A step
             // in hand whose lines have started: its next band, wherever the car is now.
-            val legM = manAlong[i] - manAlong[i - 1]
+            // From the step before that speaks: update looks past a quiet one ([update]).
+            val prev = if (VoiceDials.lookPastQuiet()) { var p = i - 1; while (p > 0 && quiet(ms, p)) p--; p } else i - 1
+            val legM = manAlong[i] - manAlong[prev]
             val entries = when {
                 i != fromStep -> {
-                    val v = if (turnLeftOf(ms[i - 1].type) != null) minOf(pace, TURN_PACE_MPS) else pace
+                    val v = if (turnLeftOf(ms[prev].type) != null) minOf(pace, TURN_PACE_MPS) else pace
                     val adv = (v * 2.5).coerceIn(ADVANCE_MIN_M, 90.0)
                     // Past a quiet corner the first line waits until the car is clear of it.
-                    if (cornerQuiet && !trackRide && driveQuiet(ms, i - 1)) listOf(legM - CORNER_CLEAR_M, legM - CORNER_CLEAR_M - v)
+                    if (cornerQuiet && !trackRide && driveQuiet(ms, prev)) listOf(legM - CORNER_CLEAR_M, legM - CORNER_CLEAR_M - v)
                     else listOf(legM + adv - v, legM + adv - 2 * v)
                 }
                 said.isNotEmpty() -> listOf(Double.POSITIVE_INFINITY)

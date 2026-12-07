@@ -398,6 +398,10 @@ off the list when it has been.
   keeps the route, go onto the route being driven (SPEC 4.6, Guidance, `withLightsOf`): unit
   tests. Not yet seen on a drive: a degraded start or a reroute discarded at once, then a turn at
   a light said "At the light".
+- A silent step (a straight-on rename) no longer holds back the next step's lines (SPEC 4.6,
+  Guidance, `lookPastQuiet`): unit tests on Davis fixture routes (a turn 250 m past a rename, an
+  exit with a rename in its last two miles, a start followed by a rename) and the recorded drives
+  replayed. Not yet heard on a drive: check a turn just past a change of street name.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

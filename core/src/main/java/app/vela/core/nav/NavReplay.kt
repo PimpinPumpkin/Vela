@@ -162,12 +162,14 @@ object NavReplay {
             if (cardErr > worstErr[tIdx]) worstErr[tIdx] = cardErr
 
             val spoke = events.filterIsInstance<NavEvent.Speak>()
+            // A line said while a quiet step is in hand belongs to the step looked at past it.
+            val about = if (next.aheadStep in 0 until n && next.stepIndex == idx && NavEngine.quiet(maneuvers, idx)) next.aheadStep else idx
             for (ev in spoke) {
                 if (ev.interrupt) {
                     turnNow[idx] = true // "turn now" / "you have arrived" callout belongs to the target being left
                 } else {
-                    announced[idx] = true
-                    if (firstAhead[idx] == null) firstAhead[idx] = (actualAlong[idx] - fixAlong).coerceAtLeast(0.0)
+                    announced[about] = true
+                    if (firstAhead[about] == null) firstAhead[about] = (actualAlong[about] - fixAlong).coerceAtLeast(0.0)
                 }
             }
 
