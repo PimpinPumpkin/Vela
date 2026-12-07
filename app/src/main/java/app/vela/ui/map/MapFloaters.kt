@@ -104,7 +104,12 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
             .dpadHighlight(shape)
             .clickable(onClickLabel = label) { vm.openStreetView(place) },
     ) {
-        Box(Modifier.clip(shape).background(Color(0xFF3C4043))) {
+        // The tile under the picture, and the 360 button with none: Google's gray in Vela's own
+        // themes, the wallpaper's secondary container with its colors on.
+        val material = app.vela.ui.theme.wallpaperColorsInUse()
+        val tile = if (material) MaterialTheme.colorScheme.secondaryContainer else Color(0xFF3C4043)
+        val tileInk = if (material) MaterialTheme.colorScheme.onSecondaryContainer else Color.White
+        Box(Modifier.clip(shape).background(tile)) {
             if (url != null && !failed) {
                 coil.compose.AsyncImage(
                     model = url,
@@ -121,8 +126,8 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
                     Modifier.align(Alignment.Center).semantics { contentDescription = label },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(Sym.Streetview, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-                    Text("360\u00b0", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Icon(Sym.Streetview, contentDescription = null, tint = tileInk, modifier = Modifier.size(26.dp))
+                    Text("360\u00b0", color = tileInk, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

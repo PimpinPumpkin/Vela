@@ -10028,7 +10028,8 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   either reply. Google was already asked about that listing by name, so the lookup's point tells
   it nothing new. A tapped building, a dropped pin and a saved point never trigger it.
 - With no picture to load by itself (no pano, Load photos off or on tap, or the picture failed),
-  the window still shows, as the Street View figure over "360°" on the dark fill, and a tap
+  the window still shows, as the Street View figure over "360°" on the dark fill (the
+  wallpaper's secondary container with Material You colors on), and a tap
   opens the viewer through `openStreetView`, the card button's lookup; nothing is requested
   before the tap. Not for a drawn shape, and not with Google off or offline.
 
