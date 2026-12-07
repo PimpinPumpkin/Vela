@@ -1042,6 +1042,8 @@ off the list when it has been.
   `stepLanes`). Unit tests. Not yet seen on a drive.
 - A corner that keeps its street's name says "Turn left to stay on" the street (SPEC 4.2,
   `cornerStayOn`). Unit tests; 40 of the 983 steps in the tile census. Not yet heard on a drive.
+- A route that comes back along the road it went out on keeps the light and stop-sign cues on
+  the way back (SPEC 4.6, `enrichWithLights`). Unit tests. Not yet heard on a drive.
 
 ### Open from the October 2026 audit
 

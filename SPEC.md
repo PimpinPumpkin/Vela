@@ -2729,7 +2729,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   and the stop-sign phrases in English only). With it on, `NavController.lightCues` reads the
   signals and stop signs along each route the drive takes up and `RouteGeometry.enrichWithLights`
   marks them on the left and right turns, sharp ones included (`LIGHT_TURNS`; never a ramp, fork,
-  merge, roundabout or continue), within `LIGHT_APPROACH_M` (800 m) before the turn:
+  merge, roundabout or continue), within `LIGHT_APPROACH_M` (800 m) before the turn. Each step
+  is placed at the line's vertex nearest its point within `STEP_PLACE_WINDOW_M` (150 m) of where
+  the step lengths put it (scaled to the line's length), when one is within `STEP_PLACE_OFF_M`
+  (30 m); else at the nearest vertex on the whole line. A route that comes back along the same
+  road finds each turn on its own pass (`OsrmRouterTest.anOutAndBackRouteKeepsItsLightOnTheWayBack`).
   - signals within `LIGHT_SNAP_M` (25 m) of the line, one per junction (`LIGHT_CLUSTER_M`, 30 m),
     as `Maneuver.lightsBeforeM` (meters before the turn). A signal within `LIGHT_CLUSTER_M` of
     the turn is the turn's own and sets `Maneuver.lightAtTurn` instead. One within

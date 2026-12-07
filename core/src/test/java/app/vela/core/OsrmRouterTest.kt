@@ -166,6 +166,22 @@ class OsrmRouterTest {
         assertEquals("At the light, turn left onto Main Street", lead(200.0, app.vela.core.nav.NavEngine.CueLine.THEN))
     }
 
+    /** North 600 m, a U-turn, back south along the same road 400 m, then right: the light at 300 m
+     *  north is on both passes, and the turn's own pass has it 100 m before the turn. */
+    @Test fun anOutAndBackRouteKeepsItsLightOnTheWayBack() {
+        val poly = (0..60).map { cornerPt(0.0, it * 10.0) } + (1..40).map { cornerPt(0.0, 600.0 - it * 10.0) } + (1..20).map { cornerPt(-it * 10.0, 200.0) }
+        val mans = listOf(
+            app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head north", poly[0], 600.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.UTURN, "Make a U-turn", poly[60], 400.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Oak Street", poly[100], 200.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val route = Route(poly, listOf(RouteLeg(1200.0, 0.0, null, mans)), 1200.0, 0.0, null)
+        val turn = RouteGeometry.enrichWithLights(route, listOf(cornerPt(0.0, 300.0))).legs[0].maneuvers[2]
+        assertEquals(1, turn.lightsBeforeM.size)
+        assertEquals(100.0, turn.lightsBeforeM.single(), 1.0)
+    }
+
     /** East 300 m to a left turn, then north 200 m, a point every 10 m. */
     private fun cornerRoute(): Route {
         val lat = 38.5449

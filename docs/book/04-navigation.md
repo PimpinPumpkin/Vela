@@ -262,7 +262,8 @@ A turn with no light of its own and one light just before it says "Go past this 
 left" on the near prompt. A "then" carries the cue: "Turn right onto Alvarado Avenue, then at
 the stop sign, turn right onto Catalina Drive". Both come from the road-features file of the
 region, which downloads by itself on the first drive there; where there is no region, the lights
-of a drive's first route are asked of the public Overpass server once. The stop sign counts only
+of a drive's first route are asked of the public Overpass server once. A route that comes back
+along a road it went out on finds each turn's lights on its own pass. The stop sign counts only
 when it holds the car, by the same rule the map uses to draw it on the route (chapter 3). A turn
 into a parking lot, and the turns between its aisles, name no stop sign: the signs there hold
 the lot's own traffic. The rules and numbers are in

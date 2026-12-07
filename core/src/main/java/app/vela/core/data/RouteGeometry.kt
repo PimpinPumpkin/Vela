@@ -1204,6 +1204,11 @@ object RouteGeometry {
         return out
     }
 
+    /** How far from where the step lengths put a step its vertex is looked for ([enrichWithLights]),
+     *  and how near that vertex must be to the step's point, in meters. */
+    private const val STEP_PLACE_WINDOW_M = 150.0
+    private const val STEP_PLACE_OFF_M = 30.0
+
     /** The turns a traffic-light or stop-sign cue is for: plain and sharp lefts and rights. */
     private val LIGHT_TURNS = setOf(ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT)
 
@@ -1231,17 +1236,30 @@ object RouteGeometry {
     fun enrichWithLights(route: Route, signals: List<LatLng>, stops: List<TrafficControl> = emptyList()): Route {
         val poly = route.polyline
         if ((signals.isEmpty() && stops.isEmpty()) || poly.size < 2) return route
-        fun nearestIdx(p: LatLng): Int {
-            var best = 0; var bd = Double.MAX_VALUE
+        val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+        // Each step's vertex: the nearest one to its point within [STEP_PLACE_WINDOW_M] of where
+        // the step lengths put it (scaled to the line's length), so a route that comes back along
+        // the same road (out and back) finds each step on its own pass. Nothing that near: the
+        // nearest vertex on the whole line.
+        val stepSum = route.legs.sumOf { l -> l.maneuvers.sumOf { it.distanceMeters } }
+        val scale = if (stepSum > 0.0) cum.last() / stepSum else 1.0
+        fun nearestIdx(p: LatLng, expectM: Double): Int {
+            var best = -1; var bd = Double.MAX_VALUE
+            for (i in poly.indices) {
+                if (kotlin.math.abs(cum[i] - expectM) > STEP_PLACE_WINDOW_M) continue
+                val d = poly[i].distanceTo(p); if (d < bd) { bd = d; best = i }
+            }
+            if (best >= 0 && bd <= STEP_PLACE_OFF_M) return best
+            best = 0; bd = Double.MAX_VALUE
             for (i in poly.indices) { val d = poly[i].distanceTo(p); if (d < bd) { bd = d; best = i } }
             return best
         }
-        val cum = if (stops.isEmpty()) DoubleArray(0) else app.vela.core.nav.RouteProjection.cumulative(poly)
         var marked = false
         val words = app.vela.core.i18n.NavStringsRegistry.current()
         val lotWords = setOf(words.intoLot(true), words.intoLot(false))
+        var before = 0.0
         val legs = route.legs.map { leg ->
-            val idx = leg.maneuvers.map { nearestIdx(it.location) }
+            val idx = leg.maneuvers.map { m -> nearestIdx(m.location, before * scale).also { before += m.distanceMeters } }
             // The turn into a parking lot (ParkingLotTurn.wordDestination) and every turn after it
             // take no stop sign: a sign by the entrance or between the aisles holds the lot's own
             // traffic, and Google's voice says none there.
