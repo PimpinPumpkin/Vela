@@ -7220,7 +7220,8 @@ offline globe, and where the route is, "The route is 300 m to your left" (`NavSt
 `BackToRoute.of`: the nearest point of the route at most `BACK_TO_ROUTE_BEHIND_M` (500 m) behind
 where the car left it, and its side from the car's course: ahead, right, behind, left, or "away"
 with no course). Reroutes keep being asked in the background. It ends when the car is back on the
-line (`BACK_ON_COURSE_HITS` fixes in a row), a route lands, or the signal is back. Off the route,
+line (`BACK_ON_COURSE_HITS` fixes in a row), a route lands, the signal is back, or the drive ends:
+`start()` and `stop()` clear it, or the next drive opened on "No signal". Off the route,
 with or without signal, the banner shows neither the old route's lanes nor its "Then" step.
 
 #### The map along the route

@@ -124,4 +124,27 @@ class RerouteRetryTest {
         assertTrue("off the route from the first off fix on: $off", off.drop(first).all { it })
         s.stop()
     }
+
+    @Test fun `a failed offline reroute's no signal does not carry into the next drive`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val ctx = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = NoPrefs
+            override fun getSystemService(name: String): Any? = null
+            override fun getApplicationContext(): Context = this
+        }
+        val data = java.lang.reflect.Proxy.newProxyInstance(MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java)) { _, m, _ ->
+            throw AssertionError("unexpected fetch: ${m.name}")
+        } as MapDataSource
+        val s = NavSession(data, VoiceGuide(ctx).apply { muted = true }, Haptics(ctx), DiagLog(ctx)).apply { liveRechecks = false; replayMode = false; offline = true }
+        val r = planned()
+        s.start(r, r.polyline.last(), "Davis Depot")
+        // The drive ends while a reroute had failed with no signal.
+        NavSession::class.java.getDeclaredField("noSignalReroute").apply { isAccessible = true }.setBoolean(s, true)
+        s.stop()
+        // The next drive starts, still offline, parked at its start.
+        s.start(r, r.polyline.last(), "Davis Depot")
+        s.onLocation(at(0.0, 0.0), speedMps = 0.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertEquals(null, s.state.value.nav.backToRoute)
+        s.stop()
+    }
 }

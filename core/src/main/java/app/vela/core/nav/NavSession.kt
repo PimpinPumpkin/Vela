@@ -355,6 +355,10 @@ class NavSession @Inject constructor(
         rerouteJob?.cancel()
         lateJob?.cancel()
         pendingLatchClear.set(false)  // a stale clear from the previous session must not leak in
+        // Nor the last drive's failed offline reroute: its "No signal" showed on the new drive's
+        // card until the car had moved along the new route.
+        noSignalReroute = false
+        backCum = null
         // A new drive starts lean: the previous drive's bad patch of coverage says nothing about
         // this one, and inheriting its streak would send the first reroute straight to the ladder.
         rerouteFailStreak = 0
@@ -568,6 +572,8 @@ class NavSession @Inject constructor(
         rerouteJob?.cancel()
         lateJob?.cancel()
         pendingLatchClear.set(false)
+        noSignalReroute = false
+        backCum = null
         rerouteFailStreak = 0
         rerouteDeadlineMs = REROUTE_FETCH_TIMEOUT_MS
         voice.stop()
