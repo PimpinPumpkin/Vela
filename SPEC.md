@@ -8657,7 +8657,7 @@ or last chip scrolls the row all the way to that end.
   clamped to the window, and kept right of the speed readout (`speedBoxRightPx` plus 8 dp)
   whenever its top is above the readout's bottom: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
-  the bar), `IN_BAR` (the bar's handle row) and `OFF`.
+  the bar), `IN_BAR` (the bar's handle row, `barRoadName`, shortened as the pill is) and `OFF`.
 - What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
   renames (`Maneuver.roadAt`). A rename with no name and the same route number as the road in
   effect is a piece the map data has only by its number, and the name stays: the router calls
