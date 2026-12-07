@@ -509,6 +509,14 @@ off the list when it has been.
 - On a drive the houses fade out over zoom 16 to 15.5 instead of vanishing at 16, and the
   footprint overlay fades in and out when its gate flips (SPEC 4.7b and 6.4): builds; not yet
   seen on a drive.
+- The building-overlay gate (SPEC 6.4, `OverlayGate`) counts its time floor from the end of a
+  run, stops a run whose probe waits on a busy render thread, never probes a hidden map or one
+  whose render thread owes a frame, asks again only when tiles landed, and on the bare map asks
+  about a moving camera's cell at most every 4 s. Release build on the `alyo_phone` emulator,
+  following a mock drive in Davis: 2.8 to 2.9 probes a second holding the main thread 171 to 183
+  ms a second before, 0.3 and 11 to 13 ms after; Settings opened over the followed map skipped 855
+  frames in 20 s before (each probe waited for the hidden map's one frame a second), none after.
+  Not yet seen on a 4a, nor after a drive that ended on the car screen.
 - The gray cross-street bubbles keep their side of the road as the drive camera zooms (SPEC
   4.9, Street callouts, `XLabelPick`): builds; not yet seen on a drive.
 - Creek and river names read level during a drive, and water names draw under the roads and the

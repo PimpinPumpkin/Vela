@@ -7231,14 +7231,16 @@ and the tile level of detail (`lod*`).
 ### 6.4 The building-overlay gate
 
 The overlay is occluded overdraw where OSM is dense, so a gate probes rendered OSM coverage per
-viewport and shows the overlay only where OSM is sparse. Four rules:
+viewport and shows the overlay only where OSM is sparse. Six rules:
 
-1. Probing is bounded by time. `queryRenderedFeatures` is a synchronous round trip from the main
-   thread to the render thread, and idle events can fire per frame. Camera-idle and render-idle
-   events mark the verdict dirty and call the gate. The gate probes at most once per
-   `OVL_GATE_MIN_GAP_MS` (1.2 s), at z16 and above, and only when the view's cell or integer zoom
-   changed or a render finished since the last verdict. Probing straight from an idle event froze
-   a Pixel 4a to about 1 fps.
+1. Probing is bounded by time (`OverlayGate`). `queryRenderedFeatures` is a synchronous round
+   trip from the main thread to the render thread, and idle events can fire per frame. Events
+   only ask: camera idle, render idle, the drive's timer and the gate's own retry. The gate probes
+   at z16 and above, only when the view's cell or integer zoom changed or tiles landed since the
+   last verdict (a render-idle event after a frame drawn while tiles were still loading), and a
+   run starts at least `MIN_GAP_MS` (1.2 s) after the last one ended. A redraw alone (the puck
+   redraws a still map every frame) asks nothing new. Probing straight from an idle event froze a
+   Pixel 4a to about 1 fps.
 2. Coverage is measured by area, never by feature count: tile generalization merges a dense
    downtown block into two or three giant polygons. Twelve screen points (a 3 by 4 grid) are
    tested against `building` and `building-3d`. A hit fraction of `OSM_COVER_FRAC` (0.18) or more
@@ -7250,12 +7252,27 @@ viewport and shows the overlay only where OSM is sparse. Four rules:
    a hidden overlay is set invisible once faded, so its tiles stop loading. A call blocked by the
    time floor schedules one deferred retry, or an uncommitted verdict sticks forever on an idle
    map.
-4. One probe per animation frame (`ovlProbeRun`). Run back to back, the 12 probes stalled the main
-   thread for 45 to 193 ms on a Pixel 4a. Spread over 12 frames the verdict lands about 200 ms
-   later, which nothing waits for. A gate call while a sequence is in flight returns. The time
-   floor applies while navigating too, and during a drive the gate probes only while the camera
-   follows the car. A detached camera is the user's pan, and the drive's timer (4.x) probes again
-   once the camera is back on the car.
+4. One probe per animation frame. Run back to back, the 12 probes stalled the main thread for 45
+   to 193 ms on a Pixel 4a. Spread over 12 frames the verdict lands about 200 ms later, which
+   nothing waits for. A gate call while a run is in flight returns. The time floor applies while
+   navigating too, and during a drive the gate probes only while the camera follows the car. A
+   detached camera is the user's pan, and the drive's timer (4.x) probes again once the camera is
+   back on the car.
+5. During a drive the gate probes once per cell (about 550 m) the car enters: the camera never
+   rests. On the bare map, while the camera has moved within `STILL_MS` (1 s), tiles that landed
+   ask about the same cell again at most `MOVING_GAP_MS` (4 s) after the last run began; once the
+   camera is still, after the time floor. A new cell or zoom waits for the time floor only.
+6. The render thread is sometimes slow to answer: a map just shown again, a hot phone, the frame
+   cap. The gate does not probe while it owes a frame (`renderBehind`: the camera moved after the
+   last finished frame, and that frame is over `BEHIND_MS`, 250 ms, old), nor a map nothing of
+   which can be seen (`MapHidden`, drawn at one frame a second by `HeatCap`). A probe that waits
+   longer than `overlayProbeSlowMs` (50 ms) stops its run with no verdict, and the next run waits
+   `BUSY_GAP_MS` (10 s). Without these, runs whose every probe waited a frame followed one another
+   with no gap: one blocking probe per frame for as long as the camera moved. Measured on the
+   `alyo_phone` emulator (about 11 map frames a second) following a mock drive in Davis: the gate
+   held the main thread 171 to 183 ms a second before these rules and 11 to 13 ms after, and with
+   Settings open over the followed map each probe waited about a second (855 skipped frames in
+   20 s before, none after).
 
 Gate state is composable-scoped, because `getMapAsync` can register listeners twice.
 
@@ -10275,6 +10292,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openRouterOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | what the adb hook `openRouterDown` does: the open router's route for a trip answers nothing, so the route comes from Google or the downloaded region (other OSRM and all Valhalla requests still go out) |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
+| `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
 | `overpassOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Overpass request; every caller gets null, as when every mirror failed |
 | `paintedRoads` | 0 | 1 or 2, else off | adb-only | `VelaMapView.kt` | the painted-roads test layers: 1 the baked file, 2 built on the phone |

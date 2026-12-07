@@ -323,10 +323,6 @@ private const val AMBIENT_DOT_LAYER = MapLayerOrder.AMBIENT_DOTS
 // the gate is global (all-or-nothing): if OSM covers even a chunk of the view, hide the overlay rather
 // than let its footprints peek through the redundant MS ones. A true gap reads ~0 and keeps its fill.
 private const val OSM_COVER_FRAC = 0.18f
-// Hard floor between overlay-gate probe runs. The gate's queryRenderedFeatures probes are
-// synchronous render-thread round trips and its trigger events can fire per frame - the floor is
-// what makes the cost bounded regardless of event chatter (the vc2909 P4a freeze).
-private const val OVL_GATE_MIN_GAP_MS = 1200L
 // 3D buildings rise once the map is tilted past ON and drop below OFF (degrees), fading over FADE.
 private const val B3D_TILT_ON = 20.0
 private const val B3D_TILT_OFF = 12.0
@@ -822,6 +818,7 @@ private val ambientRedo2 = arrayOfNulls<Runnable>(1) // ... and the late one
 // was the hitch (measured 2026-09-16: ten stalls per scrub in Both, none in either single mode).
 // It now waits until the map has been still for TWIN_PASS_STILL_MS.
 private val lastCameraMoveMs = longArrayOf(0L)
+private val lastMapFrameMs = longArrayOf(0L) // uptime of the last frame the map finished drawing
 private const val TWIN_PASS_STILL_MS = 700L
 /** Free-drive look-ahead (speed x 5 m) time constant: slow on purpose, see the free-drive ticker. */
 private const val FOLLOW_JUMP_M = 1000.0
@@ -1156,7 +1153,7 @@ fun VelaMapView(
     // Shared holders make a duplicate registration harmless: the second fire hits the floor.
     val ovlGateKey = remember { arrayOf("") } // coarse pos+zoom key of the last verdict; "" = stale
     val ovlDirty = remember { booleanArrayOf(true) } // a render finished since the last verdict
-    val ovlLastEval = remember { longArrayOf(0L) } // SystemClock of the last probe run
+    val ovlGate = remember { OverlayGate() } // when the gate may start a run of probes
     val ovlRenderSettled = remember { booleanArrayOf(false) } // a full render finished since the camera last moved
     val selectAlt = rememberUpdatedState(onSelectAlternate)
     val navModeHolder = rememberUpdatedState(navMode)
@@ -1169,7 +1166,7 @@ fun VelaMapView(
     // runs on after the drive ends there. Those effects wait on the lifecycle themselves.
     val mapLifecycle = LocalLifecycleOwner.current.lifecycle
     val ovlGateHook = remember { arrayOfNulls<() -> Unit>(1) } // the gate, callable from effects
-    val ovlProbeRun = remember { arrayOfNulls<Runnable>(1) } // a probe sequence in flight (one point per frame)
+    val ovlProbeStat = remember { longArrayOf(0L, 0L, 0L) } // probes, their main-thread ms, the longest: per second, for the VelaFps line
     val tilted3d = remember { mutableStateOf(false) } // camera tilted enough for 3D buildings (hysteresis)
     val b3dStyle = remember { arrayOfNulls<Style>(1) } // the style whose building-3d layer is visible (raised or at opacity 0)
     val b3dRaised = remember { booleanArrayOf(false) } // ... and drawn, at opacity 1
@@ -4962,30 +4959,17 @@ fun VelaMapView(
                         shoving[0] = false
                     }
                 })
-                // Coarse (pos+zoom) key of the last overlay-gate decision, so a settle that didn't move
-                // the view meaningfully doesn't re-run the full-screen queryRenderedFeatures. The idle
-                // listener can fire many times a second when something nudges the camera.
-                // The MS building-footprint overlay gate. Layers are born HIDDEN; this decides when
-                // they may show: grid-sample OSM building coverage and reveal MS only where OSM is
-                // genuinely sparse (the overlay's whole point), keep it hidden where OSM covers the
-                // view (it would be occluded overdraw + offset outlines peeking through).
-                // Runs from TWO triggers sharing ovlGateKey (composable-scoped so the layer-creation
-                // effect can invalidate it):
-                //  1. camera idle - the view moved; coarse pos/zoom key skips no-op settles.
-                //  2. map DID-BECOME-IDLE (all tiles finished rendering) - key force-cleared first.
-                //     The verdict depends on OSM tiles that stream in AFTER the camera stops; judging
-                //     early and caching that judgment was the "MS paints first, gets pulled away
-                //     later" bug (user 2026-07-17): the idle-time query saw zero OSM coverage, chose
-                //     VISIBLE, and the key-skip then blocked the correction once tiles arrived.
-                // HARD LESSON (vc2909, "1 fps in a mapped suburb", user 2026-07-17): this map's idle events
-                // fire ~every 16ms (the puck/render loop keeps nudging it - measured via logcat),
-                // and queryRenderedFeatures is a SYNCHRONOUS main-thread→render-thread round trip
-                // (audit fix 11). Wiring "re-query on every rendered-idle" therefore ran dozens of
-                // blocking IPCs per frame and froze weak phones. The gate must be EVENT-MARKED but
-                // TIME-BOUND: events only set a dirty flag; the probing itself runs at most once
-                // per OVL_GATE_MIN_GAP_MS no matter how chatty the events are.
-                // Self-reference holder so the floor-blocked path can schedule a deferred retry of
-                // the gate itself (a val lambda can't name itself).
+                // The MS building-footprint overlay gate (SPEC 6.4). Layers are born HIDDEN; this
+                // decides when they may show: grid-sample OSM building coverage and reveal MS only
+                // where OSM is genuinely sparse (the overlay's whole point), keep it hidden where OSM
+                // covers the view (it would be occluded overdraw + offset outlines peeking through).
+                // Asked by camera idle (the view moved), render idle (marks the verdict dirty first
+                // when tiles landed: OSM tiles that land after the camera stops can change it), the
+                // drive's timer and its own deferred retry. Each probe is a synchronous main-thread to render-thread
+                // round trip and these events can fire every frame, so events only ask; OverlayGate
+                // decides when a run of probes may start, and stops one whose probes wait long.
+                // Self-reference holder so a time-blocked call can schedule a deferred retry of the
+                // gate itself (a val lambda can't name itself).
                 val idleEvents = intArrayOf(0) // camera-idle callbacks, counted for the VelaFps line
                 val idleWork = arrayOfNulls<() -> Unit>(1)
                 val idleTrail = arrayOfNulls<Runnable>(1)
@@ -4997,57 +4981,56 @@ fun VelaMapView(
                         val zoomNow = map.cameraPosition.zoom
                         val style = map.style
                         // Buildings + the overlay only draw at z16+ (Google-like close zoom). Below
-                        // that the query can't change anything - bail before any probing. While
-                        // NAVIGATING it probes once per cell the car enters (the follow camera moves
-                        // every frame, and probing on every render event stalled the drive every 1.2 s).
+                        // that the query can't change anything - bail before any probing.
                         val navNow = navModeHolder.value
                         if (style == null || zoomNow < 16.0) {
                             if (ovlGateKey[0] != "off") { overlayState.value("none"); ovlGateKey[0] = "off" }
                             return@runCatching
                         }
-                        // Ids, not the layer objects: the probe below runs over the next dozen
-                        // frames, and a style swap in between leaves objects of a style that is gone.
-                        val ovl = style.layers.filter { it.id.startsWith("vela-ovl-") }.map { it.id }
-                        if (ovl.isEmpty()) {
-                            if (ovlGateKey[0] != "none") { overlayState.value("none"); ovlGateKey[0] = "none" }
-                            return@runCatching
-                        }
-                        // Re-probe only when the view moved meaningfully (~500 m / a zoom level) OR
-                        // a render finished since the last verdict (tiles that arrived after the
-                        // camera stopped can change it) - and NEVER more often than the time floor.
-                        // The floor holds while navigating too (2026-10-03): the nav branch used to
-                        // skip it, and a user panning around in a drive crossed a new cell on nearly
-                        // every drag, so every pan end ran the probes (4a: one 70-160 ms run per
-                        // drag, 57 in a minute of panning).
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (ovlProbeRun[0] != null) return@runCatching // a sequence is in flight
-                        if (now - ovlLastEval[0] < OVL_GATE_MIN_GAP_MS) {
-                            // Don't just drop a floor-blocked call: on a fully idle map (no puck
-                            // animation nudging renders) there may be NO later event to retry it,
-                            // and an uncommitted verdict then sticks forever - Elwood's reveal
-                            // never ran and the fill never appeared. One deferred retry at floor
-                            // expiry keeps the bound AND guarantees eventual evaluation.
-                            if (!ovlRetryPending[0]) {
-                                ovlRetryPending[0] = true
-                                mv.postDelayed({
-                                    ovlRetryPending[0] = false
-                                    ovlGateRef[0]?.invoke()
-                                }, OVL_GATE_MIN_GAP_MS - (now - ovlLastEval[0]) + 50)
-                            }
-                            return@runCatching
-                        }
+                        // No overlay layers on this style: nothing to judge until the layer effect
+                        // adds some, which clears the key. Saves listing every layer per frame.
+                        if (ovlGateKey[0] == "none") return@runCatching
+                        if (ovlGate.running) return@runCatching // a run is in flight
+                        // Nothing of the map can be seen: it draws one frame a second (HeatCap), and
+                        // every probe would wait for that frame. The tickers write again when it shows.
+                        if (capApplied[0] == HeatCap.HIDDEN_MAX_FPS) return@runCatching
+                        // The render thread owes a frame (a map just shown again, a slow phone): a
+                        // probe would wait for it. The camera's next idle asks again.
+                        if (OverlayGate.renderBehind(android.os.SystemClock.uptimeMillis(), lastCameraMoveMs[0], lastMapFrameMs[0])) return@runCatching
                         // In a drive, only while the camera follows the car: a detached camera is
                         // the user's pan, and hiding is always safe at once; the drive's timer
                         // probes again once the camera is back on the car.
                         if (navNow && !navFollowingHolder.value) return@runCatching
                         val c = map.cameraPosition.target
                         val key = if (c == null) "?" else "${(c.latitude * 200).toInt()}/${(c.longitude * 200).toInt()}/${if (navNow) "nav" else zoomNow.toInt().toString()}"
-                        // While navigating the verdict is taken once per ~550 m cell (the key),
-                        // whatever has rendered since: the camera never rests, so "dirty" is always true.
-                        if (key == ovlGateKey[0] && (navNow || !ovlDirty[0])) return@runCatching
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val sinceMove = android.os.SystemClock.uptimeMillis() - lastCameraMoveMs[0]
+                        val wait = ovlGate.decide(now, key, ovlGateKey[0], ovlDirty[0], navNow, sinceMove)
+                        if (wait == OverlayGate.SKIP) return@runCatching
+                        if (wait > 0) {
+                            // Don't just drop a time-blocked call: on a fully idle map there may be
+                            // NO later event to retry it, and an uncommitted verdict then sticks
+                            // forever. One deferred retry keeps the bound and the evaluation.
+                            if (!ovlRetryPending[0]) {
+                                ovlRetryPending[0] = true
+                                mv.postDelayed({
+                                    ovlRetryPending[0] = false
+                                    ovlGateRef[0]?.invoke()
+                                }, wait + 50)
+                            }
+                            return@runCatching
+                        }
+                        // Ids, not the layer objects: the probe below runs over the next dozen
+                        // frames, and a style swap in between leaves objects of a style that is gone.
+                        val ovl = style.layers.filter { it.id.startsWith("vela-ovl-") }.map { it.id }
+                        if (ovl.isEmpty()) {
+                            overlayState.value("none"); ovlGateKey[0] = "none"
+                            return@runCatching
+                        }
                         ovlGateKey[0] = key
                         ovlDirty[0] = false
-                        ovlLastEval[0] = now
+                        ovlGate.started(now)
+                        val slowMs = app.vela.ui.AppTune.value("overlayProbeSlowMs", OverlayGate.SLOW_PROBE_MS.toDouble()).coerceIn(5.0, 2000.0).toLong()
                         // Grid-sample OSM building COVERAGE (area), not feature count: OSM tiles
                         // merge dense blocks into a few giant polygons (Manhattan read as "2
                         // features = sparse"), but a merged blob still covers every probe point
@@ -5055,11 +5038,10 @@ fun VelaMapView(
                         // a blocking IPC, so fewer is a feature. The flat `building` fill renders
                         // z16-24 and is toggle-independent (building-3d can be switched off by the
                         // 3D setting / nav / satellite), so it carries the signal.
-                        // ONE POINT PER FRAME (2026-10-03): the 12 probes used to run back to back,
-                        // and every run was the single largest main-thread stall of a drive (4a:
-                        // 45-193 ms, each followed by a 50-150 ms frame). Spread over 12 animation
-                        // frames each probe is one short wait (a few ms) and the verdict lands
-                        // 200 ms later, which nothing waits for.
+                        // ONE POINT PER FRAME: run back to back, the 12 probes were the single
+                        // largest main-thread stall of a drive (4a: 45-193 ms, each followed by a
+                        // 50-150 ms frame). Spread over 12 animation frames each probe is one short
+                        // wait (a few ms) and the verdict lands 200 ms later, which nothing waits for.
                         val dm = context.resources.displayMetrics
                         val w = dm.widthPixels.toFloat(); val h = dm.heightPixels.toFloat()
                         val cols = 3; val rows = 4; val r = 6f
@@ -5068,16 +5050,36 @@ fun VelaMapView(
                         val hits = intArrayOf(0); val idx = intArrayOf(0)
                         val step = object : Runnable {
                             override fun run() {
+                                if (OverlayGate.renderBehind(android.os.SystemClock.uptimeMillis(), lastCameraMoveMs[0], lastMapFrameMs[0])) {
+                                    // Fell behind since the run began: stop before waiting on it.
+                                    ovlGate.busy(android.os.SystemClock.elapsedRealtime()); ovlGateKey[0] = ""
+                                    android.util.Log.d("VelaOverlay", "render thread behind: run stopped")
+                                    return
+                                }
+                                var waited = 0L
                                 val ok = runCatching {
                                     if (map.style?.isFullyLoaded != true) return@runCatching false
+                                    if (capApplied[0] == HeatCap.HIDDEN_MAX_FPS) return@runCatching false // hidden since the run began
                                     val px = points[idx[0]][0]; val py = points[idx[0]][1]
+                                    val q0 = android.os.SystemClock.uptimeMillis()
                                     if (map.queryRenderedFeatures(RectF(px - r, py - r, px + r, py + r), "building", "building-3d").isNotEmpty()) hits[0]++
+                                    waited = android.os.SystemClock.uptimeMillis() - q0
+                                    ovlProbeStat[0]++; ovlProbeStat[1] += waited; if (waited > ovlProbeStat[2]) ovlProbeStat[2] = waited
                                     idx[0]++
                                     true
                                 }.getOrDefault(false)
-                                if (!ok) { ovlProbeRun[0] = null; ovlGateKey[0] = ""; return } // style gone: re-evaluate later
+                                val t = android.os.SystemClock.elapsedRealtime()
+                                if (!ok) { ovlGate.ended(t); ovlGateKey[0] = ""; return } // style gone or map hidden: re-evaluate later
+                                if (!ovlGate.probed(t, waited, slowMs)) {
+                                    // The render thread is busy (a map shown again, a hot phone): no
+                                    // verdict, and the next run waits OverlayGate.BUSY_GAP_MS.
+                                    ovlGateKey[0] = ""
+                                    MapPerf.slowPass("building overlay probe", waited)
+                                    android.util.Log.d("VelaOverlay", "probe waited $waited ms: run stopped")
+                                    return
+                                }
                                 if (idx[0] < points.size) { mv.postOnAnimation(this); return }
-                                ovlProbeRun[0] = null
+                                ovlGate.ended(t)
                                 val cover = hits[0].toFloat() / points.size
                                 val osmDense = cover >= app.vela.ui.AppTune.value("overlayCoverFrac", OSM_COVER_FRAC.toDouble()).toFloat()
                                 val want = if (osmDense) Property.NONE else Property.VISIBLE
@@ -5086,8 +5088,8 @@ fun VelaMapView(
                                     // OSM tiles finish is indistinguishable from a real gap, and acting on it
                                     // is the NYC arrival flash (MS paints for ~3s, then gets yanked). Hiding
                                     // is always safe immediately; revealing waits for a finished render.
-                                    // Un-commit the verdict so the next eligible tick re-evaluates.
-                                    ovlGateKey[0] = ""
+                                    // Un-commit the verdict so the next eligible ask re-evaluates; the key
+                                    // stays, so a moving camera asks at OverlayGate's moving pace.
                                     ovlDirty[0] = true
                                 } else {
                                     val now = map.style
@@ -5098,7 +5100,6 @@ fun VelaMapView(
                                 android.util.Log.d("VelaOverlay", "osmCover=${"%.2f".format(cover)} (${hits[0]}/${points.size}) dense=$osmDense settled=${ovlRenderSettled[0]} z=${"%.1f".format(zoomNow)}")
                             }
                         }
-                        ovlProbeRun[0] = step
                         mv.postOnAnimation(step)
                     }
                     Unit
@@ -5248,7 +5249,11 @@ fun VelaMapView(
                     (m.invoke(null, "debug.vela.fps") as? String).orEmpty()
                 }.getOrDefault("") == "true"
                 // Always on, a counter per frame: the trip recorder's map frame rate (MapPerf).
-                mv.addOnDidFinishRenderingFrameListener { fully, _, _ -> MapPerf.mapFrame(fully) }
+                mv.addOnDidFinishRenderingFrameListener { fully, _, _ ->
+                    lastMapFrameMs[0] = android.os.SystemClock.uptimeMillis()
+                    ovlGate.frame(fully)
+                    MapPerf.mapFrame(fully)
+                }
                 MapLayerDump.arm(map) // adb only: the live layer stack under VelaLayers
                 if (fpsProbeOn) {
                     var frames = 0
@@ -5297,7 +5302,8 @@ fun VelaMapView(
                                     )
                                 }
                             } ?: ""
-                            android.util.Log.d("VelaFps", "${frames * 1000L / (now - since)} fps (${frames} frames) z=%.2f-%.2f brg %.0f>%.0f idle=%d worst=%dms slow33=%d slow50=%d".format(zLo, zHi, b0, b1, idleEvents[0], worst, over33, over50) + turn)
+                            android.util.Log.d("VelaFps", "${frames * 1000L / (now - since)} fps (${frames} frames) z=%.2f-%.2f brg %.0f>%.0f idle=%d worst=%dms slow33=%d slow50=%d ovl=%d/%dms/%dms".format(zLo, zHi, b0, b1, idleEvents[0], worst, over33, over50, ovlProbeStat[0], ovlProbeStat[1], ovlProbeStat[2]) + turn)
+                            ovlProbeStat.fill(0L)
                             worst = 0; over33 = 0; over50 = 0
                             idleEvents[0] = 0
                             frames = 0
@@ -5407,7 +5413,9 @@ fun VelaMapView(
                         prefs.edit().putBoolean("map_init_inflight", false).putInt("map_init_crashes", 0).apply()
                     }
                     ovlRenderSettled[0] = true
-                    ovlDirty[0] = true
+                    // Only tiles that landed can change the verdict of a view. The puck alone redraws
+                    // a still map every frame, and each redraw ends in this event.
+                    if (ovlGate.tilesLanded()) ovlDirty[0] = true
                     runOvlGate()
                     osmFillPending[0]?.let { osmFillHandler.removeCallbacks(it) }
                     val fill = Runnable { osmFillPending[0] = null; map.getStyle()?.let { st -> if (st.isFullyLoaded) osmFillIn(map, st) } }

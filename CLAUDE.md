@@ -406,7 +406,9 @@ signed file the app fetches at launch (SPEC 11).
 - Liberty's layers that the palette functions do not name keep their light colors in dark
   mode. Name new ones.
 - `querySourceFeatures` and `queryRenderedFeatures` block on the render thread. Gate them by
-  time and distance, never per frame or per idle event.
+  time and distance, never per frame or per idle event. A busy or capped render thread makes each
+  one wait a frame or more: count a time floor from the end of the last query, not its start,
+  stop a run of them when one waits long, and never query a hidden map (`OverlayGate`).
 - Camera-idle fires after every `moveCamera`, 60 times a second while a ticker follows. A finger
   drag fires none until the finger lifts, so a drag cannot stand in for a followed fix.
 - The view model hears the view once a second while the map follows a moving fix. A per-view
