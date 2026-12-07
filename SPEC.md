@@ -6133,7 +6133,9 @@ the shared 12 s timeout cuts it off.
   first (a spot by the leave rule, nothing if the car was last seen faster than a walk); with no
   fix of its own, the system's last GPS fix if under `BT_FRESH_S` (30 s) old, else a new one within
   `BT_FIX_TIMEOUT_MS` (8 s), falling back to the last fix under `BT_LAST_FIX_MAX_S` (120 s), at
-  `BT_MAX_ACC_M` (50 m) or better and slower than a walk. Nothing with the simulated location on.
+  `BT_MAX_ACC_M` (50 m) or better and slower than a walk. The first answer decides
+  (`SaveOnce`): a new fix that comes in time is the only one saved, and one that is moving saves
+  nothing, so the timeout never saves the older fix after it. Nothing with the simulated location on.
   Test hook: `setprop debug.vela.tune.parkBtTest 1`, then an explicit broadcast of
   `app.vela.test.CAR_BLUETOOTH_GONE` to the receiver (no device check).
 - The picker both Import buttons open starts in the phone's own storage at Download

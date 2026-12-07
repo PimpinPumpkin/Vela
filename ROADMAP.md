@@ -620,7 +620,8 @@ off the list when it has been.
   the leave-at-the-destination path was checked on a Pixel 4a with a mock drive. The Bluetooth
   option's permission prompts and its save path (through the adb test hook, with Vela not
   running: the system's last fix, a new fix, and nothing with location all the time refused)
-  were checked on the 4a. Not yet tried: walking off for real (steps), an Android Auto
+  were checked on the 4a; that the first answer is the only save (`SaveOnce`) is unit-tested
+  only. Not yet tried: walking off for real (steps), an Android Auto
   disconnect, a real car's Bluetooth (which class its unit reports), and how often a stop that
   is not parking gets saved.
 

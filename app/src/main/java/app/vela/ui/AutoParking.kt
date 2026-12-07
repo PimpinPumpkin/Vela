@@ -86,35 +86,34 @@ object AutoParking {
      * [BT_FIX_TIMEOUT_MS].
      */
     fun carBluetoothGone(context: Context, done: () -> Unit) {
-        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-        val finish = { if (finished.compareAndSet(false, true)) done() }
-        if (!on.value || !bluetooth.value || SimLocation.point.value != null) { finish(); return }
-        if (leave("car Bluetooth disconnected")) { finish(); return }
-        val now = android.os.SystemClock.elapsedRealtimeNanos() / 1e9
-        if (synchronized(watch) { watch.movingAt(now) }) { finish(); return }
-        val lm = context.getSystemService(android.location.LocationManager::class.java)
-        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (lm == null || !fine) { finish(); return }
         fun usable(loc: android.location.Location?): Boolean {
             if (loc == null) return false
             val ageS = (android.os.SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1e9
             return ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
                 (!loc.hasSpeed() || loc.speed < ParkWatch.WALK_MAX_MPS)
         }
-        fun take(loc: android.location.Location?, why: String) {
-            if (usable(loc)) save(LatLng(loc!!.latitude, loc.longitude), why)
-            finish()
-        }
+        val once = SaveOnce<android.location.Location>(::usable, { loc, why -> save(LatLng(loc.latitude, loc.longitude), why) }, done)
+        if (!on.value || !bluetooth.value || SimLocation.point.value != null) { once.finish(); return }
+        if (leave("car Bluetooth disconnected")) { once.finish(); return }
+        val now = android.os.SystemClock.elapsedRealtimeNanos() / 1e9
+        if (synchronized(watch) { watch.movingAt(now) }) { once.finish(); return }
+        val lm = context.getSystemService(android.location.LocationManager::class.java)
+        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (lm == null || !fine) { once.finish(); return }
         @Suppress("MissingPermission")
         val last = runCatching { lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) }.getOrNull()
         val freshS = last?.let { (android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1e9 } ?: Double.MAX_VALUE
-        if (freshS <= BT_FRESH_S && usable(last)) { take(last, "car Bluetooth disconnected, last fix"); return }
+        if (freshS <= BT_FRESH_S && usable(last)) { once.take(last, "car Bluetooth disconnected, last fix"); return }
         val main = android.os.Handler(android.os.Looper.getMainLooper())
-        main.postDelayed({ take(last, "car Bluetooth disconnected, last fix") }, BT_FIX_TIMEOUT_MS)
+        val timeout = Runnable { once.take(last, "car Bluetooth disconnected, last fix") }
+        main.postDelayed(timeout, BT_FIX_TIMEOUT_MS)
         // An explicit listener with all four callbacks: the lambda form crashes on Android 10 and below.
         val listener = object : android.location.LocationListener {
-            override fun onLocationChanged(location: android.location.Location) { take(location, "car Bluetooth disconnected, new fix") }
+            override fun onLocationChanged(location: android.location.Location) {
+                main.removeCallbacks(timeout)
+                once.take(location, "car Bluetooth disconnected, new fix")
+            }
             @Deprecated("Deprecated in Java")
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
@@ -122,8 +121,31 @@ object AutoParking {
         }
         @Suppress("MissingPermission", "DEPRECATION")
         runCatching { lm.requestSingleUpdate(android.location.LocationManager.GPS_PROVIDER, listener, android.os.Looper.getMainLooper()) }
-            .onFailure { take(last, "car Bluetooth disconnected, last fix") }
+            .onFailure { main.removeCallbacks(timeout); once.take(last, "car Bluetooth disconnected, last fix") }
         main.postDelayed({ runCatching { lm.removeUpdates(listener) } }, BT_FIX_TIMEOUT_MS + 100)
+    }
+
+    /**
+     * One Bluetooth save: the first answer decides (the system's last fix, a new fix, the timeout or
+     * a failed request) and every later one is ignored, so a fresh fix's spot is never overwritten
+     * by the older fix the timeout holds, and a moving fix is not followed by a save of the old one.
+     */
+    internal class SaveOnce<T : Any>(
+        private val usable: (T?) -> Boolean,
+        private val save: (T, String) -> Unit,
+        private val done: () -> Unit,
+    ) {
+        private val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** Settle with nothing saved. */
+        fun finish() { if (finished.compareAndSet(false, true)) done() }
+
+        /** Settle with [loc], saved when [usable]. Ignored once settled. */
+        fun take(loc: T?, why: String) {
+            if (!finished.compareAndSet(false, true)) return
+            if (loc != null && usable(loc)) save(loc, why)
+            done()
+        }
     }
 
     private fun save(spot: LatLng, why: String) {
