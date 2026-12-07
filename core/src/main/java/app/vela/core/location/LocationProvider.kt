@@ -82,6 +82,28 @@ class LocationProvider @Inject constructor(
         return best?.let { LatLng(it.latitude, it.longitude) } ?: cachedLatLng()
     }
 
+    /** Where a drive started now starts from ([StartFix]): the simulated position, else the
+     *  newest of the system's last fixes that is fresh and good, with its course while moving.
+     *  Null when none is, never the cache from a previous session. */
+    @SuppressLint("MissingPermission")
+    fun startFix(): StartFix.Fix? {
+        pinned?.let { return StartFix.Fix(it, null) }
+        val mgr = lm ?: return null
+        val now = android.os.SystemClock.elapsedRealtimeNanos()
+        val last = PROVIDERS
+            .filter { mgr.allProviders.contains(it) }
+            .mapNotNull { runCatching { mgr.getLastKnownLocation(it) }.getOrNull() }
+        return StartFix.pick(last.map { l ->
+            StartFix.Candidate(
+                LatLng(l.latitude, l.longitude),
+                if (l.hasAccuracy()) l.accuracy else null,
+                (now - l.elapsedRealtimeNanos) / 1_000_000L,
+                if (l.hasSpeed()) l.speed else null,
+                if (l.hasBearing()) l.bearing else null,
+            )
+        })
+    }
+
     /**
      * Cold stream of fixes from GPS + NETWORK. Caller must hold
      * ACCESS_FINE_LOCATION (checked at the UI layer before collecting).

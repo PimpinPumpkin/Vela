@@ -141,11 +141,13 @@ class RoutePreviewCarScreen(
         lifecycleScope.launch {
             // The GPS fix may still be locking when this screen opens — poll up to ~15 s for a location
             // instead of giving up immediately (which left the screen stuck on "loading" forever).
-            var from = deps.locationProvider.lastKnown()
+            // A fresh, good fix first ([app.vela.core.location.StartFix]); the plain last-known one only without it.
+            fun here() = deps.locationProvider.startFix()?.at ?: deps.locationProvider.lastKnown()
+            var from = here()
             var tries = 0
             while (from == null && tries < 30) {
                 kotlinx.coroutines.delay(500)
-                from = deps.locationProvider.lastKnown()
+                from = here()
                 tries++
             }
             origin = from
@@ -187,8 +189,14 @@ class RoutePreviewCarScreen(
                     if (app.vela.core.voice.VelaPiper.isReady(carContext.applicationContext)) app.vela.core.voice.VelaPiper.ENGINE_ID else null
                 else -> savedRaw
             }
-            // Where the car is now: a drive started away from the route plans again quietly.
-            deps.navSession.start(named, dest, destName, engine, emptyList(), TravelMode.DRIVE, from = deps.locationProvider.lastKnown())
+            // Where the car is now, from a fresh, good fix only, as the phone's Start: a drive started
+            // away from the route plans again quietly from it, pinned to the car's course while it
+            // moves, and one started rolling along the route opens with "Continue on".
+            val start = deps.locationProvider.startFix()
+            deps.navSession.start(
+                named, dest, destName, engine, emptyList(), TravelMode.DRIVE,
+                from = start?.at, fromCourseDeg = start?.courseDeg,
+            )
             runCatching { NavigationService.start(carContext.applicationContext) }
             // VelaCarSession opens the drive screen when the session reports the drive.
         }

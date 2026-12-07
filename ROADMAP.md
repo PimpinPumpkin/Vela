@@ -430,6 +430,10 @@ off the list when it has been.
   the shared remember, and the car screens compile. Not yet seen on the Desktop Head Unit: route
   to a large store from the car's search and check that `VelaDirections` logs Google's line
   ending at the entrance, not the pin.
+- The car screen's Go starts from a fresh, good fix with its course (SPEC 4.6, Start away from
+  the route, `StartFix`, `LocationProvider.startFix`): unit tests for the pick. Not yet seen on
+  the Desktop Head Unit or in a car: start a drive from the car while rolling along the route and
+  check that the trip note says "already going the route's way".
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

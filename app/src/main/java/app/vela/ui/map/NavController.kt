@@ -666,8 +666,8 @@ internal class NavController(
         val (destName, destAddr) = NavSession.destinationDisplay(s.selected?.name, s.selected?.address, dest)
         // Where the car is now, for a start away from the route (NavSession.START_REPLAN_M): a live,
         // usable fix only, and a course only while moving.
-        val from = s.myLocation?.takeIf { !s.myLocationStale && (s.myAccuracyM ?: 0f) <= 50f }
-        val course = s.myBearing?.toDouble()?.takeIf { (s.mySpeed ?: 0f) >= 3f }
+        val from = s.myLocation?.takeIf { !s.myLocationStale && (s.myAccuracyM ?: 0f) <= app.vela.core.location.StartFix.MAX_ACC_M }
+        val course = app.vela.core.location.StartFix.course(s.myBearing, s.mySpeed)
         // "Avoid tolls this trip" (issue #909), or a start on the "No tolls" row, rides with this
         // drive's reroutes and rechecks; NavSession.stop clears it.
         app.vela.core.data.RoutingPrefs.tripAvoidTolls = app.vela.core.data.RoutingPrefs.tripAvoidsTolls(s.avoidTolls, s.avoidTollsTrip, route)

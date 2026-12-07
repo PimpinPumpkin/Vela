@@ -257,7 +257,10 @@ The route preview passes the avoid settings to the directions call and waits up 
 first fix. A search or nearby result that is a Google place is asked for as the place, so the
 route ends at its entrance as the phone's does (`DestinationPlaces`); a saved place, a recent or
 a navigation intent goes as its point. The template refuses a list without a Go action, so an
-empty result shows a plain message. Go names a provisional route first, the way the phone does. A row's time is rounded to
+empty result shows a plain message. Go names a provisional route first, the way the phone does, and starts the drive from
+the system's newest fix that is under 12 s old and 50 m or better, with its course while the car
+moves (`StartFix`), as the phone's Start does: a drive started away from the route plans again
+from there, and one started rolling along it opens with "Continue on". A row's time is rounded to
 the minute before it goes to the host, which drops the seconds, so the row and the bubble agree.
 
 The drive's button row holds two actions, the voice and end. The voice button steps on, alerts

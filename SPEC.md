@@ -3229,7 +3229,11 @@ START_REPLAN_M                 150   Start this far from the route plans again f
 - Start away from the route: when the car's last live fix (accuracy 50 m or better) is more than
   `START_REPLAN_M` from the route line, `NavSession.start` plans again from it at once, through
   `reroute` with the car's course while it moves at 3 m/s or more (`from`, `fromCourseDeg`;
-  `launchNav`, and the car screen's Start with its last fix). Until that answer lands
+  `StartFix`). The phone's Start (`launchNav`) takes its live fix; the car screen's Start takes
+  the newest of the system's last GPS and network fixes that is under `StartFix.MAX_AGE_MS`
+  (12 s) old and 50 m or better (`LocationProvider.startFix`), and none from a previous session,
+  so a coarse network fix does not set off a replan from the wrong place. Its route preview plans
+  from the same fix, or the plain last-known one without it. Until that answer lands
   (`quietStart`) there is no chime, no "Rerouting", no buzz and no prompt or turn haptic for the
   old line, and the opener is said for the route that lands, or for the old one when the fetch
   fails or is discarded. A pause drops that replan and the hold with it, and so does a stops edit,
