@@ -118,7 +118,7 @@ private val HISTORIC = Regex("""\bHist(oric)?\b""", RegexOption.IGNORE_CASE)
 
 /** The route a sign part, a ref or a road name names, as (family, number): ("I", "5") for
  *  "I 80 West", "I-80" or "Interstate 80"; ("US", "50"); ("S", "99") for a state or provincial
- *  route ("CA 99", "SR 520", "Highway 1"). Null for a place name or a street ("NE 8th Street"). */
+ *  route ("CA 99", "SR 113", "Highway 1"). Null for a place name or a street ("NE 2nd Avenue"). */
 fun routeKey(label: String): Pair<String, String>? {
     val m = ROUTE_KEY.find(label.trim()) ?: return null
     val prefix = m.groupValues[1].uppercase().replace(".", "").replace(" ", "")

@@ -62,7 +62,7 @@ class RoadSignsTest {
     @Test fun `a street named with a compass pair or an ordinal gets no route badge`() {
         assertEquals(emptyList<String>(), roadSigns("Turn right onto AB 12th Street").map { it.label })
         assertEquals(emptyList<String>(), roadSigns("Turn left onto SW 3 Road").map { it.label })
-        assertEquals(emptyList<String>(), roadSigns("Turn left onto NW 48th St").map { it.label })
+        assertEquals(emptyList<String>(), roadSigns("Turn left onto NW 7th St").map { it.label })
         assertEquals(emptyList<String>(), roadSigns("Turn left onto SE 2 Ave").map { it.label })
         assertEquals(emptyList<String>(), roadSigns("Turn right onto 14th St NW").map { it.label })
         // Nebraska's route 2 is a route.

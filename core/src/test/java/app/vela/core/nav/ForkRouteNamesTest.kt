@@ -33,7 +33,7 @@ class ForkRouteNamesTest {
         assertEquals("S" to "99", routeKey("SR 99"))
         assertEquals("S" to "1", routeKey("Highway 1"))
         assertNull(routeKey("Sacramento"))
-        assertNull(routeKey("NE 8th Street"))
+        assertNull(routeKey("NE 2nd Avenue"))
         assertNull(routeKey("Richards Boulevard"))
     }
 

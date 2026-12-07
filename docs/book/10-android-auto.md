@@ -348,7 +348,7 @@ session's place list is not allowed on that display and crashes the app there.
   on is a pill at the bottom of the car map, by the phone pill's rule. Where it would touch the
   arrow it moves to the side of the arrow with more room. On a narrow map the pill makes room for
   a whole route number or leaves it out ([SPEC section 10.6](../../SPEC.md#106-android-auto)).
-  Road names on the card are abbreviated as on the phone's pill ("Russell Rd NE"); "Road numbers first" applies here too.
+  Road names on the card are abbreviated as on the phone's pill ("Rhode Island Ave NE"); "Road numbers first" applies here too.
 - The card is Google's car teal (`TURN_CARD`). The host draws an app's card color about 20% darker,
   so the color set is #008A8B, which lands on Google's #006D6F.
 - Lanes are a bitmap of the phone card's lane arrows, every lane of the road: in a lane you can

@@ -1507,7 +1507,7 @@
     <string name="settings_zoom_key_out">Toets voor Uitzoomen</string>
     <string name="settings_turn_arrows_hint">Kleine pijlen op de route bij de afslagen verderop.</string>
     <string name="settings_road_numbers">Wegnummers eerst</string>
-    <string name="settings_road_numbers_hint">Een weg met een wegnummer wordt benoemd met het nummer, niet de naam zoals Pearl Harbor Memorial Expressway. Onder de pijl, op het autoscherm en in de aanwijzingen van de volgende route.</string>
+    <string name="settings_road_numbers_hint">Een weg met een wegnummer wordt benoemd met het nummer, niet de naam zoals Dwight D. Eisenhower Highway. Onder de pijl, op het autoscherm en in de aanwijzingen van de volgende route.</string>
     <string name="route_save_default_from">%1$s naar %2$s</string>
     <string name="nav_left_your_route">Links “%1$s”. Volgens de snelste route.</string>
     <string name="list_sound_label">Geluid wanneer het wordt gepasseerd</string>

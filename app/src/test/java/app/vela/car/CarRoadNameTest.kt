@@ -60,7 +60,7 @@ class CarRoadNameTest {
     }
 
     @Test fun `street names including numbers still use the ordinary centered ellipsis`() {
-        for (name in listOf("NE 8th Street", "US 50 Frontage Road", "Russell Boulevard")) {
+        for (name in listOf("NE 2nd Avenue", "US 50 Frontage Road", "Russell Boulevard")) {
             val s = state(name, "CA 113")
             assertEquals("cut name", fit(s, 4, 100))
             assertEquals(CarRoadName.of(s), fit(s, 100))

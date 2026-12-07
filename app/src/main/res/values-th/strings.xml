@@ -1431,7 +1431,7 @@
     <string name="settings_zoom_to_turn_floor_far">ไกล</string>
     <string name="settings_zoom_to_turn_floor_hint">แผนที่ซูมออกได้ไกลแค่ไหนเพื่อให้จุดเลี้ยวถัดไปอยู่บนหน้าจอ แต่ละระดับไกลขึ้นประมาณสี่เท่า ระดับที่ไกลจะไม่แสดงชื่อถนนเพื่อแสดงถนนข้างหน้าได้มากขึ้น</string>
     <string name="settings_road_numbers">แสดงหมายเลขถนนก่อน</string>
-    <string name="settings_road_numbers_hint">ถนนที่มีหมายเลขทางหลวงจะเรียกด้วยหมายเลข ไม่ใช่ชื่ออย่าง Pearl Harbor Memorial Expressway ใช้ใต้ลูกศร บนหน้าจอในรถ และในเส้นทางของเส้นทางถัดไป</string>
+    <string name="settings_road_numbers_hint">ถนนที่มีหมายเลขทางหลวงจะเรียกด้วยหมายเลข ไม่ใช่ชื่ออย่าง Dwight D. Eisenhower Highway ใช้ใต้ลูกศร บนหน้าจอในรถ และในเส้นทางของเส้นทางถัดไป</string>
     <string name="settings_puck_shape">ไอคอนนำทาง</string>
     <string name="settings_puck_shape_arrow">ลูกศร</string>
     <string name="settings_puck_shape_car">รถยนต์</string>

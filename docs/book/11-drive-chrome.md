@@ -57,7 +57,7 @@ direction, unless the fork just past it picks one, as at exit 4A. A state route 
 however the step writes it ("SR 113" as the ref, "State Hwy 113" as the name). A route with a
 letter keeps it ("US 31W" and "US 31E" are two shields), a business or alternate route keeps its
 banner on a plain chip ("I 80 BUS") and is not the main line's shield, and a frontage road gets
-none. "NE 2" is Nebraska's route; "NW 48th St" and "SW 3 Rd" are streets. An exit's shields come
+none. "NE 2" is Nebraska's route; "NW 7th St" and "SW 3 Rd" are streets. An exit's shields come
 from its sign: the number of the road being left is not drawn as the road the exit leads to. A
 historic route such as Historic US 40 gets no shield, and neither does a road's ID: a ref whose
 number has five digits or more ("CO10000") is on no sign, so the card, the map, the road pill and
@@ -144,7 +144,7 @@ has one, as the street signs do: "W Covell Blvd", with the route number on the t
 An Interstate, a named freeway ("Capital City Freeway" reads "US 50"), or a road whose name is
 only its number in words, shows the number. An expressway or a parkway keeps its name, because
 many are known by nothing else; "Road numbers first" under Navigation puts the number on every
-road that has one, for the dedication names ("Pearl Harbor Memorial Expressway") no sign shows,
+road that has one, for the dedication names ("Dwight D. Eisenhower Highway") no sign shows,
 and the directions of the next route say the number too. The directions and the voice already
 name an Interstate or a named freeway by its number, as Google's do: "Merge onto I 80", where the
 map's name for the road is Dwight D. Eisenhower Highway. A numbered road through a town keeps its

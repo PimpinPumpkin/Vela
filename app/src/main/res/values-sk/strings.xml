@@ -1436,7 +1436,7 @@
     <string name="settings_zoom_to_turn_floor_far">Ďaleko</string>
     <string name="settings_zoom_to_turn_floor_hint">Ako ďaleko sa môže mapa oddialiť, aby nasledujúca odbočka zostala na obrazovke. Každý stupeň dosiahne asi štyrikrát ďalej; pri najvzdialenejších sa namiesto názvov ulíc zobrazuje úsek pred vami.</string>
     <string name="settings_road_numbers">Najprv čísla ciest</string>
-    <string name="settings_road_numbers_hint">Cesta s číslom sa označuje číslom, nie názvom ako napríklad Pearl Harbor Memorial Expressway. Pod šípkou, na obrazovke auta a v pokynoch k nasledujúcej trase.</string>
+    <string name="settings_road_numbers_hint">Cesta s číslom sa označuje číslom, nie názvom ako napríklad Dwight D. Eisenhower Highway. Pod šípkou, na obrazovke auta a v pokynoch k nasledujúcej trase.</string>
     <string name="settings_puck_shape">Ikona navigácie</string>
     <string name="settings_puck_shape_arrow">Šípka</string>
     <string name="settings_puck_shape_car">Auto</string>

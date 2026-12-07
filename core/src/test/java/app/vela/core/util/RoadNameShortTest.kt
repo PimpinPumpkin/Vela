@@ -7,7 +7,7 @@ class RoadNameShortTest {
     @Test fun typesAndTrailingDirections() {
         assertEquals("Covell Blvd", RoadNameShort.shorten("Covell Boulevard"))
         assertEquals("W Covell Blvd", RoadNameShort.shorten("West Covell Boulevard"))
-        assertEquals("Russell Rd NE", RoadNameShort.shorten("Russell Road Northeast"))
+        assertEquals("Rhode Island Ave NE", RoadNameShort.shorten("Rhode Island Avenue Northeast"))
         assertEquals("E 8th St", RoadNameShort.shorten("East 8th Street"))
     }
 
@@ -20,7 +20,7 @@ class RoadNameShortTest {
 
     @Test fun theRoadInsideAnInstruction() {
         assertEquals("Turn right onto Court St", RoadNameShort.inText("Turn right onto Court Street", "Court Street"))
-        assertEquals("Continue onto Russell Rd NE", RoadNameShort.inText("Continue onto Russell Road Northeast", "Russell Road Northeast"))
+        assertEquals("Continue onto Rhode Island Ave NE", RoadNameShort.inText("Continue onto Rhode Island Avenue Northeast", "Rhode Island Avenue Northeast"))
         assertEquals("Turn left", RoadNameShort.inText("Turn left", null))
         assertEquals("Turn left onto Broadway", RoadNameShort.inText("Turn left onto Broadway", "Broadway"))
         // The text names the road another way: untouched.
@@ -47,7 +47,7 @@ class RoadNameShortTest {
     @Test fun theClosingStreetWordIsFound() {
         assertEquals("Blvd", RoadNameShort.trailingType("Russell Blvd"))
         assertEquals("St", RoadNameShort.trailingType("1st St"))
-        assertEquals(null, RoadNameShort.trailingType("Russell Rd NE"))
+        assertEquals(null, RoadNameShort.trailingType("Rhode Island Ave NE"))
         assertEquals(null, RoadNameShort.trailingType("St"))
         assertEquals(null, RoadNameShort.trailingType("Sacramento"))
     }

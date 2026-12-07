@@ -1495,7 +1495,7 @@
     <string name="settings_trip_save_phone">Salvează pe telefon</string>
     <string name="settings_trip_saved">Am salvat înregistrarea completă</string>
     <string name="settings_road_numbers">Mai întâi numerele drumurilor</string>
-    <string name="settings_road_numbers_hint">O șosea cu un număr de traseu este identificată prin acest număr, nu printr-un nume, cum ar fi „Autostrada Memorială Pearl Harbor”. Sub săgeată, pe ecranul mașinii și în indicațiile pentru următorul traseu.</string>
+    <string name="settings_road_numbers_hint">O șosea cu un număr de traseu este identificată prin acest număr, nu printr-un nume, cum ar fi „Dwight D. Eisenhower Highway”. Sub săgeată, pe ecranul mașinii și în indicațiile pentru următorul traseu.</string>
     <string name="settings_lists_import_is_places">Fișierul respectiv conține locații salvate, nu liste. Importă-l în Setări &gt; Locații salvate &gt; Import.</string>
     <string name="settings_trip_batch_share_full">Partajează traseele complete</string>
     <string name="settings_trip_batch_saved">Am salvat înregistrările complete</string>

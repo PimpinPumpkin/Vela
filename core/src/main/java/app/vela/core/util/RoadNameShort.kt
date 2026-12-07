@@ -1,11 +1,11 @@
 package app.vela.core.util
 
 /**
- * A road name shortened the way a street sign does it: "Russell Road Northeast" would not fit
- * the small label beside the speed readout, "Russell Rd NE" does. English street words only.
+ * A road name shortened the way a street sign does it: "Rhode Island Avenue Northeast" would not fit
+ * the small label beside the speed readout, "Rhode Island Ave NE" does. English street words only.
  *
  * Only the street word that closes the name is shortened: the last word, the word before a
- * closing direction ("Russell Rd NE") or the word before a route number ("County Rd 98"). A
+ * closing direction ("Rhode Island Ave NE") or the word before a route number ("County Rd 98"). A
  * street word inside the name is part of it ("Supreme Court Drive" is "Supreme Court Dr"), and the
  * first word is never shortened ("North Avenue" stays "North Ave", "Court Street" stays "Court
  * St"). A direction is shortened only as the first or last word of a name of three words or more
@@ -49,7 +49,7 @@ object RoadNameShort {
     }
 
     /** True when the street word at [i] closes the name: nothing after it but one direction or one
-     *  route number ("Russell Road Northeast", "County Road 98", "County Road E8"). */
+     *  route number ("Rhode Island Avenue Northeast", "County Road 98", "County Road E8"). */
     private fun closesName(words: List<String>, i: Int): Boolean {
         val rest = words.size - 1 - i
         if (rest == 0) return true

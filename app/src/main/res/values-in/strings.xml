@@ -1381,7 +1381,7 @@
     <string name="settings_zoom_to_turn_floor_far">Jauh</string>
     <string name="settings_zoom_to_turn_floor_hint">Seberapa jauh peta dapat diperkecil agar belokan berikutnya tetap terlihat di layar. Setiap tingkat mencakup jarak sekitar empat kali lebih jauh; tingkat yang lebih jauh mengutamakan tampilan ruas jalan di depan daripada nama jalan.</string>
     <string name="settings_road_numbers">Utamakan nomor jalan</string>
-    <string name="settings_road_numbers_hint">Jalan yang memiliki nomor rute ditampilkan menggunakan nomornya, bukan nama seperti Pearl Harbor Memorial Expressway. Berlaku di bawah panah, pada layar mobil, dan dalam petunjuk arah untuk rute berikutnya.</string>
+    <string name="settings_road_numbers_hint">Jalan yang memiliki nomor rute ditampilkan menggunakan nomornya, bukan nama seperti Dwight D. Eisenhower Highway. Berlaku di bawah panah, pada layar mobil, dan dalam petunjuk arah untuk rute berikutnya.</string>
     <string name="settings_puck_shape">Ikon navigasi</string>
     <string name="settings_puck_shape_arrow">Panah</string>
     <string name="settings_puck_shape_car">Mobil</string>

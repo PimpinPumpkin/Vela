@@ -1400,7 +1400,7 @@
     <string name="settings_zoom_to_turn_floor_far">Uzak</string>
     <string name="settings_zoom_to_turn_floor_hint">Sonraki dönüşü ekranda tutmak için haritanın ne kadar uzaklaşabileceği. Her kademe yaklaşık dört kat daha uzağı gösterir; uzak görünümlerde sokak adları yerine ilerideki yol görünür.</string>
     <string name="settings_road_numbers">Önce yol numaraları</string>
-    <string name="settings_road_numbers_hint">Rota numarası olan yollar, Pearl Harbor Memorial Expressway gibi adları yerine numarasıyla gösterilir. Okun altında, araç ekranında ve sonraki rotanın tariflerinde geçerlidir.</string>
+    <string name="settings_road_numbers_hint">Rota numarası olan yollar, Dwight D. Eisenhower Highway gibi adları yerine numarasıyla gösterilir. Okun altında, araç ekranında ve sonraki rotanın tariflerinde geçerlidir.</string>
     <string name="settings_puck_shape">Navigasyon simgesi</string>
     <string name="settings_puck_shape_arrow">Ok</string>
     <string name="settings_puck_shape_car">Araba</string>

@@ -1528,5 +1528,5 @@
     <string name="settings_trip_save_phone">Salva sul telefono</string>
     <string name="settings_trip_saved">Ho salvato la traccia completa</string>
     <string name="settings_road_numbers">Prima i numeri delle strade</string>
-    <string name="settings_road_numbers_hint">Una strada dotata di un numero di percorso viene identificata tramite tale numero, anziché mediante un nome come, ad esempio, \"Pearl Harbor Memorial Expressway\". L\'indicazione appare sotto la freccia, sullo schermo dell\'auto e nelle istruzioni per il tratto di percorso successivo.</string>
+    <string name="settings_road_numbers_hint">Una strada dotata di un numero di percorso viene identificata tramite tale numero, anziché mediante un nome come, ad esempio, \"Dwight D. Eisenhower Highway\". L\'indicazione appare sotto la freccia, sullo schermo dell\'auto e nelle istruzioni per il tratto di percorso successivo.</string>
 </resources>

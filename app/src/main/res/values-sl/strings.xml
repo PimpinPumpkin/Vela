@@ -1356,7 +1356,7 @@
     <string name="settings_zoom_to_turn_hint">Zemljevid se pomanjša, da je naslednji zavoj tik pod kartico z navodilom, se obrne proti zavoju ob strani in znova poveča, ko se mu približate. Namenjeno dolgim odsekom med zavoji; pri veliki pomanjšavi se imena ulic in semaforji ne prikažejo. Deluje tudi na zaslonu avtomobila.</string>
     <string name="settings_zoom_to_turn_floor_hint">Določa največjo pomanjšavo zemljevida, da naslednji zavoj ostane na zaslonu. Vsaka stopnja prikaže približno štirikrat večjo razdaljo; pri največjih pomanjšavah se imena ulic skrijejo, da je viden daljši odsek poti.</string>
     <string name="settings_road_numbers">Najprej številke cest</string>
-    <string name="settings_road_numbers_hint">Cesta s številko se prikaže po številki, ne po imenu, kot je Pearl Harbor Memorial Expressway. Velja pod puščico, na zaslonu avtomobila in v navodilih za naslednjo pot.</string>
+    <string name="settings_road_numbers_hint">Cesta s številko se prikaže po številki, ne po imenu, kot je Dwight D. Eisenhower Highway. Velja pod puščico, na zaslonu avtomobila in v navodilih za naslednjo pot.</string>
     <string name="route_saved_label">Vaša pot: %1$s</string>
     <string name="route_save">Shrani to pot</string>
     <string name="trip_shortcut_add">Dodaj na začetni zaslon</string>
