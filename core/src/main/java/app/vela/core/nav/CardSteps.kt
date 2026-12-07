@@ -28,6 +28,12 @@ object CardSteps {
         return if (isRingExit(ms, i + 1)) own + ms[i + 1].distanceMeters else own
     }
 
+    /** True when [b] has the steps of [a]: as many, each of the same type at the same place. A copy
+     *  of a route with lights, stop signs or traffic added keeps them; a reroute, a faster route or
+     *  a stop added does not. A swiped-ahead step survives only the first. */
+    fun sameSteps(a: List<Maneuver>, b: List<Maneuver>): Boolean =
+        a.size == b.size && a.indices.all { a[it].type == b[it].type && a[it].location == b[it].location }
+
     /** Why a card shows no step: off the route while a new one is asked for, or with no signal to
      *  ask with ([NavState.backToRoute] says where the route is). The old route's next turn, its
      *  lanes and its "then" are stale either way. */

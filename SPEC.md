@@ -4055,6 +4055,10 @@ Frame rates are a Pixel 4a on a demo drive, per second from Start.
   Re-center and a preview all stop the refit within a quarter second.
 - A step tapped in the step list drops the list (`StepsSheet` dismisses itself), and that close
   keeps the preview (`closeSteps` after a pick). Any other close of the list ends a preview.
+- A route with other steps (a reroute, a faster route, a stop added or removed) ends a preview:
+  the index would show the new route's step of that number and fly the camera there. A copy of
+  the route with lights, stop signs or traffic added keeps it (`CardSteps.sameSteps`: as many
+  steps, each of the same type at the same place).
 - Each cut lays a veil in the land color of the palette in use (black on AMOLED and over
   satellite imagery) under the puck at `CUT_VEIL_ALPHA` (0.85), faded off over `CUT_FADE_MS`
   (320 ms). It is a `drawRect(alpha)`; a layer alpha renders offscreen.

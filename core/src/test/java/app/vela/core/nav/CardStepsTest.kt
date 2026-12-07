@@ -50,4 +50,16 @@ class CardStepsTest {
         assertEquals(CardSteps.OffLine.NO_SIGNAL, CardSteps.offLine(NavState(offRoute = true, backToRoute = back)))
         assertEquals(CardSteps.OffLine.NO_SIGNAL, CardSteps.offLine(NavState(backToRoute = back)))
     }
+
+    @Test fun `a copy with lights added has the same steps, a new route does not`() {
+        val lit = ring.mapIndexed { i, m -> if (i == 3) m.copy(lightsBeforeM = listOf(120.0), lightAtTurn = true) else m }
+        assertTrue(CardSteps.sameSteps(ring, lit))
+        // A reroute starts from the car: other steps, other places.
+        val rerouted = listOf(step(ManeuverType.DEPART, 250.0, 38.5415), step(ManeuverType.TURN_LEFT, 200.0, 38.5425), step(ManeuverType.ARRIVE, 0.0, 38.5430))
+        assertFalse(CardSteps.sameSteps(ring, rerouted))
+        // A stop added: one more step.
+        assertFalse(CardSteps.sameSteps(ring, ring.take(4) + step(ManeuverType.TURN_LEFT, 50.0, 38.5425) + ring.last()))
+        // As many steps, one of them another turn.
+        assertFalse(CardSteps.sameSteps(ring, ring.mapIndexed { i, m -> if (i == 3) m.copy(type = ManeuverType.TURN_LEFT) else m }))
+    }
 }

@@ -226,6 +226,8 @@ internal class NavController(
                 // a scan of a short list; the projection was done once when the route landed.
                 if (ns.navigating) { maybeWarnCamera(ns); maybeWarnFlock(ns); maybeWarnSpeeding(); maybeWarnBridge(ns); maybeWarnLimitDrop(ns) }
                 _state.update {
+                    val route = if (ns.navigating && ns.route != null) ns.route else it.activeRoute
+                    val was = it.activeRoute
                     it.copy(
                         navigating = ns.navigating,
                         navPaused = ns.paused,
@@ -236,7 +238,13 @@ internal class NavController(
                         arrived = ns.arrived,
                         nav = ns.nav,
                         maneuverText = ns.maneuverText,
-                        activeRoute = if (ns.navigating && ns.route != null) ns.route else it.activeRoute,
+                        activeRoute = route,
+                        // A route with other steps (a reroute, a faster route, a stop) ends a
+                        // swiped-ahead preview: its index would show the new route's step of that
+                        // number and fly the camera there. Lights or traffic added keep it.
+                        previewStepIndex = it.previewStepIndex?.takeIf {
+                            route === was || (route != null && was != null && app.vela.core.nav.CardSteps.sameSteps(was.maneuvers, route.maneuvers))
+                        },
                         tripAhead = ns.tripAhead,
                         fasterRoute = ns.fasterRoute,
                         fasterSavingSeconds = ns.fasterSavingSeconds,
