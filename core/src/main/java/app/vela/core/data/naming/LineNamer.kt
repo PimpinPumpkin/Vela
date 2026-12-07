@@ -74,6 +74,9 @@ object LineNamer {
      *  close to the turn, and a slight bend with none of them this close is a curve. */
     private const val STEP_NAME_M = 25.0
     private const val CURVE_STEP_M = 40.0
+    /** A keep of Google's between two highways is said only this far from every other step of the
+     *  tiles (dial `tileGoogleKeepClearM`). */
+    const val GOOGLE_KEEP_CLEAR_M = 150.0
     /** The lenient matching distance in a car, for reading a bend loosely in strict mode. */
     private const val LOOSE_OFF_M = 30.0
     private val PLAIN = setOf("turn", "continue")
@@ -178,7 +181,7 @@ object LineNamer {
         // 4. Events: a turn is announced when the name changes across it or it bends hard; a name
         // change with no turn is a rename folded into the step before (as the open router's are).
         // [onto] is the named road a link leads to, where a link made the step.
-        data class Ev(val i: Int, val type: ManeuverType, val mod: String?, val road: String?, val osrm: String, val exitNo: String? = null, val dest: String? = null, val google: app.vela.core.model.StepName? = null, val onto: NameRun? = null)
+        data class Ev(val i: Int, val type: ManeuverType, val mod: String?, val road: String?, val osrm: String, val exitNo: String? = null, val dest: String? = null, val google: app.vela.core.model.StepName? = null, val onto: NameRun? = null, val googleKeep: Boolean = false)
         val events = ArrayList<Ev>()
         // The nearest named run within LOOK_M either side: a ramp or a link is unnamed in the
         // tiles, and the road it leads to is what the instruction should name.
@@ -386,6 +389,32 @@ object LineNamer {
             val a = RouteGeometry.bearingDelta(s[(ls.from - near).coerceAtLeast(0)].brg, s[(ls.from + near).coerceAtMost(s.lastIndex)].brg)
             events += linkEvent(ls.from, if (a == 0.0) 1.0 else a.coerceIn(-54.0, 54.0), ls)
         }
+        // A split between two highways that the tiles draw with no link road and that bends too
+        // little to be a turn (a freeway that hands over to another, a few degrees apart): Google's
+        // keep or slight turn there, off onto another road, is said as a keep to Google's side,
+        // where the tiles' highway changes its name or number across it and they have no step
+        // within [NamingDials.tileGoogleKeepClearM]. Google's step vouches for it, so a plain
+        // highway curve with a new name stays quiet. An exit of Google's at the same point is
+        // said as that exit, below.
+        val keepClearM = NamingDials.tileGoogleKeepClearM()
+        if (drive && NamingDials.tileGoogleKeeps()) for (g in route.stepNames) {
+            val left = g.left ?: continue
+            if (g.stays || (g.kind != app.vela.core.model.StepKind.KEEP && g.kind != app.vela.core.model.StepKind.SLIGHT)) continue
+            if (route.exitSigns.any { it.at.distanceTo(g.at) <= SIGN_OFF_M }) continue
+            val k = s.indices.minByOrNull { s[it].pt.distanceTo(g.at) } ?: continue
+            if (s[k].pt.distanceTo(g.at) > SIGN_OFF_M || k < w || k > s.lastIndex - w) continue
+            if (events.any { abs(s[it.i].m - s[k].m) <= keepClearM }) continue
+            val from = runAround(k, -1) ?: continue
+            val onto = runAround(k, 1) ?: continue
+            val how = when {
+                from.cls !in FAST || onto.cls !in FAST -> "not highway to highway"
+                from.name == onto.name && from.ref == onto.ref -> "the same road on"
+                else -> null
+            }
+            onBend?.invoke("google keep ${s[k].m.toInt()} m ${from.name}/${from.ref} -> ${onto.name}/${onto.ref}: ${how ?: "said"}")
+            if (how != null) continue
+            events += Ev(k, if (left) ManeuverType.KEEP_LEFT else ManeuverType.KEEP_RIGHT, if (left) "slight left" else "slight right", onto.name, "fork", onto = onto, googleKeep = true)
+        }
         events.sortBy { it.i }
         // A turn the tiles leave unnamed (strict mode wants the street to run on after the turn,
         // and the short middle of a grid jog does not) takes the street of Google's own step at the
@@ -493,7 +522,10 @@ object LineNamer {
         for (i in 1 until s.size) {
             val r = runName[i] ?: continue
             val prev = runName[i - 1]
-            if (prev != null && prev.name != r.name && solid(i, STRICT_FAR_RUN_M) != null && events.none { abs(s[it.i].m - s[i].m) < EVENT_GAP_M }) {
+            // (A keep from Google's step says the new road: its own name change past the gore is
+            // no rename.)
+            if (prev != null && prev.name != r.name && solid(i, STRICT_FAR_RUN_M) != null && events.none { abs(s[it.i].m - s[i].m) < EVENT_GAP_M } &&
+                events.none { it.googleKeep && it.road == r.name && s[i].m - s[it.i].m in 0.0..keepClearM }) {
                 renameAt += s[i].m to r
             }
         }

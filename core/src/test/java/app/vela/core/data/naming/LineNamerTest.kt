@@ -6,6 +6,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.model.RouteSource
 import app.vela.core.model.TravelMode
+import app.vela.core.model.distanceTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -578,6 +579,37 @@ class LineNamerTest {
         for (strict in listOf(false, true)) {
             val m = LineNamer.name(route(drive), trunk, TravelMode.DRIVE, strict)!!.maneuvers
             assertTrue("strict=$strict: ${m.map { it.type to it.road }}", m.first().renames.none { it.road == "B Street" })
+        }
+    }
+
+    // A split with no link road: north on I 80, and at y 500 the line bears 12 degrees right onto
+    // another freeway that the map draws from the gore on. The bend is too slight for a turn.
+    private val splitI80 = NamedLine("Interstate 80", "I 80", "motorway", listOf(pt(400.0, -500.0), pt(400.0, 1500.0)))
+    private val splitUs50 = NamedLine("Capital City Freeway", "US 50", "motorway", listOf(pt(400.0, 500.0), pt(608.0, 1478.0)))
+    private val splitLine = path(400.0 to -500.0, 400.0 to 500.0, 608.0 to 1478.0)
+    private val googleSlight = app.vela.core.model.StepName(pt(400.0, 500.0), "US-50 E", left = false, kind = app.vela.core.model.StepKind.SLIGHT)
+
+    @Test fun googlesKeepWhereOneHighwayHandsOverToAnotherIsSaid() {
+        assertTrue("no link and no bend: nothing from the tiles alone", strict(splitLine, listOf(splitI80, splitUs50)).isEmpty())
+        val m = strict(splitLine, listOf(splitI80, splitUs50), googleSlight).single()
+        assertEquals(ManeuverType.KEEP_RIGHT, m.type)
+        assertEquals("Capital City Freeway", m.road)
+        assertEquals("US 50", m.ref)
+        assertTrue("at the gore, was ${m.location}", m.location.distanceTo(pt(400.0, 500.0)) <= 20.0)
+        // The keep has said the new road: no rename to it just past the gore.
+        assertTrue(m.renames.isEmpty())
+    }
+
+    @Test fun googlesKeepThatStaysOnTheRoadOrWithTheSwitchOffIsNotSaid() {
+        assertTrue(strict(splitLine, listOf(splitI80, splitUs50), googleSlight.copy(stays = true)).isEmpty())
+        // Onto the same highway (its other carriageway): nothing changes across it.
+        val same = splitUs50.copy(name = "Interstate 80", ref = "I 80")
+        assertTrue(strict(splitLine, listOf(splitI80, same), googleSlight).isEmpty())
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "tileGoogleKeeps") 0.0 else null }
+        try {
+            assertTrue(strict(splitLine, listOf(splitI80, splitUs50), googleSlight).isEmpty())
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
         }
     }
 

@@ -373,6 +373,9 @@ off the list when it has been.
 - A stretch's match whose road pieces came back late keeps its own forks, exits and signs, and the
   tiles only name its plain turns (SPEC 4.2, Steps for a stretch, `matchKeepsSteps`): unit tests.
   Not yet seen on a drive; the trip file's `unchecked=` count in `RD` marks a route that had one.
+- A stretch named from the tiles says Google's keep where one freeway hands over to another with no
+  link road in the map (SPEC 4.2, LineNamer, `tileGoogleKeeps`): unit tests on a Davis fixture
+  split, and the tile census. Not yet heard on a drive.
 - A keep or slight turn in Google's own steps onto another road, where the line hardly bends, needs
   a step too: one the open route lacks gets a stretch, and one the route still lacks is counted
   in `gUnsaid` (SPEC 4.2, Stretches, `googleKeepSteps`): unit tests on a Davis fixture split.

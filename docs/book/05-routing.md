@@ -120,7 +120,10 @@ Where Google's line leaves the open route, the steps come from the first of thes
    side it leaves on. Where Google gives no side, the side is the one the line first moves 3 m
    off the highway to, which holds for a lane that runs on beside the highway and for a loop
    that turns 270 degrees. Google's reply has every step at its exact point, even though its short
-   step list does not. Where the tiles miss an exit, Google's is said. An exit takes the route
+   step list does not. Where the tiles miss an exit, Google's is said. Where one freeway hands
+   over to another with no link road in the map and too little bend for a turn, Google's keep or
+   slight turn there is said as a keep, when the tiles show the highway's name or number changing
+   across it and have no step of their own within 150 m. An exit takes the route
    number of the road it leads to, never the highway's: the exit lane runs beside the highway for
    a while, and the card drew the highway's shield on the exit. A turn the tiles leave
    bare, such as the short middle of a jog through a street grid, takes the street of Google's

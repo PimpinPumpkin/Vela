@@ -26,4 +26,14 @@ object NamingDials {
      *  route has no step for gets a stretch, and one the built route still lacks is counted.
      *  Switch `googleKeepSteps`, on by default. */
     fun googleKeepSteps(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleKeepSteps", 1.0) >= 0.5
+
+    /** The tiles say Google's keep or slight turn between two highways where they draw no link
+     *  road and the line bends too little for a turn ([LineNamer]). Switch `tileGoogleKeeps`, on
+     *  by default. */
+    fun tileGoogleKeeps(c: Calibration = CalibrationStore.latest): Boolean = c.dial("tileGoogleKeeps", 1.0) >= 0.5
+
+    /** How far from every other step of the tiles such a keep must be, in meters. Dial
+     *  `tileGoogleKeepClearM`, 30 to 400. */
+    fun tileGoogleKeepClearM(c: Calibration = CalibrationStore.latest): Double =
+        c.dial("tileGoogleKeepClearM", LineNamer.GOOGLE_KEEP_CLEAR_M).coerceIn(30.0, 400.0)
 }

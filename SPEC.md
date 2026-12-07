@@ -1475,6 +1475,18 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   it). A bend under `CURVE_DEG` on a highway with no other named road after it is a curve and
   quiet (Organic Maps says nothing for one way out under 50 degrees). A split under 55 degrees
   between two highways is a keep.
+- A split that bends too little for a turn and has no link road in the tiles (one freeway handing
+  over to another) is a keep to the side Google gives, "Keep right onto" the road after, where
+  Google's step at that point is a keep or slight turn off onto another road (`StepName.kind`
+  `KEEP` or `SLIGHT`, not `stays`) and all of these hold: the road before and the road after (the
+  nearest named runs within `LOOK_M`, 400 m) are motorways or trunks that differ in name or
+  number, no step of the tiles is within `GOOGLE_KEEP_CLEAR_M` (150 m, dial
+  `tileGoogleKeepClearM`), the point is a turn window from both ends of the line, and no exit of
+  Google's is at the same point (that one is said as the exit, below). The new road's own name
+  change just past the gore is then no rename. Google's step vouches for the split, so a highway
+  that only changes its name on a curve stays quiet. Switch `tileGoogleKeeps`. On the 46 lines in
+  `google_lines` no step changes (983 steps, `tileStepCensus`): their `.names` were written before
+  step kinds were kept. `LineNamerTest` holds a split with no link road on a Davis fixture.
 - A bend keeps the road when the name is the same; a change of ref or class alone is not a turn.
   A same-name bend of 70 degrees or more is a corner of that road, "Turn left to stay on" it.
 - In a car, lines of classes a car does not drive (`path`, `rail`, `transit`, `aerialway`,
@@ -10212,6 +10224,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
 | `synthThreads` | 2 | 1 to 4 | adb-only | `PiperSynth.kt` | speech synthesis threads; read at engine load |
 | `takeoutGapMs` | 400 | 250 to 5000 | remote+adb | `MapAskDials.kt` | gap between two Google lookups of a Takeout import |
+| `tileGoogleKeepClearM` | 150 (`LineNamer.GOOGLE_KEEP_CLEAR_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters from every other step of the tiles such a keep must be |
+| `tileGoogleKeeps` | 1 | switch | remote+adb | `NamingDials.kt` | the tiles say Google's keep or slight turn where one highway hands over to another with no link road and too little bend for a turn (4.2, LineNamer); 0 leaves such a split unsaid |
 | `trafficHeavyDelaySec` | 300 (`TrafficGrade.HEAVY_DELAY_S`) | 0 to 1800, not under `trafficModerateDelaySec` | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.4 times its typical time, for a red time and "heavy traffic" (4.2, Traffic grade) |
 | `trafficHoldM` | 1500 (`TrafficHold.NEAR_M`) | 0 to 5000 | remote+adb | `RecheckDials.kt` | how far ahead of the car a re-check's traffic is held instead of replaced (4.6); 0 turns the hold off |
 | `trafficModerateDelaySec` | 120 (`TrafficGrade.MODERATE_DELAY_S`) | 0 to 900 | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.15 times its typical time, for an amber time and "moderate traffic" (4.2, Traffic grade) |
