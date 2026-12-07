@@ -3487,6 +3487,7 @@ dot and the camera (4.7), heading-up from the first frame at the drive's last sp
 paused drive is usually off its route and the route-held arrow would be wrong. The drive's
 bearing, tilt and padding stay through the pause, which keeps the map from turning north-up and
 back, and the follow adds no look-ahead of its own while the padding frames the road ahead. The
+drive's look on the map comes off for the pause and back on resume (4.7b, The drive's look). The
 nav camera's teardown runs when the drive ends. Pixel 4a, Davis straight at 11 m/s: pausing
 turned the camera 3 degrees off the course for under 2 s; paused frames ran at 48 fps against
 59 navigating. Resume reroutes once when the fix is outside the corridor. Otherwise it first
@@ -4130,6 +4131,25 @@ seconds ran 40 to 49 fps with all layers and 48 to 60 with it. No one layer grou
 - A hand gesture hides nothing: strokes with rests between would flip the set twice per stroke.
 - While the camera is off the car the cross-street bubble layers are hidden. The turn and exit
   callouts stay.
+
+#### The drive's look
+
+What a drive changes on the map is keyed on `DriveLive`: a drive runs and is not paused. It is
+written by `NavController` with the drive's state, so it is right in the background too. Keyed
+on it: the declutter (place tiers hidden, places cut to fuel, the car-mode strip of shields,
+trails, bike routes, transit and minor place labels, transit stops, lights and signs from z15.4),
+3D buildings off, no traffic raster and no transit line accent, the places hold at the start,
+level water names, the road-name bubbles in place of the basemap's names, the building floor
+for far tiles (4.7b, Tile level of detail) and the heat cap.
+
+- Off the route and while a reroute is asked, `navMode` is off (the arrow is drawn free, 4.6)
+  and the look stays, so a missed turn does not pop places and shields up at the turn, fade 3D
+  buildings in, fetch the traffic raster and re-lay out the basemap, then undo it all when the
+  new route lands.
+- A pause takes it off: a pause has no end in sight, the car can go anywhere, and the street
+  names and places come back. Resume puts it back.
+- The route line, the arrow, the cross-street bubbles' progress and the camera stay on
+  `navMode`.
 
 #### Camera-idle work
 
@@ -6770,8 +6790,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   tiles that never came left far-out tiles stretched into fat bands beside bare patches.
 - It carries a 900 ms `raster-fade-duration`. Google's tiles expire while the map is open, and
   at the default 300 ms a replaced tile reads as the whole layer flickering.
-- It is not drawn during a drive (`navMode`), whatever the setting: the route line carries the
-  traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
+- It is not drawn during a drive (`DriveLive`, 4.7b), whatever the setting: the route line
+  carries the traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
   distance from the camera and expire as the car moves, so the colored bands along a highway
   grew, shrank and blinked (issue 733). It comes back when the drive ends.
 - Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z16

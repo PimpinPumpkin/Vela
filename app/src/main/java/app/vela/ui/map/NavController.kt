@@ -213,6 +213,9 @@ internal class NavController(
                 // Mirror the drive into the theme holder: the "day and night while navigating"
                 // setting (issue #262) is the one theme input that is not a preference.
                 app.vela.ui.theme.AppTheme.navigating.value = ns.navigating
+                // The drive's look on the map (DriveLive), written here so it is right in the
+                // background, where the map does not recompose.
+                app.vela.ui.map.DriveLive.set(ns.navigating, ns.paused)
                 // The next maneuver's point for the drive camera's zoom to the next turn (SPEC 4.7,
                 // Framing). Change-gated on the route and the step inside.
                 NavTurnTarget.update(if (ns.navigating) nsRoute else null, ns.nav.stepIndex)

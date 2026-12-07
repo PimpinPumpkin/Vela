@@ -1159,6 +1159,10 @@ fun VelaMapView(
     val ovlRenderSettled = remember { booleanArrayOf(false) } // a full render finished since the camera last moved
     val selectAlt = rememberUpdatedState(onSelectAlternate)
     val navModeHolder = rememberUpdatedState(navMode)
+    // The drive's look (DriveLive): on from Start to the end of the drive, through a stretch off the
+    // route and a reroute, off while paused. navMode is off whenever the arrow is not held to a
+    // route, so keying the declutter on it undid the drive's setup at every missed turn.
+    val driveLive = navMode || DriveLive.on.value
     val ovlGateHook = remember { arrayOfNulls<() -> Unit>(1) } // the gate, callable from effects
     val ovlProbeRun = remember { arrayOfNulls<Runnable>(1) } // a probe sequence in flight (one point per frame)
     val tilted3d = remember { mutableStateOf(false) } // camera tilted enough for 3D buildings (hysteresis)
@@ -1391,8 +1395,8 @@ fun VelaMapView(
     // writes to it (HeatCap).
     val mapHiddenNow = MapHidden.now
     val capApplied = remember(mapView) { intArrayOf(HeatCap.UNCAPPED) }
-    val capDriveHolder = rememberUpdatedState(navMode)
-    HeatCap.Apply(mapView, mapRef != null, navMode, mapHiddenNow, capApplied)
+    val capDriveHolder = rememberUpdatedState(driveLive)
+    HeatCap.Apply(mapView, mapRef != null, driveLive, mapHiddenNow, capApplied)
     // When a ticker last found the map shown again, for the frame probe's line (0 = logged).
     val shownAgainMs = remember { longArrayOf(0L) }
     // A ticker's first frame with the map shown again: the cap comes off before it writes anything.
@@ -1925,8 +1929,8 @@ fun VelaMapView(
             kotlinx.coroutines.delay(NAV_OVL_TICK_MS)
         }
     }
-    LaunchedEffect(navMode && navDriveMode) {
-        if (!(navMode && navDriveMode)) return@LaunchedEffect
+    LaunchedEffect(driveLive && navDriveMode) {
+        if (!(driveLive && navDriveMode)) return@LaunchedEffect
         placesNavHold = true
         styleRef?.let { applyOpenPlacesHidden(it) }
         try {
@@ -1936,9 +1940,9 @@ fun VelaMapView(
             styleRef?.let { applyOpenPlacesHidden(it) }
         }
     }
-    LaunchedEffect(navMode, navDriveMode, styleRef, topographyOn) {
+    LaunchedEffect(driveLive, navDriveMode, styleRef, topographyOn) {
         val style = styleRef ?: return@LaunchedEffect
-        val vis = if (navMode) Property.NONE else Property.VISIBLE
+        val vis = if (driveLive) Property.NONE else Property.VISIBLE
         runCatching {
             listOf("poi_r1", "poi_r7", "poi_r20", "poi_transit", OSM_STATIONS_LAYER).forEach { id ->
                 style.getLayer(id)?.setProperties(PropertyFactory.visibility(vis))
@@ -1959,7 +1963,7 @@ fun VelaMapView(
         // scale bar reads about 50 ft, Google's level. The fetch stays at 16, so they are already
         // loaded when the zoom reaches them.
         runCatching {
-            val minZ = if (navMode) 15.4f else CONTROLS_BROWSE_SHOW_ZOOM
+            val minZ = if (driveLive) 15.4f else CONTROLS_BROWSE_SHOW_ZOOM
             (style.getLayer(CONTROLS_LAYER))?.minZoom = minZ
             (style.getLayer(CONTROLS_CLAIM_LAYER))?.minZoom = minZ
         }
@@ -1968,7 +1972,7 @@ fun VelaMapView(
         // exit. The per-viewport stop FETCH is also skipped while navigating (MapViewModel).
         runCatching {
             style.getLayer(TRANSIT_STOPS_LAYER)
-                ?.setProperties(PropertyFactory.visibility(if (navMode) Property.NONE else Property.VISIBLE))
+                ?.setProperties(PropertyFactory.visibility(if (driveLive) Property.NONE else Property.VISIBLE))
         }
         // CAR-MODE strip (drive nav only, 2026-07-16 - the battery report): basemap highway
         // shields (a wall of badges including the other carriageway's; the banner's chips carry
@@ -1988,17 +1992,17 @@ fun VelaMapView(
         // regardless of the pref; flipping the toggle then hid it "correctly" and the bug looked
         // session-specific. Restore it to the TOGGLE instead, and key the effect on it so a flip
         // mid-drive is not lost.
-        val dvis = if (navMode && navDriveMode) Property.NONE else Property.VISIBLE
+        val dvis = if (driveLive && navDriveMode) Property.NONE else Property.VISIBLE
         runCatching {
-            ensureTopography(style, topographyOn && !(navMode && navDriveMode))
+            ensureTopography(style, topographyOn && !(driveLive && navDriveMode))
         }
-        val driveSet = navMode && navDriveMode && navTapPlaces
+        val driveSet = driveLive && navDriveMode && navTapPlaces
         if (driveSet != placesNavDriveSet) {
             placesNavDriveSet = driveSet
             applyOpenPlacesHidden(style)
         }
-        if (placesNavFuelOnly != (navMode && navDriveMode && !navTapPlaces)) {
-            placesNavFuelOnly = navMode && navDriveMode && !navTapPlaces
+        if (placesNavFuelOnly != (driveLive && navDriveMode && !navTapPlaces)) {
+            placesNavFuelOnly = driveLive && navDriveMode && !navTapPlaces
             applyOpenPlacesHidden(style)
         }
         runCatching {
@@ -2020,7 +2024,7 @@ fun VelaMapView(
                 ).forEach { it.setProperties(PropertyFactory.visibility(dvis)) }
         }
         // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
-        runCatching { DriveWaterLabels.apply(style, navMode && navDriveMode) }
+        runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
     }
 
     // Open building-footprint overlays (Microsoft, ODbL — PMTiles): render each region's footprints in a fill
@@ -2209,9 +2213,9 @@ fun VelaMapView(
     // The exit callout's one feature (or none). Cheap enough to push on every change of the
     // maneuver; the layer itself is built with the rest of the nav labels.
     // Houses in a drive's far, lower-detail tiles (applyBuildingFloor).
-    LaunchedEffect(navMode, styleRef) {
+    LaunchedEffect(driveLive, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
-        navBuildingFloor = navMode
+        navBuildingFloor = driveLive
         applyBuildingFloor(StyleHost(style))
     }
     LaunchedEffect(navExitCallout, styleRef, navMode) {
@@ -2744,7 +2748,7 @@ fun VelaMapView(
     // view (two drawings of one track, a few meters apart, read as a smear).
     val accentMetro = transitMetro && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.METRO }
     val accentTrains = transitTrains && transitLines.none { it.kind == app.vela.core.data.transit.Transitous.Kind.TRAIN }
-    val driveNavNow = navMode && navDriveMode
+    val driveNavNow = driveLive && navDriveMode
     LaunchedEffect(transitLines, transitOn, transitMetro, transitTrains, styleRef, driveNavNow, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
@@ -2896,7 +2900,7 @@ fun VelaMapView(
     // setting off and in a drive, where the car-mode strip above re-lays out the basemap in the
     // same frame anyway. A walk or a ride keeps it at opacity 0.
     val b3dKeep = app.vela.ui.Buildings3d.on.value && !satelliteOn && !driveNavNow
-    val buildings3d = b3dKeep && !navMode && tilted3d.value
+    val buildings3d = b3dKeep && !driveLive && tilted3d.value
     LaunchedEffect(buildings3d, b3dKeep, styleRef) {
         runCatching {
             val style = styleRef ?: return@runCatching
@@ -5915,21 +5919,21 @@ fun VelaMapView(
                 }
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
-                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
-                ensureNavRoadLabels(style, navMode, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
+                ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                 // The traffic raster is Google's tile server; off entirely without Google, and
                 // not during a drive: the route line carries the traffic, and in the tilted
                 // drive view the raster's tiles load at a different zoom for every distance and
                 // expire as you go, so the colored bands along a highway grew, shrank and
                 // blinked (issue 733).
-                ensureTraffic(style, trafficOn && !navMode && !app.vela.ui.GoogleFree.on.value)
+                ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
                 ensureTopography(style, topographyOn)
             }
         } else {
             styleRef?.let {
-                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 // AUDIT FIX 3e (2026-07-15): the ensure* helpers are idempotent but each call
                 // probes the style over JNI (getLayer/getSource) - per recomposition, that's
                 // four probe sets during every camera flight for nothing. They only need to run
@@ -5937,13 +5941,13 @@ fun VelaMapView(
                 // them unconditionally on a fresh style.
                 val ensureKey = (if (satelliteOn) 1 else 0) or (if (trafficOn) 2 else 0) or
                     (if (transitOn) 4 else 0) or (if (topographyOn) 8 else 0) or
-                    (if (navMode) 16 else 0) or (if (darkTheme) 32 else 0) or
+                    (if (driveLive) 16 else 0) or (if (darkTheme) 32 else 0) or
                     (if (accentMetro) 64 else 0) or (if (accentTrains) 128 else 0)
                 if (ensureKey != lastEnsureKey[0]) {
                     lastEnsureKey[0] = ensureKey
-                    ensureNavRoadLabels(it, navMode, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
+                    ensureNavRoadLabels(it, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                     ensureSatellite(it, satelliteOn)
-                    ensureTraffic(it, trafficOn && !navMode && !app.vela.ui.GoogleFree.on.value)
+                    ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
                     ensureTransit(it, transitOn, accentMetro, accentTrains)
                     ensureTopography(it, topographyOn)
                 }
@@ -11152,6 +11156,7 @@ private fun applyData(
     routeProgress: Float,
     navMode: Boolean,
     navDriveMode: Boolean,
+    driveLive: Boolean,
     parkingSpot: LatLng? = null,
     savedPins: List<SavedPin> = emptyList(),
     poisEnabled: Boolean = true,
@@ -11484,12 +11489,12 @@ private fun applyData(
     // every business Overture lacks. osmFillIn drops the doubles by name on camera idle instead.
     // Route preview (chooser open, not navigating): the route is the subject, so the OSM business
     // tiers step aside and the open places layer keeps landmarks only (Google's route overview).
-    val previewing = !navMode && route.size >= 2
+    val previewing = !driveLive && route.size >= 2
     if (previewing != placesPreviewHidden) {
         placesPreviewHidden = previewing
         applyOpenPlacesHidden(style)
     }
-    val osmPoiVis = if (!poisEnabled || previewing || osmOneSet || (!navMode && (ambientCoversView || markers.size > 1))) Property.NONE else Property.VISIBLE
+    val osmPoiVis = if (!poisEnabled || previewing || osmOneSet || (!driveLive && (ambientCoversView || markers.size > 1))) Property.NONE else Property.VISIBLE
     if (osmPoiVis != lastOsmPoiVis) {
         listOf("poi_r1", "poi_r7", "poi_r20").forEach { id ->
             style.getLayer(id)?.setProperties(PropertyFactory.visibility(osmPoiVis))
@@ -11499,21 +11504,21 @@ private fun applyData(
     // Where the tiers step aside for the open places archive or Google's dots, the unnamed car
     // parks neither draws stay (issue #935). Not while driving, previewing a route or showing
     // several results, as the tiers.
-    val osmParkVis = if (poisEnabled && !previewing && !navMode && markers.size <= 1 && (osmOneSet || ambientCoversView)) Property.VISIBLE else Property.NONE
+    val osmParkVis = if (poisEnabled && !previewing && !driveLive && markers.size <= 1 && (osmOneSet || ambientCoversView)) Property.VISIBLE else Property.NONE
     if (osmParkVis != lastOsmParkVis) {
         style.getLayer(OSM_PARKING_LAYER)?.setProperties(PropertyFactory.visibility(osmParkVis))
         lastOsmParkVis = osmParkVis
     }
     // Route preview hides the transit icons with the rest (basemap stations and the stop badges).
     // Never touched while navigating: the nav declutter effect owns both layers then.
-    if (!navMode && previewing != lastPreviewTransitHidden) {
+    if (!driveLive && previewing != lastPreviewTransitHidden) {
         val v = if (previewing) Property.NONE else Property.VISIBLE
         style.getLayer("poi_transit")?.setProperties(PropertyFactory.visibility(v))
         style.getLayer(TRANSIT_STOPS_LAYER)?.setProperties(PropertyFactory.visibility(v))
         style.getLayer(OSM_STATIONS_LAYER)?.setProperties(PropertyFactory.visibility(v))
         lastPreviewTransitHidden = previewing
     }
-    val fuelOnly = navMode && navDriveMode // walking/biking keeps the normal POI mix (Google does)
+    val fuelOnly = driveLive && navDriveMode // walking/biking keeps the normal POI mix (Google does)
     if (fuelOnly != lastPoiFuelOnly) {
         applyPoiTierFilters(style, fuelOnly = fuelOnly)
         lastPoiFuelOnly = fuelOnly

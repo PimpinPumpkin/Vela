@@ -1160,6 +1160,8 @@ off the list when it has been.
   Settings and the search page the map is capped at 1 fps and the drive's loops write nothing.
   Unit tests for the signal and the cap. Not yet seen on a phone: the battery over a long drive
   with the screen off, and the first frame after a glance in a turn.
+- The drive's look holds through a missed turn and the reroute, and comes off for a pause (SPEC
+  4.7b, The drive's look). Unit tests for the flag. Not yet seen at a real missed turn.
 
 ### Open from the October 2026 audit
 

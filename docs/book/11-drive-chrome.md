@@ -443,6 +443,10 @@ In a drive, place icons are cut to fuel ([chapter 1](01-places.md)), and the bas
 names and one-way arrows are hidden. For the first `NAV_PLACES_HOLD_MS = 7` s the place icons are
 hidden entirely, so their sources request no tiles while the start cut loads.
 
+All of it holds from Start to the end of the drive (`DriveLive`), through a missed turn and the
+reroute that follows, so nothing pops up at the turn where the driver has to look. A pause puts
+the map back as it is with no drive, since the car may go anywhere; resuming hides it all again.
+
 Creek and river names stay, and read level with the screen for the whole drive. Drawn along
 their line, MapLibre keeps a name upright by flipping it whenever its first letter lands right of
 its last, with no margin, so the name of a stream running up the screen beside the road would
