@@ -1282,4 +1282,30 @@
     <string name="place_bike_share_ebike">Ηλεκτρικό ποδήλατο</string>
     <string name="place_bike_share_at">%1$s στις %2$s</string>
     <string name="place_bike_share_none">Δεν υπάρχει αυτή τη στιγμή διαδρομή με κοινόχρηστο ποδήλατο για αυτήν την επιλογή</string>
+    <string name="settings_pin_lookup">Αναζήτηση τοποθετημένων πινέζων στο Google</string>
+    <string name="settings_pin_lookup_hint">Μια τοποθετημένη πινέζα ή ένας αριθμός κτιρίου που πατήσατε εμφανίζει τη διεύθυνση που δίνει το Google Maps. Αν είναι απενεργοποιημένη, η διεύθυνση προέρχεται από το OpenStreetMap και το σημείο δεν αποστέλλεται ποτέ στην Google.</string>
+    <string name="google_usage_kind_pins">Διευθύνσεις τοποθετημένων πινέζων</string>
+    <string name="search_open_now_none">Δεν είναι ανοιχτό τίποτα αυτήν τη στιγμή. Εμφανίζονται όλα τα αποτελέσματα.</string>
+    <string name="settings_open_now_default">Η επιλογή «Ανοιχτό τώρα» είναι ενεργοποιημένη από προεπιλογή</string>
+    <string name="settings_open_now_default_hint">Οι αναζητήσεις για κατηγορίες μερών, όπως καφέ ή πίτσα, ξεκινούν με ενεργό το φίλτρο «Ανοιχτό τώρα». Τα αποτελέσματα εμφανίζονται όλα στις αναζητήσεις με ονόματα και διευθύνσεις.</string>
+    <string name="settings_result_tap_zoom">Μεγέθυνση στον χάρτη για το αποτέλεσμα που πατήσατε</string>
+    <string name="settings_result_tap_zoom_hint">Αν είναι απενεργοποιημένη, όταν πατάτε την πινέζα ενός αποτελέσματος στον χάρτη, διατηρείται η κλίμακα μεγέθυνσης και ο χάρτης μετακινείται μόνο αν η πινέζα δεν είναι ορατή.</string>
+    <string name="settings_maps_links_owned">Ένας σύνδεσμος που είναι ανενεργός ή απενεργοποιείται ξανά ελέγχεται από το Google Maps ή την εφαρμογή Google. Απενεργοποιήστε πρώτα την επιλογή «Άνοιγμα υποστηριζόμενων συνδέσμων» στις ρυθμίσεις ανοίγματος από προεπιλογή της εφαρμογής.</string>
+    <string name="place_bike_share_no_stops">Η κοινόχρηστη ποδηλασία δεν υποστηρίζει ακόμη στάσεις</string>
+    <string name="place_bike_share_now_only">Η κοινόχρηστη ποδηλασία είναι διαθέσιμη μόνο για άμεση αναχώρηση</string>
+    <string name="place_bike_share_own_bike">Το ποδήλατο σας</string>
+    <string name="place_bike_share_updated_now">Ενημέρωση μόλις τώρα</string>
+    <plurals name="place_bike_share_updated_min">
+        <item quantity="one">Ενημερώθηκε πριν από %d λεπτό</item>
+        <item quantity="other">Ενημερώθηκε πριν από %d λεπτά</item>
+    </plurals>
+    <string name="map_layers">Επίπεδα</string>
+    <string name="map_layers_type">Τύπος χάρτη</string>
+    <string name="map_layers_details">Λεπτομέρειες χάρτη</string>
+    <string name="map_layers_places_title">Εικονίδια τοποθεσιών</string>
+    <string name="map_layers_satellite">Δορυφόρος</string>
+    <string name="map_layers_traffic">Κίνηση</string>
+    <string name="map_layers_transit">Γραμμές δημόσιας συγκοινωνίας</string>
+    <string name="map_layers_bike_share">Κοινόχρηστα ποδήλατα</string>
+    <string name="map_layers_terrain">Ανάγλυφο εδάφους</string>
 </resources>
