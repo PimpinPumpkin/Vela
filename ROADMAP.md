@@ -272,8 +272,9 @@ Small items, one pull request each.
   surface stays until the next size change. Offline with a look that was never cached, the
   car gets no style at all, where the phone falls back to the bundled one. A session that
   started offline never picks up the patched style until the process restarts.
-- The first-line shortening measures speech in characters, so a Japanese, Chinese or Hebrew
-  line is read as short and keeps its sign tail.
+- Hebrew lines are timed at the alphabet's 13 characters a second (`NavStrings.speechCps`),
+  unmeasured; Chinese and Japanese now take 5 (`cjkSpeechCps`), also not measured on Vela's
+  voices. Time a few lines of each on a phone and set the paces from that.
 - Lines the voice cannot prepare. On a Pixel 4a a high voice renders at 1.7 to 2 times the
   audio's length mid-drive, so a line rendered when it is asked comes that late. Kept phrases
   (SPEC 9.1) made "Rerouting" play at once and cut the new route's first line on a Davis fixture

@@ -20,6 +20,11 @@ import kotlin.math.roundToInt
 interface NavStrings {
     val locale: Locale
 
+    /** How many characters of a line in this language the voice says a second, for the engine's
+     *  "is the line over before the turn" tests (`NavEngine.speechSeconds`): 13 for a language
+     *  written in an alphabet. Chinese and Japanese say a syllable a character ([cjkSpeechCps]). */
+    val speechCps: Double get() = SPEECH_CPS
+
     /**
      * The full instruction for an OSRM maneuver — mirrors `RouteGeometry.osrmPhrase`. [type] is the
      * OSRM maneuver type ("turn", "off ramp", "roundabout", …, language-independent); [mod] is the OSRM
@@ -2114,6 +2119,7 @@ object UkNavStrings : NavStrings {
  * ("500 米后，向左转，进入中山路"). Road/dest names pass through untranslated.
  */
 object ZhNavStrings : NavStrings {
+    override val speechCps: Double get() = cjkSpeechCps()
     override fun ferry() = "乘坐渡轮"
     override fun toTrackStart() = "前往路线起点"
     override fun backToTrack() = "返回路线"
@@ -2238,6 +2244,7 @@ object ZhNavStrings : NavStrings {
  * reads both scripts). Road/dest names pass through untranslated.
  */
 object ZhTwNavStrings : NavStrings {
+    override val speechCps: Double get() = cjkSpeechCps()
     override fun ferry() = "搭乘渡輪"
     override fun toTrackStart() = "前往路線起點"
     override fun backToTrack() = "返回路線"
@@ -2363,6 +2370,7 @@ object ZhTwNavStrings : NavStrings {
  * through untranslated.
  */
 object JaNavStrings : NavStrings {
+    override val speechCps: Double get() = cjkSpeechCps()
     override fun ferry() = "フェリーに乗ります"
     override fun toTrackStart() = "ルートの始点に向かってください"
     override fun backToTrack() = "ルートに戻ってください"
@@ -3213,6 +3221,15 @@ object FaNavStrings : NavStrings {
     override fun expandForSpeech(text: String): String = text
 
 }
+
+/** The voice's pace in an alphabet, characters a second ([NavStrings.speechCps]). */
+const val SPEECH_CPS = 13.0
+/** The pace of Chinese and Japanese speech, characters a second: a character is a syllable, said
+ *  at about 4 to 6 a second, where 13 read a 20-character line as 2 s and it took 4 to 5. */
+const val CJK_SPEECH_CPS = 5.0
+
+/** [CJK_SPEECH_CPS], or the dial `cjkSpeechCps` (2 to 20; 13 measures as an alphabet does). */
+fun cjkSpeechCps(): Double = app.vela.core.config.CalibrationStore.latest.tune("cjkSpeechCps", CJK_SPEECH_CPS).coerceIn(2.0, 20.0)
 
 object NavStringsRegistry {
     @Volatile

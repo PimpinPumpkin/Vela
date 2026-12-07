@@ -135,8 +135,9 @@ took eight lines in two minutes. A prompt speaks the real distance, so a turn 40
 step is not announced as "in 400 meters". A band the car would reach within 8 s of a prompt
 counts as said by it, so entering a step 170 m before its turn does not give "in 170 meters" and
 then "in 150 meters" three seconds apart. The turn-now line interrupts whatever is playing, so a
-first prompt that could not end before it (13 letters a second, plus 0.6 s to start) keeps its
-lane clause and drops the sign's "toward" tail, the way a repeat does.
+first prompt that could not end before it (13 letters a second, plus 0.6 s to start; 5
+characters a second in Chinese and Japanese, where each is a syllable) keeps its lane clause and
+drops the sign's "toward" tail, the way a repeat does.
 
 That is the Everything setting. "How much the voice says" in Settings, Voice has two shorter
 ones (`SpokenDetail`). Brief says each maneuver once, with no street name: "In 150 meters, turn

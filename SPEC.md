@@ -2725,7 +2725,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   on any line, counts only as that next step's far line, so its near line is still said, and
   past a quiet turn or gore it waits until the car is `CORNER_CLEAR_M` (15 m) past it. A quiet
   turn said as a "then" says its own line (near or at the turn) only when that line ends before
-  the corner at the car's pace (its letters / `SPEECH_CPS` (13) + `SPEECH_LEAD_S` (0.6 s)). It
+  the corner at the car's pace (`NavEngine.speechSeconds`: its characters / the language's
+  `NavStrings.speechCps` + `SPEECH_LEAD_S` (0.6 s)). It
   waits while it would not, so a car slowing for the light hears it then; a car rolling through
   gets the buzz only. Google, on the Davis fixture: "Then at the
   next stop sign, you'll turn left", then "At the stop sign, turn left onto Sage Street" 63 m out,
@@ -2838,9 +2839,15 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   `MIN_PACE_MPS` (1.5 m/s) floor, is taken as said by that prompt: entering a step 170 m before
   its turn at 13 m/s said the line, and the 150 m band said it again three seconds later.
 - The turn-now line interrupts whatever is playing. A first prompt that could not end before the
-  car reaches the turn-now point (`SPEECH_CPS` 13 letters a second plus `SPEECH_LEAD_S` 0.6 s)
-  keeps its lane clause and drops the sign tail, as a repeat does: a 78-letter ramp line said
-  107 m before the ramp at 15 m/s lost its "toward" half to the line at the turn.
+  car reaches the turn-now point (`speechSeconds`) keeps its lane clause and drops the sign
+  tail, as a repeat does: a 78-letter ramp line said 107 m before the ramp at 15 m/s lost its
+  "toward" half to the line at the turn.
+- A line takes its characters at the language's pace (`NavStrings.speechCps`), plus
+  `SPEECH_LEAD_S` (0.6 s) before the first sound: `SPEECH_CPS` (13) a second in an alphabet,
+  `CJK_SPEECH_CPS` (5, dial `cjkSpeechCps`) in Chinese and Japanese, where a character is a
+  syllable and speech runs about 4 to 6 of them a second. At 13 a 20-character Chinese line read
+  as 2 s, took 4 to 5, and a chained line judged to fit was cut off by the next turn's own line.
+  Hebrew is still taken at 13.
 - One fix says one line for a step. When the step's first approach line and its turn-now line
   both come due on the same fix (a route that starts, or is swapped in, inside the turn-now
   point), only the turn-now line is said, in the words of a first line, with its "then", and the
@@ -2945,7 +2952,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   Not onto a roundabout, and never from a roundabout.
 - The chained line at the first turn has to end before the second turn's own line, which
   interrupts (`turnNowLine`): the time to the second turn's turn-now point at the current pace
-  against `SPEECH_CPS` (13 letters a second) plus `SPEECH_LEAD_S` (0.6 s). When the whole line
+  against `speechSeconds` (the line at the language's pace). When the whole line
   will not fit, the first turn drops its street ("Turn right, then turn left onto Oak Avenue"),
   then the second does ("Turn right, then turn left"); that last form is said even when it will
   not quite fit. A first turn with no form without its street, or a lot line, is said alone. At
@@ -9976,6 +9983,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
+| `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |
 | `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |
 | `crawlMinPaceMps` | 12 (`CRAWL_MIN_PACE_MPS`) | 5 to 30 | remote+adb | `RecheckDials.kt` | a step timed slower than this, in m/s, never counts as a crawl |
 | `crawlRecheckSec` | 45 (`CRAWL_RECHECK_INTERVAL_MS`) | 20 to 120, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while the car crawls |

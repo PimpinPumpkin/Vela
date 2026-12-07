@@ -45,9 +45,12 @@ object NavEngine {
     const val EXIT_ONE_LINE_MPS = 15.0
     /** A band the car reaches within this many seconds of a prompt is taken as said by it. */
     private const val BAND_MERGE_S = 8.0
-    /** The voice's pace in letters a second and the lead before its first sound: how long a line takes. */
-    private const val SPEECH_CPS = 13.0
+    /** The lead before the voice's first sound; with the language's pace ([NavStrings.speechCps]),
+     *  how long a line takes ([speechSeconds]). */
     private const val SPEECH_LEAD_S = 0.6
+
+    /** How long [line] takes to say in the guidance language, the lead included. */
+    internal fun speechSeconds(line: String): Double = line.length / nav().speechCps + SPEECH_LEAD_S
     /** The pace the two estimates above assume at a crawl, so a standstill divides by something. */
     /** The slowest pace the prompt timing reckons with: a slow walk. A higher floor (5 m/s once)
      *  read a walker's 150 m band as 8 s away and merged it, so walkers and cyclists lost the
@@ -768,7 +771,7 @@ object NavEngine {
         // This quiet turn was said as the "then" of the step before it: its own line is only said
         // when it ends before the corner at the car's pace ([endsBeforeCorner]).
         val saidAsThen = quietCorner && !isArrive && state.chainedStep == idxCur
-        fun endsBeforeCorner(letters: Int) = dtn / v.coerceAtLeast(MIN_PACE_MPS) >= letters / SPEECH_CPS + SPEECH_LEAD_S
+        fun endsBeforeCorner(letters: Int) = dtn / v.coerceAtLeast(MIN_PACE_MPS) >= letters / nav().speechCps + SPEECH_LEAD_S
         // The near line's "then": a step close after it ([quietThenM]); a step further on gets its
         // own lines, the first with its distance.
         val chainIdx = if (nextIdx >= 0) nextIdx
@@ -972,7 +975,7 @@ object NavEngine {
                 // at the turn cut in (it interrupts), and the sign's tail was what got cut. When
                 // the car reaches the turn-now point before the line could end, the first prompt
                 // keeps its lanes and drops the tail, as a repeat does.
-                if (mergeOn == null && firstForStep && !isArrive && (dtn - turnNowM) / pace < line.length / SPEECH_CPS + SPEECH_LEAD_S) {
+                if (mergeOn == null && firstForStep && !isArrive && (dtn - turnNowM) / pace < speechSeconds(line)) {
                     val brief = nav().repeatShort(lotLine ?: target.spokenInstruction())
                     line = say(if (lane != null) nav().useLanesToDo(lane.side, lane.count, brief) else brief)
                 }
@@ -2035,7 +2038,7 @@ object NavEngine {
                     val farSlot = due.last().index == 0
                     var line = mergeOn ?: say(d, sayM, cueLine, farSlot, first, if (first) full else nearBrief)
                     // Still playing at the line at the turn: the short form, as update cuts it.
-                    if (mergeOn == null && first && (d - turnNowM) / pace < line.length / SPEECH_CPS + SPEECH_LEAD_S) {
+                    if (mergeOn == null && first && (d - turnNowM) / pace < speechSeconds(line)) {
                         line = say(d, sayM, cueLine, farSlot, true, if (lane != null) nav().useLanesToDo(lane.side, lane.count, brief) else brief)
                     }
                     lines += line
@@ -2276,7 +2279,7 @@ object NavEngine {
         val (full, fullThen) = joinNext(cur, next, plain, nextDtn, detail, separate)
         if (full == plain) return TurnJoin(plain, false, null, false)
         val pace = v.coerceAtLeast(MIN_PACE_MPS)
-        fun fits(line: String) = toNextNow / pace >= line.length / SPEECH_CPS + SPEECH_LEAD_S
+        fun fits(line: String) = toNextNow / pace >= speechSeconds(line)
         if (fits(full)) return TurnJoin(full, true, fullThen, true)
         val bare = cur.instructionNoRoad?.takeIf { bareOk } ?: return TurnJoin(plain, true, fullThen, false)
         val nextNamed = if (separate && thenDropsRoad(next)) next.instructionNoRoad!! else thenShort(cur, next, next.spokenInstruction())
