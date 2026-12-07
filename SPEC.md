@@ -3877,6 +3877,10 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   after exists behind the test dial `puckGestureSwap`; it is off because the car vanishes for
   several frames at each end of a pinch on a Pixel 4a (San Francisco fixture).
 - The browse map uses the GeoJSON symbol.
+- The car, UFO, ship and duck are drawn at the heading and tilt rounded to `PuckMesh.STEP_DEG`
+  (0.25 degrees): a following camera moves the heading relative to it by hundredths of a degree a
+  frame on a straight, and each new value redrew every face. The flat arrow takes the exact
+  value. The ground shadow's gradient is built once per size (`ShadowShader`).
 
 #### Where the map opens
 

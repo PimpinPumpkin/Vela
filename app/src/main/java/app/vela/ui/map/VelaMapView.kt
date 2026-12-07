@@ -1549,6 +1549,11 @@ fun VelaMapView(
     val puckOverlayRot = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val puckOverlaySquash = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val puckOverlayTilt = remember { androidx.compose.runtime.mutableFloatStateOf(0f) } // degrees, for the 3D icons
+    // The heading and tilt the 3D icons are drawn at, in PuckMesh.STEP_DEG steps: the follow camera
+    // turns the heading relative to it by a few hundredths of a degree every frame on a straight,
+    // and a new value redrew every face of the model. The flat arrow turns by the exact value.
+    val puckMeshRot = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val puckMeshTilt = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val puckOverlayHidLayer = remember { booleanArrayOf(false) } // ME_ARROW_LAYER hidden for the overlay
     fun showPuckOverlay(style: Style, x: Float, y: Float, relBearing: Double, tiltDeg: Double) {
         puckOverlayX.floatValue = x
@@ -1556,6 +1561,8 @@ fun VelaMapView(
         puckOverlayRot.floatValue = ((relBearing.toFloat() % 360f) + 360f) % 360f
         puckOverlaySquash.floatValue = kotlin.math.cos(Math.toRadians(tiltDeg)).toFloat().coerceIn(0.2f, 1f)
         puckOverlayTilt.floatValue = tiltDeg.toFloat()
+        puckMeshRot.floatValue = PuckMesh.step(puckOverlayRot.floatValue)
+        puckMeshTilt.floatValue = PuckMesh.step(tiltDeg.toFloat())
         if (!puckOverlayOn.value) puckOverlayOn.value = true
         if (!puckOverlayHidLayer[0]) {
             puckOverlayHidLayer[0] = true
@@ -6418,7 +6425,7 @@ fun VelaMapView(
                 .size(with(density) { sizePx.toDp() }),
         ) {
             drawIntoCanvas { c ->
-                puckMesh.draw(c.nativeCanvas, size.width / 2f, size.height / 2f, size.width, puckOverlayRot.floatValue, puckOverlayTilt.floatValue)
+                puckMesh.draw(c.nativeCanvas, size.width / 2f, size.height / 2f, size.width, puckMeshRot.floatValue, puckMeshTilt.floatValue)
             }
         }
     } else if (puckOverlayOn.value) {
