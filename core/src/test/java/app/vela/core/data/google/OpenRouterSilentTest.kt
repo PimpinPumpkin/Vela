@@ -29,8 +29,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * A drive planned while the open router answers nothing (SPEC 4.1, The open router silent): the
- * turn bans found earlier in the session apply to Google's line. Davis fixture.
+ * A drive planned while the open router answers nothing (SPEC 4.1, The open router silent): Google's
+ * line has its turns named from the map tiles, and the turn bans found earlier in the session
+ * apply to it. Davis fixture, with the z14 tile of central Davis.
  */
 class OpenRouterSilentTest {
     @After fun reset() {
@@ -39,6 +40,8 @@ class OpenRouterSilentTest {
         RoadNameTiles.clearCache()
         TurnBans.forget()
     }
+
+    private val tile = javaClass.getResourceAsStream("/tiles/davis-14-2651-6288.pbf")!!.use { it.readBytes() }
 
     private fun context(dir: File): Context {
         @Suppress("UNCHECKED_CAST")
@@ -99,6 +102,38 @@ class OpenRouterSilentTest {
                 departBearingDeg = null, budgetMs = null, behind = emptyList(), turnRound = null,
             )
         }.first()
+    }
+
+    /** The longest named street in the tile that stays well inside it, every 10 m. */
+    private fun street(): Pair<String, List<LatLng>> {
+        val n = 1 shl 14
+        fun lng(x: Int) = x.toDouble() / n * 360.0 - 180.0
+        fun lat(y: Int) = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2.0 * y / n))))
+        val inset = 0.0025
+        fun inside(p: LatLng) = p.lng > lng(2651) + inset && p.lng < lng(2652) - inset && p.lat < lat(6288) - inset && p.lat > lat(6289) + inset
+        val lines = RoadNameTiles.decode(tile, 14, 2651, 6288).filter { it.name.isNotBlank() && !it.link && it.cls in setOf("primary", "secondary", "tertiary", "minor") }
+        val best = lines.filter { l -> l.points.all(::inside) }.maxByOrNull { l -> l.points.zipWithNext().sumOf { (a, b) -> a.distanceTo(b) } }!!
+        val dense = best.points.zipWithNext().flatMapIndexed { i, (a, b) ->
+            val k = (a.distanceTo(b) / 10.0).toInt().coerceAtLeast(1)
+            (0 until k).map { j -> LatLng(a.lat + (b.lat - a.lat) * j / k, a.lng + (b.lng - a.lng) * j / k) }.let { if (i == 0) it else it }
+        } + best.points.last()
+        return best.name to dense
+    }
+
+    @Test fun `with the open router silent google's line is named from the tiles`() {
+        RoadNameTiles.fetch = { z, x, y -> if (z == 14 && x == 2651 && y == 6288) tile else null }
+        val (name, line) = street()
+        assertTrue("a street long enough to drive", line.zipWithNext().sumOf { (a, b) -> a.distanceTo(b) } > 400.0)
+        val r = plan(line)
+        assertEquals(RouteSource.GOOGLE_LINE_NAMED, r.source)
+        assertTrue("the drive's re-check heals it once the open router answers", r.namesShort)
+        assertTrue(r.maneuvers.toString(), r.maneuvers.any { it.road == name })
+    }
+
+    @Test fun `with the dial off it goes out with google's own steps`() {
+        RoadNameTiles.fetch = { z, x, y -> if (z == 14 && x == 2651 && y == 6288) tile else null }
+        val r = plan(street().second, "lineNamedFallback" to 0.0)
+        assertEquals(RouteSource.GOOGLE_ABBREVIATED, r.source)
     }
 
     // A grid east and north of a Davis point.

@@ -43,6 +43,11 @@ object DirectionsDials {
      *  through the stops is taken whichever way it starts. */
     fun stopsTurnRound(c: Calibration = CalibrationStore.latest): Boolean = c.dial("stopsTurnRound", 1.0) >= 0.5
 
+    /** Switch `lineNamedFallback`, on: with the open router silent, Google's top route has its
+     *  turns named from the map tiles (`GOOGLE_LINE_NAMED`, marked short of names); off, it goes
+     *  out with Google's abbreviated steps. */
+    fun lineNamedFallback(c: Calibration = CalibrationStore.latest): Boolean = c.dial("lineNamedFallback", 1.0) >= 0.5
+
     /** Switch `pickedOnLine`, on: one of Google's other routes, picked from the list or leading a
      *  drive's answer, is built on its own line the way the top route is (`nameRoute`); off, the
      *  open router is snapped through 12 points of it first. */

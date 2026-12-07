@@ -442,8 +442,11 @@ off the list when it has been.
   marks the open router's route a stand-in when Google was late (SPEC 4.4, dial `stopsTurnRound`):
   unit tests on a Davis fixture with one stop. Not yet driven: miss a turn on a trip with a stop
   and check the `route answers` note and that no reroute says "Make a U-turn" when going on works.
-- With the open router silent, the turn bans found earlier in the session apply to Google's route
-  (SPEC 4.1, Turn bans, `withKnownBans`): unit tests on a Davis fixture corner. Not yet driven.
+- With the open router silent, Google's top route has its turns named from the tiles and the turn
+  bans found earlier apply to it (SPEC 4.1, `googleAlone`, `withKnownBans`, dial
+  `lineNamedFallback`): unit tests on the Davis tile fixture. Not yet driven: with
+  `debug.vela.tune.openRouterDown` 1 on a test phone, plan a trip and check that the `RD` line
+  says `GOOGLE_LINE_NAMED` and that the recheck takes the hybrid once the switch is cleared.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

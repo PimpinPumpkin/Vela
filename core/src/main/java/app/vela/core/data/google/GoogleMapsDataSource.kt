@@ -1815,11 +1815,17 @@ class GoogleMapsDataSource @Inject constructor(
         return checked?.second?.kept?.let { app.vela.core.data.naming.TurnBans.mark(built, it) } ?: built
     }
 
-    /** Google's [g] as driven with no open route: its own abbreviated steps, known bans first. */
-    @Suppress("UNUSED_PARAMETER")
+    /** Google's [g] as driven with no open route: its turns named from the map tiles (LineNamer,
+     *  `GOOGLE_LINE_NAMED`), marked short of names so the drive's re-check takes the full route
+     *  once the open router answers, else its own abbreviated steps. Known bans first. */
     private suspend fun googleAlone(g: Route, waitMs: Long, reroute: Boolean): Route =
-        withKnownBans(g, reroute) { gb -> gb.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
-            ?: g.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+        withKnownBans(g, reroute) { gb ->
+            (if (DirectionsDials.lineNamedFallback() && gb.polyline.size >= 5 && waitMs > 0) kotlinx.coroutines.withTimeoutOrNull(waitMs) {
+                app.vela.core.data.naming.RoadNameTiles.linesAlong(gb.polyline)
+                    ?.let { app.vela.core.data.naming.LineNamer.name(gb, it, TravelMode.DRIVE) }
+            }?.copy(namesShort = true) else null)
+                ?: gb.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+        } ?: g.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
 
     /** A route on Google's line ([HybridRoute]) and how it was made, for the logs. */
     private class HybridBuild(

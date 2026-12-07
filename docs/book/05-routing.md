@@ -253,10 +253,14 @@ Google's line (see Alternates). Failing that, the open route is driven.
   within 4 s (1.5 s on a reroute) and be at most 1.3 times as long plus 2 km. OSRM's car
   profile drives such a track as a slow road, and in much of Europe the track is closed to cars.
 - The open router does not answer: the on-phone route when a downloaded region covers the
-  trip, with complete named turns and no traffic. Without a region, Google's routes with
-  Google's own short step lists (`GOOGLE_ABBREVIATED`). A turn ban found earlier in the drive
-  applies to these routes too, though no open route checks them. A reply with no steps at all
-  gets a start and an arrival, so the drive still tracks and arrives.
+  trip, with complete named turns and no traffic. Without a region, Google's routes. The one
+  that leads keeps Google's line with its turns named from the map tiles, as a picked route is
+  (`GOOGLE_LINE_NAMED`, no lanes), and is marked short of names, so the drive takes the full
+  route once the open router answers; the rest keep Google's own short step lists
+  (`GOOGLE_ABBREVIATED`), and so does the lead when the tiles do not name it. Google's short
+  steps give about 2 of 10 turns. A turn ban found earlier in the drive applies to these routes
+  too, though no open route checks them. A reply with no steps at all gets a start and an
+  arrival, so the drive still tracks and arrives.
 - Neither answers and no region covers the trip: no route.
 
 During a drive, the recheck swaps in full steps, street names or traffic once the missing

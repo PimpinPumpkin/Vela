@@ -1095,14 +1095,19 @@ HTTP 429, or a reply that landed on Google's sorry page (path `/sorry/`) or cons
 | Both answer, Google's line leaves the open route | Google's | Open router's on shared road. On each differing stretch: matcher, else tiles, else bare turns (4.2) | `GOOGLE_HYBRID` |
 | Both answer, same road throughout | Open router's, with Google's times and spans | Open router's | `OSRM` |
 | Google silent | Open router's, no traffic | Open router's | `OSRM` |
-| Open router silent | On-device route when a region answers, else Google's | That source's own. Google's are abbreviated | `OBF`, `GOOGLE_ABBREVIATED` |
+| Open router silent | On-device route when a region answers, else Google's | That source's own. Google's top route named from the tiles (`googleAlone`), the rest abbreviated | `OBF`, `GOOGLE_LINE_NAMED`, `GOOGLE_ABBREVIATED` |
 | No network | On-device route, no traffic | On-device | `OBF` |
 | Google off | As "Google silent". No Google request is made | | |
 | Reroute during a drive | The same rules under a deadline, one attempt per source, with the on-device route taken early where a region covers the trip (4.6) | | |
 
 With the open router silent and no region answering, Google's top route (or the one a reroute's
 fallback leads with, or Google's route through the stops) has the turn bans found earlier in the
-session applied (`TurnBans.check` with no open route, below; `googleAlone`).
+session applied (`TurnBans.check` with no open route, below) and its turns named from the map tiles
+(`LineNamer`, as `nameRoute` does), within `LINE_NAME_WAIT_MS` (4 s) on a plan and the budget left
+up to `LINE_NAME_WAIT_URGENT_MS` (1.5 s) on a reroute (dial `lineNamedFallback`). It is
+`GOOGLE_LINE_NAMED` and marked `namesShort`, so the drive re-checks it on the fast cadence and
+takes the full route once the open router answers (4.5). When the tiles do not name it, Google's
+abbreviated steps stand.
 
 Google is off when `NoGoogle.enabled` is set ("Use Vela without Google") or
 `RoutingPrefs.googleTraffic` is false ("Live traffic only when I tap", until Show traffic is
@@ -2242,7 +2247,7 @@ router offers alternates for one.
 | Google's course diverges (planning, or an avoid on) | The open router snapped along Google's line leg by leg (`sampleViasThrough`: 12 samples per leg with the real stop between them). Stops are exempt from the via-snap distance refusal (`looseVias`). Kept under the reach, length, spur and ETA-margin rules of 4.2 |
 | Avoid on, no usable snap | Google's route through the stops, `GOOGLE_ABBREVIATED` |
 | Detour not worth it, or Google missed a stop | The open route with `speedCal` and transferred spans |
-| Open router silent | The legs chained on the device (`chainOnDevice`), else Google's route, abbreviated, with the known turn bans applied (`googleAlone`, 4.1) |
+| Open router silent | The legs chained on the device (`chainOnDevice`), else Google's route, named from the tiles (`googleAlone`, 4.1) or abbreviated |
 
 #### Trips with stops on Google's line
 
@@ -3333,8 +3338,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   with its previous route (`recalculateDistanceHelp`, 10 km).
 - When the open router gives nothing, `RerouteFallback.pick` takes Google's route if it is
   already back, otherwise races Google against the on-device router inside the remaining budget.
-  Google's routes are tagged `GOOGLE_ABBREVIATED`, the one that leads with the known turn bans
-  applied (`googleAlone`, 4.1). A fallback's routes, and the phone-first
+  The route that leads is named from the tiles in what is left of the budget (`googleAlone`, 4.1);
+  the rest are tagged `GOOGLE_ABBREVIATED`. A fallback's routes, and the phone-first
   routes above, are one router's answers alone: on a reroute the one that turns the car round
   least leads while it costs little more (`RouteGeometry.leastTurning`, the `turnRank` and
   allowance of the turn-round rules below), and their `RC` lines carry the same flags. The
@@ -10082,6 +10087,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
+| `lineNamedFallback` | 1 | switch | remote+adb | `DirectionsDials.kt` | with the open router silent, Google's top route has its turns named from the map tiles, marked short of names (4.1); 0 sends Google's abbreviated steps |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
 | `lodRadius` | 1 | 0.5 to 4 | remote+adb | `VelaMapView.kt` | tiles around the center kept at full detail |
 | `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |
