@@ -3127,26 +3127,17 @@ object FaNavStrings : NavStrings {
             else -> if (direction.isNotBlank()) "به سمت " + direction + " بروید" + roadText else "به مسیر ادامه دهید" + roadText
         }
     }
+    // Rounded as the other tables round: feet to 10 under 100 and to 50 under 800, then miles to a
+    // tenth; meters to 10 under 950, then kilometers to a tenth. Unrounded, the voice read "1312 feet".
     override fun spokenDistance(meters: Double, imperial: Boolean): String {
-        val amount: String
-        val unit: String
+        fun tenth(x: Double) = digits(String.format(Locale.US, "%.1f", x).trimEnd('0').trimEnd('.'))
         if (imperial) {
             val feet = meters * 3.28084
-            if (feet >= 5280.0) {
-                amount = digits(String.format(Locale.US, "%.1f", feet / 5280.0).trimEnd('0').trimEnd('.'))
-                unit = "مایل"
-            } else {
-                amount = digits(feet.roundToInt().toString())
-                unit = "فوت"
-            }
-        } else if (meters >= 1000.0) {
-            amount = digits(String.format(Locale.US, "%.1f", meters / 1000.0).trimEnd('0').trimEnd('.'))
-            unit = "کیلومتر"
-        } else {
-            amount = digits(meters.roundToInt().toString())
-            unit = "متر"
+            if (feet < 800) return digits((if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50).toString()) + " فوت"
+            return tenth(meters / 1609.34) + " مایل"
         }
-        return amount + " " + unit
+        if (meters < 950) return digits(((meters / 10).roundToInt() * 10).toString()) + " متر"
+        return tenth(meters / 1000.0) + " کیلومتر"
     }
     override fun inThen(distancePhrase: String, instruction: String): String = distancePhrase + " دیگر، " + instruction
     override fun arrived(): String = "به مقصد رسیدید"

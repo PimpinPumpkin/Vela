@@ -249,6 +249,14 @@ class NavStringsTest {
         assertEquals("$turn, dann biegen Sie rechts ab", de.thenNext(turn, "Biegen Sie rechts ab"))
     }
 
+    @Test fun `persian distances are rounded as the other languages round them`() {
+        val fa = FaNavStrings
+        assertEquals("۴۰۰ فوت", fa.spokenDistance(122.0, true))
+        assertEquals("۰.۲ مایل", fa.spokenDistance(400.0, true))
+        assertEquals("۴۴۰ متر", fa.spokenDistance(437.0, false))
+        assertEquals("۱.۵ کیلومتر", fa.spokenDistance(1500.0, false))
+    }
+
     @Test fun `other languages keep the written ref`() {
         assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
         assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))
