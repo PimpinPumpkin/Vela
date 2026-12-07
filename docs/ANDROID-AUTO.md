@@ -127,6 +127,17 @@ Gearslip, an app that takes Android Auto's place on the phone, reads each turn a
 itself. Vela's mute, on the car screen or the phone, does not reach that voice. To silence it,
 turn off Sound and voice > Spoken directions in Gearslip's car settings.
 
+## The "Connected to your car" notification
+
+While a car shows Vela, Vela keeps a quiet "Connected to your car" notification. It keeps the car
+map's position moving with the phone locked: Android stops location for an app shown only on the
+car's screen once the phone locks, unless the app runs a notification like this one. During a
+drive it is the drive's notification, and it goes away when the car disconnects.
+
+If the car connects while the phone is locked, Android 11 and later may not let Vela read the
+location until you open Vela on the phone once. After that the car keeps its position with the
+phone locked.
+
 ## Why Vela will not bundle the old Android Auto SDK
 
 Some sideloaded car apps (Fermata, and projects built on it) appear on Android

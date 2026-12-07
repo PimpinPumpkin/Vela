@@ -77,6 +77,9 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             // Wait for the permission: the landing screen asks for it when the car connected
             // before Vela was set up on the phone.
             CarLocationAccess.granted.first { it }
+            // The car card's location service, so the car map keeps its fixes with the phone
+            // locked (NavigationService.holdForCar). It goes when the session does.
+            app.vela.service.NavigationService.holdForCar(carContext.applicationContext)
             deps.locationProvider.updates().collect { loc ->
                 // The simulated position counts as a fix. A demo drive's fixes do not: the phone
                 // feeds those to the session itself.

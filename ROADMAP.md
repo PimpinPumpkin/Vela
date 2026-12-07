@@ -631,6 +631,15 @@ off the list when it has been.
   Guidance): unit tests; not yet heard on a drive.
 - A paused drive that resumes past turns made during the pause starts from where the car is and
   says the turn ahead (SPEC 4.6, Pause): a session test; not yet driven.
+- The car card's location service (#1099, SPEC 10.6, `NavServiceMode`): with a car up and no
+  drive, `NavigationService` holds a "Connected to your car" card so the car map keeps its fixes
+  with the phone locked, and the card turns into the drive's and back. Unit tests on the card's
+  modes, and the Desktop Head Unit on a Pixel 4a (Android 14) with a mock `gps` provider: one
+  notification throughout (car card, drive card from a phone start, back on End on the car, on an
+  arrival and on Done), gone on disconnect, and the service started with location both with the
+  phone in hand and with it locked when the car session started. Google's Android Auto passes its
+  own location access to Vela, so the head unit cannot show the bug itself. Not yet checked under
+  AARE or Gearslip with the phone locked, or on Android 10.
 - Miles and kilometers on the car go as units that always show the tenth, so a turn a quarter
   mile off reads "0.3 mi", not "0 mi" (#1091, SPEC 10.6): unit tests. Not yet seen on a car or
   the Desktop Head Unit.

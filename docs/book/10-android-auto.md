@@ -93,6 +93,32 @@ location collectors, the session's and the map's, wait on `CarLocationAccess.gra
 list leads with an "Allow location" row that raises Android's permission prompt on the phone, and
 the map shows the whole world until the first fix.
 
+### Location with the phone locked
+
+Android counts an app whose only screen is the car's as in the background. With location allowed
+only while in use, it stops that app's fixes once the phone locks, unless the app runs a
+foreground service of the location type or its host passes on its own access. The Car App
+Library's reference says to run one. Without it the car map's position stops a little after the
+phone locks whenever no drive runs.
+
+So the car session starts `NavigationService` as soon as it has the location permission
+(`holdForCar`), and the service runs until the session ends. It shows one quiet notification,
+"Connected to your car", on its own silent channel, "Car connection". It asks for no location of
+its own: it keeps the process allowed to receive the fixes the session and the car map already
+share. A drive turns the same notification into the drive's card. The drive's end, or an arrival
+with the car still up, turns it back, as the car screen goes back to its landing. With no car up an
+arrival leaves the dismissable arrival card, and once neither a car nor a drive is up the
+service stops. `NavServiceMode` holds those rules. The car card and the drive's card are the same
+notification, so there is never one of each.
+
+Android decides when the service starts whether it may read location. Started while the phone is
+in hand, with Vela or the host on screen, it may, and it keeps that through the lock. A car that
+connects with the phone locked in a pocket is the hard case: from Android 11 the service then
+starts without location, and from Android 12 it may not start at all, unless Vela may use location
+all the time and its battery use is unrestricted. Opening Vela on the phone starts it again, this
+time with location (`MainActivity.onStart`), and from then on the car keeps its position with the
+phone locked. Android 10 has neither limit.
+
 ### The map is snapshots
 
 The host gives a navigation app a `Surface`, and MapLibre's live map is a View that needs a
@@ -444,7 +470,13 @@ Google's Desktop Head Unit runs the car screens on a computer.
 5. Accept Android Auto's first-run prompts on the phone.
 
 Turn on "Simulate my location" first. The car map centers on the phone's position, and the
-simulated one is the only way to keep a real address out of a screenshot. The console takes
+simulated one is the only way to keep a real address out of a screenshot. The simulated position
+comes from inside Vela, so it keeps moving with the phone's screen off whatever Android allows. To
+check the locked phone, turn it off and feed a `gps` test provider instead
+(`scripts/mockdrive/MockDrive.java`). Under Google's Android Auto the car map keeps moving with the
+phone locked with or without the car card: Android Auto binds Vela with
+`BIND_INCLUDE_CAPABILITIES` from its projection process, which is on top, so Vela has location
+through it. The head unit shows the card's swaps, not the bug a phone-side host has without it. The console takes
 `tap <x> <y>`, `screenshot <file>`, `day` and `night`. After reinstalling Vela, quit the head
 unit and start it again.
 
@@ -473,6 +505,9 @@ phone. It says nothing about the gate either.
   speed yet.
 - Approximate location counts as granted on the car, but guidance takes only GPS fixes of 50 m or
   better.
+- A car that connects with the phone locked gets no position on Android 11 and later until Vela
+  is opened on the phone once, unless Vela may use location all the time and Android lets its
+  service start from the background.
 - Vela sends the cluster the current step and the destination. What a car's cluster or head-up
   display does with them is up to the car.
 - Android Auto's guidance stream is 16 kHz mono, so every navigation voice sounds duller in the

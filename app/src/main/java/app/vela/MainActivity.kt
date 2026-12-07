@@ -234,6 +234,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.vela.ui.AppVisibility.foreground.value = true
+        // A car connected with the phone locked can leave the car's location service refused or
+        // without location; started again from the foreground it gets it, and keeps it once the
+        // phone locks again (issue #1099).
+        app.vela.service.NavigationService.holdForCar(this)
     }
 
     override fun onStop() {

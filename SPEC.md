@@ -9522,6 +9522,33 @@ the same `:core` singletons as the phone (`CarDeps`).
   free-text `q=` opens `SearchCarScreen` on that query, submitted, over the landing list. A drive started
   from the car speaks with the Piper voice when it is installed and chosen (the service attaches
   the synth).
+- While a car session is up, `NavigationService` runs as the `location` foreground service with
+  the car card: "Connected to your car", channel `vela_car` ("Car connection", LOW, silent).
+  Android counts an app whose only screen is the car's as in the background (the `CarAppService`
+  reference), and with location allowed only while in use it stops the session's fixes once the
+  phone locks unless such a service runs. The service asks for no location itself; it keeps the
+  fixes the session and the car map already share coming. `NavigationService.holdForCar` starts
+  it once the session has the location permission and again on every `MainActivity.onStart`
+  while a car is up; the session's end stops it (`CarBridge.liveState`).
+- The service has one notification, id 42, and `NavServiceMode.next` decides what it shows: the
+  car card with a car up and no drive, the drive's card during a drive (the car card turns into
+  it), the car card again when the drive ends or arrives with the car up, the dismissable arrival
+  card only when it arrives with no car up, and nothing once neither is up. A car card that
+  replaced an arrival does not turn back into the arrival card when the car goes. A swap never
+  takes the service out of the foreground: Android forgets its location access at
+  `stopForeground` and decides it again at the next start, which with the phone locked loses it.
+  Only the drive's card drops down for a spoken line. The service stops itself with its newest start's id, so a
+  start already on its way (a car connecting as a drive ends) is not dropped before it calls
+  `startForeground`; Android ends the app for that.
+- Android's limits on that start: from Android 12 a foreground service cannot start with the app
+  in the background unless an exemption applies (battery use unrestricted, or a bound host that
+  may start one itself), and from Android 11 one started that way gets no while-in-use location;
+  on Android 14 its `location` type then throws at start. Location allowed all the time lifts the
+  second limit. `start` catches every refusal. Started while Vela or the host is on the phone's
+  screen, as when the phone is in hand at connect, the service has location and keeps it through
+  the lock. A car that connected with the phone locked gets it the next time Vela opens on the
+  phone, which also gives location to a service that started without it. Android 10 has neither
+  limit.
 - The host's `onStopNavigation` ends the drive only while the car session is live and the drive
   screen not destroyed (`CarBridge.live`). On a disconnect the host calls it after both are gone,
   and the drive goes on on the phone.

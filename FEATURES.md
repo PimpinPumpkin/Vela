@@ -482,6 +482,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   and the traffic layer. With lane guidance off the car's turn card does not grow near a turn;
   the switch is also under Settings > Navigation.
 - The phone and the car share one drive. A trip started on either shows on both.
+- While a car shows Vela, a quiet "Connected to your car" notification keeps the car map's
+  position moving with the phone locked. During a drive it is the drive's notification.
 - A car with an instrument-cluster display gets the turns there.
 - A car that runs Android itself can show Vela in its map panel.
 
