@@ -405,6 +405,8 @@ off the list when it has been.
 - A reroute whose first turn was out of reach is asked again past it when its lights land
   first (SPEC 4.6, `followLate`): unit tests. Not yet seen on a drive: leaving a
   parking lot onto a street with a light.
+- A stop that had a mark is not reached by passing near its pin after a reroute that could not
+  include it (SPEC 4.4, `markedPins`): unit tests. Not yet seen on a drive.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

@@ -784,7 +784,8 @@ mark on the route, the bar shows the whole trip again.
   is reached (`NavEngine.stopsPassed`), so every stop survives the moments between a stops edit
   and the new route. When no later stop has a mark either, it is reached within
   `STOP_NEAR_PIN_M = 250` of its pin, which is how a stop in the middle of a mall or a park
-  ends.
+  ends. A stop that had a mark on a route of the drive is on a road and is never reached that
+  way: after a reroute that could not include it, driving past near it does not count.
 - Progress that jumps more than `STOP_SKIP_JUMP_M = 250` past the next stop in one fix, at more
   than `STOP_SKIP_SPEED_MPS = 70`, is a skip (`NavEngine.stopSkipped`). This is a driver who
   kept going after an edit, on a road the route uses later. Nothing is announced and the drive

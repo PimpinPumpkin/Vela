@@ -262,6 +262,9 @@ class NavSession @Inject constructor(
     private var stopMarks: List<Double?> = emptyList()
     private var passedStops = 0
     private var planRoute: Route? = null // the route [stopMarks] were computed against
+    // The pins of the stops that had a mark on a route this drive followed: on a road, so never
+    // reached by coming near the pin (see announceStopsPassed).
+    private val markedPins = HashSet<LatLng>()
     private var trackGuide = TrackGuide.State() // where the rider stands on a GPX track ride (TrackRide)
 
     /** An intermediate stop on a multi-stop trip. */
@@ -369,6 +372,7 @@ class NavSession @Inject constructor(
             this.stopMarks = NavEngine.stopMarks(route, stops.map { it.location })
             this.passedStops = 0
             this.planRoute = route
+            markedPins.clear()
         }
         logRouteFigures("start", route)
         voice.init(voiceEngine)
@@ -564,7 +568,7 @@ class NavSession @Inject constructor(
         rerouteDeadlineMs = REROUTE_FETCH_TIMEOUT_MS
         voice.stop()
         destination = null
-        synchronized(stopLock) { stops = emptyList(); stopMarks = emptyList(); passedStops = 0; planRoute = null }
+        synchronized(stopLock) { stops = emptyList(); stopMarks = emptyList(); passedStops = 0; planRoute = null; markedPins.clear() }
         _state.value = State()
     }
 
@@ -996,10 +1000,15 @@ class NavSession @Inject constructor(
             // A stop whose pin is too far from any road to get a mark (the middle of a mall or a
             // park) is reached by coming near the pin. With no later mark to pass it by, it used
             // to stay ahead for good: every reroute went back to it and no re-check was accepted.
-            // Not while the marks are held for a list whose route has not landed.
+            // Not while the marks are held for a list whose route has not landed, and not for a
+            // stop that had a mark on a route of this drive: its pin is on a road, and its mark is
+            // null only because a reroute could not fit the stops, so the car passing near it on
+            // the way somewhere else had it reached and dropped from the plan.
+            stops.forEachIndexed { i, st -> if (stopMarks.getOrNull(i) != null) markedPins += st.location }
             var passed = byMarks
             if (planRoute !== marksHeldOn) {
                 while (passed < stops.size && (passed until stops.size).all { stopMarks.getOrNull(it) == null } &&
+                    stops[passed].location !in markedPins &&
                     loc.distanceTo(stops[passed].location) <= STOP_NEAR_PIN_M
                 ) passed++
             }

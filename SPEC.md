@@ -2274,7 +2274,9 @@ During a drive:
   keeps them all. With no later mark, it is reached when the car comes within
   `STOP_NEAR_PIN_M` (250 m) of its pin: the middle of a mall or a park gets no mark, and
   without this such a stop stays ahead for good. The rule is off between a stops edit and the
-  route for the new list.
+  route for the new list, and for a stop that had a mark on a route the drive followed
+  (`markedPins`): its pin is on a road, and its mark is null only because a reroute could not
+  fit the stops, so a route that passed near it on the way elsewhere had it reached and dropped.
 - The cues and the skip test act only while the engine's route is the very object the marks
   were measured on (`planRoute`). `applyEnrichedRoute(base, lit)` therefore replaces
   `_state.route`, `planRoute` and every other reference to `base` together, and only while both
