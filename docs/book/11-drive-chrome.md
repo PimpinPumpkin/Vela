@@ -66,7 +66,8 @@ every lane. A short dash under the arrows parts the lanes. In a lane you can use
 the turn lights; a lane with no arrow that way lights nothing, even when the lane data calls it
 usable, as long as some other lane has one. When no lane has an arrow that way, the data left the
 turn's lane unmarked: the usable lane then draws the turn's arrow, lit, beside its own, which is
-the lane the voice names.
+the lane the voice names. Every lane of the road is drawn; a row too wide for the card draws
+smaller, so the picture still starts at the road's edge, where the voice counts from.
 A screen reader hears the whole instruction from the arrow. A roundabout keeps "take the 2nd
 exit onto" above the road. The road is found by its own text in any language; the sign
 destinations need the language's "toward" marker (`TurnCardText`, `NavStrings.signDestination`),

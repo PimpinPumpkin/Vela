@@ -8635,7 +8635,10 @@ or last chip scrolls the row all the way to that end.
   dim (`TurnCard.laneArrows`, whose list form the car's lanes use too). Glyphs
   reach past their lane to the side, inside the row's 8 dp
   ends. The card's strip has 26 above the glyphs and 25 under the foot, where a dim dash 5 wide
-  parts the lanes: 56 dp in all. No two heads of one lane touch (`LaneGlyphTest`).
+  parts the lanes: 56 dp in all. No two heads of one lane touch (`LaneGlyphTest`). Every lane is
+  drawn. A row wider than the room it has draws smaller (`laneUnitToFit`): on a 369 dp card eleven
+  lanes keep the card's size, and more shrink to fill it. A window of the lanes would cut the
+  road's edge off the picture, and with it the count from the edge the voice uses.
 - `roadSigns` keeps the ref's label for one route unless the text's has a direction the ref's
   lacks, so the text's "I 80 E" wins over the ref's "I 80" and the shield shows its direction. A sign toward both directions of one route
   ("toward I 5 N, I 5 S") gets one shield with no direction, and the card's line drops both.
@@ -9119,9 +9122,11 @@ the same `:core` singletons as the phone (`CarDeps`).
   width and narrows the visible area: 394 px of a 750 px surface at 800 by 480, 414 px of 1190 px
   at 1280 by 720, against 754 to 834 px full width there. From car API 2 the texts after the first go along as
   `CarText` variants for hosts that pick one. The Trip step for the cluster always leads with the
-  cue. `VelaCar` logs the map's width and the rule when the rule changes. A step with up to
-  eight lanes carries them as `Lane`s and a
-  `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The bitmap draws the phone card's lane
+  cue. `VelaCar` logs the map's width and the rule when the rule changes. A step with lanes
+  carries every one as `Lane`s and a
+  `LaneImage` bitmap, unless `CarLanes` is off (issue #866). The host fits the bitmap to its lane
+  strip (it asks for 1280 by 160 px), so up to 11 lanes draw at full size and more draw smaller,
+  as on the phone. The bitmap draws the phone card's lane
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
   shrinks the visible area that Zoom to the next turn frames the turn in, so the camera pulls

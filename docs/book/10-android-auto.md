@@ -307,8 +307,9 @@ session's place list is not allowed on that display and crashes the app there.
   as on the phone's pill ("Russell Rd NE"); "Road numbers first" applies here too.
 - The card is Google's car teal (`TURN_CARD`). The host draws an app's card color about 20% darker,
   so the color set is #008A8B, which lands on Google's #006D6F.
-- Lanes are a bitmap of the phone card's lane arrows, up to eight lanes: in a lane you can use,
-  the arrow for this turn is white, and everything else is gray, with a short dash between lanes.
+- Lanes are a bitmap of the phone card's lane arrows, every lane of the road: in a lane you can
+  use, the arrow for this turn is white, and everything else is gray, with a short dash between
+  lanes. The host fits the bitmap to its lane strip, so a road of many lanes draws smaller.
   With lane guidance off (`CarLanes`) no step carries lanes.
 - The time left is colored by the traffic on the trip still ahead, from the same function as
   the phone's bar (`TripTraffic`, [chapter 11](11-drive-chrome.md)): red when the live time runs

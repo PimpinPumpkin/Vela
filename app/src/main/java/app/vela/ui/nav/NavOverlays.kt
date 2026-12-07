@@ -796,7 +796,8 @@ private fun laneArrowCount(hint: String): Int {
 
 /** Google-style lane diagram: one cell per approach lane, drawn in road order, each showing the
  *  arrow(s) that lane permits. Lanes that serve THIS maneuver ([Lane.valid]) are bright; the rest are
- *  dimmed — so you can see which lane to be in. Data is OSRM's per-lane `indications`/`valid`. */
+ *  dimmed, so you can see which lane to be in. Data is OSRM's per-lane `indications`/`valid`.
+ *  Every lane is drawn: a row wider than the room it has draws smaller ([laneUnitToFit]). */
 @Composable
 internal fun LaneDiagram(
     lanes: List<Lane>,
@@ -815,19 +816,20 @@ internal fun LaneDiagram(
     // One unit of Google's lane glyph, which is 97 units tall: 37 dp on the turn card's strip, as
     // Google's, 24 dp on the compact card of a short screen (landscape), whose arrow and text are
     // smaller too, and 21 dp in the step list and the glance card.
-    val unit = when {
+    val fullUnit = when {
         plain && compact -> (24f / 97f).dp
         plain -> (1f / 2.625f).dp
         else -> (21f / 97f).dp
     }
-    val shown = lanes.take(8)
     val laneSets = laneArrows(lanes, maneuver)
-    Surface(color = if (plain) Color.Transparent else on.copy(alpha = 0.10f), shape = RoundedCornerShape(8.dp), modifier = modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    val unit = if (constraints.hasBoundedWidth) laneUnitToFit(lanes.size, fullUnit.value, maxWidth.value).dp else fullUnit
+    Surface(color = if (plain) Color.Transparent else on.copy(alpha = 0.10f), shape = RoundedCornerShape(8.dp)) {
         Row(
-            Modifier.padding(start = 8.dp, end = 8.dp, top = if (plain) unit * LANE_TOP else 6.dp, bottom = if (plain) 0.dp else 2.dp),
+            Modifier.padding(start = LANE_ROW_END_DP.dp, end = LANE_ROW_END_DP.dp, top = if (plain) unit * LANE_TOP else 6.dp, bottom = if (plain) 0.dp else 2.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            shown.forEachIndexed { i, _ ->
+            lanes.forEachIndexed { i, _ ->
                 val arrows = laneSets[i]
                 fun lit(ind: String) = ind in arrows.lit
                 // Every arrow the lane allows stands whole on the lane's center (laneGlyphs); dim
@@ -843,11 +845,24 @@ internal fun LaneDiagram(
                         drawPath(lanePath(g.body), color, style = body)
                         drawPath(lanePath(laneHeadOutline(g, u)).apply { close() }, color)
                     }
-                    if (i < shown.lastIndex) drawLine(dim, Offset(size.width, foot + u * 2f), Offset(size.width, foot + u * LANE_FOOT), u * 5f)
+                    if (i < lanes.lastIndex) drawLine(dim, Offset(size.width, foot + u * 2f), Offset(size.width, foot + u * LANE_FOOT), u * 5f)
                 }
             }
         }
     }
+    }
+}
+
+/** The lane row's margin at each end, where the end lanes' glyphs reach past their cells. */
+private const val LANE_ROW_END_DP = 8f
+
+/** The lane glyph's unit in dp: [unitDp] at most, and small enough that [count] lanes fit
+ *  [maxWidthDp] with the row's ends. A road of more lanes than fit draws every lane smaller rather
+ *  than leave some out; the car's host fits its lane image the same way. */
+internal fun laneUnitToFit(count: Int, unitDp: Float, maxWidthDp: Float): Float {
+    if (count <= 0 || !maxWidthDp.isFinite()) return unitDp
+    val fit = (maxWidthDp - 2 * LANE_ROW_END_DP) / (count * LANE_PITCH)
+    return if (fit > 0f) minOf(unitDp, fit) else unitDp
 }
 
 /** One lane's arrows and the ones lit for the turn ([app.vela.core.nav.TurnCard.LaneArrows]). */
