@@ -4,11 +4,14 @@
 
 Tap the bar and type. From the second character rows appear: first your own (recent searches,
 places you opened, saved places, a contact's address if you allowed it), then place suggestions,
-then a few plain query rows such as "Starbucks" that run a search when tapped. Every row except
-a contact has an arrow that puts its text in the box without searching, so you can finish a long
-name or address by hand.
+then a few plain query rows such as "Starbucks" that run a search when tapped. A typed house
+address suggests that house near the map first, even when Google's autocomplete lists only houses
+of that number in other towns. Every row except a contact has an arrow that puts its text in the
+box without searching, so you can finish a long name or address by hand.
 
-Press Enter and you get a results list with pins on the map. Places next to you lead, a "More
+Press Enter and you get a results list with pins on the map. For a kind of place or a chain,
+places next to you lead, and a chain's branches near you are the ones the map frames; its
+branches in other cities wait further down the list. A name keeps Google's order. A "More
 results" row can extend the list, and a typed house address resolves to that house even when the
 search itself only knew businesses. Pan the map while results show and "Search this area"
 appears.
@@ -50,17 +53,18 @@ answers a house address with no row that is it near the view. A
 contact's address string is sent to the geocoder when you pick the row. The name stays on the
 phone.
 
-A long press on the map, a tapped house number, building or unnamed icon, and the "Choose on map"
-crosshair are reverse geocodes. With Google on, the phone sends the point to Google the way
-Google Maps' own dropped-pin card does, and the pin takes the street Google names there: "55 New
-Montgomery St, San Francisco, CA 94105". On a business or landmark that has a street, the pin is
-still the street, and the business's name stays out of the address. A landmark with no street
-keeps its name ("Big Ben", "London SW1A 2JR, UK"), and water is the water body ("San Francisco
-Bay"). The arrival side reads where Google matched the house, when the street starts with one
-house number and that house is 5 to 150 m from the point; a range between houses ("501-555
-Antioch Dr"), a landmark without a street and water never do
-([SPEC 3.1](../../SPEC.md#reverse-geocoding)). A tapped house number keeps its own number and
-takes only the street and town ([SPEC 5.5](../../SPEC.md#55-tap-resolution)).
+A long press on the map, a tapped house number, building or unnamed icon, and the "Choose on
+map" crosshair are reverse geocodes. With Google on and "Look up dropped pins on Google" on (the
+default), the phone sends the point to Google the way Google Maps' own dropped-pin card does,
+and the pin takes the street Google names there: "55 New Montgomery St, San Francisco, CA
+94105". On a business or landmark that has a street, the pin is still the street, and the
+business's name stays out of the address. A landmark with no street keeps its name ("Big Ben",
+"London SW1A 2JR, UK"), and water is the water body ("San Francisco Bay"). The arrival side
+reads where Google matched the house, when the street starts with one house number and that
+house is 5 to 150 m from the point; a range between houses ("501-555 Antioch Dr"), a landmark
+without a street and water never do ([SPEC 3.1](../../SPEC.md#reverse-geocoding)). A tapped
+house number keeps its own number and takes only the street and town
+([SPEC 5.5](../../SPEC.md#55-tap-resolution)).
 
 The phone keeps each answer for 30 days, one per spot about 10 m across, so a second pin there
 asks no one. Without Google, or when Google fails, refuses or names nothing, the downloaded
@@ -77,7 +81,7 @@ lookup waits its turn and none is dropped ([SPEC 11](../../SPEC.md#community-ser
 
 ## How it is decided
 
-Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md).
+Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md#56-search-and-results).
 
 ### While you type
 
@@ -93,9 +97,12 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md).
    a house number and a word (`PhotonGeocoder.looksLikeAddress`), and the on-device geocoder
    when it starts with a digit or names a street type (`OfflineAddressStore.looksLikeAddress`).
 5. It asks Google's autocomplete (`MapDataSource.suggest`). If that returns any row, those are
-   the suggestions and Photon's call is canceled. When the text is a house address and no row is
-   that address near the view, the search endpoint is asked once too, and its rows that are the
-   address lead (`AddressSuggest`).
+   the suggestions and Photon's call is canceled. The autocomplete ranks a street address by its
+   words more than by the view, and can list only houses in other towns. So when the text is a
+   house address and neither an autocomplete row nor an exact on-device hit is that address
+   within `SUGGEST_NEAR_M` (80 km) of the view, the search endpoint is asked once over the
+   address window. Up to three of its rows that are the address near the view come next after
+   the on-device hits, the best match of the whole street first (`AddressSuggest`).
 6. If the autocomplete fails or returns nothing (offline, Google off, a block), the fallback
    runs: the search endpoint, Photon and the on-device geocoder, merged.
 
@@ -263,8 +270,8 @@ search frames those of its first 12 results that are near the area searched: wit
 you (or of the view's center when you are not in it), or within half the view's height when the
 view is larger, and any result within 25 km of one already framed (`ResultsFit`). A chain with a
 branch near you is framed there, and its branches in other cities wait in the list. A search
-with nothing near, such as a city typed by name, frames the result nearest you and the ones
-around it.
+with nothing near, such as a city typed by name, frames the result nearest that point and the
+ones around it.
 
 Opening a result flies the map to it at the browse zoom (15.5), or keeps the zoom when the map
 is already closer. With Settings > Search > "Zoom in on a tapped result" off, a pin tapped on the
@@ -279,8 +286,9 @@ several pins, unless you moved the map yourself while it was open.
 The results list's Open now chip keeps the places that are open: Google's open or closed status,
 or the weekly hours when the reply has no status. A place with neither is left out. The chip also
 asks Google again with "open now" added to the words (`searchOpenNow`), since late at night most
-of a search's 60 or so results are closed. The box and the recents keep what was typed. A saved
-list, an offline search and Google off only filter.
+of a search's 60 or so results are closed. It asks around the point the search was made around,
+not wherever framing the results moved the map. The box and the recents keep what was typed. A
+saved list, an offline search and Google off only filter.
 
 Settings > Search > "Open now on by default" (off by default) starts a search for a kind of place
 that way. `SearchKind.isKindQuery` reads the words before anything is asked. A category word or
@@ -296,27 +304,30 @@ search runs with the chip off and a toast says so. SPEC 5.6 has the rules.
 Google answers a business name with one focused place wherever the map is. It answers a city, a
 country, a postal code or a street address the same way, and that answer is shown alone, as on
 Google's site: an entry with no category and no rating (`Place.isAreaOrAddress`) gets no related
-rows, no other locations and no nearby page. "paris" from Atlanta is the city, without the bakeries
-named for it. `SearchParser` adds the branches named in that place's related block whose names
-carry the query. With Settings > Search > "Find other locations automatically" on (the default),
-the search also asks for "<name> near me" over a `BRANCH_SPAN_M` (30 km) window, which returns a
-list with full cards. The window is centered on the focused place when it lies inside the area
-searched (half the search span from you, at least 15 km). Google can focus a branch hundreds of
-kilometers away; then the window is centered on you, or on the view without a fix, so the list does
-not move to that city. Same-name rows within 50 m merge, the list is ordered nearest first from you
-(Google's pick first unless a branch with its exact name is near you, since then it is the one
-place that was typed), and up to `BRANCH_FILL_MAX` (3) of the nearest branches without an address are looked up
-one by one. That is one to five extra requests. With the setting off, the list ends in "Show other
-locations" and the requests run on a tap (`searchBranches`).
+rows, no other locations and no nearby page. "paris" from Atlanta is the city, without the
+bakeries named for it. `SearchParser` adds the branches named in that place's related block
+whose names carry the query. With Settings > Search > "Find other locations automatically" on
+(the default), the search also asks for "<name> near me" over a `BRANCH_SPAN_M` (30 km) window,
+which returns a list with full cards. The window is centered on the focused place when it lies
+inside the area searched (half the search span from the point the search ranks from, at least
+15 km). That point is you, or the view's center when you are 50 km or more from it or have no
+fix (`rankBias`, below). Google can focus a branch hundreds of kilometers away; then the window is
+centered on that point, so the list does not move to that city. Same-name rows within 50 m
+merge, the list is ordered nearest first from that point (Google's pick first unless a branch
+with its exact name is near you, since then it is the one place that was typed), and up to
+`BRANCH_FILL_MAX` (3) of the nearest branches without an address are looked up one by one. That
+is one to five extra requests. With the setting off, the list ends in "Show other locations" and
+the requests run on a tap (`searchBranches`).
 
 ### A typed street address
 
 `AddressQuery.parse` recognizes both number-first ("912 Miller Dr") and street-first
 ("Hauptstraße 42", "W Covell Blvd 1451, Davis") addresses. Street-first needs a street word, such
-as Blvd, a -straße ending or Calle, so "Pier 39" stays a name. A result is that address when the house number and the street's
-first distinguishing word (not a direction, not "St" or "Ave") are both whole words of its name
-or address. A substring test found the digits in ZIP codes and in neighbors' numbers and took a
-list of businesses for the address.
+as Blvd, a -straße ending or Calle, so "Pier 39" stays a name. Persian, Arabic, Hebrew and Greek
+street words count too, and Persian and Arabic digits read as their ASCII forms. A result is that
+address when the house number and the street's first distinguishing word (not a direction, not
+"St" or "Ave") are both whole words of its name or address. A substring test found the digits in
+ZIP codes and in neighbors' numbers and took a list of businesses for the address.
 
 When no result within `ADDRESS_SEARCH_SPAN_M` of the view is the address, the search asks the
 autocomplete to geocode the text and takes up to three rows that are. The same constant is the
@@ -369,10 +380,10 @@ Every submitted query, typed or spoken, first goes through `QueryIntents.parse(t
 | Search | "where is the nearest pharmacy near me" | Strips the filler and searches "pharmacy" |
 | Eta | "what's my ETA" | While navigating, speaks and shows the remaining time |
 
-Null means plain search. There are word tables for 16 languages, which covers every app language
-except Estonian. English is tried as a fallback in each, because "navigate to" on a French phone
-is common. Settings > Search lists example phrases (`VoiceCommandExamples`), and a test parses
-every one.
+Null means plain search. There are word tables for 16 languages. Estonian, Thai and Persian have
+none and get only the English table. English is tried as a fallback in each, because "navigate
+to" on a French phone is common. Settings > Search lists example phrases
+(`VoiceCommandExamples`), and a test parses every one.
 
 The mic turns speech into text with Vela's on-device model when it is installed, or with an
 installed voice-input app, and is hidden when neither exists (`VoiceSearch`).
@@ -385,8 +396,8 @@ words that sound like a nearby street are replaced by its name, and the search r
 like" means an equal Kölner Phonetik code (`core/search/SoundsLike`). The street names come from
 the map tiles already loaded, from the street tiles around the search center (read while you
 speak, so a map zoomed out to the whole town still knows its small streets), and from downloaded
-regions. A match needs a code of five digits or more and one clear winner, or nothing is changed. The rules are in
-[SPEC section 9.3](../../SPEC.md).
+regions. A match needs a code of five digits or more and one clear winner, or nothing is changed.
+The rules are in [SPEC section 9.3](../../SPEC.md#93-dictation).
 
 Guards:
 
@@ -512,6 +523,11 @@ when it names one, facing the way the link looks. Google's web map, its document
 `map_action=pano` link and the old `layer=c` link are all read. With Google off it opens as a
 pin.
 
+A place link that carries only a place id (`maps?cid=`, the form of Vela's own place shares) says
+nothing about where the place is. Vela loads it in a hidden page, where Google rewrites it to the
+place's own address, and opens that place. With Google's pages off, or no answer in 10 seconds, a
+link with a point opens the point.
+
 A link with more than two places opens as a trip with stops, up to ten. That covers a trip
 planned in Google Maps on a desktop: copy the address bar, and either open the link on the
 phone (from a calendar event, a note, a message) or paste it into Vela's search box. The
@@ -551,12 +567,12 @@ turn that off first ([SPEC 5.6](../../SPEC.md#56-search-and-results)).
 With a route on screen, the chooser's chips, the place sheet's along-route chips and the in-nav
 search field call `searchAlongRoute`:
 
-- A route up to 25 km is one search centered on the route's middle point, with the template's
-  own window (about 25 km) and no ranking point. A longer route gets a window every 20 km from
-  the start, at most 10, so the search reaches about 200 km ahead. They go three at a time, and a
-  remote dial lowers the count if Google starts turning them away. The windows run at the same
-  time and their results merge by place id. There is no nearby pass, ambient merge, address
-  geocoding or intent parsing.
+- A route up to 25 km is one search centered on the route's middle point, with the template's own
+  window (about 25 km) and no ranking point. A longer route gets a window every 20 km from the
+  start, at most 10, so the search reaches about 200 km ahead. They go three at a time, and a
+  remote dial lowers the count if Google starts turning them away. Their results merge by place
+  id. One window failing thins the list; all of them failing is a failed search. There is no
+  nearby pass, ambient merge, address geocoding or intent parsing.
 - `QueryNameFilter` narrows a typed brand or chain ("Shell", "mcdo") to the places whose name
   holds it. "Pizza", "burger" or "gas station" is a kind of place and keeps every result: the
   words are in the list of words that describe a business, or in the category of most results.
@@ -570,16 +586,17 @@ search field call `searchAlongRoute`:
   order. The distance shown is the distance along the route to the result plus its distance off
   the line.
 - `AlongRouteDetour` then prices the places, because a straight-line gap says nothing about the
-  road. One request to the open router's `table` service carries the car, up to 30 places and
-  two points on the route for each place, 3 km before and 3 km after it. A place's detour is the
-  time from the first point to it, plus the time from it to the second point, minus the time
-  between the two points. All three come from the same router, so its free-flow speeds cancel.
-  The place is compared with the stretch of the route it sits on, since the router's own road to
-  the destination may not be the road the route takes. The distance becomes the road distance
-  from the car. The list goes least detour first, in whole minutes, then better rated, then
-  nearer. A row says "On the way" under 30 seconds and "+N min" above. The search waits 3 seconds
-  for the router, and that wait ends on time even when the router is slow to answer. With no
-  answer the list stays in travel order, without the detour.
+  road. One request to the open router's `table` service, on the server the remote settings name
+  for every open router request, carries the car, up to 30 places and two points on the route for
+  each place, 3 km before and 3 km after it. A place's detour is the time from the first point to
+  it, plus the time from it to the second point, minus the time between the two points. All three
+  come from the same router, so its free-flow speeds cancel. The place is compared with the
+  stretch of the route it sits on, since the router's own road to the destination may not be the
+  road the route takes. The distance becomes the road distance from the car. The list goes least
+  detour first, in whole minutes, then better rated, then nearer. A row says "On the way" under 30
+  seconds and "+N min" above. The search waits 3 seconds for the router, and that wait ends on
+  time even when the router is slow to answer. With no answer the list stays in travel order,
+  without the detour.
 - During a drive it searches only the route ahead of the car (`RouteCorridor.ahead`, cut at
   `NavState.traveledM`), so places already passed drop out and distances count from the car.
 - A pick becomes a stop. While planning, the destination is kept, the pick is added as a stop
@@ -587,7 +604,10 @@ search field call `searchAlongRoute`:
   from the list becomes the next stop. A tap on the map during a drive does not add one.
 
 It shares one job with the map search, so the two cancel each other and cannot land out of
-order.
+order. In portrait the in-nav search page fills the screen, so the map under it draws one frame
+a second and nothing else until the page closes
+([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)). In landscape the page is a
+column beside the map.
 
 ### Category chips
 
@@ -631,9 +651,10 @@ It does not run the full search per keystroke. That is up to four requests per l
 canceling a coroutine does not abort an OkHttp call already running, so a typed word queued a
 dozen requests behind the per-host connection limit.
 
-Mid-drive the car offers no typing. Its along-route list is the quick categories. A pick
-searches around the car, sorts by distance and adds the result as the next stop, with no
-corridor filter. [Chapter 10](10-android-auto.md) covers the rest.
+Mid-drive the car has no search. Its drive screen keeps the voice button and End, as Google's
+car screen does, and a search along the route or a new stop is made on the phone. Off a drive,
+the car's Nearby lists run a quick category around the car and sort by distance.
+[Chapter 10](10-android-auto.md) covers the rest.
 
 ### Checking search against Google
 
@@ -663,8 +684,8 @@ replacing a far view) are not run.
 - The detour of a place along a route uses the open router's free-flow times, with no traffic.
   A place on a divided road can be priced from the carriageway it is nearest to, which may be the
   far one.
-- Intents need a word table. Estonian gets the English table. Chinese and Japanese get no fuzzy
-  pass over their own words, only over the English fallback.
+- Intents need a word table. Estonian, Thai and Persian get the English table. Chinese and
+  Japanese get no fuzzy pass over their own words, only over the English fallback.
 - Saved places do not enter the results list, only the suggestions. A search for a saved
   place's name relies on the provider finding it again.
 - The official Telegram app checks for the Google Maps package before it opens any location, so

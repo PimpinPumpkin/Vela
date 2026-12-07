@@ -28,8 +28,9 @@ old the counts are. They refresh every minute while Vela is on screen.
 
 With the "Bike share" chip on in the Bike tab, a trip that leaves now also gets bike-share
 trips: a docked bike taken from one station and returned to another, alone or before or after a
-ride. Up to two show above the bike routes under their own heading, with the system's pill in
-teal and the free bikes at the station where the bike is taken.
+ride. Up to two show above the bike routes, each with the system's pill (teal when the system has
+no color of its own) and the free bikes at the station where the bike is taken. Tap one to draw it
+on the map, and Start guides it leg by leg.
 
 ## Where the data comes from
 
@@ -46,10 +47,10 @@ teal and the free bikes at the station where the bike is taken.
 
 Transitous (`api.transitous.org`) is a community-run service with no key or account. It serves
 the GTFS and GTFS-Realtime feeds that agencies publish, through the MOTIS engine. Every call
-carries Vela's real version string (`VelaConfig.VELA_UA`) and the app language, so stop names
-come back in that language where a feed has them. The remote settings hold its address, a
-switch that stops every request to it (each fallback below then takes over), and the fetch
-limits named in [SPEC section 8](../../SPEC.md#8-transit).
+carries Vela's own user agent (`VelaConfig.VELA_UA`), never a browser's, and the app language,
+so stop names come back in that language where a feed has them. The remote settings hold its
+address, a switch that stops every request to it (each fallback below then takes over), and the
+fetch limits named in [SPEC section 8](../../SPEC.md#8-transit).
 
 The Google pieces are read from Google's pages in a hidden WebView
 ([chapter 7](07-talking-to-google.md)). "Use Vela without Google" skips them.
@@ -98,10 +99,11 @@ direction, sorted by next departure.
 - Two departures on one row at the same time are one vehicle. A stop can arrive through two
   agencies' feeds or a merged curb pair, and the trip ids differ between the copies.
 - The route's pill takes the feed's color and text color. Some feeds have none: the UK feed has
-  no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors from a table keyed by agency name and line name
-  (`LineColors`), which the remote settings can extend to other networks (SPEC 8, Stops and
-  boards). The agency is what matches, so a Central line in another city keeps the plain pill.
-  A run's stop list and the planner's trips use the same table.
+  no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors
+  from a table keyed by agency name and line name (`LineColors`), which the remote settings can
+  extend to other networks ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)). The
+  agency is what matches, so a Central line in another city keeps the plain pill. A run's stop
+  list and the planner's trips use the same table.
 
 The sheet shows up to 24 rows, each with five more times and an expander. While it is open the
 board is fetched again every 30 seconds. The loop waits while the app is in the background and
@@ -137,9 +139,10 @@ While the layer has stops, the basemap's own bus icons are filtered out so a sto
 twice at slightly different corners. Rail and airport icons stay on the basemap.
 
 Further out, rail and subway stations come from the basemap tiles, from zoom 13 with their names
-from 14. They are drawn above shops and landmarks, so a station wins a crowded corner, and they
-give way to the stop layer's own stations from zoom 15. Before this (issue #999), no station
-showed until zoom 16: the basemap style's transit layer looks for a class the tiles never use.
+from 14. The basemap style's own transit layer looks for a class the tiles never use, so Vela
+draws these stations in a layer of its own (issue #999). They are drawn above shops and
+landmarks, so a station wins a crowded corner, and they give way to the stop layer's own stations
+from zoom 15.
 
 The icons hide during a drive and a route preview. Settings has a "Transit stops" switch with three under it, for bus
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
@@ -150,14 +153,14 @@ stop or the business beside it, whichever is nearer on screen.
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers
 every rental station in a box. Vela keeps the bike stations from that answer; car-share and
 scooter stations come in it too. So do the parking spots of free-floating bike and scooter
-operators, which publish them as stations: central Paris has thousands of them beside Vélib's
-200 stations. Vela tells an operator's spots from stations by two things the data says, with no
-list of brands. Spots are packed close: more than half of each free-floating operator's spots
-in ten city centers had another within 80 m, against at most 40% of any station system's
-stations. And some operators' feeds say outright that a bike may be left anywhere, which is
-looked up once per operator. A "station" with more bikes than any station holds is a whole
-service area. The layer is off by default because it is a request of its own, once a minute
-while it is on.
+operators, which publish them as stations: central Paris has thousands of them beside Vélib's 176
+stations in the same box. Vela tells an operator's spots from stations by two things the data
+says, with no list of brands. Spots are packed close: more than half of each free-floating
+operator's spots in ten city centers had another within 80 m, against at most 40% of any station
+system's stations. And some operators' feeds say outright that a bike may be left anywhere, which
+is looked up once per operator. A "station" with more bikes than any station holds is a whole
+service area. The layer is off by default because it is a request of its own, once a minute while
+it is on.
 
 The same stations are often on the map already, without counts: OpenStreetMap maps many of
 them as bike rental points, the places bake takes the named ones, and Google lists some. Within
@@ -181,7 +184,8 @@ feed gives no dock count (Lyon's does not), the sheet shows bikes only.
 
 A tapped station opens a light sheet with its counts and when they were fetched. The minute
 refresh updates an open sheet while its station is in the fetched box. The counts are never
-saved with a place. [SPEC 8](../../SPEC.md#8-transit), Bike-share stations, has the rules.
+saved with a place. [SPEC 8, Bike-share stations](../../SPEC.md#bike-share-stations) has the
+rules.
 
 ### Merging stops
 
@@ -216,6 +220,11 @@ Google's boards carry no run ids. For those, and when the trip request fails, Ve
 headsign near the stop, asks for transit directions there, and takes the ride on the tapped line
 that boards nearest. The label must equal the line's name or its first token, so "1" does not
 match "10". This list has no earlier stops and no canceled flags.
+
+The list is a page that fills the screen. The map's own buttons and the Street View preview are
+drawn under it, and a map link opened while it is up closes it. While it covers the map, the map
+under it draws one frame a second and nothing else; it comes back as the page slides away
+([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)).
 
 ### Transit directions
 
@@ -273,9 +282,12 @@ because it has no route preference.
 
 With the "Bike share" chip on the Bike tab and a trip that leaves now, `BikeShareTripSearch` runs
 beside the bike routes. It never runs for a later time, and the sheet says bike share is only for
-leaving now: the planner picks stations by their bikes and docks as of the request. Flipping the
-chip or changing the time asks for the bike-share trips again and leaves the bike routes alone. The trips sit in `BikeShareTripsShown`, a holder the sheet and the
-map read, since MapScreen takes no new parameter.
+leaving now: the planner picks stations by their bikes and docks as of the request. A trip with
+stops gets none either, and the sheet says bike share does not take stops yet: the planner's
+`via` takes transit stop ids and no coordinate. Flipping the chip or changing the time asks for
+the bike-share trips again and leaves the bike routes alone. The trips sit in
+`BikeShareTripsShown`, a holder the sheet and the map read, since MapScreen takes no new
+parameter.
 
 1. `Transitous.bikeShareGroups` asks which systems run around the trip. A system counts when it
    rents bicycles and the station rules have not found it publishing parking spots; one not seen
@@ -286,8 +298,11 @@ map read, since MapScreen takes no new parameter.
    of its own because with `RENTAL` as a direct mode the planner drops the transit trips slower
    than the fastest bike ride.
 3. A rental leg becomes a ride on the system's line, from the pickup station to the return
-   station. A trip with any other rental leg is dropped, and a later run of the same trip counts
-   once.
+   station. A trip with any other rental leg is dropped, and so is one leaving more than 30
+   minutes after the search, since its bikes and docks are counted now. A later run of the same
+   trip counts once. Times read the clock of the trip's places. The planner gives a bike-only
+   trip's places no time zone, so it takes the zone of any other place in the reply and reads
+   the same local clock as the trips beside it.
 4. Once the trips are on screen, their stations' free bikes and docks are asked for, one small
    box per group of stations, for those systems only. The plan names its stations without an id,
    so each is found by name, or by position within 30 m. A trip shows the free bikes at its
@@ -296,8 +311,8 @@ map read, since MapScreen takes no new parameter.
 
 The planner itself takes a bike only from a station with one, and returns it only where a dock
 is free, when the feed says so. Most feeds on the public instance give no dock counts, and there
-any station that takes returns will do. [SPEC 8](../../SPEC.md#8-transit), Bike share in
-directions, has the rules.
+any station that takes returns will do.
+[SPEC 8, Bike share in directions](../../SPEC.md#bike-share-in-directions) has the rules.
 
 ### The trip on the map
 
@@ -328,7 +343,7 @@ trains from zoom 8, subway, tram and light rail from 10.5, with the lines' short
 Lines that share track draw side by side. The plain highlight for a kind hides while colored
 lines of that kind are in view. Two switches pick trains, or subway and tram. The lines are
 hidden while a driving, walking or cycling route is on screen. The request grid, and which
-stretches of a reply are drawn, are in [SPEC section 8](../../SPEC.md).
+stretches of a reply are drawn, are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
 
 The colored lines of every map cell you have looked at are kept on the phone
 (`TransitLineCache`). A view seen before draws from there before any request goes out, which
@@ -358,8 +373,8 @@ from the stop nearest the phone along the leg's stop list (`TransitProgress.stop
 stop before the rider's (or within `ALERT_M`, 600 m, of it when the leg has no stop list) a
 heads-up says "Get off at the next stop" once per leg and the voice says it too
 (`TransitProgress.nextIsYours`). On arrival the ongoing card gives way to a dismissable "You have
-arrived", which Done in the app clears. The view model writes the card (`TransitGuide.notice`);
-a start the system refuses leaves guidance working in the app, as before.
+arrived", which Done in the app clears. The view model writes the card (`TransitGuide.notice`).
+A start the system refuses leaves guidance working in the app, without the notification.
 
 A bike-share leg is spoken by its two stations, where to take a bike and where to return it, and
 advances at the return station. Its length opens to cycling steps from the bike router, the way a
@@ -397,3 +412,5 @@ again on the way. Its notification names the same two stations, with no "next st
 - The colored-lines endpoint is experimental upstream. A changed reply reads as no lines.
 - The colored lines on the map name no agency, so a line its feed leaves uncolored (London's
   Underground) draws in the plain subway color there, while its board pill has TfL's color.
+- Bike-share trips are only for leaving now and for a trip with no stops. Bike-share stations
+  and trips cover only the systems Transitous carries, and need a connection.
