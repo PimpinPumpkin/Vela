@@ -76,6 +76,9 @@ internal class NavController(
         fun onNavRoadLatin(map: Map<String, String>)
         /** Drop saved drives past their days, when that setting is on. */
         fun pruneOldTrips()
+        /** A drive is starting: stop a running location test and close its trip, so the drive
+         *  never records into it. */
+        fun endLocationTest()
         /** A blocking posted-limit lookup (km/h or null) for points near [near], the badge's sources. */
         suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double?
     }
@@ -164,6 +167,8 @@ internal class NavController(
                 // goes and the route leaves the map.
                 val endedElsewhere = !ns.navigating && _state.value.navigating && !ns.arrived &&
                     !endingNav && !replayOwnsNav && !_state.value.replaying
+                // A drive begun elsewhere (the car screen, a replay) ends a location test too.
+                if (navStarted) host.endLocationTest()
                 // Record LIVE route swaps (reroute / accepted faster route) into the active trip
                 // as a new RP/RD/M block at the current fix position - without this the saved trip
                 // held only the start route while the drive continued on another, and a replay/
@@ -638,6 +643,7 @@ internal class NavController(
 
     private fun launchNav(route: app.vela.core.model.Route) {
         val dest = host.destination ?: route.polyline.lastOrNull() ?: return
+        host.endLocationTest() // before the drive's trip starts, so it is the drive's own
         host.startLocation() // make sure live fixes are flowing - they drive the nav loop
         // Stops are stored in travel order (swapDirections reverses the list itself) → per-stop arrival
         // cues + reroute-through-remaining.

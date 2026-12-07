@@ -2,6 +2,7 @@ package app.vela.core.replay
 
 import app.vela.core.data.google.PolylineCodec
 import app.vela.core.model.LatLng
+import app.vela.core.model.ManeuverType
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.min
@@ -15,8 +16,8 @@ import kotlin.math.sqrt
  * owner would least like online — home, work, a friend's house. The MIDDLE of the drive is where
  * a nav bug lives, and that part is just roads.
  *
- * So this **trims**: every fix within [radiusM] of the start, the end, the recorded destination
- * and any [extraZones] is deleted outright, and everything between is left at FULL precision.
+ * So this **trims**: every fix within [radiusM] of the start, the end, the recorded destination,
+ * each route block's arrival step and any [extraZones] is deleted outright, and everything between is left at FULL precision.
  * Rounding coordinates instead would protect the endpoints only weakly (a 1 km round still names
  * a block) while destroying the geometry the trip was recorded to diagnose. Trimming gives up
  * nothing that matters and gives away nothing that does.
@@ -117,6 +118,9 @@ object TripScrub {
             add(fixes.first().second.latLng)
             add(fixes.last().second.latLng)
             parsed.dest?.let { add(it) }
+            // Each route block's arrival: where the drive was going, also when the header has no
+            // destination or the drive ended far short of it.
+            for (seg in parsed.segments) for (m in seg.route.maneuvers) if (m.type == ManeuverType.ARRIVE) add(m.location)
             addAll(extraZones)
         }
         fun private(p: LatLng) = zones.any { haversine(p, it) <= radiusM }

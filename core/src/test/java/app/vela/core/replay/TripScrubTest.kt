@@ -83,6 +83,41 @@ class TripScrubTest {
         assertTrue("and most of it", kept.size > 50)
     }
 
+    @Test fun `a trip with no destination in its header still loses the arrival`() {
+        // A drive recorded with no META destination, ended 5.6 km short of where it was going: the
+        // arrival step and its spoken line are far from either end of the fixes.
+        val n = 400
+        val poly = (0 until n).map { LatLng(originLat, originLng + step * it) }
+        val csv = buildString {
+            append("META,Location test,1756700000000,,,2770\n")
+            append(
+                TripLog.encodeRoute(
+                    Route(
+                        poly,
+                        listOf(
+                            RouteLeg(
+                                11000.0, 600.0, null,
+                                listOf(
+                                    Maneuver(ManeuverType.DEPART, "Head east on Sesame Street", poly.first(), 100.0, 0.0),
+                                    Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Midpoint Road", poly[100], 100.0, 0.0),
+                                    Maneuver(ManeuverType.ARRIVE, "Arrive at 1451 W Covell Blvd", poly.last(), 0.0, 0.0),
+                                ),
+                            ),
+                        ),
+                        11000.0, 600.0, null,
+                    ),
+                    "start",
+                ),
+            )
+            for (k in 0 until 200) append("$originLat,${originLng + step * k},${1756700000000L + k * 1000},90,15,0,4.0\n")
+        }
+        val r = scrub(csv)!!
+        assertTrue(r.csv, !r.csv.contains("1451 W Covell"))
+        assertTrue("the middle step stays", r.csv.contains("Midpoint Road"))
+        val route = TripLog.parseRoute(r.csv.split('\n'))!!
+        assertTrue(route.polyline.none { dist(it, poly.last()) <= 400.0 })
+    }
+
     @Test fun `the ends of the drive are gone entirely`() {
         val r = scrub()!!
         assertTrue("something must survive", r.fixesAfter > 0)

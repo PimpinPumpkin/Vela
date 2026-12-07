@@ -585,6 +585,7 @@ class MapViewModel @Inject constructor(
         override fun flashStatus(msg: String, millis: Long) = this@MapViewModel.flashStatus(msg, millis)
         override fun showStatus(msg: String, voiceAction: Boolean) = this@MapViewModel.showStatus(msg, voiceAction)
         override fun pruneOldTrips() = this@MapViewModel.pruneOldTrips()
+        override fun endLocationTest() { if (_state.value.locationTestOn) this@MapViewModel.endLocationTest(forDrive = true) }
         override fun updateSpeedLimit(here: LatLng) = this@MapViewModel.updateSpeedLimit(here)
         override fun passAlert(here: LatLng, speedMps: Double?) =
             this@MapViewModel.passAlert(here, speedMps, android.os.SystemClock.elapsedRealtime())
@@ -8266,11 +8267,12 @@ class MapViewModel @Inject constructor(
     /** Diagnostics > "Record a location test": every location fix as it came (GPS, Wi-Fi and cell),
      *  each step, and where the dot was put, for [minutes], into a trip of its own, so a walk or a
      *  room where the dot misbehaves can be replayed (TripLog `N` kinds `w` and `o`, `W`). Every test
-     *  is a new trip, left out of the list until it stops. Not while a drive records its own trip. */
+     *  is a new trip, left out of the list until it stops. Not during a drive, and a drive that
+     *  starts ends it first ([NavController.Host.endLocationTest]): the two never share a trip. */
     fun startLocationTest(minutes: Int) {
-        if (_state.value.locationTestOn) return
+        if (_state.value.locationTestOn || _state.value.navigating || navSession.state.value.navigating) return
         val now = System.currentTimeMillis()
-        tripStore.startTrip(appContext.getString(R.string.diag_location_test_name), null, now) ?: return
+        locationTestTrip = tripStore.startTrip(appContext.getString(R.string.diag_location_test_name), null, now) ?: return
         tripStore.note("K", "location test: " + (if (app.vela.core.location.GuidanceFix.rawWhen()) "FreeFused off" else "FreeFused on") +
             ", $minutes min, build ${app.vela.BuildConfig.VERSION_CODE}")
         val ends = now + minutes * 60_000L
@@ -8283,15 +8285,26 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    fun stopLocationTest() {
+    fun stopLocationTest() = endLocationTest(forDrive = false)
+
+    /** Stop the location test and close its own trip, never a drive's. [forDrive]: a drive is
+     *  starting, which the trip's notes say. */
+    private fun endLocationTest(forDrive: Boolean) {
         locationTestJob?.cancel()
         locationTestJob = null
         if (!_state.value.locationTestOn) return
         _state.update { it.copy(locationTestOn = false, locationTestEndsAt = 0L) }
-        if (!_state.value.navigating) tripStore.finishTrip(minFixes = 0)
+        val id = locationTestTrip
+        locationTestTrip = null
+        if (id != null && tripStore.activeId == id) {
+            if (forDrive) tripStore.note("K", "location test: stopped, a drive started")
+            tripStore.finishTrip(minFixes = 0)
+        }
     }
 
     private var locationTestJob: kotlinx.coroutines.Job? = null
+    /** The running location test's trip id ([startLocationTest]). */
+    private var locationTestTrip: String? = null
 
     fun setTripRecording(on: Boolean) {
         settingsPrefs.edit().putBoolean("trip_recording_on", on).apply()

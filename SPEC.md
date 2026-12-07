@@ -2539,7 +2539,9 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   - Settings > Diagnostics > "Record a location test" (`startLocationTest`) records every fix as
     it came, GPS, Wi-Fi and cell, each step (`W`) and where the dot was put (`N` kind `w`, or `o`
     for the old smoothing), into a new trip named "Location test" for 1, 5 or 15 minutes, then
-    stops by itself. The row counts down and has Stop. The trip list leaves the test out until it
+    stops by itself. The row counts down and has Stop. A test does not start during a drive, and
+    a drive that starts stops it first (a `K` note says so) and closes its trip, so a drive never
+    records into a test's trip, which has no destination to trim around. The trip list leaves the test out until it
     stops, so a trip is never shared while it is still being written. A test is kept with any
     number of fixes, none included; a drive under 5 is dropped. The end is checked against
     the wall clock each second, since a delay counts uptime and stalls while the phone sleeps.
@@ -10220,8 +10222,9 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
 ### 14.3 Sharing a trip
 
 `TripScrub` trims a shared trip. Every fix within the chosen radius (200, 400 or 800 m,
-`DEFAULT_RADIUS_M` 400) of the start, the end, the destination and the user's Home and Work is
-deleted, and the middle keeps full precision. Rounding would protect the ends weakly and destroy
+`DEFAULT_RADIUS_M` 400) of the start, the end, the destination, each route block's arrival step
+and the user's Home and Work is deleted, and the middle keeps full precision. The arrival step
+covers a trip whose header has no destination and a drive ended far short of it. Rounding would protect the ends weakly and destroy
 the geometry.
 
 - An endpoint appears in seven places and all are handled: the fixes, the `META` destination, the

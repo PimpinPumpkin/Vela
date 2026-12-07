@@ -382,7 +382,8 @@ when the first fix back agrees with it, and its circle widens until the GPS is b
 from the third in a steady rhythm. Settings > Diagnostics > "Record a location test" records every fix,
 step and dot position for 1, 5 or 15 minutes into a new trip, with how strong the satellite signals behind each GPS fix
 were. Share trimmed cuts the ends as it does for a drive and keeps
-the steps and dot positions in the middle.
+the steps and dot positions in the middle. Starting a drive stops the test, so the drive records
+into a trip of its own.
 
 Settings > Navigation "FreeFused" off steers by the raw GPS fix instead, the way Vela did before
 the filter, and the dot goes back to its old smoothing, which trails a walker by about 9 m. A

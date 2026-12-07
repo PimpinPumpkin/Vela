@@ -1196,6 +1196,10 @@ off the list when it has been.
   read a steady vehicle speed (SPEC 4.6, the dot, `vehicleRun`). Unit tests on a Davis fixture
   drive and indoor fixes with lone fast readings. Not yet seen downtown or on a head unit's weak
   receiver: check with the `VelaDot` log that the dot stays within the circle of the fix.
+- A drive started during a location test stops the test and records its own trip (SPEC 4.6, the
+  dot, `endLocationTest`), and a shared trip is trimmed round each route block's arrival too
+  (SPEC 14.3). The trim has unit tests; the wiring compiles and has no test in `:app`. Not yet
+  seen on a phone: start a test, start a drive, and check the trip list shows two trips.
 
 ### Open from the October 2026 audit
 
