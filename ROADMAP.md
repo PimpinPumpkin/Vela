@@ -442,6 +442,8 @@ off the list when it has been.
   marks the open router's route a stand-in when Google was late (SPEC 4.4, dial `stopsTurnRound`):
   unit tests on a Davis fixture with one stop. Not yet driven: miss a turn on a trip with a stop
   and check the `route answers` note and that no reroute says "Make a U-turn" when going on works.
+- With the open router silent, the turn bans found earlier in the session apply to Google's route
+  (SPEC 4.1, Turn bans, `withKnownBans`): unit tests on a Davis fixture corner. Not yet driven.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

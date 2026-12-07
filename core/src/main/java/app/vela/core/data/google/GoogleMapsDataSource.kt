@@ -1135,7 +1135,10 @@ class GoogleMapsDataSource @Inject constructor(
                     )
                     return@coroutineScope when (fb.source) {
                         RerouteFallback.Source.GOOGLE_READY, RerouteFallback.Source.GOOGLE ->
-                            fb.routes.take(1).map { it.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
+                            fb.routes.take(1).map { r ->
+                                if (mode == TravelMode.DRIVE) googleAlone(r, minOf(budget.remainingMs() ?: 0L, LINE_NAME_WAIT_URGENT_MS), reroute = true)
+                                else r.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+                            }
                         RerouteFallback.Source.ON_DEVICE -> fb.routes
                         RerouteFallback.Source.NONE -> emptyList()
                     }
@@ -1236,7 +1239,10 @@ class GoogleMapsDataSource @Inject constructor(
                     // difference cancels, spans kept off other roads.
                     via != null -> listOf(applyTraffic(via, g, freeFlowCal = speedCal(via, g)))
                     onDevice != null -> listOf(onDevice)
-                    else -> listOfNotNull(g).map { it.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
+                    else -> listOfNotNull(g).map { r ->
+                        if (mode == TravelMode.DRIVE) googleAlone(r, if (urgent) LINE_NAME_WAIT_URGENT_MS else LINE_NAME_WAIT_MS, reroute = urgent || departBearingDeg != null)
+                        else r.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+                    }
                 }
                 // The open router cannot exclude; only a result that left Google's avoiding course
                 // (or never had one) gets the note.
@@ -1403,7 +1409,11 @@ class GoogleMapsDataSource @Inject constructor(
                 return@coroutineScope when (fb.source) {
                     RerouteFallback.Source.GOOGLE_READY, RerouteFallback.Source.GOOGLE -> {
                         if (avoidWanted && DirectionsPb.avoidSupported(calibration.current().directionsPb)) avoidHonored = true
-                        alone(fb.routes).map { it.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
+                        // The lead is named from the tiles inside what is left of the budget.
+                        alone(fb.routes).mapIndexed { i, r ->
+                            if (i == 0 && mode == TravelMode.DRIVE) googleAlone(r, minOf(budget.remainingMs() ?: 0L, LINE_NAME_WAIT_URGENT_MS), reroute = true)
+                            else r.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+                        }
                     }
                     RerouteFallback.Source.ON_DEVICE -> {
                         avoidHonored = true // the obf engine applies the avoid parameters itself
@@ -1682,10 +1692,14 @@ class GoogleMapsDataSource @Inject constructor(
                 "",
             )
             if (open.isEmpty()) {
-                // OSRM unreachable → the on-device offline route, or Google's abbreviated one, whichever
-                // we have. The Google routes are TAGGED abbreviated so an adopted one can be silently
-                // upgraded to full steps by the nav recheck once the open router recovers.
-                if (onDevice.isNotEmpty()) onDevice else google.map { it.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
+                // OSRM unreachable → the on-device offline route, or Google's own. Google's top route
+                // has its turns named from the tiles (googleAlone), the rest go out abbreviated; both
+                // are TAGGED (short of names, abbreviated) so an adopted one is silently upgraded to
+                // full steps by the nav recheck once the open router recovers.
+                if (onDevice.isNotEmpty()) onDevice else google.mapIndexed { i, r ->
+                    if (i == 0 && mode == TravelMode.DRIVE) googleAlone(r, if (urgent) LINE_NAME_WAIT_URGENT_MS else LINE_NAME_WAIT_MS, reroute = urgent || departBearingDeg != null)
+                    else r.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
+                }
             } else {
                 if (avoidFallbackToGoogle) return@coroutineScope google.map { it.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
                 // With avoid on, the open router's unrestricted routes are not offered as alternates.
@@ -1785,6 +1799,27 @@ class GoogleMapsDataSource @Inject constructor(
             planned.map { it.copy(avoidNotHonored = true) }
         } else planned
     }
+
+    /**
+     * [g], Google's route, built by [build] with the turn bans found earlier in the session applied
+     * first ([TurnBans.check] with no open route: no request is made) and the dear ones marked on
+     * what [build] gives. For a route made with no open route to check Google's turns against: the
+     * open router gave nothing, or [nameRoute] named Google's line from the tiles.
+     */
+    private suspend fun withKnownBans(g: Route, reroute: Boolean, build: suspend (Route) -> Route?): Route? {
+        val checked = if (g.polyline.size >= 5) try {
+            app.vela.core.data.naming.TurnBans.check(http, g, null, app.vela.core.data.naming.TurnBans.PROBE_TIMEOUT_URGENT_MS, reroute)
+        } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { null } else null
+        checked?.second?.let { o -> if (o.candidates > 0) runCatching { android.util.Log.i("VelaDirections", "turn bans (no open route): ${o.known} known, ${o.spliced} replaced, ${o.kept.size} marked") } }
+        val built = build(checked?.first ?: g) ?: return null
+        return checked?.second?.kept?.let { app.vela.core.data.naming.TurnBans.mark(built, it) } ?: built
+    }
+
+    /** Google's [g] as driven with no open route: its own abbreviated steps, known bans first. */
+    @Suppress("UNUSED_PARAMETER")
+    private suspend fun googleAlone(g: Route, waitMs: Long, reroute: Boolean): Route =
+        withKnownBans(g, reroute) { gb -> gb.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED) }
+            ?: g.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)
 
     /** A route on Google's line ([HybridRoute]) and how it was made, for the logs. */
     private class HybridBuild(
@@ -2463,10 +2498,14 @@ class GoogleMapsDataSource @Inject constructor(
                 durationInTrafficSeconds = route.durationInTrafficSeconds,
             )
         }
-        // Google's line kept, its turns named from the map tiles (LineNamer).
-        suspend fun tileNamed(): Route? = kotlinx.coroutines.withTimeoutOrNull(WALK_NAME_WAIT_MS) {
-            app.vela.core.data.naming.RoadNameTiles.linesAlong(route.polyline)
-                ?.let { app.vela.core.data.naming.LineNamer.name(route, it, mode) }
+        // Google's line kept, its turns named from the map tiles (LineNamer). In a car, the turn
+        // bans found earlier in the drive apply first: no open route checks this line.
+        suspend fun tileNamed(): Route? {
+            suspend fun named(line: Route): Route? = kotlinx.coroutines.withTimeoutOrNull(WALK_NAME_WAIT_MS) {
+                app.vela.core.data.naming.RoadNameTiles.linesAlong(line.polyline)
+                    ?.let { app.vela.core.data.naming.LineNamer.name(line, it, mode) }
+            }
+            return if (mode == TravelMode.DRIVE) withKnownBans(route, urgent || departBearingDeg != null) { named(it) } else named(route)
         }
         // Only when every way fails does nav run on Google's abbreviated steps, tagged so the
         // in-drive recheck can silently upgrade to full steps once the open router answers.
@@ -2886,6 +2925,10 @@ class GoogleMapsDataSource @Inject constructor(
         /** ...to this far: further, the lookup matched another house. */
         const val ADDRESS_AT_MAX_M = 150.0
         const val SNAP_REACH_M = 500.0 // the snapped route's last point must be within this of the destination
+        /** How long Google's line may take to be named from the tiles when the open router gave
+         *  nothing (googleAlone): a planning fetch, and a reroute within what is left of its budget. */
+        const val LINE_NAME_WAIT_MS = 4_000L
+        const val LINE_NAME_WAIT_URGENT_MS = 1_500L
         /** Answers whose open routes are kept for building a picked Google alternate (pickedOnLine). */
         const val ALT_BASES_KEPT = 24
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker

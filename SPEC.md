@@ -1100,6 +1100,10 @@ HTTP 429, or a reply that landed on Google's sorry page (path `/sorry/`) or cons
 | Google off | As "Google silent". No Google request is made | | |
 | Reroute during a drive | The same rules under a deadline, one attempt per source, with the on-device route taken early where a region covers the trip (4.6) | | |
 
+With the open router silent and no region answering, Google's top route (or the one a reroute's
+fallback leads with, or Google's route through the stops) has the turn bans found earlier in the
+session applied (`TurnBans.check` with no open route, below; `googleAlone`).
+
 Google is off when `NoGoogle.enabled` is set ("Use Vela without Google") or
 `RoutingPrefs.googleTraffic` is false ("Live traffic only when I tap", until Show traffic is
 tapped).
@@ -1149,7 +1153,9 @@ with stops).
   `spurWithTurn`, `applyTraffic`) all use the spliced line.
 - A ban is remembered for the session with its corner and the headings in and out
   (`TurnBans.knownOn`, 32 at most). A later route that turns there the same way is caught
-  without the open route or a probe. A replan during a drive (`urgent`, or with the car's
+  without the open route or a probe: `TurnBans.check` with no open route applies only those, and
+  runs on every Google line built without one (`withKnownBans`: the routes taken while the open
+  router is silent, and `nameRoute`'s line named from the tiles). A replan during a drive (`urgent`, or with the car's
   heading) replaces a known or new ban up to `REROUTE_MAX_EXTRA_M` (10 km) whatever the time, so
   a driver who obeyed the sign is not sent back to it.
 - The probes give up after `PROBE_TIMEOUT_MS` (1.5 s, 0.8 s on an urgent replan) and Google's
@@ -2236,7 +2242,7 @@ router offers alternates for one.
 | Google's course diverges (planning, or an avoid on) | The open router snapped along Google's line leg by leg (`sampleViasThrough`: 12 samples per leg with the real stop between them). Stops are exempt from the via-snap distance refusal (`looseVias`). Kept under the reach, length, spur and ETA-margin rules of 4.2 |
 | Avoid on, no usable snap | Google's route through the stops, `GOOGLE_ABBREVIATED` |
 | Detour not worth it, or Google missed a stop | The open route with `speedCal` and transferred spans |
-| Open router silent | The legs chained on the device (`chainOnDevice`), else Google's route, abbreviated |
+| Open router silent | The legs chained on the device (`chainOnDevice`), else Google's route, abbreviated, with the known turn bans applied (`googleAlone`, 4.1) |
 
 #### Trips with stops on Google's line
 
@@ -3327,7 +3333,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   with its previous route (`recalculateDistanceHelp`, 10 km).
 - When the open router gives nothing, `RerouteFallback.pick` takes Google's route if it is
   already back, otherwise races Google against the on-device router inside the remaining budget.
-  Google's routes are tagged `GOOGLE_ABBREVIATED`. A fallback's routes, and the phone-first
+  Google's routes are tagged `GOOGLE_ABBREVIATED`, the one that leads with the known turn bans
+  applied (`googleAlone`, 4.1). A fallback's routes, and the phone-first
   routes above, are one router's answers alone: on a reroute the one that turns the car round
   least leads while it costs little more (`RouteGeometry.leastTurning`, the `turnRank` and
   allowance of the turn-round rules below), and their `RC` lines carry the same flags. The
