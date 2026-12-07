@@ -2787,7 +2787,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   keeps its letters and number; a trailing direction is dropped), three at most. The card text
   writes "State Highway" as "State Hwy", so without the kind a state route showed two badges. A
   bare "Hwy 71" in the text says no system and joins a shield with the same number ("SH 71",
-  "US 50"); with none, it is a shield of its own. A
+  "US 50"); with none, it is a shield of its own. A street named with a compass pair (NW, NE, SW,
+  SE) and a number, or with an ordinal ("12th St"), is not a route and gets no shield. A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed

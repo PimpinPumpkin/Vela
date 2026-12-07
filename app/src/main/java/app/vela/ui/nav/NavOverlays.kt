@@ -645,7 +645,9 @@ private val EXIT_RE = Regex("""\b(?:exit|ie[șş]irea)\s+((?=[\w-]*\d)\w[\w-]*)"
 // case-insensitive pattern ((?-i:...)) - a case-blind "[a-z]{2} \d+" would turn "on 5" and "to 96"
 // into shields. It previously required the hyphen form, so OSRM's spaced "NV 28" never chipped
 // (user replay report 2026-07-16).
-private val ROUTE_RE = Regex("""\b(?:(?:I|US|CA|SR|US-?Hwy|Hwy)[-\s]?\d+|(?-i:[A-Z]{2}[-\s]\d+))(?:\s?[NSEW]\b)?""", RegexOption.IGNORE_CASE)
+// A street named with a compass pair and a number ("NW 12th St", "SW 3 Rd") is not a route: the
+// pair is not a state, and an ordinal ("12th") is a street's number, never a route's.
+private val ROUTE_RE = Regex("""\b(?:(?:I|US|CA|SR|US-?Hwy|Hwy)[-\s]?\d+|(?-i:(?!(?:NW|NE|SW|SE)\b)[A-Z]{2}[-\s]\d+))(?!\d|(?:st|nd|rd|th)\b)(?:\s?[NSEW]\b)?""", RegexOption.IGNORE_CASE)
 
 /** A historic marker straight after a route number ("US 40 Hist"). */
 private val HIST_AFTER = Regex("""\s+Hist(oric)?\b""", RegexOption.IGNORE_CASE)

@@ -57,4 +57,13 @@ class RoadSignsTest {
         assertEquals(emptyList<String>(), roadSigns("Continue on US 40 Hist").map { it.label })
         assertEquals(listOf("US 40"), roadSigns("Continue on US 40").map { it.label })
     }
+
+    @Test fun `a street named with a compass pair or an ordinal gets no route badge`() {
+        assertEquals(emptyList<String>(), roadSigns("Turn right onto AB 12th Street").map { it.label })
+        assertEquals(emptyList<String>(), roadSigns("Turn left onto SW 3 Road").map { it.label })
+        assertEquals(emptyList<String>(), roadSigns("Turn right onto 14th St NW").map { it.label })
+        // Routes still badge, direction letters included.
+        assertEquals(listOf("CA 113 N"), roadSigns("Take the ramp toward CA 113 N").map { it.label })
+        assertEquals(listOf("I-80E"), roadSigns("Merge onto I-80E").map { it.label })
+    }
 }
