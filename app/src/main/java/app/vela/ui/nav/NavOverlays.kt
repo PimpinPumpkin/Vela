@@ -1610,7 +1610,7 @@ fun ArrivalSummary(
  * The card takes itself away. [autoDismissMs] counts down on the ring around the close button and
  * calls [onDismiss] at zero, so an offer the driver ignores cannot sit over the map for the rest of
  * the drive; the countdown restarts whenever [name] changes, which is the next tap. Key paths get a
- * longer window from the caller, since reaching the button takes more presses than a thumb does.
+ * longer window from the caller, and the countdown stops while focus is on the card.
  */
 @Composable
 fun NavStopOffer(
@@ -1629,12 +1629,14 @@ fun NavStopOffer(
     // (a speedo tick, the detour figure landing) must not give the driver back their ten seconds.
     val left = remember(offerKey, autoDismissMs) { androidx.compose.animation.core.Animatable(1f) }
     val dismiss = rememberUpdatedState(onDismiss)
-    LaunchedEffect(offerKey, autoDismissMs) {
-        left.snapTo(1f)
+    // Focus anywhere on the card stops the clock until it leaves, as on the faster-route card.
+    var held by remember(offerKey) { mutableStateOf(false) }
+    LaunchedEffect(offerKey, autoDismissMs, held) {
+        if (held) return@LaunchedEffect
         left.animateTo(
             0f,
             androidx.compose.animation.core.tween(
-                autoDismissMs.toInt(),
+                (autoDismissMs * left.value).toInt().coerceAtLeast(1),
                 easing = androidx.compose.animation.core.LinearEasing,
             ),
         )
@@ -1647,7 +1649,8 @@ fun NavStopOffer(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
             .coversMap()
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .onFocusChanged { held = it.hasFocus },
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,

@@ -5218,7 +5218,8 @@ bar.
   puts it. A difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
   figure. The fetch changes nothing in the session.
 - The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown as a countdown ring
-  around the close button. The countdown is keyed on `navTapOfferTick`, which every offer
+  around the close button. Focus anywhere on the card freezes the countdown until focus leaves,
+  as on the faster-route card. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
 - The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
   or the car), and a drive starts with none (`acrossDriveEdge`), so the next drive does not open
