@@ -601,6 +601,9 @@ class NavSession @Inject constructor(
         _state.update { it.copy(nextStop = null) }
         voice.speak(app.vela.core.i18n.NavStringsRegistry.current().rerouting(), interrupt = true)
         note(reason)
+        // This replan takes over from a start's quiet replan ([quietStart]), which held every line
+        // until it landed and is dropped here: the drive speaks again.
+        quietStart = false
         val gen = sessionGen
         rerouteJob?.cancel()
         lateJob?.cancel()
@@ -1029,6 +1032,10 @@ class NavSession @Inject constructor(
             // before the tap landed a route planned from where the car was, which the car was then
             // "back on" at once, and the drive resumed itself and spoke.
             if (rerouteJob?.isActive == true || lateJob?.isActive == true || recheckJob?.isActive == true) note("pause: dropped the route work in flight")
+            // A start still planning again from away from the route ([quietStart]) holds every
+            // line until its replan lands; that replan is dropped here, so the hold goes with it,
+            // or the drive stayed silent after the resume.
+            quietStart = false
             rerouteJob?.cancel()
             lateJob?.cancel()
             recheckJob?.cancel()

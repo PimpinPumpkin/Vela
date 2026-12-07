@@ -3109,8 +3109,10 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   `launchNav`, and the car screen's Start with its last fix). Until that answer lands
   (`quietStart`) there is no chime, no "Rerouting", no buzz and no prompt or turn haptic for the
   old line, and the opener is said for the route that lands, or for the old one when the fetch
-  fails or is discarded. The adopted block's reason is `start-replan`. A new session also clears
-  the last drive's reroute timers, so its cooldown cannot skip this replan.
+  fails or is discarded. A pause drops that replan and the hold with it, and so does a stops edit,
+  which plans again itself, so the drive is never left silent. The adopted block's reason is
+  `start-replan`. A new session also clears the last drive's reroute timers, so its cooldown
+  cannot skip this replan.
 - Start while already rolling along the route: within `START_ROLLING_M` (40 m) of the line and
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names

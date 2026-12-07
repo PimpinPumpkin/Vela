@@ -167,6 +167,21 @@ class PauseSessionTest {
         s.stop()
     }
 
+    @Test fun `a start planned again from away from the route speaks after a pause drops that replan`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 1500, lines = lines)
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        s.onNote = { notes += it }
+        // Start 400 m south of the route: it plans again from there, quietly, and the answer is slow.
+        s.start(turns(), at(700.0, 1000.0), "Davis Depot", from = at(0.0, -400.0), fromCourseDeg = 90.0)
+        s.setPaused(true)
+        s.setPaused(false)
+        for (x in 0..29) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("$lines $notes", lines.any { it.contains("Oak Avenue") })
+        s.stop()
+    }
+
     @Test fun `a drive started while already rolling along its route says to continue on its road`() {
         NavStringsRegistry.setLocale(Locale.ENGLISH)
         val s = session(AtomicInteger(), answerDelayMs = 0)
