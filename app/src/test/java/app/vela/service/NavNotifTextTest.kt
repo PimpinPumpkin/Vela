@@ -44,6 +44,14 @@ class NavNotifTextTest {
         assertNull(NavNotifText.glyph(missed))
     }
 
+    @Test fun `away from a GPX track it gives the distance to the track`() {
+        // 60 m from the track's start, whose first turn is 2.3 km along it.
+        val toStart = onRoute.copy(nav = NavState(distanceToNextManeuver = 2_300.0, toTrackM = 60.0), maneuverText = "Go to the start of the route")
+        assertEquals("in(60 m,Go to the start of the route)", NavNotifText.title(toStart, str, dist))
+        assertEquals(60.0, NavNotifText.chipMeters(toStart)!!, 0.0)
+        assertEquals(ManeuverType.DEPART, NavNotifText.glyph(toStart))
+    }
+
     @Test fun `with no signal it says so and where the route is`() {
         val lost = onRoute.copy(nav = onRoute.nav.copy(offRoute = true, backToRoute = BackToRoute(90.0, BackToRoute.Side.LEFT)))
         assertEquals("no signal · route left(90 m)", NavNotifText.title(lost, str, dist))

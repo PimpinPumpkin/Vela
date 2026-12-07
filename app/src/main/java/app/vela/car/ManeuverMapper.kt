@@ -169,6 +169,23 @@ object ManeuverMapper {
         return b.build()
     }
 
+    /**
+     * The step the car's card shows and the meters to it, led as the phone's card is
+     * (`CardSteps.lead`): the next step of [maneuvers]; away from a GPX track the way to it, as a
+     * departure whose text is the session's ([trackText], "Go to the start of the route") at the
+     * distance to the track, since the track's own turns count from the track; none off the route,
+     * where the card says why.
+     */
+    fun shownStep(nav: app.vela.core.nav.NavState, maneuvers: List<VelaManeuver>?, trackText: String): Pair<VelaManeuver, Double>? =
+        when (val lead = app.vela.core.nav.CardSteps.lead(nav)) {
+            is app.vela.core.nav.CardSteps.Lead.Off -> null
+            is app.vela.core.nav.CardSteps.Lead.ToTrack -> {
+                val at = maneuvers?.firstOrNull()?.location ?: app.vela.core.model.LatLng(0.0, 0.0)
+                VelaManeuver(ManeuverType.DEPART, trackText, at, 0.0, 0.0) to lead.meters
+            }
+            is app.vela.core.nav.CardSteps.Lead.Step -> maneuvers?.getOrNull(nav.stepIndex)?.let { it to lead.meters }
+        }
+
     /** Up close, the turn after this one shows as "then" only when it follows within 500 m
      *  ([gapM]) and this turn is within [app.vela.ui.nav.LANE_SHOW_M], the phone's rule and
      *  Google's car card's: a turn miles after the next one is not a "then". */

@@ -55,12 +55,20 @@ object CardSteps {
             override val meters: Double? get() = null
         }
 
+        /** A GPX track ride away from its line ([NavState.toTrackM]): the session's text says to go
+         *  to its start or back to it, [meters] to it. The track's own turns and distances count
+         *  from the track, not from the rider, so none shows. */
+        data class ToTrack(override val meters: Double) : Lead
+
         /** The next step, [meters] to it. */
         data class Step(override val meters: Double) : Lead
     }
 
-    /** What the phone's turn card leads with for [nav], which the drive's other small surfaces (the
-     *  notification and its status chip, the picture-in-picture card) follow: off the route the old
-     *  route's next turn is the one just missed, so they say why instead. */
-    fun lead(nav: NavState): Lead = offLine(nav)?.let { Lead.Off(it, nav.backToRoute) } ?: Lead.Step(nav.distanceToNextManeuver)
+    /** What the phone's turn card leads with for [nav], which the drive's other surfaces (the
+     *  notification and its status chip, the picture-in-picture card, the car's card) follow: off
+     *  the route the old route's next turn is the one just missed, so they say why instead; away
+     *  from a GPX track, the way to it. */
+    fun lead(nav: NavState): Lead = offLine(nav)?.let { Lead.Off(it, nav.backToRoute) }
+        ?: nav.toTrackM.takeIf { it >= 0.0 }?.let { Lead.ToTrack(it) }
+        ?: Lead.Step(nav.distanceToNextManeuver)
 }

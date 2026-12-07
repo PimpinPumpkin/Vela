@@ -1225,6 +1225,9 @@ off the list when it has been.
   say "Rerouting" or "No signal" instead of the missed turn (SPEC 10.2, `CardSteps.lead`,
   `NavNotifText`). Unit tests for the notification's title, chip and glyph. Not yet seen at a
   missed turn with the app in the background or in the mini map.
+- Away from a GPX track the notification, its chip, the mini map and the car's card give the
+  distance to the track with "Go to the start of the route" (SPEC 4.3, `Lead.ToTrack`). Unit
+  tests. Not yet seen on a ride with the app in the background, or on the Desktop Head Unit.
 
 ### Open from the October 2026 audit
 

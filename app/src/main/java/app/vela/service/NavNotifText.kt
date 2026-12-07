@@ -10,8 +10,10 @@ import app.vela.core.nav.NavSession
  * and the turn its large icon draws. It leads with what the phone's turn card leads with
  * ([CardSteps.lead]): off the route it says "Rerouting", or "No signal" and where the route is,
  * with no distance and no turn, since the old route's next turn is the one just missed. The
- * heads-up banner a spoken "Rerouting" raises is this notification. Pure: [str] and [dist] are
- * the service's `getString` and `formatDistance`.
+ * heads-up banner a spoken "Rerouting" raises is this notification. Away from a GPX track the
+ * session's text ("Go to the start of the route") goes with the distance to the track and the
+ * departure glyph, as on the card. Pure: [str] and [dist] are the service's `getString` and
+ * `formatDistance`.
  */
 internal object NavNotifText {
     fun title(s: NavSession.State, str: (Int, Array<out Any>) -> String, dist: (Double) -> String): String {
@@ -36,9 +38,9 @@ internal object NavNotifText {
         if (s.arrived) null else CardSteps.lead(s.nav).meters?.takeIf { it > 0.0 }
 
     /** The turn the large icon draws, or null for none. */
-    fun glyph(s: NavSession.State): ManeuverType? = when {
-        s.arrived -> ManeuverType.ARRIVE
-        CardSteps.lead(s.nav) is CardSteps.Lead.Off -> null
-        else -> s.route?.maneuvers?.getOrNull(s.nav.stepIndex)?.type
+    fun glyph(s: NavSession.State): ManeuverType? = if (s.arrived) ManeuverType.ARRIVE else when (CardSteps.lead(s.nav)) {
+        is CardSteps.Lead.Off -> null
+        is CardSteps.Lead.ToTrack -> ManeuverType.DEPART
+        is CardSteps.Lead.Step -> s.route?.maneuvers?.getOrNull(s.nav.stepIndex)?.type
     }
 }

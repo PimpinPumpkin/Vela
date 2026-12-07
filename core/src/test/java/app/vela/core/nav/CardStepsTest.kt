@@ -60,6 +60,14 @@ class CardStepsTest {
         assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.NO_SIGNAL, back), CardSteps.lead(NavState(distanceToNextManeuver = 300.0, backToRoute = back)))
     }
 
+    @Test fun `away from a GPX track the small surfaces lead with the way to it`() {
+        val away = NavState(distanceToNextManeuver = 2_300.0, toTrackM = 60.0)
+        assertEquals(CardSteps.Lead.ToTrack(60.0), CardSteps.lead(away))
+        assertEquals(60.0, CardSteps.lead(away).meters!!, 0.0)
+        // On the track the next step leads again.
+        assertEquals(CardSteps.Lead.Step(2_300.0), CardSteps.lead(away.copy(toTrackM = -1.0)))
+    }
+
     @Test fun `a copy with lights added has the same steps, a new route does not`() {
         val lit = ring.mapIndexed { i, m -> if (i == 3) m.copy(lightsBeforeM = listOf(120.0), lightAtTurn = true) else m }
         assertTrue(CardSteps.sameSteps(ring, lit))

@@ -2172,6 +2172,9 @@ REJOIN_FIXES           2   fixes in a row on the line before a left route is fol
 - While the rider is away (before reaching the line, or after leaving it), `NavState.toTrackM`
   is the distance to the track's start, or to the line, and the turn card shows `toTrackStart`
   or `backToTrack` ("Return to the route") with that distance and no turn, lanes or "then" row.
+  The notification's title and status chip, the picture-in-picture card and the car's card lead
+  the same way (`CardSteps.lead`, `Lead.ToTrack`; the car's card is a departure step,
+  `ManeuverMapper.shownStep`): the track's next turn and its distance count from the track.
   The engine's `Speak` and `Haptic` events are dropped and its spoken bookkeeping is not kept, so
   the first prompt is still said on reaching the line. On the line `toTrackM` is set back to -1
   on every fix: the engine copies the state it is given, and a value left over kept the card on

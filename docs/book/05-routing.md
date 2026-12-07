@@ -573,7 +573,8 @@ voice says where you stand. Start on the track and it says "Route started" with 
 step; start away from it and it says "Go to the start of the route", then "Route started" with the
 next turn when you reach the line ("Route started. In 40 meters, turn left"). Three fixes in a row off the line say "Left the route", and two back on it
 say "Following the route". While you are away, the turn card says "Go to the start of the
-route" or "Return to the route" with the distance, and the prompts start, or pick up again,
+route" or "Return to the route" with the distance to the track, and so do the notification, the
+mini map and the car screen; the prompts start, or pick up again,
 when you reach the track. On a track ride the prompts come at a cyclist's distances: the first about
 35 seconds out (at least 150 m), the second about 10 seconds out (at least 50 m), and two turns
 are said together ("Turn left, then turn right") only when they are within 60 m. The track is held until the app closes. The constants are in [SPEC 4.3](../../SPEC.md).
