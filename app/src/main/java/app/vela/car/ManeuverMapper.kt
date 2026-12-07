@@ -99,7 +99,8 @@ object ManeuverMapper {
      *  on the "then" strip. [narrow] (a map under [NARROW_CUE_DP]) leads with the place
      *  ([app.vela.core.nav.TurnCard.CueTexts.forMap]). With [variants] the cue also carries the shorter texts after the first,
      *  for a host that picks the longest that fits (car API 2). [lanes] false leaves the lane
-     *  diagram off: the phone shows it only within [app.vela.ui.nav.LANE_SHOW_M]. */
+     *  diagram off: the phone shows it only within its speed-scaled gate
+     *  ([app.vela.core.nav.TurnCard.laneShowM]). */
     fun carStep(m: VelaManeuver, lanes: Boolean = true, variants: Boolean = true, narrow: Boolean = false): Step {
         val short = app.vela.core.util.RoadNameShort
         val texts = cueTexts(m).forMap(narrow)
@@ -157,15 +158,16 @@ object ManeuverMapper {
      *  "then turn left" junction preview), [thenGapM] after the next turn (`CardSteps`: past a
      *  roundabout's own exit step). The road you are on is the car map's pill ([CarRoadName]).
      *  [narrow] leads both cues with the place, and [variants] gives each its shorter texts
-     *  ([carStep]). */
+     *  ([carStep]). The lanes and the "then" step show within [laneShow], the phone's speed-scaled
+     *  gate ([app.vela.core.nav.TurnCard.laneShowM]). */
     fun routingInfo(
         next: VelaManeuver?, then: VelaManeuver?, distanceToNext: Double, imperial: Boolean, variants: Boolean = true,
-        narrow: Boolean = false, thenGapM: Double = next?.distanceMeters ?: 0.0,
+        narrow: Boolean = false, thenGapM: Double = next?.distanceMeters ?: 0.0, laneShow: Double = app.vela.ui.nav.LANE_SHOW_M,
     ): RoutingInfo {
         val b = RoutingInfo.Builder()
         if (next == null) return b.setLoading(true).build()
-        b.setCurrentStep(carStep(next, lanes = distanceToNext <= app.vela.ui.nav.LANE_SHOW_M, variants = variants, narrow = narrow), carDistance(distanceToNext, imperial))
-        if (then != null && thenShown(thenGapM, distanceToNext)) runCatching { b.setNextStep(carStep(then, variants = variants, narrow = narrow)) }
+        b.setCurrentStep(carStep(next, lanes = distanceToNext <= laneShow, variants = variants, narrow = narrow), carDistance(distanceToNext, imperial))
+        if (then != null && thenShown(thenGapM, distanceToNext, laneShow)) runCatching { b.setNextStep(carStep(then, variants = variants, narrow = narrow)) }
         return b.build()
     }
 
@@ -187,9 +189,10 @@ object ManeuverMapper {
         }
 
     /** Up close, the turn after this one shows as "then" only when it follows within 500 m
-     *  ([gapM]) and this turn is within [app.vela.ui.nav.LANE_SHOW_M], the phone's rule and
+     *  ([gapM]) and this turn is within [laneShow] (the speed-scaled gate), the phone's rule and
      *  Google's car card's: a turn miles after the next one is not a "then". */
-    internal fun thenShown(gapM: Double, distanceToNext: Double): Boolean = app.vela.core.nav.TurnCard.carThenShown(gapM, distanceToNext)
+    internal fun thenShown(gapM: Double, distanceToNext: Double, laneShow: Double = app.vela.ui.nav.LANE_SHOW_M): Boolean =
+        app.vela.core.nav.TurnCard.carThenShown(gapM, distanceToNext, laneShow)
 
     /** The turn card's color: Google's car card is #006D6F on the Desktop Head Unit, and the host
      *  draws an app's card color about 20% darker, so this is that teal lifted to land on it. The

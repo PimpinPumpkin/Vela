@@ -9413,7 +9413,9 @@ the same `:core` singletons as the phone (`CarDeps`).
   phone's card is: "Rerouting" while a new route is asked for, or "No signal" with where the
   route is (`BackToRoute`, "The route is 300 ft to your left"). The trip sent to the cluster is
   then loading, with no step: the missed turn shows nowhere. The card leads with the next turn however far off it is, as the phone's does, and
-  draws its lanes only within `LANE_SHOW_M` (800 m). The road you are on is a pill the car map
+  draws its lanes only within the phone's speed-scaled gate (`TurnCard.laneShowM`: `LANE_SHOW_M`,
+  800 m, or 30 s of travel at the speed the car map shows, `CarMapRenderer.shownSpeedMps`, about
+  1 km at 75 mph), so the two cards in one car change together. The road you are on is a pill the car map
   draws centered on the bottom of the stable area, level with the speed badge (`drawRoadName`,
   `CarRoadName`: the phone pill's `roadLabelAt` rule, shortened, white or #303134 by day or night,
   off when the phone's road label is off; where it would touch the arrow's drawn box it moves to
@@ -9427,8 +9429,8 @@ the same `:core` singletons as the phone (`CarDeps`).
   or 151.19 px for a whole ref with the arrow clear. The cluster gets the full label as
   `Trip.currentRoad`. The
   turn after the next is the next step only by the phone's "then" rule
-  (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within
-  `LANE_SHOW_M`, 800 m). After a roundabout the "then" is the step past its own exit step, at the
+  (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within the
+  same speed-scaled gate). After a roundabout the "then" is the step past its own exit step, at the
   summed distance (`CardSteps`). The card's color is `ManeuverMapper.TURN_CARD` (#008A8B, which the host
   draws as Google's #006D6F).
 - The preview draws the selected route in blue over the other listed routes in gray

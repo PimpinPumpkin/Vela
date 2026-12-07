@@ -51,7 +51,7 @@ data class CardFace(
 object TurnCard {
 
     /** Lanes and the "Then" row show within this distance of the turn (about half a mile), or the
-     *  speed-scaled [laneShowM] on the phone. */
+     *  speed-scaled [laneShowM] at highway speed, on the phone and the car. */
     const val LANE_SHOW_M = 800.0
 
     /** A "Then" row only for a next turn this close after the shown one, as Google's compound turns. */
@@ -60,8 +60,8 @@ object TurnCard {
     /** True when the next maneuver follows closely enough to show the compound "Then" row. */
     fun isCompoundNext(nextDistanceMeters: Double?): Boolean = nextDistanceMeters != null && nextDistanceMeters <= COMPOUND_M
 
-    /** The phone's approach gate for lanes and the "Then" row: [LANE_SHOW_M] at town speeds, 30 s
-     *  of travel at highway speed. */
+    /** The approach gate for lanes and the "Then" row, the phone's and the car's: [LANE_SHOW_M] at
+     *  town speeds, 30 s of travel at highway speed. */
     fun laneShowM(speedMps: Double?): Double = maxOf(LANE_SHOW_M, (speedMps ?: 0.0) * 30.0)
 
     // ---- Badges ----
@@ -475,22 +475,24 @@ object TurnCard {
 
     /** Up close, the turn after this one shows as "then" on the car only when it follows within
      *  [COMPOUND_M] ([gapM], `CardSteps.gapM`: past a roundabout's own exit step) and this turn is
-     *  within [LANE_SHOW_M], the phone's rule and Google's car card's. */
-    fun carThenShown(gapM: Double, distanceToNext: Double): Boolean = isCompoundNext(gapM) && distanceToNext <= LANE_SHOW_M
+     *  within [laneShow] (the speed-scaled [laneShowM]), the phone's rule and Google's car card's. */
+    fun carThenShown(gapM: Double, distanceToNext: Double, laneShow: Double = LANE_SHOW_M): Boolean =
+        isCompoundNext(gapM) && distanceToNext <= laneShow
 
     /**
      * The car's turn card as a [CardFace]: the step [m] at [step], the cue text the host is handed
-     * first (the banned-turn note left out, the flag says it), the lanes within [LANE_SHOW_M] unless
-     * the driver turned the car's lanes off ([lanesOn]), and [then] as the "Then" step when
-     * [carThenShown]. [paused] is the car's paused message in place of the card.
+     * first (the banned-turn note left out, the flag says it), the lanes within [laneShow] (the
+     * speed-scaled [laneShowM]) unless the driver turned the car's lanes off ([lanesOn]), and [then]
+     * as the "Then" step when [carThenShown]. [paused] is the car's paused message in place of the card.
      */
     fun carFace(
         step: Int, m: Maneuver, then: Maneuver?, distanceM: Double, narrow: Boolean, lanesOn: Boolean, paused: Boolean,
         band: String, strings: NavStrings = NavStringsRegistry.current(), thenGapM: Double = m.distanceMeters,
+        laneShow: Double = LANE_SHOW_M,
     ): CardFace {
         if (paused) return CardFace(CardFace.CAR, step, m.type, band, listOf("paused"), "", emptyList(), "", "", "")
-        val lanes = lanesOn && distanceM <= LANE_SHOW_M && m.lanes.isNotEmpty() && m.lanes.size <= MAX_LANES
-        val thenOn = then != null && carThenShown(thenGapM, distanceM)
+        val lanes = lanesOn && distanceM <= laneShow && m.lanes.isNotEmpty() && m.lanes.size <= MAX_LANES
+        val thenOn = then != null && carThenShown(thenGapM, distanceM, laneShow)
         return CardFace(
             CardFace.CAR, step, m.type, band,
             flags = buildList {

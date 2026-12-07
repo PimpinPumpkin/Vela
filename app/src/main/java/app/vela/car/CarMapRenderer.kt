@@ -241,6 +241,10 @@ class CarMapRenderer(
     /** The map-only landing screen is up: no route, the speed badge drawn, tilted heading-up. */
     fun setDriveScreen(on: Boolean) { driveScreen = on; requestRender() }
 
+    /** The car's speed as the map shows it (m/s, 0 at a standstill): the turn card's lane and "then"
+     *  gate scales with it (`TurnCard.laneShowM`), as the phone's does. */
+    fun shownSpeedMps(): Double = speedMps
+
     /** The width in dp of the part of the map the host leaves visible, which split screen narrows
      *  while the surface stays full width; the surface's width before the host reports it. */
     fun visibleWidthDp(): Int {

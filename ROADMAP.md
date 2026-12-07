@@ -1228,6 +1228,9 @@ off the list when it has been.
 - Away from a GPX track the notification, its chip, the mini map and the car's card give the
   distance to the track with "Go to the start of the route" (SPEC 4.3, `Lead.ToTrack`). Unit
   tests. Not yet seen on a ride with the app in the background, or on the Desktop Head Unit.
+- The car's lanes and "then" step from the phone's speed-scaled distance, about 1 km at 75 mph
+  (SPEC 10.6, `TurnCard.laneShowM`, `CarMapRenderer.shownSpeedMps`). Unit tests for the gate. Not
+  yet seen on the Desktop Head Unit at highway speed beside the phone's card.
 
 ### Open from the October 2026 audit
 

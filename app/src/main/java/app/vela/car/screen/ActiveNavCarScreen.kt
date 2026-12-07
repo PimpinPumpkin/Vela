@@ -143,6 +143,9 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // place: in split screen the host cuts the cue rather than pick a shorter one (issue #1090).
         val variants = carContext.carAppApiLevel >= 2
         val mapDp = deps.mapRenderer(carContext).visibleWidthDp()
+        // Lanes and the "then" step from the phone's speed-scaled distance (about 1 km at highway
+        // speed), so the two cards in one car change together.
+        val laneShow = app.vela.core.nav.TurnCard.laneShowM(deps.mapRenderer(carContext).shownSpeedMps())
         val narrow = ManeuverMapper.narrowCue(mapDp)
         if (narrow != lastNarrow) {
             lastNarrow = narrow
@@ -151,9 +154,9 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
             else if (off != null) offLineInfo(off, s.nav.backToRoute)
-            else ManeuverMapper.routingInfo(next, then, toNextM, imperial, variants, narrow, thenGap)
+            else ManeuverMapper.routingInfo(next, then, toNextM, imperial, variants, narrow, thenGap, laneShow)
         // What the car's card shows, for the recorded drive (TripLog `C`), when it changes.
-        if (next != null && !toTrack) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, s.nav.distanceToNextManeuver, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap)
+        if (next != null && !toTrack) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, s.nav.distanceToNextManeuver, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap, laneShow)
         // The grade of the trip ahead, as the phone's bar takes it (TripTraffic).
         val tripGrade = s.tripTraffic(android.os.SystemClock.elapsedRealtime(), deps.navSession.trafficStale).grade
         val estimate = ManeuverMapper.destinationEstimate(
@@ -196,7 +199,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
                         // Off the route the trip is loading: a loading trip carries no step.
                         if (next == null) setLoading(true)
                         else addStep(
-                            ManeuverMapper.carStep(next, lanes = toNextM <= app.vela.ui.nav.LANE_SHOW_M, variants = variants),
+                            ManeuverMapper.carStep(next, lanes = toNextM <= laneShow, variants = variants),
                             ManeuverMapper.stepEstimate(toNextM, secsToStep, System.currentTimeMillis(), imperial),
                         )
                     }

@@ -303,8 +303,9 @@ session's place list is not allowed on that display and crashes the app there.
   the car API throws on a roundabout with none. The roundabout's exit step carries the same
   number, so the arrow shown while in the ring keeps the right exit.
 - The card leads with the next turn however far off it is, as the phone's does, and shows its
-  lanes from 800 m out. The turn after it shows as "then" only by the phone's rule (`thenShown`):
-  it follows within 500 m and the first turn is within 800 m. After a roundabout it is the turn
+  lanes from the phone's distance: 800 m out in town, 30 seconds out at highway speed (about 1 km
+  at 75 mph). The turn after it shows as "then" only by the phone's rule (`thenShown`): it follows
+  within 500 m and the first turn is within that same distance. After a roundabout it is the turn
   past the roundabout's own exit step, which would read as a second roundabout. The road you are on is a pill at
   the bottom of the car map. On a narrow map the pill makes room for a whole route number or
   leaves it out ([SPEC section 10.6](../../SPEC.md)). Road names on the card are abbreviated

@@ -517,7 +517,7 @@ object DriveReplay {
             }
             if (carFrom != null && carTo != null && f.t >= carFrom - CAR_SLACK_MS && f.t <= carTo + CAR_SLACK_MS) {
                 val rec = carCards.lastOrNull { it.t <= f.t } ?: carCards.first()
-                carCard(route, st, rec.face)?.let { face ->
+                carCard(route, st, rec.face, f.speed)?.let { face ->
                     val p = TripLog.cardPayload(face)
                     if (p != lastCar) { lastCar = p; said += Said.Card(face.step, f.t, face) }
                 }
@@ -555,12 +555,15 @@ object DriveReplay {
     }
 
     /** The car's card at [st] on [route], as `ActiveNavCarScreen` builds it, with the width and
-     *  lanes switch the recorded car card [rec] had. */
-    private fun carCard(route: Route, st: NavState, rec: CardFace): CardFace? {
+     *  lanes switch the recorded car card [rec] had, the gate scaled by [speed]. */
+    private fun carCard(route: Route, st: NavState, rec: CardFace, speed: Double?): CardFace? {
         val mans = route.maneuvers
         val m = mans.getOrNull(st.stepIndex) ?: return null
         val d = st.distanceToNextManeuver
-        return TurnCard.carFace(st.stepIndex, m, mans.getOrNull(app.vela.core.nav.CardSteps.next(mans, st.stepIndex)), d, "narrow" in rec.flags, "lanesoff" !in rec.flags, false, TripLog.band(d), thenGapM = app.vela.core.nav.CardSteps.gapM(mans, st.stepIndex))
+        return TurnCard.carFace(
+            st.stepIndex, m, mans.getOrNull(app.vela.core.nav.CardSteps.next(mans, st.stepIndex)), d, "narrow" in rec.flags, "lanesoff" !in rec.flags, false, TripLog.band(d),
+            thenGapM = app.vela.core.nav.CardSteps.gapM(mans, st.stepIndex), laneShow = TurnCard.laneShowM(speed),
+        )
     }
 
     // NavSession for its opener only: no fetch, no voice, never started.

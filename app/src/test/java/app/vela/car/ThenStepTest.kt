@@ -22,6 +22,12 @@ class ThenStepTest {
         assertFalse(ManeuverMapper.thenShown(200.0, 1_200.0))
     }
 
+    @Test fun `at highway speed the then shows from the phone's distance`() {
+        // 75 mph: about 1 km, where the flat 800 m held it back.
+        assertTrue(ManeuverMapper.thenShown(200.0, 950.0, app.vela.core.nav.TurnCard.laneShowM(33.5)))
+        assertFalse(ManeuverMapper.thenShown(200.0, 950.0, app.vela.core.nav.TurnCard.laneShowM(13.0)))
+    }
+
     @Test fun `the then of a roundabout is the turn after its exit step, at the summed gap`() {
         fun step(type: ManeuverType, afterM: Double) = Maneuver(type, "", LatLng(38.5449, -121.7405), afterM, 30.0)
         val ms = listOf(
