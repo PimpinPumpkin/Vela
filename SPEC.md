@@ -5168,6 +5168,10 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   emits the pinned point once a second (provider `SIM_PROVIDER`) and mirrors the replay's fixes
   (`REPLAY_PROVIDER`), and `lastKnown()` answers with the pinned point. Every collector follows,
   the car screens included, so a head unit never shows where the phone really is.
+- The GNSS status callback behind `GnssSignal` is registered and let go on one background thread,
+  in order (`GnssWatch`, thread `VelaGnss`); the status still arrives on the main looper. Letting
+  it go on the main thread as Simulate my location turned on held it past the ANR limit once,
+  with the system's location service slow (Android 14 emulator).
 
 - During a recorded drive `MapPerf` is sampled once a second and writes a `K` note for a UI
   stall of `STALL_MS` (250) or more, under `LOW_FPS` (20) map frames during a gesture, or a
@@ -5942,16 +5946,16 @@ when the feature ids match. Two requests at most.
   whole query ("Olive Garden near Sacramento, CA"). Kind 0 rows are places and addresses, some
   without a feature id. When it fails or is empty, or Google is off, the search endpoint and
   OpenStreetMap race answers.
-- A query that is only digits (a house number being typed) keeps Google's rows within
-  `SUGGEST_NEAR_M` (80 km) of the view when there are any (issue #746): the keyless
-  autocomplete mixes the same number on streets abroad into its rows (two of four from a view
-  over Paris, 2026-10-10), and a `gl` country code makes no difference to that.
 - A typed house address (`AddressQuery.parse`) that no autocomplete row, and no exact on-device
   hit, is within `SUGGEST_NEAR_M` (80 km) of the view asks the search endpoint once, over the
   address window, and its rows that are the address near the view lead the suggestions, by
   `AddressQuery.score` then nearest, three at most (`AddressSuggest`). The autocomplete ranks a
   street address by its words: a Davis house typed with its town listed houses in another
   state's town of a similar name, and with "CA" added one in Canada, while Enter found the house.
+- A query that is only digits (a house number being typed) keeps Google's rows within
+  `SUGGEST_NEAR_M` (80 km) of the view when there are any (issue #746): the keyless
+  autocomplete mixes the same number on streets abroad into its rows (two of four from a view
+  over Paris, 2026-10-10), and a `gl` country code makes no difference to that.
 - Local suggestions (recent queries and places, saved and list places, opted-in contacts) are
   computed synchronously per keystroke and are all that shows offline. Contacts load into
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.

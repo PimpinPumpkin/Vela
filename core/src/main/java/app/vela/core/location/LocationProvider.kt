@@ -63,6 +63,11 @@ class LocationProvider @Inject constructor(
 
     private val lm: LocationManager? = context.getSystemService()
 
+    /** The one thread the GNSS status callback is registered and let go on ([GnssWatch]). */
+    private val gnssCalls by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "VelaGnss").apply { isDaemon = true } }
+    }
+
     /** Cached last-known coordinate from a previous session, if any. */
     fun cachedLatLng(): LatLng? {
         val lat = prefs.getFloat(KEY_LAT, Float.NaN)
@@ -245,12 +250,14 @@ class LocationProvider @Inject constructor(
                     GnssSignal.update(used, android.os.SystemClock.elapsedRealtime())
                 }
             }
-            val gnssOn = runCatching { mgr.registerGnssStatusCallback(gnss, android.os.Handler(Looper.getMainLooper())) }.getOrDefault(false)
+            // Registered and let go off the main thread (GnssWatch); the status still arrives on it.
+            val gnssWatch = GnssWatch(gnssCalls, register = { mgr.registerGnssStatusCallback(gnss, main) }, unregister = { mgr.unregisterGnssStatusCallback(gnss) })
+            gnssWatch.start()
             awaitClose {
                 main.removeCallbacks(check)
                 mgr.removeUpdates(listener)
                 mgr.removeUpdates(netListener)
-                if (gnssOn) runCatching { mgr.unregisterGnssStatusCallback(gnss) }
+                gnssWatch.stop()
             }
         }
 
