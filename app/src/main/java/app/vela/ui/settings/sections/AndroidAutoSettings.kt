@@ -36,6 +36,7 @@ import app.vela.ui.icons.Sym
 import app.vela.ui.settings.GroupDivider
 import app.vela.ui.settings.SettingsGroup
 import app.vela.ui.settings.SettingsScaffold
+import app.vela.ui.settings.ToggleRow
 import app.vela.ui.settings.settingsAnchor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,8 +47,9 @@ import kotlinx.coroutines.withContext
  * itself ([CarReadiness.read]: Android Auto installed, the install recorded as Play's) shown as
  * done or not done, then Unknown sources, which only Android Auto can see, and the update hold as
  * steps described. Every phone then gets the Android Auto replacements, the suggested one first,
- * each with its own line. Read again each time the page resumes, so installing Android Auto shows
- * on return.
+ * each with its own line. Last, the switch that keeps the phone's map while a car screen is up
+ * ([app.vela.ui.CarPhoneMap]). Read again each time the page resumes, so installing Android Auto
+ * shows on return.
  */
 @Composable
 internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
@@ -111,6 +113,15 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
                 val body = if (i == 0) stringResource(R.string.car_alt_suggested, line) else line
                 ReplacementRow(app.name, body, app.url, if (i == 0 && note == null && !stock) topRow else Modifier)
             }
+        }
+        // The phone's map while a car screen is up (CarPhoneMap), off by default.
+        SettingsGroup(title = stringResource(R.string.car_phone_group)) {
+            ToggleRow(
+                label = stringResource(R.string.car_phone_map_setting),
+                checked = app.vela.ui.CarPhoneMap.alwaysOn.value,
+                onCheckedChange = { app.vela.ui.CarPhoneMap.set(context, it) },
+                hint = stringResource(R.string.car_phone_map_setting_hint),
+            )
         }
         Spacer(Modifier.height(56.dp))
     }

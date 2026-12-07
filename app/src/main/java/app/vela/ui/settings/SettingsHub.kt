@@ -443,6 +443,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Android Auto
     R.string.settings_android_auto to SettingsSection.ANDROID_AUTO,
     R.string.car_check_unknown_title to SettingsSection.ANDROID_AUTO,
+    R.string.car_phone_map_setting to SettingsSection.ANDROID_AUTO,
     // Search
     R.string.settings_voice_search_toggle to SettingsSection.SEARCH,
     R.string.settings_contacts_search to SettingsSection.SEARCH,

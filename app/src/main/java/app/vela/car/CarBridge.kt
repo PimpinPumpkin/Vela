@@ -18,7 +18,15 @@ object CarBridge {
     /** A car session is up ([VelaCarSession]): the phone's screen stays as the user left it. */
     var live: Boolean
         get() = liveFlow.value
-        set(v) { liveFlow.value = v }
+        set(v) {
+            if (v && !liveFlow.value) session++
+            liveFlow.value = v
+        }
+
+    /** Counts car sessions since the process started, so a choice made for one session (the
+     *  phone's "Show map here", [app.vela.ui.CarPhoneMap]) ends with it. */
+    @Volatile var session = 0
+        private set
 
     /** [live] as a flow, for the phone side to react when a car session starts or ends. */
     val liveState: StateFlow<Boolean> get() = liveFlow

@@ -164,8 +164,9 @@ To do, in order:
 3. Run the instrument-cluster session (`ClusterSession`) in a car with a cluster display. No
    car has run it. The Desktop Head Unit's cluster option forwards turn data only, and that
    works.
-4. Check the car map gestures (pan, pinch, fling) on a head unit. The Desktop Head Unit takes
-   taps only.
+4. Check the car map gestures (pan, pinch, fling) on a real head unit's touch screen. On the
+   Desktop Head Unit they work when injected on Android Auto's display on the phone (book
+   chapter 10).
 5. Test one Android "AI box" dongle (Carlinkit, Ottocast and similar): a small Android device
    on the car's USB port that shows its own screen on the head unit, with no install check.
    Wireless Android Auto adapters do not help. They still run the phone's Android Auto app.
@@ -385,6 +386,12 @@ off the list when it has been.
   before a turn (SPEC 4.6, Guidance, `CROSSING_SIGNAL_M`), and the road-features bake writes a
   signal tagged `traffic_signals=level_crossing` as a crossing: unit tests. Not yet heard on a
   drive, and no region has been baked with the new kind.
+- The car's live map and the phone's card while a car is connected (SPEC 10.6). Seen on the
+  Desktop Head Unit and on AARE's emulator preview (roadmap history, December 2026). Not seen: a
+  real head unit or a car, Gearslip, a surface that changes size within a session (the Desktop
+  Head Unit's layouts change only the visible area), the stuck-surface probe, the fallback firing
+  on its own, and heat on a drive longer than about twenty minutes (a 22 minute demo drive reached
+  thermal status 2 near its end).
 - The arrival says "You have arrived" without a side when the car was last seen in the
   destination zone off the line or driving the other way along it (SPEC 4.6,
   `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a
@@ -1217,19 +1224,6 @@ Found reading everything since 0.4.1912 and not fixed yet.
   could speak a turn only while the hosted app's own guidance audio plays, which a muted Vela
   never starts, or read a voice mode Vela publishes to it. Neither has been tried. Until then
   Gearslip's own Spoken directions switch is the way to silence it.
-
-- The car map is a live map now (Gearslip #99, issue 179): a `MapView` in a `Presentation` on a
-  `VirtualDisplay` on the car's surface, at the display's rate up to 60 frames a second, in place
-  of `MapSnapshotter` stills that topped out near 14 (SPEC 10.6). Snapshots stay as the fallback,
-  by the `carLiveMap` dial or when the live map fails to draw. Seen on AARE's car preview on an
-  Android 14 emulator at the Wilmington fixture (the landing, search results, the route preview,
-  Go and a demo drive to Baltimore, day and night, resizes, screen changes, the screen off and on,
-  the dial both ways) and on a Pixel 4a through the Desktop Head Unit on a demo drive from Davis
-  (median 56 frames a second against 12.6 for snapshots, at about half the CPU; SPEC 10.6). On
-  the emulator the snapshot path crashes in the GL driver (`Snapshotter` thread) as a drive
-  starts, and the live map does not. Not seen: a real head unit, Google's Android Auto in a car,
-  Gearslip, pan and pinch, the stuck-surface probe, the fallback firing on its own, and heat on a
-  drive longer than a few minutes.
 
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a

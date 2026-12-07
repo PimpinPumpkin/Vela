@@ -4269,6 +4269,9 @@ covers the whole map (`CoversWholeMap`, the search page). While it is:
   map can flash.
 - The overview does not refit, and the bare map's dot is not moved.
 
+While a car screen is up the map goes further: the map screen is not composed at all, so neither
+the map nor its loops run, and a card stands in (`CarPhoneMap`, 10.6).
+
 The first frame it shows again lifts the cap (the ticker, or the map's update pass when no ticker
 runs), then writes everything once from where the drive has got to; the free-drive follow takes its bearing and tilt there at once, since it eases them
 from the live camera. The cap comes off first because MapLibre sleeps out the rest of a capped
@@ -9283,6 +9286,21 @@ the same `:core` singletons as the phone (`CarDeps`).
 - `CarBridge` carries the phone controller's spoken alerts (cameras, speeding, closing soon) to a
   `CarToast`, and the route's lights, stop signs and speed cameras to the renderer. A drive
   started with the phone UI closed has no controller and gets neither.
+- While a car session is up (`CarBridge.liveState`) the phone draws no map, as Android Auto and
+  CarPlay apps do (`CarPhoneMap`). `VelaRoot` takes `MapScreen` out of composition, so the phone's
+  `MapView` is destroyed and none of its frame loops runs, and `CarPhoneCard` stands in its place:
+  "Vela is on your car screen"; during a drive the next turn's glyph, its distance and its text in
+  large type, recomposed only when the text shown changes (the distance moves in its rounded
+  steps); and "Show map here", which brings the map back until that session ends
+  (`CarBridge.session` counts sessions). When the session ends the map comes back by itself. The
+  map's saveable state is kept for its return (`rememberSaveableStateHolder`); the map view is
+  built again, as at a launch. The map keys are off with it (`MapKeys.mapShowing`), so a key reaches
+  the card's button. Settings > Android Auto > "Show the map on the phone too"
+  (`CarPhoneMap.alwaysOn`, `car_phone_map` in `vela_settings`, off by default) keeps the map. The
+  switch is on the Android Auto page, so it is offered only with `CarReadiness.enabled`. The drive's
+  keep-screen-on flag goes with the map screen, so with the card up the phone's screen times out as
+  usual. The phone's map drawing beside the car's costs the car's live map a third or more of its
+  frames in a dense city (The map, below).
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
   badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off, user 2026-10-15) draws the car's
@@ -9380,9 +9398,16 @@ The map:
 - On a Pixel 4a through the Desktop Head Unit (a 1190 x 700 map at 160 dpi), on a demo drive from
   Davis toward Sacramento with the phone's screen off, the live map drew a median 56 frames a
   second (10th percentile 31) and the app used about 85% of one core. The snapshot path on the same
-  drive drew 12.6 a second (median 48 ms each) at about 184%. With the phone's own map drawing too,
-  the live map's median was 38. The CPU stayed at 54 C with no thermal status over about four
-  minutes. The dial reads at the next surface, so the A/B restarted the head unit between arms.
+  drive drew 12.6 a second (median 48 ms each) at about 184%. The CPU stayed at 54 C with no
+  thermal status over about four minutes. The dial reads at the next surface, so the A/B restarted
+  the head unit between arms.
+- On a second such drive, in arms of 40 to 60 s along the way, with the phone's screen on and Vela
+  in front: showing `CarPhoneCard`, the live map's median was 57 frames a second (10th percentile 48
+  past each arm's first 10 s) with the app at about 80 to 110% of one core; with the screen off, 58
+  at about 71%; with the phone's map drawing ("Show map here"), 52 (10th percentile 30), and 33 to
+  37 in the dense stretches (downtown Davis, the interchange into downtown Sacramento) at 3.2 to 5
+  cores. On the open freeway the two came out equal (58). A card arm in downtown Sacramento, right
+  after a head unit restart and at thermal status 2, drew 50.
 - The snapshot path is MapLibre's public `MapSnapshotter` rendered to a bitmap and drawn on the
   car surface with a canvas, one snapshot at a time, asked for every `TICK_MS` (70 ms) while
   anything moves.

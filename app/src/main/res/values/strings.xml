@@ -1426,6 +1426,12 @@
     <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
     <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
     <string name="car_check_no_play_body">It needs Google Play services.</string>
+    <string name="car_phone_group">On the phone</string>
+    <string name="car_phone_map_setting">Show the map on the phone too</string>
+    <string name="car_phone_map_setting_hint">When this is off, the phone shows the next turn in place of its map while a car screen is connected, and the car\'s map runs smoother.</string>
+    <!-- On the phone in place of the map while a car screen is connected -->
+    <string name="car_phone_title">Vela is on your car screen</string>
+    <string name="car_phone_show_map">Show map here</string>
     <!-- The one-time Android Auto card on the map. %1$s is the name of an app that replaces Android Auto, such as Gearslip. -->
     <string name="car_prompt_title">Vela in your car</string>
     <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Installing Vela again with King Installer can fix that, and Settings > Android Auto shows how. %1$s, a free and open source Android Auto replacement, can also show Vela on your car\'s screen.</string>
