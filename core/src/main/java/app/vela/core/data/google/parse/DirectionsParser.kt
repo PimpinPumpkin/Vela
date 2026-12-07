@@ -201,26 +201,36 @@ object DirectionsParser {
     /**
      * The `<step>` markup steps of [route] in the reply's order, each with the point of the step it
      * belongs to (`[7][2]`, the array that holds the markup at `[1]`; [forEachStep]), or null for
-     * markup found outside such an array.
+     * markup found outside such an array. A step whose markup gives no side takes the side of its
+     * ramp icon, as [exitSigns] does.
      */
     private fun collectSteps(route: JsonElement): List<Pair<Maneuver, LatLng?>> {
-        val raw = ArrayList<Pair<String, LatLng?>>()
-        fun markup(n: JsonElement, at: LatLng?) {
+        val raw = ArrayList<Triple<String, LatLng?, Boolean?>>()
+        fun markup(n: JsonElement, at: LatLng?, rampLeft: Boolean?) {
             when (n) {
-                is JsonArray -> n.forEach { markup(it, at) }
-                is JsonPrimitive -> n.str()?.let { if (it.contains("<step ")) raw.add(it to at) }
+                is JsonArray -> n.forEach { markup(it, at, rampLeft) }
+                is JsonPrimitive -> n.str()?.let { if (it.contains("<step ")) raw.add(Triple(it, at, rampLeft)) }
                 else -> {}
             }
         }
+        fun point(st: JsonArray) = LatLng(st.at(7, 2, 2).dbl()!!, st.at(7, 2, 3).dbl()!!)
         fun walk(n: JsonElement) {
             when (n) {
-                is JsonArray -> if (isStep(n)) markup(n, LatLng(n.at(7, 2, 2).dbl()!!, n.at(7, 2, 3).dbl()!!)) else n.forEach(::walk)
-                is JsonPrimitive -> markup(n, null)
+                is JsonArray -> when {
+                    n.isNotEmpty() && isStep(n[0]) -> {
+                        val st = n[0] as JsonArray
+                        markup(st, point(st), rampSide(n))
+                        n.drop(1).forEach(::walk)
+                    }
+                    isStep(n) -> markup(n, point(n), null)
+                    else -> n.forEach(::walk)
+                }
+                is JsonPrimitive -> markup(n, null, null)
                 else -> {}
             }
         }
         walk(route)
-        return raw.map { (s, at) -> parseStep(s) to at }
+        return raw.map { (s, at, rampLeft) -> parseStep(s, rampLeft) to at }
     }
 
     /** A Google step's point may sit this far from the line and still place the step there. */
@@ -314,9 +324,11 @@ object DirectionsParser {
     private val SIDE_ATTR = Regex("<turn\\b[^>]*\\bside='([^']+)'", RegexOption.IGNORE_CASE)
     private val SEVERITY_ATTR = Regex("<turn\\b[^>]*\\btype='([^']+)'", RegexOption.IGNORE_CASE)
 
-    internal fun parseStep(s: String): Maneuver {
+    /** One markup step. [rampLeft] is the side of the ramp icon beside it, for a step whose markup
+     *  gives none ("Take exit 4A to merge onto I-5 N" is an `OFF_RAMP` with no `<turn>`). */
+    internal fun parseStep(s: String, rampLeft: Boolean? = null): Maneuver {
         val token = MANEUVER_ATTR.find(s)?.groupValues?.get(1)
-        val side = SIDE_ATTR.find(s)?.groupValues?.get(1)
+        val side = SIDE_ATTR.find(s)?.groupValues?.get(1) ?: rampLeft?.let { if (it) "LEFT" else "RIGHT" }
         val severity = SEVERITY_ATTR.find(s)?.groupValues?.get(1)
         val type = mapType(token, side, severity)
         val meters = METERS_ATTR.find(s)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
@@ -338,6 +350,7 @@ object DirectionsParser {
         val right = side.equals("RIGHT", ignoreCase = true)
         val slight = severity.equals("SLIGHT", ignoreCase = true)
         val sharp = severity.equals("SHARP", ignoreCase = true)
+        val keep = severity.equals("KEEP", ignoreCase = true)
         fun lr(l: ManeuverType, r: ManeuverType, fallback: ManeuverType) = if (left) l else if (right) r else fallback
         return when (token?.uppercase()) {
             "DEPART" -> ManeuverType.DEPART
@@ -349,6 +362,7 @@ object DirectionsParser {
             "TURN_SHARP_LEFT" -> ManeuverType.SHARP_LEFT
             "TURN_SHARP_RIGHT" -> ManeuverType.SHARP_RIGHT
             "TURN" -> when {
+                keep -> lr(ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT, ManeuverType.STRAIGHT)
                 slight -> lr(ManeuverType.SLIGHT_LEFT, ManeuverType.SLIGHT_RIGHT, ManeuverType.STRAIGHT)
                 sharp -> lr(ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT, ManeuverType.STRAIGHT)
                 else -> lr(ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.STRAIGHT)
@@ -439,13 +453,16 @@ object DirectionsParser {
         return a.size > 14 && a[14] is JsonArray && a.at(7, 2, 2).dbl() != null && a.at(7, 2, 3).dbl() != null
     }
 
+    /** The side of the ramp icon in the parts after the step [a] heads (null without one). */
+    private fun rampSide(a: JsonArray): Boolean? =
+        a.drop(1).firstNotNullOfOrNull { p -> p.arr()?.firstNotNullOfOrNull { RAMP_ICON.find(it.str().orEmpty()) } }?.groupValues?.get(1)?.let { it == "left" }
+
     /** Calls [f] with every step of [route] and the side its ramp icon shows (null without one). */
     private fun forEachStep(route: JsonElement, f: (JsonArray, Boolean?) -> Unit) {
         fun walk(n: JsonElement) {
             val a = n as? JsonArray ?: return
             if (a.isNotEmpty() && isStep(a[0])) {
-                val icon = a.drop(1).firstNotNullOfOrNull { p -> p.arr()?.firstNotNullOfOrNull { RAMP_ICON.find(it.str().orEmpty()) } }
-                f(a[0] as JsonArray, icon?.groupValues?.get(1)?.let { it == "left" })
+                f(a[0] as JsonArray, rampSide(a))
                 return
             }
             if (isStep(a)) { f(a, null); return }

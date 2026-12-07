@@ -35,9 +35,13 @@ class DirectionsStepPointsTest {
         null, null, null, null, null, null, arr(arr(n(2), arr(s("step")))),
     )
 
+    /** A step as the reply carries it: first in an array whose other parts hold its [icon]. */
+    private fun withIcon(st: JsonArray, icon: String? = null) =
+        arr(st, null, arr(s("//maps.gstatic.com/tactile/directions/text_mode/maneuvers-2x.png"), icon?.let { s("dir-tt $it") }))
+
     private fun reply(vararg steps: JsonArray): JsonElement {
         val summary = arr(null, null, arr(n(8700)), arr(n(420)))
-        val route = arr(summary, null, null, null, null, null, arr(*steps.map { arr(it, null) }.toTypedArray()))
+        val route = arr(summary, null, null, null, null, null, arr(*steps.map { if (it.size > 14) withIcon(it) else it }.toTypedArray()))
         var la = 0L; var ln = 0L
         val lat = line.map { p -> val v = Math.round(p.lat * 1e7); (v - la).also { la = v } }
         val lng = line.map { p -> val v = Math.round(p.lng * 1e7); (v - ln).also { ln = v } }
@@ -53,7 +57,7 @@ class DirectionsStepPointsTest {
 
     @Test fun eachStepIsAtItsOwnPointBetweenAStartAndAnArrival() {
         val ms = DirectionsParser.parse(reply(step(merge, eastAt(-121.5500)), step(keep, eastAt(-121.5000)), step(slight, eastAt(-121.4800)))).single().maneuvers
-        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.MERGE, ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_RIGHT, ManeuverType.ARRIVE), ms.map { it.type })
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.MERGE, ManeuverType.KEEP_LEFT, ManeuverType.SLIGHT_RIGHT, ManeuverType.ARRIVE), ms.map { it.type })
         assertEquals(along(eastAt(-121.5500)), along(ms[1].location), 1.0)
         assertEquals(along(eastAt(-121.5000)), along(ms[2].location), 1.0)
         // The list's last step is a turn 1.7 km before the end: it stays there, and the trip ends
@@ -87,5 +91,15 @@ class DirectionsStepPointsTest {
         val ms = DirectionsParser.parse(reply(step(merge, eastAt(-121.5500)), step(keep, eastAt(-121.5000)), step(slight, eastAt(-121.4800)))).single().maneuvers
         assertEquals(3, ms.size)
         assertTrue(line.last().distanceTo(ms.last().location) < 1.0)
+    }
+
+    /** Google marks a keep `<turn type='KEEP'>`, and an exit's markup often gives no side at all:
+     *  the side is its ramp icon's. */
+    @Test fun aKeepIsAKeepAndAnExitTakesTheSideOfItsRampIcon() {
+        val exit = "<step maneuver='OFF_RAMP' meters='400'>Take exit <exit>519B</exit> toward <roadlist><road>Downtown</road></roadlist></step>"
+        val ms = DirectionsParser.parse(reply(withIcon(step(exit, eastAt(-121.5500)), "dir-tt-ramp-right"), withIcon(step(keep, eastAt(-121.5000))))).single().maneuvers
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.RAMP_RIGHT, ManeuverType.KEEP_LEFT, ManeuverType.ARRIVE), ms.map { it.type })
+        // With no icon there is no side to give it.
+        assertEquals(ManeuverType.MERGE, DirectionsParser.parseStep(exit).type)
     }
 }

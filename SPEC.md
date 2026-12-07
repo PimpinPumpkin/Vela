@@ -519,8 +519,10 @@ them one at a time.
 | `advisories` | `summary[9]` | the route's notes, each `[1, text, ..., [_, _, _, _, [[iconUrl, ...], ...]]]`; null with none. A note whose icon is `.../directions/advisory/svg/toll2.svg` ("This route has tolls.") sets `Route.tolls` `MAY_HAVE_TOLLS` (`DirectionsParser.tolled`, read by the icon so any language works). The live health probe's `directions-tolls` asks a Wilmington, DE to Baltimore trip and fails when no route carries it |
 
 Steps are `<step maneuver='..' meters='..'>` markup strings under the route node. The
-turn side and severity are in the child `<turn side='..' type='..'>`. A leading "Use the ...
-lanes to" clause becomes `Maneuver.laneHint`. Only some steps carry markup, so the list is
+turn side and severity are in the child `<turn side='..' type='..'>`; `type='KEEP'` is a keep.
+An exit's markup often has no `<turn>` ("Take exit 4A to merge onto I-5 N"): it takes the side
+of the ramp icon beside its step (`dir-tt-ramp-left`/`-right`, as `exitSigns` reads it), and with
+none it is a merge. A leading "Use the ... lanes to" clause becomes `Maneuver.laneHint`. Only some steps carry markup, so the list is
 short, it has no arrival, and its step meters do not add up to the line.
 
 Each markup string sits at `[1]` of a step array whose `[7][2]` is the step's own point (the
