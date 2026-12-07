@@ -1212,6 +1212,8 @@ off the list when it has been.
 - A drive starts with the camera following the car after a simulated drive or a replay was
   ended with the map panned or in the overview (SPEC 4.7a, `acrossDriveEdge`). Unit tests for the
   state. Not yet seen on a phone.
+- A stop offered by a tap while driving goes when the drive ends (SPEC 4.11). Unit tests for the
+  state. Not yet seen on a phone.
 
 ### Open from the October 2026 audit
 

@@ -536,7 +536,8 @@ A tap only offers the place, as a card above the bar and a red "+" pin on the ma
   the place, fetched within `NAV_DETOUR_TIMEOUT_MS = 8_000`, against the drive's live remaining
   time. A difference under 20 seconds or over 3 hours shows no figure.
 - Only the card's buttons change the drive, so a stray touch at speed reroutes nobody.
-- The card dismisses itself after 10 seconds, 25 on a phone driven by keys.
+- The card dismisses itself after 10 seconds, 25 on a phone driven by keys, and goes when the
+  drive ends.
 - Within `NAV_STOP_MATCH_M = 60` m of a stop still ahead, the card also offers "Remove stop".
 
 ### Driving mode

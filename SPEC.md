@@ -5013,6 +5013,9 @@ bar.
 - The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown as a countdown ring
   around the close button. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
+- The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
+  or the car), and a drive starts with none (`acrossDriveEdge`). Left up, the next drive opened
+  on the old card and pin with the old drive's figure.
 - Within `NAV_STOP_MATCH_M` (60 m) of a stop ahead the card adds "Remove stop" beside "Add
   stop", which drops the next occurrence through `applyStops`. Adding the place again stays
   possible.
