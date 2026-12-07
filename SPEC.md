@@ -8083,7 +8083,10 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   Arrival removes the ongoing card and posts a dismissable one (id 46); `TransitGuide.end`
   (Done, End, closing the card) stops the service and clears it. Posting the arrival over the
   detached ongoing card lost the race on a 4a, hence the separate id. A refused start leaves
-  guidance in the app as before.
+  guidance in the app as before. A start that finds the guidance already ended promotes with a
+  placeholder card ("Navigating") and stops at once (`TransitGuideService.startNotice`): a
+  service started with `startForegroundService` that stops before `startForeground` takes the
+  app down.
 
 #### Bike share in directions
 
