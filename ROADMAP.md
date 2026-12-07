@@ -1207,6 +1207,8 @@ off the list when it has been.
 - After a reroute only the newest route's map strip is kept, whichever finishes first (SPEC 7.1a,
   The map along the route, `stripsToDelete`). Unit tests for the choice. Not yet seen on a drive
   with a reroute while the first strip downloads.
+- A paused drive never dead-reckons along the route when the GPS drops (SPEC 4.6, Tunnels,
+  `tunnelReckonEligible`). Unit tests for the gate. Not yet seen paused in a parking garage.
 
 ### Open from the October 2026 audit
 

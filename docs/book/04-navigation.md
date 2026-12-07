@@ -651,8 +651,8 @@ Turning off "Live traffic re-checks" stops all of this. Reroutes still happen.
 
 ### Losing GPS
 
-When the fixes stop while the drive is on the route and moving (a tunnel, a parking structure),
-`NavController.tunnelDeadReckonLoop` keeps the drive going on an estimate:
+When the fixes stop while the drive is on the route, moving and not paused (a tunnel, a parking
+structure), `NavController.tunnelDeadReckonLoop` keeps the drive going on an estimate:
 
 ```
 DR_START_MS     = 3_500    // gap in the feed before the estimate starts

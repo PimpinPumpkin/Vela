@@ -3588,9 +3588,11 @@ offer, so a recomposition cannot restart it.
 
 #### Tunnels
 
-When no fix has fed guidance for `DR_START_MS` (3.5 s) while navigating, on route and not
-replaying, `NavController` synthesizes 1 Hz fixes along the route through
-`NavSession.onLocation`. Speed starts at the last shown speed and decays with `DR_DECAY_S`
+When no fix has fed guidance for `DR_START_MS` (3.5 s) while navigating, on route, not paused
+and not replaying (`tunnelReckonEligible`), `NavController` synthesizes 1 Hz fixes along the route
+through `NavSession.onLocation`. A pause holds progress where it began, so reckoning from there
+would put the dot back on the route while the car is parked off it, and Resume would take that
+point for where the car is. Speed starts at the last shown speed and decays with `DR_DECAY_S`
 (60 s). Synthesis never starts or continues below `DR_MIN_SPEED` (1.5 m/s) and stops after
 `DR_MAX_M` (3 km). It never passes the next maneuver: it holds `DR_TURN_HOLD_M` (15 m) short of
 it until a fix says where the car went, so a feed that stalls at a junction no longer carries

@@ -1178,9 +1178,7 @@ internal class NavController(
             val route = s.activeRoute
             val now = android.os.SystemClock.elapsedRealtime()
             val sinceFix = now - lastNavFedMs
-            val eligible = s.navigating && !s.replaying && route != null && route.polyline.size >= 2 &&
-                !s.nav.offRoute && lastNavFedMs > 0L && sinceFix > MapViewModel.DR_START_MS
-            if (!eligible) {
+            if (!tunnelReckonEligible(s, lastNavFedMs, now) || route == null) {
                 drProgressM = Double.NaN
                 continue
             }
@@ -1873,6 +1871,17 @@ internal class NavController(
 
 /** How long a resume waits for a fix newer than the launch seed before routing from the seed. */
 private const val RESUME_FRESH_FIX_WAIT_MS = 8_000L
+
+/** Tunnel dead reckoning runs ([NavController.tunnelDeadReckonLoop]): a live drive on its route, not
+ *  paused, whose guidance feed ([lastNavFedMs]) has been quiet longer than
+ *  [MapViewModel.DR_START_MS] at [nowMs]. A pause holds the drive's progress where it began, so
+ *  reckoning from there would put the dot back on the route while the car is parked off it, and
+ *  Resume would take that point for where the car is. */
+internal fun tunnelReckonEligible(s: MapUiState, lastNavFedMs: Long, nowMs: Long): Boolean {
+    val route = s.activeRoute ?: return false
+    return s.navigating && !s.navPaused && !s.replaying && route.polyline.size >= 2 &&
+        !s.nav.offRoute && lastNavFedMs > 0L && nowMs - lastNavFedMs > MapViewModel.DR_START_MS
+}
 
 /** One point of the driven trace per this much travel ("save the way you drove"). */
 private const val DRIVE_TRACE_STEP_M = 15.0
