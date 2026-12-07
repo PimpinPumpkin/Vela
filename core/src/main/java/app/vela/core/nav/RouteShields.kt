@@ -62,6 +62,8 @@ object RouteShields {
         for (s in stretches) {
             if (s.ref.isEmpty() || s.toM - s.fromM < MIN_STRETCH_M) continue
             val parsed = parseRouteRef(s.ref)
+            // A business or alternate route has no shield of its own here, and is not the main line.
+            if (parsed.qualifier != null) continue
             // A county road reads by its own number ("E6" for CR E6), as the basemap's shield does.
             val text = if (parsed.type == ShieldType.GENERIC) s.ref.filter { it.isLetterOrDigit() }.let { c -> if (c.length > 2 && c.startsWith("CR", ignoreCase = true)) c.drop(2) else c }
                 else parsed.number

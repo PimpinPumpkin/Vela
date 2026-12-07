@@ -1,6 +1,7 @@
 package app.vela.ui.nav
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoadSignsTest {
@@ -61,9 +62,30 @@ class RoadSignsTest {
     @Test fun `a street named with a compass pair or an ordinal gets no route badge`() {
         assertEquals(emptyList<String>(), roadSigns("Turn right onto AB 12th Street").map { it.label })
         assertEquals(emptyList<String>(), roadSigns("Turn left onto SW 3 Road").map { it.label })
+        assertEquals(emptyList<String>(), roadSigns("Turn left onto NW 48th St").map { it.label })
+        assertEquals(emptyList<String>(), roadSigns("Turn left onto SE 2 Ave").map { it.label })
         assertEquals(emptyList<String>(), roadSigns("Turn right onto 14th St NW").map { it.label })
+        // Nebraska's route 2 is a route.
+        assertEquals(listOf("NE 2"), roadSigns("Turn left onto NE 2").map { it.label })
+        assertEquals(listOf("NE 2 W"), roadSigns("Keep left toward NE 2 W").map { it.label })
         // Routes still badge, direction letters included.
         assertEquals(listOf("CA 113 N"), roadSigns("Take the ramp toward CA 113 N").map { it.label })
         assertEquals(listOf("I-80E"), roadSigns("Merge onto I-80E").map { it.label })
+    }
+
+    @Test fun `a route's letter stays on its shield`() {
+        // Kentucky's US 31W and US 31E; Interstate 35E and 35W split. Each is its own shield.
+        assertEquals(listOf("US 31W", "US 31E"), roadSigns("Keep left toward US 31W, US 31E: Louisville").map { it.label })
+        assertEquals(listOf("Exit 1A", "I-35E S", "I-35W S"), roadSigns("Take exit 1A toward I-35E S, I-35W S").map { it.label })
+        assertTrue(routeKey("I-35E") != routeKey("I-35W"))
+        assertEquals(routeKey("US 31W"), routeKey("US-31W N"))
+    }
+
+    @Test fun `a business or alternate route keeps its banner and a frontage road is no route`() {
+        assertEquals(listOf("I 80", "I 80 BUS"), roadSigns("Keep right toward I 80 Business: Sacramento", explicitRef = "I 80").map { it.label })
+        assertEquals(listOf("US 50 ALT"), roadSigns("Merge onto US 50 Alternate").map { it.label })
+        assertEquals(listOf("I 80 BUS"), roadSigns("Merge onto I 80 Business", explicitRef = "I 80 BUS").map { it.label })
+        assertEquals(emptyList<String>(), roadSigns("Turn right onto I 5 Frontage Road").map { it.label })
+        assertTrue(routeKey("I 80 BUS") != routeKey("I 80"))
     }
 }

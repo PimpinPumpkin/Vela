@@ -1046,6 +1046,9 @@ off the list when it has been.
   the way back (SPEC 4.6, `enrichWithLights`). Unit tests. Not yet heard on a drive.
 - An unnamed road with two route numbers is said by the first (SPEC 4.2). Unit tests. Not yet
   heard on a drive.
+- Turn card shields keep a route's letter ("US 31W") and banner ("I 80 BUS"), give a frontage
+  road none and Nebraska's "NE 2" one (SPEC 4.6, `parseRouteRef`, `routeQualifier`). Unit tests.
+  Not yet seen on a phone.
 
 ### Open from the October 2026 audit
 

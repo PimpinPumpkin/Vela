@@ -1333,4 +1333,31 @@ class RouteRefTest {
         assertEquals(ShieldType.STATE, parseRouteRef("SR 1").type)
         assertEquals(ShieldType.GENERIC, parseRouteRef("ZZ-9").type) // unknown 2-letter → plain chip
     }
+
+    @Test
+    fun aLetterAgainstTheNumberIsPartOfTheRoute() {
+        // Kentucky's US 31W and US 31E are two routes; a letter after a space is a direction.
+        val w = parseRouteRef("US 31W")
+        assertEquals(ShieldType.US_ROUTE to "31W", w.type to w.number)
+        assertEquals(null, w.direction)
+        val e = parseRouteRef("I-35E S")
+        assertEquals(ShieldType.INTERSTATE, e.type)
+        assertEquals("35E" to "S", e.number to e.direction)
+        assertEquals("5" to "N", parseRouteRef("I 5 N").let { it.number to it.direction })
+    }
+
+    @Test
+    fun aBusinessOrAlternateRouteIsNotTheMainLine() {
+        for (label in listOf("I 80 Business", "I 80 BUS", "US 50 Alt", "US 31W Business", "SR 99 Frontage Road")) {
+            assertEquals(label, ShieldType.GENERIC, parseRouteRef(label).type)
+        }
+        assertEquals("BUS", parseRouteRef("I 80 Business E").qualifier)
+        assertEquals("E", parseRouteRef("I 80 Business E").direction)
+        assertEquals("ALT", app.vela.core.nav.routeQualifier("US 50 Alternate"))
+        assertEquals(null, app.vela.core.nav.routeQualifier("I 80"))
+        assertEquals("I 80 BUS", app.vela.core.nav.shortQualifiers("I 80 BUSINESS"))
+        // A business route of the road being driven is another road; its two spellings are one.
+        assertEquals(app.vela.core.nav.routeKeyWithRest("I 80 Business"), app.vela.core.nav.routeKeyWithRest("I 80 BUS"))
+        assertTrue(app.vela.core.nav.routeKeyWithRest("I 80 Business") != app.vela.core.nav.routeKeyWithRest("I 80 West"))
+    }
 }

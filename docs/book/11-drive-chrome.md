@@ -53,8 +53,11 @@ in large type, joined as Google joins them ("Sacramento / Reno"), as many as fit
 town keeps its whole name ("South Lake Tahoe"). "Take exit 4A toward I 5 S" is not repeated as
 words, since the chips say it. A ramp toward both directions of one route gets one shield with no
 direction, unless the fork just past it picks one, as at exit 4A. A state route gets one shield
-however the step writes it ("SR 113" as the ref, "State Hwy 113" as the name). A historic
-route such as Historic US 40 gets no shield. Lanes sit on a darker strip across the card's foot.
+however the step writes it ("SR 113" as the ref, "State Hwy 113" as the name). A route with a
+letter keeps it ("US 31W" and "US 31E" are two shields), a business or alternate route keeps its
+banner on a plain chip ("I 80 BUS") and is not the main line's shield, and a frontage road gets
+none. "NE 2" is Nebraska's route; "NW 48th St" and "SW 3 Rd" are streets. A
+historic route such as Historic US 40 gets no shield. Lanes sit on a darker strip across the card's foot.
 The lane arrows are Google's, measured off its card. Every arrow a lane allows is drawn whole from
 the lane's center and they lie over one another, the lit one on top, so a straight-or-right lane
 is a straight arrow with the right arrow's bend coming off its shaft, and a turn looks the same in

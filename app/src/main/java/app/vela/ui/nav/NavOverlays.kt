@@ -645,15 +645,25 @@ private val EXIT_RE = Regex("""\b(?:exit|ie[șş]irea)\s+((?=[\w-]*\d)\w[\w-]*)"
 // case-insensitive pattern ((?-i:...)) - a case-blind "[a-z]{2} \d+" would turn "on 5" and "to 96"
 // into shields. It previously required the hyphen form, so OSRM's spaced "NV 28" never chipped
 // (user replay report 2026-07-16).
-// A street named with a compass pair and a number ("NW 12th St", "SW 3 Rd") is not a route: the
-// pair is not a state, and an ordinal ("12th") is a street's number, never a route's.
-private val ROUTE_RE = Regex("""\b(?:(?:I|US|CA|SR|US-?Hwy|Hwy)[-\s]?\d+|(?-i:(?!(?:NW|NE|SW|SE)\b)[A-Z]{2}[-\s]\d+))(?!\d|(?:st|nd|rd|th)\b)(?:\s?[NSEW]\b)?""", RegexOption.IGNORE_CASE)
+// An ordinal ("12th") is a street's number, never a route's. A compass pair and a number with a
+// street word after it ("SW 3 Rd") is a street; without one, NE 2 is Nebraska's route 2.
+// A capital letter written against the number is part of it ("US 31W", "I-35E"); a direction
+// follows a space. A business, alternate, bypass, spur, loop, truck or connector route keeps its
+// banner word ("I 80 Business"), and a frontage road is no route.
+/** Street words that make "SW 3 Rd" a street ([ROUTE_RE]). */
+private const val STREET_WORDS = "St|Street|Ave|Av|Avenue|Rd|Road|Blvd|Boulevard|Dr|Drive|Ln|Lane|Ct|Court|Pl|Place|Way|Ter|Terrace|Cir|Circle|Pkwy|Parkway|Trl|Trail|Sq|Square"
+private val ROUTE_RE = Regex(
+    """\b(?:(?:I|US|CA|SR|US-?Hwy|Hwy)[-\s]?\d+|(?-i:(?:NW|NE|SW|SE)[-\s]\d+(?!\s+(?i:$STREET_WORDS)\b)|(?!(?:NW|NE|SW|SE)\b)[A-Z]{2}[-\s]\d+))""" +
+        """(?!\d|(?:st|nd|rd|th)\b)(?-i:[A-Z](?![A-Za-z]))?(?!\s+Frontage\b)(?:\s+(?:Business|Bus|Alternate|Alt|Bypass|Byp|Spur|Loop|Truck|Connector|Conn)\b)?(?:\s[NSEW]\b)?""",
+    RegexOption.IGNORE_CASE,
+)
 
 /** A historic marker straight after a route number ("US 40 Hist"). */
 private val HIST_AFTER = Regex("""\s+Hist(oric)?\b""", RegexOption.IGNORE_CASE)
 
-/** The direction letter at the end of a route label ("I 5 N", "I-80E"). */
-private val ROUTE_DIR = Regex("""(?<=\d)\s?([NSEW])$""")
+/** The direction letter at the end of a route label ("I 5 N", "I 80 BUS E"). A letter written
+ *  against the number ("I-35E") is part of the number. */
+private val ROUTE_DIR = Regex("""(?<=[0-9A-Z])\s([NSEW])$""")
 
 /** Names as the turn card writes them: each name's closing street word ("St", "Blvd") smaller,
  *  as Google's card does. Names are split at the card's " / ". */
@@ -694,13 +704,13 @@ internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
         val label = "Exit ${it.groupValues[1]}"
         if (seen.add(label.lowercase())) out.add(Sign(isExit = true, label = label))
     }
-    explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.takeIf { it.isNotBlank() && !app.vela.core.nav.isHistoricRef(it) }?.let {
+    explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.let { app.vela.core.nav.shortQualifiers(it) }?.takeIf { it.isNotBlank() && !app.vela.core.nav.isHistoricRef(it) }?.let {
         if (seen.add(routeKey(it))) out.add(Sign(isExit = false, label = it))
     }
     ROUTE_RE.findAll(text).forEach { m ->
         // "US 40 Hist" is a historic route, not signed as US 40 today: no shield.
         if (HIST_AFTER.matchesAt(text, m.range.last + 1)) return@forEach
-        val label = m.value.trim().replace(WS_RUN, " ").uppercase()
+        val label = app.vela.core.nav.shortQualifiers(m.value.trim().replace(WS_RUN, " ").uppercase())
         val k = routeKey(label)
         // A bare "Hwy 71" in a name says no system: it is the route the card already shields with
         // that number ("SH 71", "US 50"), not a second one.
@@ -731,7 +741,9 @@ internal fun roadSigns(text: String, explicitRef: String? = null): List<Sign> {
 /** One route however it is written: the maneuver's ref "I 5" and the sign text's "I-5 N" are one
  *  shield, and so are a state route's "SR 113", "CA 113" and the name's "Hwy 113" (the card
  *  shortens "State Highway 113" to "State Hwy 113"). The shield's kind and number, a trailing
- *  direction dropped; a label of no known kind keeps its letters and number. */
+ *  direction dropped; a label of no known kind keeps its letters and number. A letter written
+ *  against the number is part of it ("I 35E" and "I 35W" are two routes), and so is a route's
+ *  banner ("I 80 BUS" is not I 80). */
 internal fun routeKey(label: String): String {
     val ref = app.vela.core.nav.parseRouteRef(label)
     if (ref.number.isNotEmpty()) when (ref.type) {
@@ -741,7 +753,8 @@ internal fun routeKey(label: String): String {
         app.vela.core.nav.ShieldType.GENERIC -> Unit
     }
     val compact = label.uppercase().replace(Regex("[\\s-]"), "")
-    return Regex("^([A-Z]*?)(\\d+)").find(compact)?.let { it.groupValues[1] + it.groupValues[2] } ?: compact
+    val lead = Regex("^([A-Z]*?)\\d").find(compact)?.groupValues?.get(1) ?: return compact
+    return lead + ref.number + (ref.qualifier?.let { "-$it" } ?: "")
 }
 
 /** "This turn may not be allowed": OpenStreetMap bans the turn Google takes (TurnBans). */

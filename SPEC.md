@@ -2858,8 +2858,16 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   keeps its letters and number; a trailing direction is dropped), three at most. The card text
   writes "State Highway" as "State Hwy", so without the kind a state route showed two badges. A
   bare "Hwy 71" in the text says no system and joins a shield with the same number ("SH 71",
-  "US 50"); with none, it is a shield of its own. A street named with a compass pair (NW, NE, SW,
-  SE) and a number, or with an ordinal ("12th St"), is not a route and gets no shield. A
+  "US 50"); with none, it is a shield of its own. A number with an ordinal ("12th St") is a
+  street's, and so is a compass pair (NW, NE, SW, SE) and a number with a street word after it
+  ("SW 3 Rd"); "NE 2" alone is Nebraska's route 2. A capital letter written against the number is
+  part of it (`parseRouteRef`): US 31W and US 31E, I-35E and I-35W are routes of their own, each
+  with its shield and key; a direction follows a space ("I 5 N"). A business, alternate, bypass,
+  spur, loop, truck or connector route ("I 80 Business", "I 80 BUS"; `routeQualifier`) is not its
+  number's main line: a plain chip with its banner written short ("I 80 BUS", `shortQualifiers`),
+  its own `routeKey`, so it neither merges with the main line's shield nor hides the current
+  road's, and no route shield on the map (`RouteShields`). A frontage road ("I 5 Frontage Road")
+  is no route. A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
   current road: it is not signed as the route, and Google's card shows none. The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed
@@ -6265,7 +6273,8 @@ A drive hides the basemap's three shield layers: every numbered road in view car
 other carriageway's too. The driven road gets its own instead (`core/nav/RouteShields`, layer
 `vela-nav-shields`): from the steps' refs and mid-leg renames, one shield `FIRST_AFTER_M`
 (350 m) into each numbered stretch of `MIN_STRETCH_M` (900 m) or more, then every `EVERY_M`
-(1,600 m), none within `END_CLEAR_M` (300 m) of its end. Computed once per route in
+(1,600 m), none within `END_CLEAR_M` (300 m) of its end. A business or alternate route
+(`routeQualifier`) gets none, and a letter written against the number stays ("31W"). Computed once per route in
 `MapSurface`, drawn with the same images, placed under the signs and callouts so those win a
 collision. Hidden in the overview with the other `vela-nav-` layers.
 

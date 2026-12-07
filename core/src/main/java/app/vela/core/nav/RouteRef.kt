@@ -8,8 +8,9 @@ enum class ShieldType { INTERSTATE, US_ROUTE, STATE, GENERIC }
 
 /** A parsed route reference: the shield kind, the number that goes inside it, and an optional
  *  trailing cardinal ("I-80 E" → INTERSTATE / "80" / "E"). [raw] is the original label, used as
- *  the fallback text for a [ShieldType.GENERIC] ref we don't have a shape for. */
-data class RouteRef(val type: ShieldType, val number: String, val direction: String?, val raw: String)
+ *  the fallback text for a [ShieldType.GENERIC] ref we don't have a shape for. [qualifier] is the
+ *  banner of a route that is not its number's main line ("BUS" for "I 80 Business"). */
+data class RouteRef(val type: ShieldType, val number: String, val direction: String?, val raw: String, val qualifier: String? = null)
 
 /** US states (+ DC) and Canadian provinces/territories — a 2-letter prefix in this set is a
  *  state/provincial route and gets the generic state shield. (Country-specific shapes — a US
@@ -27,22 +28,51 @@ internal val STATE_PROVINCE: Set<String> = setOf(
 
 /** Parse a route-shield label ("I-80 E", "US 50", "CA-99", "ON-401", "SR 1") into the shield
  *  kind + number + direction. Network is inferred from the prefix (+ the state set) — no OSM
- *  lookup. Anything unrecognized comes back [ShieldType.GENERIC] so the caller can fall back to
- *  the plain bordered chip. */
+ *  lookup. A letter written against the number is part of it ("US 31W", "I-35E"); a direction is
+ *  a letter after a space. A business, alternate, bypass, spur, loop, truck, connector or frontage
+ *  route ([routeQualifier]) is not its number's main line and has no shape of its own here.
+ *  Anything unrecognized comes back [ShieldType.GENERIC] so the caller can fall back to the plain
+ *  bordered chip. */
 fun parseRouteRef(label: String): RouteRef {
     val t = label.trim()
-    val dir = Regex("""\s([NSEW])$""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)?.uppercase()
+    val dir = ROUTE_DIRECTION.find(t)?.groupValues?.get(1)?.uppercase()
     val core = (if (dir != null) t.dropLast(2) else t).trim()
-    val number = Regex("""(\d+)""").find(core)?.value ?: ""
+    val number = ROUTE_NUMBER_IN.find(core)?.value ?: ""
     val prefix = core.takeWhile { !it.isDigit() }.filter { it.isLetter() }.uppercase()
+    val qualifier = routeQualifier(core)
     val type = when {
+        qualifier != null -> ShieldType.GENERIC
         prefix == "I" -> ShieldType.INTERSTATE
         prefix == "US" || prefix == "USHWY" -> ShieldType.US_ROUTE
         prefix == "SR" || prefix == "HWY" || prefix in STATE_PROVINCE -> ShieldType.STATE
         else -> ShieldType.GENERIC
     }
-    return RouteRef(type, number, dir, t)
+    return RouteRef(type, number, dir, t, qualifier)
 }
+private val ROUTE_DIRECTION = Regex("""\s([NSEW])$""", RegexOption.IGNORE_CASE)
+/** A route number with the capital letter written against it, when no other letter follows. */
+private val ROUTE_NUMBER_IN = Regex("""\d+(?:[A-Z](?![A-Za-z]))?""")
+
+/**
+ * The banner of a route that is not the main line of its number, written short: "BUS" for
+ * "I 80 Business" or "I 80 BUS", "ALT", "BYP", "SPUR", "LOOP", "TRUCK", "CONN" and "FRONTAGE".
+ * Read in the words after the route number; null for a main-line route.
+ */
+fun routeQualifier(label: String): String? {
+    val digit = label.indexOfFirst { it.isDigit() }
+    if (digit < 0) return null
+    return words(label.substring(digit)).firstNotNullOfOrNull { QUALIFIERS[it] }
+}
+
+/** [label] with each route banner word written short ("I 80 BUSINESS" -> "I 80 BUS"). */
+fun shortQualifiers(label: String): String =
+    QUALIFIER_WORD.replace(label) { m -> QUALIFIERS[m.value.lowercase()]?.let { short -> if (m.value.all { it.isUpperCase() }) short else short.lowercase().replaceFirstChar { it.uppercase() } } ?: m.value }
+
+private val QUALIFIERS: Map<String, String> = mapOf(
+    "business" to "BUS", "bus" to "BUS", "alternate" to "ALT", "alt" to "ALT", "bypass" to "BYP", "byp" to "BYP",
+    "spur" to "SPUR", "loop" to "LOOP", "truck" to "TRUCK", "connector" to "CONN", "conn" to "CONN", "frontage" to "FRONTAGE",
+)
+private val QUALIFIER_WORD = Regex("""\b(?:Business|Alternate|Bypass|Connector)\b""", RegexOption.IGNORE_CASE)
 
 /** True for a historic route's ref ("US 40 Hist", "Historic US 66"): the old road is not signed
  *  as the route today, so the turn card draws no shield for it, as Google's card draws none. */
@@ -65,13 +95,14 @@ fun routeKey(label: String): Pair<String, String>? {
 }
 private val ROUTE_KEY = Regex("""^(I|Interstate|US|U\.S\.|SR|State Route|Hwy|Highway|[A-Z]{2})[\s-]*(\d{1,4}[A-Za-z]?)\b""")
 
-/** [routeKey] with the words after the number, compass words left out: "I-80" and "I 80 West"
- *  give the same, "I 80 Business" and "SR 99 Frontage Road" another road of that number. */
+/** [routeKey] with the words after the number, compass words left out and route banners written
+ *  short: "I-80" and "I 80 West" give the same, "I 80 Business" and "I 80 BUS" another road of
+ *  that number, and "SR 99 Frontage Road" a third. */
 fun routeKeyWithRest(label: String): Pair<Pair<String, String>, String>? {
     val t = label.trim()
     val key = routeKey(t) ?: return null
     val end = ROUTE_KEY.find(t)!!.range.last + 1
-    return key to words(t.substring(end)).filter { it !in COMPASS_WORDS }.joinToString(" ")
+    return key to words(t.substring(end)).filter { it !in COMPASS_WORDS }.joinToString(" ") { QUALIFIERS[it]?.lowercase() ?: it }
 }
 private val COMPASS_WORDS = setOf("north", "south", "east", "west", "n", "s", "e", "w")
 
