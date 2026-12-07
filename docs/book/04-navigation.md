@@ -160,8 +160,10 @@ turn. The voice says "turn left" 25 m out either way.
   on each router's steps, on the steps named from the map tiles, and once more on a hybrid route
   after its pieces are joined, where the step before a piece's first step is another source's.
 - An exit whose sign names both directions of a route takes the direction of the fork just past
-  it on the ramp: "Take exit 4A toward I 5 North: Redding", not "I 5 North, I 5 South: Redding,
-  Los Angeles".
+  it on the ramp, with that fork's towns: "Take exit 4A toward I 5 North: Redding", not "I 5
+  North, I 5 South: Redding, Los Angeles". A merge that names the direction without a sign of its
+  own leaves that direction's route and no towns ("Take exit 4A toward I 5 South"), since the
+  sign's towns could be either direction's. The exit's number and words stay.
 - A merge is said once, on its near prompt or as the "then" of the step before it, and only
   buzzes where it joins. The destination gets one near prompt, and so does each stop
   (see Stops below).

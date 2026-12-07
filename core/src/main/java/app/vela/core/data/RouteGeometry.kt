@@ -830,25 +830,56 @@ object RouteGeometry {
     private fun isBareExit(instruction: String): Boolean =
         listOf(null, "right", "left", "slight right", "slight left").any { instruction == osrmPhrase("off ramp", it, null, null, null, null) }
 
-    // Cardinal tokens as signed on US-style destinations ("99 North", "I-80 E").
-    private val DIR_TOKEN = Regex("""\b(North|South|East|West|N|S|E|W)\b""", RegexOption.IGNORE_CASE)
-
-    /** Drop the not-taken direction from a ramp instruction's destination list, using the folded
-     *  branch's instruction as the tiebreak. Conservative: only acts when the ramp text splits into
-     *  multiple parts AND at least one part matches the branch's direction - anything ambiguous
-     *  leaves the instruction untouched. */
+    /**
+     * Drop the not-taken direction from a ramp's sign, with the folded branch's instruction
+     * ([branch]) as the tiebreak. Only the sign after the language's marker is read
+     * ([app.vela.core.i18n.NavStrings.signDestination]); a language without one keeps its text,
+     * and the words before the sign always stay. It acts when the sign's routes name two
+     * directions of one route and the branch names exactly one of them. A branch whose own sign
+     * names that direction gives the ramp its sign, towns included: the towns after the ramp's
+     * colon go with either direction and cannot be told apart. A branch with no sign of its own
+     * keeps the taken direction's routes and drops the towns. Anything else leaves the
+     * instruction as it is.
+     */
     internal fun disambiguateDest(ramp: String, branch: String?): String {
         if (branch.isNullOrBlank()) return ramp
-        val branchDirs = DIR_TOKEN.findAll(branch).map { it.value.take(1).uppercase() }.toSet()
-        if (branchDirs.isEmpty()) return ramp
-        val parts = ramp.split(Regex("""\s*[,;/]\s*"""))
-        if (parts.size < 2) return ramp
-        val kept = parts.filter { part ->
-            val dirs = DIR_TOKEN.findAll(part).map { it.value.take(1).uppercase() }.toSet()
-            dirs.isEmpty() || dirs.intersect(branchDirs).isNotEmpty()
-        }
-        return if (kept.size in 1 until parts.size) kept.joinToString(", ") else ramp
+        val nav = app.vela.core.i18n.NavStringsRegistry.current()
+        val mine = nav.signDestination(ramp)?.takeIf { ramp.endsWith(it) } ?: return ramp
+        val head = ramp.substring(0, ramp.length - mine.length)
+        fun routesOf(dest: String) = dest.substringBefore(':').split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = routesOf(mine)
+        val ways = parts.map(::signWay)
+        val twoWay = ways.filterNotNull().groupBy({ it.first }, { it.second }).filterValues { it.toSet().size >= 2 }.keys
+        if (twoWay.isEmpty()) return ramp
+        val said = signWords(branch)
+        val taken = ways.filterNotNull().filter { w -> w.first in twoWay && said.windowed(w.third.size).any { it == w.third } }
+            .map { it.first to it.second }.toSet()
+        if (taken.isEmpty() || taken.groupBy { it.first }.values.any { it.size != 1 }) return ramp
+        val theirs = nav.signDestination(branch)
+        if (theirs != null && routesOf(theirs).mapNotNull(::signWay).any { (it.first to it.second) in taken }) return head + theirs
+        val decided = taken.map { it.first }.toSet()
+        val kept = parts.filterIndexed { k, _ -> ways[k].let { w -> w == null || w.first !in decided || (w.first to w.second) in taken } }
+        return head + kept.joinToString(", ")
     }
+
+    /** A sign part that is a route and a direction ("I 5 North", "I-5 N", "99 South"): the route
+     *  as its folded letters and digits, the direction's letter, and the part's words with the
+     *  direction as its letter, for finding the same route and direction in other text. Null for a
+     *  town or a route with no direction. */
+    private fun signWay(part: String): Triple<String, String, List<String>>? {
+        val w = signWords(part)
+        if (w.size < 2) return null
+        val letter = w.last().takeIf { it in COMPASS_LETTERS } ?: return null
+        val route = w.dropLast(1)
+        if (route.none { t -> t.any { it.isDigit() } }) return null
+        return Triple(route.joinToString(""), letter.uppercase(), w)
+    }
+    /** [text]'s words, lowercased, with a compass word as its letter ("North" is "n"). */
+    private fun signWords(text: String): List<String> =
+        text.lowercase().split(NOT_SIGN_WORD).filter { it.isNotEmpty() }.map { COMPASS_AS_LETTER[it] ?: it }
+    private val NOT_SIGN_WORD = Regex("[^\\p{L}\\p{N}]+")
+    private val COMPASS_AS_LETTER = mapOf("north" to "n", "south" to "s", "east" to "e", "west" to "w")
+    private val COMPASS_LETTERS = setOf("n", "s", "e", "w")
 
     /** A road name or ref folded for comparison: "I 5", "I-5" and "i5" are one road. */
     private fun roadKey(s: String?): String? =

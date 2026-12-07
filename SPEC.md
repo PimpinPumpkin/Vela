@@ -1581,8 +1581,13 @@ reply with no step list at all gets a start covering the trip and an arrival
 - `RouteGeometry.consolidateExits` (OSRM and Valhalla) folds the merges right after a ramp, or
   after a fork on it, into that step when each gap is under `EXIT_COMPLEX_GAP_M` (500 m). The step
   keeps its line and takes their length, time, road and ref. A fork on the ramp stays its own
-  step: folded into the ramp, the exit was said and the split never was. A ramp sign listing
-  both directions drops the one the fork after it does not take. A fork within `CHAIN_M` (130 m)
+  step: folded into the ramp, the exit was said and the split never was. A ramp sign naming two
+  directions of one route (`disambiguateDest`, read after the language's sign marker; the words
+  before the sign stay) takes the direction the fork or merge after it names: that step's own
+  sign, towns included, or with no sign of its own the taken direction's routes and no towns,
+  since the towns after the ramp's colon go with either direction. A branch that names neither
+  or both, and a language without a sign marker, leave the text as it is
+  (`OsrmRouterTest.aTwoWayExitTakesTheForksDirectionAndTown`). A fork within `CHAIN_M` (130 m)
   of the exit is said on the exit's line ("Take the exit toward ..., then keep left"). A bare
   exit (the language's off-ramp phrase with no number or sign, `isBareExit`) followed in the
   complex by a fork or merge with a ref or road becomes "Take the ramp toward" that ref or road,

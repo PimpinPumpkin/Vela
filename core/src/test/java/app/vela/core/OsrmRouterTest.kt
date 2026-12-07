@@ -377,9 +377,31 @@ class OsrmRouterTest {
             RouteGeometry.disambiguateDest("Take the ramp toward CA-99 West, CA-99 East", "Keep left"))
         assertEquals("Take the ramp toward Downtown",
             RouteGeometry.disambiguateDest("Take the ramp toward Downtown", "Keep left toward CA-99 West"))
-        // Directionless parts (city names) survive alongside the matching direction.
-        assertEquals("Take the exit toward I-80 E, Downtown",
+        // The fork's own sign is the ramp's from here: a town listed beside both directions could
+        // belong to either.
+        assertEquals("Take the exit toward I-80 East",
             RouteGeometry.disambiguateDest("Take the exit toward I-80 E, I-80 W, Downtown", "Keep right toward I-80 East"))
+    }
+
+    /** Exit 4A's sign names both directions of I 5 and a town for each. The fork past it picks one:
+     *  the exit keeps its number and says that direction with its own town. */
+    @Test fun aTwoWayExitTakesTheForksDirectionAndTown() {
+        val sign = "Take exit 4A toward I 5 North, I 5 South: Redding, Los Angeles"
+        assertEquals("Take exit 4A toward I 5 South: Los Angeles",
+            RouteGeometry.disambiguateDest(sign, "Keep left toward I 5 South: Los Angeles"))
+        assertEquals("Take exit 4A toward I 5 North: Redding",
+            RouteGeometry.disambiguateDest(sign, "Keep right toward I 5 North: Redding"))
+        // A merge that names the direction but has no sign of its own: the towns cannot be told apart.
+        assertEquals("Take exit 4A toward I 5 South", RouteGeometry.disambiguateDest(sign, "Merge onto I 5 South"))
+        // A branch that names both, or neither, leaves the sign alone.
+        assertEquals(sign, RouteGeometry.disambiguateDest(sign, "Keep left toward I 5 North, I 5 South"))
+        assertEquals(sign, RouteGeometry.disambiguateDest(sign, "Keep left toward Redding"))
+        // Through consolidateExits, the ramp and its nameless form both.
+        val ramp = app.vela.core.model.Maneuver(ManeuverType.RAMP_RIGHT, sign, LatLng(0.0, 0.0), 120.0, 0.0, instructionNoRoad = sign)
+        val fork = app.vela.core.model.Maneuver(ManeuverType.FORK_LEFT, "Keep left toward I 5 South: Los Angeles", LatLng(0.0, 0.0), 300.0, 0.0, ref = "I 5")
+        val out = RouteGeometry.consolidateExits(listOf(ramp, fork, man(ManeuverType.ARRIVE, 0.0)))
+        assertEquals("Take exit 4A toward I 5 South: Los Angeles", out[0].instruction)
+        assertEquals("Take exit 4A toward I 5 South: Los Angeles", out[0].instructionNoRoad)
     }
 
     @Test fun isolatedRampAndFarForkAreNotFolded() {

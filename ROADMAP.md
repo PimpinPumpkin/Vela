@@ -1028,6 +1028,8 @@ off the list when it has been.
   "I 280" said "I two eighty", "Interstate 80" after "toward", "CA 113" as "State Route one
   thirteen". Unit tests and Whisper transcripts of the HFC voice on a desktop. Not yet heard on a
   phone or a drive, nor through a phone's own speech engine.
+- An exit whose sign names both directions of a route keeps its number and takes the direction
+  and towns of the fork past it (SPEC 4.2, `disambiguateDest`). Unit tests. Not yet heard on a drive.
 
 ### Open from the October 2026 audit
 
