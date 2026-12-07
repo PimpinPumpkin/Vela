@@ -1250,7 +1250,6 @@
     <string name="settings_flock_route_alert">Evitar câmaras de vigilância</string>
     <string name="settings_flock_detour">Tentar ruas secundárias à volta das câmaras</string>
     <string name="settings_flock_detour_hint">Procura também uma forma de contornar cada câmara numa rua próxima. Um desvio que passe por menos câmaras, mantendo o mesmo tempo adicional, tem prioridade, ou surge em segundo lugar numa rota guardada. Utiliza alguns pedidos de rota adicionais por viagem. Desativado por predefinição.</string>
-    <string name="settings_flock_route_alert_hint"></string>
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Passa por menos %1$d câmara do que a rota mais rápida</item>
         <item quantity="many">Passa por menos %1$d câmaras do que a rota mais rápida</item>
