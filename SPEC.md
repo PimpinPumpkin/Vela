@@ -8571,7 +8571,8 @@ or last chip scrolls the row all the way to that end.
 - Glance layout (`TurnCardText.of`, `core/nav`): when the step can be taken apart, the card is
   placed as Google's card is (compared step by step on a Davis to Sacramento route, 2026-11-25):
   a 72 dp glyph near the card's edge (6 dp start padding and gap), then a column of the distance
-  (`titleLarge` at 26 sp, regular weight) with the current road's shield beside it, the chips
+  (`titleLarge` at 26 sp, regular weight) with the current road's shield beside it (not on a
+  swiped-ahead step, whose card is about a turn down the road: `currentShield`), the chips
   row, and one large line (28 sp; a road in medium weight, a sign's towns regular,
   `TurnCardText.towns`; `titleLarge` when compact; at most 2 lines) for where you are going: the
   sizes of Google's text, measured on a 4a. Each name's closing street word is drawn at 0.6 em

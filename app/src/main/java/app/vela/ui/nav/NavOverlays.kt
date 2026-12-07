@@ -325,9 +325,9 @@ fun ManeuverBanner(
         val glance = parts != null
         // The road you're ON, as its stylized shield - persistent for the whole stretch (user
         // 2026-07-16: on the TOP card, and always, not only when a maneuver mentions the route).
-        // Skipped when the upcoming maneuver's own chips already show the same route, and while
-        // rerouting (the headline owns the row).
-        val cur = app.vela.core.nav.TurnCard.currentShield(currentRef, rerouting, signs)
+        // Skipped when the upcoming maneuver's own chips already show the same route, while
+        // rerouting (the headline owns the row), and on a swiped-ahead step.
+        val cur = app.vela.core.nav.TurnCard.currentShield(currentRef, rerouting, signs, previewing)
         val padV = when {
             compact -> 8.dp
             glance -> 12.dp

@@ -179,10 +179,11 @@ object TurnCard {
     fun signs(text: String, ref: String?, type: ManeuverType?, currentRef: String?, rerouting: Boolean): List<CardSign> =
         if (rerouting) emptyList() else roadSigns(text, aheadRef(type, ref, currentRef))
 
-    /** The shield of the road being driven, beside the distance: none while rerouting, a historic
-     *  route or one the turn's own badges already show. */
-    fun currentShield(currentRef: String?, rerouting: Boolean, signs: List<CardSign>): String? =
-        if (rerouting) null else currentRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.takeIf { c ->
+    /** The shield of the road being driven, beside the distance: none while rerouting, on a
+     *  swiped-ahead step ([previewing], whose card is about a turn down the road and not where the
+     *  car is), for a historic route, or for one the turn's own badges already show. */
+    fun currentShield(currentRef: String?, rerouting: Boolean, signs: List<CardSign>, previewing: Boolean = false): String? =
+        if (rerouting || previewing) null else currentRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.takeIf { c ->
             c.isNotBlank() && !isHistoricRef(c) && signs.none { routeKey(it.label) == routeKey(c) }
         }
 
@@ -398,7 +399,7 @@ object TurnCard {
             signs = signs.map { it.label },
             lanes = if (!lanesOn) "" else if (lanes.isNotEmpty()) lanePicture(lanes, type) else "hint:" + laneHint.orEmpty(),
             then = if (thenOn) "${nextType!!.name} ${thenRow(nextText!!, strings)}" else "",
-            cur = currentShield(currentRef, rerouting, signs).orEmpty(),
+            cur = currentShield(currentRef, rerouting, signs, previewing).orEmpty(),
         )
     }
 
