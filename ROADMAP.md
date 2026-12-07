@@ -1303,9 +1303,12 @@ off the list when it has been.
   road being left as an exit's shield (SPEC 4.2 and 4.6, `LineNamer`, `aheadRef`). Unit tests; 4 exits in
   the tile census. Not yet seen on a phone.
 - A hidden map draws nothing (SPEC 4.7b, A hidden map): under the turn wake's glance screen,
-  Settings and the search page the map is capped at 1 fps and the drive's loops write nothing.
-  Unit tests for the signal and the cap. Not yet seen on a phone: the battery over a long drive
-  with the screen off, and the first frame after a glance in a turn.
+  Settings and a page that fills the screen (search, search along the route, the photo viewer,
+  the reviews page, a transit line's stops, full-screen Street View) the map is capped at 1 fps
+  and the drive's loops write nothing. Unit tests for the signal, the cap and the pages; search
+  along the route measured on a Pixel 4a in a simulated drive. Not yet seen on a phone: the
+  battery over a long drive with the screen off, the first frame after a glance in a turn, and the
+  other pages' frame rate during a drive.
 - The drive's look holds through a missed turn and the reroute, and comes off for a pause (SPEC
   4.7b, The drive's look). Unit tests for the flag. Not yet seen at a real missed turn.
 - The drive's motion sensors and the map's timer loops stop with the screen off and after a drive

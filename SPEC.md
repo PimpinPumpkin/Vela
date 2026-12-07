@@ -4562,7 +4562,10 @@ is not ended by a drive that ends there. So:
 `MapHidden` is true while nothing of the map can be seen: the glance screen of a turn wake, a
 Settings page once it has slid in (no entry of the page host on screen is the map's, so the map
 still moves under a page sliding in or out and behind a back gesture), or an opaque page that
-covers the whole map (`CoversWholeMap`, the search page). While it is:
+covers the whole map (`CoversWholeMap`): the search page, search along the route in portrait (in
+landscape it is a column beside the map), the photo viewer, the reviews page (not while a pull to
+close shows the map), a transit line's stops (not while it slides away) and Street View at full
+screen. `FullPagesHideMapTest` lists them. While it is:
 
 - MapLibre is capped at `HeatCap.HIDDEN_MAX_FPS` (1), whatever the heat.
 - The drive's ticker and the free-drive follow write nothing: no camera move, no dot or arrow,
@@ -4578,7 +4581,9 @@ frame on its render thread after drawing it: a first frame drawn under the cap h
 up to a second, and a feature query from the main thread waits on that thread the same way.
 Emulator (vela_tablet_a14), a drive up F Street in Davis: with Settings over the map it drew 115
 frames in 25 s before and 26 after, against 13 to 14 a second with the map shown; the first frame
-after Settings closed came 216 ms later.
+after Settings closed came 216 ms later. Pixel 4a, a simulated drive in Davis: under search along
+the route the map drew 39 to 60 frames a second before and 1 after; the first frame after the page
+closed came 87 ms later.
 
 #### Measuring
 
@@ -9352,7 +9357,8 @@ The whole UI works with a five-key D-pad and no touchscreen.
   A key pan detaches it, as a finger pan does.
 - The visible map is what the panels leave uncovered (`MapCover`, `core/util/VisibleArea`). Every
   panel or sheet that covers part of the map reports its bounds with `Modifier.coversMap()` on its
-  outermost element; the search page reports the whole map with `CoversWholeMap()`. Each panel is
+  outermost element; a page that covers the whole map reports it with `CoversWholeMap()` (4.7b, A
+hidden map). Each panel is
   cut away from one side, and the largest rectangle any choice of sides leaves is the visible map,
   so a card stacked on a landscape side panel keeps the full-height column beside both. When
   nothing is left, the crosshair hides and select does nothing. The search bar reports, and counts only

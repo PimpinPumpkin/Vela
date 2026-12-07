@@ -1000,6 +1000,8 @@ fun NavSearchChips(
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
     val autoFocus = app.vela.ui.rememberDpadAutoFocus()
+    // In portrait the page covers the whole map, which then draws nothing under it.
+    app.vela.ui.map.CoversWholeMap(on = !landscape)
     Box(modifier.fillMaxSize().coversMap()) {
         // Landscape: the rest of the route stays in view under a tint; a tap on it closes the page.
         // A tap target only, never a focus stop: with keys the close button and Back do this.

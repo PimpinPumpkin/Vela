@@ -74,11 +74,14 @@ internal object MapCover {
 internal fun Modifier.coversMap(withOthersOnly: Boolean = false): Modifier =
     this then if (withOthersOnly) CoversMapElement.WITH_OTHERS else CoversMapElement.ALWAYS
 
-/** For an opaque page that covers the whole map while it is composed (the search page). The map
- *  draws nothing under it ([MapHidden]). */
+/** For an opaque page that covers the whole map while it is composed and [on]: the search page,
+ *  search along the route in portrait, the photo viewer, the reviews page at rest, a transit
+ *  line's stops and Street View at full screen. The map draws nothing under it ([MapHidden]). A
+ *  page that leaves some of the map in view (a landscape column, a pull to close) passes false. */
 @Composable
-internal fun CoversWholeMap() {
-    DisposableEffect(Unit) {
+internal fun CoversWholeMap(on: Boolean = true) {
+    DisposableEffect(on) {
+        if (!on) return@DisposableEffect onDispose { }
         val owner = Any()
         MapCover.set(owner, MapCover.WHOLE)
         MapCover.wholeCovers.intValue++

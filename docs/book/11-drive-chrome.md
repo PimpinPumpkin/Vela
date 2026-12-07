@@ -486,8 +486,10 @@ the gates it drew 59 fps and held about 93% of a core. A new per-frame write in 
 the same gate.
 
 A map nobody can see draws nothing either: under the turn wake's glance screen, under a Settings
-page and under the search page, the map is capped at one frame a second and the loops write
-nothing to it. The arrow keeps moving underneath, so the frame the map shows again lands on where
+page and under a page that fills the screen (the search page, search along the route, the photo
+viewer, the reviews page, a transit line's stops, Street View at full screen), the map is capped
+at one frame a second and the loops write nothing to it. On a Pixel 4a in a simulated drive, the
+map under search along the route went from 39 to 60 frames a second to 1. The arrow keeps moving underneath, so the frame the map shows again lands on where
 the drive is. The cap comes off before that frame is drawn: MapLibre sleeps out a capped frame
 after drawing it, and a capped first frame would hold the next one for up to a second.
 

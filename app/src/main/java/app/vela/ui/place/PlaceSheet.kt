@@ -3055,6 +3055,8 @@ fun RouteDetailSheet(
             step?.alightStop?.let { a -> if (mid.none { it.name == a.name } && step.boardStop?.name != a.name) add(a) }
         }
     }
+    // The map draws nothing under the page. Not while it slides away: the map comes back under it.
+    app.vela.ui.map.CoversWholeMap(on = app.vela.ui.LocalSheetActive.current)
     Surface(Modifier.fillMaxSize().coversMap(), color = if (dark) SheetDark else SheetLight) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // Header: back + the route pill + headsign.
@@ -3633,6 +3635,7 @@ private fun PhotoGallery(urls: List<String>, dates: List<String?>, start: Int, o
 @Composable
 private fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start: Int, onDismiss: () -> Unit) {
     if (urls.isEmpty()) return
+    app.vela.ui.map.CoversWholeMap() // the map draws nothing under the viewer
     BackHandler(onBack = onDismiss)
     // The viewer is always black, so force LIGHT status/nav icons while it's up (the map theme
     // may have set them dark); MainActivity's theme effect restores them when this leaves.
@@ -4233,6 +4236,9 @@ private fun FullScreenReviewsContent(featureId: String, place: Place, ink: Color
     // release SPRINGS back instead of snapping.
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
     val pullScope = rememberCoroutineScope()
+    // The map draws nothing under the page, except while a pull shows the map above it.
+    val atRest by remember { derivedStateOf { pull.value == 0f } }
+    app.vela.ui.map.CoversWholeMap(on = atRest)
     Surface(
         Modifier.fillMaxSize().offset { IntOffset(0, pull.value.roundToInt()) },
         color = if (dark) SheetDark else SheetLight,

@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /**
- * Whether nothing of the map can be seen (SPEC 4.7b, Idle and background cost): the glance screen
- * of a turn wake is up (`LockScreenNav.glance`), a Settings page covers the screen ([page]), or a
- * page that covers the whole map is open ([MapCover.wholeCovers], the search page). While it is,
+ * Whether nothing of the map can be seen (SPEC 4.7b, A hidden map): the glance screen of a turn
+ * wake is up (`LockScreenNav.glance`), a Settings page covers the screen ([page]), or a page that
+ * covers the whole map is open ([MapCover.wholeCovers], [CoversWholeMap]). While it is,
  * the map draws at most [HeatCap.HIDDEN_MAX_FPS] frames a second and its loops write nothing to
  * it; the drive's arrow keeps moving underneath, so the map is current the frame it shows again.
  */

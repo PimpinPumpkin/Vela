@@ -494,7 +494,9 @@ signed file the app fetches at launch (SPEC 11).
 - New map chrome goes inside the `!pipUi` gate and gets the landscape column treatment
   (`landscapeColumn`).
 - A panel or sheet that covers the map puts `Modifier.coversMap()` on its outermost element, or
-  the map keys' crosshair draws over it and the select key taps the map under it (SPEC 10.3).
+  the map keys' crosshair draws over it and the select key taps the map under it (SPEC 10.3). A
+  page that covers all of it also calls `CoversWholeMap()`, or the map keeps drawing a drive at 60
+  frames a second under it; add it to `FullPagesHideMapTest`.
 - Drive chrome that can cover the arrow's column reports its edge to `NavChromeEdges`, or the
   camera frames the arrow and the road ahead under it (SPEC 4.7, Framing).
 - Snapshot state is made on the main thread. A holder object first touched by a worker makes
