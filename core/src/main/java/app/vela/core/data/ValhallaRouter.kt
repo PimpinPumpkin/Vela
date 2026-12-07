@@ -117,7 +117,7 @@ object ValhallaRouter {
         avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false, timeoutMs: Long = 4_000,
     ): Route? {
         val text = driveRouteText(http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs) ?: return null
-        return runCatching { parse(text).firstOrNull() }.getOrNull()
+        return runCatching { parse(text, null, car = true).firstOrNull() }.getOrNull()
     }
 
     /**
@@ -131,7 +131,7 @@ object ValhallaRouter {
     ): Route? {
         val text = driveRouteText(http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs) ?: return null
         if (usesAvoided(text, avoidTolls, avoidHighways, avoidFerries)) return null
-        return runCatching { parse(text).firstOrNull() }.getOrNull()
+        return runCatching { parse(text, null, car = true).firstOrNull() }.getOrNull()
     }
 
     /** `use_highways` 0 and the like are a preference, the strongest the service has: it still
@@ -349,7 +349,7 @@ object ValhallaRouter {
         }
         val edges = runCatching { edgesAsync.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
         val check = NameCheck(edges)
-        val matched = runCatching { parse(text, check, departSaid).firstOrNull() }.getOrNull() ?: run { onMatchFail?.invoke("unreadable reply"); return null }
+        val matched = runCatching { parse(text, check, departSaid, car = costing == "auto").firstOrNull() }.getOrNull() ?: run { onMatchFail?.invoke("unreadable reply"); return null }
         // A match that leaves the line for a short way in the middle (the other side of a big
         // junction, a slip road) is still the match for the rest: throwing it away left 8 km of a
         // captured trip with bare turns over 90 m of disagreement. It is kept, and the caller is
@@ -460,8 +460,18 @@ object ValhallaRouter {
     }
 
     /** One edge of the matched path: the names the road carries there, in travel order.
-     *  [track] is a farm or forest track (`highway=track`). */
-    data class Edge(val names: List<String>, val lengthM: Double, val begin: LatLng, val soft: Boolean, val track: Boolean = false)
+     *  [track] is a farm or forest track (`highway=track`). [beginHeading] and [endHeading] are the
+     *  edge's compass headings, in travel order, where it leaves its first node and enters its last;
+     *  [branches] the other roads at its last node (null when the reply gave no node data). */
+    data class Edge(
+        val names: List<String>, val lengthM: Double, val begin: LatLng, val soft: Boolean, val track: Boolean = false,
+        val beginHeading: Double? = null, val endHeading: Double? = null, val branches: List<Branch>? = null,
+    )
+
+    /** A road leaving a node of the matched path that the path does not take: its compass heading
+     *  away from the node, and whether a car may drive onto it (Valhalla's `driveability`
+     *  `forward` or `both`; a road given no driveability counts as one it may). */
+    data class Branch(val heading: Double, val drivable: Boolean)
 
     /**
      * Meters of farm or forest track a path drives THROUGH: track edges with an ordinary road
@@ -491,7 +501,12 @@ object ValhallaRouter {
             put("shape_match", "map_snap")
             putJsonObject("filters") {
                 putJsonArray("attributes") {
-                    listOf("edge.names", "edge.length", "edge.begin_shape_index", "edge.internal_intersection", "edge.use", "shape").forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
+                    // The headings and the other roads at each node are for the same-name slight
+                    // bend a car is told to keep through ([NameCheck.rivalAhead]).
+                    listOf(
+                        "edge.names", "edge.length", "edge.begin_shape_index", "edge.internal_intersection", "edge.use", "shape",
+                        "edge.begin_heading", "edge.end_heading", "node.intersecting_edge.begin_heading", "node.intersecting_edge.driveability",
+                    ).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
                 }
                 put("action", "include")
             }
@@ -513,18 +528,30 @@ object ValhallaRouter {
     private fun parseEdgesOrThrow(text: String): List<Edge>? {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         val pts = root["shape"]?.jsonPrimitive?.contentOrNull?.let { PolylineCodec.decode(it, PRECISION) } ?: return null
-        val out = root["edges"]?.jsonArray?.mapNotNull { el ->
-            val e = el.jsonObject
+        val raw = root["edges"]?.jsonArray?.map { it.jsonObject } ?: return null
+        // A reply with node data gives each edge's end node, also one with no other road there; a
+        // server that does not answer the node attributes gives none at all.
+        val nodes = raw.any { "end_node" in it }
+        val out = raw.mapNotNull { e ->
             val at = pts.getOrNull(e["begin_shape_index"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null) ?: return@mapNotNull null
+            val branches = e["end_node"]?.jsonObject?.get("intersecting_edges")?.jsonArray?.mapNotNull { x ->
+                val o = x.jsonObject
+                val h = o["begin_heading"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+                val d = o["driveability"]?.jsonPrimitive?.contentOrNull
+                Branch(h, d == null || d == "forward" || d == "both")
+            } ?: if (nodes) emptyList() else null
             Edge(
                 names = e["names"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
                 lengthM = (e["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000.0,
                 begin = at,
                 soft = e["internal_intersection"]?.jsonPrimitive?.contentOrNull == "true" || e["use"]?.jsonPrimitive?.contentOrNull == "turn_channel",
                 track = e["use"]?.jsonPrimitive?.contentOrNull == "track",
+                beginHeading = e["begin_heading"]?.jsonPrimitive?.doubleOrNull,
+                endHeading = e["end_heading"]?.jsonPrimitive?.doubleOrNull,
+                branches = branches,
             )
         }
-        return out?.takeIf { it.isNotEmpty() }
+        return out.takeIf { it.isNotEmpty() }
     }
 
     /**
@@ -555,6 +582,31 @@ object ValhallaRouter {
             if (best < 0) return unplaced
             cursor = best
             return checkedRoad(stated, stepLenM, es.subList(best, es.size))
+        }
+
+        /**
+         * Whether a road the car may enter, other than the path's, leaves the node of a step at
+         * [at] near straight on ([RouteGeometry.rivalWayOn]): the edge beginning there is the way
+         * out, the one before it the way in, and the roads at that node the others. Null when
+         * that cannot be read: no edges, no edge begins there, either side is a piece inside a
+         * junction, or the reply has no headings or node data. Leaves the cursor where it is.
+         */
+        fun rivalAhead(at: LatLng): Boolean? {
+            val es = edges ?: return null
+            var best = -1; var bestD = EDGE_AT_M
+            var i = cursor
+            while (i < es.size) {
+                val d = es[i].begin.distanceTo(at)
+                if (d < bestD) { best = i; bestD = d } else if (best >= 0 && d > bestD + EDGE_PAST_M) break
+                i++
+            }
+            if (best <= 0) return null
+            val inE = es[best - 1]; val outE = es[best]
+            if (inE.soft || outE.soft) return null
+            val ahead = inE.endHeading ?: return null
+            val out = outE.beginHeading ?: return null
+            val others = inE.branches ?: return null
+            return RouteGeometry.rivalWayOn(ahead, out, others.filter { it.drivable }.map { it.heading })
         }
     }
 
@@ -658,15 +710,16 @@ object ValhallaRouter {
      * [check] set = a map match: turn names are checked against the matched edges. [departSaid]
      * false = the path is a piece cut from the middle of a trip, so its own first step ("Drive
      * east on X") is never said to the driver and does not count as having named the road.
+     * [car]: a route for a car (costing `auto`), whose same-name slight bends follow [carSlight].
      */
-    internal fun parse(text: String, check: NameCheck?, departSaid: Boolean = true): List<Route> {
+    internal fun parse(text: String, check: NameCheck?, departSaid: Boolean = true, car: Boolean = false): List<Route> {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return emptyList()
-        val main = root["trip"]?.jsonObject?.let { parseTrip(it, check, departSaid) } ?: return emptyList()
-        val alts = root["alternates"]?.jsonArray?.mapNotNull { it.jsonObject["trip"]?.jsonObject?.let { t -> parseTrip(t) } }.orEmpty()
+        val main = root["trip"]?.jsonObject?.let { parseTrip(it, check, departSaid, car) } ?: return emptyList()
+        val alts = root["alternates"]?.jsonArray?.mapNotNull { it.jsonObject["trip"]?.jsonObject?.let { t -> parseTrip(t, car = car) } }.orEmpty()
         return listOf(main) + alts
     }
 
-    private fun parseTrip(trip: JsonObject, check: NameCheck? = null, departSaid: Boolean = true): Route? {
+    private fun parseTrip(trip: JsonObject, check: NameCheck? = null, departSaid: Boolean = true, car: Boolean = false): Route? {
         val legs = trip["legs"]?.jsonArray?.map { it.jsonObject } ?: return null
         if (legs.isEmpty()) return null
         val polyline = ArrayList<LatLng>()
@@ -724,7 +777,9 @@ object ValhallaRouter {
                     else -> null
                 }
                 val sameRoad = road != null && road == prevRoad
-                val (grammar, mod) = osrmGrammar(vType, road, sameRoad)
+                val (grammar, mod) = if (car && sameRoad && (vType == 9 || vType == 16)) {
+                    carSlight(vType, road, beginAt, m["bearing_before"]?.jsonPrimitive?.doubleOrNull, m["bearing_after"]?.jsonPrimitive?.doubleOrNull, check)
+                } else osrmGrammar(vType, road, sameRoad)
                 // A straight ramp with no sign is a divided road's link, a rename, as the open
                 // router's is (RouteGeometry.rampReclass).
                 val type = RouteGeometry.rampReclass(grammar, mod, dest)
@@ -744,11 +799,22 @@ object ValhallaRouter {
                 // street's name for its last block read "Turn right", bare, at that corner.
                 val told = road != null && road == toldRoad
                 val firstOfPiece = raw.isEmpty()
-                val text = RouteGeometry.osrmPhrase(type, mod, if (told && type == "turn") null else road, dest, exitNo, rbSaid)
+                // A keep made of a same-name slight bend ([carSlight]) names the guide sign when it
+                // has no exit sign: "Keep right toward Terminal 2".
+                val signText = if (dest == null && type == "fork" && car && sameRoad && (vType == 9 || vType == 16)) {
+                    val gb = texts("guide_branch_elements"); val gt = texts("guide_toward_elements")
+                    when {
+                        gb.isNotEmpty() && gt.isNotEmpty() -> gb.joinToString(", ") + ": " + gt.joinToString(", ")
+                        gb.isNotEmpty() -> gb.joinToString(", ")
+                        gt.isNotEmpty() -> gt.joinToString(", ")
+                        else -> null
+                    }
+                } else dest
+                val text = RouteGeometry.osrmPhrase(type, mod, if (told && type == "turn") null else road, signText, exitNo, rbSaid)
                 raw += Maneuver(
                     type = RouteGeometry.osrmType(type, mod),
                     instruction = text,
-                    instructionNoRoad = RouteGeometry.osrmPhrase(type, mod, null, dest, exitNo, rbSaid),
+                    instructionNoRoad = RouteGeometry.osrmPhrase(type, mod, null, signText, exitNo, rbSaid),
                     ref = ref,
                     roundaboutExit = rbExit,
                     side = side,
@@ -802,10 +868,28 @@ object ValhallaRouter {
     }
 
     /**
+     * A car route's slight bend (Valhalla type 9 right, 16 left) that keeps the road's name, as
+     * OSRM's same-street "continue slight" is judged ([RouteGeometry.curveSaid]): a road the car
+     * may enter goes on near straight ahead at the node ([NameCheck.rivalAhead], null when the
+     * match has no edges or node data, and on a route with no match at all), or the bend from
+     * [before] to [after] is [RouteGeometry.CURVE_QUIET_DEG] or more, or cannot be read: a fork,
+     * said as a keep ("Keep left to stay on X" by [RouteGeometry.stayOnForks], or "Keep right
+     * toward" the sign when it has one). Otherwise the street's own curve: a silent "new name".
+     */
+    private fun carSlight(vType: Int, road: String?, at: LatLng, before: Double?, after: Double?, check: NameCheck?): Pair<String, String?> {
+        val mod = if (vType == 9) "slight right" else "slight left"
+        val bend = if (before != null && after != null) RouteGeometry.bearingDelta(before, after) else null
+        val said = RouteGeometry.curveSaid(sameStreet = true, rivalAhead = check?.rivalAhead(at), bendDeg = bend, laneFork = false)
+        RouteGeometry.onCurve?.invoke(road, mod, at, said)
+        return if (said != null) "fork" to mod else "new name" to "straight"
+    }
+
+    /**
      * Valhalla maneuver type -> OSRM (type, modifier), the grammar the rest of nav speaks.
      * A slight bend that keeps the road name is Valhalla's "bear left to stay on X": a rename-class
-     * non-event, folded silent like OSRM's "new name", never a spoken turn. Numbers per Valhalla's
-     * TripDirections maneuver enum.
+     * non-event, folded silent like OSRM's "new name", never a spoken turn, on a bicycle or foot
+     * route. A car route judges it by [carSlight] instead. Numbers per Valhalla's TripDirections
+     * maneuver enum.
      */
     internal fun osrmGrammar(vType: Int, road: String?, sameRoad: Boolean): Pair<String, String?> = when (vType) {
         1 -> "depart" to null

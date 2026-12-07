@@ -1281,8 +1281,30 @@ Related corrections:
   (`departSaid = false`), and a ramp or merge that says only its sign ("toward X") has not said
   the road. A long road that takes the cross street's name for its last block
   therefore gets "Turn right onto X" at that corner. `HybridRoute.stitch` applies the same rule
-  across the seam, where an open step named the road and a stretch step turns onto it. A slight
-  bend that keeps the road's name stays a silent rename, told or not.
+  across the seam, where an open step named the road and a stretch step turns onto it.
+- A slight bend that keeps the road's name (Valhalla types 9 and 16, "Bear left to stay on X")
+  stays a silent rename, told or not, on a bicycle or foot route. On a car route (costing `auto`:
+  the matched stretches and `driveRoute`) it is judged as OSRM's same-street "continue slight" is
+  (`ValhallaRouter.carSlight`, `RouteGeometry.curveSaid`, below): where a road the car may enter
+  leaves the bend's node within `RIVAL_AHEAD_DEG` (55) degrees of straight on, or within
+  `RIVAL_RATIO` (1.8) times the route's own angle (`NameCheck.rivalAhead`,
+  `RouteGeometry.rivalWayOn`), it is a fork, said "Keep left to stay on X" (`stayOnForks`) or "Keep
+  right toward" its sign when it has one: its exit sign, or else its guide sign
+  (`guide_branch_elements`, `guide_toward_elements`), read for this keep only. So is one that bends `CURVE_QUIET_DEG` (45) degrees or
+  more by its `bearing_before` and `bearing_after`, and one whose node cannot be read: no edges, a
+  piece inside a junction on either side, a reply without headings or node data, and every
+  `driveRoute` step, whose `/route` reply has none. Otherwise it is the street's own curve and
+  stays silent. The node comes from `trace_attributes`, which also asks for `edge.begin_heading`,
+  `edge.end_heading`, `node.intersecting_edge.begin_heading` and
+  `node.intersecting_edge.driveability`: the way in is the edge that ends at the step's node (its
+  end heading), the way out the edge that begins there, and the others are that node's
+  intersecting edges a car may drive onto (`forward` or `both`; none given counts as yes). A reply
+  with node data gives no other road at a node with none. Type 22 (stay straight) stays a
+  continue, as OSRM's straight "continue" does. On the 46 stored Google lines
+  (`NamingStudyTest.replayCapturedLines`) it adds three steps and changes no other: "Keep right to
+  stay on Departures" at the terminal split of two San Francisco airport lines (no node data came
+  back there, so the step is kept) and "Keep left to stay on Alma Street" on the Stanford line.
+  `ValhallaSlightKeepTest`.
 - `ValhallaRouter.recheck` runs the check on another router's turns. The open route's steps are
   checked against `ValhallaRouter.edges` for its own line, requested when the open router
   answers and waited for `OPEN_NAMES_WAIT_MS` (1.5 s; `OPEN_NAMES_WAIT_URGENT_MS` 0.3 s). This
@@ -1718,7 +1740,7 @@ reply with no step list at all gets a start covering the trip and an arrival
   as a turn, so a driver may take such a road for the street. 2 is OSRM's own ratio for telling
   one turn from another (`DISTINCTION_RATIO`): a fork whose branches bend about alike (45
   degrees left, 60 right) is a choice. A "continue" said left or right, and every other step
-  type, is left alone. The open router's routes for the 46 stored Google lines have six such
+  type, is left alone. The map matcher's car steps take the same tests (`carSlight`, above). The open router's routes for the 46 stored Google lines have six such
   junctions, each with another way on (a road 0 to 45 degrees off straight on, or that fork, in
   Chicago), so no step there changes (`NamingStudyTest.replayCapturedLines` lists them).
   `StreetCurveTest`. All of these must hold:

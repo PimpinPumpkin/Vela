@@ -183,6 +183,12 @@ matched road pieces (`trace_attributes`) and checks every turn against them (`ch
   Google's directions. The new name still reaches the road pill. Where a road does go on
   straight, Google says "Slight left to stay on" the street, and the step stays. The tests are
   in [SPEC 4.2](../../SPEC.md).
+- The map matcher has the same case: a street that bends at a junction and keeps its name comes
+  back as "Bear left to stay on" it. On a car route Vela reads the roads Valhalla lists at that
+  junction. Where one the car may take goes on near straight ahead, it says "Keep left to stay on
+  Russell Boulevard", or "Keep right toward" the sign when there is one; where the street only
+  curves it says nothing; and with no list to read it keeps the step. Bicycle and foot routes keep
+  it silent.
 - The open map draws a turn lane as a way of its own, which splits one turn in two: "Turn slight
   left", then "Turn left" onto the street. The pair is said as one turn when the lane is short
   and leaves the road gently. A left into a parking lot through a median's turn pocket is one

@@ -1728,12 +1728,18 @@ object RouteGeometry {
         val outAt = ix["out"]?.jsonPrimitive?.intOrNull ?: return null
         if (inAt !in bearings.indices || outAt !in bearings.indices) return null
         val entry = ix["entry"]?.jsonArray?.map { it.jsonPrimitive.booleanOrNull }
-        val ahead = bearings[inAt] + 180.0
-        val near = maxOf(RIVAL_AHEAD_DEG, RIVAL_RATIO * kotlin.math.abs(bearingDelta(ahead, bearings[outAt])))
-        return bearings.indices.any { k ->
-            k != inAt && k != outAt && entry?.getOrNull(k) != false &&
-                kotlin.math.abs(bearingDelta(ahead, bearings[k])) < near
-        }
+        val others = bearings.indices.filter { k -> k != inAt && k != outAt && entry?.getOrNull(k) != false }.map { bearings[it] }
+        return rivalWayOn(bearings[inAt] + 180.0, bearings[outAt], others)
+    }
+
+    /** Whether one of [others] (the headings, away from the junction, of the roads the car may
+     *  enter there other than the route's) leaves within [RIVAL_AHEAD_DEG] of straight on
+     *  ([ahead], the heading the car arrives with), or within [RIVAL_RATIO] times the route's own
+     *  angle ([out]) off straight on. [rivalAhead] for OSRM, `ValhallaRouter.NameCheck.rivalAhead`
+     *  for the map matcher. */
+    internal fun rivalWayOn(ahead: Double, out: Double, others: List<Double>): Boolean {
+        val near = maxOf(RIVAL_AHEAD_DEG, RIVAL_RATIO * kotlin.math.abs(bearingDelta(ahead, out)))
+        return others.any { kotlin.math.abs(bearingDelta(ahead, it)) < near }
     }
 
     /** OSRM `maneuver.type` + `modifier` → Vela [ManeuverType] (for the arrow + haptic). */

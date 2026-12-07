@@ -306,6 +306,9 @@ off the list when it has been.
   heard on a drive in traffic.
 - A fork 500 m to 2 km down an exit's ramp that only follows the exit's own sign is folded into
   the exit (SPEC 4.2, `foldSignedForks`): unit tests and the replay study. Not yet heard on a drive.
+- On a car route a street that bends at a fork and keeps its name is said as a keep where the map
+  matcher's junction shows another road going on (SPEC 4.2, The name check, `carSlight`): unit
+  tests and the replay study (three keeps back on the stored lines). Not yet heard on a drive.
 - The arrival says "You have arrived" without a side when the car was last seen in the
   destination zone off the line or driving the other way along it (SPEC 4.6,
   `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a
