@@ -1,9 +1,12 @@
 package app.vela.data
 
 import android.content.Context
-import androidx.compose.runtime.mutableIntStateOf
 import app.vela.core.data.Tolls
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,8 +23,11 @@ object TollFile {
     private const val BUNDLED = "tolls.json"
     private const val BUNDLED_VER = "tolls_version.txt"
 
-    /** Raised each time a file is loaded, so a route row works out its toll again. */
-    val generation = mutableIntStateOf(0)
+    /** Raised each time a file is loaded, so a route row works out its toll again. A flow, not
+     *  snapshot state: the launch loader in `VelaApp` first touches this object on a worker
+     *  thread (CLAUDE.md, Compose traps). */
+    private val loads = MutableStateFlow(0)
+    val generation: StateFlow<Int> = loads.asStateFlow()
 
     private fun dir(context: Context) = File(context.filesDir, "tolls").apply { mkdirs() }
     private fun downloaded(context: Context) = File(dir(context), "tolls.json")
@@ -42,7 +48,7 @@ object TollFile {
         if (!useDownload) runCatching { downloaded(context).delete(); downloadedVer(context).delete() }
         val text = if (useDownload) runCatching { downloaded(context).readText() }.getOrNull()
             else runCatching { context.assets.open(BUNDLED).bufferedReader().use { it.readText() } }.getOrNull()
-        if (text != null && Tolls.load(text)) withContext(Dispatchers.Main) { generation.intValue++ }
+        if (text != null && Tolls.load(text)) loads.update { it + 1 }
     }
 
     private val http: OkHttpClient by lazy {
@@ -66,7 +72,7 @@ object TollFile {
             tmp.writeText(text)
             if (!tmp.renameTo(downloaded(context))) { tmp.copyTo(downloaded(context), overwrite = true); tmp.delete() }
             downloadedVer(context).writeText(version.toString())
-            withContext(Dispatchers.Main) { generation.intValue++ }
+            loads.update { it + 1 }
         }
         Unit
     }

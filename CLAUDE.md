@@ -492,6 +492,10 @@ signed file the app fetches at launch (SPEC 11).
   the map keys' crosshair draws over it and the select key taps the map under it (SPEC 10.3).
 - Drive chrome that can cover the arrow's column reports its edge to `NavChromeEdges`, or the
   camera frames the arrow and the road ahead under it (SPEC 4.7, Framing).
+- Snapshot state is made on the main thread. A holder object first touched by a worker makes
+  its state there, and a recomposition already under way that reads it throws `Reading a state
+  that was created after the snapshot was taken`. A value a worker publishes goes in a
+  `StateFlow`, read with `collectAsState`.
 
 ### Android Auto
 
