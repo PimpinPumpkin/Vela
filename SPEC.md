@@ -9126,7 +9126,8 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   `places` in the file): `PLACE_FILES` (`vela_shortcuts`, `vela_saved_routes`, `vela_recents`,
   `vela_recent_places`) and `PLACE_KEYS` of `vela_settings` (the parking spot and the parking history, `start_view_loc`,
   the trip shortcuts). `SettingsBackup.skip` never writes or reads machine state: timestamps and
-  update-checker marks, map crash counters, the popular-times miss count, speech model strikes,
+  update-checker marks (the "Show what's new after updates" switch, `whats_new_after_update`, is a
+  choice and goes in the file), map crash counters, the popular-times miss count, speech model strikes,
   the simulators, the Google session (`google_session_started`, `browser_viewport`,
   `google_limited_session`), the cached sun position, and the
   location and notification permission prompts, the Android Auto card's answer
