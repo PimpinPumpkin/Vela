@@ -426,6 +426,10 @@ off the list when it has been.
   its "then", skips the turns the car has made, keeps a stop's announcement, and one fix says one
   line for a turn (SPEC 4.6, `NavEngine.carrySaid`): unit and session tests. Not yet heard on a
   drive.
+- The time left is graded by the trip still ahead, on the phone and the car (SPEC 4.2, Traffic
+  grade, `TripTraffic`): a fresh same-course re-check's figures, else the route's scaled to what
+  is left and light with no stretch ahead. Unit and session tests; builds. Not yet seen on a
+  drive or the car.
 
 - A match whose road pieces came back late takes the tiles' street names and marks the route
   short of names, so a re-check renames it (SPEC 4.2, `StretchNamer`). A stand-in waits for

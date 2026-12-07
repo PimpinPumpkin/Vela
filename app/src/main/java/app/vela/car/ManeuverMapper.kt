@@ -256,8 +256,9 @@ object ManeuverMapper {
     /** Destination ETA estimate: remaining distance, remaining time, and arrival wall-clock. */
     /** [tripText] is a line the host shows with the estimate ("To Davis Food Co-op" while a stop
      *  is ahead); it needs car API level 5, so the caller passes it only there. */
-    /** [traffic] is the route's traffic grade (`Route.trafficGrade`); it colors the time left as
-     *  the phone's drive bar colors it: green when traffic is light, yellow, then red. */
+    /** [traffic] is the grade of the trip ahead (`NavSession.State.tripTraffic`, the phone's drive
+     *  bar's too); it colors the time left as the bar does: green when traffic is light, yellow,
+     *  then red. */
     fun destinationEstimate(remainingMeters: Double, remainingSeconds: Double, nowEpochMillis: Long, imperial: Boolean, tripText: String? = null, traffic: app.vela.core.model.TrafficGrade? = null): TravelEstimate {
         // Clamp remaining ≥ 0 so a momentary NavEngine overshoot can't show a past arrival time.
         val remaining = remainingSeconds.coerceAtLeast(0.0)

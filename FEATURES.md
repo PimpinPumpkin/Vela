@@ -197,9 +197,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
-- The time left is green, amber or red by traffic: amber when traffic adds more than 15% and at
-  least 2 minutes, red more than 40% and at least 5 minutes, so a short trip a few seconds slow
-  stays green. The route list grades its times and traffic words the same way.
+- The time left is green, amber or red by the traffic on the trip still ahead: amber when
+  traffic adds more than 15% and at least 2 minutes, red more than 40% and at least 5 minutes, so
+  a short trip a few seconds slow stays green, and a jam behind you no longer counts. The route
+  list grades its times and traffic words the same way.
 - Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. Start
   pressed away from the route plans again from where you are, quietly.
 - A reroute that could not use Google's route in time, or whose route loops off the road and

@@ -238,6 +238,8 @@ data class MapUiState(
     // No connection for TRAFFIC_STALE_MS during a drive: the arrival time keeps its figure but
     // goes white, the color of no live traffic ([NavSession.trafficStale]).
     val trafficStale: Boolean = false,
+    // The last same-course re-check's figures for the trip ahead (NavSession.State.tripAhead).
+    val tripAhead: app.vela.core.nav.TripTraffic.Ahead? = null,
     // ALPR/Flock cameras counted near each route option (index-aligned with `routes`), for the route
     // picker's opt-in "passes N cameras" badge. Empty when the alert is off or not yet computed.
     val flockOnRoute: List<Int> = emptyList(),
@@ -470,9 +472,13 @@ data class MapUiState(
     val poiPackRegions: List<app.vela.offline.RoutingRegion> = emptyList(), // the pack catalog (revs/deltas)
     val poiPackInstalledRevs: Map<String, Int> = emptyMap(),                // installed pack revision per region
 ) {
-    /** The drive bar's traffic grade (`Route.trafficGrade`): none (a white arrival time) when the
-     *  traffic is stale. */
-    val etaTraffic: app.vela.core.model.TrafficGrade? get() = if (trafficStale) null else activeRoute?.trafficGrade
+    /** The drive bar's traffic grade, of the trip still ahead ([app.vela.core.nav.TripTraffic],
+     *  the car's too): none (a white arrival time) when the traffic is stale. */
+    val etaTraffic: app.vela.core.model.TrafficGrade? get() = tripTraffic().grade
+
+    /** [etaTraffic] with the figures it was graded from and their source, for the trip notes. */
+    fun tripTraffic(nowMs: Long = android.os.SystemClock.elapsedRealtime()): app.vela.core.nav.TripTraffic.Graded =
+        app.vela.core.nav.TripTraffic.grade(activeRoute, tripAhead, nav.traveledM, nav.remainingDistance, nowMs, trafficStale)
 
     /** The lists whose pins and shapes draw on the map: those switched on, and the open one
      *  ([app.vela.core.model.ListsOnMap.shown]). [lists] itself while every list is on. */
@@ -723,11 +729,14 @@ class MapViewModel @Inject constructor(
                     val s = _state.value
                     app.vela.diag.TripNote.add(
                         "eta: ${(s.nav.remainingDuration / 60).toInt()} min and ${(s.nav.remainingDistance / 1000).toInt()} km left, step ${s.nav.stepIndex}" +
-                            (s.activeRoute?.let { r ->
-                                r.trafficRatio?.let {
-                                    ", traffic x%.2f, %d s added, %s".format(java.util.Locale.US, it, (r.trafficDelaySeconds ?: 0.0).toInt(), s.etaTraffic?.name?.lowercase() ?: "stale")
-                                }
-                            } ?: ", no traffic figure") +
+                            s.tripTraffic().let { g ->
+                                // The figures the time left is graded from, and their source (TripTraffic).
+                                g.ratio?.let { ratio ->
+                                    ", traffic x%.2f, %d s added, %s, from the %s".format(
+                                        java.util.Locale.US, ratio, (g.delaySeconds ?: 0.0).toInt(), g.grade?.name?.lowercase() ?: "stale", g.source,
+                                    )
+                                } ?: ", no traffic figure"
+                            } +
                             ", ${s.activeRoute?.stretchesAhead(s.nav.traveledM) ?: 0} congestion stretches, source ${s.activeRoute?.source?.name}",
                     )
                 }

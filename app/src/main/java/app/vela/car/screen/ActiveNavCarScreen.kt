@@ -141,9 +141,11 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
             else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial, variants, narrow)
+        // The grade of the trip ahead, as the phone's bar takes it (TripTraffic).
+        val tripGrade = s.tripTraffic(android.os.SystemClock.elapsedRealtime(), deps.navSession.trafficStale).grade
         val estimate = ManeuverMapper.destinationEstimate(
             s.remainingDistance, s.remainingDuration, System.currentTimeMillis(), imperial,
-            traffic = s.route?.trafficGrade?.takeUnless { deps.navSession.trafficStale },
+            traffic = tripGrade,
         )
         // With a stop ahead the estimate on screen is the stop's, as on the phone's bar, named
         // where the host can show a line with it (car API 5).
@@ -154,7 +156,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             ManeuverMapper.destinationEstimate(
                 it.distanceM, it.seconds, System.currentTimeMillis(), imperial,
                 tripText = if (carContext.carAppApiLevel >= 5) carContext.getString(app.vela.R.string.nav_bar_to_stop, stopName) else null,
-                traffic = s.route?.trafficGrade?.takeUnless { deps.navSession.trafficStale },
+                traffic = tripGrade,
             )
         } ?: estimate
 

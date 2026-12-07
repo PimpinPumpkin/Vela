@@ -90,10 +90,16 @@ Material You colors on (`navBarLook()`). Its right slot holds Pause by default (
 the navigation bar"), or the step-list button with "Prefer buttons over swipes" on or on a keypad
 phone. With both wanted, the trip figures shrink to fit.
 
-The time left is green, amber or red by the route's traffic grade, the one the route list uses
-([chapter 5](05-routing.md)): amber needs the live time over 1.15 times the typical one and at
-least 2 minutes added, red over 1.4 times and at least 5 minutes. With no live traffic it is
-white.
+The time left is green, amber or red by the traffic on the trip still ahead of you, graded as
+the route list grades a route ([chapter 5](05-routing.md)): amber needs the live time over 1.15
+times the typical one and at least 2 minutes added, red over 1.4 times and at least 5 minutes.
+With no live traffic it is white. The route's own figures are the whole trip as it was fetched,
+so once a slow stretch was behind you they kept the time amber to the end. So the figures come
+from the last traffic recheck, a route from where you are, for 3 minutes after it came (rechecks
+come every 2 minutes or so); without one, from the route's own, its added time cut to the share
+of the trip left, and never amber or red with no slow stretch ahead of you. The car's time left
+takes the same grade from the same function (`TripTraffic`). The `eta:` trip note says which
+figures it used.
 
 A swipe or a tap on the grab bar opens the step list on the current step, with the driven steps
 grayed above it and a divider at each stop.

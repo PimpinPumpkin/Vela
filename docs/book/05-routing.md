@@ -395,7 +395,8 @@ beside it says the same: "heavy traffic" in red when the live time runs over 1.4
 typical time and adds at least 5 minutes, "moderate traffic" in amber over 1.15 times with at
 least 2 minutes, "light traffic" in green otherwise. The minutes keep a short trip green when a
 few seconds of traffic would push the ratio over the line. The drive bar and the car color the
-time left by the same grade. The two floors are remote dials (SPEC 4.2, Traffic grade).
+time left by the same thresholds, applied to the trip still ahead
+([chapter 11](11-drive-chrome.md)). The two floors are remote dials (SPEC 4.2, Traffic grade).
 
 `applyTraffic` puts Google's numbers on an open-router route. The calibration is Google's
 typical time over OSRM's free-flow time for the same course (clamped 0.5 to 3.0), and the

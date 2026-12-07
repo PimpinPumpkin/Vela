@@ -74,7 +74,15 @@ class NavSession @Inject constructor(
         /** The figures to the next stop, while one is ahead and measurable on this route; null on
          *  a drive with no stops left. The bottom bar shows these as its main figures. */
         val nextStop: NextStop? = null,
-    )
+        /** The last same-course re-check's figures for the trip ahead, which color the time left
+         *  while fresh ([TripTraffic], [tripTraffic]). */
+        val tripAhead: TripTraffic.Ahead? = null,
+    ) {
+        /** The grade of the trip ahead for the time left, the phone's and the car's
+         *  ([TripTraffic.grade]); [stale]: [NavSession.trafficStale]. */
+        fun tripTraffic(nowMs: Long, stale: Boolean): TripTraffic.Graded =
+            TripTraffic.grade(route, tripAhead, nav.traveledM, nav.remainingDistance, nowMs, stale)
+    }
 
     /** Distance and time to the next stop ([NavSession.nextStop]), the time carrying the same
      *  live-traffic calibration as the whole trip's. */
@@ -1245,6 +1253,15 @@ class NavSession @Inject constructor(
         return if (mark != null) carried.copy(stopCuedAtM = mark) else carried
     }
 
+    /** Keeps [fresh]'s live and typical times, a route from the car on [current]'s line, as the
+     *  figures for the trip ahead on that line ([TripTraffic.Ahead]). */
+    private fun aheadFrom(current: Route, fresh: Route) {
+        val ratio = fresh.trafficRatio ?: return
+        val delay = fresh.trafficDelaySeconds ?: return
+        val ahead = TripTraffic.Ahead(ratio, delay, SystemClock.elapsedRealtime(), current.polyline)
+        _state.update { if (it.route?.polyline === current.polyline) it.copy(tripAhead = ahead) else it }
+    }
+
     /** Drive [candidate] from here, a re-check's route on a line the car is on. */
     private fun adoptRecheck(candidate: Route, candidateEta: Double, remainingStops: List<NavStop>) {
         val cued = cuedStop(_state.value.nav)
@@ -1409,6 +1426,9 @@ class NavSession @Inject constructor(
             if (sameCourse && remaining > 120.0 && trafficAware) {
                 etaScale = (etaScale * candidateEta / remaining).coerceIn(0.5, 2.5)
             }
+            // A route from the car on the line being driven: its live and typical times are the
+            // trip's ahead, and they color the time left while fresh (TripTraffic).
+            if (sameCourse && trafficAware) aheadFrom(current, candidate)
             // A candidate that goes another way most often goes round a jam on the road being
             // driven. Google's own alternate in the same reply that keeps to this road carries
             // this road's time and traffic now, jam included: the arrival time follows it, and a
@@ -1420,6 +1440,7 @@ class NavSession @Inject constructor(
             if (courseEta != null && remaining > 120.0) {
                 etaScale = (etaScale * courseEta / remaining).coerceIn(0.5, 2.5)
             }
+            if (courseAlt != null && courseEta != null) aheadFrom(current, courseAlt)
             val baseline = courseEta ?: remaining
             // ABBREVIATED-STEPS SELF-HEAL: an OSRM blip mid-drive makes a reroute fall back to
             // Google's abbreviated steps (complete polyline, a fraction of the turns - the banner

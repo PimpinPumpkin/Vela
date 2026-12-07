@@ -1494,15 +1494,38 @@ MODERATE  ratio over 1.15 (MODERATE_RATIO)  and 120 s added or more (MODERATE_DE
 LIGHT     anything else
 ```
 
-A route without live traffic has no grade. The grade colors the drive bar's time left (red,
-amber, green; white with no grade, 10.2), the route list's times and the traffic word beside them
-(`trafficEtaColor`; "heavy traffic", "moderate traffic", "light traffic"), and the car's time
-left (`ManeuverMapper.trafficColor`, 10.6). The floors keep a short trip green until the traffic
+A route without live traffic has no grade. The grade colors the route list's times and the
+traffic word beside them (`trafficEtaColor`; "heavy traffic", "moderate traffic", "light
+traffic"). The floors keep a short trip green until the traffic
 costs real minutes: by the ratio alone a 3 minute trip 40 s slow (x1.21) is amber. The heavy
 floor keeps the ratios' proportion (300 / 120 against 0.4 / 0.15), so both floors hand over to
 the ratio near the same trip length: 800 s typical for moderate, 750 s for heavy. Both are
 dials (11.5): `trafficModerateDelaySec`, 0 to 900, and `trafficHeavyDelaySec`, 0 to 1,800 and
 never under the moderate one.
+
+During a drive the time left (the drive bar's, red, amber, green or white with no grade, 10.2,
+and the car's, `ManeuverMapper.trafficColor`, 10.6) takes the grade of the trip still ahead of
+the car, by the same thresholds (`TripTraffic.grade`, one function for both,
+`NavSession.State.tripTraffic`). The route's own figures describe the whole trip as it was
+fetched, so a slow stretch the car had passed kept the time amber to the end. The figures, in
+order:
+
+- A re-check's: a same-course candidate with live traffic, or Google's alternate on the road
+  being driven (4.6, Rechecks and faster routes), is a route from the car, so its live and
+  typical times are the trip's ahead. Its ratio and added seconds are kept
+  (`NavSession.State.tripAhead`, for the line they were read against, by identity) and graded for
+  `TripTraffic.FRESH_MS` (180 s) after they came. The re-checks come every 120 s spread by a
+  quarter, 150 s apart at most, so on a steady cadence the next figure lands before the last
+  ages out, with 30 s for its fetch; past that a re-check failed or was skipped (off route, an
+  offer on screen, re-checks off, the last 1.5 km) and the figure is for road the car may have
+  passed (3 minutes is 5.4 km at 30 m/s).
+- Otherwise the route's own: its ratio, with its added seconds scaled to the share of the route
+  still ahead (remaining distance over the route's length), and never above light while no
+  congestion stretch lies ahead of the car (`Route.stretchesAhead`).
+- None while the traffic is stale (`NavSession.trafficStale`) or the route has no live traffic.
+
+The trip's `eta:` note gives the figures graded and their source: `traffic x1.08, 40 s added,
+light, from the re-check`, `from the route`, or `from the route, no stretches ahead`.
 
 #### Congestion spans
 
@@ -3123,7 +3146,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
 
 - Same course, with traffic: the shown arrival time is recalibrated. `etaScale` is multiplied by
   candidate ETA over time left, clamped 0.5 to 2.5, applied where the state is published, and
-  reset to 1.0 on every route swap.
+  reset to 1.0 on every route swap. Its live and typical times, the trip's from the car, color
+  the time left while fresh (`NavSession.State.tripAhead`; 4.2, Traffic grade).
 - Same course, with traffic, nothing to heal: its congestion spans replace the current route's
   ahead of the car (`NavSession.liveSpans`, issue #973), carried onto the current line by where
   they lie (`RouteGeometry.transferSpans`); the driven part keeps its own, and a span the car is
@@ -3144,7 +3168,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   same-course candidate's does, its spans replace the current route's ahead of the car as above
   (`from Google's alternate on this road`), and its time is the baseline the candidate is
   measured against for an offer: saving and the 0.4 to 0.9 range both use it, so the two times
-  come from one answer. With no such alternate (a trip with stops gets none), the candidate's
+  come from one answer. Its live and typical times color the time left as a same-course
+  candidate's do. With no such alternate (a trip with stops gets none), the candidate's
   spans replace the current route's only on the stretch the two share, from the car to where the
   candidate leaves the line (`NavSession.partsAtM`: the last point read along the candidate
   every 25 m that lies within 35 m of the current line); past it the current route keeps its
@@ -4124,8 +4149,9 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
 #### Colors
 
 - The line is free-flow blue except where a traffic span colors it, as Google draws it and as the
-  car map does. The route's overall delay (`Route.trafficGrade`) colors the time left in the bar,
-  never the line, so a trip with no slow stretch reported is never amber end to end.
+  car map does. The delay of the trip ahead (`TripTraffic`, 4.2, Traffic grade) colors the time
+  left in the bar, never the line, so a trip with no slow stretch reported is never amber end to
+  end.
 - A piece takes its base color from the route, not from whether the piece has a span
   (`routeGradient(routeHasSpans =)`), so a paused drive's one color reaches every piece.
 - A paused drive draws the ahead line in `ROUTE_PAUSED_COLOR` (`#9C8AD6`), no spans, one color
@@ -8223,8 +8249,8 @@ or last chip scrolls the row all the way to that end.
   colors. The step sheet it opens into follows through `LocalStepsOnDark`.
 - The bar holds End, the trip figures and a right slot. End and Pause are 60 dp ringed
   `NavBarButton`s. `FitDuration` sets the time's digits semibold and its units regular and
-  shrinks to fit, with distance and arrival beneath. The time takes the route's traffic grade
-  (4.2, Traffic grade; `MapUiState.etaTraffic`): `TrafficRed`, `TrafficAmber`, or green
+  shrinks to fit, with distance and arrival beneath. The time takes the grade of the trip ahead
+  (4.2, Traffic grade; `MapUiState.etaTraffic`, `TripTraffic`): `TrafficRed`, `TrafficAmber`, or green
   (`#4CAF50` on a dark bar, `#188038` on a light one), and the bar's ink with no grade. The
   handle is a flat grab bar that also opens the step list on a tap.
 - The floating buttons (`NavFab`: overview, mute, search) and `NavRecenterPill` wear the bar's
@@ -8809,10 +8835,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   glyphs and dashes (10.2) at 1.25 px to the unit, white where the phone lights an arrow and gray
   elsewhere, and a `LaneDirection` is recommended when its arrow is lit. The lane strip grows the card, which
   shrinks the visible area that Zoom to the next turn frames the turn in, so the camera pulls
-  back out when it appears. The destination estimate's time left takes the route's traffic grade
-  (`Route.trafficGrade`, 4.2, as the phone's drive bar does): red, yellow (the car API allows only
-  its standard colors here) or green, and no color when the route has no live traffic or the
-  traffic is stale (`NavSession.trafficStale`).
+  back out when it appears. The destination estimate's time left takes the grade of the trip ahead
+  (`NavSession.State.tripTraffic`, 4.2, Traffic grade, the function the phone's drive bar uses):
+  red, yellow (the car API allows only its standard colors here) or green, and no color when the
+  route has no live traffic or the traffic is stale (`NavSession.trafficStale`).
   With a stop ahead the stop's time takes the same color: it describes the route, as the line
   does.
 - Every distance on the car (the turn card, the cluster's step, the time-left estimates, the

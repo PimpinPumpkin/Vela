@@ -234,6 +234,7 @@ internal class NavController(
                         nav = ns.nav,
                         maneuverText = ns.maneuverText,
                         activeRoute = if (ns.navigating && ns.route != null) ns.route else it.activeRoute,
+                        tripAhead = ns.tripAhead,
                         fasterRoute = ns.fasterRoute,
                         fasterSavingSeconds = ns.fasterSavingSeconds,
                         arrivedLabel = ns.destinationLabel,

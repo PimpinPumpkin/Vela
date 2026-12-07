@@ -42,8 +42,12 @@ class TrafficEtaColorTest {
 
     @Test fun `the drive bar takes the grade, and none while the traffic is stale`() {
         assertEquals(TrafficGrade.LIGHT, MapUiState(activeRoute = town).etaTraffic)
-        assertEquals(TrafficGrade.HEAVY, MapUiState(activeRoute = jammed).etaTraffic)
-        assertNull(MapUiState(activeRoute = jammed, trafficStale = true).etaTraffic)
+        // The bar grades the road still ahead: the jam must be ahead of the car to count.
+        val jamAhead = jammed.copy(trafficSpans = listOf(app.vela.core.model.TrafficSpan(3, 0.0, 1000.0)))
+        val start = app.vela.core.nav.NavState(remainingDistance = 1200.0)
+        assertEquals(TrafficGrade.HEAVY, MapUiState(activeRoute = jamAhead, nav = start).etaTraffic)
+        assertEquals(TrafficGrade.LIGHT, MapUiState(activeRoute = jammed, nav = start).etaTraffic)
+        assertNull(MapUiState(activeRoute = jamAhead, nav = start, trafficStale = true).etaTraffic)
         assertNull(MapUiState(activeRoute = none).etaTraffic)
     }
 }

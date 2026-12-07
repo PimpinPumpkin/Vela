@@ -121,6 +121,24 @@ class TrafficRecheckTest {
         s.stop()
     }
 
+    @Test fun `a same-course re-check's figures color the time left for the trip ahead`() {
+        val current = route(road(0.0), 600.0, 600.0, RouteSource.GOOGLE_HYBRID)
+        val (s, notes) = drive(current) { x ->
+            listOf(route(road(x), 580.0, 700.0, RouteSource.GOOGLE_HYBRID, listOf(TrafficSpan(3, 500.0, 400.0))))
+        }
+        val st = s.state.value
+        val ahead = st.tripAhead
+        assertNotNull("$notes", ahead)
+        assertEquals(700.0 / 580.0, ahead!!.ratio, 1e-9)
+        assertEquals(120.0, ahead.delaySeconds, 1e-9)
+        // The route as fetched is light; the trip ahead, as the re-check reads it, is not.
+        assertEquals(app.vela.core.model.TrafficGrade.LIGHT, st.route!!.trafficGrade)
+        val g = st.tripTraffic(ahead.atMs, stale = false)
+        assertEquals(app.vela.core.model.TrafficGrade.MODERATE, g.grade)
+        assertEquals(TripTraffic.FROM_RECHECK, g.source)
+        s.stop()
+    }
+
     @Test fun `a jam left out of one answer stays on the line and goes after the second`() {
         val current = route(road(0.0), 600.0, 600.0, RouteSource.GOOGLE_HYBRID)
         val (s, notes) = drive(current, 3) { k, x ->
