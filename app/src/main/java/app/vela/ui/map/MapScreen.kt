@@ -4196,7 +4196,7 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         // edges; the window clips the corners. The arrival clock is formatArrivalClock, which
         // follows the phone's 12/24-hour setting (Clock24).
         val next = state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
-        val roadOnly = next?.let { m -> m.ref?.takeIf { it.isNotBlank() } ?: m.road?.takeIf { it.isNotBlank() } }
+        val roadOnly = next?.let(::pipRoad)
         val secs = state.nav.remainingDuration
         androidx.compose.material3.Surface(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
@@ -4235,6 +4235,12 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
     }
 }
 
+/** The road the turn enters, as the mini map's headline: the road the turn card and the voice
+ *  name (its name, or its number with Road numbers first), shortened ("W Covell Blvd"), else the
+ *  route number. */
+internal fun pipRoad(m: app.vela.core.model.Maneuver): String? =
+    m.road?.takeIf { it.isNotBlank() }?.let(app.vela.core.util.RoadNameShort::shorten) ?: m.ref?.takeIf { it.isNotBlank() }
+
 /** The older picture-in-picture layout, kept as a setting (`PipTurnCard`): a turn card across the
  *  top, the trip's time left and arrival along the bottom. */
 @Composable
@@ -4272,7 +4278,7 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                     )
                     // The road the turn enters, not the whole sentence: "Turn left o..." said
                     // nothing at the mini map's width; "County Rte E8" does.
-                    val roadOnly = next?.let { m -> m.ref?.takeIf { it.isNotBlank() } ?: m.road?.takeIf { it.isNotBlank() } }
+                    val roadOnly = next?.let(::pipRoad)
                     Text(
                         roadOnly ?: state.maneuverText,
                         style = if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,

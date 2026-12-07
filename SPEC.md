@@ -8439,7 +8439,9 @@ reuses it.
 - Picture-in-picture: everything after the map call is inside one `if (!pipUi)` gate. The map's
   compass and all gestures are off in PiP, because the system's taps on the window reach the map
   as gestures and detach the follow camera. No PiP while a car session is up
-  (`CarBridge.liveState`): the phone's map would render beside the car's.
+  (`CarBridge.liveState`): the phone's map would render beside the car's. Both PiP layouts name
+  the turn by the road it enters (`pipRoad`): `Maneuver.road`, shortened, as the card and the
+  voice name it, else the route number.
 - Over the lock screen: while a drive runs and is not paused, and Settings > Navigation "Show the
   drive on the lock screen" is on (`LockScreenNav`, on by default), `MainActivity` shows over the
   lock screen (`setShowWhenLocked`; the window flag on Android 8.0), so the power button wakes the
