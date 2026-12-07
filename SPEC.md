@@ -4128,9 +4128,10 @@ placement re-runs on every frame the camera rotates. On a Pixel 4a Davis demo dr
 seconds ran 40 to 49 fps with all layers and 48 to 60 with it. No one layer group carries the cost.
 
 - While the bearing error is at least `START_DEG` (15) for `ARM_FRAMES` (3) frames in a row,
-  every visible symbol layer is hidden except the street names (`highway-name-major`, `-minor`,
-  the shields, exit numbers, the `vela-nav-` callouts) and the arrow. They return once the error
-  stays under `CALM_DEG` (4) for `SETTLE_MS` (1 s).
+  every visible symbol layer is hidden except the street names and shields under every look's
+  ids (`TurnDeclutter.keeps`), exit numbers, the `vela-nav-` callouts, the arrow and the turn
+  arrows' heads (`vela-turn-arrows-head*`, symbols; their shafts are lines and stay anyway). They
+  return once the error stays under `CALM_DEG` (4) for `SETTLE_MS` (1 s).
 - Only layers visible when the hide began are touched. The open places layers are re-filtered
   by `applyOpenPlacesHidden` after a restore. The overview takes the layers back first.
 - Each flip re-lays out the layers' sources, a 60 to 200 ms map frame. With the
@@ -6552,12 +6553,13 @@ installed after the theme pass. They carry the sign's colors in every palette.
 `vela-exit-shield` adds motorway exit numbers from z12.5, above the basemap's road shields, or its
 road names on a look without them (Fiord, Black).
 
-A drive hides the basemap's three shield layers: every numbered road in view carried them, the
-other carriageway's too. The driven road gets its own instead (`core/nav/RouteShields`, layer
-`vela-nav-shields`): from the steps' refs and mid-leg renames, one shield `FIRST_AFTER_M`
-(350 m) into each numbered stretch of `MIN_STRETCH_M` (900 m) or more, then every `EVERY_M`
-(1,600 m), none within `END_CLEAR_M` (300 m) of its end. A business or alternate route
-(`routeQualifier`) gets none, and a letter written against the number stays ("31W"). Computed once per route in
+A drive hides the basemap's road numbers (Liberty's, Bright's and Positron's three shield layers,
+Fiord's `highway_ref`): every numbered road in view carried them, the other carriageway's too.
+The driven road gets its own instead (`core/nav/RouteShields`, layer `vela-nav-shields`): from
+the steps' refs and mid-leg renames, one shield `FIRST_AFTER_M` (350 m) into each numbered
+stretch of `MIN_STRETCH_M` (900 m) or more, then every `EVERY_M` (1,600 m), none within
+`END_CLEAR_M` (300 m) of its end. A business or alternate route (`routeQualifier`) gets none,
+and a letter written against the number stays ("31W"). Computed once per route in
 `MapSurface`, drawn with the same images, placed under the signs and callouts so those win a
 collision. Hidden in the overview with the other `vela-nav-` layers.
 
@@ -6726,6 +6728,10 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 - `highway-name-path` is filtered to class path with subclass path, bridleway, cycleway or
   pedestrian, and never `indoor`. Liberty names every footway and indoor corridor while their
   lines are hidden: 26 fps at z20.5 in downtown Montreal, 43 with the layer hidden.
+- In a drive the basemap's road names are hidden under every look's ids (`ROAD_LABEL_LAYERS`:
+  Liberty's, Bright's and Positron's `highway-name-*`, Fiord's and Black's `highway_name_*`), and
+  the cross-street bubbles name the streets, so no street is named twice, along the road and in
+  its bubble.
 
 #### Route line
 

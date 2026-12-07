@@ -455,7 +455,8 @@ puts them back along their lines. Water names draw under the roads and the route
 drive or not, so a road crossing a river covers the name the way a bridge would.
 
 In a turn, `TurnDeclutter` hides every symbol layer except street names, shields, exit numbers,
-the callouts and the arrow, because symbol placement re-runs on every frame the camera rotates.
+the callouts, the arrow and the turn arrows' heads, because symbol placement re-runs on every
+frame the camera rotates. The names and shields are kept under every look's layer ids.
 On a Pixel 4a Davis demo drive at 3x, turn seconds ran 40 to 49 fps with all layers and 48 to 60
 without. The hide starts when the bearing error holds `START_DEG = 15` for three frames and ends
 after 1 s under `CALM_DEG = 4`. "Simplify the map in turns" (Settings > Performance, on by

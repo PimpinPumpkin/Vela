@@ -1168,6 +1168,9 @@ off the list when it has been.
 - The network location is asked only until the GPS settles and when it goes quiet, and the phone
   map, the car session and the car map share one request (SPEC 4.6, Fixes). Unit tests for the
   gate. Not yet seen indoors on a phone, in a tunnel, or on Android Auto.
+- In a turn the turn arrows keep their heads, and on Fiord and Black the drive hides the basemap's
+  road names and numbers as on Liberty (SPEC 4.7b, Turns; 6.3, Street names). Unit tests for the
+  kept layers. Not yet seen on a drive in those looks.
 
 ### Open from the October 2026 audit
 

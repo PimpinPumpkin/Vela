@@ -2021,7 +2021,7 @@ fun VelaMapView(
         runCatching {
             (
                 listOf(
-                    "highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us",
+                    "highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us", "highway_ref",
                     "vela-bikeroutes", "vela-trails", TRANSIT_LAYER,
                     // Neighborhood/hamlet titles (2026-07-16): the read-by-nobody label tier.
                     // WATER names deliberately STAY (user 2026-07-16: liked them, and rivers are
@@ -8238,8 +8238,9 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
     // doubled label ("2nd Street" along the road right under its own bubble, device-caught
     // 2026-07-17), and hiding the basemap set is placement work saved every frame (Google hides
     // them in nav too). Restored the moment nav ends.
-    val basemapNames = listOf("highway-name-path", "highway-name-minor", "highway-name-major")
-    basemapNames.forEach {
+    // Every look's road names: Fiord and Black name theirs highway_name_*, and kept up they drew
+    // each street twice beside its bubble.
+    ROAD_LABEL_LAYERS.forEach {
         style.getLayer(it)?.setProperties(PropertyFactory.visibility(if (on) Property.NONE else Property.VISIBLE))
     }
     if (!on) {
