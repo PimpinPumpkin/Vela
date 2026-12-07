@@ -9,10 +9,15 @@ import kotlin.math.roundToInt
 /**
  * Distance-unit preference. Backed by Compose state so reads inside composables
  * (via [formatDistance]) recompose when it flips, and persisted so it sticks.
- * Defaults to imperial where roads are signed in miles (US, UK, Liberia, Myanmar), metric elsewhere.
+ * Defaults to imperial where roads are signed in miles (`RegionRules.MILES`), metric elsewhere.
  */
 object Units {
     val imperial = mutableStateOf(false)
+
+    /** The phone's region ("US", "GB"), or null when it gives none: the speed sign's look follows
+     *  it (`RegionRules.rectangleSpeedSign`). */
+    @Volatile var region: String? = null
+        private set
 
     fun init(context: Context) {
         // The DEVICE's locale, not the JVM default: AppLocale.wrap runs before this (in
@@ -21,7 +26,8 @@ object Units {
         // the moment its owner touched the language picker (seen on the P4a, 2026-09-12).
         val country = android.content.res.Resources.getSystem().configuration.locales.get(0)?.country
             ?: Locale.getDefault().country
-        val default = country in setOf("US", "GB", "LR", "MM")
+        region = country?.takeIf { it.isNotBlank() }
+        val default = app.vela.core.nav.RegionRules.milesByDefault(country)
         imperial.value = prefs(context).getBoolean(KEY, default)
     }
 

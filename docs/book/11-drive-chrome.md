@@ -236,8 +236,8 @@ traffic, light, sign, crossing, hump or camera (`RouteBar.Model.shown`).
   stop sign's octagon, 16 dp tall. Cameras, level crossings and speed humps are badges beside
   it, so a badge never covers congestion.
 - With "Warn before the speed limit drops" on, a sharp drop in the limit is the new limit's sign
-  beside the track: a red-ring disc in km/h, a black-edged rectangle in mph
-  ([chapter 4](04-navigation.md)).
+  beside the track: a black-edged rectangle in the US, a red-ring disc elsewhere, the UK's
+  miles included, as on the speed box ([chapter 4](04-navigation.md)).
 - A mark must lie within 40 m of the line, and a plate camera must face the route
   ([chapter 3](03-cameras.md)).
 - Marks within `PIN_MERGE_M = 60` m merge, and the kind that says most wins: limit drop, camera,

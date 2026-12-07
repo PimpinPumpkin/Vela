@@ -4328,6 +4328,13 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
 - The speed box (`NavCorner`) shows from the first fix, standing still too, above the bar in
   portrait (the bar's measured height, `DrivingBar.heightPx`, plus 16 dp) and right of it
   in landscape (`DrivingBar.rightPx` plus 10 dp), under "Show speed and speed limit".
+- The limit sign beside the speed, on the phone, the car and the route bar, follows the phone's
+  region (`RegionRules.rectangleSpeedSign`, read from the system locale at launch as `Units.region`):
+  the white "SPEED LIMIT" rectangle in the US and its territories, the red ring everywhere else,
+  the UK's miles included. With no region the units decide, the rectangle with miles (switch
+  `speedSignByRegion`, off restores that). "Use miles" defaults on where roads are signed in miles
+  (`RegionRules.MILES`: US, GB, LR, MM). Neither knows the country of the road being driven: Vela
+  has no country for a route.
 - `SearchGates.drivingChrome` says when the chrome draws: the mode on, nothing owning the
   screen (no drive, search page, place, results, directions, steps, pick, replay, arrival,
   Street View, area pick, drawing or resume prompt). `fabChromeOk` is false while it draws, so
@@ -9263,7 +9270,8 @@ or last chip scrolls the row all the way to that end.
   bitmaps (`trafficLightBitmap`, `stopSignBitmap`) on the track, `MINI` (16 dp) tall; cameras,
   crossings and humps are `BADGE` (26 dp) discs beside it with their glyphs (issue #828). A
   speed limit drop (`Mark.LIMIT_DROP`, the top merge priority) is the new limit's sign at badge
-  size: a red-ring disc in km/h, a black-edged rectangle in mph, the number sized in dp.
+  size: a black-edged rectangle in the US, a red-ring disc elsewhere (4.7, the speed box), the
+  number sized in dp.
 - Search along the route is a page (`NavSearchChips`): the whole screen in portrait, the left
   column over a dimmed map in landscape, where a tap on the dimmed part closes it. It has a
   search field, `QuickCategories.forDrive()` as tiles three to a row with fuel and charging
@@ -9834,8 +9842,8 @@ car does not gray Vela out while in gear.
   on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
   own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a
   speedometer. The spoken speeding alert is a separate setting. The car's limit sign follows the
-  phone's: the "SPEED LIMIT" rectangle in miles, the red-ring disc in kilometers, and a red
-  number past 3 mph or 5 km/h over.
+  phone's (4.7, the speed box): the "SPEED LIMIT" rectangle in the US, the red-ring disc
+  elsewhere, and a red number past 3 mph or 5 km/h over.
 - The guidance voice is band-limited by the protocol: the Android Auto guidance stream is 16 kHz
   mono.
 - Gearslip, a separate app that stands in for Android Auto on the phone, cannot take another
@@ -10413,6 +10421,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |

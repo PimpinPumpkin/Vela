@@ -1328,7 +1328,7 @@ class CarMapRenderer(
             if (limit <= 0) return
             limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
             val ly = cy
-            if (imperial) {
+            if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
                 val hw = 34f * k; val hh = 44f * k
                 val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 16f - hw
                 val sign = RectF(lx - hw, ly - hh, lx + hw, ly + hh)

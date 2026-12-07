@@ -70,6 +70,29 @@ class WorldRulesTest {
 
     // ---- Units ----
 
+    @Test fun `miles are the default only where roads are signed in miles`() {
+        for (c in listOf("US", "GB", "LR", "MM")) assertTrue(c, RegionRules.milesByDefault(c))
+        for (c in listOf("IE", "AU", "NZ", "IN", "ZA", "JP", "CA", "FR", "DE", "NL", "ES", "IT", "SE", "PL", "BR", "MX", "KR", "CZ", "IL")) {
+            assertFalse(c, RegionRules.milesByDefault(c))
+        }
+        assertFalse(RegionRules.milesByDefault(null))
+    }
+
+    @Test fun `the speed sign is the American rectangle only in the US, the UK in mph gets the ring`() {
+        assertTrue(RegionRules.rectangleSpeedSign("US", imperial = true))
+        assertTrue(RegionRules.rectangleSpeedSign("PR", imperial = true))
+        assertFalse(RegionRules.rectangleSpeedSign("GB", imperial = true))
+        assertFalse(RegionRules.rectangleSpeedSign("IE", imperial = false))
+        assertFalse(RegionRules.rectangleSpeedSign("CA", imperial = false))
+        // A region the phone does not give keeps the old rule: the rectangle with miles.
+        assertTrue(RegionRules.rectangleSpeedSign(null, imperial = true))
+        assertFalse(RegionRules.rectangleSpeedSign(null, imperial = false))
+        // Switched off, the units decide, as before.
+        TuneOverride.reader = { k -> if (k == "speedSignByRegion") 0.0 else null }
+        assertTrue(RegionRules.rectangleSpeedSign("GB", imperial = true))
+        assertFalse(RegionRules.rectangleSpeedSign("US", imperial = false))
+    }
+
     @Test fun `distances are said in the units of the country's signs`() {
         val en = EnNavStrings
         // A km country: meters, then kilometers; never miles or feet.

@@ -6831,7 +6831,8 @@ private fun SpeedWidget(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
             if (limitDisp != null) {
-                if (imperial) {
+                // The American rectangle in the US, the red ring elsewhere, the UK's miles included.
+                if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
                     Surface(
                         shape = RoundedCornerShape(7.dp),
                         color = Color.White,
