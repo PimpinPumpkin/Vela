@@ -2051,7 +2051,11 @@ through what the plan avoided. They apply to DRIVE.
   flock counts run again. A route set that changed while the request ran is left alone. An
   avoiding route tagged `avoidNotHonored` says nothing. A drive started on the "No tolls" row
   avoids tolls in its own reroutes and rechecks (`RoutingPrefs.tripAvoidsTolls`), as "Avoid tolls
-  this trip" does, so a recheck never offers the tolled route back as faster.
+  this trip" does, so a recheck never offers the tolled route back as faster. The open route's
+  summary in the chooser carries its toll note too ("Fastest · via I-80 · May have tolls"), as
+  Google's card does. The
+  switch is in Settings > Navigation and in the list of Google uses under Settings > Privacy
+  (`NoTollRouteRow`, 12).
 - Toll prices (`Tolls`, `routeTollText`): a route on a road in the toll file shows "Toll about $A
   to $B + $C fee" in place of "May have tolls". Google's reply gives no toll price. The file
   (`tolls.json`, the table in 7.1) holds each road's OpenStreetMap lines in the direction of traffic and
@@ -2073,7 +2077,9 @@ through what the plan avoided. They apply to DRIVE.
   (`TollTransponder`, off by default) drops the fee. The leaving time is now, the "Depart at"
   time, or the "Arrive by" time less the route's time (`DepartPick.timed`), and never before now.
   The toll is worked out off the main thread once per route, file and picked time
-  (`TollFile.generation`).
+  (`TollFile.generation`, a `StateFlow`: a worker loads the file, and snapshot state first made
+  there throws in a composition already under way). `routeTollPriced` reads the picked time
+  (`DepartPick`, snapshot state) on the main thread for the same reason.
 - The toll file: `{version, generated, note, roads: [...]}`, a road `{id, name, currency, zone,
   box: [S,W,N,E], kind, lines_source, lines, periods}` with `kind` `distance` or `crossing` and
   `currency` `CAD` (a road of another kind or currency is left out), and a period `{effective,
@@ -3085,8 +3091,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   14 m/s a pair 60 m apart loses the first street, at 16 m/s both (`NavEngineChainTest`). Which
   form is said depends on where the fix lands inside the turn-now point, so `upcomingPrompts`
   prepares the form at that point and the form one fix (1 s) inside it when the two differ.
-- English says an imperial distance in feet, to the nearest 50, under 800 feet; to the nearest
-  100 and at most 1000 from there to 1,150 feet (`EnNavStrings.spokenDistance`); then "a quarter
+- English says an imperial distance under 800 feet as every table does (9.1); then to the nearest
+  100 feet and at most 1000 up to 1,150 feet (`EnNavStrings.spokenDistance`); then "a quarter
   mile", "half a mile" and "three quarters of a mile", then miles. Google, on the same fixtures:
   "800 feet" about 280 m out, "1,000 feet" 330 to 410 m out, "a quarter mile" from 480 m.
 - CONTINUE and STRAIGHT are silent unless their lanes show a real fork
@@ -8460,6 +8466,15 @@ destinations (`spokenSign`), writes "Take the ramp ..." as "Ramp", "Take exit 72
 the sign (`signRef`): "Take exit 72B toward CA 113 North: Woodland" is "Exit 72B toward CA 113 N".
 Other heads keep their words. A language without its own `cue` gets `spokenSign`.
 
+Every table rounds a spoken distance the same way (`spokenDistance`): under 100 feet to the
+nearest 10, at least 10; under 800 feet to the nearest 50; then miles to a tenth. Under 950 m to
+the nearest 10 m, then kilometers to a tenth. English has its own steps between 800 feet and a
+mile (4.6, Guidance). German's unit words are dative, since `inThen` always frames them ("In 400
+Metern"), and one unit is "einem Kilometer" or "einer Meile". German's `thenNext` puts the verb
+straight after "dann", so a destination line reads "dann liegt Ihr Ziel links". Hungarian's
+article before a number follows how the number is said: "az" before a number led by a 5 and
+before a 1 said "egy" or "ezer" (1, 1000 to 1999), else "a" ("a 13 kijáratnál").
+
 Speech defaults to an in-process neural voice: the bundled sherpa-onnx runtime with a downloaded
 Piper model (`PiperSynth` behind the `:core` `NeuralSynth` seam). About 40 catalog voices install
 to `filesDir/piper/<id>/`; the installed set is derived from the filesystem, so a partial
@@ -9003,7 +9018,10 @@ reuses it.
   theme: light, dark or AMOLED); satellite is a drawn green and gray patch; a detail tile is the
   app's glyph for it on a disc that fills `primary` while on. The button takes `primary` while
   satellite, traffic, transit or terrain is on. The gate that shows the button stays in
-  `MapScreen`.
+  `MapScreen`: on the browse map, and beside a place sheet whose measured top edge clears the
+  button (`SheetEdge`, in landscape always); never with search, directions, the area picker, a
+  drive, a replay, driving mode, Choose on map or Street View (open or loading, from a place, a
+  link or a map tap) up, nor over the results list in portrait.
 - `VelaProgressBar` (`ui/VelaProgress.kt`) is the only progress bar: rounded ends, null progress
   means indeterminate. `VelaProgressBarOf` takes the value as a lambda, so an animating bar is
   read in the draw phase.
@@ -9216,7 +9234,10 @@ or last chip scrolls the row all the way to that end.
   name stays ("Supreme Court Dr"). A name with a lowercase word English does not use ("Rue de la
   Place") is another language's and stays whole. The turn card and its "then" line shorten the road inside their text the same way
   (`RoadNameShort.inText`, the maneuver's `road`), and so does the car's step and its "Continue
-  on" (issue #837). The voice keeps the full words: it speaks `maneuverText`, not the card.
+  on" (issue #837). `inText` also cuts a compass word right after a route number to its letter,
+  a sign's destination included, as the sign reads ("toward I 80 West" is "toward I 80 W";
+  `routeCardinals`, English); a direction word in a town's name stays. The voice keeps the full
+  words: it speaks `maneuverText`, not the card.
 
 #### Route picker
 
@@ -9324,6 +9345,10 @@ The whole UI works with a five-key D-pad and no touchscreen.
   with a fake touchscreen gets D-pad behavior on its first key press through `rememberDpadMode`.
 - `AdaptiveDensity.wrap`, chained first in both `attachBaseContext`s, shrinks the density so a
   narrow screen reports `MIN_WIDTH_DP` (360 dp) of width. At 360 dp and above it does nothing.
+- The search field cannot take focus until it is armed (`SearchBar.armFirst`): by OK in
+  `dpadMode`, and by a tap on Android 8.x (API 26 and 27), which gives focus to the first
+  focusable view when the window opens and whenever focus is cleared, in touch mode too. On the
+  map the field is that view, so every way out of search would open it again.
 - `adb shell input text` and `keyevent` flip the live input mode to Keyboard, which disables the
   unarmed search field. That is the test tool's effect.
 - Map keys (`ui/MapKeys`): one key code per action, 0 for none, set in Settings > Navigation by
@@ -9493,6 +9518,15 @@ icons while it is up and draws a top gradient under the status bar.
 with the `NAVIGATION` and `FEATURE_CLUSTER` categories, `automotive_app_desc.xml` with
 `<uses name="template"/>`, the `androidx.car.app.*` permissions and `minCarApiLevel=1`. It uses
 the same `:core` singletons as the phone (`CarDeps`).
+
+Android Automotive runs the phone app itself. Its home screen starts whatever answers `MAIN` +
+`DEFAULT` + `APP_MAPS` in its map pane, and "open maps" on a phone resolves the same way. That
+filter is on two activity aliases of its own, `MapsPanel` and `MapsPanelGeneric`, kept off the
+launcher icons, and `AppNameAlias` enables the one that matches the "call it just Maps" name
+(`syncPanel`, also at launch). `MainActivity` is `singleTask` with `resizeableActivity` and
+`allowEmbedded`, so Android Automotive 10 and 11 can keep it inside the pane (`ActivityView`);
+without them the car starts it full screen. Every entry carries `distractionOptimized`, so the
+car does not gray Vela out while in gear.
 
 - The host validator is `ALLOW_ALL_HOSTS_VALIDATOR`. The gate is on the phone: on connect the
   Android Auto app asks the Play Store for the app's owners and denies a package Play never
