@@ -36,6 +36,19 @@ says so.
   zoom buttons; Simulate my location switched with no freeze; and no stall from the
   building-overlay check after a wake, with Settings over the followed map, or after a drive
   ended on the car screen (`OverlayGate`).
+- The car map is a live map (Gearslip #99, issue 179): a `MapView` on a `VirtualDisplay` on the
+  car's surface at up to 60 frames a second, in place of `MapSnapshotter` stills that topped out
+  near 14, with snapshots as the fallback (SPEC 10.6). Seen on AARE's car preview on an Android 14
+  emulator at the Wilmington fixture (the landing, results, the route preview, Go and a demo drive,
+  day and night, resizes, screen changes, the screen off and on, the dial both ways), where the
+  snapshot path crashes in the emulator's GL driver as a drive starts and the live map does not.
+  Seen on a Pixel 4a through the Desktop Head Unit (December 6) on demo drives from Davis to
+  Sacramento at 1280 by 720 and 800 by 480: a median 56 to 58 frames a second against 12.6 for
+  snapshots; pan, pinch and fling injected on Android Auto's display; the split view; the forced
+  fallback (`carLiveMap` 0) and back. While a car is connected the phone shows a card in place of
+  its map: the car's map held 57 with the phone's screen on, against 52 overall and 33 to 37 in
+  dense stretches with the phone's map drawing too; "Show map here", the map's return when the car
+  disconnects, and Settings > Android Auto > "Show the map on the phone too" were seen there.
 - Lights and stop signs in directions, on by default: heard on the December 5 drives, at 3 of 10
   turns on one of them.
 - Bike-share stations on the map and bike-share trips on the Bike tab (SPEC 8,

@@ -499,6 +499,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   speed badge, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
   categories, and Search with nothing typed lists them too.
+- The car map is a live map that moves smoothly, up to 60 frames a second.
+- While the car shows Vela, the phone shows the next turn in place of its map, so the car's map runs
+  smoother. "Show map here" brings the phone's map back until the car disconnects, and Settings >
+  Android Auto "Show the map on the phone too" keeps it.
 - The car map has the phone's parking lot, plaza, field and trail fills, and shows the traffic
   layer when it is on.
 - With no internet, the car map draws a downloaded region, as the phone's map does.
@@ -553,7 +557,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Recorded trips and diagnostics
 
 - "Save my trips (for replay)" records drives on the phone, and drives started on the car screen
-  while Vela's map is open on the phone. A new install turns it on from its
+  while Vela is open on the phone. A new install turns it on from its
   first screens, with "Delete drives after 30 days" on too; older installs keep their setting.
   Replay, rename or delete them. "Select trips", or a long press on one, picks several to share
   or delete together.

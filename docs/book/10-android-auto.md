@@ -23,6 +23,12 @@ with nothing typed lists the same destinations with their addresses, like Google
 With "Turn the map as you drive" off on the phone, or "Keep north up" on, the map stays north up. The traffic layer from the phone's map shows here when
 it is on, and the car's settings have a switch for it.
 
+While the car shows Vela, the phone shows a card in place of its map, as Android Auto and CarPlay
+apps do: "Vela is on your car screen", the next turn in large type during a drive, and "Show map
+here", which brings the phone's map back until the car disconnects. The map comes back by itself
+when the car disconnects. Settings > Android Auto > "Show the map on the phone too" keeps it every
+time.
+
 Whether Vela is listed depends on how it was installed. Android Auto refuses an app that Google
 Play does not own, and Vela is not on Play. [The install gate](#the-install-gate) says what is
 known. [docs/ANDROID-AUTO.md](../ANDROID-AUTO.md) is the user guide.
@@ -190,13 +196,34 @@ MapLibre reports a render error. `VelaCar` at debug level logs its frame rate on
 
 On a Pixel 4a through the Desktop Head Unit, on a demo drive from Davis toward Sacramento with
 the phone's screen off, the live map drew a median 56 frames a second against 12.6 for snapshots,
-and the app used about half the CPU (85% of one core against 184%). With the phone's own map
-drawing at the same time the live map's median was 38. On an emulator whose GL runs in software
-both draw about six frames a second; the emulator's GPU is the limit there.
+and the app used about half the CPU (85% of one core against 184%). The phone's own map drawing at
+the same time costs it frames, which is why the phone shows a card instead (below). On an emulator
+whose GL runs in software both draw about six frames a second; the emulator's GPU is the limit
+there.
 
 The route lines and arrows are in the map's draw-order table ([SPEC 6.3](../../SPEC.md), Draw
 order) and go where the phone puts its route: under every label, above the roads, bridges and
 buildings. The table's test replays them on each look's car style.
+
+### The phone while a car is connected
+
+The phone's map is a second MapLibre map, with its own GL thread, and during a drive a frame loop
+that moves its camera every frame. Covering it would not stop either: a view under a card
+still draws, and the loop still runs. So while a car session is up (`CarBridge.liveState`)
+`VelaRoot` takes the whole map screen out of composition and shows `CarPhoneCard` in its place.
+The phone's `MapView` is destroyed with it, and nothing on the phone draws but the card, which
+changes when its turn text does. The card leads as the turn card does: off the route it says
+Rerouting or No signal instead of the turn just missed, and away from a GPX track it gives the way
+to the track. The map screen's saved state is kept for its return, and the map
+itself loads again as at a launch, when the car disconnects or on "Show map here". That choice
+lasts for the session (`CarBridge.session` counts them). With the map screen gone, the drive's
+keep-screen-on flag goes too, and the phone's screen times out as usual.
+
+On a Pixel 4a through the Desktop Head Unit, on a demo drive from Davis to Sacramento with the
+phone's screen on, the car's live map held a median 57 frames a second with the card up, against
+58 with the screen off. With the phone's map drawing beside it the median was 52 over the drive and
+33 to 37 in the dense stretches, and the app used three to five cores against about one with the
+card.
 
 The style itself carries what the phone adds to Liberty at runtime. The snapshotter can set a
 layer's properties but cannot add one, so `CarStyle` writes the phone's extra layers into the
@@ -605,16 +632,18 @@ phone. It says nothing about the gate either.
 
 - On a head unit that runs the ownership check, a plain sideload of Vela is not listed. With
   sandboxed Play no install of Vela is.
-- The live map runs a second MapLibre map beside the phone's. With the phone's screen off the
-  phone's map is stopped; with Vela in picture-in-picture over a phone-side host, both draw.
+- With "Show map here" or "Show the map on the phone too", the phone's map draws beside the
+  car's, and the car's map loses about a third of its frames on a Pixel 4a. The switch is on the
+  Android Auto settings page, which is offered only with the readiness check turned on
+  (`carReadiness`).
 - Only typed search has an offline fallback. Nearby needs a connection.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
   it gets no lights, signs or speed camera dots, no closing-soon, bridge or limit drop alert, it
   records no trip and it cannot be resumed after the app is killed. Its speeding and camera alerts
-  run from the car's fixes, with speed cameras only where the road features are baked. With the
-  phone's map open, the controller records it and keeps it for a resume as a drive started on
-  the phone.
+  run from the car's fixes, with speed cameras only where the road features are baked. With Vela
+  open on the phone, its map or the card that stands in for it while a car is connected, the
+  controller records it and keeps it for a resume as a drive started on the phone.
 - The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
   and the car does not.
 - The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own

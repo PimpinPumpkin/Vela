@@ -15,7 +15,7 @@ class SettingsBackupTest {
         for ((file, k) in listOf(
             "vela_settings" to "theme_mode", "vela_settings" to "voice_volume", "vela_settings" to "ui_font_name",
             "vela_settings" to "saved_pin_tip_done", "vela_settings" to "faster_route_auto",
-            "vela_settings" to "faster_route_min_save", "vela_units" to "imperial",
+            "vela_settings" to "faster_route_min_save", "vela_settings" to "car_phone_map", "vela_units" to "imperial",
             "vela_onboarding" to "welcome_done", "vela_onboarding" to "donate_prompt_done", "vela_onboarding" to "voice_prompt_done",
             "vela_onboarding" to "whats_new_after_update",
             "vela_notices" to "dismissed", "vela_voice_level" to "en_US-amy:0",

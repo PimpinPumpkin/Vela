@@ -164,8 +164,9 @@ To do, in order:
 3. Run the instrument-cluster session (`ClusterSession`) in a car with a cluster display. No
    car has run it. The Desktop Head Unit's cluster option forwards turn data only, and that
    works.
-4. Check the car map gestures (pan, pinch, fling) on a head unit. The Desktop Head Unit takes
-   taps only.
+4. Check the car map gestures (pan, pinch, fling) on a real head unit's touch screen. On the
+   Desktop Head Unit they work when injected on Android Auto's display on the phone (book
+   chapter 10).
 5. Test one Android "AI box" dongle (Carlinkit, Ottocast and similar): a small Android device
    on the car's USB port that shows its own screen on the head unit, with no install check.
    Wireless Android Auto adapters do not help. They still run the phone's Android Auto app.
@@ -680,12 +681,11 @@ Each says what a check would look at. Take one off the list when it has been see
   the files in about 35 s, drew labeled streets from zoom 15 to 19 with the phone's own map open
   beside it, and went back to streaming 15 s after Wi-Fi returned. Not yet seen on a real head
   unit, with the world view and no fix, with Traffic on, or on a car Wi-Fi with no internet.
-- The live car map (`CarLiveMap`; Gearslip #99, issue 179; SPEC 10.6), with snapshots as the
-  fallback (`carLiveMap` 0 or a failed draw): seen on AARE's car preview on an Android 14 emulator
-  and on a Pixel 4a through the Desktop Head Unit (a median 56 frames a second against 12.6). Not
-  seen: a real head unit, Google's Android Auto in a car, Gearslip, pan and pinch, the
-  stuck-surface probe, the fallback firing on its own, and heat on a drive longer than a few
-  minutes.
+- The live car map and the phone's card while a car is connected (`CarLiveMap`, `CarPhoneMap`,
+  SPEC 10.6): seen on the Desktop Head Unit and AARE's emulator preview (roadmap history,
+  December 2026). Not seen: a real head unit or a car, Gearslip, a surface that changes size
+  within a session, the stuck-surface probe, the fallback firing on its own, and heat past twenty
+  minutes (a 22 minute demo drive reached thermal status 2).
 
 #### Recording and replay
 

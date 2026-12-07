@@ -21,6 +21,7 @@ import app.vela.ui.map.MapScreen
 import app.vela.ui.map.MapViewModel
 import app.vela.ui.settings.SettingsScreen
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Root composable. One [MapViewModel] instance is shared between the map and
@@ -55,7 +56,12 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
     val navController = androidx.navigation.compose.rememberNavController()
     val page by navController.currentBackStackEntryAsState()
     val showSettings = page?.destination?.route?.let { it != app.vela.ui.settings.MAP_ROUTE } == true
-    MapKeys.mapShowing = !showSettings
+    // While a car screen is up the map leaves composition, so the phone's MapView and its frame
+    // loops stop and the car's map has the GPU (CarPhoneMap); a card stands in. The map keys go
+    // with it, or a key meant for the card's button would reach a map that is gone.
+    val carLive by app.vela.car.CarBridge.liveState.collectAsStateWithLifecycle()
+    val mapHeld = CarPhoneMap.held(carLive)
+    MapKeys.mapShowing = !showSettings && !mapHeld
     // For a recorded drive's `view:` note (MapViewModel).
     androidx.compose.runtime.SideEffect { app.vela.ui.AppVisibility.settingsOver.value = showSettings }
     // The map stops drawing under Settings (MapHidden) once no page on screen is the map's. While a
@@ -177,6 +183,10 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         // opaque overlay. Swapping the two out instead disposed the remembered MapLibre MapView, so
         // returning from Settings rebuilt the map from scratch and it snapped back to the stale
         // center at the default zoom, losing the user's pan/zoom (a reported bug).
+        // The card while a car screen is up (mapHeld, above); the map's saveable state is kept for
+        // its return.
+        val mapState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        if (mapHeld) CarPhoneCard(vm) else mapState.SaveableStateProvider("map") {
         MapScreen(
             vm = vm,
             onOpenSettings = openSettings,
@@ -189,6 +199,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                 }
             },
         )
+        }
         SettingsScreen(vm = vm, navController = navController)
         CarPromptCheck(vm)
         if (!showSettings) {
