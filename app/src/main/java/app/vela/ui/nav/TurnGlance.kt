@@ -28,13 +28,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vela.R
 import app.vela.ui.LockScreenNav
+import app.vela.ui.icons.Sym
 import app.vela.ui.formatDistance
 import app.vela.ui.map.MapViewModel
 
 /**
  * The glance screen of a turn wake ([LockScreenNav.glance]): black, with the next turn in large
- * type, its lanes, and the turn after it when that comes right after. Black costs an OLED screen
- * nothing and does not glare at night. A tap, a key or the power button brings the whole drive
+ * type, its lanes, and the turn after it when that comes right after. Off the route it shows
+ * what the turn card shows there: rerouting, or no signal and where the route is, and no step
+ * ([app.vela.core.nav.CardSteps.offLine]). Black costs an OLED screen nothing and does not glare
+ * at night. A tap, a key or the power button brings the whole drive
  * back ([LockScreenNav.userActive]).
  */
 @Composable
@@ -44,7 +47,9 @@ fun TurnGlance(vm: MapViewModel) {
     if (!state.navigating) return
     val mans = state.activeRoute?.maneuvers
     val step = state.nav.stepIndex
-    val m = mans?.getOrNull(step)
+    val off = app.vela.core.nav.CardSteps.offLine(state.nav)
+    // Off the route the old route's next turn is stale: no turn, lanes or "then".
+    val m = if (off != null) null else mans?.getOrNull(step)
     // The step after it, past a roundabout's own exit step (CardSteps), as on the turn card.
     val next = mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, step)) }
     val white = Color.White
@@ -62,25 +67,37 @@ fun TurnGlance(vm: MapViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (m != null) {
-                Icon(
-                    if (isRoundabout(m.type)) rememberRoundaboutGlyph(m.roundabout) else maneuverIcon(m.type),
-                    contentDescription = null,
-                    tint = white,
-                    modifier = Modifier.size(140.dp),
-                )
+            val glyph = when {
+                off == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL -> Sym.PublicOff
+                off != null -> Sym.Refresh
+                m == null -> null
+                isRoundabout(m.type) -> rememberRoundaboutGlyph(m.roundabout)
+                else -> maneuverIcon(m.type)
+            }
+            if (glyph != null) {
+                Icon(glyph, contentDescription = null, tint = white, modifier = Modifier.size(140.dp))
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                if (state.nav.offRoute) stringResource(R.string.nav_rerouting) else formatDistance(state.nav.distanceToNextManeuver),
+                when (off) {
+                    app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL -> stringResource(R.string.nav_no_signal)
+                    app.vela.core.nav.CardSteps.OffLine.REROUTING -> stringResource(R.string.nav_rerouting)
+                    null -> formatDistance(state.nav.distanceToNextManeuver)
+                },
                 color = white,
                 fontSize = 64.sp,
                 lineHeight = 68.sp,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                app.vela.core.util.RoadNameShort.inText(state.maneuverText, m?.road),
+            val back = state.nav.backToRoute
+            val line = when {
+                back != null -> stringResource(backToRouteRes(back.side), formatDistance(back.meters))
+                off != null -> ""
+                else -> app.vela.core.util.RoadNameShort.inText(state.maneuverText, m?.road)
+            }
+            if (line.isNotEmpty()) Text(
+                line,
                 color = soft,
                 fontSize = 28.sp,
                 lineHeight = 34.sp,

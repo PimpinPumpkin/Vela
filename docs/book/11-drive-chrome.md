@@ -493,7 +493,8 @@ Pausing or ending the drive puts the lock screen back over it, and Settings asks
 "Wake the screen before each turn" (on by default, under that switch) lights a dark screen
 about 25 seconds before each turn at the route's pace: about 200 m out in town, 750 m on a
 freeway, never more than 1 km. It shows the glance screen: black, with the turn's arrow, the
-distance, the instruction and the lanes in large type. Black costs an OLED screen almost nothing
+distance, the instruction and the lanes in large type. Off the route it says "rerouting", or "No
+signal" and where the route is, as the turn card does, and shows no turn. Black costs an OLED screen almost nothing
 and does not glare at night. It lets go 4 seconds after the turn, and the screen goes dark at the
 phone's own screen timeout, since an app cannot turn the screen off. A touch, a key or the power
 button brings back the whole drive and its keep-awake. Not on foot, and not while a car screen

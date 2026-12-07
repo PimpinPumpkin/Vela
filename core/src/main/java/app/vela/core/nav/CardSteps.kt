@@ -27,4 +27,16 @@ object CardSteps {
         val own = ms.getOrNull(i)?.distanceMeters ?: return 0.0
         return if (isRingExit(ms, i + 1)) own + ms[i + 1].distanceMeters else own
     }
+
+    /** Why a card shows no step: off the route while a new one is asked for, or with no signal to
+     *  ask with ([NavState.backToRoute] says where the route is). The old route's next turn, its
+     *  lanes and its "then" are stale either way. */
+    enum class OffLine { REROUTING, NO_SIGNAL }
+
+    /** The card's [OffLine] state for [nav], or null on the route. */
+    fun offLine(nav: NavState): OffLine? = when {
+        nav.backToRoute != null -> OffLine.NO_SIGNAL
+        nav.offRoute -> OffLine.REROUTING
+        else -> null
+    }
 }

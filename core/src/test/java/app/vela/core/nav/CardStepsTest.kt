@@ -42,4 +42,12 @@ class CardStepsTest {
         assertEquals(1, CardSteps.next(inside, 0))
         assertTrue(CardSteps.isRingExit(ring, 2))
     }
+
+    @Test fun `off the route the card shows why, no signal first`() {
+        assertEquals(null, CardSteps.offLine(NavState()))
+        assertEquals(CardSteps.OffLine.REROUTING, CardSteps.offLine(NavState(offRoute = true)))
+        val back = BackToRoute(120.0, BackToRoute.Side.LEFT)
+        assertEquals(CardSteps.OffLine.NO_SIGNAL, CardSteps.offLine(NavState(offRoute = true, backToRoute = back)))
+        assertEquals(CardSteps.OffLine.NO_SIGNAL, CardSteps.offLine(NavState(backToRoute = back)))
+    }
 }

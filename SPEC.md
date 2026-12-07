@@ -8456,7 +8456,9 @@ reuses it.
   A screen lit this way shows the glance screen (`nav/TurnGlance`, over everything in `VelaRoot`,
   while `LockScreenNav.glance`): black, the turn glyph at 140 dp, the distance at 64 sp, the
   instruction, the lanes, and "then" with the next glyph when `isCompoundNext` (past a
-  roundabout's own exit step, `CardSteps`). A touch, any key
+  roundabout's own exit step, `CardSteps`). Off the route it shows what the turn card shows
+  there (`CardSteps.offLine`): the refresh glyph and "rerouting", or the no-signal glyph, "No
+  signal" and where the route is, with no turn, lanes or "then". A touch, any key
   but volume (`MainActivity.dispatchKeyEvent`) or a power-button wake brings back the whole drive.
   Android 14 logs "Allowing device wake-up without android.permission.TURN_SCREEN_ON" and wakes.
 - `MapScreen` takes no new call or parameter. It is at the JVM method-size limit ("Method too
@@ -9132,7 +9134,10 @@ the same `:core` singletons as the phone (`CarDeps`).
   which always show the tenth. A host may draw a plain `UNIT_MILES` without its decimal, and a
   turn a quarter mile off read "0 mi" (issue #1091).
 - On the drive screen a drive paused on the phone shows a `MessageInfo` ("Paused") in place of
-  the turn card. The card leads with the next turn however far off it is, as the phone's does, and
+  the turn card. Off the route (`CardSteps.offLine`) the card is a `MessageInfo` too, as the
+  phone's card is: "Rerouting" while a new route is asked for, or "No signal" with where the
+  route is (`BackToRoute`, "The route is 300 ft to your left"). The trip sent to the cluster is
+  then loading, with no step: the missed turn shows nowhere. The card leads with the next turn however far off it is, as the phone's does, and
   draws its lanes only within `LANE_SHOW_M` (800 m). The road you are on is a pill the car map
   draws centered on the bottom of the stable area, level with the speed badge (`drawRoadName`,
   `CarRoadName`: the phone pill's `roadLabelAt` rule, shortened, white or #303134 by day or night,

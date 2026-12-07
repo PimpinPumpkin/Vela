@@ -339,7 +339,9 @@ session's place list is not allowed on that display and crashes the app there.
   and so do roundabouts: the car's roundabout arrow does not show which exit. The cluster always
   gets the sentence first.
 
-A paused drive shows "Paused" in place of the turn card.
+A paused drive shows "Paused" in place of the turn card. Off the route the card says
+"Rerouting", or "No signal" and where the route is, as the phone's card does, and the cluster gets
+a loading trip with no step: the turn the car missed shows nowhere.
 
 ### The voice
 

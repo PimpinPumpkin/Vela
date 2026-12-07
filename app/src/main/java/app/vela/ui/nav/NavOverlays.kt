@@ -442,18 +442,8 @@ fun ManeuverBanner(
                         }
                     }
                     if (noSignal && backToRoute != null) {
-                        val far = formatDistance(backToRoute.meters)
                         Text(
-                            stringResource(
-                                when (backToRoute.side) {
-                                    app.vela.core.nav.BackToRoute.Side.LEFT -> R.string.nav_back_to_route_left
-                                    app.vela.core.nav.BackToRoute.Side.RIGHT -> R.string.nav_back_to_route_right
-                                    app.vela.core.nav.BackToRoute.Side.AHEAD -> R.string.nav_back_to_route_ahead
-                                    app.vela.core.nav.BackToRoute.Side.BEHIND -> R.string.nav_back_to_route_behind
-                                    null -> R.string.nav_back_to_route_away
-                                },
-                                far,
-                            ),
+                            stringResource(backToRouteRes(backToRoute.side), formatDistance(backToRoute.meters)),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = BANNER_HEADLINE_LINES,
@@ -625,6 +615,16 @@ private const val NAV_BAR_FLING_PX_S = 900f
 /** True when the next maneuver follows closely enough to show the compound "then ..." preview
  *  ([app.vela.core.nav.TurnCard.isCompoundNext]). */
 internal fun isCompoundNext(nextDistanceMeters: Double?): Boolean = app.vela.core.nav.TurnCard.isCompoundNext(nextDistanceMeters)
+
+/** The line under "No signal" that says where the route is ("The route is 300 ft to your left"),
+ *  on the phone's card, the glance screen and the car's card. Its argument is the distance. */
+internal fun backToRouteRes(side: app.vela.core.nav.BackToRoute.Side?): Int = when (side) {
+    app.vela.core.nav.BackToRoute.Side.LEFT -> R.string.nav_back_to_route_left
+    app.vela.core.nav.BackToRoute.Side.RIGHT -> R.string.nav_back_to_route_right
+    app.vela.core.nav.BackToRoute.Side.AHEAD -> R.string.nav_back_to_route_ahead
+    app.vela.core.nav.BackToRoute.Side.BEHIND -> R.string.nav_back_to_route_behind
+    null -> R.string.nav_back_to_route_away
+}
 
 /** Names as the turn card writes them: each name's closing street word ("St", "Blvd") smaller,
  *  as Google's card does. Names are split at the card's " / ". */
