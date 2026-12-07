@@ -333,6 +333,33 @@ class NavEngineCornerQuietTest {
         }
     }
 
+    @Test fun `a roundabout just after a town turn is its then and has its own near line, and nothing at its entry`() {
+        // East 1500 m, left onto North Road, a roundabout 100 m up it, then 470 m to the end.
+        val east = (0..150).map { pt(it * 10.0, 0.0) }
+        val north = (1..60).map { pt(1500.0, it * 10.0) }
+        val poly = east + north
+        val ring = "At the roundabout, take the 2nd exit onto Oak Avenue"
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 1500.0, 150.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto North Road", pt(1500.0, 0.0), 100.0, 10.0, road = "North Road", instructionNoRoad = "Turn left"),
+            Maneuver(ManeuverType.ROUNDABOUT, ring, pt(1500.0, 100.0), 30.0, 3.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.EXIT_ROUNDABOUT, ring, pt(1500.0, 130.0), 470.0, 47.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val d = poly.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        val r = Route(poly, listOf(RouteLeg(d, d / 10, null, ms)), d, d / 10, null)
+        val said = drive(r, quiet = true)
+        val ringLines = said.filter { "roundabout" in it.second }
+        assertEquals("$said", 2, ringLines.size)
+        assertEquals("$said", "Turn left onto North Road. Then at the roundabout, take the 2nd exit onto Oak Avenue", ringLines[0].second)
+        assertTrue("$said", ringLines[1].second.startsWith("In ") && ringLines[1].first > 1500.0)
+        // Nothing at the entry, where the driver is yielding.
+        assertTrue("$said", said.none { it.first in 1560.0..1600.0 })
+        // The prepared lines leave the entry line out too.
+        val prepared = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, cornerQuiet = true)
+        assertTrue("$prepared", ring !in prepared)
+    }
+
     @Test fun `a turn from the one lane at its own edge says no lanes, two lanes still do`() {
         fun withLanes(lanes: List<app.vela.core.model.Lane>): Route {
             val r = route()

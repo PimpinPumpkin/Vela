@@ -191,7 +191,9 @@ turn. The voice says "turn left" 25 m out either way.
 - A continue or a straight-on is silent unless its lanes show a real fork.
 - A roundabout is said on its approach, with the exit to take, and buzzes at its entry. A line
   at the entry would repeat the approach line while the driver is yielding, so it comes only
-  when it carries what follows the roundabout, such as the next roundabout. Its own exit step
+  when it carries what follows the roundabout, such as the next roundabout. A roundabout just
+  after a town turn is that turn's "then" and has its own approach line after the corner, and
+  nothing at its entry. Its own exit step
   right after the entry says nothing and is never the "then" of a chained line.
 - Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say

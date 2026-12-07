@@ -2759,8 +2759,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - A roundabout said at its near band by its own approach has no line at its entry, only the
   buzz: the words would be the same, about 10 s later, while the driver is yielding. The entry
   line still comes when it carries the step after the roundabout (a "then" or a due step), or
-  when the roundabout was only said as another turn's "then". `upcomingPrompts` leaves it out
-  too.
+  when its near band was only taken as said by another turn's "then" (`chainedBands` holds 1).
+  A drive's town turn names it on its near line and leaves its near line to be said after the
+  corner, so that roundabout is said twice and not at its entry: said there too it was three
+  times in about 15 s. `upcomingPrompts` leaves it out too.
 - Maneuvers more than `PASSED_SLACK_M` (75 m) behind are caught up silently.
 - Lights and stop signs in directions (Settings > Navigation, pref `nav_traffic_lights`, on by
   default, `NAV_TRAFFIC_LIGHTS_DEFAULT`; a switch set either way keeps its value; "go past this light" is in English, Hungarian, Romanian and Persian, "at the light"

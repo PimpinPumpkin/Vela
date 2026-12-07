@@ -901,9 +901,12 @@ object NavEngine {
                     val turnText = withLight(lightCue(target, dtn, CueLine.NOW), plainTurn)
                     // A roundabout said at its near band by its own approach is not said again at
                     // its entry, where the driver is yielding and the words would be the same. The
-                    // line still comes when it carries the step after it (roundabouts in a row).
+                    // line still comes when it carries the step after it (roundabouts in a row), and
+                    // when the near band was only taken as said by the "then" of the turn before. A
+                    // drive's town turn names it on its near line and leaves the roundabout's own
+                    // near line to be said after the corner; the entry then said it a third time.
                     val ringSaid = target.type == ManeuverType.ROUNDABOUT && 1 in spoken &&
-                        state.chainedStep != idxCur && nextIdx < 0 && laterIdx < 0
+                        !(state.chainedStep == idxCur && 1 in state.chainedBands) && nextIdx < 0 && laterIdx < 0
                     // A merge says one line, the road it joins, on its approach or as the "then" of
                     // the step before. At the merge itself there is nothing to choose.
                     val mergeSaid = target.type == ManeuverType.MERGE && 1 in spoken && nextIdx < 0 && laterIdx < 0
@@ -1613,6 +1616,8 @@ object NavEngine {
                 else -> emptySet()
             }
             val chainedHere = i == chainedInto
+            // The bands the "then" of the turn before took as said for this one.
+            val chainSaid = if (chainedHere) chainedBands else emptySet()
             // How far from turn i the car is when update first looks at it: the step in hand a
             // second on from [toTurnM]; a later step just past the turn before it, which moves the
             // step on its advance distance short of that turn, a fix (about a second) later, at
@@ -1781,7 +1786,7 @@ object NavEngine {
             ).map { withLight(lightCue(m, 0.0, CueLine.NOW), it) }.distinct()
             val idxs = if (nextIdx >= 0) listOf(nextIdx) else listOf(laterIdx, laterSlow)
                 .map { k -> if (quiet && k >= 0 && gapTo(k) > quietThenM(ms, i, k)) -1 else k }.distinct()
-            val ringSaid = m.type == ManeuverType.ROUNDABOUT && nearAlways && !chainedHere && idxs.all { it < 0 }
+            val ringSaid = m.type == ManeuverType.ROUNDABOUT && nearAlways && 1 !in chainSaid && idxs.all { it < 0 }
             val mergeSaid = m.type == ManeuverType.MERGE && nearAlways && idxs.all { it < 0 }
             if (TURN_NOW_SLOT !in said && TURN_NOW_SAID_SLOT !in said && !ringSaid && !mergeSaid) {
                 var alwaysChained = true
