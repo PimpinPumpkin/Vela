@@ -8539,7 +8539,10 @@ or last chip scrolls the row all the way to that end.
   colors. The step sheet it opens into follows through `LocalStepsOnDark`.
 - The bar holds End, the trip figures and a right slot. End and Pause are 60 dp ringed
   `NavBarButton`s. `FitDuration` sets the time's digits semibold and its units regular and
-  shrinks to fit, with distance and arrival beneath. The time takes the grade of the trip ahead
+  shrinks to fit, with distance and arrival beneath. Each shrinking line starts its fit over when
+  its shape changes (`fitShape`: the digits read as 0, so a unit or a word changes it), not on
+  each tick of its figures, which drew it full size and cut off for a frame each time. The time
+  takes the grade of the trip ahead
   (4.2, Traffic grade; `MapUiState.etaTraffic`, `TripTraffic`): `TrafficRed`, `TrafficAmber`, or green
   (`#4CAF50` on a dark bar, `#188038` on a light one), and the bar's ink with no grade. The
   handle is a flat grab bar that also opens the step list on a tap.

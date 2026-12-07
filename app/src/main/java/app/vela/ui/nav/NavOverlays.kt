@@ -727,14 +727,16 @@ internal fun SignChip(sign: Sign, onBanner: Boolean = false, exitLeft: Boolean =
  *  direction rather than faking the full lane layout. */
 /** Single-line text that SHRINKS to fit its width (never wraps, never ellipsizes) — for the
  *  nav card's trip time against the big driving buttons and Interface-size scaling. Steps down
- *  8% per layout pass while overflowing, floored at 55% of the base size. */
+ *  8% per layout pass while overflowing, floored at 55% of the base size. The fit starts over
+ *  when the text's [fitShape] changes, not when only its figures do: started over on every
+ *  distance tick, a line that did not fit drew full size and cut off for a frame each time. */
 @Composable
 private fun FitText(
     text: String,
     style: androidx.compose.ui.text.TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
-    resetKey: Any = text, // what starts the fit over at full size
+    resetKey: Any = fitShape(text), // what starts the fit over at full size
 ) {
     val scaleState = remember(resetKey) { androidx.compose.runtime.mutableStateOf(1f) }
     val scale = scaleState.value
@@ -750,10 +752,14 @@ private fun FitText(
     )
 }
 
+/** [text] with every digit as 0: "15.3 mi · 20:45" and "15.2 mi · 20:46" have one shape, and
+ *  "900 ft · 20:46" another. A shrink-to-fit line starts over at full size when it changes. */
+internal fun fitShape(text: String): String = buildString(text.length) { text.forEach { append(if (it.isDigit()) '0' else it) } }
+
 /** [FitText] for the trip time: the numbers in semibold, the units in the regular weight. */
 @Composable
 private fun FitDuration(text: String, style: androidx.compose.ui.text.TextStyle, color: Color) {
-    val scaleState = remember(text) { androidx.compose.runtime.mutableStateOf(1f) }
+    val scaleState = remember(fitShape(text)) { androidx.compose.runtime.mutableStateOf(1f) }
     val styled = remember(text) {
         androidx.compose.ui.text.buildAnnotatedString {
             text.forEach { ch ->
