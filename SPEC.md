@@ -2124,7 +2124,8 @@ through what the plan avoided. They apply to DRIVE.
   killed restores it from `trip_avoid_tolls`, and the next trip the chooser plans opens on the
   saved pref. Tapping the chip while the trip's choice is on turns it off; tapping it on saves it
   as before. Continue starts the drive through the usual location and notification gates. "Don't
-  ask again" turns the setting off, whichever button is pressed. The place sheet's one-tap Start
+  ask again" turns the setting off, whichever button is pressed. Its row is one focus stop whose
+  ring encloses the box and the words. The place sheet's one-tap Start
   and a link set to start a drive ask too: once the route is in, MapScreen decides on the live
   state, Google's own toll note included, with the price worked out (`routeTollPriced`), and
   either starts or sets `TollWarning.askNow`, which makes the chooser's gate show the question;

@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -68,10 +69,14 @@ fun tollCheckedStart(
         ) {
             Column {
                 if (price != null) Text(price)
+                // Clipped and padded inside its ring, so the key focus fill keeps to the ring and
+                // the ring does not cross the box or the text.
                 Row(
                     Modifier.padding(top = if (price != null) 8.dp else 0.dp)
                         .dpadHighlight(RoundedCornerShape(12.dp))
-                        .toggleable(value = stopAsking, onValueChange = { stopAsking = it }),
+                        .clip(RoundedCornerShape(12.dp))
+                        .toggleable(value = stopAsking, onValueChange = { stopAsking = it })
+                        .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = stopAsking, onCheckedChange = null)
