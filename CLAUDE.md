@@ -278,6 +278,9 @@ signed file the app fetches at launch (SPEC 11).
 - A new dial is read through `Calibration.tune` or `AppTune` with its key as a literal, is
   clamped if it sizes or times something, and gets a row in SPEC 11.5. `TuningDialsTest` fails
   without the row.
+- A new rule in routing or spoken guidance ships with a dial that turns it off (on by default)
+  and its thresholds as dials, so a rule that misbehaves can be switched off or retuned with a
+  signed push the same day. The logic itself still needs a release.
 
 ## Layout
 
