@@ -459,7 +459,7 @@ object RouteGeometry {
                 // via's DEPART carries the minutes from the stop to the next turn (a trip through
                 // one stop ran a fifth short, 2026-10-10).
                 val prev = maneuvers.removeAt(maneuvers.lastIndex)
-                maneuvers += prev.copy(distanceMeters = prev.distanceMeters + m.distanceMeters, durationSeconds = prev.durationSeconds + m.durationSeconds)
+                maneuvers += foldVia(prev, m)
             }
         }
         val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers)))))))))
@@ -476,6 +476,29 @@ object RouteGeometry {
             diverges = r["legs"]?.jsonArray?.flatMap { leg ->
                 leg.jsonObject["steps"]?.jsonArray?.flatMap { divergesOf(it.jsonObject) }.orEmpty()
             }.orEmpty(),
+        )
+    }
+
+    /**
+     * [prev] with a via's dropped step [m] folded in: its length and time, so the steps keep tiling
+     * the line, and for a departure, the road it leaves the via on as a name change at the via
+     * (with its own name changes after it) where that is not the road [prev] ends on. A stop at a
+     * corner left the router's next leg departing on the road round the corner, and dropped with
+     * the departure, that road was lost: the step and the road pill kept the road before the stop.
+     */
+    internal fun foldVia(prev: Maneuver, m: Maneuver): Maneuver {
+        val at = prev.distanceMeters
+        val (road, ref) = prev.roadAt(at)
+        fun key(x: String?) = x?.uppercase()?.filter { it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() }
+        val named = !m.road.isNullOrBlank() || !m.ref.isNullOrBlank()
+        val same = (!road.isNullOrBlank() && road.equals(m.road, ignoreCase = true)) || (key(ref) != null && key(ref) == key(m.ref)) ||
+            (road.isNullOrBlank() && m.road.isNullOrBlank() && key(ref) == key(m.ref))
+        val turnsOff = m.type == ManeuverType.DEPART && named && !same
+        val after = if (m.type == ManeuverType.DEPART) m.renames.map { it.copy(atMeters = it.atMeters + at) } else emptyList()
+        return prev.copy(
+            distanceMeters = prev.distanceMeters + m.distanceMeters,
+            durationSeconds = prev.durationSeconds + m.durationSeconds,
+            renames = prev.renames + (if (turnsOff) listOf(app.vela.core.model.RoadRename(at, m.road, m.ref, m.refHeading)) else emptyList()) + after,
         )
     }
 

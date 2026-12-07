@@ -2070,7 +2070,7 @@ class GoogleMapsDataSource @Inject constructor(
         val gCuts = legsOf.cuts(g.polyline, stops, g.legTimes.map { it.distanceMeters }) ?: return@coroutineScope no("a stop is not on google's line")
         val oCuts = legsOf.cuts(via.polyline, stops) ?: return@coroutineScope no("a stop is not on the open route")
         val gLegs = legsOf.googleLegs(g, gCuts)
-        val oLegs = legsOf.openLegs(via, oCuts) ?: return@coroutineScope no("the open route's steps do not fit its line")
+        val oLegs = legsOf.openLegs(via, oCuts, gLegs) ?: return@coroutineScope no("the open route's steps do not fit its line")
         // The open router's names, checked once against the road pieces under its whole line and
         // cut the same way: the request has been running since the open router answered.
         val checked = viaEdgesD?.let { d ->
@@ -2079,7 +2079,7 @@ class GoogleMapsDataSource @Inject constructor(
                 kotlinx.coroutines.withTimeoutOrNull(if (urgent) OPEN_NAMES_WAIT_URGENT_MS else OPEN_NAMES_WAIT_MS) { d.await() }
                     ?.let { app.vela.core.data.ValhallaRouter.recheck(via, it, keepUnplaced = true, tally = tally) }
                     ?.also { runCatching { android.util.Log.i("VelaDirections", "open names (stops): kept ${tally[0]} renamed ${tally[1]} bare ${tally[2]} unplaced ${tally[3]}") } }
-                    ?.let { legsOf.openLegs(it, oCuts) }
+                    ?.let { legsOf.openLegs(it, oCuts, gLegs) }
             }
         }
         val built = gLegs.indices.map { j ->
@@ -2421,7 +2421,7 @@ class GoogleMapsDataSource @Inject constructor(
                     maneuvers += m
                 } else if (maneuvers.isNotEmpty() && (m.distanceMeters > 0.0 || m.durationSeconds > 0.0)) {
                     val prev = maneuvers.removeAt(maneuvers.lastIndex)
-                    maneuvers += prev.copy(distanceMeters = prev.distanceMeters + m.distanceMeters, durationSeconds = prev.durationSeconds + m.durationSeconds)
+                    maneuvers += RouteGeometry.foldVia(prev, m)
                 }
             }
         }

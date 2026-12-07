@@ -2279,7 +2279,10 @@ router offers alternates for one.
   top-level `!1m4!3m2!3d<lat>!4d<lng>!6e2` group per stop between the origin and destination
   groups, with no count to change.
 - The open router is routed through the stops with `routeVia`. The arrive and depart at each
-  via fold into the step before, so the trip reads as one leg.
+  via fold into the step before, so the trip reads as one leg (`RouteGeometry.foldVia`, also for
+  Valhalla's legs and the on-device chain). A departure on another road than that step ends on
+  becomes a name change at the via, with the departure's own name changes after it: a stop at a
+  corner has the next leg depart on the road round the corner, and that road was lost.
 - `RouteGeometry.stopsOnLine` decides whether Google honored the stops: each within
   `STOP_ON_LINE_M` (250 m) of a vertex of its line, in trip order. A reply that missed one is
   the direct trip and only calibrates speed (`speedCal`).
@@ -2328,7 +2331,19 @@ same road has two.
   share by length). `StopLegs.openLegs` gives each leg its slice of the open route with a
   departure, the steps that begin on it and an arrival. A step that runs through a stop ends
   there; the rest of it, later name changes included, is the next leg's departure, on the road
-  the step was on at the stop.
+  the step is on `DEPART_NAME_SLACK_M` (5 m) past the stop: the via and the point of the open
+  line nearest the pin are not quite the same.
+- The two routers can put a stop on different roads: Google's line goes straight on past a stop
+  beside a corner while the open router reaches it on the cross street, leaves along it and turns
+  onto Google's road. With the `stopDepartOnLine` dial on, `StopLegs.departOnLine` checks each
+  departure after a stop against Google's leg: its first `DEPART_CHECK_M` (25 m, at least 8 m,
+  at most its own length) must end within 15 m of Google's line and run within 45 degrees of its
+  way. When they do not, the steps up to the first one within `DEPART_REJOIN_M` (60 m) that is
+  within 15 m of Google's line, where the line's heading over 12 m either side changes less than
+  30 degrees within 10 m, go into the departure, which takes that step's road; with none, the
+  departure names no road and the road the car arrived on carries on past the stop. Otherwise the
+  road pill named the cross street, and the open router's turn onto Google's road was said where
+  the car goes straight.
 - Each leg goes through the turn-ban check and `hybridOn`, all legs at once under the hybrid's
   wait. The open route's names are checked once for its whole line (`ValhallaRouter.recheck`,
   the request sent as soon as the open router answers) and cut the same way. A leg whose line
@@ -10232,6 +10247,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.1, Trips with stops); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |
 | `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |

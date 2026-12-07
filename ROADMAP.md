@@ -380,6 +380,10 @@ off the list when it has been.
   a step too: one the open route lacks gets a stretch, and one the route still lacks is counted
   in `gUnsaid` (SPEC 4.2, Stretches, `googleKeepSteps`): unit tests on a Davis fixture split.
   Not yet seen on a drive or in a shared trip.
+- A leg after a stop departs on the road Google's line leaves on when the open router put the stop
+  on the cross street or at the corner (SPEC 4.1, Trips with stops; dial `stopDepartOnLine`,
+  `RouteGeometry.foldVia`): unit tests, and the captured trip rebuilt on a desk. Not yet seen on
+  a drive: check the road pill past such a stop.
 - A matched turn right after a U-turn Google's line does not make takes the line's side, and
   `StepFit` gives an unnamed turn on a corner the other way the line's side instead of dropping
   it (SPEC 4.2, Stitch and Steps on the line; dials `uturnSpurM`, `fitFlipDeg`): unit tests, a

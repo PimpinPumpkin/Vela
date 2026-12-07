@@ -864,7 +864,7 @@ object ValhallaRouter {
                 folded += m
             } else if (folded.isNotEmpty() && m.distanceMeters > 0.0) {
                 val prev = folded.removeAt(folded.lastIndex)
-                folded += prev.copy(distanceMeters = prev.distanceMeters + m.distanceMeters, durationSeconds = prev.durationSeconds + m.durationSeconds)
+                folded += RouteGeometry.foldVia(prev, m)
             }
         }
         val maneuvers = RouteGeometry.exitTowardNext(RouteGeometry.stayOnForks(RouteGeometry.foldTurnLanes(polyline, RouteGeometry.rampTurns(RouteGeometry.foldSameRoadMerges(RouteGeometry.foldRenames(RouteGeometry.consolidateExits(folded)))))))

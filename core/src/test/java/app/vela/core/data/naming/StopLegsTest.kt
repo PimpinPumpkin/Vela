@@ -148,4 +148,71 @@ class StopLegsTest {
         // Read off the whole line, the stop was round the corner, after the turn.
         assertTrue(app.vela.core.nav.NavEngine.stopMarks(r, listOf(pin), byLeg = false)[0]!! > 1000.0)
     }
+
+    /** A line through [p] (meters east, north), a point every 10 m. */
+    private fun path(vararg p: Pair<Double, Double>): List<LatLng> {
+        val out = ArrayList<LatLng>()
+        for (i in 0 until p.size - 1) {
+            val (a, b) = p[i] to p[i + 1]
+            val n = maxOf(1, (Math.hypot(b.first - a.first, b.second - a.second) / 10).toInt())
+            for (k in (if (out.isEmpty()) 0 else 1)..n) out += pt(a.first + (b.first - a.first) * k / n, a.second + (b.second - a.second) * k / n)
+        }
+        return out
+    }
+    private fun mAt(type: ManeuverType, e: Double, n: Double, len: Double, road: String?) =
+        Maneuver(type, "$type $road", pt(e, n), len, len / 10, road = road)
+
+    /** Google goes straight up Elm Street past a stop pinned 15 m along Oak Street, then left onto
+     *  Oak Avenue. The open router reaches the stop round the block on Oak Street, leaves along
+     *  Oak and turns right onto Elm. */
+    private fun cornerStop(): Triple<Route, Route, LatLng> {
+        val google = Route(
+            path(0.0 to -1000.0, 0.0 to 800.0, -500.0 to 800.0), emptyList(), 2300.0, 230.0, 230.0,
+            legTimes = listOf(LegTime(1000.0, 100.0, 100.0), LegTime(1300.0, 130.0, 130.0)), source = RouteSource.GOOGLE_NAMED,
+        )
+        val ms = listOf(
+            mAt(ManeuverType.DEPART, 0.0, -1000.0, 850.0, "Elm Street"),
+            mAt(ManeuverType.TURN_RIGHT, 0.0, -150.0, 150.0, "Second St"),
+            mAt(ManeuverType.TURN_LEFT, 150.0, -150.0, 150.0, "Pine St"),
+            mAt(ManeuverType.TURN_LEFT, 150.0, 0.0, 150.0, "Oak Street"),
+            mAt(ManeuverType.TURN_RIGHT, 0.0, 0.0, 800.0, "Elm Street"),
+            mAt(ManeuverType.TURN_LEFT, 0.0, 800.0, 500.0, "Oak Avenue"),
+            mAt(ManeuverType.ARRIVE, -500.0, 800.0, 0.0, null),
+        )
+        val open = Route(
+            path(0.0 to -1000.0, 0.0 to -150.0, 150.0 to -150.0, 150.0 to 0.0, 0.0 to 0.0, 0.0 to 800.0, -500.0 to 800.0),
+            listOf(RouteLeg(2600.0, 260.0, null, ms)), 2600.0, 260.0, null, source = RouteSource.OSRM,
+        )
+        return Triple(google, open, pt(15.0, -2.0))
+    }
+
+    @Test fun `a leg after a stop departs on the road the car leaves on along google's line`() {
+        val (google, open, pin) = cornerStop()
+        val g = StopLegs.googleLegs(google, StopLegs.cuts(google.polyline, listOf(pin), google.legTimes.map { it.distanceMeters })!!)
+        val o = StopLegs.openLegs(open, StopLegs.cuts(open.polyline, listOf(pin))!!, g)!!
+        // The departure is on Elm Street and the right turn onto it, the open router's way back
+        // from Oak Street, is gone.
+        val two = o[1].maneuvers
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), two.map { it.type })
+        assertEquals("Elm Street", two[0].road)
+        assertEquals(814.0, two[0].distanceMeters, 3.0)
+        val legs = g.indices.map { j -> HybridRoute.stitch(g[j], o[j], emptyList())!! }
+        val r = StopLegs.join(google, legs)!!
+        // The road pill stays on Elm Street past the stop.
+        assertTrue(r.maneuvers[0].renames.isEmpty())
+        assertEquals("Elm Street", r.maneuvers[0].roadAt(1200.0).first)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), r.maneuvers.map { it.type })
+    }
+
+    @Test fun `with stopDepartOnLine at 0 the open router's departure stands`() {
+        app.vela.core.config.TuneOverride.reader = { k -> if (k == "stopDepartOnLine") 0.0 else null }
+        try {
+            val (google, open, pin) = cornerStop()
+            val g = StopLegs.googleLegs(google, StopLegs.cuts(google.polyline, listOf(pin), google.legTimes.map { it.distanceMeters })!!)
+            val o = StopLegs.openLegs(open, StopLegs.cuts(open.polyline, listOf(pin))!!, g)!!
+            assertEquals("Oak Street", o[1].maneuvers[0].road)
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
 }

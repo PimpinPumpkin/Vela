@@ -342,7 +342,14 @@ leg at a time (`StopLegs`, `stopsOnGoogleLine`):
 1. Both lines are cut at each stop. On Google's line the cut is the point nearest the stop's pin
    within 400 m of where Google's own leg lengths put the end of the leg; on a divided road the
    nearest pass of the whole line can be the far side, after Google has turned round. The open
-   router's line is cut where it comes nearest the pin, which is where it put the stop.
+   router's line is cut where it comes nearest the pin, which is where it put the stop. The two
+   can put a stop beside a corner on different roads: Google's line goes straight on past it
+   while the open router reaches it on the cross street and turns back onto Google's road. The
+   open router's leg after such a stop then departs on Google's road, without that turn
+   (`departOnLine`, dial `stopDepartOnLine`), so the road pill does not name the cross street.
+   A stop the router puts at the corner itself has its next leg depart on the road round the
+   corner, and that road stays as a name change at the stop when the legs are folded into one
+   (`RouteGeometry.foldVia`).
 2. Each leg is built as above: the turn-ban check, the stretches where Google's line leaves the
    open route, each named by the matcher, the tiles or the line's bends, and the open router's
    steps everywhere else. A leg on which the two never part still gets the open router's steps

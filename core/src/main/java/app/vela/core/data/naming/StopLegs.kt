@@ -142,10 +142,11 @@ object StopLegs {
      * [open], the open router's route through the stops, cut at [cuts] (meters along its own
      * line): each leg its slice of the line with a departure, the steps that begin on it, and an
      * arrival. A step that runs through a cut ends there; the rest of it, its later name changes
-     * included, is the next leg's departure, on the road the step was on at the cut. Null when the
-     * steps cannot be placed on the line.
+     * included, is the next leg's departure, on the road the step was on at the cut. With
+     * [google], Google's legs ([googleLegs]), a departure that is the open router's own way onto
+     * Google's line is put right ([departOnLine]). Null when the steps cannot be placed on the line.
      */
-    fun openLegs(open: Route, cuts: List<Double>): List<Route>? {
+    fun openLegs(open: Route, cuts: List<Double>, google: List<Route>? = null): List<Route>? {
         val line = open.polyline
         val ms = open.maneuvers
         if (line.size < 2 || ms.size < 2 || ms.first().type != ManeuverType.DEPART || ms.last().type != ManeuverType.ARRIVE) return null
@@ -176,14 +177,16 @@ object StopLegs {
                 val i = ms.indices.lastOrNull { it < ms.lastIndex && starts[it] < a - EDGE_M } ?: 0
                 val m = ms[i]
                 val into = (a - starts[i]) / k
-                val (road, ref) = m.roadAt(into)
+                // A name change a few meters past the cut is the road it leaves on: the router's
+                // stop and the point of its line nearest the pin are not quite the same.
+                val (road, ref) = m.roadAt(into + DEPART_NAME_SLACK_M)
                 val next = inner.firstOrNull { starts[it] >= a - EDGE_M }
                 val len = ((minOf(b, next?.let { starts[it] } ?: b) - a) / k).coerceAtLeast(0.0)
                 steps += Maneuver(
                     ManeuverType.DEPART, RouteGeometry.osrmPhrase("depart", null, road, null, null, null), slice.first(), len,
                     if (m.distanceMeters > 0.0) m.durationSeconds * len / m.distanceMeters else 0.0,
                     road = road, ref = ref, instructionNoRoad = RouteGeometry.osrmPhrase("depart", null, null, null, null, null),
-                    renames = m.renames.filter { it.atMeters > into }.map { it.copy(atMeters = it.atMeters - into) }.filter { it.atMeters < len },
+                    renames = m.renames.filter { it.atMeters > into + DEPART_NAME_SLACK_M }.map { it.copy(atMeters = it.atMeters - into) }.filter { it.atMeters < len },
                 )
             }
             for (i in inner) {
@@ -197,7 +200,7 @@ object StopLegs {
                 steps += Maneuver(ManeuverType.ARRIVE, "", slice.last(), 0.0, 0.0, road = road, ref = ref)
             }
             val share = (b - a) / total
-            out += open.copy(
+            val built = open.copy(
                 polyline = slice,
                 legs = listOf(RouteLeg((b - a) / k, open.durationSeconds * share, null, steps)),
                 distanceMeters = (b - a) / k,
@@ -207,12 +210,93 @@ object StopLegs {
                 trafficSpans = emptyList(),
                 diverges = open.diverges.filter { d -> slice.any { it.distanceTo(d.at) <= ON_LINE_M } },
             )
+            out += google?.getOrNull(j)?.takeIf { j > 0 && departOnLineOn() }?.let { departOnLine(built, it) } ?: built
         }
         return out
     }
 
+    /** Switch `stopDepartOnLine` ([departOnLine]); 0 keeps the open router's departure. */
+    internal fun departOnLineOn(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stopDepartOnLine", 1.0) >= 0.5
+
+    /**
+     * [leg], the open router's leg after a stop, departing on the road the car leaves on along
+     * [google], Google's leg. The two routers can put a stop on different roads: Google's line
+     * goes straight on past a stop beside a corner while the open router reaches it on the cross
+     * street, and its leg leaves along that street and turns onto Google's road. Unchanged when
+     * its first [DEPART_CHECK_M] run along Google's line its way. Otherwise the steps up to the
+     * first one within [DEPART_REJOIN_M] that is on Google's line where the line does not turn
+     * go into the departure, which takes that step's road; with none, the departure names no
+     * road, and the joined route keeps the road the car arrived on ([join]).
+     */
+    internal fun departOnLine(leg: Route, google: Route): Route {
+        val ms = leg.maneuvers
+        val gl = google.polyline; val ol = leg.polyline
+        if (ms.size < 2 || ms[0].type != ManeuverType.DEPART || gl.size < 2 || ol.size < 2) return leg
+        val gc = RouteProjection.cumulative(gl); val oc = RouteProjection.cumulative(ol)
+        val stepSum = ms.sumOf { it.distanceMeters }
+        if (stepSum <= 0.0 || oc.last() <= 0.0 || gc.last() <= 0.0) return leg
+        val k = oc.last() / stepSum
+        val grid = RouteGeometry.SegmentGrid(gl, gc)
+        fun way(line: List<LatLng>, c: DoubleArray, from: Double, to: Double): Double {
+            val p = RouteProjection.pointAt(line, c, from.coerceIn(0.0, c.last())); val q = RouteProjection.pointAt(line, c, to.coerceIn(0.0, c.last()))
+            return Math.toDegrees(kotlin.math.atan2((q.lng - p.lng) * kotlin.math.cos(Math.toRadians(p.lat)), q.lat - p.lat))
+        }
+        // The departure's own first meters, against Google's at the same place.
+        val reach = (ms[0].distanceMeters * k).coerceIn(DEPART_MIN_M, DEPART_CHECK_M).coerceAtMost(oc.last())
+        val end = RouteProjection.pointAt(ol, oc, reach)
+        val at = grid.along(end, ON_WAY_M)
+        if (at != null && grid.along(ol.first(), ON_WAY_M) != null) {
+            val d = kotlin.math.abs((way(ol, oc, 0.0, reach) - way(gl, gc, maxOf(0.0, at - reach), maxOf(at, reach)) + 540.0) % 360.0 - 180.0)
+            if (d < SAME_WAY_DEG) return leg
+        }
+        var before = 0.0
+        for (i in 1 until ms.lastIndex) {
+            before += ms[i - 1].distanceMeters
+            if (before * k > DEPART_REJOIN_M) break
+            val m = ms[i]
+            val ga = grid.along(m.location, ON_WAY_M) ?: continue
+            // Google's line turns there too: a turn the car makes. The departure then names no road.
+            var most = 0.0
+            var o = -FLAT_REACH_M
+            while (o <= FLAT_REACH_M) {
+                var b = way(gl, gc, ga + o, ga + o + FLAT_LEG_M) - way(gl, gc, ga + o - FLAT_LEG_M, ga + o)
+                b = kotlin.math.abs((b + 540.0) % 360.0 - 180.0)
+                most = maxOf(most, b); o += 2.0
+            }
+            if (most >= FLAT_DEG) break
+            val run = before + m.distanceMeters
+            val time = ms.subList(0, i + 1).sumOf { it.durationSeconds }
+            val depart = ms[0].copy(
+                instruction = RouteGeometry.osrmPhrase("depart", null, m.road, null, null, null),
+                road = m.road, ref = m.ref, refHeading = m.refHeading,
+                distanceMeters = run, durationSeconds = time, lanes = emptyList(),
+                renames = m.renames.map { it.copy(atMeters = it.atMeters + before) },
+            )
+            return leg.copy(legs = listOf(leg.legs.first().copy(maneuvers = listOf(depart) + ms.drop(i + 1))))
+        }
+        val bare = ms[0].copy(instruction = ms[0].instructionNoRoad ?: RouteGeometry.osrmPhrase("depart", null, null, null, null, null), road = null, ref = null, refHeading = null)
+        return leg.copy(legs = listOf(leg.legs.first().copy(maneuvers = listOf(bare) + ms.drop(1))))
+    }
+
+    /** [departOnLine]: the departure's first this many meters (at least [DEPART_MIN_M], at most its
+     *  own length) are checked against Google's line... */
+    const val DEPART_CHECK_M = 25.0
+    private const val DEPART_MIN_M = 8.0
+    /** ...each end within this of it, going within this of its way. */
+    private const val ON_WAY_M = 15.0
+    private const val SAME_WAY_DEG = 45.0
+    /** A step this far along the open leg at most is its way onto Google's line. */
+    const val DEPART_REJOIN_M = 60.0
+    /** Google's line turns at a step when its heading over [FLAT_LEG_M] after a point and before
+     *  it differs this much within [FLAT_REACH_M] of the step. */
+    private const val FLAT_DEG = 30.0
+    private const val FLAT_LEG_M = 12.0
+    private const val FLAT_REACH_M = 10.0
+
     /** A step this close to a cut belongs to the leg after it. */
     private const val EDGE_M = 0.5
+    /** A name change this far past a cut names the next leg's departure. */
+    const val DEPART_NAME_SLACK_M = 5.0
 
     /**
      * The legs' routes ([legs], each on its own piece of [google]'s line, in order) as one route on
