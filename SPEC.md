@@ -9390,7 +9390,9 @@ hidden map). Each panel is
   so a card stacked on a landscape side panel keeps the full-height column beside both. When
   nothing is left, the crosshair hides and select does nothing. The search bar reports, and counts only
   while another panel covers the map too, so on the bare map the crosshair stays in the middle of
-  the screen with the D-pad map target's. The chips, map buttons and floating pills do not report. A panel that does not report is invisible here: the
+  the screen with the D-pad map target's. The chips, map buttons and floating pills do not report.
+  The cards and bars along the bottom do: the stop offer, the resume prompt (`ResumeNavCard`) and
+  the drawing and ruler bars (`DrawBar`). A panel that does not report is invisible here: the
   crosshair draws over it.
 
 Per-surface audits and the contributor procedure are in `docs/dpad.md`. The regression suite is
