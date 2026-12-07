@@ -470,6 +470,12 @@ between checks. On a Pixel 4a a parked drive draws 0 map frames and uses about 1
 the gates it drew 59 fps and held about 93% of a core. A new per-frame write in that loop needs
 the same gate.
 
+A map nobody can see draws nothing either: under the turn wake's glance screen, under a Settings
+page and under the search page, the map is capped at one frame a second and the loops write
+nothing to it. The arrow keeps moving underneath, so the frame the map shows again lands on where
+the drive is. The cap comes off before that frame is drawn: MapLibre sleeps out a capped frame
+after drawing it, and a capped first frame would hold the next one for up to a second.
+
 ### Picture-in-picture
 
 Leaving the app during a drive shrinks it to a 3:4 mini map. All chrome is behind one `!pipUi`

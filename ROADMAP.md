@@ -1156,6 +1156,10 @@ off the list when it has been.
 - A tile-named exit carries the number of the road it leads to, and the card does not draw the
   road being left as an exit's shield (SPEC 4.2 and 4.6, `LineNamer`, `aheadRef`). Unit tests; 4 exits in
   the tile census. Not yet seen on a phone.
+- A hidden map draws nothing (SPEC 4.7b, A hidden map): under the turn wake's glance screen,
+  Settings and the search page the map is capped at 1 fps and the drive's loops write nothing.
+  Unit tests for the signal and the cap. Not yet seen on a phone: the battery over a long drive
+  with the screen off, and the first frame after a glance in a turn.
 
 ### Open from the October 2026 audit
 

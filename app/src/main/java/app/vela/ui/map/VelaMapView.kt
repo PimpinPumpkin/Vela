@@ -1386,7 +1386,20 @@ fun VelaMapView(
     // A pinch may also turn the map (see the gesture settings at map start), except while a drive
     // follows the car: the bearing is the camera's there, and a turn would only swing back.
     LaunchedEffect(navMode, navFollowing, mapRef) { mapRef?.uiSettings?.isDisableRotateWhenScaling = navMode && navFollowing }
-    HeatCap.Apply(mapView, mapRef != null, navMode)
+    // The frame cap: a hot drive, or a map nothing of which can be seen (MapHidden). capApplied is
+    // what the renderer has, so a ticker can lift the cap the frame the map shows again, before it
+    // writes to it (HeatCap).
+    val mapHiddenNow = MapHidden.now
+    val capApplied = remember(mapView) { intArrayOf(HeatCap.UNCAPPED) }
+    val capDriveHolder = rememberUpdatedState(navMode)
+    HeatCap.Apply(mapView, mapRef != null, navMode, mapHiddenNow, capApplied)
+    // When a ticker last found the map shown again, for the frame probe's line (0 = logged).
+    val shownAgainMs = remember { longArrayOf(0L) }
+    // A ticker's first frame with the map shown again: the cap comes off before it writes anything.
+    fun mapShownAgain() {
+        HeatCap.set(mapView, capApplied, HeatCap.fps(false, capDriveHolder.value, HeatCap.hot.value))
+        shownAgainMs[0] = android.os.SystemClock.elapsedRealtime()
+    }
     // DRAWING: a finger that comes down on a drawn point owns the gesture. Dragging moves the
     // point, a plain tap removes it; anything else falls through to the map (pan, zoom, and the
     // tap that adds a point). The listener sees the touch before the map's own gestures.
@@ -3032,6 +3045,7 @@ fun VelaMapView(
         // changing. After BROWSE_IDLE_FRAMES frames with nothing to move it waits
         // BROWSE_IDLE_TICK_MS between checks; the first frame that moves anything resets it.
         var idleFrames = 0
+        var wasHidden = false
         while (true) {
             if (idleFrames > BROWSE_IDLE_FRAMES) kotlinx.coroutines.delay(BROWSE_IDLE_TICK_MS)
             val now = withFrameNanos { it }
@@ -3040,6 +3054,20 @@ fun VelaMapView(
             lastNanos = now
             val style = styleRef ?: continue
             val loc = myLocationHolder.value ?: continue
+            // Nothing of the map can be seen (MapHidden): the follow estimate and the camera's
+            // position keep moving, and nothing is written. The frame the map shows again the cap
+            // comes off, and the bearing and tilt, which ease from the live camera, land at once.
+            val hidden = MapHidden.now
+            var snapAtt = false
+            if (hidden != wasHidden) {
+                wasHidden = hidden
+                if (!hidden) {
+                    mapShownAgain()
+                    lastBrowse[0] = Double.NaN
+                    snapAtt = true
+                    idleFrames = 0
+                }
+            }
             // Ease the beam toward the freshest heading (compass when stopped, GPS course when
             // moving). Hold the last angle when neither is available so the cone doesn't snap to 0.
             // While DRIVING the GPS course leads - a car body wrecks the magnetometer, and the
@@ -3068,7 +3096,8 @@ fun VelaMapView(
                 val snapMap = mapRef
                 if (browseDrive[1] > 0.5 && snapMap != null && !app.vela.ui.AppTune.on("roadSnapOff", false)) {
                     val t0 = System.nanoTime()
-                    val roads = if (spd >= app.vela.core.location.RoadSnap.START_MPS && crs != null)
+                    // Not on a hidden map: the query waits on the render thread, which the cap slows.
+                    val roads = if (!hidden && spd >= app.vela.core.location.RoadSnap.START_MPS && crs != null)
                         RoadSnapQuery.roadsNear(snapMap, style, fx.lat, fx.lng, spd, nowMs) else null
                     roadSnap.onFix(fx.lat, fx.lng, spd, crs, roads, nowMs)
                     snapQueryMs[0] = (System.nanoTime() - t0) / 1e6
@@ -3186,9 +3215,9 @@ fun VelaMapView(
                     // only needs to track town versus highway.
                     val brgTau = (CAM_BRG_TAU_STILL + (CAM_BRG_TAU_TURN - CAM_BRG_TAU_STILL) *
                         (kotlin.math.abs(db) / CAM_BRG_TURN_DEG).coerceAtMost(1.0)).toFloat()
-                    val kBrg = (1f - kotlin.math.exp(-dt / brgTau)).toDouble()
+                    val kBrg = if (snapAtt) 1.0 else (1f - kotlin.math.exp(-dt / brgTau)).toDouble()
                     browseAtt[0] = (cp.bearing + db * kBrg + 360.0) % 360.0
-                    browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * k
+                    browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * (if (snapAtt) 1.0 else k)
                     val kLook = (1f - kotlin.math.exp(-dt / FREE_LOOKAHEAD_TAU_S)).toDouble()
                     // Drawn free, the drive's camera padding still frames the road ahead.
                     val lookGoal = if (navFreeHolder.value) 0.0 else (browseDrive[0] * 5.0).coerceAtMost(250.0)
@@ -3214,8 +3243,8 @@ fun VelaMapView(
                     // which drops follow, so fingers still win.
                     val realBrg = ((cp.bearing + 540.0) % 360.0) - 180.0 // signed, eases to 0
                     attSettling = kotlin.math.abs(realBrg) > 0.15 || kotlin.math.abs(tiltGoal - cp.tilt) > 0.15
-                    browseAtt[0] = realBrg * (1.0 - k)
-                    browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * k
+                    browseAtt[0] = realBrg * (if (snapAtt) 0.0 else 1.0 - k)
+                    browseAtt[1] = cp.tilt + (tiltGoal - cp.tilt) * (if (snapAtt) 1.0 else k)
                 }
             } else {
                 browseCam[0] = Double.NaN // released (pinch) → re-seed from the live camera on re-attach
@@ -3265,7 +3294,7 @@ fun VelaMapView(
                 else zoomEase = z + (browseZoomGoal[0] - z) * (1f - kotlin.math.exp(-dt / 0.22f)).toDouble()
             }
             if (moved || !zoomEase.isNaN() || browseFlying[0]) idleFrames = 0
-            if (moved || !zoomEase.isNaN()) {
+            if (!hidden && (moved || !zoomEase.isNaN())) {
                 // The dot where the block above put it (the eased position, or the fix).
                 setMeSource(style, LatLng(dotLat, dotLng), beam)
                 browseDot[0] = dotLat; browseDot[1] = dotLng
@@ -3403,7 +3432,7 @@ fun VelaMapView(
                     waited += 250
                 }
                 if (!overviewLive[0] || !navModeHolder.value) break
-                fitRemaining(600)
+                if (!MapHidden.now) fitRemaining(600) // a flight nobody can see is frames for nothing
             }
         } finally {
             val st = styleRef
@@ -3600,6 +3629,7 @@ fun VelaMapView(
             setMeSource(style, p, bearing)
             return true
         }
+        var wasHidden = false
         while (true) {
             if (idleFrames > 60 && navPuck.speed < 0.3) kotlinx.coroutines.delay(NAV_IDLE_TICK_MS)
             val now = withFrameNanos { it }
@@ -3611,6 +3641,23 @@ fun VelaMapView(
             val dt = dtRaw.toFloat().coerceIn(0f, 0.1f)
             lastNanos = now
             val style = styleRef ?: continue
+            // NOTHING OF THE MAP CAN BE SEEN (MapHidden: the turn wake's glance, Settings, the search
+            // page). The arrow, the camera's eases and the route's progress keep moving below, and
+            // nothing is written to the map or the overlay. The frame it shows again, the cap comes
+            // off and everything is written once from where it has got to, so there is no catch-up.
+            val hidden = MapHidden.now
+            if (hidden != wasHidden) {
+                wasHidden = hidden
+                if (!hidden) {
+                    mapShownAgain()
+                    lastCamWrite.fill(Double.NaN)
+                    lastMe.fill(Double.NaN)
+                    lastGradM[0] = -1e9
+                    paintReset[0] = true
+                    lastPuckScreen[0] = Float.NaN
+                    idleFrames = 0
+                }
+            }
             // TRACE-time frame deltas: during a replay the world runs speedup× faster than the
             // wall clock, so every physics/easing step must integrate speedup× as much time or
             // the puck falls behind each fix and surges to catch up (the replay stutter). Live
@@ -3871,7 +3918,7 @@ fun VelaMapView(
                 // While the Compose overlay draws the puck the symbol layer is hidden, so the
                 // per-frame source upload is pure waste (review 2026-09-06); dropPuckOverlay
                 // re-feeds it once before the symbol comes back.
-                if (!puckOverlayHidLayer[0] && writeMe(style, pt, navPuck.displayBearing)) idleFrames = 0
+                if (!hidden && !puckOverlayHidLayer[0] && writeMe(style, pt, navPuck.displayBearing)) idleFrames = 0
                 // Drive the follow-camera HERE, per frame (60 fps) with a continuous ease, instead
                 // of the recomposition-driven block below (which re-pointed only ~1-3×/s in
                 // throttled 550 ms eases — the "stiff" feel). Ease the camera toward the smooth
@@ -3999,7 +4046,7 @@ fun VelaMapView(
                     // TURN DECLUTTER (user 2026-10-02): while the camera swings, only street names
                     // stay; the rest returns once it is calm (TurnDeclutter, SPEC 4.7b).
                     val swingDeg = kotlin.math.abs(db)
-                    turnDeclutter.update(
+                    if (!hidden) turnDeclutter.update(
                         style,
                         app.vela.ui.TurnDeclutterPref.on.value && turnDeclutterTune &&
                             swingDeg >= (if (turnDeclutter.active) TurnDeclutter.CALM_DEG else TurnDeclutter.START_DEG),
@@ -4019,7 +4066,7 @@ fun VelaMapView(
                     val camTol = doubleArrayOf(1e-7, 1e-7, 0.01, 0.0005, 0.01, 0.0005, 0.5)
                     val camSettled = camNow.indices.all { k -> kotlin.math.abs(camNow[k] - lastCamWrite[k]).let { d -> !d.isNaN() && d < camTol[k] } }
                     if (camSettled) idleFrames++ else { idleFrames = 0; camNow.copyInto(lastCamWrite) }
-                    if (!camSettled) cam.moveCamera(
+                    if (!camSettled && !hidden) cam.moveCamera(
                         CameraUpdateFactory.newCameraPosition(
                             CameraPosition.Builder()
                                 .target(MLLatLng(camState[0], camState[1]))
@@ -4050,17 +4097,17 @@ fun VelaMapView(
                     // therefore a Compose overlay at the projection of the SAME point through the
                     // camera state just set, so the two cannot disagree by a frame. Same look:
                     // rotated by the bearing relative to the camera, squashed by the tilt.
-                    val scr = cam.projection.toScreenLocation(MLLatLng(pt.lat, pt.lng))
-                    showPuckOverlay(style, scr.x, scr.y, navPuck.displayBearing - camState[2], navTiltEase[0])
+                    val scr = if (hidden) null else cam.projection.toScreenLocation(MLLatLng(pt.lat, pt.lng))
+                    if (scr != null) showPuckOverlay(style, scr.x, scr.y, navPuck.displayBearing - camState[2], navTiltEase[0])
                     // Where the arrow sits on screen, for the road label pinned under it (issue
                     // #288). Reported only while FOLLOWING (the camera parks the arrow, so this
                     // fires on the rare real move) and from the same projection the overlay uses,
                     // so the label can never trail the arrow by a frame. Reporting from a detached
                     // camera recomposed the whole screen at 60 Hz while the arrow crossed it
                     // (review 2026-09-06).
-                    if (lastPuckScreen[0].isNaN() ||
+                    if (scr != null && (lastPuckScreen[0].isNaN() ||
                         kotlin.math.abs(scr.x - lastPuckScreen[0]) > 2f ||
-                        kotlin.math.abs(scr.y - lastPuckScreen[1]) > 2f
+                        kotlin.math.abs(scr.y - lastPuckScreen[1]) > 2f)
                     ) {
                         lastPuckScreen[0] = scr.x
                         lastPuckScreen[1] = scr.y
@@ -4118,7 +4165,7 @@ fun VelaMapView(
                         // hiding, 55 fps and no gap over 86 ms without (2026-10-05). Passing "not
                         // moving" also restores a set hidden by a turn the gesture interrupted.
                         // Test dial `debug.vela.tune.gestureDeclutter 1` brings the hiding back.
-                        turnDeclutter.update(
+                        if (!hidden) turnDeclutter.update(
                             style,
                             gestureDeclutterTune && app.vela.ui.TurnDeclutterPref.on.value && turnDeclutterTune && !overviewLive[0] &&
                                 nowMs - detachedMovedMs[0] < DETACHED_MOVING_MS,
@@ -4130,7 +4177,9 @@ fun VelaMapView(
                         // frame apart from the map's surface, and the ship visibly swam against the map
                         // while the user panned (2026-10-02). The 3D overlay returns once the camera has
                         // been still for PUCK_GESTURE_SETTLE_MS.
-                        if (puckGestureSwap && nowMs - detachedMovedMs[0] < PUCK_GESTURE_SETTLE_MS) {
+                        if (hidden) {
+                            // Nothing to draw it on.
+                        } else if (puckGestureSwap && nowMs - detachedMovedMs[0] < PUCK_GESTURE_SETTLE_MS) {
                             dropPuckOverlay()
                             idleFrames = 0
                         } else {
@@ -4192,7 +4241,7 @@ fun VelaMapView(
                     val total = routeCum.last()
                     val prog = navPuck.progressM.coerceIn(0.0, total)
                     // The turn arrows the car is on lose the part it has driven over.
-                    turnArrowCut.frame(style, prog)
+                    if (!hidden) turnArrowCut.frame(style, prog)
                     val spans = routeSpansHolder.value
                     fun remap(lo: Double, hi: Double): List<Triple<Float, Float, Int>> {
                         val g0 = (lo / total).toFloat()
@@ -4254,7 +4303,8 @@ fun VelaMapView(
                         // in no tile (below about z6 it never is): waiting would cost the query
                         // on all ROUTE_PENDING_MAX_PASSES frames of every slide. mPerPxHolder is
                         // meters per dp.
-                        val blind = cutHi[ps] - cutLo[ps] < maxOf(1.0, mPerPxHolder[0] * ROUTE_PENDING_MIN_DP) || !onScreen(cutBox[ps])
+                        // Nothing on a hidden map can flash, and its tiles are not drawn to be seen.
+                        val blind = hidden || cutHi[ps] - cutLo[ps] < maxOf(1.0, mPerPxHolder[0] * ROUTE_PENDING_MIN_DP) || !onScreen(cutBox[ps])
                         if (!blind && tilesHold(cutSrcOf(ps), slotState[2])) slotState[3]++
                         // ROUTE_PENDING_MAX_PASSES is the backstop for a copy on screen whose tiles
                         // never report, so nothing stays stale.
@@ -4268,7 +4318,7 @@ fun VelaMapView(
                     var winSwapped = false
                     if (slotState[5] >= 0) {
                         val ps = slotState[5]
-                        val blind = winHi[ps] - winLo[ps] < 1.0 || !onScreen(winBox[ps])
+                        val blind = hidden || winHi[ps] - winLo[ps] < 1.0 || !onScreen(winBox[ps])
                         // Only the window is waited on: the far tail starts 3 km ahead, usually
                         // off screen, where its tiles never load.
                         if (!blind && tilesHold(aheadSrcOf(ps), slotState[6])) slotState[7]++
@@ -4381,8 +4431,9 @@ fun VelaMapView(
                     // the AHEAD line's gradient with the trail off, whose texel is the 3 km
                     // window / 256 = 12 m: the line vanished in 12 m chunks with a dithered
                     // edge a texel ahead of the arrow (real drive 2026-09-07). The pending copy
-                    // gets its own paint too, so it is right the frame it is shown.
-                    for (s in intArrayOf(slotState[0], slotState[1])) {
+                    // gets its own paint too, so it is right the frame it is shown. Hidden, the pieces
+                    // still slide (a few times a kilometer) and are painted the frame the map shows.
+                    if (!hidden) for (s in intArrayOf(slotState[0], slotState[1])) {
                         if (s < 0 || cutLo[s].isNaN()) continue
                         // A piece the user has panned off screen is not repainted per frame; the
                         // next frame it is back in view paints it (progress keeps moving).
@@ -4405,7 +4456,7 @@ fun VelaMapView(
                 // engaged puck uses, so the 3D models do not fall back to the flat symbol.
                 val cam = mapRef
                 val nowMs = android.os.SystemClock.uptimeMillis()
-                if (cam != null && navFollowingHolder.value && navStartTilting[0] && !scaling[0] && !shoving[0] && !twoDown[0] &&
+                if (cam != null && !hidden && navFollowingHolder.value && navStartTilting[0] && !scaling[0] && !shoving[0] && !twoDown[0] &&
                     nowMs >= preEngageAnimUntil[0]
                 ) {
                     val want = if (navNorthUpHolder.value) 0.0
@@ -4416,7 +4467,9 @@ fun VelaMapView(
                     }
                 }
                 val raw = navPuck.raw
-                if (cam != null && raw != null) {
+                if (hidden) {
+                    idleFrames++
+                } else if (cam != null && raw != null) {
                     val live = cam.cameraPosition
                     val scr = cam.projection.toScreenLocation(MLLatLng(raw.lat, raw.lng))
                     val brg = (navPuck.rawBearing?.toDouble() ?: live.bearing)
@@ -5177,6 +5230,11 @@ fun VelaMapView(
                     var lastFrame = 0L; var worst = 0L; var over33 = 0; var over50 = 0
                     mv.addOnDidFinishRenderingFrameListener { _, _, _ ->
                         frames++
+                        // The first frame after the map showed again (MapHidden): how long it lagged.
+                        if (shownAgainMs[0] != 0L) {
+                            android.util.Log.d("VelaFps", "shown again: first frame after ${android.os.SystemClock.elapsedRealtime() - shownAgainMs[0]} ms")
+                            shownAgainMs[0] = 0L
+                        }
                         android.os.SystemClock.elapsedRealtime().let { t ->
                             if (lastFrame != 0L) { val g = t - lastFrame; if (g > worst) worst = g; if (g > 33) over33++; if (g > 50) over50++ }
                             lastFrame = t
@@ -5434,6 +5492,9 @@ fun VelaMapView(
             }
         }
         val map = mapRef ?: return@AndroidView
+        // Shown again (MapHidden) with no ticker running: the frame cap comes off before anything
+        // below writes to the map, or that write's frame would hold the next for up to a second.
+        if (!mapHiddenNow) HeatCap.set(mapView, capApplied, HeatCap.fps(false, capDriveHolder.value, HeatCap.hot.value))
         // Keep the compass clear of the status bar (insets are ready post-layout). Its center sits
         // MAP_BUTTON_CENTER_DP from the edge like the other map buttons (#778), in a drive too:
         // the compass view is 48 dp whatever image it shows (the 56 dp drive image is scaled into
@@ -11611,7 +11672,10 @@ private fun applyData(
     // The location source: in browse mode applyData owns it (set it from the fix here);
     // in NAV the per-frame motion-model ticker owns it (smooth glide), so don't fight it —
     // except to CLEAR it when there's no fix.
-    if (!navMode || me == null) {
+    // Not while nothing of the map can be seen (MapHidden): the dot moving under a page would draw
+    // a capped frame each second, and the first frame after the page closes could wait out the
+    // rest of one. The pass that runs as it closes writes the dot.
+    if ((!navMode || me == null) && !MapHidden.now) {
         // AUDIT FIX 3b (2026-07-15): value-gated - a recomposition that didn't move the dot
         // (a sheet drag, a settings flip) re-uploaded the point for nothing. When the browse
         // ticker owns the source it feeds the SAME eased values through here, so an unchanged

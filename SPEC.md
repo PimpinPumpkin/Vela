@@ -4201,6 +4201,29 @@ map in the foreground; the last-known position is written at most once a minute 
 (`LocationProvider`); the voice's AudioTrack is paused after each prompt; the day and night
 theme ticker waits in the background.
 
+#### A hidden map
+
+`MapHidden` is true while nothing of the map can be seen: the glance screen of a turn wake, a
+Settings page once it has slid in (no entry of the page host on screen is the map's, so the map
+still moves under a page sliding in or out and behind a back gesture), or an opaque page that
+covers the whole map (`CoversWholeMap`, the search page). While it is:
+
+- MapLibre is capped at `HeatCap.HIDDEN_MAX_FPS` (1), whatever the heat.
+- The drive's ticker and the free-drive follow write nothing: no camera move, no dot or arrow,
+  no route paint, no turn declutter, no road snap query. The arrow's physics, the camera's eases
+  and the route pieces' slides go on, and a pending piece swaps at once, since nothing on a hidden
+  map can flash.
+- The overview does not refit, and the bare map's dot is not moved.
+
+The first frame it shows again lifts the cap (the ticker, or the map's update pass when no ticker
+runs), then writes everything once from where the drive has got to; the free-drive follow takes its bearing and tilt there at once, since it eases them
+from the live camera. The cap comes off first because MapLibre sleeps out the rest of a capped
+frame on its render thread after drawing it: a first frame drawn under the cap held the next for
+up to a second, and a feature query from the main thread waits on that thread the same way.
+Emulator (vela_tablet_a14), a drive up F Street in Davis: with Settings over the map it drew 115
+frames in 25 s before and 26 after, against 13 to 14 a second with the map shown; the first frame
+after Settings closed came 216 ms later.
+
 #### Measuring
 
 - Frame rate: `debug.vela.fps` and `scripts/map-fps.sh` (section 13). A `VelaFps` line carries
@@ -9878,6 +9901,8 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   line. Pixel 4a, demo drive in Davis, status forced with `cmd thermalservice override-status 3`:
   59 to 29 fps, and MapLibre's GL thread from about 58 to 30 percent of a core. The trip file
   notes the cap (`map: capped at 30 fps, phone hot`) beside the `heat:` notes.
+- While nothing of the map can be seen the cap is `HeatCap.HIDDEN_MAX_FPS` (1) and the map's
+  loops write nothing to it (section 4.7b, A hidden map).
 - `:app:generateBaselineProfile` (`baseline-profile.yml`) writes
   `app/src/release/generated/baselineProfiles/baseline-prof.txt` on a Gradle-managed emulator,
   and a release build bakes in the profile it finds there. Never run it on a connected phone:

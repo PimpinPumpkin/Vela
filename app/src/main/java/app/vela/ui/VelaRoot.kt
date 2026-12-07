@@ -58,6 +58,15 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
     MapKeys.mapShowing = !showSettings
     // For a recorded drive's `view:` note (MapViewModel).
     androidx.compose.runtime.SideEffect { app.vela.ui.AppVisibility.settingsOver.value = showSettings }
+    // The map stops drawing under Settings (MapHidden) once no page on screen is the map's. While a
+    // page slides in or out, or a back gesture shows what is behind it, the map's page is on screen
+    // too, so the map moves under the slide.
+    LaunchedEffect(navController) {
+        navController.visibleEntries.collect { v ->
+            app.vela.ui.map.MapHidden.page.value =
+                v.isNotEmpty() && v.none { it.destination.route == app.vela.ui.settings.MAP_ROUTE }
+        }
+    }
     val rootContext = androidx.compose.ui.platform.LocalContext.current
     // Over a locked phone (a drive on the lock screen), Settings waits for the unlock.
     val openSettings: () -> Unit = {
