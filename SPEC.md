@@ -1367,6 +1367,7 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   quiet (Organic Maps says nothing for one way out under 50 degrees). A split under 55 degrees
   between two highways is a keep.
 - A bend keeps the road when the name is the same; a change of ref or class alone is not a turn.
+  A same-name bend of 70 degrees or more is a corner of that road, "Turn left to stay on" it.
 - In a car, lines of classes a car does not drive (`path`, `rail`, `transit`, `aerialway`,
   `pier`, `raceway`, `busway`, `bus_guideway`, `bridleway`) never name the line, and a named
   footpath beside a road does not make strict naming unsure.
@@ -1609,6 +1610,13 @@ reply with no step list at all gets a start covering the trip and an arrival
   sign and a straight modifier, or none, is a divided road's link where the road goes straight on
   and changes its name. It is a "new name", folded silently with its rename kept. An entrance
   with a sign or a side stays a ramp. `OsrmRouterTest`, `ValhallaRouterTest`.
+- A "continue" that turns a corner (left, right or sharp) and keeps its street's own name says
+  "Turn left to stay on Covell Boulevard" (`RouteGeometry.cornerStayOn`, `NavStrings.stayOn`), as
+  Google says it, and "Turn left" without the street. "Bear left onto" the street being driven
+  read as a new road. OSRM's continue counts when the step's name is the step before's, case
+  aside; LineNamer's when the tiles give the same name across the bend. A slight bend, and a
+  language without a "stay on" line, keep their words. `StreetCurveTest`,
+  `LineNamerTest.aCornerOfOneStreetSaysToStayOnIt`.
 - `RouteGeometry.foldSameRoadMerges` folds a merge onto the road the driver is already on into
   the step before, which takes its length, road and ref. "Already on" means the road or ref the
   earlier steps entered is the merge's, or the step before pointed toward it and has run more

@@ -1461,11 +1461,14 @@ object RouteGeometry {
             }
             else -> joined
         }
+        // A continue that turns a corner and keeps the street's own name says so.
+        val stayOn = if (effType == "continue" && dest == null && name != null &&
+            name.equals(prev?.get("name")?.jsonPrimitive?.contentOrNull, ignoreCase = true)) cornerStayOn(mod, road) else null
         return Maneuver(
             type = osrmType(effType, mod),
-            instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
+            instruction = stayOn ?: osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
             // The same template with the road left out, for the spoken-street-names switch.
-            instructionNoRoad = osrmPhrase(effType, mod, null, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
+            instructionNoRoad = osrmPhrase(if (stayOn != null) "turn" else effType, mod, null, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
             roundaboutExit = man["exit"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 },
             side = if (type == "arrive" && mod != null) {
                 when {
@@ -1712,6 +1715,16 @@ object RouteGeometry {
      *  gist of) — "Turn right onto Mace Blvd", "Continue onto I 80", "Take exit 15 toward Sacramento".
      *  [road] is the name-or-ref of the road being entered; [dest] is a ramp's sign destination
      *  ("I-80 East: Sacramento"); [exitNo] is a ramp's exit number; [rbExit] is a roundabout exit count. */
+    /** A corner where the road keeps its name ([road], the road the car is on), as Google says it:
+     *  "Turn left to stay on Main Street" ([app.vela.core.i18n.NavStrings.stayOn] after the bare
+     *  turn). "Bear left onto" the street being driven read as a new road. Null for a slight or
+     *  straight modifier, no road, or a language with no "stay on" line, which keep their words. */
+    internal fun cornerStayOn(mod: String?, road: String?): String? {
+        if (road.isNullOrBlank() || mod !in CORNER_MODS) return null
+        return app.vela.core.i18n.NavStringsRegistry.current().stayOn(osrmPhrase("turn", mod, null, null, null, null), road)
+    }
+    private val CORNER_MODS = setOf("left", "right", "sharp left", "sharp right")
+
     // The instruction TEXT is localized: it delegates to the active NavStrings (English by default,
     // byte-identical to the original template set). This is the seam that lets nav be spoken/shown in
     // the app's language — the road/dest name passed in stays in its native local form. See core/i18n.

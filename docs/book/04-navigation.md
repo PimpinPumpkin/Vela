@@ -271,7 +271,11 @@ the lot's own traffic. The rules and numbers are in
 An exit with no number and no sign says "Take the ramp toward" the road it leads to, taken from
 the fork or merge after it, instead of a bare "Take the exit".
 
-Two wording rules live in the routers and are heard here:
+Wording rules that live in the routers and are heard here:
+
+- A corner where the road keeps its name is "Turn left to stay on Covell Boulevard", as Google
+  says it. "Bear left onto" the street being driven sounded like a new road. A slight bend keeps
+  its words.
 
 - The on-phone router sometimes labels a road's own bend as a turn. A turn it flags
   `skipToSpeak`, or a left or right that measures under `STRAIGHT_TURN_DEG = 20`, becomes a

@@ -154,6 +154,13 @@ class StreetCurveTest {
         assertSaid(drive(-40.0, "left", west, east, junction(140.0, sideStreet)), ManeuverType.TURN_LEFT, "Bear left onto $east")
     }
 
+    @Test fun `a corner that keeps the street's own name says to stay on it`() {
+        // Google: "Turn left to stay on Covell Blvd". A slight one keeps its words.
+        val covell = "Covell Boulevard"
+        assertSaid(drive(-90.0, "left", covell, covell, junction(90.0, sideStreet)), ManeuverType.TURN_LEFT, "Turn left to stay on $covell")
+        assertEquals("Turn left", drive(-90.0, "left", covell, covell, junction(90.0, sideStreet))[1].instructionNoRoad)
+    }
+
     @Test fun `a turn stays a turn`() {
         assertSaid(drive(-34.0, "slight left", west, east, junction(146.0, sideStreet), type = "turn"), ManeuverType.SLIGHT_LEFT, "Turn slight left onto $east")
     }

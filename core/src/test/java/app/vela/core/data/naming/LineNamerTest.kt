@@ -58,6 +58,15 @@ class LineNamerTest {
         assertNull(walk.single { it.type == ManeuverType.TURN_RIGHT }.refHeading)
     }
 
+    @Test fun aCornerOfOneStreetSaysToStayOnIt() {
+        // A Street turns the corner east and keeps its name: Google's "Turn right to stay on".
+        val bent = NamedLine("A Street", null, "minor", listOf(o, LatLng(o.lat + north(400.0), o.lng), LatLng(o.lat + north(400.0), o.lng + east(700.0))))
+        val m = LineNamer.name(route(lShape(offset = 0.0)), listOf(bent), TravelMode.DRIVE)!!.maneuvers.single { it.type == ManeuverType.TURN_RIGHT }
+        assertEquals("Turn right to stay on A Street", m.instruction)
+        assertEquals("Turn right", m.instructionNoRoad)
+        assertEquals("A Street", m.road)
+    }
+
     @Test fun aLineAwayFromAnyNamedStreetIsNotNamed() {
         val far = lShape().map { LatLng(it.lat + north(300.0), it.lng + east(300.0)) }
         assertNull(LineNamer.name(route(far), listOf(aStreet, main), TravelMode.WALK))

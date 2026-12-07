@@ -514,12 +514,15 @@ object LineNamer {
                 // A street named from Google's step takes the tiles' route number only when the
                 // tiles have the same street there.
                 ?.takeUnless { e.google != null && it.name != e.road }
+            val said = app.vela.core.nav.instructionRoad(e.road, run?.ref)
+            // A bend that keeps the name is a corner of the same road: "Turn left to stay on" it.
+            val stayOn = if (e.osrm == "continue") RouteGeometry.cornerStayOn(e.mod, said) else null
             out += Maneuver(
                 e.type,
-                RouteGeometry.osrmPhrase(e.osrm, e.mod, app.vela.core.nav.instructionRoad(e.road, run?.ref), e.dest, e.exitNo, null),
+                stayOn ?: RouteGeometry.osrmPhrase(e.osrm, e.mod, said, e.dest, e.exitNo, null),
                 s[e.i].pt, b - a, share(a, b), road = e.road, ref = run?.ref,
                 renames = renamesIn(a, b),
-                instructionNoRoad = RouteGeometry.osrmPhrase(e.osrm, e.mod, null, e.dest, e.exitNo, null),
+                instructionNoRoad = RouteGeometry.osrmPhrase(if (stayOn != null) "turn" else e.osrm, e.mod, null, e.dest, e.exitNo, null),
             )
         }
         out += Maneuver(ManeuverType.ARRIVE, RouteGeometry.osrmPhrase("arrive", null, null, null, null, null), poly.last(), 0.0, 0.0)
