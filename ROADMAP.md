@@ -1204,6 +1204,9 @@ off the list when it has been.
   and note lines are judged on the phone's clock that each fix now records (SPEC 4.10, 14.3,
   `TripLog.WALL_FIELD`). Unit tests. Not yet seen on a trip recorded by a phone: check that a new
   trip's fix lines end with the wall time and a trimmed share still reads in the replay.
+- After a reroute only the newest route's map strip is kept, whichever finishes first (SPEC 7.1a,
+  The map along the route, `stripsToDelete`). Unit tests for the choice. Not yet seen on a drive
+  with a reroute while the first strip downloads.
 
 ### Open from the October 2026 audit
 

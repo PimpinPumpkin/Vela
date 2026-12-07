@@ -7180,8 +7180,10 @@ again for a new route at most every `STRIP_GAP_MS` (60 s), not while offline or 
 (`OfflineGeometryRegionDefinition`, zooms `STRIP_MIN_Z` 11 to `STRIP_MAX_Z` 14, points kept
 `STRIP_STEP_M` 50 m apart, the first `STRIP_MAX_M` 150 km), so the tiles the line crosses
 come down: at zoom 14 about 2 km wide. Tiles already in the cache are not fetched again. One
-strip at a time: when a new one is done it deletes the last (`deleteRouteStrip`), so tiles the two
-share are not fetched again. The region is marked in its
+strip at a time: when one is done every strip but the newest is deleted (`stripDone`,
+`stripsToDelete`; MapLibre numbers regions in the order they are made), so tiles the two share
+are not fetched again, and an older route's strip that finishes after a reroute's started deletes
+itself, not the new route's. The region is marked in its
 metadata (`routeStrip`), `OfflineMaps.list` leaves it out of the saved areas, and "Delete all
 offline data" takes it with the rest. Not on a metered network with Data Saver on. Offline on
 a drive, `pickBasemapArchive` keeps the streamed map, and so the strip's tiles, instead of
