@@ -83,10 +83,11 @@ class StandInTurnRoundTest {
             override fun getSystemService(name: String): Any? = null
             override fun getApplicationContext(): Context = this
         }
-        // The first re-check's answer sets off 60 m back west; the second goes on east.
+        // The first re-check's answer sets off 60 m back west; the second goes on east 400 m, past
+        // the swap horizon (RouteHeal.partsNear), before it leaves the stand-in's line.
         val data = java.lang.reflect.Proxy.newProxyInstance(MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java)) { _, m, args ->
             if (m.name != "directions") throw AssertionError("unexpected fetch: ${m.name}")
-            val r = google(args[0] as LatLng, if (asks.incrementAndGet() == 1) -60.0 else 100.0)
+            val r = google(args[0] as LatLng, if (asks.incrementAndGet() == 1) -60.0 else 400.0)
             answers += r
             listOf(r)
         } as MapDataSource

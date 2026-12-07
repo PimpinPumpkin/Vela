@@ -736,6 +736,13 @@ object NavEngine {
                 startContinue = false
             } else if (traveled > CONTINUE_WINDOW_M || stepIndex > idxCur) startContinue = false
         }
+        // The approach line said on this fix, taken back when the line at the turn comes on the same
+        // fix (a route that starts, or is swapped in, inside the turn-now point): one line for one
+        // turn, not two in one second with the second cutting the first off.
+        var approachLine: NavEvent.Speak? = null
+        var approachTick: NavEvent.Haptic? = null
+        var approachFirst = false
+        var approachMarks: Array<Any?>? = null
         if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold) {
             val bands = bandsFor(idxCur).toList()
             val due = bands.withIndex().filter { (slot, d) ->
@@ -846,14 +853,16 @@ object NavEngine {
                     spoken = spokenBefore
                     restoreChainMarks(marks)
                 } else {
-                    events += NavEvent.Speak(line)
+                    approachLine = NavEvent.Speak(line).also { events += it }
+                    approachFirst = firstForStep
+                    approachMarks = marks
                     // A band the car reaches within BAND_MERGE_S of this line is said by it: entering
                     // a step 170 m from its turn said the line, and the 150 m band said it again
                     // three seconds later.
                     spoken = spoken + bands.withIndex().filter { (slot, d) -> slot !in spoken && d < sayM && (sayM - d) / pace < BAND_MERGE_S }.map { it.index }
                     // A light "get ready" tick once the NEAR band is reached, so bikers/walkers feel
                     // the turn coming without looking or hearing.
-                    if (due.last().index == 1 && !isArrive) events += NavEvent.Haptic(target.type, approaching = true)
+                    if (due.last().index == 1 && !isArrive) approachTick = NavEvent.Haptic(target.type, approaching = true).also { events += it }
                 }
             }
         }
@@ -899,10 +908,23 @@ object NavEngine {
                     // A town turn whose near line was said has nothing more to say at the corner.
                     val cornerSaid = quietCorner && 1 in spoken
                     if (detail == SpokenDetail.Mode.FULL && !ringSaid && !mergeSaid && !cornerSaid && TURN_NOW_SAID_SLOT !in spoken) {
+                        // An approach line said on this same fix gives way to this one, which is
+                        // then said in the words of the step's first line.
+                        val takeBack = approachLine
+                        val afterApproach = chainMarks()
+                        approachMarks?.takeIf { takeBack != null }?.let { restoreChainMarks(it) }
+                        val text = if (takeBack != null && approachFirst) {
+                            withLight(lightCue(target, dtn, CueLine.NOW), nav().spokenSign(lotLine ?: target.spokenInstruction()))
+                        } else turnText
                         val marks = chainMarks()
-                        val nowLine = turnNowLine(withStop(turnText))
+                        val nowLine = turnNowLine(withStop(text))
                         runsIntoCorner = saidAsThen && !endsBeforeCorner(nowLine.length)
-                        if (runsIntoCorner) restoreChainMarks(marks) else events += NavEvent.Speak(nowLine, interrupt = true)
+                        if (runsIntoCorner) {
+                            restoreChainMarks(if (takeBack != null) afterApproach else marks)
+                        } else {
+                            if (takeBack != null) events.removeAll { it === takeBack || it === approachTick }
+                            events += NavEvent.Speak(nowLine, interrupt = true)
+                        }
                     }
                     events += NavEvent.Haptic(target.type) // firm, direction-coded buzz at the turn
                 }
@@ -1201,7 +1223,7 @@ object NavEngine {
 
     /** The voice says nothing for maneuver [i] in any setting: a continue or a straight-on with no
      *  real fork in its lanes, or a roundabout's own exit ([ringExit]). */
-    private fun quiet(ms: List<Maneuver>, i: Int): Boolean {
+    internal fun quiet(ms: List<Maneuver>, i: Int): Boolean {
         val m = ms[i]
         return (m.type == ManeuverType.CONTINUE || m.type == ManeuverType.STRAIGHT) &&
             !app.vela.core.model.continueHasGenuineFork(m.lanes) || ringExit(ms, i)
@@ -1286,6 +1308,68 @@ object NavEngine {
             traveledM = alongM, stepIndex = k, distanceToNextManeuver = toNext,
             spoken = bandsWithin(toNext, speedMps ?: 0.0), chainedStep = -1,
             offRoute = false, offRouteHits = 0, reacquireHits = 0,
+        )
+    }
+
+    /** The farthest apart two routes' steps may be and still be the same turn ([carrySaid]), and
+     *  how far past the turn's far side their lines must still agree. */
+    const val SAME_TURN_M = 30.0
+
+    /**
+     * The state a route swap starts [to] on, from [fresh]. Steps of [to] the car is already past
+     * are done, said or not: a re-check asked before a corner can land after it, and a new route
+     * still holding that corner within [PASSED_SLACK_M] would say its line at the turn after the
+     * turn was made. And when [to]'s next spoken step is the turn [old] was on on [from],
+     * within [SAME_TURN_M], of the same type and roundabout exit, with the two lines agreeing to
+     * [SAME_TURN_M] past its far side (a roundabout's exit step, or [RouteHeal.FAR_SIDE_M] past its
+     * entry), its approach bands and turn-now line count as said, and so do the step its lines
+     * named as their "then" when that is [to]'s next step too: the new route does not say them
+     * again. A turn that differs is said in full. [car]: where the car is.
+     */
+    internal fun carrySaid(from: Route, old: NavState, to: Route, car: LatLng, fresh: NavState): NavState {
+        val tm = to.maneuvers
+        if (tm.size < 2 || to.polyline.size < 2) return fresh
+        val tCum = cumulative(to.polyline)
+        val tAlong = placeSteps(to, tCum)
+        val (tCar, off) = projectAlong(to.polyline, tCum, car, 0.0, 1_000.0, anchorM = 0.0)
+        if (off > ON_ROUTE_M) return fresh
+        var ahead = 1
+        while (ahead < tm.lastIndex && tAlong[ahead] < tCar) ahead++
+        fun at(k: Int, base: NavState) = base.copy(stepIndex = k, traveledM = tCar, distanceToNextManeuver = (tAlong[k] - tCar).coerceAtLeast(0.0))
+        val start = if (ahead > 1) at(ahead, fresh) else fresh
+        val fm = from.maneuvers
+        if (fm.size < 2 || from.polyline.size < 2) return start
+        val i = old.stepIndex.coerceIn(0, fm.lastIndex)
+        if (fm[i].type == ManeuverType.DEPART) return start
+        val said = old.spoken.ifEmpty { if (old.chainedStep == i) old.chainedBands else emptySet() }
+        val chained = old.chainedStep.takeIf { it > i && it < fm.size }
+        if (said.isEmpty() && chained == null) return start
+        val fCum = cumulative(from.polyline)
+        val fAlong = placeSteps(from, fCum)
+        val fCar = projectAlong(from.polyline, fCum, car, old.traveledM - 60.0, old.traveledM + 600.0, anchorM = old.traveledM).first
+        // The step the engine takes up on [to]: the first one ahead of the car the voice speaks.
+        var k = ahead
+        while (k < tm.lastIndex && quiet(tm, k)) k++
+        fun farSide(j: Int) = when {
+            j + 1 < fm.size && ringExit(fm, j + 1) -> fAlong[j + 1]
+            fm[j].type == ManeuverType.ROUNDABOUT -> fAlong[j] + RouteHeal.FAR_SIDE_M
+            else -> fAlong[j]
+        }
+        fun same(a: Int, b: Int): Boolean {
+            val x = fm[a]
+            val y = tm[b]
+            if (x.type != y.type || x.location.distanceTo(y.location) > SAME_TURN_M) return false
+            if (x.roundaboutExit != null && y.roundaboutExit != null && x.roundaboutExit != y.roundaboutExit) return false
+            val through = farSide(a) - fCar + SAME_TURN_M
+            return RouteHeal.partsAheadM(from.polyline, fCum, fCar, to.polyline, tCum, tCar, through) == null
+        }
+        if (!same(i, k)) return start
+        val next = if (chained != null && k < tm.lastIndex) nextSpoken(tm, k + 1).takeIf { same(chained, it) } else null
+        return at(k, start).copy(
+            spoken = said,
+            chainedStep = next ?: -1,
+            chainedBands = if (next != null) old.chainedBands else fresh.chainedBands,
+            continuedStep = if (old.continuedStep == i) k else -1,
         )
     }
 

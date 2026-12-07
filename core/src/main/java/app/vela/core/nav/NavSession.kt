@@ -298,6 +298,8 @@ class NavSession @Inject constructor(
             if (skipHoldRoute === base) skipHoldRoute = next
             if (marksHeldOn === base) marksHeldOn = next
         }
+        if (partRetryOn === base) partRetryOn = next
+        if (partWaitsFor === base) partWaitsFor = next
         return true
     }
 
@@ -1120,24 +1122,27 @@ class NavSession @Inject constructor(
         val firstSpoken = faster.maneuvers.firstOrNull()?.spokenInstruction().orEmpty()
         // The faster candidate was routed through the remaining stops (maybeRecheck rejects candidates
         // that don't cover them) → adopt them + recompute marks, atomically with the plan-route swap.
-        synchronized(stopLock) {
+        val cued = cuedStop(_state.value.nav)
+        val (nextStops, nextMarks) = synchronized(stopLock) {
             val remainingStops = stops.drop(passedStops)
             stops = remainingStops
             stopMarks = NavEngine.stopMarks(faster, remainingStops.map { it.location })
             passedStops = 0
             planRoute = faster
+            stops to stopMarks
         }
         lastRecheckMs = SystemClock.elapsedRealtime()
         etaScale = 1.0 // the accepted route carries fresh traffic
         _state.update {
+            val nav = swapState(it.route, it.nav, faster, NavState(
+                distanceToNextManeuver = faster.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
+                remainingDistance = faster.distanceMeters,
+                remainingDuration = faster.durationInTrafficSeconds ?: faster.durationSeconds,
+            ), cued, nextStops, nextMarks)
             it.copy(
                 route = faster,
-                nav = NavState(
-                    distanceToNextManeuver = faster.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
-                    remainingDistance = faster.distanceMeters,
-                    remainingDuration = faster.durationInTrafficSeconds ?: faster.durationSeconds,
-                ),
-                maneuverText = first,
+                nav = nav,
+                maneuverText = faster.maneuvers.getOrNull(nav.stepIndex)?.instruction ?: first,
                 remainingDistance = faster.distanceMeters,
                 remainingDuration = faster.durationInTrafficSeconds ?: faster.durationSeconds,
                 fasterRoute = null,
@@ -1195,9 +1200,54 @@ class NavSession @Inject constructor(
      *  the car round ([STAND_IN_TURN_WAITS] at most). */
     private var standInTurnWaits = 0
     private var standInTurnWaitsFor: Route? = null
+    /** A re-check whose route parted from the line inside the swap horizon ([keptForPart]) asks
+     *  again once the car is [partRetryAtM] along [partRetryOn], whatever the cadence. */
+    @Volatile private var partRetryOn: Route? = null
+    @Volatile private var partRetryAtM = 0.0
+    /** How many times a re-check on [partWaitsFor] asked again past a parting ([PART_WAITS] at most). */
+    private var partWaits = 0
+    private var partWaitsFor: Route? = null
+
+    /** Keeps [current] when [candidate], a re-check's route from [car], leaves its line inside the
+     *  swap horizon ([RouteHeal.partsNear]), and asks again once the car is [PART_PAST_M] past
+     *  where the two part, at most [PART_WAITS] times per route. True when it kept it. */
+    private fun keptForPart(current: Route, candidate: Route, car: LatLng): Boolean {
+        val nav = _state.value.nav
+        val parts = RouteHeal.partsNear(current, nav, candidate, car, lastTrustedSpeedMps) ?: return false
+        if (current !== partWaitsFor) { partWaitsFor = current; partWaits = 0 }
+        val again = partWaits < PART_WAITS
+        if (again) {
+            partWaits++
+            partRetryAtM = nav.traveledM + parts + PART_PAST_M
+            partRetryOn = current
+        }
+        note("recheck: kept current route, the candidate parts from it ${parts.toInt()} m ahead" + if (again) ", asking again past it" else "")
+        return true
+    }
+
+    /** The stop whose approach line [nav] has said ([NavState.stopCuedAtM]), if it is still ahead. */
+    private fun cuedStop(nav: NavState): NavStop? {
+        if (nav.stopCuedAtM < 0.0) return null
+        synchronized(stopLock) {
+            val j = stopMarks.indexOfFirst { it != null && kotlin.math.abs(it - nav.stopCuedAtM) < 0.5 }
+            return if (j < passedStops) null else stops.getOrNull(j)
+        }
+    }
+
+    /** The state [next] starts on when it replaces [old], the route being driven, from [fresh]:
+     *  past the steps the car has passed, with what was said for the turn ahead carried over when
+     *  [next] makes that same turn ([NavEngine.carrySaid]), and with the approach line of [cued],
+     *  the next stop, kept as said ([nextStops] and [nextMarks]: the stops on [next]). */
+    private fun swapState(old: Route?, oldNav: NavState, next: Route, fresh: NavState, cued: NavStop?, nextStops: List<NavStop>, nextMarks: List<Double?>): NavState {
+        val car = lastTrustedFix ?: lastLoc
+        val carried = if (old == null || car == null) fresh else NavEngine.carrySaid(old, oldNav, next, car, fresh)
+        val mark = cued?.let { c -> nextStops.indexOfFirst { it === c }.takeIf { it >= 0 }?.let { nextMarks.getOrNull(it) } }
+        return if (mark != null) carried.copy(stopCuedAtM = mark) else carried
+    }
 
     /** Drive [candidate] from here, a re-check's route on a line the car is on. */
     private fun adoptRecheck(candidate: Route, candidateEta: Double, remainingStops: List<NavStop>) {
+        val cued = cuedStop(_state.value.nav)
         val marks = NavEngine.stopMarks(candidate, remainingStops.map { it.location })
         synchronized(stopLock) {
             stops = remainingStops
@@ -1210,14 +1260,15 @@ class NavSession @Inject constructor(
         // real drive.
         etaScale = 1.0
         _state.update {
+            val nav = swapState(it.route, it.nav, candidate, NavState(
+                distanceToNextManeuver = candidate.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
+                remainingDistance = candidate.distanceMeters,
+                remainingDuration = candidateEta,
+            ), cued, remainingStops, marks)
             it.copy(
                 route = candidate,
-                nav = NavState(
-                    distanceToNextManeuver = candidate.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
-                    remainingDistance = candidate.distanceMeters,
-                    remainingDuration = candidateEta,
-                ),
-                maneuverText = candidate.maneuvers.firstOrNull()?.instruction.orEmpty(),
+                nav = nav,
+                maneuverText = candidate.maneuvers.getOrNull(nav.stepIndex)?.instruction.orEmpty(),
                 remainingDistance = candidate.distanceMeters,
                 remainingDuration = candidateEta,
                 fasterRoute = null,
@@ -1290,8 +1341,10 @@ class NavSession @Inject constructor(
         // Spread by +/-25%, redrawn after every recheck: an exact 120 s beat is a rhythm every
         // install shares (see Jitter).
         val interval = ((when { fastHeal -> RecheckDials.degradedRecheckMs(); fastCrawl -> RecheckDials.crawlRecheckMs(); else -> RecheckDials.recheckMs() }) * recheckSpread).toLong()
-        // A stand-in that waited for a turn to pass asks again soon, whatever the cadence.
-        val retryDue = standInRetryAtMs in 1..now
+        // A stand-in that waited for a turn to pass asks again soon, whatever the cadence, and so
+        // does a re-check whose route parted from the line just ahead, once the car is past it.
+        val partDue = partRetryOn.let { it != null && it === currentRoute } && nav.traveledM >= partRetryAtM
+        val retryDue = standInRetryAtMs in 1..now || partDue
         if (!retryDue && now - lastRecheckMs < interval) return
         if (nav.offRoute || nav.remainingDistance < (if (offLine && fastHeal) RecheckDials.offLineMinRecheckM() else MIN_RECHECK_DISTANCE_M)) return
         if (recheckJob?.isActive == true) return
@@ -1300,6 +1353,7 @@ class NavSession @Inject constructor(
         val dest = destination ?: return
         lastRecheckMs = now
         standInRetryAtMs = 0L
+        partRetryOn = null
         recheckSpread = app.vela.core.util.Jitter.factor()
         if (fastHeal && !retryDue) degradedFastRechecks++
         else if (fastCrawl && !retryDue) {
@@ -1402,6 +1456,7 @@ class NavSession @Inject constructor(
             }
             val gains = if (sameCourse && candidate.drivable && !turnsRoundHere) RouteHeal.gains(current, candidate, lineOk) else null
             if (gains != null) {
+                if (keptForPart(current, candidate, car)) return@launch
                 lastSwapReason = "heal"
                 adoptRecheck(candidate, candidateEta, remainingStops)
                 note(
@@ -1419,6 +1474,7 @@ class NavSession @Inject constructor(
             val waitTurn = turnsRoundHere && standInTurnWaits < STAND_IN_TURN_WAITS
             when (RouteHeal.standIn(current, candidate, lineOk, turnOutOfReach(firstTurnAheadM(candidate, car), lastTrustedSpeedMps), waitTurn)) {
                 RouteHeal.StandIn.SWITCH -> {
+                    if (keptForPart(current, candidate, car)) return@launch
                     lastSwapReason = "stand-in"
                     adoptRecheck(candidate, candidateEta, remainingStops)
                     note("recheck: Google's route replaced the stand-in (${current.maneuvers.size} -> ${candidate.maneuvers.size} steps)")
@@ -2071,6 +2127,11 @@ class NavSession @Inject constructor(
         const val STAND_IN_RETRY_MS = 15_000L     // a stand-in whose new first turn was out of reach asks again after this
         const val STAND_IN_TURN_RETRY_MS = 6_000L // ...and one whose Google route turned the car round, once past the corner
         const val STAND_IN_TURN_WAITS = 4         // asks per stand-in before a turning-round Google route is taken as meant
+        /** A re-check whose route parted from the line inside the swap horizon asks again once the
+         *  car is this far past the parting ([keptForPart]): through the junction, on one road. */
+        const val PART_PAST_M = 25.0
+        /** ...at most this many times per route, then back to the plain cadence. */
+        const val PART_WAITS = 4
         const val DEGRADED_FAST_TRIES = 6          // ~2 min of fast heal attempts per degraded route (RecheckDials)
         // A recheck candidate whose sampled points all sit within this of the current route line
         // counts as the SAME course -> its fresh ETA recalibrates the shown arrival time. Tighter

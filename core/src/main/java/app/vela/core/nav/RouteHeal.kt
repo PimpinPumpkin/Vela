@@ -1,5 +1,6 @@
 package app.vela.core.nav
 
+import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.RouteSource
 
@@ -74,14 +75,14 @@ object RouteHeal {
      * road and back). Google's route takes its place on other roads too ([StandIn.SWITCH]): the
      * driver never chose the stand-in, a reroute leads with Google's line whenever it has one, and
      * a much longer Google route most often goes round something the open map does not know is shut.
-     * It switches at once, near turn or not, as Google does: waiting sent the car down the
-     * stand-in's turn, which Google's route does not take. It waits ([StandIn.WAIT]) only when
-     * the candidate's first turn is already out of reach ([firstTurnOutOfReach], the reroute's
-     * own test, [NavSession.turnOutOfReach]), or when it sets off against the car or behind it
-     * where it is ([turnsRoundHere]): a re-check asks without a heading, so at a corner its route
-     * can begin on the cross street the other way, and asked again past the corner it goes the
-     * car's way. [lineOk]: the caller drives a car and found that [candidate] does not turn it
-     * round. The same roads come back through [gains].
+     * It switches at once, a near turn or not, as long as the candidate keeps to the stand-in's
+     * line through the swap horizon ([partsNear], checked by the caller as for [gains]). It waits
+     * ([StandIn.WAIT]) when the candidate's first turn is already out of reach
+     * ([firstTurnOutOfReach], the reroute's own test, [NavSession.turnOutOfReach]), or when it
+     * sets off against the car or behind it where it is ([turnsRoundHere]): a re-check asks
+     * without a heading, so at a corner its route can begin on the cross street the other way,
+     * and asked again past the corner it goes the car's way. [lineOk]: the caller drives a car and
+     * found that [candidate] does not turn it round. The same roads come back through [gains].
      */
     fun standIn(current: Route, candidate: Route, lineOk: Boolean, firstTurnOutOfReach: Boolean, turnsRoundHere: Boolean = false): StandIn {
         if (!(current.isOffline || current.standIn) || !googleLine(candidate) || !candidate.drivable) return StandIn.NO
@@ -90,4 +91,87 @@ object RouteHeal {
         if (!lineOk) return StandIn.NO
         return if (firstTurnOutOfReach) StandIn.WAIT else StandIn.SWITCH
     }
+
+    /**
+     * Meters ahead of [car] at which [candidate], a re-check's route from the car, leaves the line
+     * of [current], the route being driven, inside [swapHorizonM]; null when it keeps to that line
+     * the whole way. A re-check never swaps such a candidate in ([gains], [standIn]): the driver
+     * has been told, or is being told, the current route's way through that stretch, and a swap
+     * there changes the instruction too close to follow. [nav]: the drive's state on [current];
+     * [speedMps]: the car's speed.
+     */
+    fun partsNear(current: Route, nav: NavState, candidate: Route, car: LatLng, speedMps: Double): Double? {
+        val cur = current.polyline
+        val cand = candidate.polyline
+        if (cur.size < 2 || cand.size < 2) return null
+        val curCum = RouteProjection.cumulative(cur)
+        val candCum = RouteProjection.cumulative(cand)
+        val curAt = NavEngine.projectAlong(cur, curCum, car, nav.traveledM - 60.0, nav.traveledM + 600.0, anchorM = nav.traveledM).first
+        val candAt = NavEngine.projectAlong(cand, candCum, car, 0.0, NavSession.CAR_ON_CANDIDATE_ALONG_M).first
+        val horizon = swapHorizonM(current, NavEngine.placeSteps(current, curCum), nav, curAt, speedMps)
+        return partsAheadM(cur, curCum, curAt, cand, candCum, candAt, horizon)
+    }
+
+    /**
+     * How far ahead of the car a re-check's route has to keep to the line being driven before it
+     * may take its place: [SWAP_MIN_M] at least, [SWAP_MIN_S] at [speedMps], and the far side of the
+     * step the car is being guided to plus [FAR_SIDE_M]. That step is the next one the voice speaks,
+     * counted once it is inside its far band ([NavEngine.farBand]: its first line said or due), and
+     * the step its lines named as their "then" ([NavState.chainedStep]). A roundabout's far side is
+     * its exit step when the route has one. [manAlong]: where [current]'s steps sit
+     * ([NavEngine.placeSteps]); [carAlongM]: the car on [current].
+     */
+    fun swapHorizonM(current: Route, manAlong: DoubleArray, nav: NavState, carAlongM: Double, speedMps: Double): Double {
+        val ms = current.maneuvers
+        var h = maxOf(SWAP_MIN_M, SWAP_MIN_S * speedMps)
+        if (ms.size < 2 || manAlong.size != ms.size) return h
+        fun farSide(i: Int) = manAlong[if (i + 1 < ms.size && NavEngine.ringExit(ms, i + 1)) i + 1 else i] - carAlongM + FAR_SIDE_M
+        var k = nav.stepIndex.coerceIn(1, ms.lastIndex)
+        while (k < ms.lastIndex && (NavEngine.quiet(ms, k) || manAlong[k] < carAlongM)) k++
+        if (manAlong[k] - carAlongM <= NavEngine.farBand(speedMps)) h = maxOf(h, farSide(k))
+        val c = nav.chainedStep
+        if (c > k && c < ms.size) h = maxOf(h, farSide(c))
+        return h
+    }
+
+    /**
+     * Meters ahead of the car at which [candidate] leaves [current]: read every [PART_STEP_M] along
+     * [candidate] from [candAlongM] (the car on it), each point taken against [current] near the
+     * car's progress there (from [curAlongM]), the first one more than [PART_TOL_M] off it. Null
+     * when [candidate] keeps to [current] for [upToM], or to its own end.
+     */
+    fun partsAheadM(
+        current: List<LatLng>, curCum: DoubleArray, curAlongM: Double,
+        candidate: List<LatLng>, candCum: DoubleArray, candAlongM: Double, upToM: Double,
+    ): Double? {
+        if (current.size < 2 || candidate.size < 2) return 0.0
+        var prog = curAlongM
+        var d = 0.0
+        while (d <= upToM) {
+            val m = candAlongM + d
+            if (m > candCum.last()) return null
+            val p = RouteProjection.pointAt(candidate, candCum, m)
+            val (a, off) = NavEngine.projectAlong(current, curCum, p, prog - PART_BACK_M, prog + PART_AHEAD_M, anchorM = prog)
+            if (off > PART_TOL_M) return d
+            prog = maxOf(prog, a)
+            d += PART_STEP_M
+        }
+        return null
+    }
+
+    /** The swap horizon's floor ([swapHorizonM]): twice the near band's 150 m floor, so at town
+     *  speed the stretch covers the next junction and the one after it. */
+    const val SWAP_MIN_M = 300.0
+    /** ...and the time at the car's speed: the near band (10 s) for the new route's first line,
+     *  with the 5 s a reroute needs to make a turn ([NavSession.REACH_S]) and about 5 s for the
+     *  re-check to land and a line already playing to end. */
+    const val SWAP_MIN_S = 20.0
+    /** Past a step's place to its far side: the way round a single-lane roundabout to its last
+     *  exit (inscribed diameter up to 55 m, a path of about 100 m), more than any plain junction. */
+    const val FAR_SIDE_M = 100.0
+    /** The two lines are read this often and part this far apart ([partsAheadM]). */
+    const val PART_STEP_M = 5.0
+    const val PART_TOL_M = 15.0
+    private const val PART_BACK_M = 10.0
+    private const val PART_AHEAD_M = 50.0
 }

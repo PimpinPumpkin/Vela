@@ -526,16 +526,55 @@ starts on a degraded route asks on its first fix, since the network is usually b
   out, or the open router's route a reroute drove because Google's line was not ready or the
   open route looped): Google's route with traffic and names takes its place at once, whatever it
   saves, with the faster-route chime and a line on screen but no spoken offer
-  (`RouteHeal.standIn`). It does not when it turns you round or loops itself. It waits only when its
-  first turn is already out of reach (asked again 15 s later), or when it starts against you or
-  behind you. A recheck asks without a heading, so from a corner its route can begin on the
-  cross street the other way; it is asked again 6 s later, up to four times.
+  (`RouteHeal.standIn`). It does not when it turns you round or loops itself, or when it leaves
+  your line just ahead of you (below). It waits when its first turn is already out of reach
+  (asked again 15 s later), or when it starts against you or behind you. A recheck asks without
+  a heading, so from a corner its route can begin on the cross street the other way; it is asked
+  again 6 s later, up to four times.
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
   steps, passes every remaining stop, takes between 40% and 90% of the time left (your road's
   time from Google's alternate, when there is one), and does not
   start against you or behind you. Accepted, such a route would have you off it at once. A
   candidate without traffic never counts, because free-flow time always looks faster. A
   dismissed candidate comes back only when it beats the dismissed saving by another minute.
+
+A recheck never swaps routes under you near a turn. You have been told the current route's way
+through the next junction, or are being told it, and a route that goes another way there
+changes the instruction too late to follow: you take the way you were told, leave the new line,
+and a reroute follows. So a heal or a stand-in's replacement waits while its line leaves yours
+anywhere from the car to a horizon ahead (`RouteHeal.partsNear`):
+
+```
+SWAP_MIN_M   = 300   // the horizon is at least this far ahead...
+SWAP_MIN_S   = 20    // ...and this many seconds at your speed...
+FAR_SIDE_M   = 100   // ...and this far past the turn you are being guided to
+PART_TOL_M   = 15    // the two lines part where they lie farther apart than this
+PART_PAST_M  = 25    // asked again this far past where they part
+PART_WAITS   = 4     // at most this many times per route
+```
+
+300 m is twice the near prompt's 150 m floor, so in town the stretch takes in the next junction
+and the one after. 20 s is the near prompt's 10 s, the 5 s a reroute needs to make a turn, and
+about 5 s for the answer to land and a line already playing to end. The turn counts once you are
+inside its first prompt's distance, with the turn its prompt named after it ("Then turn
+left"); its far side is a roundabout's exit, or 100 m on, which is the way round a single-lane
+roundabout to its last exit. The two lines are read every 5 m from the car. The trip notes
+`recheck: kept current route, the candidate parts from it N m ahead, asking again past it`, and
+once you are 25 m past that point the session asks again, whatever the cadence. A route that
+keeps to yours through the horizon is taken as before. The same-course test cannot catch this
+by itself: it reads five points spread over the whole candidate, the nearest a sixth of the way
+along, and on a long trip a different exit at the roundabout ahead rejoins well before the
+first. A reroute after you leave the route is not held to it, and neither is an offered faster
+route, which has its own card and countdown.
+
+When a route is swapped in anyway (a heal or a faster route you took) and its next turn is the
+one you were just told about, the same place within 30 m, the same kind of turn and exit, and
+the two lines agreeing through it, the new route starts with that turn's lines already said
+(`NavEngine.carrySaid`), and the turn its last line named after it too, so "Turn right onto Oak
+Avenue. Then you'll turn left" is not said a second time by the new route. A turn that differs
+is said in full. The new route's turns you have already made are done: a recheck asked just
+before a corner can land just after it, and the line at the turn, with its buzz, would come for
+a turn already behind you. A stop already announced stays announced.
 
 The offer is a card with a bar that drains for ten seconds, after a rising two-note chime and a
 spoken line. Focus anywhere on the card stops the clock, which gives a phone driven by keys the

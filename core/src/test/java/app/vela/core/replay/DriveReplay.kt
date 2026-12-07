@@ -174,6 +174,7 @@ object DriveReplay {
         val stats = Stats()
         out += "trip ${trip.id}"
         out += "engine inputs ${if (exact) "recorded (N lines)" else "derived from the fixes"}, units ${if (imperial) "imperial" else "metric"}, mode $mode, blocks ${parsed.segments.size}, roads ${mask.roads}"
+        var prev: Triple<Route, NavState, LatLng?>? = null
         parsed.segments.forEachIndexed { i, seg ->
             val r = seg.route
             val flags = seg.flags?.split(';').orEmpty()
@@ -226,7 +227,8 @@ object DriveReplay {
             stats.inputs += fs.size
             if (!exact) stats.derivedBlocks++
             out += "  drive: ${fs.size} inputs"
-            val said = replay(now, fs, seg.reason, i, imperial, mode)
+            val (said, ended) = replay(now, fs, seg.reason, i, imperial, mode, prev)
+            prev = Triple(now, ended, fs.lastOrNull()?.loc)
             val pool = recSpoken.filter { it.first == i && it.second != rerouting }.map { mask.text(it.second) }.toMutableList()
             val recLines = pool.size
             var same = 0
@@ -329,10 +331,16 @@ object DriveReplay {
      * A block that starts a drive says the opener first (NavSession.openerFor), or with none, the
      * first step with its distance on the first input that says nothing (openingStepLine). A block a
      * drive started or a reroute gave may say "Continue on" its first road ([NavState.startContinue]).
+     * A block a re-check or a faster route swapped in starts from what the block before it ([prev]:
+     * its route, its last state and where the car last was) said, as NavSession's swap does
+     * ([NavEngine.carrySaid]). Returns the lines and the state the block ended in.
      */
-    private fun replay(route: Route, feeds: List<Feed>, reason: String?, block: Int, imperial: Boolean, mode: TravelMode): List<Said> {
+    private fun replay(
+        route: Route, feeds: List<Feed>, reason: String?, block: Int, imperial: Boolean, mode: TravelMode,
+        prev: Triple<Route, NavState, LatLng?>? = null,
+    ): Pair<List<Said>, NavState> {
         val ms = route.maneuvers
-        if (ms.isEmpty()) return emptyList()
+        if (ms.isEmpty()) return emptyList<Said>() to NavState()
         val manAlong = NavEngine.placeSteps(route, NavEngine.cumulative(route.polyline))
         val drive = mode == TravelMode.DRIVE
         // NavSession.start runs for a drive's start and its resume; a start planned again says the opener when the new route lands.
@@ -343,6 +351,10 @@ object DriveReplay {
             remainingDuration = route.durationInTrafficSeconds ?: route.durationSeconds,
             startContinue = starts || reason == "reroute",
         )
+        val car = prev?.third ?: feeds.firstOrNull()?.loc
+        if (prev != null && car != null && (reason == "heal" || reason == "stand-in" || reason == "faster")) {
+            st = NavEngine.carrySaid(prev.first, prev.second, route, car, st)
+        }
         val said = ArrayList<Said>()
         var openPending = false
         if (starts) {
@@ -381,7 +393,7 @@ object DriveReplay {
             st = next
             if (next.arrived) break
         }
-        return said
+        return said to st
     }
 
     // NavSession for its opener only: no fetch, no voice, never started.

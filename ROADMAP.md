@@ -418,6 +418,14 @@ off the list when it has been.
 - Miles and kilometers on the car go as units that always show the tenth, so a turn a quarter
   mile off reads "0.3 mi", not "0 mi" (#1091, SPEC 10.6): unit tests. Not yet seen on a car or
   the Desktop Head Unit.
+- A re-check's heal or stand-in replacement waits while its line leaves the route being driven
+  inside the swap horizon, and asks again past the parting (SPEC 4.6, Near a turn,
+  `RouteHeal.partsNear`): unit and session tests on synthetic roundabout geometry. The drive
+  replay plays recorded swaps back and cannot replay a re-check. Not yet seen on a drive.
+- A route swapped in by a re-check or a faster route keeps what was said for the turn ahead and
+  its "then", skips the turns the car has made, keeps a stop's announcement, and one fix says one
+  line for a turn (SPEC 4.6, `NavEngine.carrySaid`): unit and session tests. Not yet heard on a
+  drive.
 
 - A match whose road pieces came back late takes the tiles' street names and marks the route
   short of names, so a re-check renames it (SPEC 4.2, `StretchNamer`). A stand-in waits for

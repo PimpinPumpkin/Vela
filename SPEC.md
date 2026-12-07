@@ -2561,6 +2561,22 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   car reaches the turn-now point (`SPEECH_CPS` 13 letters a second plus `SPEECH_LEAD_S` 0.6 s)
   keeps its lane clause and drops the sign tail, as a repeat does: a 78-letter ramp line said
   107 m before the ramp at 15 m/s lost its "toward" half to the line at the turn.
+- One fix says one line for a step. When the step's first approach line and its turn-now line
+  both come due on the same fix (a route that starts, or is swapped in, inside the turn-now
+  point), only the turn-now line is said, in the words of a first line, with its "then", and the
+  approach line's tick goes with it.
+- A route swapped in by a re-check or an accepted faster route starts from what was said for the
+  turn ahead (`NavEngine.carrySaid`, called by `NavSession.swapState`). Its steps the car is
+  already past are done, said or not: a re-check asked before a corner can land after it, and a
+  new route still holding the corner inside `PASSED_SLACK_M` would say its line at the turn, and
+  buzz, after the turn was made. When the new route's next spoken step is the step the old route
+  was on, within `SAME_TURN_M` (30 m), of the same type and the same roundabout exit when both
+  give one, and the two lines agree (within `PART_TOL_M`, 15 m) to 30 m past its far side (its
+  exit step, or `FAR_SIDE_M` past a roundabout without one), the new state starts on that step
+  with its said bands and turn-now marks, and the step the old lines named as their "then" keeps
+  its marks when it is the new route's next step too. A turn that differs is said in full. The
+  next stop's approach line, said on the old route, stays said (`stopCuedAtM` moved to the
+  stop's mark on the new route). A reroute starts fresh.
 - The next stop is said coming the way the destination is. `NavSession.stopAheadFor` hands the
   engine a `StopAhead` (mark, name, side, lot flag) for the stop `nextStopIndex` picks, only while
   the engine's route is `planRoute`. The last spoken maneuver before the stop
@@ -3053,6 +3069,12 @@ MIN_PLAUSIBLE_ETA_FRACTION       0.4   a candidate under this share of the time 
 STAND_IN_RETRY_MS             15_000   a stand-in whose new first turn was out of reach asks again after this
 STAND_IN_TURN_RETRY_MS         6_000   a stand-in whose Google route turned the car round asks again after this
 STAND_IN_TURN_WAITS                4   such asks per stand-in route
+RouteHeal.SWAP_MIN_M             300   a re-check's route keeps to the line this far ahead to replace it
+RouteHeal.SWAP_MIN_S              20   ...and this many seconds at the car's speed
+RouteHeal.FAR_SIDE_M             100   ...and this far past the step the car is being guided to
+RouteHeal.PART_TOL_M              15   the lines part where they lie farther apart than this, read every 5 m
+PART_PAST_M                       25   a re-check kept for a parting asks again this far past it
+PART_WAITS                         4   such asks per route
 TrafficHold.NEAR_M             1_500   a re-check's traffic is held this far ahead of the car
 TrafficHold.MISSES                 2   re-checks in a row that leave a shown stretch out before it clears
 TrafficHold.CRAWL_M              300   ahead of a crawling car its misses do not count
@@ -3128,7 +3150,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   every 25 m that lies within 35 m of the current line); past it the current route keeps its
   own (`from the shared stretch`). The hold applies to both, its window cut at that point.
 - Same course, better quality (`RouteHeal.gains`): the candidate replaces the current route
-  silently. Full steps replace abbreviated ones, a named route replaces one short of names, and
+  silently, unless it parts from the line just ahead of the car (Near a turn, below). Full steps
+  replace abbreviated ones, a named route replaces one short of names, and
   a traffic-carrying route replaces a trafficless one. None of the three is given up for
   another, except that full steps short of a name still replace abbreviated ones. The names
   gain takes only a candidate that is Google's line (`GOOGLE_HYBRID` or `GOOGLE_LINE_NAMED`): a
@@ -3158,9 +3181,9 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   (the `line` gain's tests) replaces it: the faster-route chime plays and the app shows "Route
   updated with live traffic" (`onStandInReplaced`). No saving is asked for. The driver never
   chose the stand-in, a reroute leads with Google's line whenever it has it in time, and a much
-  longer Google route most often goes round something the open map does not know is shut. It switches at once,
-  a near turn or not, as Google does: waiting sent the car down the stand-in's turn, which
-  Google's route does not take. Only when the candidate's first turn is already out of reach
+  longer Google route most often goes round something the open map does not know is shut. It
+  switches at once, a near turn or not, as long as it keeps to the stand-in's line through the
+  swap horizon (below). When the candidate's first turn is already out of reach
   (`turnOutOfReach`, the reroute's test: under `REACH_S` at the car's speed, never under
   `REACH_MIN_M`) it waits, and asks again `STAND_IN_RETRY_MS` later whatever the cadence. A
   candidate that sets off against the car or behind it where it is (`startsAgainst`,
@@ -3174,6 +3197,29 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   it at once. Nor does a same-course gain take one. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears
   to beat traffic. A dismissed candidate returns only when it saves 60 s more than before.
+
+Near a turn (`RouteHeal.partsNear`): a re-check's route never replaces the route being driven,
+as a gain or for a stand-in, when it leaves that route's line between the car and the swap
+horizon. The driver has been told, or is being told, the current route's way through that
+stretch, and a swap there changes the instruction too late to follow. The horizon
+(`swapHorizonM`) is the longest of `SWAP_MIN_M` (300 m), `SWAP_MIN_S` (20 s) at the car's speed,
+and the far side of the step the car is being guided to plus `FAR_SIDE_M` (100 m). That step is
+the next one the voice speaks, counted once the car is inside its far band (its first line said
+or due), and the step its lines named as their "then"; a roundabout's far side is its exit step
+when the route has one. 300 m is twice the near band's floor, so at town speed the stretch takes
+in the next junction and the one after; 20 s is the near band (10 s) with the 5 s a reroute
+needs to make a turn (`REACH_S`) and about 5 s for the answer to land and a line already
+playing to end; 100 m is the way round a single-lane roundabout (inscribed diameter up to 55 m)
+to its last exit. The two lines are read from the car every `PART_STEP_M` (5 m) along the
+candidate, each point against the current line near the car's progress there
+(`partsAheadM`); the first one more than `PART_TOL_M` (15 m) off it is where they part. A
+candidate that parts inside the horizon is kept out (`recheck: kept current route, the candidate
+parts from it <n> m ahead, asking again past it`), and the session asks again once the car is
+`PART_PAST_M` (25 m) past that point (`keptForPart`), whatever the cadence, at most `PART_WAITS`
+times per route. A candidate that keeps to the line through the horizon is taken as before. The
+same-course test cannot see such a parting: `divergent` reads five points of the candidate's
+line, the first a sixth of the way along, against the 250 m `SAME_COURSE_M`. A reroute after
+the car leaves the route, and a faster route the driver is offered, are not held to it.
 
 Holding the traffic near the car (`TrafficHold`): Google's spans for one jam come and go between
 answers a minute apart; replaced whole, they would change the line's color under the car at
@@ -4412,7 +4458,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   `-DvelaDrivesOut=<folder>`, both outside the repository. For each route block it runs the passes
   the block's router runs on its steps (by `source=`), then `StepFit` and
   `NavEngine.withArrivalSide`, over the recorded steps; then `NavEngine.update` over the block's
-  `N` lines with what `NavSession` passes it, opener first. A file without `N` lines has its inputs
+  `N` lines with what `NavSession` passes it, opener first. A block a re-check or a faster route
+  swapped in (`heal`, `stand-in`, `faster`) starts from the block before it through
+  `NavEngine.carrySaid`, as the session's swap does. A file without `N` lines has its inputs
   derived from the fixes as a replay derives them. Each trip becomes a masked summary
   (`DriveMask`: road names as tags R1, R2, route numbers as shapes like `{I 2d}`, exit numbers and
   numbers of three or more digits as shapes, any word outside the English nav phrases as W): the
@@ -4424,7 +4472,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   parking-lot word) and the route a reroute fetched; the steps' lanes, traffic lights, stop signs
   and folded renames, so it says no lane line and no light or stop-sign cue; the stops of a trip
   through stops; the session's own lines and gates (Rerouting, a stop reached, a faster route,
-  camera and speed alerts, the reroute cooldown, the back-on-course discard); and the drive's voice
+  camera and speed alerts, the reroute cooldown, the back-on-course discard); whether a re-check
+  would swap routes at all (it plays the recorded swaps back, so `RouteHeal.partsNear` is never
+  asked); and the drive's voice
   settings (it speaks English with the defaults). A trip's start block is saved before
   `NavSession.start` adds the arrival's side, so it can end in a bare arrival where the drive said
   the side; the summary's side is the one `withArrivalSide` gives.
