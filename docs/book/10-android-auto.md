@@ -129,13 +129,15 @@ its own layers on top:
 - The gray route meets the blue or traffic-colored line under the arrow, even between two map
   points. On a road driven twice, the color follows the pass you are driving
   ([SPEC 10.6](../../SPEC.md#106-android-auto)).
-- Dots for lights, stop signs, level crossings, speed humps and cameras, from zoom 13.5.
+- From zoom 13.5, lights and stop signs as the phone's glyphs, sized to the screen and the zoom,
+  and dots for level crossings, speed humps and cameras.
 - During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of
   its arrow. Settings > Navigation "Turn arrows" turns them off here too.
-- The speed badge and the limit sign while navigating and on the map-only landing, unless Settings >
-  Navigation "Show speed and speed limit" is off.
+- The limit sign while navigating and on the map-only landing, and the speed badge beside it
+  when "Your speed on the car screen" is on, unless Settings > Navigation "Show speed and speed
+  limit" is off. Both scale with the screen.
 - One credit line, `© OpenStreetMap`. `QuietSnapshotter` overrides the library's overlay, which
   prints every tile source's attribution and stays when the logo is turned off.
 
@@ -185,16 +187,15 @@ The templates cover part of the surface. The host reports the visible area, whic
 now, and the stable area, which is never covered. The arrow is framed in the visible area.
 
 A route preview, search results and the drive's overview are fitted to the fit area
-(`fitArea`): the visible area kept clear of the map buttons down the right side and the action
-strip along the top, even while they are hidden. The visible area takes them in and out as they
-show and hide, so a route framed against it ran under the buttons and a tap moved the map. The
-zoom fits the box into that area with a fifth to spare (`CarFraming.fitZoom`); it used to come
-from the box's span alone, the same on every screen, which put most of a route under the card on
-an 800 by 480 unit. When the area changes size, as when the route list replaces its loading
-state, the view is framed again. The preview frames every route offered, not the picked one
-alone. Following again, the map takes back the zoom it had before the framing; the landing used
-to stay zoomed out on the preview's route. The
-speed badge and the credit go in the stable area, because on a tall screen the map buttons stack
+(`fitArea`): the visible area less `MAP_STRIP_DP` (76 dp) for the map buttons down the right
+side and the action strip along the top, even while they are hidden. The visible area takes them
+in and out as they show and hide, and a route framed against it would sit under the buttons
+once they came back. The zoom fits the box into that area with a fifth to spare
+(`CarFraming.fitZoom`), from the area's own size, so a small screen with a wide card still shows
+the whole route. When the area changes size, as when the route list replaces its loading state,
+the view is framed again. The preview frames every route offered, not the picked one alone.
+Following again, the map takes back the zoom it had before the framing. The speed badge and the
+credit go in the stable area, because on a tall screen the map buttons stack
 over a corner of the visible area. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
 zoom 0). The 256 px figure doubles the offset and drops the arrow off the bottom edge.
 
@@ -216,26 +217,32 @@ tangent of half the field of view, 36.87 degrees).
 The arrow is the phone's puck bitmap, an eighth of the screen's short side times the Arrow size
 setting. It rides the phone's between-fix estimator (`FollowEstimator`) and snaps to the route
 when a fix is within `SNAP_MAX_M` (40 m) of it. Heading is the GPS course when you move faster
-than `STOPPED_MPS` (1 m/s) and the bearing accuracy is 45 degrees or better. Otherwise it is the
-bearing of the route segment you are on, or failing that the last heading. The bearing to the
-nearest route point flickers on a parked car's GPS jitter and swings the view.
+than `STOPPED_MPS` (1 m/s) and the bearing accuracy is 45 degrees or better; a fix wider than
+30 m counts its course only from 3 m/s. Otherwise, while moving or before any heading is known,
+it is the route's direction where the drive puts the car (the engine's progress along it, or
+the nearest segment off the route). Stopped, it keeps the last heading, so a wide fix at a light
+before a turn does not swing the arrow between the two streets.
 
 Zoom follows speed whenever the view follows a moving car, from 17.2 at rest to 15.0 at 110 km/h
 and up, on a straight line, eased. With the phone's "Zoom to the next turn" on, a drive also zooms
 out until the next maneuver sits 40 px under the top of the visible area, no farther than the
-phone's floor, turns the camera toward it up to 90 degrees as the phone does (chapter 11), and
-lies flatter that far out. The car's map keeps the view centered and moves the arrow low by
-moving the camera's target, so the zoom is worked out for an arrow under the center: a tilted
-view reaches less road above a low row than above the middle. A fix that reports no speed takes the distance since the last
-fix over the time between them, because a fix read as parked held the zoom at its closest, and
-one with no bearing takes the direction from the last fix once it has moved a few meters. A pan,
-a pinch or a zoom button stops following until `RECENTER_MS` (6 s) has passed or you press
-recenter. A pan moves the center by the finger's travel in ground meters. Reading the new center
-off the last snapshot adds the framing offset to every scroll event. A pinch zooms about the
-fingers, and a fling glides to a stop. The overview button frames the remaining route north up and
-holds it until you press it again or recenter.
+phone's floor, turns the camera toward it up to 90 degrees as the phone does
+([chapter 11](11-drive-chrome.md#the-camera)), and lies flatter that far out. The car's map keeps
+the view centered and moves the arrow low by moving the camera's target, so the zoom is worked
+out for an arrow under the center: a tilted view reaches less road above a low row than above
+the middle. A fix that reports no speed takes the distance since the last fix over the time
+between them, since a fix read as parked would hold the zoom at its closest, and one with no
+bearing takes the direction from the last fix once it has moved a few meters.
 
-[SPEC section 10.6](../../SPEC.md) lists the rest of the car constants.
+A pan, a pinch or a zoom button stops following until `RECENTER_MS` (6 s) has passed or you
+press recenter. A zoom button, a pinch and a framing also set the zoom the camera eases toward,
+so a zoom made while a snapshot is drawing holds where it was put. A pan moves the center by the
+finger's travel in ground meters. Reading the new center off the last snapshot adds the framing
+offset to every scroll event. A pinch zooms about the fingers, and a fling glides to a stop. The
+overview button frames the remaining route north up and holds it until you press it again or
+recenter.
+
+[SPEC section 10.6](../../SPEC.md#106-android-auto) lists the rest of the car constants.
 
 ### Theme
 
@@ -312,9 +319,9 @@ The host draws the turn card, and needs three things first:
    host stays in a navigating state for the next session. The callback's `onStopNavigation`
    ends the drive when another navigation app starts one. The host also calls it when the car
    disconnects, after the session and the screen are gone, and then the drive goes on on the
-   phone, as Google Maps' does: before, a loose cable or a wireless dropout ended guidance.
+   phone, as Google Maps' does, so a loose cable or a wireless dropout does not end guidance.
    A call to a host that is already gone throws; the drive screen and the session drop such a
-   throw from their state updates, which had ended the app on the phone.
+   throw from their state updates, where it would end the app on the phone.
 2. `updateTrip()` with the current step and the destination. This is the host's navigation data
    channel. It also feeds the instrument cluster and a head-up display. Vela sends it when
    something it shows has changed, and at most once a second. The drive screen is rebuilt on
@@ -337,10 +344,11 @@ session's place list is not allowed on that display and crashes the app there.
   lanes from the phone's distance: 800 m out in town, 30 seconds out at highway speed (about 1 km
   at 75 mph). The turn after it shows as "then" only by the phone's rule (`thenShown`): it follows
   within 500 m and the first turn is within that same distance. After a roundabout it is the turn
-  past the roundabout's own exit step, which would read as a second roundabout. The road you are on is a pill at
-  the bottom of the car map. On a narrow map the pill makes room for a whole route number or
-  leaves it out ([SPEC section 10.6](../../SPEC.md)). Road names on the card are abbreviated
-  as on the phone's pill ("Russell Rd NE"); "Road numbers first" applies here too.
+  past the roundabout's own exit step, which would read as a second roundabout. The road you are
+  on is a pill at the bottom of the car map, by the phone pill's rule. Where it would touch the
+  arrow it moves to the side of the arrow with more room. On a narrow map the pill makes room for
+  a whole route number or leaves it out ([SPEC section 10.6](../../SPEC.md#106-android-auto)).
+  Road names on the card are abbreviated as on the phone's pill ("Russell Rd NE"); "Road numbers first" applies here too.
 - The card is Google's car teal (`TURN_CARD`). The host draws an app's card color about 20% darker,
   so the color set is #008A8B, which lands on Google's #006D6F.
 - Lanes are a bitmap of the phone card's lane arrows, every lane of the road: in a lane you can
@@ -350,7 +358,8 @@ session's place list is not allowed on that display and crashes the app there.
 - The time left is colored by the traffic on the trip still ahead, from the same function as
   the phone's bar (`TripTraffic`, [chapter 11](11-drive-chrome.md)): red when the live time runs
   more than 40% over the typical time and adds at least 5 minutes, yellow over 15% with at least
-  2 minutes, green otherwise. A route without live traffic leaves it the host's default color.
+  2 minutes, green otherwise. A route without live traffic, or a drive two minutes without
+  signal, leaves it the host's default color.
 - A step's text is its short form (`NavStrings.cue`): "Exit 72B toward CA 113 N" in place of
   "Take exit 72B toward CA 113 North: Woodland". The host cuts the turn card to two lines and the
   "then" strip to one, and the arrow already shows the side, so the words lead with the exit
@@ -378,7 +387,9 @@ session's place list is not allowed on that display and crashes the app there.
 
 A paused drive shows "Paused" in place of the turn card. Off the route the card says
 "Rerouting", or "No signal" and where the route is, as the phone's card does, and the cluster gets
-a loading trip with no step: the turn the car missed shows nowhere.
+a loading trip with no step: the turn the car missed shows nowhere. Away from a GPX track the
+card leads with the way to it, "Go to the start of the route" or "Return to the route", at the
+distance to the track, as the phone's card does ([chapter 5](05-routing.md#riding-a-gpx-track)).
 
 ### The voice
 
