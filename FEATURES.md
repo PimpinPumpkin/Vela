@@ -34,6 +34,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   and where the place icons come from, the chosen ones ringed, with the Google-free switch under
   them. "Show layers button" hides it. The live traffic overlay shows while browsing; during a
   drive the route line carries the traffic and the overlay is hidden.
+- Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
+  stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
+  you zoom in; with Google off, Esri's last level is enlarged instead.
 - "Highlight transit lines" draws subway, tram and train lines in their own colors. Lines for
   places you have looked at are kept on the phone, so they show at once and with no signal.
 - "Bike share" in Layers shows bike-share stations with their free bikes from street zoom. Tap
@@ -134,6 +137,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A drive follows Google's route, which knows traffic and closures, with or without stops. Street
   names, lanes and exits come from open data. With Google off the route comes from open routers,
   and keeps off farm tracks.
+- A route to a Google place ends at the place's entrance, as Google routes to it, instead of on
+  the road nearest its pin. So do a resumed drive and a drive to a search result on the car
+  screen.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
@@ -175,9 +181,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Navigation
 
 - A turn banner with arrow, distance, road name, highway shields, exit numbers and lanes. Swipe it
-  to look ahead. The road you turn onto is the card's largest line, readable at a glance. Street
-  words are abbreviated on screen ("Court St", "W Covell Blvd"); the voice says them in full, and
-  says highway numbers as drivers do ("I two eighty", "US one oh one").
+  to look ahead. The road you turn onto is the card's largest line, readable at a glance. On
+  screen the street word that closes a name is abbreviated as a sign does it ("Court St",
+  "W Covell Blvd", "Supreme Court Dr"); the voice says it in full, and says highway numbers as
+  drivers do ("I two eighty", "US one oh one").
 - Short turn text where there is little room: Android Auto's turn card and next-step strip and the
   phone's "Then" tab say "Exit 72B toward CA 113 N". English for now.
 - With a large display size or large text the turn card stays within a third of the screen, the
@@ -233,8 +240,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Your speed and the posted limit. "Show speed and speed limit" hides them.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
   only for now.
-- "Road ahead bar" is a strip with the traffic, lights, stop signs, crossings and cameras still
-  ahead. It hides while the next 5 km have none of them.
+- "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
+  cameras still ahead. Once on, it stays up for the whole drive; "Hide when nothing is ahead"
+  hides it while the next 5 km have none of them.
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
   the part you have driven over disappears under the car.
@@ -255,10 +263,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   "Arrow colors". Tapping the arrow while navigating changes it on the spot.
 - "Vibrate on turns", "Keep screen on while navigating" and "Ask before ending navigation".
 - A running drive shows over the lock screen, so the power button wakes the phone to the route.
-- "Wake the screen before each turn" lights a dark screen as each turn comes near during a drive,
-  with the turn in large type on black; a tap or the power button brings back the map.
+  "Show the drive on the lock screen" turns that off.
+- "Wake the screen before each turn" (on by default) lights a dark screen as each turn comes near
+  during a drive, with the turn in large type on black; a tap or the power button brings back the
+  map.
 - A notification, a picture-in-picture mini map and, on Android 16, a live update carry the drive in
-  the background.
+  the background. The mini map does not open while a car screen shows Vela.
 - "Turn card in the mini map" sets the mini map's layout.
 - If the app is closed mid-drive, the next launch offers to resume. The resumed drive keeps its
   stops and records into the same trip.
@@ -305,7 +315,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Surveillance cameras" draws mapped license plate readers and which way each faces. On by default.
 - "Avoid surveillance cameras" shows the count of mapped cameras on each route and prefers the
   fewest among routes within the detour limit. A saved route stays first unless the route
-  picker's "Avoid cameras" chip is tapped on for that trip.
+  picker's "Cameras" chip is tapped on for that trip.
 - "Try side streets around cameras" also tries the streets beside each camera.
 - "Plate camera heads-up" shows a card near a camera. "Say when a plate camera is ahead" speaks it.
 - "Speed cameras" draws fixed speed cameras. "Warn me out loud" announces one ahead and shows a
@@ -475,9 +485,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The car map has the phone's parking lot, plaza, field and trail fills, and shows the traffic
   layer when it is on.
 - On the car map the driven line ends at the arrow. The rest of the road keeps its traffic color.
-- Buttons for the voice and end over the map, plus recenter and overview; pause, zoom and the
-  search along the route stay on the phone. The voice button steps on, alerts only and off, like
-  the phone's.
+- Buttons for the voice and end over the map, plus recenter and overview; pause and the search
+  along the route stay on the phone. The voice button steps on, alerts only and off, like the
+  phone's.
+- The car map pans and pinches where the car's screen allows it, with zoom buttons on the
+  landing and the route preview. A zoom stays where you put it.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - The time left on the car is green, yellow or red by traffic, as on the phone's bar.
@@ -485,9 +497,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The car's settings cover spoken directions, lane guidance, avoiding tolls, highways and ferries,
   and the traffic layer. With lane guidance off the car's turn card does not grow near a turn;
   the switch is also under Settings > Navigation.
-- The phone and the car share one drive. A trip started on either shows on both.
+- The phone and the car share one drive. A trip started on either shows on both, and when the
+  car disconnects the drive goes on on the phone.
 - While a car shows Vela, a quiet "Connected to your car" notification keeps the car map's
-  position moving with the phone locked. During a drive it is the drive's notification.
+  position moving with the phone locked, which a replacement for Android Auto such as Gearslip or
+  AARE needs. During a drive it is the drive's notification.
 - A car with an instrument-cluster display gets the turns there.
 - A car that runs Android itself can show Vela in its map panel.
 
@@ -507,7 +521,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Vela needs no Google Play services. Location comes from the phone's own GPS.
 - Install from Vela's F-Droid repository, with Obtainium, or from the APK.
 - The app checks for a release about once a day. "Check for updates on launch" turns that off.
-- "Update channel" is Stable (weekly), Nightly (daily) or Canary (development builds).
+- "Update channel" is Stable (weekly), Nightly (daily) or Canary (development builds). On Canary
+  a newer nightly is offered only once it has everything the canary build has.
 - The update card lists each skipped release's changes. "Show what's new after updates" shows them
   afterward.
 - About shows the version and which app installed Vela.
