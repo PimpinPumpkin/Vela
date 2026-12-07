@@ -71,6 +71,40 @@ object HybridRoute {
     private const val TRIP_END_M = 400.0
     /** Two maneuvers this close together are the same junction; the open router's is kept. */
     private const val MERGE_M = 30.0
+    /** A matched turn that follows a dropped U-turn whose way back is at most this long takes the
+     *  line's side (dial `uturnSpurM`; 0 turns the rule off). */
+    const val SPUR_M = 60.0
+    internal fun spurMaxM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("uturnSpurM", SPUR_M).coerceIn(0.0, 150.0)
+    private val SIDED_TURNS = setOf(
+        ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT,
+        ManeuverType.SLIGHT_LEFT, ManeuverType.SLIGHT_RIGHT,
+    )
+    private val RIGHT_TURNS = setOf(ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.SLIGHT_RIGHT)
+
+    /** [man] turned to the side [line] bends at [at] (the strongest bend within [FLAT_REACH_M]),
+     *  worded as the line turns; as it is when the line agrees or runs straight. */
+    private fun onLinesSide(man: Maneuver, line: List<LatLng>, cum: DoubleArray, at: Double): Maneuver {
+        var peak = 0.0
+        var o = -FLAT_REACH_M
+        while (o <= FLAT_REACH_M) {
+            val b = app.vela.core.nav.StepAudit.bendAt(line, cum, at + o)
+            if (kotlin.math.abs(b) > kotlin.math.abs(peak)) peak = b
+            o += 10.0
+        }
+        if (kotlin.math.abs(peak) < FLAT_DEG || (peak > 0) == (man.type in RIGHT_TURNS)) return man
+        val (type0, mod0) = LineNamer.classify(peak)
+        val sharp = type0 == ManeuverType.UTURN
+        val type = if (sharp) (if (peak > 0) ManeuverType.SHARP_RIGHT else ManeuverType.SHARP_LEFT) else type0
+        val mod = if (sharp) (if (peak > 0) "sharp right" else "sharp left") else mod0
+        val bare = man.road.isNullOrBlank() || man.instruction == man.instructionNoRoad
+        val noRoad = RouteGeometry.osrmPhrase("turn", mod, null, null, null, null)
+        return man.copy(
+            type = type,
+            instruction = if (bare) noRoad else RouteGeometry.osrmPhrase("turn", mod, man.road, null, null, null),
+            instructionNoRoad = noRoad,
+        )
+    }
     /** Meters along Google's line, padded. */
     data class Stretch(val fromM: Double, val toM: Double)
 
@@ -427,12 +461,17 @@ object HybridRoute {
             carryOpen(here, man.renames)
             if (end || unvouched(openMs, k, here, grid, openLine, openCum) == null) all += At(a, man, true)
         }
+        val spurMax = spurMaxM()
         for ((s, ms) in named) {
             var pos = 0.0
             var drift = 0.0   // how far the placed turns have run ahead of the summed step lengths
             var prevLen = 0.0
             var lastPlaced = s.fromM
-            for (man in ms) {
+            var spurBack = Double.NaN // meters back from a U-turn just dropped (the line does not turn round)
+            for (man0 in ms) {
+                val afterSpur = spurBack
+                spurBack = Double.NaN
+                var man = man0
                 // Where the turn IS on Google's line, when that is near where the steps' lengths
                 // put it: the matched path and the line differ in length by a few percent, and
                 // adding lengths up put a turn 100 m early by the end of a long stretch.
@@ -473,9 +512,16 @@ object HybridRoute {
                     }
                     if (most < (if (uturn) UTURN_DEG else FLAT_DEG)) {
                         man.renames.forEach { carried += (a + it.atMeters) to it }
+                        if (uturn) spurBack = man.distanceMeters
                         pos += man.distanceMeters; prevLen = man.distanceMeters; continue
                     }
                 }
+                // A turn right after a U-turn the line does not make is the match's way off a
+                // divided road whose cross street the map joins to the far side only: it drives
+                // past the junction, turns round and turns into the street, and that turn's side
+                // is against the reversed heading ("Turn right" where the line turns left). It
+                // takes the line's side.
+                if (!afterSpur.isNaN() && afterSpur <= spurMax && man.type in SIDED_TURNS) man = onLinesSide(man, g, cum, a)
                 drift += a - byLength
                 prevLen = man.distanceMeters
                 pos += man.distanceMeters

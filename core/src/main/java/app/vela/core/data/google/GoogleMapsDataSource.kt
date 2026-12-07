@@ -985,7 +985,7 @@ class GoogleMapsDataSource @Inject constructor(
     private fun onLine(route: Route): Route {
         if (!route.drivable || !route.hasRealSteps || app.vela.core.data.TrackRide.isTrack(route)) return route
         val f = runCatching { app.vela.core.nav.StepFit.fit(route) }.getOrNull() ?: return route
-        if (f.changed) runCatching { android.util.Log.i("VelaDirections", "steps on the line: moved ${f.moved}, dropped ${f.dropped}, jogs ${f.jogs}, onto ${f.onto}") }
+        if (f.changed) runCatching { android.util.Log.i("VelaDirections", "steps on the line: moved ${f.moved}, dropped ${f.dropped}, jogs ${f.jogs}, onto ${f.onto}, flipped ${f.flipped}") }
         return if (f.changed) RouteGeometry.lanesToNextFork(f.route) else f.route
     }
 

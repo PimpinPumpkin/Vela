@@ -1372,6 +1372,12 @@ Related corrections:
   lands before the previous step.
 - A stretch's left, right or sharp turn is dropped where Google's line bends under `FLAT_DEG`
   (20) within `FLAT_REACH_M` (40 m), and a U-turn where the line turns under `UTURN_DEG` (100).
+- A turn right after such a dropped U-turn, whose way back is at most `SPUR_M` (60 m, dial
+  `uturnSpurM`), takes the side Google's line bends to within `FLAT_REACH_M`, worded by
+  `LineNamer.classify` (a U-turn's angle as sharp). Where the map joins a cross street to a
+  divided road's far carriageway only, the matcher drives past the junction and turns round, and
+  its turn into the street is against the reversed heading: a left came out as "Turn right". On
+  the 46 stored Google lines it changes no step.
 - Inside an untrusted interval no stretch step is used. Each corner of Google's line of
   `UNTRUSTED_BEND_DEG` (50) or more there becomes a bare turn.
 - An open step and a stretch step within `MERGE_M` (30 m) are one junction, and the open one is
@@ -1963,6 +1969,14 @@ there: its heading over the `LEG_M` (12 m) after a point against the 12 m before
   gentle curve is a turn too. A turn that names a road is kept. A bare turn a moved turn has
   passed is dropped. A turn may move past bare turns that are off their bend too, never past
   one on its bend or one that names a road.
+- A bare turn that would be dropped, where the line turns the other way by `FLIP_DEG` (60, dial
+  `fitFlipDeg`) or more within `OK_M`, takes the line's side instead, at that corner's strongest
+  point (sharp from `RouteGeometry.SHARP_TURN_DEG`), unless a step other than a silent continue
+  is said within `CLAIM_M` of it or a turn its way within `OK_M` plus 2 m. It is decided after
+  every move, so a turn that moved onto the corner keeps it. A turn whose side was wrong would
+  otherwise leave a real corner with no step; a gentle curve's phantom turn is still dropped.
+  On the 46 stored Google lines and the recorded drives it changes nothing; on a captured Davis
+  line it gives back a left at a 93 degree corner that the match had as a right.
 - Two such turns within `JOG_M` (15 m), neither naming a road, whose headings `JOG_SIDE_M`
   (25 m) before the first and after the second are within `JOG_STRAIGHT_DEG` (30) are dropped
   together.
@@ -1973,7 +1987,7 @@ there: its heading over the `LEG_M` (12 m) after a point against the 12 m before
 
 A match through a parking lot hops between aisles and can put a pair of turns a meter apart 30
 to 60 m from the corners the line turns at, where it runs straight; the pass leaves one turn on
-each corner. `Route.made` gains `fit=m<moved>d<dropped>j<jogs>o<onto>` when it
+each corner. `Route.made` gains `fit=m<moved>d<dropped>j<jogs>o<onto>` (and `f<flipped>`) when it
 changed anything, and `VelaDirections` logs the counts. `StepFitTest`;
 `StepFitStudyTest.tripsThroughStepFit -DvelaTrips=<folder>` runs recorded trips through it and
 prints counts and step types only; `NamingStudyTest.replayCapturedLines` prints what it changes
@@ -10131,6 +10145,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.5); 0 never drops it |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
+| `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
@@ -10240,6 +10255,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
+| `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |
 | `voiceText` | unset | text | adb-only | `MapViewModel.kt` | dictation returns these words as heard |
 | `webProxy` | 0 | switch | remote+adb | `WebProxy.kt` | 1 sends a hidden Google page's requests from the app (3.6) |

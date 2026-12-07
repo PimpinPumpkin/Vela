@@ -380,6 +380,12 @@ off the list when it has been.
   a step too: one the open route lacks gets a stretch, and one the route still lacks is counted
   in `gUnsaid` (SPEC 4.2, Stretches, `googleKeepSteps`): unit tests on a Davis fixture split.
   Not yet seen on a drive or in a shared trip.
+- A matched turn right after a U-turn Google's line does not make takes the line's side, and
+  `StepFit` gives an unnamed turn on a corner the other way the line's side instead of dropping
+  it (SPEC 4.2, Stitch and Steps on the line; dials `uturnSpurM`, `fitFlipDeg`): unit tests, a
+  captured Davis line built on a desk from the matcher's saved answer, and the desk replay of the
+  recorded drives (no change). Not yet heard with the matcher answering on a phone: listen for a
+  left off a divided road whose cross street the map joins to the far side said as a left.
 - An exit or turn in Google's own steps that the open route has no step for gets a stretch of its
   own on a hybrid route, so it is said (SPEC 4.2, Stretches, `googleStepsWithout`): unit tests on
   a synthetic exit whose ramp runs beside the freeway to a fork, and the replay study. Not yet

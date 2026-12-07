@@ -541,4 +541,45 @@ class HybridRouteTest {
         assertEquals(2, s.size)
         assertTrue(s.first().lat > 38.548 && s.first().lat < 38.5495)
     }
+
+    /** What the matcher gives for the stretch when the map joins the cross street to the far side
+     *  of a divided road only: on 18 m past the corner, a U-turn, and "Turn right" into the street,
+     *  where Google's line turns left (east, then north at p(0.01, 0.003)). */
+    private fun spurStitch(): Route? {
+        val s = HybridRoute.stretches(googleLine, openLine).single()
+        val len = s.toM - s.fromM
+        val named = listOf(
+            man(ManeuverType.DEPART, p(0.0, 0.0), 100.0),
+            man(ManeuverType.TURN_RIGHT, p(0.01, 0.0), 278.0, "Elm St"),
+            man(ManeuverType.UTURN, p(0.01, 0.0032), 18.0, "Elm St"),
+            man(ManeuverType.TURN_RIGHT, p(0.01, 0.003), 1110.0, "Second St"),
+            man(ManeuverType.TURN_LEFT, p(0.02, 0.003), 260.0, "Pine St"),
+            man(ManeuverType.TURN_RIGHT, p(0.02, 0.0), len - 1766.0, "First St"),
+            man(ManeuverType.ARRIVE, p(0.021, 0.0), 0.0),
+        )
+        return HybridRoute.stitch(google, open, listOf(s to named))
+    }
+
+    @Test fun theTurnAfterAUTurnTheLineDoesNotMakeTakesTheLinesSide() {
+        val out = spurStitch()!!
+        assertEquals(
+            listOf(
+                ManeuverType.DEPART, ManeuverType.TURN_RIGHT, ManeuverType.TURN_LEFT, ManeuverType.TURN_LEFT,
+                ManeuverType.TURN_RIGHT, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE,
+            ),
+            out.maneuvers.map { it.type },
+        )
+        assertEquals("Second St", out.maneuvers[2].road)
+        assertEquals("Turn left onto Second St", out.maneuvers[2].instruction)
+        assertEquals("Turn left", out.maneuvers[2].instructionNoRoad)
+    }
+
+    @Test fun withUturnSpurMAt0TheTurnKeepsTheMatchsSide() {
+        app.vela.core.config.TuneOverride.reader = { k -> if (k == "uturnSpurM") 0.0 else null }
+        try {
+            assertEquals(ManeuverType.TURN_RIGHT, spurStitch()!!.maneuvers[2].type)
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
 }

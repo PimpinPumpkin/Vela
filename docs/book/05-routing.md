@@ -218,9 +218,13 @@ gets `OPEN_NAMES_WAIT_MS` (1.5 s), and with no answer its names stand.
 
 `HybridRoute.stitch` places each stretch step on Google's line by its position, in the order
 the matcher gave. Adding up step lengths put a turn 100 m early by the end of a long stretch.
-A left or right from a stretch is dropped if Google's line does not bend there. Where a stretch
-step and an open step describe the same junction, the open one is kept for its lanes. The
-result is tagged `GOOGLE_HYBRID`.
+A left or right from a stretch is dropped if Google's line does not bend there, and a U-turn if
+the line does not turn round. Where the map joins a cross street to a divided road's far
+carriageway only, the matcher drives past the junction, turns round and turns into the street,
+so its turn is against the reversed heading: a left at a light came out as "Turn right". The
+turn after a dropped U-turn takes the side the line bends to. Where a stretch step and an open
+step describe the same junction, the open one is kept for its lanes. The result is tagged
+`GOOGLE_HYBRID`.
 
 The line drawn on the map is OpenStreetMap geometry where there is some, so it sits on the
 roads the map draws. Guidance runs on Google's line.
@@ -241,7 +245,9 @@ bends that way, and each sharp corner must have a step.
 Every driving route then gets one last pass, `StepFit`, whatever made it. Each left or right is
 looked at where the engine will place it, and the line has to turn that way within 20 m. One
 that does not moves onto the nearest corner its way within 75 m that no other step is on, or,
-naming no road, is dropped. Two unnamed turns 15 m apart that end up heading the way they
+naming no road, is dropped. An unnamed one on a corner of 60 degrees or more the other way that
+no step says takes the line's side instead: its side was wrong, and dropped, the corner would go
+unsaid. A gentle curve is no corner, and its phantom turn still goes. Two unnamed turns 15 m apart that end up heading the way they
 started are dropped together, and an unnamed turn followed within 60 m by "Continue onto" a road
 becomes the turn onto that road. A match through a parking lot hops between aisles and can put
 a pair of turns 30 to 60 m from the corners the line actually turns at; the pass leaves one turn
