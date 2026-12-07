@@ -129,14 +129,19 @@ turn off Sound and voice > Spoken directions in Gearslip's car settings.
 
 ## The "Connected to your car" notification
 
-While a car shows Vela, Vela keeps a quiet "Connected to your car" notification. It keeps the car
-map's position moving with the phone locked: Android stops location for an app shown only on the
-car's screen once the phone locks, unless the app runs a notification like this one. During a
-drive it is the drive's notification, and it goes away when the car disconnects.
+While a car shows Vela and no drive runs, Vela keeps a quiet "Connected to your car"
+notification, on its own silent channel, "Car connection". A drive turns it into the drive's
+notification, and the drive's end, or an arrival with the car still connected, turns it back. It
+goes away when the car disconnects. The two are one notification, so there is never one of each.
+
+It is what keeps the car map's position moving with the phone locked under a replacement for
+Android Auto, such as Gearslip or AARE. Android stops location for an app shown only on the car's
+screen once the phone locks, unless the app runs a notification like this one. Google's Android
+Auto passes on its own location access, so there the car map keeps its position either way.
 
 If the car connects while the phone is locked, Android 11 and later may not let Vela read the
-location until you open Vela on the phone once. After that the car keeps its position with the
-phone locked.
+location until you open Vela on the phone once, unless Vela may use location all the time and its
+battery use is unrestricted. After that the car keeps its position with the phone locked.
 
 ## Why Vela will not bundle the old Android Auto SDK
 
