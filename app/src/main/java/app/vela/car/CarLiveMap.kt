@@ -464,6 +464,10 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         overlayDirty = true
         layers = runCatching { CarLiveLayers(st, r).also { it.install() } }
             .onFailure { Log.w(TAG, "live car map layers failed: $it") }.getOrNull()
+        layers?.view = {
+            runCatching { map?.projection?.visibleRegion?.latLngBounds }.getOrNull()
+                ?.let { b -> doubleArrayOf(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast) }
+        }
         layers?.ground = { groundBox() }
         r.applyOverlays(host, r.nav())
         wake()
@@ -623,9 +627,12 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
  * order is the map's draw-order table ([app.vela.ui.map.MapLayerOrder.CAR_ROUTE], `CAR_ARROWS`,
  * `CAR_MARKS`): the route and the arrows under every label, the marks over everything. Data
  * goes up only when it changes. The drive's line is three pieces: the whole route in the driven
- * gray, the line ahead from a piece start in its traffic colors, and a [CarLiveMath.PIECE_M]
- * piece over it whose gradient paints the driven part gray up to the arrow. The arrow moving is
- * a paint change on that piece; the line ahead goes up again when the piece moves on.
+ * gray, shown only with the phone's "Road behind you" on (`RouteTrail`); a [CarLiveMath.PIECE_M]
+ * piece whose gradient is the driven part up to the arrow, gray with the trail on and clear with
+ * it off, and the line's own colors after it ([CarLiveMath.pieceSteps]); and the line ahead from
+ * the piece's end in its traffic colors. The arrow moving is a paint change on that piece. The
+ * piece and the line ahead have two copies ([CarPieceSlots]): when the piece moves on, both go up
+ * into the hidden copy, which is shown once its tiles hold them.
  */
 internal class CarLiveLayers(private val style: Style, private val r: CarMapRenderer) {
 
@@ -635,7 +642,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val SRC_PREVIEW = P + "preview-src"
         const val SRC_FULL = P + "route-src"
         const val SRC_AHEAD = P + "ahead-src"
+        const val SRC_AHEAD_B = P + "ahead-b-src"
         const val SRC_PIECE = P + "piece-src"
+        const val SRC_PIECE_B = P + "piece-b-src"
         const val SRC_ARROW_LINES = P + "arrow-lines-src"
         const val SRC_ARROW_HEADS = P + "arrow-heads-src"
         const val SRC_DEST = P + "dest-src"
@@ -645,7 +654,11 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val L_PREVIEW = "vela-car-preview"
         const val L_DRIVEN = "vela-car-driven"
         const val L_AHEAD = "vela-car-ahead"
+        const val L_AHEAD_B = "vela-car-ahead-b"
         const val L_PIECE = "vela-car-piece"
+        const val L_PIECE_B = "vela-car-piece-b"
+        /** The property each upload to a copy is tagged with, its generation. */
+        const val GEN = "g"
         const val L_ARROW_EDGE = "vela-car-arrow-edge"
         const val L_ARROW_HEAD_EDGE = "vela-car-arrow-head-edge"
         const val L_ARROW_BODY = "vela-car-arrow-body"
@@ -666,7 +679,11 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val DEST_RING = 4f
         const val DEST_DOT = 4.5f
 
-        val DRIVE = listOf(L_DRIVEN, L_AHEAD, L_PIECE)
+        val COPIES = listOf(L_AHEAD, L_AHEAD_B, L_PIECE, L_PIECE_B)
+        val AHEAD_LAYERS = listOf(L_AHEAD, L_AHEAD_B)
+        val PIECE_LAYERS = listOf(L_PIECE, L_PIECE_B)
+        val AHEAD_SRCS = listOf(SRC_AHEAD, SRC_AHEAD_B)
+        val PIECE_SRCS = listOf(SRC_PIECE, SRC_PIECE_B)
         val PREVIEW = listOf(L_OTHERS, L_PREVIEW)
         val ARROWS = listOf(L_ARROW_EDGE, L_ARROW_HEAD_EDGE, L_ARROW_BODY, L_ARROW_HEAD)
         val CORRIDOR = listOf(L_CORRIDOR_DOTS, L_LIGHTS, L_STOPS)
@@ -685,7 +702,17 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
     private var pieceStart = Double.NaN
     private var pieceEnd = 0.0
     private var paused: Boolean? = null
-    private var texel = Int.MIN_VALUE
+    private var trail: Boolean? = null
+    // The two copies of the piece and the line ahead, and per copy the traffic runs on its piece
+    // (for its gradient), its piece's box and whether its line ahead is empty.
+    private val slots = CarPieceSlots()
+    private val copyRuns = arrayOf<List<CarLiveMath.Run>>(emptyList(), emptyList())
+    private val copyBox = arrayOfNulls<DoubleArray>(2)
+    private val aheadEmpty = booleanArrayOf(true, true)
+    private val aheadStart = arrayOfNulls<LatLng>(2)
+
+    /** The ground the map shows (south, west, north, east), read at most once a frame while a copy waits. */
+    var view: () -> DoubleArray? = { null }
     private var arrowList: List<TurnArrowGeometry.Arrow>? = null
     private var corridorKey: List<Any?>? = null
     // With no route, the plate cameras in view as put up last ([plates]).
@@ -696,9 +723,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
     var ground: () -> CarViewBox? = { null }
 
     fun install() {
-        listOf(SRC_OTHERS, SRC_PREVIEW, SRC_FULL, SRC_AHEAD, SRC_ARROW_LINES, SRC_ARROW_HEADS, SRC_DEST, SRC_CORRIDOR)
+        listOf(SRC_OTHERS, SRC_PREVIEW, SRC_FULL, SRC_AHEAD, SRC_AHEAD_B, SRC_ARROW_LINES, SRC_ARROW_HEADS, SRC_DEST, SRC_CORRIDOR)
             .forEach { style.addSource(GeoJsonSource(it)) }
-        style.addSource(GeoJsonSource(SRC_PIECE, GeoJsonOptions().withLineMetrics(true)))
+        for (src in PIECE_SRCS) style.addSource(GeoJsonSource(src, GeoJsonOptions().withLineMetrics(true)))
         style.addImage(IMG_HEAD, headBitmap(edge = false))
         style.addImage(IMG_HEAD_EDGE, headBitmap(edge = true))
         style.addImage(IMG_LIGHT, atOneX(r.lightBitmap()))
@@ -711,7 +738,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             L_PREVIEW to line(L_PREVIEW, SRC_PREVIEW, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.ROUTE_BLUE)),
             L_DRIVEN to line(L_DRIVEN, SRC_FULL, CarMapRenderer.DRIVEN_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.DRIVEN_GRAY)),
             L_AHEAD to line(L_AHEAD, SRC_AHEAD, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(trafficColor())),
-            L_PIECE to line(L_PIECE, SRC_PIECE, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(cover(0f))),
+            L_AHEAD_B to line(L_AHEAD_B, SRC_AHEAD_B, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(trafficColor())),
+            L_PIECE to line(L_PIECE, SRC_PIECE, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(gradient(listOf(CarLiveMath.PieceStep(0.0, 0))))),
+            L_PIECE_B to line(L_PIECE_B, SRC_PIECE_B, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(gradient(listOf(CarLiveMath.PieceStep(0.0, 0))))),
             L_ARROW_EDGE to line(L_ARROW_EDGE, SRC_ARROW_LINES, CarMapRenderer.ARROW_EDGE_PX * k).withProperties(PropertyFactory.lineColor(ARROW_EDGE)),
             L_ARROW_HEAD_EDGE to head(L_ARROW_HEAD_EDGE, IMG_HEAD_EDGE, CarMapRenderer.ARROW_HEAD_GROW_PX * k + HEAD_PAD),
             L_ARROW_BODY to line(L_ARROW_BODY, SRC_ARROW_LINES, CarMapRenderer.ARROW_BODY_PX * k).withProperties(PropertyFactory.lineColor("#FFFFFF")),
@@ -742,6 +771,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
                 PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
             ),
         )
+        // A copy is swapped in by opacity and visibility, at once: the default 300 ms fade dipped
+        // the line at every swap.
+        for (id in COPIES) (made.getValue(id) as LineLayer).lineOpacityTransition = org.maplibre.android.style.layers.TransitionOptions(0, 0)
         val order = app.vela.ui.map.MapLayerOrder
         check(made.keys == (order.CAR_ROUTE + order.CAR_ARROWS + order.CAR_MARKS).toSet()) { "car layers and the order table differ" }
         // The route lines and the arrows under every label, each above the one before, where the
@@ -760,15 +792,20 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         val want = when { sc.route != null -> 1; sc.preview != null -> 2; else -> 0 }
         if (want != mode) {
             mode = want
-            show(DRIVE, want == 1)
             // The corridor layer holds the drive's furniture, or with no route the plate cameras in view.
             show(CORRIDOR, want != 2)
             show(PREVIEW, want == 2)
             show(DEST, want != 0)
             show(ARROWS, false)
+            show(listOf(L_DRIVEN), false) // the drive shows it by the trail setting
+            // Both copies hidden and emptied: the next drive's first piece shows at once.
+            show(COPIES, false)
+            for (c in 0..1) emptyCopy(c)
+            slots.reset()
             // The destination source is shared: everything goes up again for the new mode.
-            route = null; preview = null; others = null; arrowList = null; corridorKey = null; paused = null
+            route = null; preview = null; others = null; arrowList = null; corridorKey = null; paused = null; trail = null
             platesShown = null
+            pieceStart = Double.NaN
             changed = true
         }
         when (want) {
@@ -805,7 +842,6 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(rt.polyline)))
             set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(rt.polyline.last())))
             pieceStart = Double.NaN
-            texel = Int.MIN_VALUE
             changed = true
         }
         val total = cum.last()
@@ -813,29 +849,55 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         if (start != pieceStart) {
             pieceStart = start
             pieceEnd = minOf(total, start + CarLiveMath.PIECE_M)
-            val ahead = CarLiveMath.runs(cum, levels, start, total).mapNotNull { run ->
-                CarLiveMath.slice(rt.polyline, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
-                    ?.let { lineFeature(it).apply { addNumberProperty("lvl", run.level) } }
+            upload(slots.move(start, pieceEnd, rt), rt, cum)
+            changed = true
+        }
+        // A waiting copy is shown once its tiles hold its upload, the other copy hidden and
+        // emptied in the same frame. The frame loop runs while one waits.
+        val p = slots.pending
+        if (p >= 0) {
+            val c = slots.copies[p]
+            val mpp = CarLiveMath.metersPerPixel(sc.cam.lat, sc.cam.zoom)
+            val v = view()
+            val blind = CarLiveMath.pendingBlind(c.end - c.start, mpp, copyBox[p], v)
+            if (slots.step(blind) { holds(p, v) }) {
+                for (id in listOf(AHEAD_LAYERS[p], PIECE_LAYERS[p])) layer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE), PropertyFactory.lineOpacity(1f))
+                show(listOf(AHEAD_LAYERS[1 - p], PIECE_LAYERS[1 - p]), false)
+                emptyCopy(1 - p)
+                if (Log.isLoggable("VelaCar", Log.DEBUG)) Log.d("VelaCar", "route piece moved: copy shown after ${slots.lastShown}")
             }
-            set(SRC_AHEAD, FeatureCollection.fromFeatures(ahead))
-            val piece = CarLiveMath.slice(rt.polyline, cum, start, pieceEnd)
-            set(SRC_PIECE, if (piece.size >= 2) FeatureCollection.fromFeature(lineFeature(piece)) else FeatureCollection.fromFeatures(emptyList<Feature>()))
-            texel = Int.MIN_VALUE
             changed = true
         }
         if (sc.paused != paused) {
             paused = sc.paused
-            layer(L_AHEAD)?.setProperties(PropertyFactory.lineColor(if (sc.paused) Expression.color(Color.parseColor(CarMapRenderer.PAUSED_LAVENDER)) else trafficColor()))
+            for (id in AHEAD_LAYERS) layer(id)?.setProperties(PropertyFactory.lineColor(if (sc.paused) Expression.color(Color.parseColor(CarMapRenderer.PAUSED_LAVENDER)) else trafficColor()))
+            slots.copies.forEach { it.texel = Int.MIN_VALUE }
             changed = true
         }
-        // The cut: the piece gray up to the arrow, clear after it. A paint change, only when it
-        // crosses a texel of the gradient (the piece's length over 256, about 1.6 m).
-        val len = pieceEnd - pieceStart
-        val f = if (len > 0.5) ((cut.meters - pieceStart) / len).coerceIn(0.0, 1.0) else 1.0
-        val tx = (f * TEXELS).toInt()
-        if (tx != texel) {
-            texel = tx
-            layer(L_PIECE)?.setProperties(PropertyFactory.lineGradient(cover(f.toFloat())))
+        // "Road behind you": the whole route in gray under the rest, and the piece's driven part
+        // gray or clear.
+        if (sc.trail != trail) {
+            trail = sc.trail
+            show(listOf(L_DRIVEN), sc.trail)
+            slots.copies.forEach { it.texel = Int.MIN_VALUE }
+            changed = true
+        }
+        // The cut, on each copy against its own piece: the driven color up to the arrow, the
+        // line's own after it. A paint change, only when it crosses a texel of the gradient (the
+        // piece's length over 256, about 1.6 m), the piece moves on, or the pause or the trail
+        // setting changes. A copy cut from another route (a reroute waiting for its tiles) keeps
+        // its paint: the arrow's meters are on the new route.
+        for (s in intArrayOf(slots.shown, slots.pending)) {
+            if (s < 0) continue
+            val c = slots.copies[s]
+            if (!c.filled || c.route !== rt) continue
+            val len = c.end - c.start
+            val f = if (len > 0.5) ((cut.meters - c.start) / len).coerceIn(0.0, 1.0) else 1.0
+            val tx = (f * TEXELS).toInt()
+            if (tx == c.texel) continue
+            c.texel = tx
+            val steps = CarLiveMath.pieceSteps(f, sc.trail, sc.paused, copyRuns[s], c.start, len)
+            layer(PIECE_LAYERS[s])?.setProperties(PropertyFactory.lineGradient(gradient(steps)))
             changed = true
         }
         val arrows = r.currentArrows(r.navState())
@@ -861,6 +923,58 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             changed = true
         }
         return changed
+    }
+
+    /** Copy [s] takes the newest piece and the line ahead from its end, tagged with its
+     *  generation. A copy on screen at once (the first piece) is shown at full opacity; one that
+     *  waits for its tiles is drawn at [CarPieceSlots.PENDING_OPACITY]. Its gradient is painted
+     *  the same frame ([CarPieceSlots.Copy.texel] is reset). */
+    private fun upload(s: Int, rt: Route, cum: DoubleArray) {
+        val c = slots.copies[s]
+        val gen = c.gen
+        val total = cum.last()
+        // The line ahead starts where the piece ends: the piece draws its own colors, so with
+        // the trail off nothing is under its clear part.
+        val ahead = CarLiveMath.runs(cum, levels, c.end, total).mapNotNull { run ->
+            CarLiveMath.slice(rt.polyline, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
+                ?.let { lineFeature(it).apply { addNumberProperty("lvl", run.level); addNumberProperty(GEN, gen) } }
+        }
+        aheadEmpty[s] = ahead.isEmpty()
+        aheadStart[s] = app.vela.core.nav.RouteProjection.pointAt(rt.polyline, cum, c.end)
+        set(AHEAD_SRCS[s], FeatureCollection.fromFeatures(ahead))
+        copyRuns[s] = CarLiveMath.runs(cum, levels, c.start, c.end)
+        val piece = CarLiveMath.slice(rt.polyline, cum, c.start, c.end)
+        copyBox[s] = piece.takeIf { it.isNotEmpty() }?.let { CarLiveMath.box(it) }
+        set(PIECE_SRCS[s], if (piece.size >= 2) FeatureCollection.fromFeature(lineFeature(piece).apply { addNumberProperty(GEN, gen) })
+            else FeatureCollection.fromFeatures(emptyList<Feature>()))
+        val opacity = if (slots.shown == s) 1f else CarPieceSlots.PENDING_OPACITY
+        for (id in listOf(AHEAD_LAYERS[s], PIECE_LAYERS[s])) layer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE), PropertyFactory.lineOpacity(opacity))
+        if (slots.shown == s) show(listOf(AHEAD_LAYERS[1 - s], PIECE_LAYERS[1 - s]), false)
+    }
+
+    /** Whether copy [s]'s tiles hold its upload: its piece, and its line ahead unless that is empty
+     *  or starts off the map's view [v]. Each is a blocking call to the render thread. */
+    private fun holds(s: Int, v: DoubleArray?): Boolean {
+        val gen = slots.copies[s].gen
+        fun has(src: String) = runCatching {
+            style.getSourceAs<GeoJsonSource>(src)?.querySourceFeatures(Expression.eq(Expression.get(GEN), Expression.literal(gen)))?.isNotEmpty() == true
+        }.getOrDefault(false)
+        if (!has(PIECE_SRCS[s])) return false
+        if (aheadEmpty[s]) return true
+        val at = aheadStart[s]
+        if (v != null && at != null && !CarLiveMath.touches(doubleArrayOf(at.lat, at.lng, at.lat, at.lng), v)) return true
+        return has(AHEAD_SRCS[s])
+    }
+
+    /** Empties copy [s]'s sources, so a copy shown before its tiles are in draws nothing rather
+     *  than an old piece. */
+    private fun emptyCopy(s: Int) {
+        set(AHEAD_SRCS[s], FeatureCollection.fromFeatures(emptyList<Feature>()))
+        set(PIECE_SRCS[s], FeatureCollection.fromFeatures(emptyList<Feature>()))
+        copyBox[s] = null
+        aheadEmpty[s] = true
+        aheadStart[s] = null
+        copyRuns[s] = emptyList()
     }
 
     private fun previewRoutes(sc: CarMapRenderer.LiveScene): Boolean {
@@ -914,16 +1028,29 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         Expression.stop(3, Expression.color(Color.parseColor(CarMapRenderer.TRAFFIC_COLORS[2]))),
     )
 
-    /** The piece's gradient: the driven gray up to [f] of its length, clear after. */
-    private fun cover(f: Float): Expression {
-        val gray = Expression.color(Color.parseColor(CarMapRenderer.DRIVEN_GRAY))
-        val clear = Expression.color(Color.TRANSPARENT)
-        return when {
-            f <= 0f -> Expression.step(Expression.lineProgress(), clear, Expression.stop(0.5f, clear))
-            f >= 1f -> Expression.step(Expression.lineProgress(), gray, Expression.stop(0.5f, gray))
-            else -> Expression.step(Expression.lineProgress(), gray, Expression.stop(f.coerceIn(0.0001f, 0.9999f), clear))
+    /** The piece's gradient from [CarLiveMath.pieceSteps]: hard steps along its length. */
+    private fun gradient(steps: List<CarLiveMath.PieceStep>): Expression {
+        val stops = ArrayList<Expression.Stop>()
+        var last = 0f
+        for (st in steps.drop(1)) {
+            val at = st.from.toFloat().coerceIn(0.0001f, 0.9999f)
+            if (at <= last) continue
+            stops += Expression.stop(at, pieceColor(st.color))
+            last = at
         }
+        val first = pieceColor(steps.firstOrNull()?.color ?: 0)
+        // A step takes at least one stop.
+        if (stops.isEmpty()) stops += Expression.stop(0.5f, first)
+        return Expression.step(Expression.lineProgress(), first, *stops.toTypedArray())
     }
+
+    private fun pieceColor(c: Int): Expression = Expression.color(when (c) {
+        CarLiveMath.DRIVEN_GRAY -> Color.parseColor(CarMapRenderer.DRIVEN_GRAY)
+        CarLiveMath.DRIVEN_CLEAR -> Color.TRANSPARENT
+        CarLiveMath.PAUSED -> Color.parseColor(CarMapRenderer.PAUSED_LAVENDER)
+        in 1..3 -> Color.parseColor(CarMapRenderer.TRAFFIC_COLORS[c - 1])
+        else -> Color.parseColor(CarMapRenderer.ROUTE_BLUE)
+    })
 
     private fun show(ids: List<String>, on: Boolean) {
         for (id in ids) layer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))

@@ -91,6 +91,133 @@ class CarLiveMathTest {
         assertEquals(last, CarLiveMath.pieceStart(total, last, total), 0.0)
     }
 
+    @Test fun `with Road behind you off nothing is drawn behind the arrow`() {
+        // Snapshots: the gray stroke from the start to the cut only with the trail on.
+        assertFalse(CarLiveMath.drivenDrawn(trail = false, cutM = 500.0))
+        assertTrue(CarLiveMath.drivenDrawn(trail = true, cutM = 500.0))
+        assertFalse(CarLiveMath.drivenDrawn(trail = true, cutM = 0.0))
+        // The live map's piece: clear up to the cut with the trail off, gray with it on, and the
+        // line's blue from the cut either way.
+        val runs = listOf(CarLiveMath.Run(1000.0, 1400.0, 0))
+        val off = CarLiveMath.pieceSteps(0.25, trail = false, paused = false, runs = runs, start = 1000.0, len = 400.0)
+        assertEquals(listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_CLEAR), CarLiveMath.PieceStep(0.25, 0)), off)
+        val on = CarLiveMath.pieceSteps(0.25, trail = true, paused = false, runs = runs, start = 1000.0, len = 400.0)
+        assertEquals(listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_GRAY), CarLiveMath.PieceStep(0.25, 0)), on)
+    }
+
+    @Test fun `the piece draws the line's own colors after the cut`() {
+        // Free flow, then heavy from 1200 m, then free flow again from 1300 m, on a piece from 1000 m.
+        val runs = listOf(CarLiveMath.Run(1000.0, 1200.0, 0), CarLiveMath.Run(1200.0, 1300.0, 2), CarLiveMath.Run(1300.0, 1400.0, 0))
+        assertEquals(
+            listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_CLEAR), CarLiveMath.PieceStep(0.25, 0),
+                CarLiveMath.PieceStep(0.5, 2), CarLiveMath.PieceStep(0.75, 0)),
+            CarLiveMath.pieceSteps(0.25, trail = false, paused = false, runs = runs, start = 1000.0, len = 400.0),
+        )
+        // The cut inside the jam: the jam's color from the cut, no free flow before it.
+        assertEquals(
+            listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_CLEAR), CarLiveMath.PieceStep(0.6, 2), CarLiveMath.PieceStep(0.75, 0)),
+            CarLiveMath.pieceSteps(0.6, trail = false, paused = false, runs = runs, start = 1000.0, len = 400.0),
+        )
+        // Paused: lavender from the cut, no traffic.
+        assertEquals(
+            listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_GRAY), CarLiveMath.PieceStep(0.25, CarLiveMath.PAUSED)),
+            CarLiveMath.pieceSteps(0.25, trail = true, paused = true, runs = runs, start = 1000.0, len = 400.0),
+        )
+        // At the drive's start the whole piece is the line; at its end the whole piece is driven.
+        assertEquals(CarLiveMath.PieceStep(0.0, 0), CarLiveMath.pieceSteps(0.0, false, false, runs, 1000.0, 400.0).first())
+        assertEquals(listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_CLEAR)), CarLiveMath.pieceSteps(1.0, false, false, runs, 1000.0, 400.0))
+        // No runs in hand: the route's blue from the cut.
+        assertEquals(
+            listOf(CarLiveMath.PieceStep(0.0, CarLiveMath.DRIVEN_CLEAR), CarLiveMath.PieceStep(0.3, 0)),
+            CarLiveMath.pieceSteps(0.3, false, false, emptyList(), 1000.0, 400.0),
+        )
+    }
+
+    @Test fun `the first piece shows at once, a moved one waits in the other copy`() {
+        val slots = CarPieceSlots()
+        val route = Any()
+        assertEquals(0, slots.move(0.0, 400.0, route))
+        assertEquals(0, slots.shown)
+        assertEquals(-1, slots.pending)
+        // The piece moves on: the new one goes into the hidden copy and waits; the old one stays.
+        assertEquals(1, slots.move(280.0, 680.0, route))
+        assertEquals(0, slots.shown)
+        assertEquals(1, slots.pending)
+        assertEquals(1, slots.newest)
+        assertTrue(slots.copies[1].gen > slots.copies[0].gen)
+        assertEquals(0.0, slots.copies[0].start, 0.0)
+    }
+
+    @Test fun `a waiting copy shows the frame after its tiles hold it, and the old copy empties`() {
+        val slots = CarPieceSlots()
+        slots.move(0.0, 400.0, null)
+        slots.move(280.0, 680.0, null)
+        // Its geometry not in yet: the old copy keeps showing, so no new paint lands on old geometry.
+        assertFalse(slots.step(blind = false) { false })
+        assertEquals(0, slots.shown)
+        // Seen once: still one more frame, the frame the new geometry is drawn.
+        assertFalse(slots.step(blind = false) { true })
+        assertEquals(1, slots.pending)
+        assertTrue(slots.step(blind = false) { true })
+        assertEquals("3 frames, tiles", slots.lastShown)
+        assertEquals(1, slots.shown)
+        assertEquals(-1, slots.pending)
+        assertFalse(slots.copies[0].filled)
+        assertTrue(slots.copies[1].filled)
+        // Nothing waits now.
+        assertFalse(slots.step(blind = false) { error("not asked") })
+        // The next move goes back into the first copy.
+        assertEquals(0, slots.move(560.0, 960.0, null))
+    }
+
+    @Test fun `a copy that cannot be seen shows at once, and tiles that never report stop at the backstop`() {
+        val slots = CarPieceSlots()
+        slots.move(0.0, 400.0, null)
+        slots.move(280.0, 680.0, null)
+        // Off screen or too short: the tiles are not asked.
+        assertTrue(slots.step(blind = true) { error("not asked") })
+        assertEquals(1, slots.shown)
+        slots.move(560.0, 960.0, null)
+        repeat(CarPieceSlots.MAX_PASSES - 1) { assertFalse(slots.step(blind = false) { false }) }
+        assertTrue(slots.step(blind = false) { false })
+        assertEquals("${CarPieceSlots.MAX_PASSES} frames, backstop", slots.lastShown)
+        assertEquals(0, slots.shown)
+    }
+
+    @Test fun `a move while a copy waits replaces it, and a reset empties both`() {
+        val slots = CarPieceSlots()
+        slots.move(0.0, 400.0, null)
+        slots.move(280.0, 680.0, null)
+        assertFalse(slots.step(blind = false) { true })
+        val gen = slots.copies[1].gen
+        // A reroute while waiting: the same hidden copy, a new tag, the count from zero.
+        assertEquals(1, slots.move(0.0, 400.0, "new route"))
+        assertTrue(slots.copies[1].gen > gen)
+        assertEquals("new route", slots.copies[1].route)
+        assertFalse(slots.step(blind = false) { true })
+        assertEquals(0, slots.shown)
+        assertTrue(slots.step(blind = false) { true })
+        slots.reset()
+        assertEquals(-1, slots.shown)
+        assertEquals(-1, slots.pending)
+        assertFalse(slots.copies[0].filled || slots.copies[1].filled)
+        assertEquals(0, slots.move(0.0, 400.0, null))
+        assertEquals(0, slots.shown)
+    }
+
+    @Test fun `a waiting copy is blind when too short on screen or off the view`() {
+        val view = doubleArrayOf(38.54, -121.76, 38.56, -121.73)
+        val inView = doubleArrayOf(38.545, -121.75, 38.55, -121.74)
+        val outside = doubleArrayOf(38.60, -121.70, 38.61, -121.69)
+        // 400 m at 1 m a pixel is long enough to wait for.
+        assertFalse(CarLiveMath.pendingBlind(400.0, 1.0, inView, view))
+        // Zoomed far out the piece is under 4 px.
+        assertTrue(CarLiveMath.pendingBlind(400.0, 150.0, inView, view))
+        assertTrue(CarLiveMath.pendingBlind(400.0, 1.0, outside, view))
+        // A view not known counts as seen.
+        assertFalse(CarLiveMath.pendingBlind(400.0, 1.0, outside, null))
+    }
+
     @Test fun `each segment takes the grade at its midpoint`() {
         val cum = doubleArrayOf(0.0, 100.0, 200.0, 300.0, 400.0)
         val spans = listOf(TrafficSpan(2, 120.0, 100.0), TrafficSpan(5, 300.0, 200.0))

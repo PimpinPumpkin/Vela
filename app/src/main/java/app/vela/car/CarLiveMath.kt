@@ -114,6 +114,69 @@ internal object CarLiveMath {
         return (cutM - PIECE_BEHIND_M).coerceIn(0.0, totalM.coerceAtLeast(0.0))
     }
 
+    /** Whether the snapshot path strokes the driven part, from the route's start to the cut at
+     *  [cutM]: only with the phone's "Road behind you" ([trail], `RouteTrail`) on. Off, the default,
+     *  the line ends under the arrow, as on the phone and Google's car map. */
+    fun drivenDrawn(trail: Boolean, cutM: Double): Boolean = trail && cutM > 0.0
+
+    /** A color on the cut piece ([pieceSteps]) other than a traffic grade (0 to 3): the driven part
+     *  in gray, the driven part left clear, and the paused lavender. */
+    const val DRIVEN_GRAY = -1
+    const val DRIVEN_CLEAR = -2
+    const val PAUSED = -3
+
+    /** One color of the cut piece, from [from] (a share of its length) to the next step. */
+    data class PieceStep(val from: Double, val color: Int)
+
+    /**
+     * The cut piece's colors as steps along it from 0, for its line gradient. Up to the cut at [f]
+     * (a share of the piece) the driven part: [DRIVEN_GRAY] with [trail] on, [DRIVEN_CLEAR] with it
+     * off. After it the line ahead in its own colors: [PAUSED] while [paused], else each traffic run's
+     * grade from where it starts ([runs], meters along the route, the piece [start] and [len] long).
+     * The line ahead past the piece is its own layer from the piece's end, so with the trail off
+     * nothing at all is drawn behind the arrow.
+     */
+    fun pieceSteps(f: Double, trail: Boolean, paused: Boolean, runs: List<Run>, start: Double, len: Double): List<PieceStep> {
+        val cut = f.coerceIn(0.0, 1.0)
+        val driven = if (trail) DRIVEN_GRAY else DRIVEN_CLEAR
+        if (cut >= 1.0 || len <= 0.0) return listOf(PieceStep(0.0, driven))
+        val out = ArrayList<PieceStep>()
+        if (cut > 0.0) out += PieceStep(0.0, driven)
+        fun add(at: Double, color: Int) {
+            val last = out.lastOrNull()
+            when {
+                last != null && last.color == color -> Unit
+                last != null && at <= last.from -> out[out.lastIndex] = PieceStep(last.from, color)
+                else -> out += PieceStep(at, color)
+            }
+        }
+        if (paused) add(cut, PAUSED)
+        else {
+            for (run in runs) {
+                if ((run.toM - start) / len <= cut) continue
+                add(maxOf(cut, (run.fromM - start) / len), run.level)
+            }
+            if (out.isEmpty() || out.last().color < 0) add(cut, 0)
+        }
+        return out
+    }
+
+    /** The box of [pts]: south, west, north, east. */
+    fun box(pts: List<LatLng>): DoubleArray =
+        doubleArrayOf(pts.minOf { it.lat }, pts.minOf { it.lng }, pts.maxOf { it.lat }, pts.maxOf { it.lng })
+
+    /** Whether boxes [a] and [b] (south, west, north, east) overlap. */
+    fun touches(a: DoubleArray, b: DoubleArray): Boolean = a[2] >= b[0] && a[0] <= b[2] && a[3] >= b[1] && a[1] <= b[3]
+
+    /**
+     * Whether a waiting copy cannot be seen to flash, so it shows without waiting for its tiles
+     * ([CarPieceSlots.step]): its piece, [pieceM] long, is under [CarPieceSlots.PENDING_MIN_PX] on a
+     * map at [mpp] meters a pixel, or the piece's [box] misses the [view]. A view not known counts as
+     * seen.
+     */
+    fun pendingBlind(pieceM: Double, mpp: Double, box: DoubleArray?, view: DoubleArray?): Boolean =
+        pieceM / mpp < CarPieceSlots.PENDING_MIN_PX || (box != null && view != null && !touches(box, view))
+
     /** The traffic grade of each segment of a line with cumulative meters [cum]: the grade at the
      *  segment's midpoint, first span containing it, end exclusive, 1 to 3; 0 is free flow. */
     fun segmentLevels(cum: DoubleArray, spans: List<TrafficSpan>): IntArray =
@@ -171,4 +234,114 @@ internal object CarLiveMath {
         (27..36).map { it / 2.0 }.map { z ->
             z.toFloat() to CarMapRenderer.controlGlyphPx(shortSidePx, z) * tall / bitmapPx.coerceAtLeast(1)
         }
+}
+
+/**
+ * The live map's two copies of the moving line, each a cut piece and the line ahead after it
+ * (SPEC 10.6). A paint change lands on the next frame and a source's new geometry a frame or more
+ * later, so a piece moved in place drew its new gradient over its old geometry, and the road
+ * behind the arrow showed in the line's colors. A move goes into the hidden copy, tagged with a new
+ * generation and drawn at [PENDING_OPACITY] (at 0 MapLibre never tiles its source), and [step]
+ * shows it once its tiles hold that generation, the other copy going in the same frame and its
+ * sources emptied, so nothing old is left to show.
+ */
+internal class CarPieceSlots {
+    /** What a copy holds: its piece's range in meters along [route], the generation of its upload,
+     *  and the gradient texel last painted on it. */
+    class Copy {
+        var start = Double.NaN
+        var end = Double.NaN
+        var gen = -1
+        var route: Any? = null
+        var texel = Int.MIN_VALUE
+
+        val filled: Boolean get() = !start.isNaN()
+
+        internal fun clear() {
+            start = Double.NaN; end = Double.NaN; gen = -1; route = null; texel = Int.MIN_VALUE
+        }
+    }
+
+    val copies = arrayOf(Copy(), Copy())
+
+    /** The copy on screen, or -1 before the first move. */
+    var shown = -1
+        private set
+
+    /** The copy waiting for its tiles, or -1. */
+    var pending = -1
+        private set
+
+    private var seen = 0
+    private var passes = 0
+    private var frames = 0
+    private var gen = 0
+
+    /** How the last waiting copy was shown, for the `VelaCar` log: the frames it waited and why it
+     *  stopped (`tiles`, `unseen` or `backstop`). */
+    var lastShown = ""
+        private set
+
+    /** The copy holding the newest piece: the pending one, else the one on screen. */
+    val newest: Int get() = if (pending >= 0) pending else shown
+
+    /**
+     * A new piece from [start] to [end] meters along [route]: the copy to upload into, whose
+     * [Copy.gen] tags the upload. With no copy on screen it is shown at once, since there is no old
+     * geometry for its paint to land on. A move while another waits replaces the waiting one.
+     */
+    fun move(start: Double, end: Double, route: Any?): Int {
+        val s = if (shown < 0) 0 else 1 - shown
+        gen++
+        copies[s].also { it.clear(); it.start = start; it.end = end; it.gen = gen; it.route = route }
+        if (shown < 0) {
+            shown = s; pending = -1
+        } else {
+            pending = s; seen = 0; passes = 0; frames = 0
+        }
+        return s
+    }
+
+    /**
+     * One frame with a copy [pending]. [blind] when it cannot be seen to flash: off screen, or too
+     * short on screen for the tiler to keep it ([PENDING_MIN_PX]); it shows at once. [holds] asks
+     * whether its tiles hold its generation, and is not asked when [blind]. It shows on the
+     * [SEEN_FRAMES]th frame they do, which is the frame after the new geometry is in, and after
+     * [MAX_PASSES] frames whatever its tiles say. True when it is shown now: the caller shows it,
+     * hides the other copy and empties that one's sources in the same frame.
+     */
+    fun step(blind: Boolean, holds: () -> Boolean): Boolean {
+        val p = pending
+        if (p < 0) return false
+        frames++
+        if (!blind && holds()) seen++
+        if (blind || seen >= SEEN_FRAMES || ++passes >= MAX_PASSES) {
+            lastShown = "$frames frames, " + when {
+                blind -> "unseen"
+                seen >= SEEN_FRAMES -> "tiles"
+                else -> "backstop"
+            }
+            copies[1 - p].clear()
+            shown = p
+            pending = -1
+            return true
+        }
+        return false
+    }
+
+    /** A new style or a new mode: both copies empty, none on screen. */
+    fun reset() {
+        copies.forEach { it.clear() }
+        shown = -1; pending = -1; seen = 0; passes = 0
+    }
+
+    companion object {
+        /** A waiting copy's opacity: at 0 MapLibre skips the layer and never tiles its source. */
+        const val PENDING_OPACITY = 0.004f
+        const val SEEN_FRAMES = 2
+        const val MAX_PASSES = 40
+        /** A waiting piece shorter than this on screen shows at once. MapLibre's tiler drops a line
+         *  under 0.375 px of its tile, so the tiles of a piece that short never report. */
+        const val PENDING_MIN_PX = 4.0
+    }
 }

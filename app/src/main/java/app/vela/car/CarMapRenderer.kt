@@ -1477,7 +1477,7 @@ class CarMapRenderer(
                     val cum = cumulative(route)
                     val cut = CarRouteCut.at(route.polyline, cum, here, state.nav)
                     here = cut.puck
-                    runCatching { drawRoute(canvas, proj, route, state.paused, cum, cut) }
+                    runCatching { drawRoute(canvas, proj, route, state.paused, cum, cut, app.vela.ui.RouteTrail.on.value) }
                 }
                 // Under the light and sign glyphs, as on the phone: the stop sign or light at a
                 // turn stays visible on top of its arrow.
@@ -1523,7 +1523,7 @@ class CarMapRenderer(
     }
 
     /** What one live frame shows ([liveFrame]). [puck] is the arrow as drawn: on the route at the
-     *  [cut] during a drive. */
+     *  [cut] during a drive. [trail] is the phone's "Road behind you" (`RouteTrail`). */
     internal class LiveScene(
         val cam: CarCam,
         val moved: Boolean,
@@ -1534,6 +1534,7 @@ class CarMapRenderer(
         val preview: Route?,
         val others: List<Route>,
         val puck: LatLng?,
+        val trail: Boolean,
     )
 
     /** One display frame of the live map, [dt] seconds after the last: the motion step, then the
@@ -1556,7 +1557,10 @@ class CarMapRenderer(
             drawn = cut.puck
         }
         val preview = previewRoute?.takeIf { !st.navigating && it.polyline.size >= 2 }
-        return LiveScene(cam, moved, route, cum, cut, st.paused, preview, if (preview != null) previewOthers else emptyList(), drawn)
+        return LiveScene(
+            cam, moved, route, cum, cut, st.paused, preview, if (preview != null) previewOthers else emptyList(), drawn,
+            app.vela.ui.RouteTrail.on.value,
+        )
     }
 
     // The drive's overview on the live map: framed again once the car has moved
@@ -1655,13 +1659,15 @@ class CarMapRenderer(
         runCatching { snap.pixelForLatLng(MLLatLng(lat, lng)) }.getOrNull()?.let { PointF(it.x * sx, it.y * sy) }
     }
 
+    /** The drive's line on a snapshot, cut at the arrow: the driven part in gray only with "Road
+     *  behind you" ([trail]) on, then the line ahead in its traffic colors, or lavender [paused]. */
     private fun drawRoute(
         canvas: Canvas, proj: CarProjector,
-        route: Route, paused: Boolean, cum: DoubleArray, cut: CarRouteCut,
+        route: Route, paused: Boolean, cum: DoubleArray, cut: CarRouteCut, trail: Boolean,
     ) {
         val poly = route.polyline
         val edge = cut.end - 1
-        if (cut.meters > 0.0) {
+        if (CarLiveMath.drivenDrawn(trail, cut.meters)) {
             canvas.drawPath(pathOf(proj, poly, 0..cut.end, last = cut.point), drivenPaint)
         }
         if (cut.meters < cum.last()) {

@@ -53,7 +53,10 @@ object MapLayerOrder {
 
     /** The live car map's layers (`CarLiveLayers`), bottom to top. The route lines and the turn
      *  arrows go under every label by [route], in the phone's route and arrow groups. */
-    val CAR_ROUTE = listOf("vela-car-others", "vela-car-preview", "vela-car-driven", "vela-car-ahead", "vela-car-piece")
+    val CAR_ROUTE = listOf(
+        "vela-car-others", "vela-car-preview", "vela-car-driven", "vela-car-ahead", "vela-car-ahead-b",
+        "vela-car-piece", "vela-car-piece-b",
+    )
     val CAR_ARROWS = listOf("vela-car-arrow-edge", "vela-car-arrow-head-edge", "vela-car-arrow-body", "vela-car-arrow-head")
 
     /** The car map's corridor marks and destination, bottom to top, over everything, where the

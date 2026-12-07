@@ -4845,7 +4845,7 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   (`drivenFraction`), with the driven part in the trail's color (`drivenColor`: gray with the
   trail on, transparent with it off) and traffic stretches from the cut on. Cut at 0, a missed
   turn or a pause would draw the route again from the trip's start. A new route resets the cut to 0,
-  since it starts where the car is. The car map does not read `RouteTrail` (10.6).
+  since it starts where the car is. The car map follows `RouteTrail` too (10.6).
 - Every moving piece is double-buffered (`ROUTE_*_B`). A re-anchor uploads into the hidden
   copy, tagged with a generation number (`ROUTE_GEN_PROP`) and drawn at `ROUTE_PENDING_OPACITY`
   (0.004; at 0 MapLibre never tiles the source). One frame after `querySourceFeatures` finds
@@ -10096,9 +10096,11 @@ car does not gray Vela out while in gear.
   phone, and a pinch zooms where the unit takes one. A faster-route offer of a minute or more
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
   always mute (#927). The route line on the car is the phone's
-  blue (`#1f6feb`) at 20 px, the driven part 18 px gray, alternates 14 px.
+  blue (`#1f6feb`) at 20 px, alternates 14 px. The driven part follows the phone's "Road behind
+  you" (`RouteTrail`, 4.8): off, the default, nothing is drawn behind the arrow, as on the phone
+  and Google's car map; on, it is 18 px gray.
 - Each frame splits the current route at the displayed arrow's projection inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
-  at that point, and the gray stroke ends and the ahead stroke starts there. The remaining part of that segment keeps
+  at that point, and the driven stroke (with the trail on) ends and the ahead stroke starts there. The remaining part of that segment keeps
   its full segment's traffic grade (first span containing the midpoint, end exclusive), or
   lavender while paused. Off route, without a puck or without a match within `SNAP_MAX_M`
   (40 m), the cut stays at guidance progress and does not pull the arrow onto the route.
@@ -10197,13 +10199,33 @@ The map:
   (`MapLayerOrder.route`), each above the one before; the furniture and the destination go on
   top. `MapLayerOrderTest` replays them on each look's car style. Data goes up only when it
   changes. The drive's line is three pieces:
-  the whole route in the driven gray, the line ahead from the piece's start split by traffic grade
-  (each segment takes its midpoint's grade, the snapshots' rule, `CarLiveMath.runs`), and a
-  `PIECE_M` (400 m) piece with line metrics drawn over it at the line's width, whose gradient is
-  gray up to the arrow's cut and clear after it. Moving the cut is a paint change, made when it
-  crosses one of the gradient's 256 texels (about 1.6 m). A piece starts `PIECE_BEHIND_M` (60 m)
+  the whole route in the driven gray, shown only with "Road behind you" on; a `PIECE_M` (400 m)
+  piece with line metrics at the line's width; and the line ahead from the piece's end, split by
+  traffic grade (each segment takes its midpoint's grade, the snapshots' rule, `CarLiveMath.runs`).
+  The piece's gradient (`CarLiveMath.pieceSteps`) is the driven part up to the arrow's cut, gray
+  with the trail on and clear with it off, then the line's own colors: each traffic run from where
+  it starts, or lavender while paused. Since the line ahead starts at the piece's end, nothing is
+  drawn under the piece's clear part. Moving the cut is a paint change, made when it
+  crosses one of the gradient's 256 texels (about 1.6 m), and so is a pause or a change of the
+  trail setting. A piece starts `PIECE_BEHIND_M` (60 m)
   behind the cut and moves on when the cut comes within `PIECE_AHEAD_MIN_M` (80 m) of its end;
-  the line ahead goes up again with it. A turn arrow is two line layers and its head a symbol
+  the line ahead goes up again with it.
+- The piece and the line ahead have two copies (`CarPieceSlots`; layers `vela-car-ahead-b` and
+  `vela-car-piece-b` above their twins), because a paint change lands on the next frame and a
+  source's new geometry a frame or more later: moved in place, the piece's new gradient would paint
+  its old geometry, and the road behind the arrow would show in the line's colors. A move uploads both
+  into the hidden copy, each feature tagged with a generation number (`g`), drawn at
+  `PENDING_OPACITY` (0.004; at 0 MapLibre never tiles the source) with its own gradient. Each frame
+  while it waits, `querySourceFeatures` asks whether its tiles hold that generation, the piece and
+  then the line ahead (unless that is empty or starts off the view); on the second frame they do
+  (`SEEN_FRAMES`), it goes to full opacity and the other copy is hidden and its sources emptied in
+  the same frame, so a copy shown early draws nothing rather than an old piece. It shows without
+  waiting when its piece is off the view (`projection.visibleRegion`, read once a frame while a copy
+  waits) or under `PENDING_MIN_PX` (4 px) long on screen, which the tiler drops, and after
+  `MAX_PASSES` (40) frames whatever its tiles say. The first piece of a drive shows at once: its copy
+  is empty. A move while a copy waits replaces it. A copy cut from an earlier route (a reroute or a
+  traffic update waiting for its tiles) keeps its paint. The four layers have no opacity transition.
+  The frame loop runs while a copy waits. A turn arrow is two line layers and its head a symbol
   turned and pitched with the map. The lights and stop signs are symbols sized by zoom stops from
   `controlGlyphPx` (`CarLiveMath.glyphSizeStops`) and the other furniture circles, all from z13.5.
   Style images are added at 160 dpi, which MapLibre reads as one pixel per pixel.
@@ -10218,7 +10240,9 @@ The map:
   same at the next surface, and set back to 1 the next surface goes live again.
 - `VelaCar` at debug level logs, once a second while the live map renders, `live map N fps` with
   the frames, the worst gap between them, MapLibre's own figure (`setOnFpsChangedListener`) and the
-  cap, and `live map loop` with the frame loop's steps and camera moves.
+  cap, and `live map loop` with the frame loop's steps and camera moves. At each swap of the line's
+  copies it logs `route piece moved: copy shown after N frames` and why (`tiles`, `unseen`,
+  `backstop`).
 - On AARE's car preview on an Android 14 emulator whose GL is SwiftShader, at the Wilmington
   fixture, the same three tilt eases drew 106 live frames in 18 s, with the frame loop at 59 steps
   a second, and 120 snapshots in 19 s (median 106 ms each). The emulator's software GL bounds both

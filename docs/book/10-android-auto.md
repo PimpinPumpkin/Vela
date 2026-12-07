@@ -163,10 +163,19 @@ Back on the map the host builds a new surface and the map draws again.
 The live map draws the route, the turn arrows, the destination and the lights and stop signs as
 style layers, so they move with the map in the same frame:
 
-- The gray route meets the blue or traffic-colored line under the arrow. Moving that cut every
-  frame is a paint change on a 400 m piece of the line, not new geometry: a line source uploaded
-  per frame drops frames ([SPEC 10.6](../../SPEC.md#106-android-auto)). On a road driven twice,
-  the color follows the pass you are driving.
+- The line ends under the arrow. The road already driven follows the phone's "Road behind you":
+  off, the default, it disappears behind the car, as on the phone and on Google's car map; on, it
+  stays gray. Moving that cut every frame is a paint change on a 400 m piece of the line, not new
+  geometry: a line source uploaded per frame drops frames
+  ([SPEC 10.6](../../SPEC.md#106-android-auto)). The piece's gradient is the driven part (gray or
+  clear) up to the arrow and the line's traffic colors after it, and the rest of the line ahead
+  starts where the piece ends, so a clear driven part has nothing under it. On a road driven
+  twice, the color follows the pass you are driving.
+- New paint shows on the next frame and new geometry a frame or more later, so a piece moved in
+  place would paint the new cut on the old piece, and the road behind the arrow would light up in
+  the line's colors for those frames. The piece and the line ahead therefore have two copies, as the phone's
+  route has: a move goes into the hidden copy, drawn almost transparent, and it takes over once
+  the map's tiles hold it.
 - During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of its
@@ -273,8 +282,10 @@ screen freezes the map, because the host does not deliver the surface again to a
 With the dial off, or after the live map failed, `CarMapRenderer` uses MapLibre's
 `MapSnapshotter`, which renders a camera position to a bitmap off screen, draws the bitmap on the
 car surface with a `Canvas`, and paints the route, the arrows, the furniture and the overlays on
-top with the same projection rules. `QuietSnapshotter` overrides the library's overlay, which
-prints every tile source's attribution and stays when the logo is turned off.
+top with the same projection rules. The route there is the same as on the live map: cut at the
+arrow, with the driven part stroked in gray only with "Road behind you" on. `QuietSnapshotter`
+overrides the library's overlay, which prints every tile source's attribution and stays when the
+logo is turned off.
 
 A snapshot takes roughly 40 to 300 ms, so the car map moves in eased steps. The render loop ticks
 every `TICK_MS` (70 ms) and asks for one snapshot at a time, which tops out near 14 frames a

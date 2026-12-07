@@ -686,6 +686,9 @@ Each says what a check would look at. Take one off the list when it has been see
   December 2026). Not seen: a real head unit or a car, Gearslip, a surface that changes size
   within a session, the stuck-surface probe, the fallback firing on its own, and heat past twenty
   minutes (a 22 minute demo drive reached thermal status 2).
+- The car map follows "Road behind you" (SPEC 10.6): off, the driven part disappears behind the
+  arrow on the live map and on snapshots; on, it stays gray. Unit tests only. Not yet seen on the
+  Desktop Head Unit: both settings, traffic colors, paused, and on snapshots (`carLiveMap` 0).
 
 #### Recording and replay
 
