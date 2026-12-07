@@ -1200,6 +1200,10 @@ off the list when it has been.
   dot, `endLocationTest`), and a shared trip is trimmed round each route block's arrival too
   (SPEC 14.3). The trim has unit tests; the wiring compiles and has no test in `:app`. Not yet
   seen on a phone: start a test, start a drive, and check the trip list shows two trips.
+- A shared trip's ends are also marked by its first and last good GPS fix, and its spoken, card
+  and note lines are judged on the phone's clock that each fix now records (SPEC 4.10, 14.3,
+  `TripLog.WALL_FIELD`). Unit tests. Not yet seen on a trip recorded by a phone: check that a new
+  trip's fix lines end with the wall time and a trimmed share still reads in the replay.
 
 ### Open from the October 2026 audit
 

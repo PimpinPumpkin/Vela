@@ -4777,7 +4777,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   also carries the satellites' signal (`GnssSignal`, from the GNSS status the location provider
   listens to while it runs): the mean C/N0 of the four strongest satellites used in the fix, in
   dB-Hz, and how many were used, both empty when no status came in the last 2 s. A share keeps
-  them: they hold no position.
+  them: they hold no position. From 2026-12-07 a fix ends with the phone's clock when it was
+  recorded (`TripLog.WALL_FIELD`, `Point.wallMs`): a GPS fix's `t` is the satellites' clock and
+  every event line is written on the phone's, which can be seconds apart.
 - Trips are segmented. The start route and every mid-drive swap is its own `RP`/`RD`/`M` block,
   active from the fix where it appears. Auditing or replaying a multi-block trip against one
   merged route corrupts it.
@@ -10224,12 +10226,17 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
 `TripScrub` trims a shared trip. Every fix within the chosen radius (200, 400 or 800 m,
 `DEFAULT_RADIUS_M` 400) of the start, the end, the destination, each route block's arrival step
 and the user's Home and Work is deleted, and the middle keeps full precision. The arrival step
-covers a trip whose header has no destination and a drive ended far short of it. Rounding would protect the ends weakly and destroy
+covers a trip whose header has no destination and a drive ended far short of it. The start and
+end are both the first and last fix line and the first and last GPS fix of `GOOD_FIX_M` (50 m) or
+better, since a first or last line can be a Wi-Fi or cell fix far from where the trip began (a
+location test records every fix as it came; a drive can start in a garage). Rounding would protect the ends weakly and destroy
 the geometry.
 
 - An endpoint appears in seven places and all are handled: the fixes, the `META` destination, the
   `META` label, the maneuvers, the route polyline's start, the spoken lines and the card lines.
-- Timestamps rebase to zero.
+- Timestamps rebase to zero. Event lines are judged and rebased on the phone's clock, the one
+  they are written on: each fix's `wallMs`, or its own time in a file from before it. The nav
+  trace is trimmed on the same clock.
 - An `S` line survives only if a fix within `EVENT_NEAR_MS` (3 s) survived: it is the spoken
   text and names the street.
 - An `N` line (what the engine or the walking dot was handed) or a `W` line (a step) is kept

@@ -118,6 +118,57 @@ class TripScrubTest {
         assertTrue(route.polyline.none { dist(it, poly.last()) <= 400.0 })
     }
 
+    @Test fun `a coarse first or last fix does not move the trimmed end away from the real one`() {
+        // A location test, or a drive started in a garage: the first fix line is a cell fix 1.5 km
+        // away and the last a Wi-Fi fix 900 m away. The GPS fixes at the real ends are trimmed.
+        val n = 200
+        val csv = buildString {
+            append("META,Location test,1756700000000,,,2770\n")
+            append("${originLat + 0.0135},$originLng,1756699999000,0,0,0,1500.0,network\n")
+            for (i in 0 until n) append("$originLat,${originLng + step * i},${1756700000000L + i * 1000},90,15,0,4.0,gps\n")
+            append("${originLat - 0.008},${originLng + step * (n - 1)},${1756700000000L + n * 1000},0,0,0,40.0,network\n")
+        }
+        val r = scrub(csv)!!
+        val pts = TripLog.parsePoints(r.csv.split('\n'))
+        val start = LatLng(originLat, originLng)
+        val end = LatLng(originLat, originLng + step * (n - 1))
+        assertTrue("no fix near the real start", pts.none { dist(it.latLng, start) <= 400.0 })
+        assertTrue("no fix near the real end", pts.none { dist(it.latLng, end) <= 400.0 })
+        assertTrue("the middle stays", pts.size > 100)
+    }
+
+    /** [trip] with each fix's wall time written beside its own, the phone's clock [aheadMs] ahead
+     *  of the satellites'. */
+    private fun tripWithWallClock(aheadMs: Long): String = trip().lines().joinToString("\n") { line ->
+        val f = line.split(',')
+        if (f.size == 7 && f[0].toDoubleOrNull() != null) {
+            val t = f[2].toLong()
+            "$line,gps,0,,,,,,${t + aheadMs}"
+        } else line
+    }
+
+    @Test fun `spoken lines are judged on the clock they were written on`() {
+        // The phone's clock is 10 s ahead of the GPS. "Head east" is spoken at the eighth fix, 220 m
+        // from the start: on the fixes' own clock that reads as 18 s in, beside a kept fix.
+        val csv = tripWithWallClock(10_000).replace(
+            "S,1756700000000,Head east on Sesame Street",
+            "S,1756700018000,Head east on Sesame Street",
+        ).replace(
+            "S,1756700100000,Turn right onto Midpoint Road",
+            "S,1756700110000,Turn right onto Midpoint Road",
+        )
+        val r = scrub(csv)!!
+        assertTrue(r.csv, !r.csv.contains("Sesame Street"))
+        assertTrue("the middle line stays", r.csv.contains("Midpoint Road"))
+        // The shared copy carries no wall time either.
+        assertTrue("no absolute time survives", !r.csv.contains("17567"))
+    }
+
+    @Test fun `the kept times handed to the nav trace are on the phone's clock`() {
+        val r = scrub(tripWithWallClock(10_000))!!
+        assertEquals(1756700000000L + 15 * 1000 + 10_000, r.keptFixTimes.first())
+    }
+
     @Test fun `the ends of the drive are gone entirely`() {
         val r = scrub()!!
         assertTrue("something must survive", r.fixesAfter > 0)

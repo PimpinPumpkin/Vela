@@ -106,16 +106,20 @@ class TripStore @Inject constructor(
             // position filter took from this fix, so a replay can run the filter as the drive did.
             // The satellites' signal LAST (2026-11-18): the four strongest used satellites' mean
             // C/N0 and the count used, on a GPS fix with a fresh status (GnssSignal).
+            // The phone's clock LAST (2026-12-07, TripLog.WALL_FIELD): a GPS fix's time is the
+            // satellites' and every event line is on the phone's, so the share's trim compares
+            // the two on this one.
             val sig = if (loc.provider == android.location.LocationManager.GPS_PROVIDER)
                 app.vela.core.location.GnssSignal.latest(android.os.SystemClock.elapsedRealtime()) else null
+            val wall = System.currentTimeMillis()
             f.appendText(
                 "${loc.latitude},${loc.longitude},${loc.time},${loc.bearing},${loc.speed}," +
                     "${if (offRoute) 1 else 0},${loc.accuracy},${loc.provider ?: ""},$offRouteHits," +
                     "${if (loc.hasSpeedAccuracy()) loc.speedAccuracyMetersPerSecond else ""}," +
                     "${if (loc.hasBearingAccuracy()) loc.bearingAccuracyDegrees else ""},${if (still) 1 else 0}," +
-                    (sig?.let { String.format(java.util.Locale.US, "%.1f,%d", it.first, it.second) } ?: ",") + "\n",
+                    (sig?.let { String.format(java.util.Locale.US, "%.1f,%d", it.first, it.second) } ?: ",") + ",$wall\n",
             )
-            lastFixWallMs = System.currentTimeMillis()
+            lastFixWallMs = wall
         }
         Unit
     }

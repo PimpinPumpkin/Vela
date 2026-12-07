@@ -78,6 +78,10 @@ object TripScrub {
     /** A spoken line survives only if a fix this close in time survived (fixes arrive at about 1 Hz). */
     const val EVENT_NEAR_MS = 3_000L
 
+    /** The first and last GPS fix this accurate, meters, mark the trip's ends beside its first and
+     *  last fix line. */
+    const val GOOD_FIX_M = 50f
+
     /** What a scrub did, so it can be shown before anything leaves the device. */
     data class Report(
         val csv: String,
@@ -91,8 +95,8 @@ object TripScrub {
         val spokenDropped: Int,
         val routeTrimmed: Boolean,
         val otherLinesDropped: Int,
-        /** The kept fixes' own times, before the rebase, for trimming the trip's nav trace
-         *  ([TripNavTrace.trim]). Never written into the shared file. */
+        /** The kept fixes' times on the phone's clock, sorted, before the rebase, for trimming
+         *  the trip's nav trace ([TripNavTrace.trim]). Never written into the shared file. */
         val keptFixTimes: LongArray = LongArray(0),
     ) {
         val fixesRemoved: Int get() = fixesBefore - fixesAfter
@@ -114,9 +118,15 @@ object TripScrub {
         if (fixes.isEmpty()) return null
 
         val parsed = TripLog.parse(csv)
+        // A first or last line can be a coarse Wi-Fi or cell fix far from where the trip began or
+        // ended (a location test records every fix as it came, a drive starts in a garage), so the
+        // first and last GPS fix of [GOOD_FIX_M] or better mark the ends too.
+        val good = fixes.filter { (_, p) -> (p.provider == null || p.provider == "gps") && (p.accuracyM ?: 0f) <= GOOD_FIX_M }
         val zones = buildList {
             add(fixes.first().second.latLng)
             add(fixes.last().second.latLng)
+            good.firstOrNull()?.let { add(it.second.latLng) }
+            good.lastOrNull()?.let { add(it.second.latLng) }
             parsed.dest?.let { add(it) }
             // Each route block's arrival: where the drive was going, also when the header has no
             // destination or the drive ended far short of it.
@@ -129,14 +139,21 @@ object TripScrub {
         if (kept.isEmpty()) return null
 
         // Everything is expressed against the first SURVIVING fix, so the published file carries
-        // no absolute wall-clock at all.
+        // no absolute wall-clock at all. A fix line's own time is the satellites' clock for a GPS
+        // fix; every event line is written on the phone's, which the fix line carries beside it
+        // (TripLog.Point.wallMs; an older file has only its own). Events are judged and rebased on
+        // the phone's clock, so a phone clock seconds off the satellites' keeps no line from inside
+        // a trimmed end.
+        fun clock(p: TripLog.Point) = p.wallMs ?: p.t
         val tZero = kept.first().second.t
-        val keptFrom = kept.first().second.t
-        val keptTo = kept.last().second.t
+        val eZero = clock(kept.first().second)
+        val keptFrom = clock(kept.first().second)
+        val keptTo = clock(kept.last().second)
         // A spoken line survives only if a fix within EVENT_NEAR_MS of it survived: the trimmed
         // windows are not just the two ends. A Home or Work zone passed mid-trip deletes its
-        // fixes, and the spoken "turn onto <its street>" must go with them.
-        val keptTimes = LongArray(kept.size) { kept[it].second.t }
+        // fixes, and the spoken "turn onto <its street>" must go with them. Sorted for the search:
+        // an older file's fix times mix two clocks.
+        val keptTimes = LongArray(kept.size) { clock(kept[it].second) }.apply { sort() }
         fun nearKeptFix(t: Long): Boolean {
             var lo = 0
             var hi = keptTimes.size - 1
@@ -170,7 +187,7 @@ object TripScrub {
             if (fix != null) {
                 lastFixKept = !private(fix.latLng)
                 if (!lastFixKept) continue
-                out.append(rebaseFix(line, tZero)).append('\n')
+                out.append(rebaseFix(line, tZero, eZero)).append('\n')
                 continue
             }
             when (line.substringBefore(',')) {
@@ -218,7 +235,7 @@ object TripScrub {
                     val lat = m?.getOrNull(1)?.toDoubleOrNull()
                     val lng = m?.getOrNull(2)?.toDoubleOrNull()
                     if (t == null || i == null || i !in stepKept.indices || !stepKept[i] || lat == null || lng == null || private(LatLng(lat, lng))) maneuversDropped++
-                    else out.append("MU,").append(t - tZero).append(',').append(keptIndex(i)).append(',').append(f[3]).append('\n')
+                    else out.append("MU,").append(t - eZero).append(',').append(keptIndex(i)).append(',').append(f[3]).append('\n')
                 }
                 // What a turn card showed: the street names of the step it shows and of its "Then"
                 // row's step, at a moment of the drive.
@@ -236,21 +253,21 @@ object TripScrub {
                     val stepsKept = i != null && i in stepKept.indices && stepKept[i] &&
                         (then.isEmpty() || j == null || j !in stepKept.indices || stepKept[j])
                     if (f.size < 5 || t == null || t < keptFrom || t > keptTo || !nearKeptFix(t) || !stepsKept) otherDropped++
-                    else out.append("C,").append(t - tZero).append(',').append(f[2]).append(',').append(keptIndex(i!!)).append(',').append(f[4]).append('\n')
+                    else out.append("C,").append(t - eZero).append(',').append(f[2]).append(',').append(keptIndex(i!!)).append(',').append(f[4]).append('\n')
                 }
                 "S" -> {
                     // Spoken lines outside the surviving window are the ones that name the
                     // destination and the streets at either end.
                     val t = line.split(',').getOrNull(1)?.toLongOrNull()
                     if (t == null || t < keptFrom || t > keptTo || !nearKeptFix(t)) spokenDropped++
-                    else out.append(rebaseEvent(line, tZero)).append('\n')
+                    else out.append(rebaseEvent(line, eZero)).append('\n')
                 }
                 // Frame pacing, battery and nav decisions carry no position, name or spoken text
                 // (the contract on TripNote and NavSession.onNote), so they are kept from the
                 // trimmed stretches too.
                 "J", "B", "K" -> {
                     val t = line.split(',').getOrNull(1)?.toLongOrNull()
-                    if (t == null) otherDropped++ else out.append(rebaseEvent(line, tZero)).append('\n')
+                    if (t == null) otherDropped++ else out.append(rebaseEvent(line, eZero)).append('\n')
                 }
                 "N" -> {
                     val f = line.split(',')
@@ -258,12 +275,12 @@ object TripScrub {
                     val lat = f.getOrNull(4)?.toDoubleOrNull()
                     val lng = f.getOrNull(5)?.toDoubleOrNull()
                     if (t == null || lat == null || lng == null || !lastFixKept || private(LatLng(lat, lng))) otherDropped++
-                    else out.append(rebaseEvent(line, tZero)).append('\n')
+                    else out.append(rebaseEvent(line, eZero)).append('\n')
                 }
                 "W" -> {
                     val t = line.split(',').getOrNull(1)?.toLongOrNull()
                     if (t == null || !lastFixKept || !nearKeptFix(t)) otherDropped++
-                    else out.append(rebaseEvent(line, tZero)).append('\n')
+                    else out.append(rebaseEvent(line, eZero)).append('\n')
                 }
                 else -> otherDropped++
             }
@@ -345,13 +362,17 @@ object TripScrub {
             lat, lng, p[2].toLongOrNull() ?: 0L, p[3].toFloatOrNull() ?: 0f, p[4].toFloatOrNull() ?: 0f,
             offRoute = p.getOrNull(5) == "1",
             accuracyM = p.getOrNull(6)?.toFloatOrNull(),
+            provider = p.getOrNull(7)?.takeIf { it.isNotBlank() },
+            wallMs = p.getOrNull(TripLog.WALL_FIELD)?.toLongOrNull(),
         )
     }
 
-    /** A fix line with field 2 (its timestamp) rebased; every other field is untouched. */
-    private fun rebaseFix(line: String, tZero: Long): String {
+    /** A fix line with field 2 (its own time) rebased on [tZero] and its phone's-clock time, when it
+     *  has one, on [eZero]; every other field is untouched. */
+    private fun rebaseFix(line: String, tZero: Long, eZero: Long): String {
         val f = line.split(',').toMutableList()
         f[2] = ((f[2].toLongOrNull() ?: 0L) - tZero).toString()
+        f.getOrNull(TripLog.WALL_FIELD)?.toLongOrNull()?.let { f[TripLog.WALL_FIELD] = (it - eZero).toString() }
         return f.joinToString(",")
     }
 

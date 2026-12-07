@@ -75,6 +75,9 @@ object TripLog {
         val still: Boolean? = null,         // the accelerometer's at-rest flag at this fix (2026-11-17+)
         val signalDbHz: Float? = null,      // the four strongest used satellites' mean C/N0 (2026-11-18+)
         val satellitesUsed: Int? = null,    // satellites used in the fix (2026-11-18+)
+        /** The phone's clock when the fix was recorded, the clock every event line is written on;
+         *  [t] is the fix's own time, the satellites' for a GPS fix (2026-12-07+). */
+        val wallMs: Long? = null,
     ) {
         val latLng: LatLng get() = LatLng(lat, lng)
     }
@@ -392,8 +395,12 @@ object TripLog {
             still = p.getOrNull(11)?.takeIf { it.isNotBlank() }?.let { it == "1" },
             signalDbHz = p.getOrNull(12)?.toFloatOrNull(),
             satellitesUsed = p.getOrNull(13)?.toIntOrNull(),
+            wallMs = p.getOrNull(WALL_FIELD)?.toLongOrNull(),
         )
     }
+
+    /** The fix line's field holding [Point.wallMs]. */
+    const val WALL_FIELD = 14
 
     private val ROAD_IN_TEXT = Regex("(?: onto |^Head out on |^Continue on )([^,:]+?)(?:, | toward |$)")
 
