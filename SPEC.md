@@ -1793,6 +1793,20 @@ Redding"). The card, the step list, the "Then" line and the voice then name the 
 goes, as Google's do. A language without a sign marker (`NavStrings.signDestination`) keeps its
 text.
 
+Before that, `RouteGeometry.foldSignedForks` (inside `exitTowardNext`) folds a fork that only
+follows the exit's own sign into the exit, as Google's steps do: an exit, ramp, fork or keep
+signed toward one direction of a route ("toward I 5 South: Stockton, Pocket Rd"), then a fork or
+keep `EXIT_COMPLEX_GAP_M` (500 m) to `BOTH_WAYS_FORK_M` (2 km) on, signed toward that route the
+same way and naming nothing the exit's sign did not ("Keep left toward I 5 South: Stockton"). The
+fork's length, time and renames go to the exit, with a rename onto the fork's road where it
+differs, so the steps still tile the line. Said on its own, such a fork got far and near lines
+of its own where Google's steps have none. The fork stays when it is a choice: its sign names
+places only (one of the exit's places, which Google's steps name too), a route the exit did not
+name or named without that direction or both ways, a place the exit did not name, or it has an
+exit number or says "stay on". One under 500 m on
+stays too: it rides on the exit's line, and its lanes narrow the exit's (`lanesToNextFork`).
+`ForkRouteNamesTest`.
+
 `RouteGeometry.foldTurnLanes`, all three routers, and the hybrid's steps against Google's line.
 A turn lane mapped as its own way
 splits one turn in two: an unnamed slight turn where the lane leaves the road, then the turn

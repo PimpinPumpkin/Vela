@@ -1063,18 +1063,14 @@ object RouteGeometry {
      * ramp when that one names a single direction of the same route ("Keep slight left toward I 5
      * North: Redding"): the card, the step list, the "Then" line and the voice then name the way
      * the route goes, as Google's do. The fork must start within [BOTH_WAYS_FORK_M] of the exit.
-     * Languages without a sign marker keep their text.
+     * Languages without a sign marker keep their text. A fork that only follows the exit's own
+     * sign is folded into the exit first ([foldSignedForks]).
      */
     internal fun exitTowardNext(list: List<Maneuver>): List<Maneuver> {
         val nav = app.vela.core.i18n.NavStringsRegistry.current()
-        /** A sign part's route and the words after its number ("I 5 North" to (I, 5) and "north"). */
-        fun routeWay(part: String): Pair<Pair<String, String>, String>? {
-            val key = app.vela.core.nav.routeKey(part) ?: return null
-            val way = part.trim().replace(ROUTE_NUMBER_LEAD, "").trim().lowercase()
-            return key to way
-        }
-        return list.mapIndexed { i, m ->
-            val next = list.getOrNull(i + 1) ?: return@mapIndexed m
+        val steps = foldSignedForks(list)
+        return steps.mapIndexed { i, m ->
+            val next = steps.getOrNull(i + 1) ?: return@mapIndexed m
             if (m.type !in BOTH_WAYS_TYPES || next.type !in BOTH_WAYS_TYPES || m.distanceMeters > BOTH_WAYS_FORK_M) return@mapIndexed m
             val mine = nav.signDestination(m.instruction) ?: return@mapIndexed m
             val theirs = nav.signDestination(next.instruction) ?: return@mapIndexed m
@@ -1091,6 +1087,65 @@ object RouteGeometry {
             m.copy(instruction = swap(m.instruction)!!, instructionNoRoad = swap(m.instructionNoRoad))
         }
     }
+
+    /** A sign part's route and the words after its number ("I 5 North" to (I, 5) and "north"). */
+    private fun routeWay(part: String): Pair<Pair<String, String>, String>? {
+        val key = app.vela.core.nav.routeKey(part) ?: return null
+        val way = part.trim().replace(ROUTE_NUMBER_LEAD, "").trim().lowercase()
+        return key to way
+    }
+
+    /**
+     * A fork or keep on an exit's ramp that only follows the exit's own sign is part of the exit,
+     * as Google's steps have it: the exit, ramp, fork or keep [m] is signed toward one direction of
+     * a route ("Take the exit toward I 5 South: Stockton, Pocket Rd"), and the fork or keep after it,
+     * [EXIT_COMPLEX_GAP_M] to [BOTH_WAYS_FORK_M] on, is signed toward that route the same way and
+     * names nothing the exit's sign did not ("Keep left toward I 5 South: Stockton"). The fork is
+     * dropped and its length, time and renames go to the exit, with a rename onto the fork's road
+     * where it differs, so the steps still tile the line. It stays when it is a choice: its sign
+     * names places only (one of the exit's places, as Google says too), a route the exit did not
+     * name, or one the exit named both ways ([exitTowardNext] takes that sign), when it has an exit
+     * number of its own, or says it stays on the road. One under [EXIT_COMPLEX_GAP_M] stays too:
+     * it rides on the exit's line and its lanes narrow the exit's ([lanesToNextFork]). Languages
+     * without a sign marker keep every step.
+     */
+    internal fun foldSignedForks(list: List<Maneuver>): List<Maneuver> {
+        val nav = app.vela.core.i18n.NavStringsRegistry.current()
+        fun items(sign: String) = sign.split(':', ',', ';', '/').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        fun follows(m: Maneuver, f: Maneuver): Boolean {
+            if (m.type !in BOTH_WAYS_TYPES || f.type !in STAY_ON_TYPES) return false
+            if (m.distanceMeters < EXIT_COMPLEX_GAP_M || m.distanceMeters > BOTH_WAYS_FORK_M) return false
+            if (app.vela.core.nav.ExitLabel.of(f.instruction) != null || saysStayOn(nav, f.instruction)) return false
+            val mine = nav.signDestination(m.instruction) ?: return false
+            val theirs = nav.signDestination(f.instruction) ?: return false
+            val ways = nav.signParts(m.instruction).mapNotNull(::routeWay)
+            val forkWays = nav.signParts(f.instruction).mapNotNull(::routeWay)
+            if (forkWays.isEmpty()) return false
+            for ((route, way) in forkWays) {
+                if (way.isEmpty() || ways.filter { it.first == route }.map { it.second }.toSet() != setOf(way)) return false
+            }
+            return items(mine).containsAll(items(theirs))
+        }
+        val out = ArrayList<Maneuver>(list.size)
+        for (f in list) {
+            val m = out.lastOrNull()
+            if (m == null || !follows(m, f)) { out += f; continue }
+            onSignedFork?.invoke(m, f)
+            val (road, ref) = m.roadAt(m.distanceMeters)
+            val onto = if ((f.road != null || f.ref != null) && (f.road != road || f.ref != ref)) {
+                listOf(app.vela.core.model.RoadRename(m.distanceMeters, f.road, f.ref, f.refHeading))
+            } else emptyList()
+            out[out.lastIndex] = m.copy(
+                distanceMeters = m.distanceMeters + f.distanceMeters,
+                durationSeconds = m.durationSeconds + f.durationSeconds,
+                renames = m.renames + onto + f.renames.map { it.copy(atMeters = it.atMeters + m.distanceMeters) },
+            )
+        }
+        return out
+    }
+
+    /** Study hook: each fork [foldSignedForks] folded into the exit before it. */
+    @Volatile internal var onSignedFork: ((exit: Maneuver, fork: Maneuver) -> Unit)? = null
 
     /** Study hook: each exit [exitTowardNext] rewrote, the step that gave the sign, and the new text. */
     @Volatile internal var onExitToward: ((exit: Maneuver, next: Maneuver, rewritten: String) -> Unit)? = null

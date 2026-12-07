@@ -304,6 +304,8 @@ off the list when it has been.
 - A drive's far line holds the band the car had on the approach while it slows for traffic before
   a step (SPEC 4.6, Guidance, `FAR_HOLD_M`): unit tests on a Davis fixture slowdown. Not yet
   heard on a drive in traffic.
+- A fork 500 m to 2 km down an exit's ramp that only follows the exit's own sign is folded into
+  the exit (SPEC 4.2, `foldSignedForks`): unit tests and the replay study. Not yet heard on a drive.
 - The arrival says "You have arrived" without a side when the car was last seen in the
   destination zone off the line or driving the other way along it (SPEC 4.6,
   `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a
