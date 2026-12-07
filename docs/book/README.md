@@ -40,6 +40,7 @@ The names the chapters use for Vela's main parts, and where each is explained.
 | `ObfRouteEngine` | OsmAnd's router on the phone, over the downloaded region files | [5](05-routing.md), [8](08-offline.md) |
 | Valhalla | Bike-safe routes, and fitting a line another router drew to the roads | [5](05-routing.md) |
 | `LineNamer`, `RoadNameTiles` | Name each stretch of Google's line from the map's vector tiles | [5](05-routing.md) |
+| `StopLegs` | A trip with stops on Google's line: cut at each stop, each leg built as a hybrid, joined again | [5](05-routing.md#stops) |
 | `NavEngine` | Runs on each fix: where you are on the route, what to say, whether you left it | [4](04-navigation.md) |
 | `NavSession` | The one drive the phone and the car screen share: reroutes, rechecks, stops | [4](04-navigation.md) |
 | `RouteHeal` | When a recheck's route replaces yours, and the way back to Google's line after a reroute | [4](04-navigation.md) |
@@ -48,14 +49,16 @@ The names the chapters use for Vela's main parts, and where each is explained.
 | `GoogleMapsDataSource` | Every request to Google: search, place details, routes, traffic | [7](07-talking-to-google.md) |
 | Calibration | The signed remote settings file: request templates, word tables, dials | [7](07-talking-to-google.md) |
 | `OfflinePoiStore`, `OfflineAddressStore` | Places and addresses from the downloaded packs | [6](06-search.md), [8](08-offline.md) |
-| Transitous | Departure boards and stops | [9](09-transit.md) |
+| Transitous | Departure boards, stops and bike share; transit directions when Google has none | [9](09-transit.md) |
 | Piper | The Vela voices, run on the phone by sherpa-onnx | [2](02-data-and-rebakes.md) |
 | `StepAudit` | Checks that a route's steps match its line: each turn where the line bends that way, no bend left unsaid | [5](05-routing.md) |
 
 ## Not written yet
 
 - The map itself: label sizes, day and night styles, 3D buildings, frame rate, the layers panel
-  (its tiles are in SPEC 10.2, Browse map).
+  (its tiles are in [SPEC 10.2, Browse map](../../SPEC.md#browse-map)), drawings and the ruler
+  ([SPEC 5.6, Drawing](../../SPEC.md#drawing)). How a hidden map stops drawing is in
+  [chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing).
 - The route chooser: the two pickers, alternates, the camera and toll badges.
 - Voices and listening: Vela voices, speech engines, voice commands.
 - Keypad phones and the D-pad. For now, see [docs/dpad.md](../dpad.md).

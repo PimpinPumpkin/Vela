@@ -4,17 +4,24 @@
 
 Settings opens over the map as a list of thirteen pages with a search field above it.
 
-- Appearance: theme, the map's own light or dark, font, interface size, map look (the Vela look
-  on Liberty, or OpenFreeMap's Bright, Positron, Fiord or Black as served), map colors, map
-  buttons (round or square), units, clock, language, directions language, Page transitions.
-- Map: traffic, transit lines, terrain, "Smooth zoom", tilt, "Keep north up", "Turn the map as you drive", 3D buildings, map buttons, house
-  numbers, names on the map (English then romanized, English then local, local only, or local
-  and English), where the map opens.
+- Appearance: the theme, with Material You colors, "AMOLED black for dark" and "Day and night
+  while navigating" under it; the map's own light or dark, map look (the Vela look on Liberty,
+  or OpenFreeMap's Bright, Positron, Fiord or Black as served), map colors, map buttons (round
+  or square); font, interface size, units, clock, language, directions language, Page
+  transitions, and the app name ("Call it just Maps").
+- Map: traffic, transit lines, bike-share stations, terrain, the layers and parking buttons,
+  "Smooth zoom", tilt, "Keep north up", "Turn the map as you drive", 3D buildings, "Fill missing
+  buildings", category shortcuts, house numbers, names on the map (English then romanized,
+  English then local, local only, or local and English), where the map opens, and "Save where I
+  park" ([chapter 1](01-places.md#saved-places-and-lists)).
 - Places: "Place icons on the map", which places the map draws, how far out place names show,
   what a place page loads.
-- Navigation: route picker, road-ahead bar, arrow, speed limit and its warnings (over the limit,
-  a sharp drop ahead), lane guidance on the car screen, road numbers first, map keys, cameras
-  ([chapter 3](03-cameras.md)), traffic rechecks.
+- Navigation: the screen during a drive (kept on, over the lock screen, woken before turns),
+  route picker, tolls (a transponder, a warning before a route with tolls), turn arrows,
+  road-ahead bar, the arrow and the road name, speed limit and its warnings (over the limit, a
+  sharp drop ahead), lane guidance on the car screen, road numbers first, map keys, faster
+  routes taken automatically, links from other apps, bridge openings, cameras
+  ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
 - Voice: spoken directions, street names, the voice library, speed and volume.
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
   whether a tapped result pin zooms in ([chapter 6](06-search.md)), and Quick search buttons, a
@@ -26,7 +33,8 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   Google session, the request counter, Clear history
   ([chapter 7](07-talking-to-google.md)).
 - Performance: what loads ahead of time, how the map is drawn.
-- Diagnostics: diagnostics export, saved trips, the location and driving simulators.
+- Diagnostics: diagnostics export, saved trips, a location test, the gyroscope-turned arrow, the
+  location and driving simulators.
 - Settings backup: one file with Vela's settings, and optionally your places, to move to another
   phone.
 - About: version, update channel and checks ([chapter 12](12-releases.md)), map data credits,
@@ -58,7 +66,10 @@ language.
 
 `SettingsScreen` hosts a Navigation Compose `NavHost` drawn over the map, and the host owns the
 back gesture. The start destination is `MAP_ROUTE` (`main/map`), which is empty and
-transparent. `MapScreen` stays composed under it, so the camera is where you left it. The list
+transparent. `MapScreen` stays composed under it, so the camera is where you left it. Once a
+page has slid in, the map counts as hidden: it draws one frame a second and a drive writes
+nothing to it until the page leaves
+([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)). The list
 is the hub, `settings/hub`, and each page is `settings/<section>` from the `SettingsSection`
 enum. Navigation matches routes without regard to case, so the map and the Map page have
 different paths.
@@ -74,6 +85,22 @@ buttons, which is pushed on top of Search, so Back from it returns to Search.
 is added to it by hand. A query is a case-insensitive substring match on those labels. The
 chosen label travels with the destination entry, and the row built with that label
 (`Modifier.settingsAnchor`) scrolls into view.
+
+### Settings backup
+
+Export writes one JSON file through the system save dialog: the settings files and the custom
+font, each value with its type. "Include places" (on by default) adds Home and Work, saved
+routes, search history, the parking spot and its history, and the view the map opens on. What
+belongs to one phone stays out: timestamps, crash counters, the simulators, the Google session,
+permission prompts, the Android Auto card's answer and where downloads are stored. Saved places,
+lists, recorded trips and the last position are not in it. Places and lists have their own
+export on the Saved places page.
+
+Import asks first, then makes every setting the file covers match it: a setting at its default
+is not written to the file, so import removes that key from the phone. A file from a newer
+version is refused. A font that cannot be put in place leaves the old one and changes nothing.
+The app then restarts, since the settings are read once at launch.
+[SPEC 10.4](../../SPEC.md#104-settings) has the format and the full list of skipped keys.
 
 ### Light and dark
 
@@ -96,7 +123,8 @@ Settings > Appearance has three choices that decide light or dark.
 The sun is worked out once a minute from your last position, rounded to about a kilometer.
 Without a position from the last day, or without location permission, the app counts 7 pm to
 7 am as night. The car screen takes the theme and ignores the map choice
-([chapter 10](10-android-auto.md#theme)). [SPEC 6.2](../../SPEC.md) has the rules in order.
+([chapter 10](10-android-auto.md#theme)). [SPEC 6.2](../../SPEC.md#62-palettes) has the rules in
+order.
 
 ### Where the map opens
 
@@ -115,7 +143,7 @@ whatever the choice.
 
 The view the map was left on is saved when Vela leaves the screen. It is kept with the last
 known position, outside Android backup. The choice and the picked view are in `vela_settings`.
-[SPEC 4.7](../../SPEC.md) has the rules.
+[SPEC 4.7](../../SPEC.md#where-the-map-opens) has the rules.
 
 ### Motion
 
@@ -132,7 +160,9 @@ navigation swap, the top controls fade and slide (`NavigationChromeTransition`).
 the guidance session stay live.
 
 `PageTransitions` switches all of this off. It does not affect dragging a sheet by hand, the map
-camera or the photo viewer. [SPEC 10.4](../../SPEC.md) has every duration and exception.
+camera or the photo viewer.
+[SPEC 10.4](../../SPEC.md#page-transitions-and-predictive-back) has every duration and
+exception.
 
 ### Keypad focus
 
@@ -159,5 +189,5 @@ rest of keypad operation.
 - When Settings is the first thing in a session to take focus, focus requests do nothing until
   a key is pressed. That first press lands on Back.
 - Open search, picking an area or a point on the map, transit guidance, the alternates list, a
-  minimized route picker, and the place sheet and step list during a drive handle Back themselves and do not
-  follow the swipe. Back during a drive asks before ending it.
+  minimized route picker, and the place sheet and step list during a drive handle Back
+  themselves and do not follow the swipe. Back during a drive asks before ending it.
