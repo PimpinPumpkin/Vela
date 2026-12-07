@@ -4411,7 +4411,7 @@ fun VelaMapView(
                     }
                     // Driven color: gray with the trail on, fully transparent with it off (the
                     // full gray line beneath is hidden too, so only the road ahead is drawn).
-                    val driven = if (trailHolder.value) ROUTE_DRIVEN else android.graphics.Color.TRANSPARENT
+                    val driven = drivenColor(trailHolder.value)
                     // 3. Window paint, per copy, against that copy's own range and the SHOWN cut
                     // piece: with the trail off the ahead line is clear up to a texel before the
                     // shown piece's END (the piece alone decides what is drawn there); with it on,
@@ -5570,7 +5570,7 @@ fun VelaMapView(
             lastProgressKey = progressKey
             lastRouteProgress[0] = 0f
         }
-        val routeProgress = when {
+        val liveProgress = when {
             // Split the traversed-gray at the puck's DRAWN position (progressM — exactly where
             // the arrow is rendered), not the target it's easing toward (targetM). Using targetM
             // left the gray/color boundary a few meters off the arrow, so the transition peeked
@@ -5579,9 +5579,11 @@ fun VelaMapView(
                 (navPuck.progressM / routeCum.last()).toFloat().coerceIn(0f, 1f)
             navMode && myLocation != null && routePolyline.size >= 2 ->
                 maxOf(progressAlong(routePolyline, myLocation), lastRouteProgress[0])
-            navMode -> lastRouteProgress[0]
-            else -> 0f
-        }.also { lastRouteProgress[0] = if (navMode) it else 0f }
+            else -> null
+        }
+        // Paused or off the route the cut holds where the drive left it (drivenFraction).
+        val routeProgress = drivenFraction(navMode, navFreeDrawn, liveProgress, lastRouteProgress[0])
+            .also { lastRouteProgress[0] = it }
         // Nav puck map-matching, OsmAnd-style (modeled on its RoutingHelper): snap the fix
         // onto the route for a steady on-road puck + heading, but once engaged ONLY ever search
         // a bounded look-ahead FORWARD of our current progress — never behind, never the whole
@@ -11032,6 +11034,23 @@ private fun trafficLevelColor(level: Int): Int = when {
     else -> TRAFFIC_SEVERE
 }
 
+/** The route line's driven part: gray with "Road behind you" on ([app.vela.ui.RouteTrail]), clear
+ *  with it off. */
+internal fun drivenColor(trailOn: Boolean): Int = if (trailOn) ROUTE_DRIVEN else android.graphics.Color.TRANSPARENT
+
+/**
+ * The fraction of the route the line is cut at, the part behind it drawn as driven: [live], the
+ * arrow's progress, on a drive in nav mode; [held], the last cut, on a drive drawn free (a pause,
+ * or off the route until a new route lands, [freeDrawn]), so the road already driven is not drawn
+ * again from the route's start; 0 for a route that is not being driven. A new route resets [held]
+ * to 0, since it starts where the car is.
+ */
+internal fun drivenFraction(navMode: Boolean, freeDrawn: Boolean, live: Float?, held: Float): Float = when {
+    navMode -> live ?: held
+    freeDrawn -> held
+    else -> 0f
+}
+
 /** Route line as **solid** color bands over lineProgress (0..1 by length): gray for the
  *  driven part (< [p]); ahead, per-segment live traffic from [spans] (startFrac, endFrac,
  *  level) over a free-flow base — or the overall [routeInt] tint when there are no spans
@@ -11357,12 +11376,15 @@ private fun applyData(
             }
             lastBrowseGradKey = null // fresh mode = re-apply the gradient below
         }
-        val gradKey = 31 * (31 * (31 * p.toRawBits() + routeInt) + trafficSpans.hashCode()) + System.identityHashCode(route)
+        // A drive drawn free (paused, or off its route) keeps its driven part behind the cut as the
+        // drive draws it: gray with "Road behind you" on, clear with it off. A preview has none.
+        val trailOn = app.vela.ui.RouteTrail.on.value
+        val gradKey = 31 * (31 * (31 * (31 * p.toRawBits() + routeInt) + trafficSpans.hashCode()) + System.identityHashCode(route)) + trailOn.hashCode()
         if (gradKey != lastBrowseGradKey) {
             lastBrowseGradKey = gradKey
             style.routeSet(ROUTE_LAYER,
                 PropertyFactory.visibility(Property.VISIBLE),
-                PropertyFactory.lineGradient(routeGradient(p, routeInt, trafficSpans)),
+                PropertyFactory.lineGradient(routeGradient(p, routeInt, trafficSpans, driven = drivenColor(trailOn))),
                 outline = routeOutlineGradient(p, dark),
             )
             style.getSourceAs<GeoJsonSource>(ROUTE_TRAFFIC_SRC)?.setGeoJson(trafficSpanLines(route, trafficSpans, p))

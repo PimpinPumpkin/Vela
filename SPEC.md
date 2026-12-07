@@ -4509,6 +4509,12 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   every drive re-upload per frame.
 - With the driven trail off (`RouteTrail`, default off) the ahead line's gradient is transparent
   up to one texel before the cut piece's end, so the piece paints over nothing.
+- A drive drawn free (paused, or off its route until a new route lands, `navFreeDrawn`) draws the
+  whole line as one piece (`ROUTE_LAYER`) cut at the fraction the drive last had
+  (`drivenFraction`), with the driven part in the trail's color (`drivenColor`: gray with the
+  trail on, transparent with it off) and traffic stretches from the cut on. Cut at 0, a missed
+  turn or a pause drew the route again from the trip's start. A new route resets the cut to 0,
+  since it starts where the car is. The car map does not read `RouteTrail` (10.6).
 - Every moving piece is double-buffered (`ROUTE_*_B`). A re-anchor uploads into the hidden
   copy, tagged with a generation number (`ROUTE_GEN_PROP`) and drawn at `ROUTE_PENDING_OPACITY`
   (0.004; at 0 MapLibre never tiles the source). One frame after `querySourceFeatures` finds

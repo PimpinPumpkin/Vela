@@ -1214,6 +1214,9 @@ off the list when it has been.
   state. Not yet seen on a phone.
 - A stop offered by a tap while driving goes when the drive ends (SPEC 4.11). Unit tests for the
   state. Not yet seen on a phone.
+- Paused or off the route, the line stays cut where the drive left it instead of being drawn again
+  from the trip's start (SPEC 4.8, `drivenFraction`). Unit tests for the cut. Not yet seen on a
+  phone at a pause or a missed turn, with "Road behind you" on and off.
 
 ### Open from the October 2026 audit
 

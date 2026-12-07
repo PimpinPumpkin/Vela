@@ -311,6 +311,9 @@ over the whole route smears the cut across `routeLength / 256` meters.
   and the camera are then the bare map's (the free-drive follow): a paused drive is usually off
   its route, where an arrow held to the route is wrong. The camera keeps the drive's
   angle and heading through the pause (SPEC 4.6, Pause).
+- Paused, or off the route until a new route lands, the line is one piece again, cut where the
+  drive left it (`drivenFraction`): the road already driven stays gray or clear as "Road behind
+  you" says, and is not drawn again from the trip's start.
 
 ### The arrow
 
