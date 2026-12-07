@@ -5620,27 +5620,33 @@ private fun InfoCard(
     modifier: Modifier = Modifier,
     pillLabel: String? = null,
     onPill: (() -> Unit)? = null,
-    // Self-dismissing after this long, with the faster-route card's draining bar as the clock;
-    // focus anywhere on the card (reaching for it with keys) freezes it. Null = stays put.
+    // Self-dismissing after this long: the dismiss becomes an X whose ring is the clock
+    // (CountdownCloseButton), as on the faster-route card; focus anywhere on the card (reaching
+    // for it with keys) freezes it. Null = stays put, with the text dismiss.
     autoMs: Long? = null,
 ) {
     // Fixed sheet palette so this banner reads as the same gray as the place sheet
     // and results list, not a wallpaper-tinted Material card.
     val dark = isAppInDarkTheme()
-    val left = remember(body, autoMs) { androidx.compose.animation.core.Animatable(1f) }
-    val dismiss = rememberUpdatedState(onAction)
     var held by remember(body) { mutableStateOf(false) }
-    if (autoMs != null) {
-        LaunchedEffect(body, autoMs, held) {
-            if (held) return@LaunchedEffect
-            val remaining = (autoMs * left.value).toInt()
-            left.animateTo(0f, androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
-            dismiss.value()
+    // The dismiss: a text button on a card that stays, the countdown X on one that goes by itself.
+    val dismissButton: @Composable () -> Unit = {
+        if (autoMs != null) {
+            app.vela.ui.CountdownCloseButton(
+                durationMs = autoMs,
+                onClose = onAction,
+                onTimeout = onAction,
+                restartKey = body,
+                held = held,
+                tint = SheetPalette.ink(dark),
+            )
+        } else {
+            TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
         }
-        // The view model's own clear of a flashed status waits while the card holds focus.
-        androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
     }
+    // The view model's own clear of a flashed status waits while the card holds focus.
+    androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
@@ -5656,18 +5662,20 @@ private fun InfoCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
-                    Spacer(Modifier.width(4.dp))
+                    // The text dismiss leads the pill; the countdown X follows it, as on the
+                    // faster-route card.
+                    if (autoMs == null) { dismissButton(); Spacer(Modifier.width(4.dp)) }
                     Button(
                         onClick = onPill,
                         shape = CircleShape,
                         modifier = Modifier.dpadHighlight(CircleShape),
                     ) { Text(pillLabel) }
+                    if (autoMs != null) dismissButton()
                 }
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (autoMs != null) 8.dp else 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -5675,11 +5683,8 @@ private fun InfoCard(
                     Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
                     Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
                 }
-                TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
+                dismissButton()
             }
-        }
-        if (autoMs != null) {
-            app.vela.ui.VelaProgressBarOf({ left.value }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
         }
     }
 }
@@ -5910,20 +5915,17 @@ private fun FasterRouteCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     // Issue #594: the offer used to wait forever, so a driver had to answer a prompt covering the
-    // map with their hands on the wheel. It resolves itself now, and the bar across the bottom of
-    // the card is the clock: no number to read at speed, and it drains toward whichever button is
-    // about to be pressed for you.
+    // map with their hands on the wheel. It resolves itself now, and the clock is drawn on the
+    // control that acts at zero (PromptCountdown): no number to read at speed.
     autoMs: Long = 10_000L,
     autoAccept: Boolean = true,
     // Identity of THIS offer, so a recomposition (the speedo ticking, the ETA moving) cannot give
     // the driver their ten seconds back, and a second offer restarts the clock.
     offerKey: Any = savingSeconds,
 ) {
-    val left = remember(offerKey, autoMs, autoAccept) { androidx.compose.animation.core.Animatable(1f) }
     // Issue #1029: an offer below the minimum picked under the switch is dismissed at zero, judged
     // on the saving this card prints.
     val take = app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
-    val act = rememberUpdatedState(if (take) onSwitch else onDismiss)
     // REACHING FOR IT STOPS THE CLOCK (benwiley4000 on #594). The first cut gave key-driven phones
     // a longer window because reaching a button takes more presses, and he pointed out that this
     // is backwards: a longer window mostly means the interruption sits on the screen longer, since
@@ -5931,30 +5933,19 @@ private fun FasterRouteCard(
     // seconds, and focus landing anywhere on the card, which is what reaching for it looks like on
     // a key-driven phone, freezes the countdown until it leaves again.
     var held by remember(offerKey) { mutableStateOf(false) }
-    LaunchedEffect(offerKey, autoMs, autoAccept, held) {
-        if (held) return@LaunchedEffect
-        val remaining = (autoMs * left.value).toInt()
-        left.animateTo(
-            0f,
-            androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing),
-        )
-        act.value()
-    }
     Card(
         modifier.clearOfSideNavBar()
             .fillMaxWidth()
             .onFocusChanged { held = it.hasFocus },
-        // The same dress as every other card in the stack (update, downloads, notices) and the
-        // same pair as its own countdown bar (primary on secondaryContainer): it used to be the one
-        // tertiary card with a primary bar inside, which read as a different kind of thing
-        // (user 2026-09-23).
+        // The same dress as every other card in the stack (update, downloads, notices): it used
+        // to be the one tertiary card, which read as a different kind of thing (user 2026-09-23).
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -5965,29 +5956,29 @@ private fun FasterRouteCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            // The dismiss keeps an explicit contrast pair: under Material You a default primary
-            // TextButton can land on the same pastel as the card (the "No" all but vanished,
-            // user 2026-07-14); onSecondaryContainer is guaranteed against secondaryContainer. The
-            // confirm is the app's filled primary pill, like the update card's, in the same color
-            // as the countdown bar under it.
-            TextButton(
-                onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-            ) { Text(stringResource(R.string.mapscreen_no)) }
-            Button(
+            // The clock goes on the control that acts at zero: a fill across Switch when the
+            // route will be taken, the ring around the X when the offer will be dismissed. The
+            // other control is plain: the filled pill, or the X in its circle. The X keeps an explicit contrast pair: under Material You a
+            // primary control can land on the same pastel as the card (the old "No" all but
+            // vanished, user 2026-07-14); onSecondaryContainer is guaranteed against
+            // secondaryContainer.
+            val clock = app.vela.ui.rememberPromptCountdown(
+                durationMs = autoMs,
+                onTimeout = if (take) onSwitch else onDismiss,
+                restartKey = offerKey to autoAccept,
+                held = held,
+            )
+            app.vela.ui.CountdownPillButton(
+                label = stringResource(R.string.mapscreen_switch),
                 onClick = onSwitch,
-                shape = CircleShape,
-                modifier = Modifier.dpadHighlight(CircleShape),
-            ) { Text(stringResource(R.string.mapscreen_switch)) }
+                countdown = clock.takeIf { take },
+            )
+            app.vela.ui.CountdownCloseButton(
+                countdown = clock.takeIf { !take },
+                onClose = onDismiss,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
-        // INSIDE the card, where every other progress bar in the app sits (user 2026-09-18: the
-        // update card draws its bar inside the box and this one drew a hairline along the very
-        // bottom edge, so the two read as different kinds of thing). The value is read in the draw
-        // phase, so the countdown still never recomposes the card.
-        app.vela.ui.VelaProgressBarOf(
-            { left.value },
-            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        )
     }
 }
 

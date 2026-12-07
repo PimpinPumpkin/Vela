@@ -381,7 +381,7 @@ data class MapUiState(
     val statusVoiceAction: Boolean = false, // status is a voice problem -> show the Get-a-voice pill
     val statusOpensTtsSettings: Boolean = false, // the pill opens the SYSTEM voice settings, not Vela's library
     val statusVoiceDownloadId: String? = null, // the pill downloads THIS voice (the language's recommended one)
-    val statusAutoMs: Long? = null, // the card drains a bar over this and dismisses itself; null = stays until dismissed
+    val statusAutoMs: Long? = null, // the card's X counts this down and dismisses it; null = stays until dismissed
     val installingEngine: String? = null, // pkg of the voice engine currently downloading
     val voiceDownloadPct: Float? = null, // 0f..1f while the neural-voice model downloads; null = idle
     val installedVoiceIds: Set<String> = emptySet(), // Piper voices present on disk (the voice browser)
@@ -9264,7 +9264,7 @@ class MapViewModel @Inject constructor(
         it.copy(status = null, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, statusAutoMs = null)
     }
 
-    /** A heads-up card that DISMISSES ITSELF after [STATUS_AUTO_MS] with a draining bar (user
+    /** A heads-up card that DISMISSES ITSELF after [STATUS_AUTO_MS], its X the clock (user
      *  2026-09-28: the "downloaded" cards stayed up until tapped); a card with a fix to tap
      *  ([voiceAction]) stays. */
     fun showStatus(msg: String, voiceAction: Boolean = false) = _state.update {

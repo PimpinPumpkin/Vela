@@ -700,6 +700,16 @@
     <string name="search_saved_tip">Your saved places are under the bookmark button above. Pin one to keep it here.</string>
     <string name="mapscreen_heads_up">Heads up</string>
     <string name="mapscreen_dismiss">Dismiss</string>
+    <!-- The X on a prompt that goes away by itself (the faster-route offer, a heads-up card), read by TalkBack. The number is the seconds left. -->
+    <plurals name="countdown_close"> <!-- format -->
+        <item quantity="one">Dismiss, closes in %1$d second</item>
+        <item quantity="other">Dismiss, closes in %1$d seconds</item>
+    </plurals>
+    <!-- The button a prompt presses by itself when its time runs out (Switch on the faster-route offer), read by TalkBack. %1$s is the button's label, %2$d the seconds left. -->
+    <plurals name="countdown_action"> <!-- format -->
+        <item quantity="one">%1$s, automatically in %2$d second</item>
+        <item quantity="other">%1$s, automatically in %2$d seconds</item>
+    </plurals>
     <plurals name="mapscreen_results_count"> <!-- format -->
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
