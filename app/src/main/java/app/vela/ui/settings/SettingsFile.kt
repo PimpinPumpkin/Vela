@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.vela.BuildConfig
 import app.vela.R
 import app.vela.core.data.SettingsBackup
+import app.vela.ui.DpadRingBox
 import app.vela.ui.dpadRowSibling
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,20 +69,24 @@ internal fun SettingsBackupGroup(topRow: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             // Same L/R sibling wiring as the saved-places pair (issue #24, docs/dpad.md).
             val focus = remember { List(2) { FocusRequester() } }
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(focus, 0).then(topRow),
-                onClick = { askExport = true },
-            ) { Text(stringResource(R.string.settings_export)) }
+            DpadRingBox(ButtonDefaults.filledTonalShape) {
+                FilledTonalButton(
+                    modifier = Modifier.dpadRowSibling(focus, 0).then(topRow),
+                    onClick = { askExport = true },
+                ) { Text(stringResource(R.string.settings_export)) }
+            }
             Spacer(Modifier.width(8.dp))
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(focus, 1),
-                // The wildcard type too: providers often hand back application/octet-stream for a
-                // .json, and a strict filter makes the file look absent (issue #279).
-                onClick = {
-                    runCatching { picker.launch(arrayOf(SettingsBackup.MIME, "*" + "/" + "*")) }
-                        .onFailure { toast(context, R.string.settings_import_no_picker) }
-                },
-            ) { Text(stringResource(R.string.settings_import)) }
+            DpadRingBox(ButtonDefaults.filledTonalShape) {
+                FilledTonalButton(
+                    modifier = Modifier.dpadRowSibling(focus, 1),
+                    // The wildcard type too: providers often hand back application/octet-stream for a
+                    // .json, and a strict filter makes the file look absent (issue #279).
+                    onClick = {
+                        runCatching { picker.launch(arrayOf(SettingsBackup.MIME, "*" + "/" + "*")) }
+                            .onFailure { toast(context, R.string.settings_import_no_picker) }
+                    },
+                ) { Text(stringResource(R.string.settings_import)) }
+            }
         }
     }
     if (askExport) {

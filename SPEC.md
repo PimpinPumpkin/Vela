@@ -9330,7 +9330,8 @@ bar chip and on the lock screen.
 The whole UI works with a five-key D-pad and no touchscreen.
 
 - Every interactive element is a focus target with a visible ring in key-driven input
-  (`Modifier.dpadHighlight`), and every gesture has a key path.
+  (`Modifier.dpadHighlight`), and every gesture has a key path. A Material button, the Settings
+  backup and trip share buttons among them, is ringed at its visible height by `DpadRingBox`.
 - Every screen opens with something focused (`rememberDpadAutoFocus`), because Compose's own
   focus recovery is nondeterministic. Two exceptions: the bare map opens unfocused, and when
   Settings is the first thing in a session to take focus the first key press lands on Back.

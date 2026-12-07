@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +30,7 @@ import app.vela.car.CarCheck
 import app.vela.car.CarReadiness
 import app.vela.car.CarState
 import app.vela.car.PlayServices
+import app.vela.ui.DpadRingBox
 import app.vela.ui.dpadClickable
 import app.vela.ui.dpadHighlight // D-pad-only operation (docs/dpad.md)
 import app.vela.ui.icons.Sym
@@ -92,10 +93,11 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
                     stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes else R.string.car_check_record_no),
                     stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes_body else R.string.car_check_record_body),
                 )
-                FilledTonalButton(
-                    modifier = Modifier.padding(start = 56.dp, bottom = 8.dp).dpadHighlight(CircleShape),
-                    onClick = { openLink(context, app.vela.core.config.VelaLinks.androidAutoGuide()) },
-                ) { Text(stringResource(R.string.car_check_guide)) }
+                DpadRingBox(ButtonDefaults.filledTonalShape, Modifier.padding(start = 56.dp, bottom = 8.dp)) {
+                    FilledTonalButton(
+                        onClick = { openLink(context, app.vela.core.config.VelaLinks.androidAutoGuide()) },
+                    ) { Text(stringResource(R.string.car_check_guide)) }
+                }
             }
             SettingsGroup(title = stringResource(R.string.car_check_manual)) {
                 CheckRow(Sym.Info, false, stringResource(R.string.car_check_unknown_title), stringResource(R.string.car_check_unknown_body))
