@@ -256,7 +256,12 @@ search from a view under 2.5 km tall, the camera stays where it is when enough r
 the visible part of the map: one for a name, three for a kind of place (`SearchKind`).
 Otherwise, when the first result is a country, a state, a city or a postal code, the map goes to
 it at that kind's own zoom (`areaZoom`), because Google sends an area with no bounds. Any other
-search frames its first 12 results, leaving out a stray far from the rest.
+search frames those of its first 12 results that are near the area searched: within 40 km of
+you (or of the view's center when you are not in it), or within half the view's height when the
+view is larger, and any result within 25 km of one already framed (`ResultsFit`). A chain with a
+branch near you is framed there, and its branches in other cities wait in the list. A search
+with nothing near, such as a city typed by name, frames the result nearest you and the ones
+around it.
 
 Opening a result flies the map to it at the browse zoom (15.5), or keeps the zoom when the map
 is already closer. With Settings > Search > "Zoom in on a tapped result" off, a pin tapped on the

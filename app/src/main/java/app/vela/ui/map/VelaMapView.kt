@@ -6299,18 +6299,15 @@ fun VelaMapView(
                 } else if (!holdView) {
                 // Frame the result CLUSTER, not every last pin: a single stray hit hundreds of
                 // miles away (Google pads sparse local searches with far matches) used to zoom
-                // the camera out to a continental view. Median-center the pins and drop outliers
-                // beyond 4x the median spread (min 40 km) before fitting (user 2026-07-09).
+                // the camera out to a continental view.
                 // A SEARCH frames its leading results, not all sixty (2026-10-04): the list leads
                 // with what is near you, and framing every hit in the metro flew the map out until
-                // the near ones were dots ("it gave me options quite far away").
+                // the near ones were dots ("it gave me options quite far away"). It frames them
+                // around the area searched (ResultsFit.search); a list by its own middle.
                 val pts = markers.take(fitLeadCount.coerceAtLeast(1)).map { it.location }
-                val medLat = pts.map { it.lat }.sorted()[pts.size / 2]
-                val medLng = pts.map { it.lng }.sorted()[pts.size / 2]
-                val med = app.vela.core.model.LatLng(medLat, medLng)
-                val dists = pts.map { it.distanceTo(med) }.sorted()
-                val cutoff = maxOf(dists[dists.size / 2] * 4, 40_000.0)
-                val cluster = pts.filter { it.distanceTo(med) <= cutoff }
+                val vr = if (fitLeadCount == Int.MAX_VALUE) null else runCatching { map.projection.visibleRegion.latLngBounds }.getOrNull()
+                val cluster = if (vr == null) ResultsFit.list(pts)
+                else ResultsFit.search(pts, myLocation, vr.latitudeSouth, vr.longitudeWest, vr.latitudeNorth, vr.longitudeEast)
                 if (cluster.size == 1) {
                     flightDepth[0]++
                     map.animateCamera(

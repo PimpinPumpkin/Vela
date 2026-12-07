@@ -468,6 +468,10 @@ off the list when it has been.
   result pin tapped with "Zoom in on a tapped result" off keeps the zoom and pans only as far as
   the sheet needs (#1003, SPEC 5.6, `ResultCamera`): unit tests and a release build. Not yet seen
   on a phone in portrait, beside the landscape side panel, or with a D-pad.
+- A search frames the results near the area searched, and a chain's branches in other cities
+  stay in the list (#1030, SPEC 5.6, `ResultsFit`): unit tests on Davis, Sacramento, San
+  Francisco, DC and Kentucky fixtures. Not yet seen on a phone: check a chain with one branch near
+  the view and many far, a city typed by name from another city, and a search over a panned view.
 - A result whose Google reply has other text where a gas station has its price (a vacation
   rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
   not yet seen on a phone.

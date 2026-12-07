@@ -5726,10 +5726,16 @@ when the feature ids match. Two requests at most.
   goes off) or arrives with an update takes the end; with no saved order (only switches
   changed) it sits in its default place. `homeNameHits` tests a typed query against the catalog, so a chip switched off is
   still a category when typed.
-- The camera frames the first `SEARCH_FIT_LEAD` (12) results; an open list or custom map is
-  framed whole. Pins are median-centered, and outliers past 4 times the median spread (minimum
-  40 km) are dropped. The fit consumes `lastCameraTarget`, or the recenter branch re-fires on
-  the stale center.
+- The camera frames the first `SEARCH_FIT_LEAD` (12) results of a search around the area
+  searched (`ResultsFit.search`, issue #1030). The anchor is the user's fix when it is inside the
+  view, else the view's center. Every result within `NEAR_M` (40 km) or half the view's height of
+  the anchor, whichever is more, is framed; with none there, the result nearest the anchor is.
+  A result within `LINK_M` (25 km) of a framed one is framed too, repeated until none joins. A
+  chain's branches in other cities stay in the list and off the frame, however many there are,
+  while a city named in the query is framed whole, and a stray match far from it is not.
+- An open list or custom map frames all its places by its own middle (`ResultsFit.list`): pins
+  are median-centered, and outliers past 4 times the median spread (minimum 40 km) are dropped.
+- The fit consumes `lastCameraTarget`, or the recenter branch re-fires on the stale center.
 - A search from a close zoom holds its view: no fit under `HOLD_VIEW_SPAN_M` (2.5 km) with at
   least `HOLD_VIEW_HITS_NAME` (1, a name: `SearchKind.isName`) or `HOLD_VIEW_HITS_KIND` (3)
   results in the visible strip.
