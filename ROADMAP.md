@@ -391,6 +391,9 @@ off the list when it has been.
   the `RD` line says `GOOGLE_HYBRID` with `stopLegs=`, that the step list reads like Google's,
   that each stop is said before the turn after it, and the turn card at a stop. Android Auto and
   the notification still show the step after the stop.
+- Lines keep the order they were asked in while the first waits for the music to duck
+  (SPEC 9.1, `FocusLead`): unit tests. Not yet heard on a drive: check with music playing that
+  "You've reached <stop>" comes before the turn line said at the stop.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

@@ -8311,8 +8311,11 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   pending queue.
 - A fresh focus grant leads the first sample by `FOCUS_LEAD_MS` (350 ms), the time a player that
   pauses on a duck takes to stop. Focus held from the previous prompt (`FOCUS_HOLD_MS` 1500)
-  speaks at once. A line still waiting out the lead is dropped by `stop()`, which a mute calls,
-  and by a focus loss, as a line playing is (`FocusLead`).
+  speaks at once. A line asked while another waits out the lead waits behind it, so lines play
+  in the order asked: started at once, a turn line asked on the fix that passed a stop played
+  before "You've reached", and an interrupting line asked second cut off the one asked first.
+  A line still waiting out the lead is dropped by `stop()`, which a mute calls, and by a focus
+  loss, as a line playing is (`FocusLead`).
 - Text is fixed before the phonemizer. `SpeechText.spokenNumbers` expands three-digit street
   ordinals ("128th" as "one twenty eighth", space not hyphen). `SpeechText.spokenClock`
   (English) spells out clock times, which otherwise read as a measurement. With AM or PM a time
