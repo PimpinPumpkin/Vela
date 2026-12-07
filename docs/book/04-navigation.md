@@ -100,6 +100,12 @@ own far prompt, with its distance. When one prompt stands for both, it keeps the
 it already says "At the light" or "At the stop sign". A car slowing for the light
 hears it there; one rolling through the second turn gets the buzz and no words. Recorded on two Davis drives, Google said its near line 93 to 160 m out and nothing
 after it; Vela's old line at the turn started 12 to 30 m out and played through the corner.
+On a drive an exit's far prompt does not shrink while the car slows: an exit, ramp, fork or keep
+keeps the largest far band the car had within 2 km of it since it passed the step before, up to
+1250 m. A town turn's far prompt follows the car's speed. Braking for traffic in the last kilometer before an
+exit shrank the band faster than the car closed on the exit, so the first line came at the 400 m
+floor where Google says "In half a mile". A car that has crawled the whole way keeps the band of
+its crawl.
 On a numbered highway with nothing to do for a while the voice says so, as Google's does:
 "Continue on I 80 East for 9 miles" where the on-ramp merges, and once just past a fork or keep
 onto a highway, when the next step is at least 1.2 km off. In town it says nothing of the kind.

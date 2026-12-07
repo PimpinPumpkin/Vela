@@ -2527,6 +2527,20 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - Prompt distances scale with speed v: far `max(400 m, v × 35 s)`, near `max(150 m, v × 10 s)`,
   each rounded to 50 m, and turn-now `v × 2.5 s` clamped to 25 to 90 m. `spoken` stores band
   slots, so each prompt speaks the true distance.
+- On a drive (`cornerQuiet`, not a track ride) the far band of an exit, ramp, fork or keep
+  (`SpokenDetail.exitLike`, not a U-turn) holds: it is the
+  largest far band of any fix within `NavEngine.FAR_HOLD_M` (2 km) of the step and past the step
+  before it (the step's own leg: the freeway speed of the last fixes before an exit's gore put the
+  line for the turn at the end of the ramp at the gore, where Google says nothing), capped at
+  `FAR_HOLD_MAX_M` (1250 m, the band at 36 m/s), or the live one when that is larger
+  (`NavState.farHeldM`, `farHeldStep`). A later step's band, `dueNext` and every other band are
+  the live ones. Braking from 30 m/s to 4 m/s in the last 1.2 km before an exit (the Davis
+  fixture in the test) shrinks the live band faster than the car closes on the exit, and the
+  first line came at the 400 m floor; held, it comes at 1050 m. A route swap onto the same step carries the hold (`carrySaid`), and
+  `upcomingPrompts` prepares the current step's lines at it (`heldFarM`). A car that crawls from
+  the start of the step keeps the live band, and so does a town turn: held, a car slowing for
+  lights before a turn said "In half a mile" where 41 of the 70 recorded drives
+  (`DriveReplayTest`) had "In a quarter mile". `NavEngineFarHoldTest`.
 - On a drive in the full voice a left or right (`NavEngine.townNear`: slight and sharp included)
   has its near band at `v × TOWN_NEAR_S` (9 s), at least `TOWN_NEAR_MIN_M` (60 m), rounded to
   10 m (`townNearBand`). That line is the last before the corner, and the 150 m floor put it 12 s

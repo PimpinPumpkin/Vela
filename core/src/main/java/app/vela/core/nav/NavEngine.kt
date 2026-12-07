@@ -594,18 +594,34 @@ object NavEngine {
         // 35/10 s (were 25/8, 2026-07-17): a real-drive A/B had Google announcing up to ~0.2 mi
         // sooner at highway speed and lockstep in town — the floors keep city/walking behavior
         // byte-identical, the T is what moves the open-road prompt earlier (~+0.2 mi at 70 mph).
-        val farM = farBand(v, trackRide)    // ~35 s out on the open road
+        val liveFarM = farBand(v, trackRide) // ~35 s out on the open road
+        // A DRIVE'S FAR BAND HOLDS WHILE THE CAR SLOWS FOR AN EXIT. Braking for traffic in the last
+        // kilometer before an exit shrank the band faster than the car closed on the exit, so its
+        // first line came at the 400 m floor where Google spoke at half a mile. An exit, ramp, fork
+        // or keep's far band is never smaller than the largest it was within FAR_HOLD_M of the step
+        // (at most FAR_HOLD_MAX_M, so one stray speed reading cannot stretch it), counted on the
+        // step's own leg only. A town turn keeps the live band: held, a car slowing for the lights
+        // before it heard "In half a mile" where the recorded drives had "In a quarter mile".
+        // Track rides, walking and cycling keep the live band.
+        val heldBefore = if (state.farHeldStep == idxCur) state.farHeldM else 0.0
+        val onLeg = idxCur == 0 || traveled >= manAlong[idxCur - 1]
+        val holds = cornerQuiet && !trackRide && SpokenDetail.exitLike(target.type) && target.type != ManeuverType.UTURN
+        val farHeld = if (holds && onLeg && dtn <= FAR_HOLD_M) maxOf(heldBefore, minOf(liveFarM, FAR_HOLD_MAX_M)) else heldBefore
+        val farM = maxOf(liveFarM, farHeld)
         val nearM = nearBand(v, trackRide)  // ~10 s out
         // At highway pace the full voice gives a maneuver ONE approach line, FAST_APPROACH_S out
         // ("In a quarter mile" from 50 to 80 mph), and its line at the turn (oneApproach). Far,
         // near and at the turn made eight lines of one exit, the fork on its ramp and the merge
         // after it. Both bands are the same distance, so they are said as one.
         val detail = SpokenDetail.mode
-        fun bandsFor(i: Int): Pair<Double, Double> =
-            if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(maneuvers, i, v)) {
+        // The held band is the current step's; a later step's is its own, from the car's speed.
+        fun bandsFor(i: Int): Pair<Double, Double> {
+            val far = if (i == idxCur) farM else liveFarM
+            return if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(maneuvers, i, v)) {
                 maxOf(nearM, round50(v * FAST_APPROACH_S)).let { it to it }
-            } else if (townNear(maneuvers, i, cornerQuiet, trackRide)) farM to townNearBand(v)
-            else farM to nearM
+            } else if (townNear(maneuvers, i, cornerQuiet, trackRide)) far to townNearBand(v)
+            else far to nearM
+        }
         // The line at the turn, ~2.5 s before it (the fixed 25 m fired ≤1 s before a 75 mph gore
         // point). Needed by the approach prompts too, which must end before it cuts in.
         val turnNowM = (v * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
@@ -644,7 +660,7 @@ object NavEngine {
         // later one is still said. A step with lanes says them in the "then". Not on a track
         // ride: there the next turn is said on its own line with its distance, so a "then" means
         // the two turns are a few meters apart ([TRACK_CHAIN_M]).
-        val laterIdx = if (nextIdx >= 0 || isArrive || isDepart || thenStopHere || trackRide) -1 else dueNext(maneuvers, manAlong, idxCur, farM + v.coerceAtLeast(MIN_PACE_MPS) * BAND_MERGE_S)
+        val laterIdx = if (nextIdx >= 0 || isArrive || isDepart || thenStopHere || trackRide) -1 else dueNext(maneuvers, manAlong, idxCur, liveFarM + v.coerceAtLeast(MIN_PACE_MPS) * BAND_MERGE_S)
         // A merge named in the "then" is said: it has one line, and this was it.
         val laterBands = if (laterIdx < 0) emptySet() else if (maneuvers[laterIdx].type == ManeuverType.MERGE) setOf(0, 1) else {
             val gap = manAlong[laterIdx] - manAlong[idxCur]
@@ -1023,6 +1039,8 @@ object NavEngine {
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
             startContinue = startContinue,
+            farHeldM = farHeld,
+            farHeldStep = idxCur,
             // Named on a near line, the turn after keeps its own near line, said after this corner.
             // A town turn that will say nothing at its corner keeps its near line however it was named.
             chainedBands = if (!chainedNow) state.chainedBands
@@ -1304,6 +1322,14 @@ object NavEngine {
 
     /** The far approach band at [v] m/s: about 35 s out, at least 400 m (a track ride: [TRACK_FAR_MIN_M]). */
     internal fun farBand(v: Double, trackRide: Boolean = false) = maxOf(if (trackRide) TRACK_FAR_MIN_M else 400.0, round50(v * 35.0))
+
+    /** On a drive an exit, ramp, fork or keep's far band is the largest [farBand] seen while the
+     *  car was within this of the step, past the step before it ([update], [NavState.farHeldM]):
+     *  about a minute out at 70 mph, so a slowdown for traffic that begins inside it does not pull
+     *  the first line in. */
+    const val FAR_HOLD_M = 2000.0
+    /** The most a held far band can be: [farBand] at 36 m/s (80 mph). */
+    const val FAR_HOLD_MAX_M = 1250.0
     /** The approach bands (0 far, 1 near) a turn [toTurnM] ahead is already inside at [v] m/s:
      *  the ones the engine counts as said when it says that turn's line there. */
     internal fun bandsWithin(toTurnM: Double, v: Double, trackRide: Boolean = false): Set<Int> =
@@ -1340,7 +1366,8 @@ object NavEngine {
      * [SAME_TURN_M] past its far side (a roundabout's exit step, or [RouteHeal.FAR_SIDE_M] past its
      * entry), its approach bands and turn-now line count as said, and so do the step its lines
      * named as their "then" when that is [to]'s next step too: the new route does not say them
-     * again. A turn that differs is said in full. [car]: where the car is.
+     * again. Its held far band ([NavState.farHeldM]) goes on with it. A turn that differs is said
+     * in full. [car]: where the car is.
      */
     internal fun carrySaid(from: Route, old: NavState, to: Route, car: LatLng, fresh: NavState): NavState {
         val tm = to.maneuvers
@@ -1359,7 +1386,10 @@ object NavEngine {
         if (fm[i].type == ManeuverType.DEPART) return start
         val said = old.spoken.ifEmpty { if (old.chainedStep == i) old.chainedBands else emptySet() }
         val chained = old.chainedStep.takeIf { it > i && it < fm.size }
-        if (said.isEmpty() && chained == null) return start
+        // The far band held on the way to this step goes on with it: a re-check in the jam
+        // before an exit put it back to the car's crawl.
+        val held = old.farHeldM.takeIf { old.farHeldStep == i && it > 0.0 }
+        if (said.isEmpty() && chained == null && held == null) return start
         val fCum = cumulative(from.polyline)
         val fAlong = placeSteps(from, fCum)
         val fCar = projectAlong(from.polyline, fCum, car, old.traveledM - 60.0, old.traveledM + 600.0, anchorM = old.traveledM).first
@@ -1386,6 +1416,8 @@ object NavEngine {
             chainedStep = next ?: -1,
             chainedBands = if (next != null) old.chainedBands else fresh.chainedBands,
             continuedStep = if (old.continuedStep == i) k else -1,
+            farHeldM = held ?: 0.0,
+            farHeldStep = if (held != null) k else -1,
         )
     }
 
@@ -1592,11 +1624,13 @@ object NavEngine {
      * the current turn) are left out. A turn said on the line before it ("then") has that line
      * prepared, and its own lines are the ones update still says. A line this misses (a real
      * distance on a short step, a speed that has moved a band) is synthesized when spoken.
+     * [heldFarM] is the far band update holds for the current turn ([NavState.farHeldM]).
      */
     fun upcomingPrompts(
         route: Route, fromStep: Int, spoken: Set<Int>, speedMps: Double, imperial: Boolean, count: Int = 2,
         nearestFirst: Boolean = true, trackRide: Boolean = false, toTurnM: Double = Double.NaN,
         chainedStep: Int = -1, chainedStepBands: Set<Int> = emptySet(), cornerQuiet: Boolean = false,
+        heldFarM: Double = 0.0,
     ): List<String> {
         val ms = route.maneuvers
         val manAlong = geomFor(route).manAlong
@@ -1607,10 +1641,12 @@ object NavEngine {
         val pace = speedMps.coerceAtLeast(MIN_PACE_MPS)
         val turnNowM = (speedMps * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
         val detail = SpokenDetail.mode
-        fun bandsOf(k: Int): List<Double> =
-            if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(ms, k, speedMps)) maxOf(near, round50(speedMps * FAST_APPROACH_S)).let { listOf(it, it) }
-            else if (townNear(ms, k, cornerQuiet, trackRide)) listOf(far, townNearBand(speedMps))
-            else listOf(far, near)
+        fun bandsOf(k: Int): List<Double> {
+            val f = if (k == fromStep) maxOf(far, heldFarM) else far
+            return if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(ms, k, speedMps)) maxOf(near, round50(speedMps * FAST_APPROACH_S)).let { listOf(it, it) }
+            else if (townNear(ms, k, cornerQuiet, trackRide)) listOf(f, townNearBand(speedMps))
+            else listOf(f, near)
+        }
         // A turn said as the "then" of the one before: the bands that line counts as said for it.
         // The drive's own ([NavState.chainedStep]) to begin with, then the ones predicted here.
         var chainedInto = chainedStep
@@ -1678,7 +1714,7 @@ object NavEngine {
             if (detail != SpokenDetail.Mode.FULL) {
                 // The one line the shorter modes say (see update); nothing else is worth preparing.
                 if (said.isEmpty() && SpokenDetail.speaks(detail, m.type, speedMps)) {
-                    val band = if (SpokenDetail.exitLike(m.type) || speedMps >= SpokenDetail.FAST_MPS) far else near
+                    val band = if (SpokenDetail.exitLike(m.type) || speedMps >= SpokenDetail.FAST_MPS) bandsOf(i)[0] else near
                     val line = if (SpokenDetail.exitLike(m.type)) nav().repeatShort(m.spokenInstruction())
                         else nav().repeatShort(m.instructionNoRoad ?: m.spokenInstruction())
                     for (e in entries) {

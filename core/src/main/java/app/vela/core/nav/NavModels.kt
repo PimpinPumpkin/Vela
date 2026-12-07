@@ -39,6 +39,8 @@ data class NavState(
     val continuedStep: Int = -1,       // the step whose approach began with "Continue on I 80 for 9 miles"
     val startContinue: Boolean = false, // a drive started from a standstill, or a route a reroute just gave, whose first road may still get
                                         // its "Continue on X for N" ([NavEngine.START_CONTINUE_M])
+    val farHeldM: Double = 0.0,        // the largest far band of the approach to step [farHeldStep] (NavEngine.FAR_HOLD_M):
+    val farHeldStep: Int = -1,         // a drive's far band does not shrink while the car slows for traffic
 )
 
 /**

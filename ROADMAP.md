@@ -301,6 +301,9 @@ off the list when it has been.
   own on a hybrid route, so it is said (SPEC 4.2, Stretches, `googleStepsWithout`): unit tests on
   a synthetic exit whose ramp runs beside the freeway to a fork, and the replay study. Not yet
   heard on a drive.
+- A drive's far line holds the band the car had on the approach while it slows for traffic before
+  a step (SPEC 4.6, Guidance, `FAR_HOLD_M`): unit tests on a Davis fixture slowdown. Not yet
+  heard on a drive in traffic.
 - The arrival says "You have arrived" without a side when the car was last seen in the
   destination zone off the line or driving the other way along it (SPEC 4.6,
   `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a
