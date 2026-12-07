@@ -1731,6 +1731,9 @@ no steps.
   must stay the same expression, or the "fastest" tag lands on a row that is not first.
 - A route whose four sampled points all lie within 150 m of an earlier route is dropped. At
   most `MAX_ROUTES` (4) are returned.
+- A route's time beside the fastest one (`GoogleChooser.routeTimeWord`), in the list and under the
+  picked route's time alike: under `SAME_TIME_S` (60 s) slower is "About the same time", more is
+  "N min slower than the fastest route".
 
 #### Step fixes on every router's output
 

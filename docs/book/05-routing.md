@@ -296,7 +296,9 @@ is never offered beside Google's line, since it is the way Google chose not to g
 
 Rows are sorted by the time each row shows (`durationInTrafficSeconds ?: durationSeconds`), so
 the row tagged "Fastest" is the top row. On a tie, a named route goes before a provisional
-one. A route whose sampled points all lie within 150 m of an earlier row is dropped, and the
+one. Another route under a minute slower reads "About the same time", from a minute on "N min
+slower than the fastest route", the same words in the list and under the picked route's time
+(`routeTimeWord`). A route whose sampled points all lie within 150 m of an earlier row is dropped, and the
 list stops at `MAX_ROUTES` (4).
 
 Picking a provisional route names it (`nameRoute`), and so does a drive whose own answer leads

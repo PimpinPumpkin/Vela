@@ -79,7 +79,6 @@ import app.vela.ui.nav.StepRow
 import app.vela.ui.nav.StopDividerRow
 import app.vela.ui.theme.isAppInDarkTheme
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * The route chooser laid out like Google Maps' own (the 2026 layout, read off the app on the 4a),
@@ -311,7 +310,6 @@ fun GoogleStyleDirectionsPanel(
                     } else {
                         val eta = route.durationInTrafficSeconds ?: route.durationSeconds
                         val fastest = routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds } ?: eta
-                        val deltaMin = ((eta - fastest) / 60.0).roundToInt()
                         route.savedName?.let { SavedRouteChip(it, Modifier.padding(bottom = 6.dp)) }
                         Text(
                             buildAnnotatedString {
@@ -330,11 +328,14 @@ fun GoogleStyleDirectionsPanel(
                         // in the list of other routes.
                         // A road in the toll file gives the price in place of the note.
                         val tolls = routeTollText(route) ?: route.tolls?.let { stringResource(if (it == app.vela.core.model.TollNote.NO_TOLLS) R.string.route_no_tolls else R.string.route_may_have_tolls) }
+                        // The same words the list of routes gives this route ([routeTimeWord]).
+                        val word = if (routes.size > 1) routeTimeWord(isFastest, eta, fastest) else null
                         Text(
-                            when {
-                                isFastest && routes.size > 1 -> listOfNotNull(stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
-                                deltaMin >= 1 -> listOfNotNull(stringResource(R.string.exp_chooser_slower, formatDuration(eta - fastest)), via, tolls).joinToString(" · ")
-                                else -> listOfNotNull(via, tolls).joinToString(" · ")
+                            when (word) {
+                                RouteTimeWord.FASTEST -> listOfNotNull(stringResource(R.string.exp_chooser_fastest), via, tolls).joinToString(" · ")
+                                RouteTimeWord.SLOWER -> listOfNotNull(stringResource(R.string.exp_chooser_slower, formatDuration(eta - fastest)), via, tolls).joinToString(" · ")
+                                RouteTimeWord.SAME -> listOfNotNull(stringResource(R.string.exp_chooser_alts_same), via, tolls).joinToString(" · ")
+                                null -> listOfNotNull(via, tolls).joinToString(" · ")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = dim,
@@ -408,7 +409,6 @@ fun GoogleStyleDirectionsPanel(
                             ?.let { counts -> counts.indices.minByOrNull { counts[it] } }
                         routes.forEachIndexed { i, r ->
                             val eta = r.durationInTrafficSeconds ?: r.durationSeconds
-                            val delta = (eta - fastestEta).toInt()
                             val chosen = r === activeRoute
                             val cams = flockOnRoute.getOrElse(i) { 0 }
                             Row(
@@ -433,10 +433,10 @@ fun GoogleStyleDirectionsPanel(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            when {
-                                                i == fastestIdx -> stringResource(R.string.exp_chooser_fastest)
-                                                delta < 60 -> stringResource(R.string.exp_chooser_alts_same)
-                                                else -> stringResource(R.string.exp_chooser_slower, formatDuration(delta.toDouble()))
+                                            when (routeTimeWord(i == fastestIdx, eta, fastestEta)) {
+                                                RouteTimeWord.FASTEST -> stringResource(R.string.exp_chooser_fastest)
+                                                RouteTimeWord.SAME -> stringResource(R.string.exp_chooser_alts_same)
+                                                RouteTimeWord.SLOWER -> stringResource(R.string.exp_chooser_slower, formatDuration(eta - fastestEta))
                                             },
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = dim,
@@ -586,6 +586,18 @@ fun GoogleStyleDirectionsPanel(
             }
         }
     }
+}
+
+/** What a route's time says beside the fastest route's, in the summary and in the list of routes
+ *  alike, so the two never disagree: under [SAME_TIME_S] slower is about the same time. */
+internal enum class RouteTimeWord { FASTEST, SAME, SLOWER }
+
+internal const val SAME_TIME_S = 60.0
+
+internal fun routeTimeWord(isFastest: Boolean, etaS: Double, fastestS: Double): RouteTimeWord = when {
+    isFastest -> RouteTimeWord.FASTEST
+    etaS - fastestS < SAME_TIME_S -> RouteTimeWord.SAME
+    else -> RouteTimeWord.SLOWER
 }
 
 @Composable
