@@ -1339,6 +1339,9 @@ off the list when it has been.
   yet seen on the Desktop Head Unit at highway speed beside the phone's card.
 - A recorded drive's card lines keep every lane of a road with more than eight, as the cards
   draw them (SPEC 4.10, `TurnCard.lanePicture`). Unit tests. Not yet recorded at such a road.
+- The tap-to-stop offer keeps above a 3-button navigation bar (SPEC 4.11, `NavStopOffer`). Seen
+  on the Android 8 emulator in portrait with the 3-button bar. Not yet seen on a phone with
+  3-button navigation.
 
 ### Open from the October 2026 audit
 

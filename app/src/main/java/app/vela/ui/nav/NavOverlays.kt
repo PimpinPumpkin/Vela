@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
@@ -1639,7 +1640,12 @@ fun NavStopOffer(
     }
     val ringColor = MaterialTheme.colorScheme.primary
     Surface(
-        modifier = modifier.coversMap().fillMaxWidth(),
+        // Kept above a 3-button navigation bar, which otherwise covers the card's lower half and
+        // its close button.
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .coversMap()
+            .fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,

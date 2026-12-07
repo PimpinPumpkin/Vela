@@ -5212,6 +5212,9 @@ bar.
   possible.
 - The offer is drawn on the map as a red "+" teardrop (`PoiIcons.CANDIDATE_PIN`), by the effect
   that draws numbered stops and the destination flag.
+- The card keeps above the navigation bar's bottom inset (`WindowInsets.navigationBars`, bottom
+  side only), so a 3-button navigation bar does not cover it. With the bar on the side the inset
+  is 0 and the landscape column's own padding applies.
 
 ---
 
