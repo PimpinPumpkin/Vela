@@ -641,8 +641,9 @@ internal class NavController(
         // usable fix only, and a course only while moving.
         val from = s.myLocation?.takeIf { !s.myLocationStale && (s.myAccuracyM ?: 0f) <= 50f }
         val course = s.myBearing?.toDouble()?.takeIf { (s.mySpeed ?: 0f) >= 3f }
-        // "Avoid tolls this trip" (issue #909) rides with this drive's reroutes; NavSession.stop clears it.
-        app.vela.core.data.RoutingPrefs.tripAvoidTolls = s.avoidTolls && s.avoidTollsTrip
+        // "Avoid tolls this trip" (issue #909), or a start on the "No tolls" row, rides with this
+        // drive's reroutes and rechecks; NavSession.stop clears it.
+        app.vela.core.data.RoutingPrefs.tripAvoidTolls = app.vela.core.data.RoutingPrefs.tripAvoidsTolls(s.avoidTolls, s.avoidTollsTrip, route)
         navSession.start(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,

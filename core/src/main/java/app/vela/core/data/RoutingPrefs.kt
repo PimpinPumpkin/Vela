@@ -22,6 +22,13 @@ object RoutingPrefs {
      *  as it is. Cleared by the next trip the chooser plans and by [app.vela.core.nav.NavSession.stop]. */
     @Volatile var tripAvoidTolls: Boolean = false
 
+    /** Whether a drive starting on [route] avoids tolls for this trip: the toll warning's choice
+     *  ([chipAvoid] with [chipTrip]), or a route the chooser marked as having none
+     *  ([app.vela.core.model.TollNote.NO_TOLLS], the "No tolls" row). Without it the drive's first
+     *  recheck asked with tolls allowed and offered the tolled route as faster. */
+    fun tripAvoidsTolls(chipAvoid: Boolean, chipTrip: Boolean, route: app.vela.core.model.Route): Boolean =
+        (chipAvoid && chipTrip) || route.tolls == app.vela.core.model.TollNote.NO_TOLLS
+
     /** What a fetch for the current drive uses: the saved toggle or this trip's. */
     val avoidTollsNow: Boolean get() = avoidTolls || tripAvoidTolls
     @Volatile var avoidHighways: Boolean = false
