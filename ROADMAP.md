@@ -1231,6 +1231,8 @@ off the list when it has been.
 - The car's lanes and "then" step from the phone's speed-scaled distance, about 1 km at 75 mph
   (SPEC 10.6, `TurnCard.laneShowM`, `CarMapRenderer.shownSpeedMps`). Unit tests for the gate. Not
   yet seen on the Desktop Head Unit at highway speed beside the phone's card.
+- A recorded drive's card lines keep every lane of a road with more than eight, as the cards
+  draw them (SPEC 4.10, `TurnCard.lanePicture`). Unit tests. Not yet recorded at such a road.
 
 ### Open from the October 2026 audit
 

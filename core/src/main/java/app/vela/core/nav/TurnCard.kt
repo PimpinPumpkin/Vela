@@ -244,19 +244,17 @@ object TurnCard {
         else -> "straight"
     }
 
-    /** The phone's lane diagram draws at most this many lanes; the car's takes none past it. */
-    const val MAX_LANES = 8
-
     /**
      * The lane picture as a card line writes it: lanes left to right, split by `|`, each lane's
      * arrows by `+`, an arrow as its code ([KIND_CODES]: `s` straight, `l` left, `sr` slight right,
      * `hl` sharp left, `u` U-turn), upper case when lit. "L|L|s|s+r" is two lit left lanes, a
-     * straight lane and a straight-or-right lane. Empty for no lanes.
+     * straight lane and a straight-or-right lane. Empty for no lanes. Every lane is in it, as the
+     * phone's diagram and the car's lane image draw every lane, and the arrows are lit over all of
+     * them ([laneArrows]).
      */
     fun lanePicture(lanes: List<Lane>, maneuver: ManeuverType): String {
         if (lanes.isEmpty()) return ""
-        val shown = lanes.take(MAX_LANES)
-        val sets = laneArrows(shown, maneuver)
+        val sets = laneArrows(lanes, maneuver)
         val sb = StringBuilder()
         sets.forEachIndexed { i, a ->
             if (i > 0) sb.append('|')
@@ -491,7 +489,7 @@ object TurnCard {
         laneShow: Double = LANE_SHOW_M,
     ): CardFace {
         if (paused) return CardFace(CardFace.CAR, step, m.type, band, listOf("paused"), "", emptyList(), "", "", "")
-        val lanes = lanesOn && distanceM <= laneShow && m.lanes.isNotEmpty() && m.lanes.size <= MAX_LANES
+        val lanes = lanesOn && distanceM <= laneShow && m.lanes.isNotEmpty()
         val thenOn = then != null && carThenShown(thenGapM, distanceM, laneShow)
         return CardFace(
             CardFace.CAR, step, m.type, band,

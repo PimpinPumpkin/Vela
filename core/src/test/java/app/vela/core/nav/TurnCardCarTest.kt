@@ -26,6 +26,16 @@ class TurnCardCarTest {
         assertTrue(TurnCard.carThenShown(300.0, 950.0, gate))
     }
 
+    @Test fun `a road of more than eight lanes keeps every lane in the card lines`() {
+        // Nine lanes, the ninth marked right. Cut at eight, no lane was marked for the turn, so
+        // the unmarked-turn rule lit a right arrow on the eighth, which the cards do not draw.
+        val nine = List(7) { Lane(listOf("straight"), false) } + Lane(listOf("straight"), true) + Lane(listOf("right"), true)
+        assertEquals("s|s|s|s|s|s|s|s|R", TurnCard.lanePicture(nine, ManeuverType.TURN_RIGHT))
+        val wide = right.copy(lanes = nine)
+        val car = TurnCard.carFace(4, wide, null, 300.0, narrow = false, lanesOn = true, paused = false, band = "", strings = en)
+        assertEquals("s|s|s|s|s|s|s|s|R", car.lanes)
+    }
+
     @Test fun `in town the gate is the same 800 m`() {
         val gate = TurnCard.laneShowM(13.0)
         assertEquals(TurnCard.LANE_SHOW_M, gate, 0.0)

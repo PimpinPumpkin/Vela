@@ -4850,7 +4850,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   the car it is the first cue text the host is handed, without the banned-turn note. `signs` are
   the badges, `;`-separated (`Exit 4A` for an exit tab); `lanes` the lane picture, lanes split by
   `|` and arrows by `+` as codes (`s`, `l`, `r`, `sl`, `sr`, `hl`, `hr`, `u`), upper case when
-  lit (`TurnCard.lanePicture`), or `hint:` and Google's lane words; `then` the "Then" row as the
+  lit (`TurnCard.lanePicture`: every lane, lit over all of them, as both cards draw them), or
+  `hint:` and Google's lane words; `then` the "Then" row as the
   next step's type and its short text; `cur` the shield of the road being driven. A line is
   written when what a screen shows changes, never per frame: a gate of numbers, flags and
   references comes first and only a change builds the line. The phone's card, the car's card and
