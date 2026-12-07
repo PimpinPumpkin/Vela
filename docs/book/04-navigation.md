@@ -688,7 +688,8 @@ Pause holds the drive where it is:
 Resuming checks where you are. Off the route, it reroutes once from there. On it, progress moves
 to where the car is first, so turns made during the pause are done and never said. Then it speaks
 the step ahead with its distance ("In half a mile, make a U-turn"), so a turn far off does not
-sound due now.
+sound due now. A change of street name ahead is passed over for the turn after it, and with only
+the destination ahead it says where the destination will be.
 
 A paused drive resumes itself when you drive away, because driving on behind a frozen banner is
 worse than never pausing:

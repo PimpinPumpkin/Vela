@@ -3657,7 +3657,12 @@ and the approach bands of the step ahead that the car is already inside count as
 holds where the drive paused, so without this a drive resumed past the turns made during the
 pause named the turn it paused before, then the turn just made. Then it speaks the step ahead with
 its distance in its spoken wording (`resumeLine`: "In half a mile, make a U-turn"), bare inside
-`RESUME_BARE_M` (60 m); auto-resume does the same. Auto-resume is armed by the stop: a stationary or off-route fix sets
+`RESUME_BARE_M` (60 m); auto-resume does the same. A quiet step ahead (a rename, 4.6, Guidance)
+is passed over for the next step that speaks (`NavEngine.resumeStep`), whose bands are the ones
+counted as said, and the arrival ahead is said as its approach is ("In 300 meters, your
+destination will be on the right", `destinationWillBe`): the arrive step's own text is the line on
+arriving, and in French and German "Dans 300 mètres, vous êtes arrivé à destination" said it had
+happened. Auto-resume is armed by the stop: a stationary or off-route fix sets
 `autoResumeArmed`, and then `AUTO_RESUME_HITS` (3) consecutive moving, on-route fixes going
 within `AUTO_RESUME_DEG` (45) of the route's own way there (`routeWayAt`) resume, so driving across
 the route does not. Without the arming step a pause taken at speed would resume itself three

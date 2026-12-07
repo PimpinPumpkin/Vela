@@ -1285,7 +1285,7 @@ object NavEngine {
         return (0 until i).sumOf { ms[it].distanceMeters }
     }
 
-    private fun nextSpoken(ms: List<Maneuver>, from: Int): Int {
+    internal fun nextSpoken(ms: List<Maneuver>, from: Int): Int {
         var j = from
         while (j < ms.lastIndex && quiet(ms, j)) j++
         return j
@@ -1535,12 +1535,29 @@ object NavEngine {
         while (k < last && manAlong[k] <= alongM) k++
         val toNext = (manAlong[k] - alongM).coerceAtLeast(0.0)
         val pace = (speedMps ?: 0.0).coerceAtLeast(MIN_PACE_MPS)
+        // A quiet step ahead says nothing: the resume line says the step after it that speaks
+        // ([resumeStep]), whose bands are the ones taken as said, looked at past the quiet one.
+        val j = resumeStep(route, k, ahead = -1)
+        val toSaid = (manAlong[j] - alongM).coerceAtLeast(0.0)
+        val said = bandsWithin(toSaid, speedMps ?: 0.0)
+        // Kept as the step looked at past the quiet one, and taken up when the car reaches it,
+        // with the dial off too: the resume line said it.
         return state.copy(
             traveledM = alongM, stepIndex = k, distanceToNextManeuver = toNext,
-            spoken = bandsWithin(toNext, speedMps ?: 0.0), chainedStep = -1,
-            offRoute = false, offRouteHits = 0, reacquireHits = 0,
-            earlySaidStep = if (toNext - VoiceDials.exitEarlyM() < pace * BAND_MERGE_S) k else state.earlySaidStep,
+            spoken = if (j == k) said else emptySet(), chainedStep = -1,
+            aheadStep = if (j != k) j else -1, aheadSpoken = if (j != k) said else emptySet(),
+            offRoute = false, offRouteHits = 0, reacquireHits = 0, retryReroute = false,
+            earlySaidStep = if (toSaid - VoiceDials.exitEarlyM() < pace * BAND_MERGE_S) j else state.earlySaidStep,
         )
+    }
+
+    /** The step a resumed drive names with step [k] in hand: the step looked at past it ([ahead],
+     *  [NavState.aheadStep]) or the next that speaks when [k] is quiet, else [k]. */
+    internal fun resumeStep(route: Route, k: Int, ahead: Int): Int {
+        val ms = route.maneuvers
+        if (k !in ms.indices) return k
+        if (ahead > k && ahead <= ms.lastIndex) return ahead
+        return if (k < ms.lastIndex && quiet(ms, k)) nextSpoken(ms, k) else k
     }
 
     /** The farthest apart two routes' steps may be and still be the same turn ([carrySaid]), and

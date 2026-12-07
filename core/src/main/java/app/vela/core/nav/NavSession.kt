@@ -1150,10 +1150,16 @@ class NavSession @Inject constructor(
      *  half a mile off. Inside [RESUME_BARE_M] it is said bare, as a turn-now line is. */
     private fun resumeLine(): String {
         val st = _state.value
-        val m = st.route?.maneuvers?.getOrNull(st.nav.stepIndex) ?: return st.maneuverText
-        val line = m.spokenInstruction()
-        val d = st.nav.distanceToNextManeuver
+        val route = st.route ?: return st.maneuverText
+        // Past a quiet step (a rename the voice never says), the step after it that speaks.
+        val k = NavEngine.resumeStep(route, st.nav.stepIndex, st.nav.aheadStep)
+        val m = route.maneuvers.getOrNull(k) ?: return st.maneuverText
         val nav = app.vela.core.i18n.NavStringsRegistry.current()
+        // The arrival ahead is said as the approach to it is: its text is the line on arriving
+        // ("Vous êtes arrivé à destination"), which with a distance said it had happened.
+        val line = if (m.type == ManeuverType.ARRIVE) nav.destinationWillBe(when (m.side) { "left" -> true; "right" -> false; else -> null })
+            else m.spokenInstruction()
+        val d = st.nav.distanceToNextManeuver + if (k != st.nav.stepIndex) NavEngine.gapAlong(route, st.nav.stepIndex, k) else 0.0
         return if (d > RESUME_BARE_M) nav.inThen(nav.spokenDistance(d, lastImperial), line) else line
     }
 

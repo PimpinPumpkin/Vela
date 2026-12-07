@@ -413,6 +413,8 @@ off the list when it has been.
   (SPEC 4.6, `retryReroute`): unit tests. Not yet seen on the car screen or the wake screen.
 - A drive's start and end clear a failed offline reroute's "No signal" (SPEC 7.1a, No signal
   off the route): a unit test. Not yet seen on a phone.
+- A resumed drive names the turn past a rename ahead, and the destination's side when only the
+  arrival is ahead (SPEC 4.6, Pause, `resumeStep`): unit tests. Not yet heard on a drive.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

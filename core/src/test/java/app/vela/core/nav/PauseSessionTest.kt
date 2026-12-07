@@ -13,6 +13,7 @@ import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.voice.VoiceGuide
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -165,6 +166,59 @@ class PauseSessionTest {
         assertTrue("$after", after.isNotEmpty() && after.first().contains("Pine Street"))
         assertTrue("$after", after.none { it.contains("Oak Avenue") || it.contains("Elm Street") })
         s.stop()
+    }
+
+    @Test fun `a drive resumed before a rename says the turn after it, not the rename`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 0, lines)
+        // East on Covell Boulevard, renamed Russell Boulevard at 300 m, left onto Oak Avenue at 700 m.
+        val poly = (0..70).map { at(it * 10.0, 0.0) } + (1..40).map { at(700.0, it * 10.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), 300.0, 30.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.STRAIGHT, "Continue onto Russell Boulevard", at(300.0, 0.0), 400.0, 40.0, road = "Russell Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Oak Avenue", at(700.0, 0.0), 400.0, 40.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        s.start(Route(poly, listOf(RouteLeg(1100.0, 110.0, null, ms)), 1100.0, 110.0, null), poly.last(), "Davis Depot")
+        for (x in 0..5) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        s.setPaused(true)
+        for (x in 6..20) s.onLocation(at(x * 10.0, 0.0), speedMps = 0.0, accuracyM = 5.0, bearingDeg = 90.0)
+        val before = lines.size
+        s.setPaused(false)
+        val said = lines.drop(before)
+        assertEquals("$said", 1, said.size)
+        assertEquals("In 500 meters, Turn left onto Oak Avenue", said.single())
+        // Its far line was the resume line: driving on toward the rename says nothing more of it.
+        for (x in 21..28) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("${lines.drop(before)}", lines.drop(before + 1).none { it.contains("Oak Avenue") || it.contains("Russell") })
+        s.stop()
+    }
+
+    @Test fun `a drive resumed with only the arrival ahead says where the destination will be`() {
+        NavStringsRegistry.setLocale(Locale.FRENCH)
+        try {
+            val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+            val s = session(AtomicInteger(), answerDelayMs = 0, lines)
+            val poly = (0..100).map { at(it * 10.0, 0.0) }
+            val ms = listOf(
+                Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), 1000.0, 100.0, road = "Covell Boulevard"),
+                Maneuver(ManeuverType.ARRIVE, "Vous êtes arrivé à destination", poly.last(), 0.0, 0.0, side = "right"),
+            )
+            s.start(Route(poly, listOf(RouteLeg(1000.0, 100.0, null, ms)), 1000.0, 100.0, null), poly.last(), "Davis Depot")
+            for (x in 0..5) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+            s.setPaused(true)
+            for (x in 6..70) s.onLocation(at(x * 10.0, 0.0), speedMps = 0.0, accuracyM = 5.0, bearingDeg = 90.0)
+            val before = lines.size
+            s.setPaused(false)
+            val said = lines.drop(before)
+            assertEquals("$said", 1, said.size)
+            assertTrue(said.single(), said.single().endsWith("Votre destination sera sur votre droite"))
+            assertFalse(said.single(), said.single().contains("arrivé"))
+            s.stop()
+        } finally {
+            NavStringsRegistry.setLocale(Locale.ENGLISH)
+        }
     }
 
     @Test fun `a start planned again from away from the route speaks after a pause drops that replan`() {
