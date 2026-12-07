@@ -22,6 +22,9 @@ import app.vela.core.nav.NavSession
 import app.vela.core.nav.NavState
 import app.vela.core.nav.StepAudit
 import app.vela.core.nav.StepFit
+import app.vela.core.nav.CardFace
+import app.vela.core.nav.TurnCard
+import app.vela.core.util.RoadNameShort
 import app.vela.core.voice.VoiceGuide
 import java.io.File
 import java.security.MessageDigest
@@ -43,11 +46,17 @@ object DriveReplay {
         var blocks = 0; var inputs = 0; var derivedBlocks = 0; var spoken = 0; var recorded = 0; var same = 0
         var lanesNow = 0; var lanesRecorded = 0; var reroutes = 0; var reroutesRecorded = 0; var reroutesMatched = 0
         var stepsTouched = 0; var blocksTouched = 0; var arrivalSideChanged = 0
+        var lightsNow = 0; var lightsRecorded = 0
+        var cardsNow = 0; var cardsRecorded = 0; var cardsSame = 0
+        var previews = 0; var previewsSame = 0; var carNow = 0; var carRecorded = 0; var carSame = 0
         fun add(o: Stats) {
             blocks += o.blocks; inputs += o.inputs; derivedBlocks += o.derivedBlocks; spoken += o.spoken; recorded += o.recorded
             same += o.same; lanesNow += o.lanesNow; lanesRecorded += o.lanesRecorded; reroutes += o.reroutes
             reroutesRecorded += o.reroutesRecorded; reroutesMatched += o.reroutesMatched; stepsTouched += o.stepsTouched
             blocksTouched += o.blocksTouched; arrivalSideChanged += o.arrivalSideChanged
+            lightsNow += o.lightsNow; lightsRecorded += o.lightsRecorded
+            cardsNow += o.cardsNow; cardsRecorded += o.cardsRecorded; cardsSame += o.cardsSame
+            previews += o.previews; previewsSame += o.previewsSame; carNow += o.carNow; carRecorded += o.carRecorded; carSame += o.carSame
         }
     }
 
@@ -116,13 +125,14 @@ object DriveReplay {
     private val NEXT = Pass("lanesToNextFork") { _, l -> RouteGeometry.lanesToNextFork(l) }
 
     /** The passes the router that made a route runs on its steps after it answers, in its order
-     *  (RouteGeometry.parseOsrmRoute, ValhallaRouter, ObfRouteEngine, HybridRoute.stitch). Google's
-     *  own steps and the line named from tiles run none of them. */
+     *  (RouteGeometry.parseOsrmRoute, ValhallaRouter, ObfRouteEngine, HybridRoute.stitch, and
+     *  LineNamer for the line named from tiles). Google's own steps run none of them. */
     private fun chain(source: RouteSource): List<Pass> = when (source) {
         RouteSource.OSRM, RouteSource.OSRM_VIA_SNAP -> listOf(BENT, EXITS, RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD, NEXT)
         RouteSource.VALHALLA -> listOf(EXITS, RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD)
         RouteSource.OBF, RouteSource.GRAPHHOPPER -> listOf(RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD)
         RouteSource.GOOGLE_HYBRID -> listOf(MERGES, LANES, STAY, TOWARD, NEXT)
+        RouteSource.GOOGLE_LINE_NAMED -> listOf(STAY)
         else -> emptyList()
     }
 
@@ -174,7 +184,8 @@ object DriveReplay {
         val out = ArrayList<String>()
         val stats = Stats()
         out += "trip ${trip.id}"
-        out += "engine inputs ${if (exact) "recorded (N lines)" else "derived from the fixes"}, units ${if (imperial) "imperial" else "metric"}, mode $mode, blocks ${parsed.segments.size}, roads ${mask.roads}"
+        out += "engine inputs ${if (exact) "recorded (N lines)" else "derived from the fixes"}, units ${if (imperial) "imperial" else "metric"}, mode $mode, blocks ${parsed.segments.size}, roads ${mask.roads}" +
+            if (parsed.cards.isNotEmpty()) ", card lines ${parsed.cards.size}" else ""
         var prev: Triple<Route, NavState, LatLng?>? = null
         parsed.segments.forEachIndexed { i, seg ->
             val r = seg.route
@@ -198,12 +209,15 @@ object DriveReplay {
             var fitNote = "none"
             if (mode == TravelMode.DRIVE && now.drivable && now.hasRealSteps) {
                 val fit = StepFit.fit(now)
-                if (fit.changed) { fitNote = fit.note; now = fit.route }
+                // A step moved or dropped can change which fork comes next: its lanes are worked out
+                // again (GoogleMapsDataSource.onLine).
+                if (fit.changed) { fitNote = fit.note; now = RouteGeometry.lanesToNextFork(fit.route) }
             }
             now = NavEngine.withArrivalSide(now, parsed.dest)
             val sideNow = now.maneuvers.lastOrNull()?.takeIf { it.type == ManeuverType.ARRIVE }?.side ?: "none"
-            val sideRec = recorded.lastOrNull()?.takeIf { it.type == ManeuverType.ARRIVE }?.instruction?.let {
-                when { "on the left" in it -> "left"; "on the right" in it -> "right"; else -> "none" }
+            // The recorded side, or on a file from before it was kept, the one its words say.
+            val sideRec = recorded.lastOrNull()?.takeIf { it.type == ManeuverType.ARRIVE }?.let { a ->
+                a.side ?: when { "on the left" in a.instruction -> "left"; "on the right" in a.instruction -> "right"; else -> "none" }
             } ?: "none"
             if (sideNow != sideRec) stats.arrivalSideChanged++
             val (sa, sd) = delta(recorded, now.maneuvers)
@@ -215,11 +229,16 @@ object DriveReplay {
             }
             out += "  checks on the recorded steps: $checks"
             out += "  audit: ${StepAudit.check(now).summary()}"
-            out += "  steps ${recorded.size} recorded, ${now.maneuvers.size} now"
+            // The recorded marks are counted only on a file that has them, so an older file's line reads as it did.
+            val withLanes = recorded.count { it.lanes.isNotEmpty() }
+            val withLights = recorded.count { it.lightsBeforeM.isNotEmpty() || it.lightAtTurn }
+            val withStops = recorded.count { it.stopsBeforeM.isNotEmpty() || it.stopAtTurn }
+            out += "  steps ${recorded.size} recorded, ${now.maneuvers.size} now" +
+                if (withLanes + withLights + withStops > 0) ", $withLanes with lanes, $withLights with lights, $withStops with stop signs" else ""
             val left = recorded.map { stepKey(it) }.toMutableList()
             now.maneuvers.forEachIndexed { k, m ->
                 val mark = if (left.remove(stepKey(m))) " " else "+"
-                out += "  $mark s$k ${m.type} \"${mask.text(m.instruction)}\" ${mask.road(m.road) ?: "-"} ${mask.ref(m.ref) ?: "-"} ${bucket(m.distanceMeters)}"
+                out += "  $mark s$k ${m.type} \"${mask.text(m.instruction)}\" ${mask.road(m.road) ?: "-"} ${mask.ref(m.ref) ?: "-"} ${bucket(m.distanceMeters)}" + marks(m)
             }
             recorded.filter { stepKey(it) in left }.forEach { m -> if (left.remove(stepKey(m))) out += "  - ${m.type} \"${mask.text(m.instruction)}\" (recorded, not now)" }
 
@@ -228,12 +247,15 @@ object DriveReplay {
             stats.inputs += fs.size
             if (!exact) stats.derivedBlocks++
             out += "  drive: ${fs.size} inputs"
-            val (said, ended) = replay(now, fs, seg.reason, i, imperial, mode, prev)
+            val blockCards = parsed.cards.filter { it.segment == i }
+            val carCards = blockCards.filter { it.face.screen == CardFace.CAR }
+            val (said, ended) = replay(now, fs, seg.reason, i, imperial, mode, prev, carCards, cards = blockCards.isNotEmpty())
             prev = Triple(now, ended, fs.lastOrNull()?.loc)
             val pool = recSpoken.filter { it.first == i && it.second != rerouting }.map { mask.text(it.second) }.toMutableList()
             val recLines = pool.size
             var same = 0
             var lanes = 0
+            var lights = 0
             val recRe = recReroutes.filter { it.first == i }.map { it.second }.toMutableList()
             val recReCount = recRe.size
             var matched = 0
@@ -243,6 +265,7 @@ object DriveReplay {
                     val hit = pool.remove(text)
                     if (hit) same++
                     if (LANE.containsMatchIn(s.text)) lanes++
+                    if (LIGHT.containsMatchIn(s.text)) lights++
                     out += "    ${s.what} s${s.step} ${bucket(s.aheadM)} \"$text\" ${if (hit) "=" else "+"}"
                 }
                 is Said.Reroute -> {
@@ -251,36 +274,123 @@ object DriveReplay {
                     out += "    reroute asked at s${s.step}: " + (near?.let { "recorded ${kotlin.math.abs(it - s.t) / 1000} s away" } ?: "none recorded within ${REROUTE_MATCH_MS / 1000} s")
                 }
                 is Said.Arrived -> out += "    arrived"
+                is Said.Card -> Unit
             }
             for (t in recRe) out += "    recorded reroute not asked now (at s${said.lastOrNull { it.t <= t }?.step ?: 0})"
             if (i == parsed.segments.lastIndex && said.none { it is Said.Arrived }) out += "    not arrived"
             pool.groupingBy { it }.eachCount().forEach { (text, n) -> out += "    recorded only \"$text\"${if (n > 1) " x$n" else ""}" }
             val recLanes = recSpoken.count { it.first == i && LANE.containsMatchIn(it.second) }
+            val recLights = recSpoken.count { it.first == i && LIGHT.containsMatchIn(it.second) }
             val recRerouteLines = recSpoken.count { it.first == i && it.second == rerouting }
             val lines = said.count { it is Said.Line }
-            out += "  totals: spoken $lines now, $recLines recorded ($recRerouteLines more said $rerouting), $same the same | lane lines $lanes now, $recLanes recorded | reroutes ${said.count { it is Said.Reroute }} now, $recReCount recorded, $matched matched"
+            val lightPart = if (lights + recLights > 0) " | light and stop-sign lines $lights now, $recLights recorded" else ""
+            out += "  totals: spoken $lines now, $recLines recorded ($recRerouteLines more said $rerouting), $same the same | lane lines $lanes now, $recLanes recorded$lightPart | reroutes ${said.count { it is Said.Reroute }} now, $recReCount recorded, $matched matched"
             stats.spoken += lines; stats.recorded += recLines; stats.same += same; stats.lanesNow += lanes; stats.lanesRecorded += recLanes
+            stats.lightsNow += lights; stats.lightsRecorded += recLights
             stats.reroutes += said.count { it is Said.Reroute }; stats.reroutesRecorded += recReCount; stats.reroutesMatched += matched
+
+            // The cards: what today's card shows on the drive's inputs, beside the card lines.
+            compareCards(out, stats, mask, recorded, now, blockCards, said.filterIsInstance<Said.Card>())
         }
         return Result(out, stats)
     }
 
+    /** A step's marks, for the steps list: lanes as the file writes them, and how many lights and
+     *  stop signs, `at+` when the turn has its own. Empty when it has none (the arrival's side is
+     *  on the block's passes line). */
+    private fun marks(m: Maneuver): String = buildString {
+        if (m.lanes.isNotEmpty()) append(" lanes ").append(TripLog.encodeLanes(m.lanes))
+        if (m.lightsBeforeM.isNotEmpty() || m.lightAtTurn) append(" lights ").append(if (m.lightAtTurn) "at+" else "").append(m.lightsBeforeM.size)
+        if (m.stopsBeforeM.isNotEmpty() || m.stopAtTurn) append(" stops ").append(if (m.stopAtTurn) "at+" else "").append(m.stopsBeforeM.size)
+    }
+
+    // ---- The cards ----
+
+    /** A card as the summary prints it, masked: everything but the step index and the road being
+     *  driven, which is compared apart (a trip file has no folded renames to rebuild it from). */
+    private fun cardKey(f: CardFace, mask: DriveMask): String = buildString {
+        append(f.type.name).append(' ').append(f.band)
+        if (f.flags.isNotEmpty()) append(" [").append(f.flags.joinToString(",")).append(']')
+        append(" \"").append(mask.text(f.words)).append('"')
+        if (f.signs.isNotEmpty()) append(" signs ").append(f.signs.joinToString("/") { maskSign(it, mask) })
+        if (f.lanes.isNotEmpty()) append(" lanes ").append(if (f.lanes.startsWith("hint:")) "hint \"" + mask.text(f.lanes.removePrefix("hint:")) + "\"" else f.lanes)
+        if (f.then.isNotEmpty()) append(" then ").append(f.then.substringBefore(' ')).append(" \"").append(mask.text(f.then.substringAfter(' ', ""))).append('"')
+    }
+
+    private fun maskSign(label: String, mask: DriveMask): String =
+        if (label.startsWith("Exit ")) "Exit " + mask.text(label.removePrefix("Exit ")) else mask.ref(label) ?: "-"
+
+    /**
+     * Today's cards beside the recorded ones for one block. The phone's live cards and the car's
+     * come from the replay ([replay]) and are matched against the block's card lines as the spoken
+     * lines are, each kind on its own; a swiped-ahead step's card is built again from the same step
+     * of today's steps (by what it says, nearest the recorded index) and compared one to one.
+     */
+    private fun compareCards(out: MutableList<String>, stats: Stats, mask: DriveMask, recorded: List<Maneuver>, now: Route, cards: List<TripLog.Card>, said: List<Said.Card>) {
+        var cardCounts = 0 to 0
+        val recPhone = cards.filter { it.face.screen == CardFace.PHONE && "preview" !in it.face.flags }
+        val recPreview = cards.filter { it.face.screen == CardFace.PHONE && "preview" in it.face.flags }
+        val recCar = cards.filter { it.face.screen == CardFace.CAR }
+        // A file from before the card lines: nothing to print, so its summary reads as it did.
+        if (cards.isEmpty()) return
+        // A card line that differs from the one before only in what is not compared (the road
+        // being driven, a route object swapped for one with its lights marked) is one card.
+        fun dedup(keys: List<Pair<Int, String>>): List<Pair<Int, String>> = keys.filterIndexed { j, k -> j == 0 || keys[j - 1].second != k.second }
+        fun match(kind: String, nowFaces: List<CardFace>, recLines: List<TripLog.Card>): Int {
+            val now = dedup(nowFaces.map { it.step to cardKey(it, mask) })
+            val rec = dedup(recLines.map { it.face.step to cardKey(it.face, mask) })
+            val pool = rec.map { it.second }.toMutableList()
+            var same = 0
+            for ((step, k) in now) {
+                val hit = pool.remove(k)
+                if (hit) same++
+                out += "    $kind s$step $k ${if (hit) "=" else "+"}"
+            }
+            val left = pool.toMutableList()
+            for ((step, k) in rec) if (left.remove(k)) out += "    recorded $kind only s$step $k"
+            cardCounts = now.size to rec.size
+            return same
+        }
+        val phoneNow = said.filter { it.face.screen == CardFace.PHONE }.map { it.face }
+        val carNow = said.filter { it.face.screen == CardFace.CAR }.map { it.face }
+        val phoneSame = match("card", phoneNow, recPhone)
+        val (phoneN, phoneR) = cardCounts
+        cardCounts = 0 to 0
+        val carSame = if (recCar.isEmpty()) 0 else match("car card", carNow, recCar)
+        val (carN, carR) = cardCounts
+        // The swiped-ahead steps, built again from today's steps.
+        var previewSame = 0
+        for (c in recPreview) {
+            val f = c.face
+            val step = recorded.getOrNull(f.step)
+            val k = step?.let { st -> now.maneuvers.indices.filter { stepKey(now.maneuvers[it]) == stepKey(st) }.minByOrNull { kotlin.math.abs(it - f.step) } }
+            val m = k?.let { now.maneuvers[it] }
+            if (m == null || k == null) { out += "    preview s${f.step} ${cardKey(f, mask)} (step not there now)"; continue }
+            val approach = now.maneuvers.getOrNull(k - 1)?.distanceMeters
+            val face = TurnCard.phoneFace(
+                k, m.type, RoadNameShort.inText(m.instruction, m.road), m.road?.takeIf { it.isNotBlank() }?.let(RoadNameShort::shorten), m.shieldRef,
+                m.lanes, m.laneHint, null, null, null, null, approach ?: 0.0, TurnCard.LANE_SHOW_M, previewing = true,
+                offRoute = false, noSignal = false, track = false, banned = m.mayBeBanned, band = approach?.let { TripLog.band(it) } ?: f.band,
+            )
+            val a = cardKey(f, mask); val b = cardKey(face, mask)
+            if (a == b) previewSame++
+            out += if (a == b) "    preview s$k $b =" else "    preview s$k $b, recorded $a"
+        }
+        val recCur = recPhone.count { it.face.cur.isNotEmpty() }
+        out += "  cards: $phoneN now, $phoneR recorded, $phoneSame the same | swiped ahead ${recPreview.size}, $previewSame the same" +
+            " | car $carN now, $carR recorded, $carSame the same | road shield beside the distance on $recCur recorded"
+        stats.cardsNow += phoneN; stats.cardsRecorded += phoneR; stats.cardsSame += phoneSame
+        stats.previews += recPreview.size; stats.previewsSame += previewSame
+        stats.carNow += carN; stats.carRecorded += carR; stats.carSame += carSame
+    }
+
     private val LANE = Regex("\\blanes?\\b", RegexOption.IGNORE_CASE)
+    private val LIGHT = Regex("\\b(?:light|stop sign)\\b", RegexOption.IGNORE_CASE)
 
     private fun stepKey(m: Maneuver) = "${m.type}|${m.instruction}|${m.road}|${m.ref}"
 
-    /** A length as a band, so a printed summary carries no measured distance. */
-    private fun bucket(m: Double): String = when {
-        m < 30.0 -> "<30m"
-        m < 100.0 -> "<0.1km"
-        m < 200.0 -> "<0.2km"
-        m < 400.0 -> "<0.4km"
-        m < 800.0 -> "<0.8km"
-        m < 1600.0 -> "<1.6km"
-        m < 3200.0 -> "<3.2km"
-        m < 6400.0 -> "<6.4km"
-        else -> "far"
-    }
+    /** A length as a band, so a printed summary carries no measured distance (the card lines' bands). */
+    private fun bucket(m: Double): String = TripLog.band(m)
 
     /**
      * What the engine was handed on each block. A file with `N` lines gives them as they were. An
@@ -324,6 +434,8 @@ object DriveReplay {
         class Line(override val step: Int, override val t: Long, val what: String, val aheadM: Double, val text: String) : Said
         class Reroute(override val step: Int, override val t: Long) : Said
         class Arrived(override val step: Int, override val t: Long) : Said
+        /** A card today's code shows, when it changes. */
+        class Card(override val step: Int, override val t: Long, val face: CardFace) : Said
     }
 
     /**
@@ -334,11 +446,14 @@ object DriveReplay {
      * drive started or a reroute gave may say "Continue on" its first road ([NavState.startContinue]).
      * A block a re-check or a faster route swapped in starts from what the block before it ([prev]:
      * its route, its last state and where the car last was) said, as NavSession's swap does
-     * ([NavEngine.carrySaid]). Returns the lines and the state the block ended in.
+     * ([NavEngine.carrySaid]). With [cards] (the block has card lines), after each input the
+     * phone's card is built as `MapScreen`'s turn card is handed it, and the car's while the
+     * block's [carCards] say a car screen showed one; each is kept when it changes. Returns the
+     * lines and the state the block ended in.
      */
     private fun replay(
         route: Route, feeds: List<Feed>, reason: String?, block: Int, imperial: Boolean, mode: TravelMode,
-        prev: Triple<Route, NavState, LatLng?>? = null,
+        prev: Triple<Route, NavState, LatLng?>? = null, carCards: List<TripLog.Card> = emptyList(), cards: Boolean = false,
     ): Pair<List<Said>, NavState> {
         val ms = route.maneuvers
         if (ms.isEmpty()) return emptyList<Said>() to NavState()
@@ -363,6 +478,10 @@ object DriveReplay {
             if (opener != null) said += Said.Line(0, feeds.firstOrNull()?.t ?: 0L, "opener", ms.first().distanceMeters, opener)
             else openPending = drive
         }
+        var lastPhone: String? = null
+        var lastCar: String? = null
+        val carFrom = carCards.firstOrNull()?.t
+        val carTo = carCards.lastOrNull()?.t
         val movingFloor = when (mode) { TravelMode.WALK -> 0.6; TravelMode.BICYCLE -> 1.0; else -> 2.0 }
         val headingMin = when (mode) { TravelMode.WALK -> 0.6; TravelMode.BICYCLE -> 1.0; else -> NavEngine.HEADING_MIN_MPS }
         for (f in feeds) {
@@ -392,9 +511,56 @@ object DriveReplay {
                 else -> Unit
             }
             st = next
+            if (cards) phoneCard(route, st, f.speed)?.let { face ->
+                val p = TripLog.cardPayload(face.copy(cur = ""))
+                if (p != lastPhone) { lastPhone = p; said += Said.Card(face.step, f.t, face) }
+            }
+            if (carFrom != null && carTo != null && f.t >= carFrom - CAR_SLACK_MS && f.t <= carTo + CAR_SLACK_MS) {
+                val rec = carCards.lastOrNull { it.t <= f.t } ?: carCards.first()
+                carCard(route, st, rec.face)?.let { face ->
+                    val p = TripLog.cardPayload(face)
+                    if (p != lastCar) { lastCar = p; said += Said.Card(face.step, f.t, face) }
+                }
+            }
             if (next.arrived) break
         }
         return said to st
+    }
+
+    /** A car card is built from this long before the block's first car card line to this long after
+     *  its last: the car screen was up between them. */
+    private const val CAR_SLACK_MS = 2_000L
+
+    /** The phone's live card at [st] on [route], as `MapScreen.NavTurnBanner` hands it to the card:
+     *  the step's words with the road shortened (no romanizing), a roundabout's exit step skipped for
+     *  the "Then" row, the gate scaled by [speed]. */
+    private fun phoneCard(route: Route, st: NavState, speed: Double?): CardFace? {
+        val mans = route.maneuvers
+        if (mans.isEmpty()) return null
+        val live = st.stepIndex
+        val idx = live.coerceIn(0, mans.lastIndex)
+        val shown = mans[idx]
+        val skipRb = shown.type == ManeuverType.ROUNDABOUT && mans.getOrNull(idx + 1)?.type == ManeuverType.EXIT_ROUNDABOUT
+        val next = mans.getOrNull(idx + if (skipRb) 2 else 1)
+        val d = st.distanceToNextManeuver
+        return TurnCard.phoneFace(
+            idx, shown.type, RoadNameShort.inText(shown.instruction, shown.road),
+            shown.road?.takeIf { it.isNotBlank() }?.let(RoadNameShort::shorten), shown.shieldRef, shown.lanes, shown.laneHint,
+            next?.instruction?.let { RoadNameShort.inText(it, next.road) }, next?.type,
+            shown.distanceMeters + if (skipRb) (mans.getOrNull(idx + 1)?.distanceMeters ?: 0.0) else 0.0,
+            mans.getOrNull(live - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - d) },
+            d, TurnCard.laneShowM(speed), previewing = false, offRoute = st.offRoute, noSignal = false, track = false,
+            banned = shown.mayBeBanned, band = TripLog.band(d),
+        )
+    }
+
+    /** The car's card at [st] on [route], as `ActiveNavCarScreen` builds it, with the width and
+     *  lanes switch the recorded car card [rec] had. */
+    private fun carCard(route: Route, st: NavState, rec: CardFace): CardFace? {
+        val mans = route.maneuvers
+        val m = mans.getOrNull(st.stepIndex) ?: return null
+        val d = st.distanceToNextManeuver
+        return TurnCard.carFace(st.stepIndex, m, mans.getOrNull(st.stepIndex + 1), d, "narrow" in rec.flags, "lanesoff" !in rec.flags, false, TripLog.band(d))
     }
 
     // NavSession for its opener only: no fetch, no voice, never started.

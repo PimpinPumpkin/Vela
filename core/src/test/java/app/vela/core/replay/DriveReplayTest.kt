@@ -91,6 +91,9 @@ class DriveReplayTest {
         totals += "steps the passes change ${total.stepsTouched} in ${total.blocksTouched} blocks, arrival side differs from the recording in ${total.arrivalSideChanged} blocks"
         totals += "spoken ${total.spoken} now, ${total.recorded} recorded, ${total.same} the same"
         totals += "lane lines ${total.lanesNow} now, ${total.lanesRecorded} recorded"
+        totals += "light and stop-sign lines ${total.lightsNow} now, ${total.lightsRecorded} recorded"
+        totals += "cards ${total.cardsNow} now, ${total.cardsRecorded} recorded, ${total.cardsSame} the same; swiped ahead ${total.previews}, " +
+            "${total.previewsSame} the same; car ${total.carNow} now, ${total.carRecorded} recorded, ${total.carSame} the same"
         totals += "reroutes asked ${total.reroutes} now, ${total.reroutesRecorded} recorded, ${total.reroutesMatched} matched"
         totals += "time: read ${ms(t0, tRead)} ms, replay ${ms(tRead, tRun)} ms, diff ${ms(tRun, tDiff)} ms"
         totals += when {

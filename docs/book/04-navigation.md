@@ -944,7 +944,10 @@ updates to their steps. Each turn card, on the phone and on the car, is a line w
 shows changes: the distance as a band, the words, the badges, which lanes are drawn and which
 lit, the "Then" row, and whether it was a step swiped ahead. Notes say when the screen went off
 or on, when Settings, the turn glance screen or picture in picture covered the map, and when a
-car screen came or went.
+car screen came or went. The drive replay on a computer (`DriveReplayTest`) builds the cards
+today's code would show on the drive's own inputs and lists every one that differs from what the
+drive showed, so a card that changes is seen before it ships. The voice's light and lane lines
+come back from the recorded marks too.
 
 ## Limits
 

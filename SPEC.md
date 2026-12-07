@@ -4538,8 +4538,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   lit (`TurnCard.lanePicture`), or `hint:` and Google's lane words; `then` the "Then" row as the
   next step's type and its short text; `cur` the shield of the road being driven. A line is
   written when what a screen shows changes, never per frame: a gate of numbers, flags and
-  references comes first and only a change builds the line. The phone's card and the car's card
-  build it with the same `TurnCard` functions, the card's own rules.
+  references comes first and only a change builds the line. The phone's card, the car's card and
+  the replay build it with the same `TurnCard` functions, the card's own rules.
 - A `T` line after `RD` carries the congestion spans (`level:startMeters:lengthMeters;...`), so
   a replay paints the traffic the drive was shown.
 - Every nav decision is a `K` line written through `NavSession.onNote`, never with a
@@ -4602,28 +4602,40 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 - `DriveReplayTest` checks a change against every recorded drive, on demand:
   `-DvelaDrives=<folder>` (trip `.csv` files and `.zip` bundles, read in memory) and
   `-DvelaDrivesOut=<folder>`, both outside the repository. For each route block it runs the passes
-  the block's router runs on its steps (by `source=`), then `StepFit` and
-  `NavEngine.withArrivalSide`, over the recorded steps; then `NavEngine.update` over the block's
-  `N` lines with what `NavSession` passes it, opener first. A block a re-check or a faster route
-  swapped in (`heal`, `stand-in`, `faster`) starts from the block before it through
-  `NavEngine.carrySaid`, as the session's swap does. A file without `N` lines has its inputs
-  derived from the fixes as a replay derives them. Each trip becomes a masked summary
-  (`DriveMask`: road names as tags R1, R2, route numbers as shapes like `{I 2d}`, exit numbers and
-  numbers of three or more digits as shapes, any word outside the English nav phrases as W): the
-  steps, each line spoken beside the recorded `S` lines, lane lines, the arrival's side, and each
-  reroute asked beside the recorded `off-route` notes. A run is diffed against `<out>/accepted/` and
-  fails on any change; `-DvelaDrivesAccept=1` makes it the baseline.
+  the block's router runs on its steps (by `source=`: OSRM's eight and `lanesToNextFork`,
+  Valhalla's and the on-phone router's, the hybrid's `foldSameRoadMerges`, `foldTurnLanes`,
+  `stayOnForks`, `exitTowardNext` and `lanesToNextFork`, the tile-named line's `stayOnForks`),
+  then `StepFit` (and `lanesToNextFork` again when it moved a step) and
+  `NavEngine.withArrivalSide`, over the recorded steps with their recorded lanes, lights, stop
+  signs and side; then `NavEngine.update` over the block's `N` lines with what `NavSession` passes
+  it, opener first. A block a re-check or a faster route swapped in (`heal`, `stand-in`, `faster`)
+  starts from the block before it through `NavEngine.carrySaid`, as the session's swap does. A
+  file without `N` lines has its inputs derived from the fixes as a replay derives them. Each trip
+  becomes a masked summary (`DriveMask`: road names as tags R1, R2, route numbers as shapes like
+  `{I 2d}`, exit numbers and numbers of three or more digits as shapes, any word outside the
+  English nav phrases as W): the steps with their marks, each line spoken beside the recorded `S`
+  lines, lane lines, light and stop-sign lines, the arrival's side, and each reroute asked beside
+  the recorded `off-route` notes. A block with `C` lines also gets its cards: after each input the
+  replay builds the phone's card as `MapScreen`'s turn card is handed it, and the car's between
+  the block's first and last car card, each kept when it changes, and matches them against the
+  recorded cards by everything but the step index and the road shield beside the distance (a card
+  repeated with only those changed counts once). A swiped-ahead step's card is built again from
+  the same step of today's steps and compared one to one. A run is diffed against
+  `<out>/accepted/` and fails on any change; `-DvelaDrivesAccept=1` makes it the baseline. A file
+  from before the marks and the card lines summarizes as it did.
 - What `DriveReplayTest` cannot judge, because a trip file does not hold it: steps made from a live
   reply (Google's line and steps, the open router's answer, the map match, tile names, the
-  parking-lot word) and the route a reroute fetched; folded renames; on a file from before
-  2026-12-06 the steps' lanes, traffic lights and stop signs, so it says no lane line and no light
-  or stop-sign cue there; the stops of a trip through stops; the session's own lines and gates
-  (Rerouting, a stop reached, a faster route, camera and speed alerts, the reroute cooldown, the
-  back-on-course discard); whether a re-check would swap routes at all (it plays the recorded
-  swaps back, so `RouteHeal.partsNear` is never asked); and the drive's voice settings (it speaks
-  English with the defaults). A file from before 2026-12-06 saved its start block before
-  `NavSession.start` added the arrival's side, so it can end in a bare arrival where the drive
-  said the side; the summary's side is the one `withArrivalSide` gives.
+  parking-lot word) and the route a reroute fetched; folded renames, so not the road shield beside
+  the card's distance where a rename changes it; on a file from before 2026-12-06 the steps'
+  lanes, traffic lights and stop signs, so it says no lane line and no light or stop-sign cue there;
+  the stops of a trip through stops; the session's own lines and gates (Rerouting, a stop reached,
+  a faster route, camera and speed alerts, the reroute cooldown, the back-on-course discard);
+  whether a re-check would swap routes at all (it plays the recorded swaps back, so
+  `RouteHeal.partsNear` is never asked); a card's romanized names, the "No signal" card and the
+  way to a GPX track; and the drive's voice settings (it speaks English with the defaults). A file
+  from before 2026-12-06 saved its start block before `NavSession.start` added the arrival's side,
+  so it can end in a bare arrival where the drive said the side; the summary's side is the one
+  `withArrivalSide` gives.
 - Demo drive (pref `demo_drive`, off by default): `DemoTrace.fromRoute` turns a planned route
   into one `ReplayFix` per second and runs it down the same hermetic path. The drive keeps a
   realistic pace: each step at its length over its time (4.5 to 38 m/s; the route's average or
