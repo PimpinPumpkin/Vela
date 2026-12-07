@@ -734,6 +734,9 @@ object FrNavStrings : NavStrings {
     private fun frNum(x: Double): String = x.toString().replace('.', ',')
 }
 
+/** The head of German's destination lines, which [DeNavStrings.thenNext] turns round after "dann". */
+private const val DE_DEST_LIES = "Ihr Ziel liegt "
+
 object DeNavStrings : NavStrings {
     override fun ferry() = "Nehmen Sie die Fähre"
     override fun toTrackStart() = "Fahren Sie zum Start der Route"
@@ -784,19 +787,20 @@ object DeNavStrings : NavStrings {
     }
 
     // Germany is metric; the imperial branch is kept for parity. German uses a decimal COMMA ("1,2 km").
-    // Unit words are DATIVE, because the phrase is almost always spoken inside inThen ("In 400 Metern, …").
+    // Unit words are DATIVE, because the phrase is always spoken inside inThen ("In 400 Metern, …"),
+    // and so is one of them: "In einem Kilometer", "In einer Meile", not "In 1 Kilometer".
     override fun spokenDistance(meters: Double, imperial: Boolean): String = if (imperial) {
         val feet = meters * 3.28084
         if (feet < 800) "${(if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50)} Fuß"
         else {
             val miles = (meters / 1609.34 * 10).roundToInt() / 10.0
-            if (miles == 1.0) "1 Meile" else "${deNum(miles)} Meilen"
+            if (miles == 1.0) "einer Meile" else "${deNum(miles)} Meilen"
         }
     } else {
         if (meters < 950) "${(meters / 10).roundToInt() * 10} Metern"
         else {
             val km = (meters / 100).roundToInt() / 10.0
-            if (km == 1.0) "1 Kilometer" else "${deNum(km)} Kilometern"
+            if (km == 1.0) "einem Kilometer" else "${deNum(km)} Kilometern"
         }
     }
 
@@ -805,7 +809,7 @@ object DeNavStrings : NavStrings {
     override fun arrived(): String = "Sie haben Ihr Ziel erreicht"
 
     override fun destinationSide(left: Boolean): String = if (left) "Ihr Ziel befindet sich links" else "Ihr Ziel befindet sich rechts"
-    override fun destinationWillBe(left: Boolean?): String = left?.let { "Ihr Ziel liegt ${deStopSide(it)}" } ?: destinationAhead()
+    override fun destinationWillBe(left: Boolean?): String = left?.let { "$DE_DEST_LIES${deStopSide(it)}" } ?: destinationAhead()
 
     override fun startNav(firstInstruction: String): String = "Navigation wird gestartet. $firstInstruction"
 
@@ -822,7 +826,12 @@ object DeNavStrings : NavStrings {
 
     override fun intoLot(turnLeft: Boolean): String = "Biegen Sie ${if (turnLeft) "links" else "rechts"} auf den Parkplatz ab"
 
-    override fun thenNext(instruction: String, next: String): String = "$instruction, dann " + next.replaceFirstChar { it.lowercase() }
+    // The verb comes right after "dann": an instruction already starts with it ("dann biegen Sie
+    // links ab"), the destination line does not ("Ihr Ziel liegt links" is "dann liegt Ihr Ziel
+    // links"), and "Ihr" keeps its capital.
+    override fun thenNext(instruction: String, next: String): String =
+        next.removePrefix(DE_DEST_LIES).takeIf { it != next }?.let { "$instruction, dann liegt Ihr Ziel $it" }
+            ?: ("$instruction, dann " + next.replaceFirstChar { it.lowercase() })
 
     override fun intoLotThen(turnLeft: Boolean, label: String, left: Boolean?): String =
         "Biegen Sie ${if (turnLeft) "links" else "rechts"} auf den Parkplatz ab, dann liegt ${label.ifBlank { "Ihr Zwischenstopp" }} ${deStopSide(left)}"
@@ -834,7 +843,7 @@ object DeNavStrings : NavStrings {
         else "Schnellere Route verfügbar, spart etwa $minutes Minuten"
     override fun stopsNotIncluded(): String = "Ihre Zwischenstopps konnten nicht aufgenommen werden. Ich versuche es weiter."
     override fun leftYourRoute(): String = "Sie haben Ihre Route verlassen. Ich nehme den schnellsten Weg."
-    override fun destinationAhead(): String = "Ihr Ziel liegt voraus"
+    override fun destinationAhead(): String = "${DE_DEST_LIES}voraus"
 
     override fun voiceTest(): String = "Die Sprachausgabe ist aktiviert. Biegen Sie in 400 Metern rechts ab."
 

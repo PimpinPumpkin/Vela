@@ -237,6 +237,18 @@ class NavStringsTest {
             EnNavStrings.useLanesToDo(LaneSide.RIGHT, 2, "Take exit 52 toward Davis"))
     }
 
+    @Test fun `german says one kilometer in the dative and puts the verb first after dann`() {
+        val de = DeNavStrings
+        val turn = de.phrase("turn", "left", "Elm St", null, null, null)
+        assertEquals("In einem Kilometer, $turn", de.inThen(de.spokenDistance(1000.0, false), turn))
+        assertEquals("einer Meile", de.spokenDistance(1609.34, true))
+        assertEquals("1,5 Kilometern", de.spokenDistance(1500.0, false))
+        assertEquals("$turn, dann liegt Ihr Ziel rechts", de.thenAfter(turn, de.destinationWillBe(false)))
+        assertEquals("$turn, dann liegt Ihr Ziel voraus", de.thenNext(turn, de.destinationWillBe(null)))
+        // A turn starts with its verb already.
+        assertEquals("$turn, dann biegen Sie rechts ab", de.thenNext(turn, "Biegen Sie rechts ab"))
+    }
+
     @Test fun `other languages keep the written ref`() {
         assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
         assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))
