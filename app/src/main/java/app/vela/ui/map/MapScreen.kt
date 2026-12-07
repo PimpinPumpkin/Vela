@@ -4043,7 +4043,8 @@ private fun MapSurface(
             }
         },
         // The street the next TURN enters, in a blue bubble with its tail on the corner: the name
-        // right where you turn, the way Google labels it (turnCalloutFor).
+        // right where you turn, the way Google labels it, with the turn's light or stop sign in it
+        // (turnCalloutFor).
         navTurnCallout = if (turnCalloutRoad == null) null else remember(state.activeRoute, state.nav.stepIndex, state.roadNameLatin, state.trafficControls, state.flockCameras) {
             val label = turnCalloutRoad.let { r ->
                 if (state.roadNameLatin.isEmpty()) r
@@ -4051,7 +4052,7 @@ private fun MapSurface(
             }
             turnCalloutFor(
                 state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex), state.activeRoute?.polyline.orEmpty(), label,
-                state.trafficControls.map { it.loc } + state.flockCameras.map { it.loc },
+                state.trafficControls, state.flockCameras,
             )
         },
         inNavOverview = state.inNavOverview,

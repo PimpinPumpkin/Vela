@@ -213,8 +213,31 @@ hidden after the change for as far as you had already driven.
 
 The street the next turn enters gets a blue callout with its tail on the corner. The bubble reaches
 away from the turn, right of the corner for a left and left of it for a right, so it never sits on
-the turn arrow. A light, stop sign or camera on the corner moves the bubble 32 dp on screen along
-the cross street, away from the turn, the same at every zoom; the tail stays on the corner. When
+the turn arrow.
+
+When the route marks the turn at a light or a stop sign and the map draws one of that kind within
+30 m of the corner, the bubble shows it, the light first, and the map leaves that sign out until
+the turn is passed. A mark with nothing drawn there shows nothing, so the bubble never shows a
+light on a corner the map gives a stop sign. The route's marks come from "Lights and stop signs in
+directions", so with it off, or in a language with no light phrase, the bubble is plain. The
+`turnBubbleControl` dial turns the sign off for everyone.
+
+That bubble copies Google's layout: a white callout carries the tail, the sign stands in a square
+white tile at the tail's end, right over the corner it marks, and the blue pill with the name sits
+beside it. The proportions are Google's, measured on its own drive frames and applied to Vela's 19
+dp pill: the light's housing or the stop sign's red field 16 dp (0.84 of the pill), 3 dp from the
+callout's edge and 2 dp from the pill, with 2 dp of white around the pill. The sign is the map's
+own art with Google's rings added: a white ring 0.09 of the housing or field, inside a near-black
+line around the light and a thin dark red one around the stop sign, so it reads against the white
+and the blue. The rings make the whole sign about 20 dp. The pill and the name are the plain
+bubble's. The callout is white on a light map and pale blue on a dark one, rimmed by a faint dark
+shadow, darkest under it, as Google's is. Because the tile must sit at a fixed end and stay the
+same size however long the name is, the whole bubble is drawn as one image for the turn, and again
+if it has to reach the other way at the screen's edge. Android lays out the name, so a long name
+breaks into balanced lines and a right-to-left name reads right.
+
+Any other light, stop sign or camera on the corner moves the bubble 32 dp on screen along the
+cross street, away from the turn, the same at every zoom; the tail stays on the corner. When
 its side would run off the screen, the bubble reaches the other way until its own side has room
 again, checked every 150 ms against its measured width. A ramp, fork or keep whose
 instruction names a numbered exit gets a green one `EXIT_CALLOUT_AHEAD_M = 70` m past the

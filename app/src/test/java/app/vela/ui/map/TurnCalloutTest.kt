@@ -1,10 +1,14 @@
 package app.vela.ui.map
 
+import app.vela.core.config.TuneOverride
+import app.vela.core.data.AlprCamera
+import app.vela.core.data.TrafficControl
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.distanceTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,27 +23,104 @@ class TurnCalloutTest {
     private fun line(left: Boolean) = (0..30).map { pt(0.0, it * 10.0) } + (1..20).map { pt(if (left) -it * 10.0 else it * 10.0, 300.0) }
 
     private fun turn(type: ManeuverType) = Maneuver(type, "Turn onto Oak Avenue", pt(0.0, 300.0), 200.0, 20.0, road = "Oak Avenue")
+    private fun light(e: Double, n: Double) = TrafficControl(pt(e, n), TrafficControl.Kind.SIGNAL)
+    private fun stop(e: Double, n: Double) = TrafficControl(pt(e, n), TrafficControl.Kind.STOP)
 
     @Test fun `a left turn's bubble reaches right from the corner`() {
-        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList())!!
+        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList(), emptyList())!!
         assertEquals(TurnCallout.RIGHT, c.side)
         assertTrue(c.at.distanceTo(pt(0.0, 300.0)) < 1.0)
-        assertEquals(TurnCallout.LEFT, turnCalloutFor(turn(ManeuverType.SHARP_RIGHT), line(left = false), "Oak Avenue", emptyList())!!.side)
+        assertEquals(TurnCallout.LEFT, turnCalloutFor(turn(ManeuverType.SHARP_RIGHT), line(left = false), "Oak Avenue", emptyList(), emptyList())!!.side)
     }
 
     @Test fun `a light on the corner keeps the tail there and nudges the bubble along the cross street away from the turn`() {
-        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", listOf(pt(0.0, 300.0)))!!
+        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
         // The new street runs west; the bubble is moved east on screen, a few dp, at any zoom.
         assertTrue(c.at.distanceTo(pt(0.0, 300.0)) < 1.0)
         assertEquals(90.0, c.nudgeDeg!!, 1.0)
-        val r = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", listOf(pt(0.0, 300.0)))!!
+        val r = turnCalloutFor(turn(ManeuverType.TURN_RIGHT), line(left = false), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
         assertEquals(270.0, r.nudgeDeg!!, 1.0)
         // Clear of anything, no nudge.
-        assertEquals(null, turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList())!!.nudgeDeg)
+        assertEquals(null, turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", emptyList(), emptyList())!!.nudgeDeg)
+    }
+
+    @Test fun `a turn at a light shows it in the bubble, and the corner's drawn light is the one it shows`() {
+        val at = turn(ManeuverType.TURN_LEFT).copy(lightAtTurn = true)
+        val c = turnCalloutFor(at, line(left = true), "Oak Avenue", listOf(light(6.0, 292.0), light(0.0, 340.0)), emptyList())!!
+        assertEquals(TurnCallout.LIGHT, c.control)
+        assertEquals(pt(6.0, 292.0), c.controlAt)
+        // Not drawn on the map, so not dodged: the tail on the corner and no nudge.
+        assertEquals(null, c.nudgeDeg)
+        assertTrue(c.at.distanceTo(pt(0.0, 300.0)) < 1.0)
+    }
+
+    @Test fun `a light the map does not draw on the corner leaves the bubble plain`() {
+        val at = turn(ManeuverType.TURN_LEFT).copy(lightAtTurn = true)
+        // 40 m back is another junction's light, and it stays on the map.
+        val c = turnCalloutFor(at, line(left = true), "Oak Avenue", listOf(light(0.0, 260.0)), emptyList())!!
+        assertEquals(null, c.control)
+        assertEquals(null, c.controlAt)
+        assertEquals(null, turnCalloutFor(at, line(left = true), "Oak Avenue", emptyList(), emptyList())!!.control)
+    }
+
+    @Test fun `a corner the route marks at a light and a stop sign but the map draws only the sign shows the sign`() {
+        val at = turn(ManeuverType.TURN_RIGHT).copy(lightAtTurn = true, stopAtTurn = true)
+        val c = turnCalloutFor(at, line(left = false), "Oak Avenue", listOf(stop(0.0, 290.0)), emptyList())!!
+        assertEquals(TurnCallout.STOP, c.control)
+        assertEquals(pt(0.0, 290.0), c.controlAt)
+    }
+
+    @Test fun `a light on the corner the route does not call the turn's keeps the bubble plain`() {
+        val c = turnCalloutFor(turn(ManeuverType.TURN_LEFT), line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
+        assertEquals(null, c.control)
+        assertEquals(null, c.controlAt)
+        assertEquals(90.0, c.nudgeDeg!!, 1.0)
+    }
+
+    @Test fun `a stop sign at the turn shows in the bubble, and a light wins over it`() {
+        val atStop = turn(ManeuverType.TURN_RIGHT).copy(stopAtTurn = true)
+        val s = turnCalloutFor(atStop, line(left = false), "Oak Avenue", listOf(stop(0.0, 290.0)), emptyList())!!
+        assertEquals(TurnCallout.STOP, s.control)
+        assertEquals(pt(0.0, 290.0), s.controlAt)
+        assertEquals(null, s.nudgeDeg)
+        // Both: the light, as the voice says it; the sign stays drawn and the bubble steps off it.
+        val both = turnCalloutFor(atStop.copy(lightAtTurn = true), line(left = false), "Oak Avenue", listOf(stop(0.0, 290.0), light(0.0, 300.0)), emptyList())!!
+        assertEquals(TurnCallout.LIGHT, both.control)
+        assertEquals(pt(0.0, 300.0), both.controlAt)
+        assertEquals(270.0, both.nudgeDeg!!, 1.0)
+    }
+
+    @Test fun `a camera on the corner still moves a bubble that shows the light`() {
+        val at = turn(ManeuverType.TURN_LEFT).copy(lightAtTurn = true)
+        val c = turnCalloutFor(at, line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), listOf(AlprCamera(pt(3.0, 303.0))))!!
+        assertEquals(TurnCallout.LIGHT, c.control)
+        assertEquals(90.0, c.nudgeDeg!!, 1.0)
+    }
+
+    @Test fun `the sign's tile sits at the tail's end, or where the language starts reading over a centered tail`() {
+        assertTrue(turnTileLeft(TurnCallout.RIGHT, rtl = false))
+        assertTrue(turnTileLeft(TurnCallout.RIGHT, rtl = true))
+        assertFalse(turnTileLeft(TurnCallout.LEFT, rtl = false))
+        assertFalse(turnTileLeft(TurnCallout.LEFT, rtl = true))
+        assertTrue(turnTileLeft(TurnCallout.CENTER, rtl = false))
+        assertFalse(turnTileLeft(TurnCallout.CENTER, rtl = true))
+    }
+
+    @Test fun `the dial at 0 keeps the bubble plain and stepping off the corner's light`() {
+        TuneOverride.reader = { key -> if (key == "turnBubbleControl") 0.0 else null }
+        try {
+            val at = turn(ManeuverType.TURN_LEFT).copy(lightAtTurn = true)
+            val c = turnCalloutFor(at, line(left = true), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
+            assertEquals(null, c.control)
+            assertEquals(null, c.controlAt)
+            assertEquals(90.0, c.nudgeDeg!!, 1.0)
+        } finally {
+            TuneOverride.reader = null
+        }
     }
 
     @Test fun `a roundabout exit keeps its bubble over its tail, stepping into the new street`() {
-        val c = turnCalloutFor(turn(ManeuverType.EXIT_ROUNDABOUT), line(left = false), "Oak Avenue", listOf(pt(0.0, 300.0)))!!
+        val c = turnCalloutFor(turn(ManeuverType.EXIT_ROUNDABOUT), line(left = false), "Oak Avenue", listOf(light(0.0, 300.0)), emptyList())!!
         assertEquals(TurnCallout.CENTER, c.side)
         assertTrue("${c.at}", c.at.lng > pt(0.0, 300.0).lng)
     }

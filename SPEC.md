@@ -3173,7 +3173,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   with fresher traffic, or while a reroute is out, is not dropped: once no reroute is in flight,
   its marks go onto the route being driven when that still has the line and the steps the lookup
   began from (`NavSession.withLightsOf`). Dropped, the route would run without its light and
-  stop-sign cues to the end.
+  stop-sign cues to the end. The turn marks also put the light or stop sign in the turn's blue
+  street callout (4.9, Street callouts).
 - `NavEngine.lightCue` picks the cue for each line when it is spoken. A light counts as ahead when
   the car has at least `LIGHT_AHEAD_MIN_M` (20 m) to go to it. No line further out than
   `LIGHT_SPEAK_MAX_M` (800 m) gets a cue. The near line is the one said at the near band, or one
@@ -4764,6 +4765,8 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   With Zoom to the next turn the camera goes as far out as z12, where they do not draw.
 - A level crossing or hump within 25 m of a light or stop sign is drawn offset down and left
   (`CONTROL_NUDGE_PROP`). Camera badges nudge up and right.
+- During a drive the light or stop sign that the next turn's blue callout shows is left out of the
+  layer until the turn changes (4.9, Street callouts).
 - OSM maps signals more consistently than stop signs (Delaware's bake: 2,331 signals, 2,144
   stops), so a residential area can show lights and no signs.
 
@@ -4948,18 +4951,62 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`turnCalloutFor`). For a left the bubble reaches right of its tail, for a right it reaches
   left (`TurnCallout.side`, a bubble image with its tail at one end), so it stands over the
   cross street the car does not take: centered on the corner it covered the turn arrow's head.
-  It never yields. While a light, stop sign or camera is within 15 m of the corner, the tail stays
-  on the corner and the bubble moves `NAV_TURN_NUDGE_DP` (32 dp) on screen along the new street's
-  direction mirrored through the corner (`TurnCallout.nudgeDeg`, the layer's icon and text
+  It never yields. While a light, stop sign or camera that the bubble does not show is within 15 m
+  of the corner, the tail stays on the corner and the bubble moves `NAV_TURN_NUDGE_DP` (32 dp) on
+  screen along the new street's direction mirrored through the corner (`TurnCallout.nudgeDeg`, the layer's icon and text
   translate, anchored to the map), the same at every zoom. Stepped 20 m along the street instead,
   the bubble left the screen at the zoom the camera takes at a stop. A side bubble that would
   run off the screen's edge reaches the other way while its own side has no room
-  (`turnCalloutSide`: its text measured bold at 13.5 dp, at most 12 em, plus 18 dp; 8 dp kept to
-  the edge; checked every 150 ms, the feature re-sent only when the side changes). It goes back
-  once its own side has 16 dp more than it needs, so it does not flap, and a left turn near the
-  right edge keeps its whole street name. A roundabout's exit, bubble centered over its tail, steps into the new street
+  (`turnCalloutSide`: its text measured bold at 13.5 dp, at most 12 em, plus 18 dp, or the drawn
+  bubble's width at a light or stop sign; 8 dp kept to the edge; checked every 150 ms, the feature
+  re-sent only when the side changes). It goes back once its own side has 16 dp more than it
+  needs, so it does not flap, and a left turn near the right edge keeps its whole street name. A roundabout's exit, bubble centered over its tail, steps into the new street
   until 30 m clear (`TURN_CALLOUT_STEPS_M`, up to 60 m). That street leaves the white
   cross-street callouts.
+- A turn shows its light or stop sign in its blue callout (`TurnCallout.control`,
+  `turnControl`): the first the route marks at the turn (`Maneuver.lightAtTurn`, then
+  `stopAtTurn`, the voice's order) that the map also draws within `TURN_CALLOUT_CONTROL_M` (30 m,
+  the radius that makes a light the turn's own) of the corner. A mark with nothing of its kind
+  drawn there shows nothing: on the Davis fixture, 2nd St at H St is marked at a light and at a
+  stop sign, the map draws only the stop sign, and the bubble shows the sign. The marks exist
+  only with Lights and stop signs in directions on and in a language that has a light phrase
+  (4.6, Guidance), so the sign does too. The `turnBubbleControl` dial at 0 turns it off.
+- That bubble is laid out as Google Maps lays out its own (`turnCardBitmap`): a white callout holds
+  the sign in a square tile at the tail's end, over the corner it marks, and the blue pill with the
+  name beside it. A bubble reaching right has its tail and tile on the left, one reaching left on
+  the right (`turnTileLeft`), whatever the language. Measured on Google's night drive frames (1080
+  px wide, density 2.625), against its 86 px pill: the sign 14 px from the frame's edge and 8 px
+  from the pill, and 7 px of frame around the pill. Vela keeps its own pill (`TURN_CARD_PILL_DP`,
+  19 dp, the plain bubble's blue body, 50 px at density 2.625) and takes those ratios: 3 dp from
+  the frame's edge, 2 dp from the pill, 2 dp of frame. The sign is the map's own artwork
+  (`drawTrafficLight`, `drawStopSign`) with Google's rings, which the map's icons do not have:
+  Google's light has a white ring about 5 px wide around its 57 px housing (0.09 of it) inside a
+  near-black line about 1.75 px wide (0.03), and its stop sign a white ring about 5 px wide around
+  its 55 px red field (0.09) inside a dark red line about 2.5 px wide (0.04). Vela's light housing
+  and stop field are 16 dp (`TURN_CARD_GLYPH_DP`, 0.84 of the pill; `turnCardGlyphDp` tries another
+  size over adb) with rings in those proportions on top, so the whole sign is about 20 dp, and the
+  tile is as wide as the outlined stop sign, a light standing in its middle. The pill and name are
+  the plain bubble's: `#1A66D9`, white bold 13.5 dp, at most 12 em a line, 8 dp corners. The frame
+  is white on a light map and `#E8F0FE` on a dark one, with Google's faint dark rim: a shadow of
+  black at 50%, blurred 3 dp and 1.5 dp down (`TURN_CARD_SHADOW_DP`). Beside Google's frame the map
+  is about 12% darker at the top and sides and 37% darker under it, fading out over about 13 px
+  below and 4 px elsewhere. The name stays the street the turn enters: Google's turn bubbles name
+  it with no "at", and its one "at" bubble on that drive named a U-turn's cross street.
+- The whole bubble is one image drawn for the turn and for each side it reaches
+  (`vela-nav-turn-card-<side>`) and shown on `NAV_TURN_CARD_LAYER`, above the plain bubble's
+  layer, which leaves that feature out. Its tail's tip is `NAV_TURN_TAIL_DP` (9 dp) in from the
+  tile's end, inside `TURN_CARD_SHADOW_ROOM_DP` (7 dp) of clear room the image keeps for the shadow,
+  and the layer offsets it by both, so the tip lands on the corner. The room check takes the
+  callout's width without that room. Android lays
+  out the name in the system's bold face (the plain bubble's is the map's Noto Sans Bold), with
+  balanced line breaks in the app language's direction, so a right-to-left or Persian name reads
+  as it does elsewhere in the app. A bubble over its tail puts the tile where the app language
+  starts reading.
+- That drawn light or stop sign, the nearest of its kind to the corner, is
+  `TurnCallout.controlAt`. The controls layer leaves it out while the bubble shows it
+  (`navTurnHiddenControl`, `uploadControls`), so a corner never draws the same light twice, and
+  the bubble does not move off it. A level crossing or hump beside it keeps its offset. A light
+  the route does not mark at the turn stays on the map and the bubble stays plain.
 - A passed callout is let go when its anchor projects within 28 dp of the nav bar's top edge
   (`navBarTopPx`) or off either side, checked every `NAV_XLABEL_TICK_MS` (80 ms), with
   `NAV_XLABEL_DROP_BEHIND_M` (600 m) as the backstop.
@@ -10401,6 +10448,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitStopsMinZoom` | 15 | 15 to 18 | remote+adb | `OpenServiceDials.kt` | zoom transit stops are fetched from (the layer draws from 15, so it can only be raised) |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
+| `turnBubbleControl` | 1 | switch | remote+adb | `TurnCallout.kt` | the turn's light or stop sign in its blue street callout (4.9, Street callouts); 0 leaves the callout plain and the sign on the map |
+| `turnCardGlyphDp` | 16 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |

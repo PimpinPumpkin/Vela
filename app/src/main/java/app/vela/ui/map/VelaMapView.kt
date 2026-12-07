@@ -556,6 +556,9 @@ private var lastAccuracyM: Float? = null
 private var parkingApplied = false // distinguishes "never applied" from "applied null"
 private var lastAppliedSvPose: DoubleArray? = null // Street View pose identity-gate (same pattern)
 private var lastAppliedControls: List<app.vela.core.data.TrafficControl>? = null
+// The drawn light or stop sign the turn bubble shows in its text (TurnCallout.controlAt), left out
+// of the controls layer while the bubble is up.
+private var navTurnHiddenControl: LatLng? = null
 private var lastFlockControls: List<app.vela.core.data.TrafficControl>? = null
 private var lastAppliedFlock: List<app.vela.core.data.AlprCamera>? = null
 private var lastAppliedSpeedCams: List<app.vela.core.data.SpeedCamera>? = null
@@ -2250,7 +2253,7 @@ fun VelaMapView(
             ),
         )
     }
-    LaunchedEffect(navTurnCallout, styleRef, navMode) {
+    LaunchedEffect(navTurnCallout, styleRef, navMode, darkTheme) {
         val style = styleRef ?: return@LaunchedEffect
         // The source is made with the nav labels, which can land a moment after nav starts.
         var src = style.getSourceAs<GeoJsonSource>(NAV_TURN_SRC)
@@ -2261,16 +2264,42 @@ fun VelaMapView(
         }
         if (src == null) return@LaunchedEffect
         val c = navTurnCallout.takeIf { navMode }
-        fun upload(side: String?) = src.setGeoJson(
-            if (c == null || side == null) FeatureCollection.fromFeatures(emptyList())
-            else FeatureCollection.fromFeature(
-                Feature.fromGeometry(Point.fromLngLat(c.at.lng, c.at.lat)).apply {
-                    addStringProperty("name", c.label)
-                    addStringProperty("side", side)
-                },
-            ),
-        )
+        val d = context.resources.displayMetrics.density
+        // A turn at a light or a stop sign: the whole bubble is one image with the sign in a tile
+        // at the tail's end (turnCardBitmap), drawn again when the bubble changes sides.
+        val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        var cardW = 0f
+        fun card(side: String): String? {
+            val ctl = c?.control ?: return null
+            // The sign's height can be tried on a phone without a build (adb only).
+            val glyph = (app.vela.ui.AppTune.local("turnCardGlyphDp") ?: TURN_CARD_GLYPH_DP.toDouble()).coerceIn(10.0, TURN_CARD_GLYPH_MAX_DP.toDouble()).toFloat()
+            val bmp = turnCardBitmap(c.label, ctl, side, rtl, darkTheme, d, NAV_TURN_TEXT_DP, NAV_TURN_MAX_EM, NAV_TURN_TAIL_DP, glyph)
+            cardW = bmp.width - 2 * TURN_CARD_SHADOW_ROOM_DP * d
+            val id = "$NAV_TURN_CARD_IMG-$side"
+            style.addImage(id, bmp)
+            return id
+        }
+        fun upload(side: String?) {
+            val card = if (c == null || side == null) null else card(side)
+            src.setGeoJson(
+                if (c == null || side == null) FeatureCollection.fromFeatures(emptyList())
+                else FeatureCollection.fromFeature(
+                    Feature.fromGeometry(Point.fromLngLat(c.at.lng, c.at.lat)).apply {
+                        addStringProperty("name", c.label)
+                        addStringProperty("side", side)
+                        card?.let { addStringProperty(NAV_TURN_CARD_PROP, it) }
+                    },
+                ),
+            )
+        }
         upload(c?.side)
+        // The map's own glyph for that light or stop sign steps aside while the bubble shows it,
+        // so one corner never draws it twice. Re-sent only when the corner changes.
+        val hidden = c?.controlAt
+        if (hidden != navTurnHiddenControl) {
+            navTurnHiddenControl = hidden
+            lastAppliedControls?.let { runCatching { uploadControls(style, it) } }
+        }
         // A light, stop sign or camera on the corner: the bubble moves a fixed few dp along the
         // cross street, away from the turn (TurnCallout.nudgeDeg), the same on screen at any zoom.
         val off = c?.nudgeDeg?.let { d ->
@@ -2283,16 +2312,18 @@ fun VelaMapView(
                 PropertyFactory.iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_MAP),
                 PropertyFactory.textTranslateAnchor(Property.TEXT_TRANSLATE_ANCHOR_MAP),
             )
+            style.getLayer(NAV_TURN_CARD_LAYER)?.setProperties(
+                PropertyFactory.iconTranslate(off), PropertyFactory.iconTranslateAnchor(Property.ICON_TRANSLATE_ANCHOR_MAP),
+            )
         }
         // A bubble reaching off the screen's edge goes to the other side of its corner while
         // its own side has no room, and comes back once it does (user drive 2026-12-02: a left
         // turn near the right edge had its street name cut off). One point feature, re-sent
         // only when the side changes.
         if (c == null || c.side == TurnCallout.CENTER) return@LaunchedEffect
-        val d = context.resources.displayMetrics.density
-        val bubbleW = run {
-            val p = android.graphics.Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = 13.5f * d }
-            minOf(p.measureText(c.label), 12f * 13.5f * d) + NAV_TURN_BUBBLE_PAD_DP * d
+        val bubbleW = if (cardW > 0f) cardW else run {
+            val p = android.graphics.Paint().apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = NAV_TURN_TEXT_DP * d }
+            minOf(p.measureText(c.label), NAV_TURN_MAX_EM * NAV_TURN_TEXT_DP * d) + NAV_TURN_BUBBLE_PAD_DP * d
         }
         var shown = c.side
         while (true) {
@@ -7788,6 +7819,11 @@ private const val NAV_TURN_SRC = "vela-nav-turn-src"
 private const val NAV_TURN_LAYER = MapLayerOrder.NAV_TURN
 /** How far the turn bubble moves off a corner with a light, stop sign or camera on it, dp. */
 private const val NAV_TURN_NUDGE_DP = 32.0
+private const val NAV_TURN_CARD_LAYER = MapLayerOrder.NAV_TURN_CARD
+private const val NAV_TURN_CARD_IMG = "vela-nav-turn-card" // + "-" + side: the bubble of a turn at a light or stop sign
+private const val NAV_TURN_CARD_PROP = "card" // that image's id, on the feature of a turn at a light or stop sign
+private const val NAV_TURN_TEXT_DP = 13.5f // the turn bubble's text size
+private const val NAV_TURN_MAX_EM = 12f // the turn bubble's line width limit for the name, em
 // The turn bubble's room check (turnCalloutSide): text padding and tail, the gap kept to the
 // screen's edge, how much more room its own side needs before it goes back, and how often.
 private const val NAV_TURN_BUBBLE_PAD_DP = 18f
@@ -8353,7 +8389,7 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
             SymbolLayer(NAV_TURN_LAYER, NAV_TURN_SRC).withProperties(
                 PropertyFactory.textField(Expression.get("name")),
                 PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-                PropertyFactory.textSize(13.5f),
+                PropertyFactory.textSize(NAV_TURN_TEXT_DP),
                 PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
                 PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
@@ -8382,12 +8418,40 @@ private fun ensureNavRoadLabels(style: Style, on: Boolean, dark: Boolean, densit
                         Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(0.22f, -0.9f))),
                     ),
                 ),
-                PropertyFactory.textMaxWidth(12f),
+                PropertyFactory.textMaxWidth(NAV_TURN_MAX_EM),
                 // Like the exit callout, it never yields: it names the next thing you do.
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.textAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(false),
-            ),
+            ).withFilter(Expression.not(Expression.has(NAV_TURN_CARD_PROP))),
+        )
+    }
+    // The bubble of a turn at a light or a stop sign: one drawn image (turnCardBitmap), its tail's
+    // tip on the corner, NAV_TURN_TAIL_DP in from the end it reaches from, inside the clear room the
+    // image keeps for its shadow (TURN_CARD_SHADOW_ROOM_DP).
+    if (style.getLayer(NAV_TURN_CARD_LAYER) == null) {
+        style.addLayer(
+            SymbolLayer(NAV_TURN_CARD_LAYER, NAV_TURN_SRC).withProperties(
+                PropertyFactory.iconImage(Expression.get(NAV_TURN_CARD_PROP)),
+                PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_POINT),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconAnchor(
+                    Expression.match(
+                        Expression.get("side"), Expression.literal(Property.ICON_ANCHOR_BOTTOM),
+                        Expression.stop(TurnCallout.RIGHT, Property.ICON_ANCHOR_BOTTOM_LEFT), Expression.stop(TurnCallout.LEFT, Property.ICON_ANCHOR_BOTTOM_RIGHT),
+                    ),
+                ),
+                PropertyFactory.iconOffset(
+                    Expression.match(
+                        Expression.get("side"), Expression.literal(arrayOf(0f, TURN_CARD_SHADOW_ROOM_DP)),
+                        Expression.stop(TurnCallout.RIGHT, Expression.literal(arrayOf(-(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP), TURN_CARD_SHADOW_ROOM_DP))),
+                        Expression.stop(TurnCallout.LEFT, Expression.literal(arrayOf(TURN_CARD_SHADOW_ROOM_DP + NAV_TURN_TAIL_DP, TURN_CARD_SHADOW_ROOM_DP))),
+                    ),
+                ),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(false),
+            ).withFilter(Expression.has(NAV_TURN_CARD_PROP)),
         )
     }
     fun layer(id: String, tier: String, minZ: Float, fade: Pair<Float, Float>? = null) {
@@ -11596,29 +11660,7 @@ private fun applyData(
     // Traffic controls (lights + stop signs) → icon features. Identity-gated like markers/ambient so a
     // nav speedo tick doesn't re-tessellate them. Empty list clears the source (e.g. zoomed back out).
     if (trafficControls != lastAppliedControls) {
-        // A level crossing or a hump right at a light or a stop sign (a road meeting the tracks at a
-        // signal) drew its badge on the light: those get CONTROL_NUDGE_PROP, a screen offset down
-        // and to the left (the cameras' nudge goes up and right), user 2026-10-03.
-        val posts = trafficControls.filter { it.kind == app.vela.core.data.TrafficControl.Kind.SIGNAL || it.kind == app.vela.core.data.TrafficControl.Kind.STOP }
-        val controlsFc = FeatureCollection.fromFeatures(
-            trafficControls.map { ctl ->
-                Feature.fromGeometry(Point.fromLngLat(ctl.loc.lng, ctl.loc.lat)).apply {
-                    if ((ctl.kind == app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING || ctl.kind == app.vela.core.data.TrafficControl.Kind.SPEED_HUMP) &&
-                        posts.any { it.loc.distanceTo(ctl.loc) < FLOCK_NUDGE_M }
-                    ) addBooleanProperty(CONTROL_NUDGE_PROP, true)
-                    addStringProperty(
-                        "icon",
-                        when (ctl.kind) {
-                            app.vela.core.data.TrafficControl.Kind.STOP -> STOP_IMG
-                            app.vela.core.data.TrafficControl.Kind.SIGNAL -> SIGNAL_IMG
-                            app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING -> RAILX_IMG
-                            app.vela.core.data.TrafficControl.Kind.SPEED_HUMP -> HUMP_IMG
-                        },
-                    )
-                }
-            },
-        )
-        style.getSourceAs<GeoJsonSource>(CONTROLS_SRC)?.setGeoJson(controlsFc)
+        uploadControls(style, trafficControls)
         lastAppliedControls = trafficControls
     }
 
@@ -12123,48 +12165,50 @@ private fun parkingBitmap(): Bitmap {
     return bmp
 }
 
+
+/** The traffic controls layer's features: every drawn light, stop sign, level crossing and hump,
+ *  less the light or stop sign the turn bubble shows ([navTurnHiddenControl]). */
+private fun uploadControls(style: Style, trafficControls: List<app.vela.core.data.TrafficControl>) {
+    // A level crossing or a hump right at a light or a stop sign (a road meeting the tracks at a
+    // signal) drew its badge on the light: those get CONTROL_NUDGE_PROP, a screen offset down
+    // and to the left (the cameras' nudge goes up and right), user 2026-10-03. Measured from every
+    // light and sign, the one in the bubble too, so a badge does not move when the turn changes.
+    val posts = trafficControls.filter { it.kind == app.vela.core.data.TrafficControl.Kind.SIGNAL || it.kind == app.vela.core.data.TrafficControl.Kind.STOP }
+    val hidden = navTurnHiddenControl
+    val controlsFc = FeatureCollection.fromFeatures(
+        trafficControls.mapNotNull { ctl ->
+            if (ctl.loc == hidden && (ctl.kind == app.vela.core.data.TrafficControl.Kind.SIGNAL || ctl.kind == app.vela.core.data.TrafficControl.Kind.STOP)) return@mapNotNull null
+            Feature.fromGeometry(Point.fromLngLat(ctl.loc.lng, ctl.loc.lat)).apply {
+                if ((ctl.kind == app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING || ctl.kind == app.vela.core.data.TrafficControl.Kind.SPEED_HUMP) &&
+                    posts.any { it.loc.distanceTo(ctl.loc) < FLOCK_NUDGE_M }
+                ) addBooleanProperty(CONTROL_NUDGE_PROP, true)
+                addStringProperty(
+                    "icon",
+                    when (ctl.kind) {
+                        app.vela.core.data.TrafficControl.Kind.STOP -> STOP_IMG
+                        app.vela.core.data.TrafficControl.Kind.SIGNAL -> SIGNAL_IMG
+                        app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING -> RAILX_IMG
+                        app.vela.core.data.TrafficControl.Kind.SPEED_HUMP -> HUMP_IMG
+                    },
+                )
+            }
+        },
+    )
+    style.getSourceAs<GeoJsonSource>(CONTROLS_SRC)?.setGeoJson(controlsFc)
+}
+
 /** A small traffic-light housing (white-rimmed dark rounded rect + red/amber/green dots) for the
  *  map-drawn signal layer. Sized to read as a recognizable stoplight at a ~0.55 icon scale, z16+. */
 internal fun trafficLightBitmap(): Bitmap {
-    val w = 30
-    val h = 60
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263238.toInt() }
-    c.drawRoundRect(1f, 1f, w - 1f, h - 1f, 8f, 8f, white) // white rim for contrast on any basemap
-    c.drawRoundRect(3f, 3f, w - 3f, h - 3f, 6f, 6f, body)  // dark housing
-    val cx = w / 2f
-    val r = 6f
-    c.drawCircle(cx, h * 0.26f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE53935.toInt() })
-    c.drawCircle(cx, h * 0.50f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFB300.toInt() })
-    c.drawCircle(cx, h * 0.74f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF43A047.toInt() })
+    val bmp = Bitmap.createBitmap(LIGHT_ART_W, LIGHT_ART_H, Bitmap.Config.ARGB_8888)
+    drawTrafficLight(Canvas(bmp))
     return bmp
 }
 
 /** A small red stop-sign octagon (white rim + "STOP") for the map-drawn stop layer. */
 internal fun stopSignBitmap(): Bitmap {
-    val s = 46
-    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val cx = s / 2f
-    val cy = s / 2f
-    fun octagon(radius: Float) = Path().apply {
-        for (k in 0 until 8) {
-            val a = Math.toRadians(22.5 + k * 45)
-            val x = cx + radius * Math.cos(a).toFloat()
-            val y = cy + radius * Math.sin(a).toFloat()
-            if (k == 0) moveTo(x, y) else lineTo(x, y)
-        }
-        close()
-    }
-    c.drawPath(octagon(cx - 1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }) // rim
-    c.drawPath(octagon(cx - 4f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD32F2F.toInt() }) // red field
-    val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt(); textSize = 11f; textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-    }
-    c.drawText("STOP", cx, cy + 4f, label)
+    val bmp = Bitmap.createBitmap(STOP_ART, STOP_ART, Bitmap.Config.ARGB_8888)
+    drawStopSign(Canvas(bmp))
     return bmp
 }
 

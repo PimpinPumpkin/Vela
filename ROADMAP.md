@@ -527,6 +527,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### The drive's map
 
+- The turn's light or stop sign in its blue street bubble, in a white tile at the tail's end as
+  Google draws it, the map's own glyph at that corner left out while it shows (SPEC 4.9, Street
+  callouts): seen on an emulator in simulated Davis drives. Check on a phone and a real drive,
+  with a right-to-left name, a camera on the corner, and a bubble centered over its tail.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles
