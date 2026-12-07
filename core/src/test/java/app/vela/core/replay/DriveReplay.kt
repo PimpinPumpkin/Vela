@@ -113,15 +113,16 @@ object DriveReplay {
     private val LANES = Pass("foldTurnLanes") { p, l -> RouteGeometry.foldTurnLanes(p, l) }
     private val STAY = Pass("stayOnForks") { _, l -> RouteGeometry.stayOnForks(l) }
     private val TOWARD = Pass("exitTowardNext") { _, l -> RouteGeometry.exitTowardNext(l) }
+    private val NEXT = Pass("lanesToNextFork") { _, l -> RouteGeometry.lanesToNextFork(l) }
 
     /** The passes the router that made a route runs on its steps after it answers, in its order
      *  (RouteGeometry.parseOsrmRoute, ValhallaRouter, ObfRouteEngine, HybridRoute.stitch). Google's
      *  own steps and the line named from tiles run none of them. */
     private fun chain(source: RouteSource): List<Pass> = when (source) {
-        RouteSource.OSRM, RouteSource.OSRM_VIA_SNAP -> listOf(BENT, EXITS, RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD)
+        RouteSource.OSRM, RouteSource.OSRM_VIA_SNAP -> listOf(BENT, EXITS, RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD, NEXT)
         RouteSource.VALHALLA -> listOf(EXITS, RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD)
         RouteSource.OBF, RouteSource.GRAPHHOPPER -> listOf(RENAMES, MERGES, RAMPS, LANES, STAY, TOWARD)
-        RouteSource.GOOGLE_HYBRID -> listOf(MERGES, LANES, TOWARD)
+        RouteSource.GOOGLE_HYBRID -> listOf(MERGES, LANES, STAY, TOWARD, NEXT)
         else -> emptyList()
     }
 
