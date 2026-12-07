@@ -447,6 +447,22 @@ object DirectionsParser {
             }
         }
 
+    /** One of Google's steps as it words it: its point, the whole instruction from its `[14]`
+     *  parts with each name in braces ("At the roundabout, take the {2nd} exit onto {A40}"), and
+     *  the side of its ramp icon. */
+    internal data class StepText(val at: LatLng, val text: String, val rampLeft: Boolean?)
+
+    /** Every step of [route] as Google words it ([StepText]), in the reply's order. Kept beside the
+     *  captured world lines (`WorldLinesTest`), where Vela's own steps are compared with them. */
+    internal fun stepTexts(route: JsonElement): List<StepText> =
+        ArrayList<StepText>().also { out ->
+            forEachStep(route) { st, left ->
+                val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
+                val text = stepParts(st).joinToString("") { if (it.name) "{${it.text}}" else it.text }.replace(WS, " ").trim()
+                if (lat != null && lng != null && text.isNotEmpty()) out += StepText(LatLng(lat, lng), text, left)
+            }
+        }
+
     /** One step of a route: its instruction parts at `[14]` and its point at `[7][2]`. */
     private fun isStep(n: JsonElement?): Boolean {
         val a = n.arr() ?: return false

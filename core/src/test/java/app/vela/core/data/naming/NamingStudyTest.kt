@@ -356,9 +356,9 @@ class NamingStudyTest {
     }
 
     /**
-     * REAL GOOGLE LINES, replayed. Google's directions cannot be fetched from a desk, so lines are
-     * captured on a phone (adb shell setprop log.tag.VelaCapture DEBUG, plan a trip, read the
-     * VelaCapture lines) and kept in src/test/resources/google_lines/<name>.txt as an encoded
+     * REAL GOOGLE LINES, replayed. Lines are captured on a phone (adb shell setprop
+     * log.tag.VelaCapture DEBUG, plan a trip, read the VelaCapture lines), or from a desk Google
+     * answers with WorldLinesTest, and kept in src/test/resources/google_lines/<name>.txt as an encoded
      * polyline. Each is built into the hybrid the way the app does (the open router's route between
      * the line's ends, stretches, match with its checks, tiles, bare) and checked three ways:
      * StepAudit (steps against the line), the name check against the road pieces under the WHOLE

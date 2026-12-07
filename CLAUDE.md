@@ -616,6 +616,9 @@ files: every step of the captured lines, both modes. `-DvelaOne=<file name>` add
 inputs. A line with a `<name>.exits` beside it also has Google's exits from its reply. Probe tests that need a region file take `-DvelaObf=<folder>`.
 `RoadCenterTest.deskLine` (`-DvelaNudge=<file>`) nudges a captured line and writes it out for
 drawing.
+`WorldDrivesTest -DvelaWorld=1` drives the lines outside the US (`google_lines/world`) through
+the whole route building and a simulated drive and checks the country rules (SPEC 4.2, Checking a
+trip). It asks the FOSSGIS servers one request a second; faster, they refuse the machine.
 `DriveReplayTest -DvelaDrives=<folder> -DvelaDrivesOut=<folder>` (both outside the repo) replays every recorded drive against the accepted masked summaries (SPEC 4.10).
 
 Reading a shared trip (`SPEC.md` 4.10 has the line kinds): each route block's `RD` line says

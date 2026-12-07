@@ -82,6 +82,11 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaFeedProbe")?.let { systemProperty("velaFeedProbe", it) }
     System.getProperty("velaParity")?.let { systemProperty("velaParity", it) }
     System.getProperty("velaParityCase")?.let { systemProperty("velaParityCase", it) }
+    // World lines (WorldLinesTest, WorldDrivesTest): capture, the live replay, its answer cache.
+    System.getProperty("velaCapture")?.let { systemProperty("velaCapture", it) }
+    System.getProperty("velaWorld")?.let { systemProperty("velaWorld", it) }
+    System.getProperty("velaWorldOnly")?.let { systemProperty("velaWorldOnly", it) }
+    System.getProperty("velaWorldCache")?.let { systemProperty("velaWorldCache", it) }
     // Painted-roads bake (PaintedRoadsBakeTest): a whole state's streets need a big heap.
     System.getProperty("velaPaintIn")?.let { systemProperty("velaPaintIn", it); maxHeapSize = "20g" }
     System.getProperty("velaPaintOut")?.let { systemProperty("velaPaintOut", it) }

@@ -1518,7 +1518,8 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   is no roundabout's: its words do not say "roundabout", take a numbered exit ("At Gatwick
   Interchange, take the 2nd exit onto M23", a roundabout named for its place) or leave a
   parking lot ("Exit the parking lot toward West St"). Switch `googleRingNotExit` leaves the last
-  two in. The words before each name say what it is: after "exit" or "junction"
+  two in; on the 20 world lines (`google_lines/world`) they were 7 of 44 exits, each a false
+  one. The words before each name say what it is: after "exit" or "junction"
   the number, after "toward", "signs for" or "ramp to" a sign, after "for" or "onto" the road.
   Signs are written as the open router's are: route numbers, a colon, places ("I-5 N:
   Redding"). A sign that repeats the number is dropped. The reply is always `hl=en`.
@@ -2013,6 +2014,26 @@ expects the line to bend that way within 40 m, and expects a step within 60 m of
 step's source. `log.tag.VelaCapture DEBUG` logs Google's line for a trip. Captured lines live in
 `core/src/test/resources/google_lines/`, and `NamingStudyTest.replayCapturedLines` rebuilds and
 checks the route from each.
+
+Twenty lines outside the US are in `google_lines/world`, each with Google's exits and step names
+and every step's words and point (`google.steps`): Dublin, Sydney, Auckland, Mumbai, two in
+Johannesburg, the M25 and Birmingham with left-hand traffic; Berlin, Munich, Lyon, Paris,
+Amsterdam, Madrid, Rome, Toronto, Mexico City, Sao Paulo, Stockholm and Warsaw. They run between
+airports, stations and city centers. `WorldLinesTest.captureWorldLines` (`-DvelaCapture=<folder>`)
+asks for them the way the app does. Google gives no driving route in South Korea, so a trip in
+Seoul is the open router's alone.
+
+`WorldDrivesTest` (`-DvelaWorld=1`) runs those lines and the older ones outside the US through
+`GoogleMapsDataSource.directions`, with Google's reply rebuilt from the capture and the open
+services asked live, one request a second, their answers kept (`-DvelaWorldCache`). Then
+`StepAudit`, the turn card's shields, and a simulated drive (`DemoTrace`, `NavReplay` with quiet
+corners) in English and in the country's language where a `NavStrings` table has it, every line
+printed as written and as spoken. It fails on Interstate wording outside the US, on miles or feet
+where the signs are metric and the reverse, and on a roundabout drawn going round the wrong way
+for the side of the road. It lists where the steps differ from Google's: a roundabout exit
+counted differently, a turn the other way, a step missing, an exit without its number, Google's
+"junction" wording, a street named differently. `WorldRulesTest` holds the country rules that need
+no network: shields, units, roundabout direction and English route numbers abroad.
 
 ### 4.3 Avoids, walking and cycling
 
