@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -787,6 +788,19 @@ private fun LocationTestRow(on: Boolean, endsAt: Long, onStart: (Int) -> Unit, o
             modifier = Modifier.padding(top = 2.dp),
         )
         Spacer(Modifier.height(8.dp))
+        // Starting or stopping by key swaps the chips and Stop under the focus: it moves to
+        // whichever is drawn now, Stop or the first chip (docs/dpad.md, Traps).
+        val dpadMode = app.vela.ui.rememberDpadMode()
+        val swapFocus = remember { FocusRequester() }
+        var refocus by remember { mutableStateOf(false) }
+        LaunchedEffect(on) {
+            if (!refocus) return@LaunchedEffect
+            refocus = false
+            repeat(20) {
+                if (runCatching { swapFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+                kotlinx.coroutines.delay(50)
+            }
+        }
         if (on) {
             val leftMs by produceState(endsAt - System.currentTimeMillis(), endsAt) {
                 while (true) {
@@ -802,9 +816,9 @@ private fun LocationTestRow(on: Boolean, endsAt: Long, onStart: (Int) -> Unit, o
                     modifier = Modifier.weight(1f),
                 )
                 FilledTonalButton(
-                    onClick = onStop,
+                    onClick = { refocus = dpadMode; onStop() },
                     shape = CircleShape,
-                    modifier = Modifier.dpadHighlight(CircleShape),
+                    modifier = Modifier.focusRequester(swapFocus).dpadHighlight(CircleShape),
                 ) { Text(stringResource(R.string.settings_location_test_stop)) }
             }
         } else {
@@ -813,10 +827,11 @@ private fun LocationTestRow(on: Boolean, endsAt: Long, onStart: (Int) -> Unit, o
                 LOCATION_TEST_MINUTES.forEachIndexed { i, m ->
                     FilterChip(
                         selected = false,
-                        onClick = { onStart(m) },
+                        onClick = { refocus = dpadMode; onStart(m) },
                         label = { Text(pluralStringResource(R.plurals.settings_location_test_minutes, m, m)) },
                         shape = CircleShape,
-                        modifier = Modifier.dpadHighlight(CircleShape).dpadRowSibling(focus, i),
+                        modifier = Modifier.then(if (i == 0) Modifier.focusRequester(swapFocus) else Modifier)
+                            .dpadHighlight(CircleShape).dpadRowSibling(focus, i),
                     )
                 }
             }

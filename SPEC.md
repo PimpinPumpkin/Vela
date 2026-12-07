@@ -2679,13 +2679,14 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   - Settings > Diagnostics > "Record a location test" (`startLocationTest`) records every fix as
     it came, GPS, Wi-Fi and cell, each step (`W`) and where the dot was put (`N` kind `w`, or `o`
     for the old smoothing), into a new trip named "Location test" for 1, 5 or 15 minutes, then
-    stops by itself. The row counts down and has Stop. A test does not start during a drive, and
-    a drive that starts stops it first (a `K` note says so) and closes its trip, so a drive never
-    records into a test's trip, which has no destination to trim around. The trip list leaves the
-    test out until it stops, so a trip is never shared while it is still being written. A test is
-    kept with any number of fixes, none included; a drive under 5 is dropped. The end is checked
-    against the wall clock each second, since a delay counts uptime and stalls while the phone
-    sleeps.
+    stops by itself. The row counts down and has Stop. Started or stopped by key, focus moves to
+    Stop or to the first length chip, whichever replaced the control pressed. A test does not
+    start during a drive, and a drive that starts stops it first (a `K` note says so) and closes
+    its trip, so a drive never records into a test's trip, which has no destination to trim
+    around. The trip list leaves the test out until it stops, so a trip is never shared while it
+    is still being written. A test is kept with any number of fixes, none included; a drive under
+    5 is dropped. The end is checked against the wall clock each second, since a delay counts
+    uptime and stalls while the phone sleeps.
     The bearing field of those `N` lines is the compass, and each GPS fix carries the satellites'
     signal (4.10). Share trimmed keeps the steps and dot positions beside the fixes it keeps (14.3).
 - Time between fixes comes from `elapsedRealtimeNanos`. `loc.time` mixes GNSS UTC with the
