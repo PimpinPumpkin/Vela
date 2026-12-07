@@ -2306,7 +2306,13 @@ During a drive:
   silent stops is not a skip (`onlySilentSkipped`): the driver went another way round the
   stretch a saved route or a camera detour was built through, and those points count as passed.
 - `NavSession.setStops` is the one replan entry; `addStop` delegates to it. It ignores the
-  reroute cooldown, and the new list is the plan at once, so a failed fetch keeps it.
+  reroute cooldown, and the new list is the plan at once, so a failed fetch keeps it. It asks as
+  a reroute does (`askReroute`): pinned to the car's course (`lastBearing`, else the course held
+  at a stop), with the car's track for the turn-round tests, under the first reroute attempt's
+  budget and deadline, with a provisional top named inside it. A first turn out of reach shows
+  unsaid and is asked again past it (`lateQuiet`, `followLate`), and the new route's first road
+  may say "Continue for" (`startContinue`). A planning fetch from a two-way road could begin back
+  the way the car came.
   `MapViewModel.applyStops` calls it only when the list differs from
   `NavSession.remainingStops()`.
 - `NavSession.State.nextStop` (`NextStop`: label, distance, seconds) is published with every fix,

@@ -643,12 +643,21 @@ class NavSession @Inject constructor(
         lateJob?.cancel()
         // This replan is the in-flight job the reroute gate will judge: stamped like a reroute,
         // or an off-route fix during it reads the last reroute's start (0 on a drive with none),
-        // calls it stuck and starts over.
-        rerouteStartedMs = SystemClock.elapsedRealtime()
-        rerouteDeadlineMs = REROUTE_FETCH_TIMEOUT_MS
+        // calls it stuck and starts over. It is asked as a reroute is ([askReroute]): pinned to the
+        // car's course, or the one it held when it stopped, with its track behind it and the
+        // reroute's budget, so the new route goes the way the car is going and a route that turns
+        // it round is weighed as on any reroute. A planning fetch from a two-way road could begin
+        // back the way the car came.
+        val started = SystemClock.elapsedRealtime()
+        val attempt = rerouteAttempt(0)
+        rerouteStartedMs = started
+        rerouteDeadlineMs = attempt.timeoutMs
+        val course = lastBearing ?: heldCourse(loc)
         rerouteJob = scope.launch {
-            val r = runCatching { dataSource.directions(loc, dest, mode, newRemaining.map { it.location }, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }
-                .getOrNull()?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
+            val fetch = askReroute(loc, dest, newRemaining, attempt.urgent, course, attempt.budgetMs, app.vela.core.data.TurnRoundVerdict()) {
+                attempt.timeoutMs - (SystemClock.elapsedRealtime() - started) - REROUTE_NAME_SLACK_MS
+            }
+            val r = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { fetch.await() } ?: run { fetch.cancel(); null }
             if (gen != sessionGen) return@launch
             if (r == null) {
                 note("stops reroute FAILED, list kept, next reroute/recheck retries")
@@ -668,14 +677,22 @@ class NavSession @Inject constructor(
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
             etaScale = 1.0 // the fresh route carries fresh traffic
+            // A first turn the car can no longer make shows unsaid and is asked again past it, as
+            // on a reroute ([followLate]).
+            val lateCar = lastTrustedFix?.takeIf { SystemClock.elapsedRealtime() - lastTrustedFixMs <= TRUSTED_FIX_MAX_AGE_MS }
+            val lateSpeed = lastTrustedSpeedMps
+            val lateAhead = if (mode == TravelMode.DRIVE && lateCar != null) firstTurnAheadM(r, lateCar) else null
+            val late = turnOutOfReach(lateAhead, lateSpeed)
+            if (late) note("stops reroute: its first turn is ${lateAhead!!.toInt()} m ahead at ${lateSpeed.toInt()} m/s, shown unsaid, asking again past it")
             _state.update {
                 it.copy(
                     route = r,
-                    nav = NavState(
+                    nav = lateQuiet(NavState(
                         distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                         remainingDistance = r.distanceMeters,
                         remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
-                    ),
+                        startContinue = !app.vela.core.data.TrackRide.isTrack(r),
+                    ), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
@@ -683,6 +700,7 @@ class NavSession @Inject constructor(
                     nextStop = seededNextStop(r, r.durationInTrafficSeconds ?: r.durationSeconds),
                 )
             }
+            if (late) followLate(r, lateAhead!!, lateSpeed, gen, dest, newRemaining, course)
         }
     }
 

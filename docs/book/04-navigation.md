@@ -804,7 +804,10 @@ mark on the route, the bar shows the whole trip again.
 
 Adding or removing a stop mid-drive replans once through the new list (`NavSession.setStops`).
 The order is the user's, so the replan skips the cooldown and the back-on-course discard and
-cancels a reroute in flight. If the fetch fails the list is kept, and
+cancels a reroute in flight. Otherwise it is asked as a reroute is: pinned to the way the car is
+going, with its track, inside the reroute's deadline, and a first turn already out of reach is
+shown unsaid and asked again past it. Asked as a plan, the route could start back the way the
+car came. If the fetch fails the list is kept, and
 the next reroute or recheck routes through it. The controls (search along the route, the stops
 editor, "Remove next", tapping a place) are in [chapter 11](11-drive-chrome.md). How the replan
 is routed is in [chapter 5](05-routing.md).

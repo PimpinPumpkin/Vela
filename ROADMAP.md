@@ -434,6 +434,10 @@ off the list when it has been.
   the route, `StartFix`, `LocationProvider.startFix`): unit tests for the pick. Not yet seen on
   the Desktop Head Unit or in a car: start a drive from the car while rolling along the route and
   check that the trip note says "already going the route's way".
+- A stops edit during a drive plans again as a reroute does, pinned to the car's course (SPEC
+  4.4, `NavSession.setStops`): a unit test that removes the last stop while driving east. Not yet
+  driven: remove a stop just past a junction on a two-way road and check that the new route goes
+  on, with no "Make a U-turn".
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.
