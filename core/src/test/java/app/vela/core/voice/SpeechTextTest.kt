@@ -271,6 +271,21 @@ class SpeechTextTest {
         assertEquals("ten thirty AM", SpeechText.spokenClock("10:30 AM"))
     }
 
+    @Test fun `an exit number of three or four digits is read in pairs`() {
+        assertEquals("take the one eighty six exit", SpeechText.spokenExitNumbers("take the 186 exit"))
+        assertEquals("Exit five 19B toward Sacramento", SpeechText.spokenExitNumbers("Exit 519B toward Sacramento"))
+        assertEquals("take the one hundred exit", SpeechText.spokenExitNumbers("take the 100 exit"))
+        assertEquals("take the eleven oh five exit", SpeechText.spokenExitNumbers("take the 1105 exit"))
+        assertEquals("take the five oh 5A exit", SpeechText.spokenExitNumbers("take the 505A exit"))
+        // A round hundred with a letter keeps its digits: "one hundred A".
+        assertEquals("take the 100A exit", SpeechText.spokenExitNumbers("take the 100A exit"))
+        // One and two digits, a distance, and other numbers keep the phonemizer's reading.
+        assertEquals("take the 72B exit", SpeechText.spokenExitNumbers("take the 72B exit"))
+        assertEquals("Exit 4A", SpeechText.spokenExitNumbers("Exit 4A"))
+        assertEquals("the exit 300 feet ahead", SpeechText.spokenExitNumbers("the exit 300 feet ahead"))
+        assertEquals("You've reached 1451 West Covell Boulevard", SpeechText.spokenExitNumbers("You've reached 1451 West Covell Boulevard"))
+    }
+
     @Test fun `a 24-hour time on the hour and at midnight keeps its hour`() {
         // With no AM or PM, the hour alone read as a count, and hour 0 read as nothing.
         assertEquals("twenty one hundred", SpeechText.spokenClock("21:00"))

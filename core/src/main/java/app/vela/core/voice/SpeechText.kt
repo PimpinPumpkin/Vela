@@ -107,12 +107,35 @@ object SpeechText {
      * Route one thirteen", a round hundred as "five hundred". Four digits read the same way:
      * 1150 is "eleven fifty", 1100 "eleven hundred", 2005 "twenty oh five", 2000 "two thousand".
      * Only a number right after a route word (I, Interstate, US, SR, State Route, Route, Highway,
-     * Hwy) is touched, so exit numbers, distances, house numbers, counts and times keep the
-     * phonemizer's own reading. One and two digit numbers are left alone: the phonemizer says
-     * them right.
+     * Hwy) is touched, so distances, house numbers, counts and times keep the phonemizer's own
+     * reading; exit numbers are [spokenExitNumbers]. One and two digit numbers are left alone: the
+     * phonemizer says them right.
      */
     fun spokenRouteNumbers(text: String): String =
         ROUTE_NUMBER.replace(text) { m -> m.groupValues[1] + " " + routeNumberWords(m.groupValues[2].toInt()) }
+
+    /**
+     * Read a three or four digit exit number in pairs, as US drivers and Google's voice say it:
+     * exit 186 is "one eighty six", 100 "one hundred", 1105 "eleven oh five", in "Exit 186" and
+     * in "the 186 exit", the form [app.vela.core.i18n.EnNavStrings.expandForSpeech] gives "take
+     * exit 186". A letter after it is said as a letter: the last pair stays in digits joined to it
+     * ("519B" is "five 19B", read "five nineteen B"), since a lone "A" after a word is read as the
+     * article. A round hundred with a letter keeps its digits ("100A" reads "one hundred A").
+     * One and two digit exits are left alone.
+     */
+    fun spokenExitNumbers(text: String): String {
+        val words = { num: String, letter: String ->
+            val n = num.toInt()
+            val r = n % 100
+            when {
+                letter.isEmpty() -> routeNumberWords(n)
+                r == 0 -> num + letter
+                else -> twoDigitCardinal(n / 100) + (if (r < 10) " oh " else " ") + r + letter
+            }
+        }
+        val before = EXIT_NUMBER_BEFORE.replace(text) { m -> m.groupValues[1] + words(m.groupValues[2], m.groupValues[3]) + m.groupValues[4] }
+        return EXIT_NUMBER_AFTER.replace(before) { m -> m.groupValues[1] + words(m.groupValues[2], m.groupValues[3]) }
+    }
 
     private fun routeNumberWords(n: Int): String {
         val head = n / 100 // 505 -> 5, 1150 -> 11
@@ -232,6 +255,10 @@ object SpeechText {
     // A route word, one space, then a whole three or four digit number ("State Route 113" matches
     // at "Route"). Not "I 505B" or "Route 505.5".
     private val ROUTE_NUMBER = Regex("""\b(I|Interstate|US|SR|Route|Highway|Hwy) ([1-9]\d{2,3})\b(?!\.\d)""")
+    // An exit number of three or four digits and an optional letter, in "the 186 exit" and after
+    // "exit" ("Exit 519B toward"), never a distance ("exit 300 feet").
+    private val EXIT_NUMBER_BEFORE = Regex("""\b(the )([1-9]\d{2,3})([A-Z]?)( exit)\b""")
+    private val EXIT_NUMBER_AFTER = Regex("""\b([Ee]xit )([1-9]\d{2,3})([A-Z]?)\b(?!\.\d| (?:feet|meters|miles|kilometers|yards)\b)""")
     private val CARD = arrayOf("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
     private val ORD1 = arrayOf("", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth")
     private val TEEN_ORD = arrayOf(

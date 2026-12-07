@@ -522,6 +522,8 @@ object EnNavStrings : NavStrings {
         // (user ear-report 2026-07-16), so speak it as "take the 186 exit". Display keeps
         // "Take exit 186"; the exit-tab chip is unaffected (it reads the banner text).
         s = Regex("""\btake exit (\w+)""", RegexOption.IGNORE_CASE).replace(s) { "take the ${it.groupValues[1]} exit" }
+        // "Take the 186 exit" is "one eighty six", as drivers and Google say it.
+        s = SpeechText.spokenExitNumbers(s)
         // "St" and "Dr" that start a name are Saint and Doctor ("onto St Johns Road", "Dr Martin
         // Luther King Jr Boulevard"); after a name's own word they are Street and Drive below.
         s = EN_NAME_TITLE.replace(s) { it.groupValues[1] + (if (it.groupValues[2] == "St") "Saint " else "Doctor ") }

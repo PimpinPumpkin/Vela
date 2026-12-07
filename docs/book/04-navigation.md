@@ -223,8 +223,10 @@ In English, route numbers are said the way drivers and Google say them, letters 
 "Continue on I two eighty South", "Keep left to stay on US one oh one North", "Merge onto I five
 oh five North", and "CA 113" as "State Route one thirteen". A round hundred is "five hundred".
 Right after "toward" an Interstate is "Interstate 80": the voice runs "toward I" into one word
-and the I is lost. Exit numbers, distances and house numbers stay plain numbers. The banner, the
-road pill and the car screen keep the written "I 280" ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+and the I is lost. Exit numbers of three or four digits are said in pairs too: "take the one
+eighty six exit", "exit five nineteen B". Distances and house numbers stay plain numbers. The
+banner, the road pill and the car screen keep the written "I 280" ([SPEC
+9.1](../../SPEC.md#91-spoken-guidance)).
 Road words are spelled out ("N Main St" is "North Main Street"), but a lettered street keeps its
 letter ("E Street", "N Street Northwest"), as do "U.S." and a transit line ("Take N"). "St" and
 "Dr" at the start of a name are "Saint" and "Doctor": "Saint Johns Road", "Doctor Martin Luther

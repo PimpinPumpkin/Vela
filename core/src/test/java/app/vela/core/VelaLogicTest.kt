@@ -94,13 +94,13 @@ class NavEngineTest {
         assertTrue("should emit an Arrived event", events.any { it is NavEvent.Arrived })
     }
 
-    /** "Take exit 186" speaks as "take the 186 exit" - the espeak G2P mangles the bare
+    /** "Take exit 186" speaks as "take the one eighty six exit" - the espeak G2P mangles the bare
      *  take-exit adjacency ("tacake", user ear-report 2026-07-16); "take the" is the onset it
      *  reliably gets right. Display text is untouched (this is the speech expansion). */
     @Test
     fun takeExitSpeaksWithTheArticle() {
         val en = app.vela.core.i18n.EnNavStrings
-        assertTrue(en.expandForSpeech("Take exit 186, toward somewhere").startsWith("take the 186 exit"))
+        assertTrue(en.expandForSpeech("Take exit 186, toward somewhere").startsWith("take the one eighty six exit"))
         assertTrue(en.expandForSpeech("Take exit 72B").startsWith("take the 72B exit"))
         assertEquals("Turn right onto Main Street", en.expandForSpeech("Turn right onto Main Street"))
     }

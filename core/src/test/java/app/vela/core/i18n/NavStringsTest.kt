@@ -135,7 +135,7 @@ class NavStringsTest {
         assertEquals("Turn right onto Main Street", EnNavStrings.expandForSpeech("Turn right onto Main St"))
         assertEquals("one twenty eighth Street", EnNavStrings.expandForSpeech("128th St"))
         // Google's exit signs.
-        assertEquals("take the 147 exit, toward Bush Intercontinental Airport, Denver International Airport",
+        assertEquals("take the one forty seven exit, toward Bush Intercontinental Airport, Denver International Airport",
             EnNavStrings.expandForSpeech("Take exit 147 toward Bush Intercont'l Arpt, Denver Int'l Airport"))
         // French leaves the text — including a road abbreviation — untouched (interface default identity).
         assertEquals("Tournez sur Rue St", FrNavStrings.expandForSpeech("Tournez sur Rue St"))
@@ -177,15 +177,26 @@ class NavStringsTest {
 
     @Test fun `numbers that are not route numbers keep their reading`() {
         val en = EnNavStrings
-        assertEquals("In 500 feet, take the 101 exit", en.expandForSpeech("In 500 feet, take exit 101"))
-        assertEquals("Use the right 3 lanes to take the 280 exit, toward Davis",
-            en.expandForSpeech("Use the right 3 lanes to take exit 280 toward Davis"))
+        assertEquals("In 500 feet, take the 12 exit", en.expandForSpeech("In 500 feet, take exit 12"))
+        assertEquals("Use the right 3 lanes to take the 4A exit, toward Davis",
+            en.expandForSpeech("Use the right 3 lanes to take exit 4A toward Davis"))
         // A house number and a ZIP code: "CA 95616" is not a state route.
         assertEquals("You've reached 1451 West Covell Boulevard, Davis, CA 95616",
             en.expandForSpeech("You've reached 1451 W Covell Blvd, Davis, CA 95616"))
         assertEquals("Turn left onto one twenty eighth Street", en.expandForSpeech("Turn left onto 128th St"))
         assertEquals("You arrive around five forty nine PM", en.expandForSpeech("You arrive around 5:49 PM"))
         assertEquals("Continue for 280 miles", en.expandForSpeech("Continue for 280 miles"))
+    }
+
+    @Test fun `a three or four digit exit number is said in pairs`() {
+        val en = EnNavStrings
+        assertEquals("In 500 feet, take the one eighty six exit", en.expandForSpeech("In 500 feet, take exit 186"))
+        assertEquals("Use the right 3 lanes to take the five 19B exit, toward J Street",
+            en.expandForSpeech("Use the right 3 lanes to take exit 519B toward J Street"))
+        assertEquals("take the one hundred exit, toward Davis", en.expandForSpeech("Take exit 100 toward Davis"))
+        assertEquals("take the eleven oh five exit", en.expandForSpeech("Take exit 1105"))
+        assertEquals("Exit two eighty, toward Davis", en.expandForSpeech("Exit 280 toward Davis"))
+        assertEquals("take the 72B exit", en.expandForSpeech("Take exit 72B"))
     }
 
     @Test fun `a lettered street, an initialism and a transit line keep their letter`() {

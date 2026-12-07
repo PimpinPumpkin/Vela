@@ -7927,8 +7927,15 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
 - `SpeechText.spokenRouteNumbers` (English) reads a three or four digit number after a route
   word (I, Interstate, US, SR, Route, Highway, Hwy) in pairs, as US drivers and Google do: "I
   280" as "I two eighty", "US 101" as "US one oh one", "I 505" as "I five oh five", a round
-  hundred as "five hundred", 2005 as "twenty oh five". Exit numbers, distances, counts and house
-  numbers keep the phonemizer's reading, as do one and two digit refs.
+  hundred as "five hundred", 2005 as "twenty oh five". Distances, counts and house numbers keep
+  the phonemizer's reading, as do one and two digit refs.
+- `SpeechText.spokenExitNumbers` (English) reads a three or four digit exit number in pairs the
+  same way, in "Exit 186" and in "the 186 exit" (`expandForSpeech` says "take exit 186" as "take
+  the 186 exit"): exit 186 is "one eighty six", 100 "one hundred", 1105 "eleven oh five". A
+  letter after it keeps the last pair in digits joined to it ("519B" is written "five 19B" and
+  eSpeak reads "five nineteen B"): eSpeak reads a lone "A" after a word as the article. A round
+  hundred with a letter keeps its digits ("one hundred A"). One and two digit exits are left
+  alone.
 - `voice_volume` (0.6 softer, 1 normal, 1.6 louder, 2.2 loudest) scales the neural voice from a
   leveled base (`VoiceLevel`). The voices render well under full scale: the default Vela voice
   (Piper `en_US-hfc_female-medium`) has a long-run RMS of about 0.053 on a Pixel 4a, a gain of
