@@ -234,8 +234,6 @@ Things reviewers got stuck on, each small:
 
 On branches, waiting for checks on a phone or a car:
 
-- `feat/light-in-bubble-2`: the blue street bubble at the next turn shows the light or stop sign
-  the turn is at.
 - `feat/countdown-dismiss`: a prompt that goes away by itself shows the time left on the button
   that acts when it runs out.
 - `feat/stop-continue`, on top of `feat/countdown-dismiss`: a drive waits at each stop it
@@ -667,6 +665,12 @@ Each says what a check would look at. Take one off the list when it has been see
   emulator, light and dark, with the missing-voice card staying until answered. Check on a phone
   that the shade moves smoothly, that the pills read in Material You colors, and that a real
   faster-route offer still resolves at ten seconds.
+- The turn's light or stop sign in its blue street bubble, in a white tile at the tail's end as
+  Google draws it, the map's own glyph at that corner left out while it shows (SPEC 4.9, Street
+  callouts; off with the `lightInBubble` dial): seen on an Android 14 emulator in a simulated
+  Davis drive, a light at a left turn with the bubble flipped to the other side at the screen's
+  edge. Check on a phone and a real drive, with a stop sign, a right-to-left name, a camera on
+  the corner, and a bubble centered over its tail.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles

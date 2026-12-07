@@ -187,6 +187,7 @@ class MapLayerOrderTest {
             // ensureNavRoadLabels: the exit and turn callouts, the street callouts, the fade.
             top("vela-nav-exit", "symbol")
             top(MapLayerOrder.NAV_TURN, "symbol")
+            top(MapLayerOrder.NAV_TURN_CARD, "symbol")
             place(L(MapLayerOrder.NAV_LABELS, "symbol"), MapLayerOrder.callouts(stack))
             place(L(MapLayerOrder.NAV_LABELS_MINOR, "symbol"), MapLayerOrder.callouts(stack))
             top("vela-nav-roadlabels-fade", "symbol")
