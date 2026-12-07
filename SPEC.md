@@ -7800,7 +7800,11 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 
 Guidance text comes from per-language `NavStrings` tables in `:core/i18n`, switched by
 `NavStringsRegistry`. Both routers feed them: `RouteGeometry.osrmPhrase` and
-`OfflinePhrases.phrase` map maneuvers onto the OSRM `(type, mod)` pair.
+`OfflinePhrases.phrase` map maneuvers onto the OSRM `(type, mod)` pair. Each table implements the
+interface itself, never by delegating to `EnNavStrings`: a line a table has no words for takes
+the interface default, which leaves it out or builds it from the table's own phrases.
+`NavStringsTest` fails when any other table returns an English line ("Then", "Continue on",
+"Route started", "You left your route").
 
 `NavStrings.cue` is the short on-screen form for the car's turn card, its "then" strip and the
 phone's "Then" tab, where the arrow already shows the side. English drops the secondary sign

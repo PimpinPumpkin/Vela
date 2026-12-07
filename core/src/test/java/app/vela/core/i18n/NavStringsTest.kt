@@ -295,6 +295,60 @@ class NavStringsTest {
         }
     }
 
+    /** Every non-English table, each line the voice or the card can ask of it, in its own words:
+     *  a method a table leaves out falls to the interface default, which leaves the line out or
+     *  builds it from the table's own phrases, never to English's words. */
+    @Test fun `no other language says an english line`() {
+        val markers = listOf(
+            // "Continue" alone is Portuguese too ("Continue na Elm St").
+            "Then", " then ", "Continue on", "Continue onto", "Continue for", "Route started", "You left your route", "Left the route",
+            "Following the route", "Go to the start", "Return to the route", "Rerouting", "Faster route",
+            "Couldn't include", "Your destination", "You will arrive", "Follow signs", "At the light",
+            "At the next", "At the stop", "Go past", "Parking lot", "Taking the", "to stay on",
+        ).map { Regex("\\b" + Regex.escape(it.trim()) + "\\b") }
+        for (code in listOf("fr", "de", "es", "it", "pt", "pt-br", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "zh-tw", "ja", "th", "he", "fa")) {
+            val ns = NavStringsRegistry.forLanguage(code)
+            val turn = ns.phrase("turn", "left", "Elm St", null, null, null)
+            val exit = ns.phrase("off ramp", null, null, "Sacramento", "52", null)
+            val fork = ns.phrase("fork", "slight right", null, "I 80 East, Davis", null, null)
+            val lines = buildList {
+                for (type in listOf("depart", "arrive", "turn", "end of road", "continue", "new name", "merge", "on ramp",
+                    "off ramp", "fork", "roundabout", "exit roundabout", "roundabout turn", "uturn", "notification")) {
+                    add(ns.phrase(type, "left", "Elm St", "Sacramento", "52", 2))
+                }
+                add(ns.ferry()); add(ns.toTrackStart()); add(ns.backToTrack()); add(ns.trackStarted())
+                add(ns.trackLeft()); add(ns.trackFollowing())
+                if (ns.passLights(1).isNotBlank()) add(ns.lightThen(ns.passLights(1), turn))
+                listOfNotNull(ns.atLight(turn), ns.atStop(turn), ns.atNextStop(turn), ns.atNextLight(turn), ns.pastThenNextLight(turn)).forEach(::add)
+                add(ns.spokenSign(fork)); add(ns.repeatShort(fork)); add(ns.repeatWithRoute(fork)); add(ns.cue(exit))
+                ns.stayOn(fork, "I 80")?.let(::add)
+                ns.signDestination(exit)?.let(::add)
+                for (m in listOf(30.0, 150.0, 400.0, 1200.0, 3000.0)) {
+                    add(ns.spokenDistance(m, true)); add(ns.spokenDistance(m, false))
+                    add(ns.spokenLength(m * 5, true)); add(ns.spokenLength(m * 5, false))
+                }
+                add(ns.inThen(ns.spokenDistance(400.0, false), turn)); add(ns.arrived())
+                add(ns.destinationSide(true)); add(ns.startNav(turn)); ns.openerNearStep(turn)?.let(::add)
+                add(ns.continueOn("Elm St"))
+                ns.continueFor("I 80", ns.spokenLength(9000.0, false))?.let(::add)
+                ns.continueAhead(ns.spokenLength(9000.0, false))?.let(::add)
+                ns.followSigns(listOf("Sacramento", "Davis"))?.let(::add)
+                add(ns.reachedStop("Davis Food Co-op")); add(ns.reachedStop(""))
+                add(ns.stopAhead("", true)); add(ns.thenStop(turn, "", false)); add(ns.intoLotThen(true, "", null))
+                add(ns.thenNext(turn, exit)); add(ns.thenAfter(turn, exit)); add(ns.thenAfter(turn, ns.destinationWillBe(true)))
+                add(ns.intoLot(true)); ns.intoLotShort()?.let(::add)
+                add(ns.fasterRoute(turn)); add(ns.voiceTest()); add(ns.rerouting())
+                add(ns.fasterRouteAvailable(1)); add(ns.fasterRouteAvailable(5))
+                add(ns.stopsNotIncluded()); add(ns.leftYourRoute()); add(ns.destinationAhead())
+                add(ns.destinationWillBe(null)); add(ns.destinationWillBe(false))
+                add(ns.useLanes(LaneSide.LEFT, 2)); add(ns.useLanesToDo(LaneSide.RIGHT, 1, exit))
+            }
+            for (line in lines) for (marker in markers) {
+                assertTrue("$code says English ${marker.pattern}: $line", !marker.containsMatchIn(line))
+            }
+        }
+    }
+
     /** OSRM forks are almost always "slight left"/"slight right" — EVERY language's fork phrase must
      *  come out on the correct SIDE for those (the Dutch exact-match on "links"/"rechts" fell to a
      *  hardcoded keep-LEFT at a keep-RIGHT freeway split — a safety bug, audit 2026-07-06). */

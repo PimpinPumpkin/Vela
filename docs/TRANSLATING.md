@@ -107,12 +107,17 @@ the hours itself, which the status coloring reads.
 1. `values-<code>/strings.xml`, translated from the English file.
 2. `AppLocale.SUPPORTED` and its name map (`app/ui/AppLocale.kt`). This puts the language in
    the picker and everywhere the app language flows.
-3. A `NavStrings` table in `core/i18n/`.
+3. A `NavStrings` table in `core/i18n/`. It implements the interface itself, never by
+   delegating to `EnNavStrings`, whose lines would be spoken in English. Most interface defaults
+   leave a line out or build it from the table's own phrases; the ones written in English
+   (`rerouting`, `fasterRouteAvailable`, `stopsNotIncluded`, `leftYourRoute`,
+   `destinationAhead`, and `lightThen` once `passLights` has words) need the table's own.
 4. The open and closed keyword table, and the transit category words.
 5. The other word tables in the list above.
 6. A Piper voice in `PiperCatalog`, if one exists.
 
-`QueryIntentTest`, `PlaceStatusTest` and `SpokenRoadNamesTest` each hold a list of languages.
+`QueryIntentTest`, `PlaceStatusTest`, `SpokenRoadNamesTest` and `NavStringsTest` (no table says
+an English line) each hold a list of languages.
 Add the new code to each and run `./gradlew :core:test`.
 
 ## The Weblate component (maintainers)

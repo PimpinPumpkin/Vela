@@ -2725,6 +2725,7 @@ object HuNavStrings : NavStrings {
         if (minutes == 1) "Gyorsabb útvonal érhető el, amivel körülbelül egy percet takaríthatsz meg"
         else "Gyorsabb útvonal érhető el, amivel körülbelül $minutes percet takaríthatsz meg"
     override fun stopsNotIncluded(): String = "Nem sikerült beilleszteni a megállóidat ebbe az útvonalba. Továbbra is próbálkozom."
+    override fun leftYourRoute(): String = "Letértél az útvonaladról. A leggyorsabb utat választom."
     override fun destinationAhead(): String = "Az úti célod előtted lesz"
 
     override fun voiceTest(): String = "A hangos navigáció be van kapcsolva. Négyszáz méter múlva fordulj jobbra."
@@ -3056,9 +3057,15 @@ object ThNavStrings : NavStrings {
     override fun repeatShort(instruction: String): String = instruction.substringBefore(" มุ่งหน้า ")
 }
 
-/** Persian navigation prompts. Road and destination labels remain source data. */
-object FaNavStrings : NavStrings by EnNavStrings {
+/** Persian navigation prompts. Road and destination labels remain source data. A line with no
+ *  Persian phrase takes the interface default, which leaves it out, never English's. */
+object FaNavStrings : NavStrings {
     override val locale: Locale = Locale.forLanguageTag("fa-IR")
+    override fun toTrackStart(): String = "به ابتدای مسیر بروید"
+    override fun backToTrack(): String = "به مسیر بازگردید"
+    override fun trackStarted(): String = "مسیر آغاز شد."
+    override fun trackLeft(): String = "از مسیر خارج شدید."
+    override fun trackFollowing(): String = "مسیر را دنبال می‌کنید."
     private fun digits(value: String): String = value
         .replace('0', '۰').replace('1', '۱').replace('2', '۲').replace('3', '۳')
         .replace('4', '۴').replace('5', '۵').replace('6', '۶').replace('7', '۷')
