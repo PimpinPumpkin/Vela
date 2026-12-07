@@ -4,7 +4,8 @@
 
 Settings > Offline maps has two ways to put data on the phone. **Download an area** puts a
 frame over the map. Pan and pinch until it covers what you want, and the card under it shows
-the size before anything downloads. **Entire states & countries** is the catalog. One tap on
+the size before anything downloads. A place or a route left open hides under the frame and comes
+back when it closes. **Entire states & countries** is the catalog. One tap on
 a state, province or country downloads everything Vela needs there under one progress card,
 and one message says whether the region is ready or only partly there.
 
