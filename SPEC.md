@@ -1333,7 +1333,9 @@ Related corrections:
   trip that starts or ends on one is left alone) and that route is among those offered, the
   other service's car route replaces it (`ValhallaRouter.driveRoute`, `use_tracks` 0, the same
   avoid options). It must answer within `OFF_TRACK_WAIT_MS` (4 s; 1.5 s on a reroute) and be at
-  most 1.3 times as long plus 2 km, or the open route stands. A trip with stops gets the same
+  most 1.3 times as long plus 2 km, or the open route stands. On a reroute its first location
+  carries the car's `heading` with `heading_tolerance` 65, as the open router's `bearings` do, and
+  a stand-in it replaces (`Route.standIn`) stays one. A trip with stops gets the same
   check when the line offered is the open router's own (`offTrackRoute`, the other service
   asked through the same points). A line longer than the matcher's 200 km is not checked.
   With Google on the route follows Google's line and only an alternate can be replaced.
@@ -1974,7 +1976,8 @@ through what the plan avoided. They apply to DRIVE.
   `use_tolls`, `use_highways` and `use_ferry` at 0 (`ValhallaRouter.driveRouteAvoiding`), within
   the same 4 s. Those are preferences, so the route is kept only when the trip summary's
   `has_toll`, `has_highway` and `has_ferry` are false for what was asked. Start and end only:
-  a trip with stops does not take this path.
+  a trip with stops does not take this path. On a reroute it is asked from the car's course
+  (`heading`, as above) and weighed as one router's answer alone (`alone`).
 - The on-device car profile takes `avoid_toll`, `avoid_motorway` and `avoid_ferries` as dynamic
   routing.xml parameters. `avoid_highway` there belongs to the horse-riding profile and does
   nothing for a car.
@@ -3580,7 +3583,8 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   same-course test (five samples) cannot see a short detour. The note in the trip says which
   was gained.
 - Same course, and the current route is not Google's line (`RouteHeal.offGoogleLine`: the open
-  router's own route, one snapped through points of Google's line, or an on-device one) while the candidate is (`GOOGLE_HYBRID` or
+  router's own route, one snapped through points of Google's line, the other open service's car
+  route (`VALHALLA` in a car), or an on-device one) while the candidate is (`GOOGLE_HYBRID` or
   `GOOGLE_LINE_NAMED`, real steps, names not short): in a car the candidate replaces it
   silently (the `line` gain), unless it turns the car round from its last course
   (`RouteGeometry.startsAgainst`, `startsBehind`, `goesBack` along the track since its last

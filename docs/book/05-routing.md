@@ -249,9 +249,10 @@ Google's line (see Alternates). Failing that, the open route is driven.
 - Google does not answer: the open router's routes, with free-flow times, no traffic colors
   and no Google alternates.
 - Google does not answer and the open route drives 30 m or more of farm or forest track, with
-  ordinary road on both sides: Valhalla's car route kept off tracks replaces it. It must answer
-  within 4 s (1.5 s on a reroute) and be at most 1.3 times as long plus 2 km. OSRM's car
-  profile drives such a track as a slow road, and in much of Europe the track is closed to cars.
+  ordinary road on both sides: Valhalla's car route kept off tracks replaces it, asked from the
+  car's course on a reroute as the open router is. It must answer within 4 s (1.5 s on a
+  reroute) and be at most 1.3 times as long plus 2 km. OSRM's car profile drives such a track as
+  a slow road, and in much of Europe the track is closed to cars.
 - The open router does not answer: the on-phone route when a downloaded region covers the
   trip, with complete named turns and no traffic. Without a region, Google's routes. The one
   that leads keeps Google's line with its turns named from the map tiles, as a picked route is

@@ -16,13 +16,15 @@ object RouteHeal {
     fun degraded(r: Route): Boolean = !r.hasRealSteps || !r.hasLiveTraffic || r.namesShort
 
     /** [r] is not Google's line: the open router's own route, one snapped through points of
-     *  Google's line (which goes its own way between them), or an on-device one. A drive takes
-     *  one when every Google route turned the car round, when Google was out, when a reroute
+     *  Google's line (which goes its own way between them), the other open service's car route
+     *  (an avoid with Google silent, or the way round a farm track), or an on-device one. A drive
+     *  takes one when every Google route turned the car round, when Google was out, when a reroute
      *  could not name Google's line in time ([Route.standIn]), or when Google's line could not be
      *  built, and goes back to Google's line once a re-check brings it (the "line" gain, or
-     *  [standIn] on another course). */
+     *  [standIn] on another course). A ride's route (the bike-safe one is `VALHALLA` too) is never
+     *  asked to: its caller drives a car or passes no `lineOk`. */
     fun offGoogleLine(r: Route): Boolean =
-        r.source == RouteSource.OSRM || r.source == RouteSource.OSRM_VIA_SNAP ||
+        r.source == RouteSource.OSRM || r.source == RouteSource.OSRM_VIA_SNAP || r.source == RouteSource.VALHALLA ||
             r.source == RouteSource.OBF || r.source == RouteSource.GRAPHHOPPER
 
     /**

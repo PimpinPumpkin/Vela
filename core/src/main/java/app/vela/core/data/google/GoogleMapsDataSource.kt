@@ -1263,8 +1263,8 @@ class GoogleMapsDataSource @Inject constructor(
                 // offered is the open router's own and it cuts through a track, the other
                 // service's car route through the same points takes its place.
                 if (mode == TravelMode.DRIVE && via != null && result.firstOrNull()?.polyline === via.polyline) {
-                    offTrackRoute(via, listOf(origin) + waypoints + destination, avoidTolls, avoidHighways, avoidFerries, urgent)?.let { other ->
-                        val timed = applyTraffic(other, g, freeFlowCal = speedCal(other, g), withSpans = false)
+                    offTrackRoute(via, listOf(origin) + waypoints + destination, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg)?.let { other ->
+                        val timed = applyTraffic(other, g, freeFlowCal = speedCal(other, g), withSpans = false).copy(standIn = result.firstOrNull()?.standIn == true)
                         result = listOf(if (avoidWantedHere && !honoredByGoogle) timed.copy(avoidNotHonored = true) else timed)
                     }
                 }
@@ -1521,7 +1521,7 @@ class GoogleMapsDataSource @Inject constructor(
                 val wait = budget.remainingMs()?.let { minOf(it, AVOID_ONDEVICE_TIMEOUT_MS) } ?: AVOID_ONDEVICE_TIMEOUT_MS
                 val other = if (wait <= 0) null else withContext(Dispatchers.IO) {
                     runCatching {
-                        app.vela.core.data.ValhallaRouter.driveRouteAvoiding(http, listOf(origin, destination), avoidTolls, avoidHighways, avoidFerries, timeoutMs = wait)
+                        app.vela.core.data.ValhallaRouter.driveRouteAvoiding(http, listOf(origin, destination), avoidTolls, avoidHighways, avoidFerries, timeoutMs = wait, headingDeg = departBearingDeg)
                     }.getOrNull()
                 }
                 val note = "DRIVE avoid, no google: valhalla ${if (other != null) "kept off, ${other.maneuvers.size} steps" else "no route that keeps off"}"
@@ -1529,7 +1529,8 @@ class GoogleMapsDataSource @Inject constructor(
                 runCatching { android.util.Log.i("VelaDirections", note) }
                 if (other != null) {
                     avoidHonored = true
-                    return@coroutineScope listOf(other)
+                    // Weighed as any one router's answer alone on a reroute (alone).
+                    return@coroutineScope alone(listOf(other))
                 }
             }
             // TRAFFIC-AWARE routing (option 3): if Google's live-traffic route took a DIFFERENT path
@@ -1779,13 +1780,15 @@ class GoogleMapsDataSource @Inject constructor(
             val offTrack = if (trackM >= THROUGH_TRACK_MIN_M && onOpenLine != null) withContext(Dispatchers.IO) {
                 app.vela.core.data.ValhallaRouter.driveRoute(
                     http, listOf(origin, destination), avoidTolls, avoidHighways, avoidFerries, timeoutMs = if (urgent) OFF_TRACK_WAIT_URGENT_MS else OFF_TRACK_WAIT_MS,
+                    headingDeg = departBearingDeg,
                 )
             }?.takeIf { it.distanceMeters <= onOpenLine.distanceMeters * OFF_TRACK_MAX_RATIO + OFF_TRACK_MAX_EXTRA_M } else null
             if (trackM >= THROUGH_TRACK_MIN_M) runCatching {
                 android.util.Log.i("VelaDirections", "open route drives ${trackM.toInt()} m of track: " +
                     (if (offTrack != null) "replaced, ${offTrack.distanceMeters.toInt()} m for ${onOpenLine?.distanceMeters?.toInt()} m" else if (onOpenLine == null) "not offered" else "kept, no other route in time"))
             }
-            if (offTrack != null) return@let dedupeRoutes(fetched.map { r -> if (r === onOpenLine) offTrack.copy(durationInTrafficSeconds = null) else r })
+            // A stand-in's replacement stands in too: it is still not Google's line.
+            if (offTrack != null) return@let dedupeRoutes(fetched.map { r -> if (r === onOpenLine) offTrack.copy(durationInTrafficSeconds = null, standIn = r.standIn) else r })
             val tally = IntArray(4)
             fetched.map { r ->
                 if (r.polyline === openLine)
@@ -2123,6 +2126,7 @@ class GoogleMapsDataSource @Inject constructor(
      */
     private fun offTrackRoute(
         open: Route, points: List<LatLng>, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, urgent: Boolean,
+        headingDeg: Double? = null,
     ): Route? {
         if (open.source != RouteSource.OSRM) return null
         val edges = runCatching { ValhallaRouter.edges(http, open.polyline, timeoutMs = if (urgent) 1_000 else 2_500) }.getOrNull() ?: return null
@@ -2130,6 +2134,7 @@ class GoogleMapsDataSource @Inject constructor(
         if (trackM < THROUGH_TRACK_MIN_M) return null
         val other = ValhallaRouter.driveRoute(
             http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs = if (urgent) OFF_TRACK_WAIT_URGENT_MS else OFF_TRACK_WAIT_MS,
+            headingDeg = headingDeg,
         )?.takeIf { it.distanceMeters <= open.distanceMeters * OFF_TRACK_MAX_RATIO + OFF_TRACK_MAX_EXTRA_M }
         runCatching {
             android.util.Log.i("VelaDirections", "open route through ${points.size - 2} stop(s) drives ${trackM.toInt()} m of track: " +

@@ -300,7 +300,7 @@ object RouteGeometry {
         return "&bearings=${b.toInt()},$BEARING_TOLERANCE_DEG" + ";".repeat(waypoints - 1)
     }
 
-    private const val BEARING_TOLERANCE_DEG = 65
+    internal const val BEARING_TOLERANCE_DEG = 65
 
     /** How far (m) an interior via may snap from where it was asked before the via route is
      *  refused as unreliable (see routeOsrm). Google's polyline points sit on the carriageway;

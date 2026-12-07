@@ -109,14 +109,16 @@ object ValhallaRouter {
      * a farm track ([throughTrackM]). OSRM's car profile takes an unsigned track as a slow road;
      * in much of Europe it is closed to cars, and the mapper who left it untagged meant "a track".
      * This costing keeps off tracks unless the trip starts or ends on one. [points] are the
-     * start, any stops, and the end. One try inside [timeoutMs]; null on any failure, and the
+     * start, any stops, and the end. A reroute's [headingDeg] pins the start to the car's course,
+     * as the open router's `bearings` do. One try inside [timeoutMs]; null on any failure, and the
      * caller keeps the route it has.
      */
     fun driveRoute(
         http: OkHttpClient, points: List<LatLng>,
         avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false, timeoutMs: Long = 4_000,
+        headingDeg: Double? = null,
     ): Route? {
-        val text = driveRouteText(http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs) ?: return null
+        val text = driveRouteText(http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs, headingDeg) ?: return null
         return runCatching { parse(text, null, car = true).firstOrNull() }.getOrNull()
     }
 
@@ -128,8 +130,9 @@ object ValhallaRouter {
     fun driveRouteAvoiding(
         http: OkHttpClient, points: List<LatLng>,
         avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, timeoutMs: Long,
+        headingDeg: Double? = null,
     ): Route? {
-        val text = driveRouteText(http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs) ?: return null
+        val text = driveRouteText(http, points, avoidTolls, avoidHighways, avoidFerries, timeoutMs, headingDeg) ?: return null
         if (usesAvoided(text, avoidTolls, avoidHighways, avoidFerries)) return null
         return runCatching { parse(text, null, car = true).firstOrNull() }.getOrNull()
     }
@@ -147,13 +150,34 @@ object ValhallaRouter {
     private fun driveRouteText(
         http: OkHttpClient, points: List<LatLng>,
         avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, timeoutMs: Long,
+        headingDeg: Double? = null,
     ): String? {
         if (points.size < 2) return null
-        val body = buildJsonObject {
+        val body = driveRouteBody(points, avoidTolls, avoidHighways, avoidFerries, headingDeg)
+        val req = Request.Builder()
+            .url(at("route"))
+            .header("User-Agent", VelaConfig.VELA_UA)
+            .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        val client = http.newBuilder().callTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        return runCatching {
+            client.newCall(req).execute().use { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+        }.getOrNull()
+    }
+
+    /** The request [driveRouteText] posts. The first location carries [headingDeg] when given. */
+    internal fun driveRouteBody(
+        points: List<LatLng>, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, headingDeg: Double?,
+    ): String =
+        buildJsonObject {
             putJsonArray("locations") {
                 points.forEachIndexed { i, p ->
                     add(buildJsonObject {
                         put("lat", p.lat); put("lon", p.lng)
+                        if (i == 0 && headingDeg != null) {
+                            put("heading", (((headingDeg % 360.0) + 360.0) % 360.0).toInt())
+                            put("heading_tolerance", RouteGeometry.BEARING_TOLERANCE_DEG)
+                        }
                         // The points between are passed through, as in [route]: one leg, no U-turn.
                         if (i in 1 until points.lastIndex) put("type", "through")
                     })
@@ -170,16 +194,6 @@ object ValhallaRouter {
             }
             put("units", "kilometers")
         }.toString()
-        val req = Request.Builder()
-            .url(at("route"))
-            .header("User-Agent", VelaConfig.VELA_UA)
-            .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
-        val client = http.newBuilder().callTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
-        return runCatching {
-            client.newCall(req).execute().use { resp -> if (resp.isSuccessful) resp.body?.string() else null }
-        }.getOrNull()
-    }
 
     /**
      * MAP MATCHING (2026-10-02): the road network's own steps for a line that was drawn by

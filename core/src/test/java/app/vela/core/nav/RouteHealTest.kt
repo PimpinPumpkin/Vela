@@ -139,9 +139,13 @@ class RouteHealTest {
         assertFalse(app.vela.core.replay.TripLog.parseRoute(app.vela.core.replay.TripLog.encodeRoute(route(), "reroute").lines().filter { it.isNotBlank() })!!.standIn)
     }
 
-    @Test fun `the bike-safe route is kept`() {
-        assertFalse(RouteHeal.offGoogleLine(route().copy(source = RouteSource.VALHALLA)))
-        assertNull(RouteHeal.gains(route().copy(source = RouteSource.VALHALLA), route(), lineOk = true))
+    @Test fun `the other service's car route goes back to Google's line, a ride's is kept`() {
+        // A car's Valhalla route (an avoid with Google silent, the way round a farm track).
+        val other = route().copy(source = RouteSource.VALHALLA)
+        assertTrue(RouteHeal.offGoogleLine(other))
+        assertEquals("line", RouteHeal.gains(other, route(), lineOk = true))
+        // A ride never passes lineOk (NavSession asks only in a car): the bike-safe route stays.
+        assertNull(RouteHeal.gains(other, route(), lineOk = false))
     }
 
     /** Meters east and north of the Davis fixture corner. */
