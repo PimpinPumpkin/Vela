@@ -70,6 +70,11 @@ What you lose: reviews, photos, Google's opening hours, live traffic and routes 
 about it, Street View, Google's transit directions (the open planner still answers), the
 satellite close-ups, and the businesses only Google knows about.
 
+Closing that gap takes servers Vela does not run yet: its own router and geocoder, and a source
+of live traffic, which no open dataset has for city streets. Reviews have no open source near
+Google's size, and popular times none at all. The roadmap's [Less to Google](../ROADMAP.md#less-to-google) section
+says what each piece would take.
+
 The individual switches (Place icons on the map, Look up tapped places, Live traffic
 re-checks, the traffic overlay) still exist. This switch sits above them and does not change
 them.

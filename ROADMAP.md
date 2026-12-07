@@ -68,6 +68,73 @@ none built:
   to say that one place sheet or one drive is many requests. Show it per action ("a place: about
   N", "a drive: about N an hour"), and use the same numbers to find what to cut.
 
+### Replacing each piece
+
+What each Google piece would take if Google stopped answering, for planning. Prices read
+2026-12-06, before tax. "Use Vela without Google" shows the open half as it is today (FAQ).
+
+- Routes. "A router with an owner" (Architecture work) comes first, and traffic builds on it. A
+  Valhalla planet build peaks at about 350 GB of disk, leaves about 100 GB of tiles and took 4
+  to 5 hours on 16 cores and 64 GB (Valhalla pull request 6234). A Hetzner AX102 (16 cores,
+  128 GB, two 1.92 TB NVMe) builds and serves it for €259 a month. North America plus Europe is
+  about 57% of the planet's data and fits a smaller box. The free ARM box once planned for it
+  no longer fits: Oracle's Always Free tier dropped from 4 cores and 24 GB to 2 cores and 12 GB
+  in June 2026. Closures and roadworks can come from government feeds (WZDx in the US, DATEX II
+  in Europe), one adapter per country, as closed or slowed edges. Entrances can come from
+  OpenStreetMap's `entrance` nodes. Exit numbers fall back to OpenStreetMap's junction refs and
+  `destination` tags.
+- Live traffic. The routers are ready: Valhalla reads live speeds from a memory-mapped
+  `traffic.tar` and a typical week per edge, and OSRM's MLD pipeline re-weights from a speed
+  file in about a minute for North America. The data is missing. Open feeds give speeds on
+  motorways only (NDW, England's National Highways to approved subscribers, France's national
+  roads, Bavaria's motorway sensors) and incidents elsewhere. OpenTraffic stopped in 2022, Uber
+  Movement is gone, and Waze for Cities takes only governments and road operators. Vela's own
+  probe data (Opt-in telemetry, Vela traffic layer) needs about 2 to 3% of drivers for freeway
+  speeds and 10% to over 40% for city streets, by the studies found. A commercial feed needs a
+  key, so a server. Of the self-serve plans read (TomTom, HERE, Mapbox, Google, Azure), none
+  licenses live-traffic turn-by-turn on Vela's own map; that takes a contract. A drive makes 30
+  to 40 route requests an hour, about 4 euro cents at TomTom's €1.00 per 1,000 and 12 US cents at
+  HERE's $2.92. The traffic overlay follows from the same data.
+- Search. Photon on a Vela server ends the dependence on komoot's public one. Its planet index
+  is about 95 GB, grows about 10% a year and wants 64 GB of RAM; weekly dumps are swapped in
+  beside the old index. A Hetzner AX42 (8 cores, 64 GB, two 512 GB NVMe) fits for €99 a month.
+  Ranking stays Vela's own work: popularity from Wikidata, brands, Overture's confidence and the
+  number of sources, and word lists for misspellings and kinds of place. Pelias needs about
+  600 GB of disk and a 16-hour build on 36 cores for little gain.
+- Dropped pins. Photon's reverse lookup on the same server. Nominatim self-hosted wants 128 GB
+  of RAM and 1 TB of NVMe and adds nothing Photon lacks for this.
+- Places and their freshness. CI work, no server: Foursquare's monthly releases (an account
+  since October 2025; the bake reads them with `FSQ_HF_TOKEN`), Overture monthly, AllThePlaces
+  weekly, "Vela's own record of what is still open", "Contributing back to OpenStreetMap", and
+  a places archive for every region so no view falls back to Google's places. Commercial place
+  APIs forbid storing their answers, so none can feed the archive.
+- Hours and details. OpenStreetMap hours through a StreetComplete-style question, and chain hours
+  from AllThePlaces. Holiday hours, menus, attributes and owner posts have no open source.
+- Reviews and photos. Mangrove Reviews (CC BY 4.0, read and written by MapComplete and CoMaps)
+  is a small client job with no key; it held about 1,000 reviews at the end of 2023. Photos from
+  a place's Wikidata image on Wikimedia Commons cover landmarks and few businesses.
+- Street View. The viewer is Vela's own and could draw Mapillary (Meta, CC BY-SA 4.0, an app
+  token, 50,000 vector tiles a day per app shared by every user, many flat photos) or Panoramax
+  (federated, mostly CC BY-SA 4.0, over 105 million images in May 2026). One loader per source,
+  and far thinner coverage.
+- Satellite. Esri is a dependence of the same kind: Vela asks its public tile address with no
+  account, and Esri's developer documentation expects an ArcGIS account, an access token and a
+  "Powered by Esri" credit, with free accounts for noncommercial use. Its Location Platform gives
+  2 million basemap tiles a month free, then $0.15 per 1,000. Open close-ups: NAIP in the US
+  (public domain, 30 to 60 cm, flown at most every 3 years) and national aerial imagery in parts
+  of Europe, one source each. Sentinel-2 cloudless is 10 m, too coarse.
+- Transit. More feeds in Transitous. Its API is for free, open-source, non-commercial apps, and
+  an app with many users is asked to agree terms with its maintainers. MOTIS self-hosted imports
+  all of Transitous's feeds in about half an hour.
+- Lost without Google: reviews at Google's scale, popular times, US gas prices, and Google's
+  shared links and lists.
+
+The order: Valhalla on a Vela server with FOSSGIS as the fallback (about €260 a month); Photon
+for search and pins (about €100 a month), then ranking; place freshness; the cheap open pieces
+(Mangrove, Wikimedia photos, Mapillary or Panoramax, NAIP and national imagery); closures from
+government feeds; traffic last, since it needs a contract and a server that holds the key, or
+opt-in telemetry and a server that collects it.
+
 ## Android Auto without Google Play
 
 What is known:
@@ -1432,9 +1499,8 @@ traffic and replaces it where coverage is good.
   agreement, and the only fallback is the on-phone router. A self-hosted router asked first,
   with FOSSGIS as the fallback, removes that single point of failure. The engine to host is
   Valhalla (decided 2026-10-03): it serves car, bike and foot, the map matching the drive
-  route uses, and the avoid options FOSSGIS OSRM refuses. Its tiles are memory-mapped, so a
-  free ARM box (4 cores, 24 GB, 200 GB disk) fits North America plus Europe. It would be the
-  first server Vela runs, so `PRIVACY.md` changes the day it ships and request logging stays
+  route uses, and the avoid options FOSSGIS OSRM refuses. Hardware and cost are under Less to
+  Google, Replacing each piece. It would be the first server Vela runs, so `PRIVACY.md` changes the day it ships and request logging stays
   off. A free tier can be reclaimed, and someone has to update the tiles.
 
 ### If GitHub goes away
