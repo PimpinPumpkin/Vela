@@ -62,7 +62,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Opening a place | Google listing, correlated to the tapped feature | Yes, unless the lookup toggle is off | Tile data, or a saved copy |
 | Search | Google autocomplete per typing pause (`suggest`), Google `search?tbm=map` on submit, Photon beside them for house-number text; offline, the place packs and the downloaded places archives (`PlacesArchiveSearch`, ranked with the packs in `OfflineRank`) | Yes | Region packs, places archives |
 | Reviews, photos, popular times, About | Photos: one `hspqX` request. Popular times and details: the search reply or one focused search. Reviews: a hidden WebView scrape. The page walk only as fallback or for More photos | Yes | Saved copy only |
-| Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: Google's own short steps, or the on-phone router | Yes | Downloaded `.obf` region |
+| Driving route | Google's line with open-data steps (`HybridRoute`, section 4.1): FOSSGIS OSRM's where both routes share the road, else a Valhalla map match, map-tile street names, then bare turns. Without Google: the OSRM route. Without OSRM: the on-phone router where a region answers, else Google's line with map-tile street names | Yes | Downloaded `.obf` region |
 | Traffic and live ETA | Google directions | Yes | No |
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
 | Traffic layer; satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, both off by default | Yes | No |
@@ -532,8 +532,8 @@ must be nearer by 2 cm per meter to win (`STEP_POINT_ANCHOR`). It adds a start a
 point and an arrival at its last, and each step's distance is the line from it to the next. A step
 with no point, or one more than `STEP_POINT_OFF_M` (60 m) from the line, goes by its share of the
 step meters, kept between its placed neighbors. Placed by their share of the meters, a freeway
-exit was said a kilometer before its gore and the list's last real step, often a turn far from the
-end, was pinned to the destination and never said where it is. With switch `googleStepPoints`
+exit is said a kilometer before its gore, and the list's last real step, often a turn far from
+the end, is pinned to the destination and never said where it is. With switch `googleStepPoints`
 off, or no step with a point, `placeManeuvers` puts each maneuver at the fraction given by the
 summed distance of the steps before it over the sum of all step distances, and pins the last one
 to the route end.
@@ -1117,7 +1117,7 @@ session applied (`TurnBans.check` with no open route, below) and its turns named
 (`LineNamer`, as `nameRoute` does), within `LINE_NAME_WAIT_MS` (4 s) on a plan and the budget left
 up to `LINE_NAME_WAIT_URGENT_MS` (1.5 s) on a reroute (dial `lineNamedFallback`). It is
 `GOOGLE_LINE_NAMED` and marked `namesShort`, so the drive re-checks it on the fast cadence and
-takes the full route once the open router answers (4.5). When the tiles do not name it, Google's
+takes the full route once the open router answers (4.6, Rechecks and faster routes). When the tiles do not name it, Google's
 abbreviated steps stand.
 
 Google is off when `NoGoogle.enabled` is set ("Use Vela without Google") or
@@ -1679,7 +1679,7 @@ and `routeVia` routes OSRM through them (`OSRM_VIA_SNAP`). The code still uses i
 places: a DRIVE route whose stitch failed, cycling on the general chain, a trip with stops not on
 Google's line (4.4), and `nameRoute` when nothing else names the route. Between two samples the
 open router takes its own fastest road, so in a car a via-snap is off Google's line
-(`RouteHeal.offGoogleLine`) and the drive's re-check brings Google's line back (4.5). The first three require the two routes to go different
+(`RouteHeal.offGoogleLine`) and the drive's re-check brings Google's line back (4.6, Rechecks and faster routes). The first three require the two routes to go different
 ways (`offGoogle`), and a planning fetch or an avoid. Different ways is one of five points
 sampled on Google's line over 700 m from the open route (`RouteGeometry.divergent`), or, with
 the `divergeBack` dial on, a point of the open route, read every `divergeBackStepM` (100 m), over
@@ -2287,8 +2287,8 @@ router offers alternates for one.
 - The open router is routed through the stops with `routeVia`. The arrive and depart at each
   via fold into the step before, so the trip reads as one leg (`RouteGeometry.foldVia`, also for
   Valhalla's legs and the on-device chain). A departure on another road than that step ends on
-  becomes a name change at the via, with the departure's own name changes after it: a stop at a
-  corner has the next leg depart on the road round the corner, and that road was lost.
+  becomes a name change at the via, with the departure's own name changes after it, so the road
+  round the corner from a stop at a corner is not lost.
 - `RouteGeometry.stopsOnLine` decides whether Google honored the stops: each within
   `STOP_ON_LINE_M` (250 m) of a vertex of its line, in trip order. A reply that missed one is
   the direct trip and only calibrates speed (`speedCal`).
@@ -2306,7 +2306,7 @@ router offers alternates for one.
   `standIn` (`RouteHeal.reroutesStandIn`) when Google gave nothing in time, or when Google's line
   through the stops was not built in time (`stopsGoogleLine` on); not when Google's was set aside
   for turning the car round, unless the open route loops. A re-check's Google line through the
-  stops then replaces it at once (4.5).
+  stops then replaces it at once (4.6, Rechecks and faster routes).
 
 | Case | Result |
 | --- | --- |
@@ -2320,9 +2320,9 @@ router offers alternates for one.
 #### Trips with stops on Google's line
 
 `GoogleMapsDataSource.stopsOnGoogleLine` builds a trip with stops the way 4.2 builds a
-single-destination route, one leg at a time (`StopLegs`). Cut whole, the open router's steps were
-placed on whichever pass of Google's line came nearest, and a trip out to a stop and back on the
-same road has two.
+single-destination route, one leg at a time (`StopLegs`). Cut whole, the open router's steps
+would go on whichever pass of Google's line came nearest, and a trip out to a stop and back on
+the same road has two.
 
 - `StopLegs.cuts` finds each stop on a line, in order. On Google's line it looks within
   `CUT_WINDOW_M` (400 m, or `CUT_WINDOW_SHARE`, 3%, of the line) of where Google's own leg
@@ -2347,9 +2347,9 @@ same road has two.
   way. When they do not, the steps up to the first one within `DEPART_REJOIN_M` (60 m) that is
   within 15 m of Google's line, where the line's heading over 12 m either side changes less than
   30 degrees within 10 m, go into the departure, which takes that step's road; with none, the
-  departure names no road and the road the car arrived on carries on past the stop. Otherwise the
-  road pill named the cross street, and the open router's turn onto Google's road was said where
-  the car goes straight.
+  departure names no road and the road the car arrived on carries on past the stop. Without it
+  the road pill names the cross street, and the open router's turn onto Google's road is said
+  where the car goes straight.
 - Each leg goes through the turn-ban check and `hybridOn`, all legs at once under the hybrid's
   wait. The open route's names are checked once for its whole line (`ValhallaRouter.recheck`,
   the request sent as soon as the open router answers) and cut the same way. A leg whose line
@@ -2360,7 +2360,7 @@ same road has two.
   spans in trip order. The arrival ending each leg and the departure starting the next are
   dropped, their length and time going to the step before; where the departure's road is not
   the road that step was on, it becomes a name change at the stop (`RoadRename`), or the road
-  pill kept the old road for the whole next leg. Distances are Google's stated scale.
+  pill would keep the old road for the whole next leg. Distances are Google's stated scale.
 - `made` reads `stopLegs=N` with the stretch counts summed over the legs. `VelaDirections` logs
   `stops on google line:` with the legs, steps, stretches per leg and time, or why not.
 
@@ -2370,13 +2370,12 @@ During a drive:
   `STOP_ON_ROUTE_M` (150 m) from it has a null mark. With the `stopMarksByLeg` dial on, a route
   cut at its stops (one `RouteLeg` per leg, `StopLegs`) puts each mark at the end of the stop's
   leg, where Google's line arrives at it, when every pin is within `STOP_ON_LINE_M` of its leg's
-  end: the point nearest the pin can be a pass round the next corner, and the stop was said after
-  the turn the next leg starts with. A route with one leg time per leg (`Route.legTimes`) puts a
+  end: the point nearest the pin can be a pass round the next corner, after the turn the next
+  leg starts with. A route with one leg time per leg (`Route.legTimes`) puts a
   stop's mark at the point nearest its pin within `STOP_LEG_WINDOW_M` (400 m, or 3% of the line)
   of where the legs put its leg's end, unless that point is the window's edge, else the nearest
-  pass after the mark before: on a divided road with the pin across it, the
-  nearest pass of the line was the far side, after the route had turned round past the stop, and
-  the stop was said after the U-turn.
+  pass after the mark before: on a divided road with the pin across it, the nearest pass of the
+  line is the far side, after the route has turned round past the stop.
 - `NavSession` holds the stops, the marks and a passed counter, and speaks one cue per stop when
   progress comes within `STOP_ARRIVE_TOL_M` (25 m) of its mark. With each cue it calls
   `onStopReached` with the stop's label, and buzzes once (`Haptics.stopReached`, 120 ms, a 100 ms
@@ -2396,7 +2395,7 @@ During a drive:
   without this such a stop stays ahead for good. The rule is off between a stops edit and the
   route for the new list, and for a stop that had a mark on a route the drive followed
   (`markedPins`): its pin is on a road, and its mark is null only because a reroute could not
-  fit the stops, so a route that passed near it on the way elsewhere had it reached and dropped.
+  fit the stops, so a route that passes near it on the way elsewhere does not drop it.
 - The cues and the skip test act only while the engine's route is the very object the marks
   were measured on (`planRoute`). `applyEnrichedRoute(base, lit)` therefore replaces
   `_state.route`, `planRoute` and every other reference to `base` together, and only while both
@@ -2406,7 +2405,7 @@ During a drive:
   than `STOP_SKIP_SPEED_MPS` (70 m/s), is a skip (`NavEngine.stopSkipped`). Ground covered over
   a pause or a GPS gap is slower than that and counts as driven. The session holds the stops
   and reroutes through them each fix until a new route lands. That reroute is not put through the back-on-course test, which
-  discarded every answer because the car had never left the line. A jump that only passed
+  would discard every answer, since the car never left the line. A jump that only passed
   silent stops is not a skip (`onlySilentSkipped`): the driver went another way round the
   stretch a saved route or a camera detour was built through, and those points count as passed.
 - `NavSession.setStops` is the one replan entry; `addStop` delegates to it. It ignores the
@@ -2415,8 +2414,8 @@ During a drive:
   at a stop), with the car's track for the turn-round tests, under the first reroute attempt's
   budget and deadline, with a provisional top named inside it. A first turn out of reach shows
   unsaid and is asked again past it (`lateQuiet`, `followLate`), and the new route's first road
-  may say "Continue for" (`startContinue`). A planning fetch from a two-way road could begin back
-  the way the car came.
+  may say "Continue for" (`startContinue`). Asked as a planning fetch, a route from a two-way road
+  can begin back the way the car came.
   `MapViewModel.applyStops` calls it only when the list differs from
   `NavSession.remainingStops()`.
 - A drive resumed after its process died goes on through the stops it still had: the drive's
@@ -2443,7 +2442,7 @@ During a drive:
   leg starts at the marked stop before, silent vias included, or at the route's start. So the
   countdown starts on Google's figure for that leg, traffic where it sits, and still counts
   down with the trip's own reckoning; a constant leg figure subtracted from the shrinking
-  remaining time did neither (review 2026-10-10). The scale is held to 0.25 to 4. The
+  remaining time does neither. The scale is held to 0.25 to 4. The
   closing-time check's `stopArrivals` reads the legs up to the stop (`legSecondsTo`), else the
   pro-rating. The trip file's `RD` line says `legs=N` when the route had them.
 - With a `nextStop` the bottom bar (`NavBarTop`, also the step sheet's header) shows the stop's
@@ -2977,9 +2976,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - A line takes its characters at the language's pace (`NavStrings.speechCps`), plus
   `SPEECH_LEAD_S` (0.6 s) before the first sound: `SPEECH_CPS` (13) a second in an alphabet,
   `CJK_SPEECH_CPS` (5, dial `cjkSpeechCps`) in Chinese and Japanese, where a character is a
-  syllable and speech runs about 4 to 6 of them a second. At 13 a 20-character Chinese line read
-  as 2 s, took 4 to 5, and a chained line judged to fit was cut off by the next turn's own line.
-  Hebrew is still taken at 13.
+  syllable and speech runs about 4 to 6 of them a second. At 13 a 20-character Chinese line reads
+  as 2 s and takes 4 to 5, so a chained line judged to fit is cut off by the next turn's own
+  line. Hebrew is taken at 13.
 - One fix says one line for a step. When the step's first approach line and its turn-now line
   both come due on the same fix (a route that starts, or is swapped in, inside the turn-now
   point), only the turn-now line is said, in the words of a first line, with its "then", and the
@@ -3015,8 +3014,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   approach lines, its line at the turn, a "then" that names it from the step before, or a
   "Continue on" line whose distance runs to it. The stop's own line is said before the stop and
   "You've reached" at it (the session says that before the fix's own lines), then the step's
-  first line with its distance. Google's order is the same: the stop, then the way on from it.
-  Said before it, "Make a U-turn" came before the stop it follows. A step closer to the stop
+  first line with its distance. Google's order is the same: the stop, then the way on from it,
+  so a U-turn after a stop is not said before the stop. A step closer to the stop
   keeps its lines, so a stop driven through does not leave its turn unsaid until the corner.
   Meanwhile `NavState.stopFirstM` is the distance to the stop, and the phone's turn card shows
   the stop (its name, the arrival glyph and that distance) with the waiting step as its "then".
@@ -3107,9 +3106,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   slots carry over, and a swap carries them as the step's own (`carrySaid`). The leg of a step
   and the corner held before its first line (`CORNER_CLEAR_M`) run from the step before it that
   speaks. A fix that already says a line of the silent step's own (the stop's approach) leaves
-  the next step to the fix after. Held until the car reached the silent step, a turn 250 m past a
-  rename had its first line at 260 m instead of 450 m, an exit with a rename in its last two
-  miles lost its two-mile line, and a start or a fork followed by a rename lost its "Continue
+  the next step to the fix after. Held until the car reaches the silent step, a turn 250 m past
+  a rename gets its first line at 260 m instead of 450 m, an exit with a rename in its last two
+  miles loses its two-mile line, and a start or a fork followed by a rename loses its "Continue
   on" line. The prepared lines (`upcomingPrompts`) and `NavReplay` follow the same rule. Dial
   `lookPastQuiet` (on).
 - A roundabout's exit step right after its entry is silent too (`NavEngine.ringExit`): both
@@ -3168,8 +3167,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   changed. Nothing asks again for the same line, so a copy that lands after the route was copied
   with fresher traffic, or while a reroute is out, is not dropped: once no reroute is in flight,
   its marks go onto the route being driven when that still has the line and the steps the lookup
-  began from (`NavSession.withLightsOf`). Dropped, the route ran without its light and stop-sign
-  cues to the end.
+  began from (`NavSession.withLightsOf`). Dropped, the route would run without its light and
+  stop-sign cues to the end.
 - `NavEngine.lightCue` picks the cue for each line when it is spoken. A light counts as ahead when
   the car has at least `LIGHT_AHEAD_MIN_M` (20 m) to go to it. No line further out than
   `LIGHT_SPEAK_MAX_M` (800 m) gets a cue. The near line is the one said at the near band, or one
@@ -3394,12 +3393,12 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   request the cooldown turned away, so the next deviated fixes ask again: the request goes out
   when the hits are back at `OFF_ROUTE_HITS` (`NavState.retryReroute`). The car stays off the
   route meanwhile, while the hits rebuild or it stands off the line. Set back to "on the route"
-  as well, the car card and the wake screen (`CardSteps.offLine`) flipped between "Rerouting"
-  and the old route's turn every other fix of a cooldown, and the old route's lines were no
-  longer muted on those fixes.
+  as well, the car card and the wake screen (`CardSteps.offLine`) would flip between "Rerouting"
+  and the old route's turn every other fix of a cooldown, and the old route's lines would be
+  heard on those fixes.
 - The first `REROUTE_ESCALATE_AFTER` attempts are urgent: one try per source, a budget of the
   deadline minus the finish reserve, shorter hybrid waits, no lane detail (the route is marked
-  `Route.lanesShort` when a stretch was matched, and healed at a re-check, 4.5), and no via-snap
+  `Route.lanesShort` when a stretch was matched, and healed at a re-check, 4.6, Rechecks and faster routes), and no via-snap
   unless an avoid is on. After that the three-try ladder runs under the longer deadline. The
   failure streak resets on any adopted route and on session start and stop.
 - Phone first: when `RouteEngine.covers(origin, destination, mode)` is true, an urgent fetch
@@ -3515,8 +3514,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   7 s), asks again from the newest trusted fix and its course (`askReroute`, the reroute's own
   fetch), and swaps the answer in without a word (`adoptRecheck`), up to `LATE_TURN_ASKS` times
   while each answer's first turn is still out of reach. It stops when another route took over
-  (another line: the route's copy with its lights or fresher traffic is the same route, and
-  compared by object, lights landing after the reroute stopped every re-ask),
+  (another line: the route's copy with its lights or fresher traffic is the same route;
+  compared by object, lights landing after the reroute would stop every re-ask),
   when no answer comes, or when the car took the turn after all (`tookFirstTurn`: within
   `TOOK_TURN_M` of the line, `TOOK_TURN_PAST_M` past the turn, and within `TOOK_TURN_DEG` of the
   line's way; the engine's own step count is no help, since a car that drove past the turn is
@@ -3641,8 +3640,8 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   route on the same line, swapped in with every reference to the old one (`swapSameLine`, as
   the traffic lights are), so it is not a route swap: no trip block, no `etaScale` reset, no
   callout reset, and the fast heal's and the stand-in's counts go on (`degradedRouteRef`,
-  `standInTurnWaitsFor`); begun again at each copy, a route copied at every re-check never ran
-  out of fast re-checks. The line, the car's line, the notification, the road-ahead bar and the trip's
+  `standInTurnWaitsFor`); begun again at each copy, a route copied at every re-check would never
+  run out of fast re-checks. The line, the car's line, the notification, the road-ahead bar and the trip's
   `eta:` note all read the route's spans, so all of them show the held set and a jam that
   formed after the route was fetched. The trip notes `recheck: traffic ahead updated from the
   re-check` with the count of stretches ahead (`Route.stretchesAhead`), before and after.
@@ -3811,8 +3810,7 @@ its distance in its spoken wording (`resumeLine`: "In half a mile, make a U-turn
 is passed over for the next step that speaks (`NavEngine.resumeStep`), whose bands are the ones
 counted as said, and the arrival ahead is said as its approach is ("In 300 meters, your
 destination will be on the right", `destinationWillBe`): the arrive step's own text is the line on
-arriving, and in French and German "Dans 300 mètres, vous êtes arrivé à destination" said it had
-happened. Auto-resume is armed by the stop: a stationary or off-route fix sets
+arriving, which in French and German says the car has arrived ("vous êtes arrivé à destination"). Auto-resume is armed by the stop: a stationary or off-route fix sets
 `autoResumeArmed`, and then `AUTO_RESUME_HITS` (3) consecutive moving, on-route fixes going
 within `AUTO_RESUME_DEG` (45) of the route's own way there (`routeWayAt`) resume, so driving across
 the route does not. Without the arming step a pause taken at speed would resume itself three
@@ -4707,7 +4705,7 @@ lowest label (`MapLayerOrder.route`, 6.3 Draw order).
   whole line as one piece (`ROUTE_LAYER`) cut at the fraction the drive last had
   (`drivenFraction`), with the driven part in the trail's color (`drivenColor`: gray with the
   trail on, transparent with it off) and traffic stretches from the cut on. Cut at 0, a missed
-  turn or a pause drew the route again from the trip's start. A new route resets the cut to 0,
+  turn or a pause would draw the route again from the trip's start. A new route resets the cut to 0,
   since it starts where the car is. The car map does not read `RouteTrail` (10.6).
 - Every moving piece is double-buffered (`ROUTE_*_B`). A re-anchor uploads into the hidden
   copy, tagged with a generation number (`ROUTE_GEN_PROP`) and drawn at `ROUTE_PENDING_OPACITY`
@@ -5180,9 +5178,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`REPLAY_PROVIDER`), and `lastKnown()` answers with the pinned point. Every collector follows,
   the car screens included, so a head unit never shows where the phone really is.
 - The GNSS status callback behind `GnssSignal` is registered and let go on one background thread,
-  in order (`GnssWatch`, thread `VelaGnss`); the status still arrives on the main looper. Letting
-  it go on the main thread as Simulate my location turned on held it past the ANR limit once,
-  with the system's location service slow (Android 14 emulator).
+  in order (`GnssWatch`, thread `VelaGnss`); the status still arrives on the main looper. Let go
+  on the main thread, as Simulate my location turns on, it can hold that thread past the ANR limit
+  while the system's location service is slow.
 
 - During a recorded drive `MapPerf` is sampled once a second and writes a `K` note for a UI
   stall of `STALL_MS` (250) or more, under `LOW_FPS` (20) map frames during a gesture, or a
@@ -5222,7 +5220,7 @@ bar.
   around the close button. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
 - The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
-  or the car), and a drive starts with none (`acrossDriveEdge`). Left up, the next drive opened
+  or the car), and a drive starts with none (`acrossDriveEdge`), so the next drive does not open
   on the old card and pin with the old drive's figure.
 - Within `NAV_STOP_MATCH_M` (60 m) of a stop ahead the card adds "Remove stop" beside "Add
   stop", which drops the next occurrence through `applyStops`. Adding the place again stays
@@ -7267,7 +7265,7 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
    to 193 ms on a Pixel 4a. Spread over 12 frames the verdict lands about 200 ms later, which
    nothing waits for. A gate call while a run is in flight returns. The time floor applies while
    navigating too, and during a drive the gate probes only while the camera follows the car. A
-   detached camera is the user's pan, and the drive's timer (4.x) probes again once the camera is
+   detached camera is the user's pan, and the drive's timer (4.7a) probes again once the camera is
    back on the car.
 5. During a drive the gate probes once per cell (about 550 m) the car enters: the camera never
    rests. On the bare map, while the camera has moved within `STILL_MS` (1 s), tiles that landed
@@ -7428,7 +7426,7 @@ offline globe, and where the route is, "The route is 300 m to your left" (`NavSt
 where the car left it, and its side from the car's course: ahead, right, behind, left, or "away"
 with no course). Reroutes keep being asked in the background. It ends when the car is back on the
 line (`BACK_ON_COURSE_HITS` fixes in a row), a route lands, the signal is back, or the drive ends:
-`start()` and `stop()` clear it, or the next drive opened on "No signal". Off the route,
+`start()` and `stop()` clear it, so the next drive does not open on "No signal". Off the route,
 with or without signal, the banner shows neither the old route's lanes nor its "Then" step.
 
 #### The map along the route
@@ -8031,8 +8029,8 @@ the whole-region one. The two exclude each other and cells are the default. Unti
 leaves both off: the whole region is ticked by hand. The whole-region line gives the region the
 size the routing offer and Offline maps give it (`AreaPlan.withRegion`, `regionInstalledMb`) and,
 apart, the building overlay that choice also pulls when it is not on the phone
-(`regionOutlinesMb`, `settings_area_confirm_region_outlines`): one total read 1.8 GB on the card
-and 1.2 GB in the routing offer for the same region, a 662 MB overlay apart.
+(`regionOutlinesMb`, `settings_area_confirm_region_outlines`), so the card and the routing offer
+give a region the same size.
 
 `downloadPickedArea(withCells = true)` runs `downloadCells`: one cell at a time under the region
 download card (`routingDownloadingId` = `CELLS_DOWNLOAD_ID`, name "<region>, part k of n"),
@@ -8563,8 +8561,9 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
 - A fresh focus grant leads the first sample by `FOCUS_LEAD_MS` (350 ms), the time a player that
   pauses on a duck takes to stop. Focus held from the previous prompt (`FOCUS_HOLD_MS` 1500)
   speaks at once. A line asked while another waits out the lead waits behind it, so lines play
-  in the order asked: started at once, a turn line asked on the fix that passed a stop played
-  before "You've reached", and an interrupting line asked second cut off the one asked first.
+  in the order asked: started at once, a turn line asked on the fix that passed a stop would play
+  before "You've reached", and an interrupting line asked second would cut off the one asked
+  first.
   A line still waiting out the lead is dropped by `stop()`, which a mute calls, and by a focus
   loss, as a line playing is (`FocusLead`).
 - Text is fixed before the phonemizer. `SpeechText.spokenNumbers` expands three-digit street
@@ -8688,9 +8687,9 @@ A road name can be in a different script than the guidance language.
 - The navigation opener is held up to `OPENER_MAX_WAIT_MS` (2.5 s), retrying every 200 ms, until
   the dictionary covers its road, only when it has a letter the speaking voice cannot read
   (`SpokenScript.waitsForLatin`: neither the voice's own script nor Latin). A Russian voice reads
-  a Cyrillic street as it is, and waited the whole 2.5 s for a romanization it never uses. An
-  opener that waited is said without interrupting when the drive spoke a line meanwhile: it cut
-  the first turn's far line off, which then went unsaid.
+  a Cyrillic street as it is and never waits for a romanization. An opener that waited is said
+  without interrupting when the drive spoke a line meanwhile, so it does not cut off the first
+  turn's far line.
 - Road labels use `roadLabelTextField()`, by Settings > Map > Names on the map (`MapNames`,
   pref `map_names`, issue #738): for a Latin-script UI `coalesce(name:en, name:latin, name)`
   (`english_latin`, the default), `coalesce(name:en, name)` (`english_local`, what Google shows),
@@ -10265,7 +10264,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `directionsRerouteTries` | 1 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a reroute (urgent fetch) |
 | `directionsRetryMs` | 300 | 200 to 5000 | remote+adb | `DirectionsDials.kt` | backoff step: the wait before retry n is this times n, jittered by half |
 | `directionsTries` | 3 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a planning fetch |
-| `divergeBack` | 1 | switch | remote+adb | `DirectionsDials.kt` | the open route also leaves Google's course where its own line runs `divergeBackM` from Google's (4.1, Trips with stops); 0 reads only Google's line |
+| `divergeBack` | 1 | switch | remote+adb | `DirectionsDials.kt` | the open route also leaves Google's course where its own line runs `divergeBackM` from Google's (4.2, The via-snap); 0 reads only Google's line |
 | `divergeBackM` | 500 | 100 to 5000 | remote+adb | `DirectionsDials.kt` | meters a point of the open route may be from Google's line before the two go different ways |
 | `divergeBackStepM` | 100 | 25 to 1000 | remote+adb | `DirectionsDials.kt` | the open route is read every this many meters for `divergeBack` |
 | `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
@@ -10275,7 +10274,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
 | `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
-| `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.5); 0 never drops it |
+| `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
@@ -10291,7 +10290,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
-| `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.5); 0 keeps it |
+| `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `lineNamedFallback` | 1 | switch | remote+adb | `DirectionsDials.kt` | with the open router silent, Google's top route has its turns named from the map tiles, marked short of names (4.1); 0 sends Google's abbreviated steps |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
@@ -10361,13 +10360,13 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
-| `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.1, Trips with stops); 0 keeps the open router's departure |
+| `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |
 | `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |
-| `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.1, Trips with stops); 0 keeps the open router's route through the stops |
+| `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.4, Trips with stops on Google's line); 0 keeps the open router's route through the stops |
 | `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
