@@ -528,7 +528,7 @@ internal class NavController(
                                 mySpeedRaw = loc.speed, center = here, myLocationStale = false,
                             )
                         }
-                        navSession.onLocation(here, app.vela.ui.Units.imperial.value, loc.speed.toDouble())
+                        navSession.onSimulatedFix(here, app.vela.ui.Units.imperial.value, loc.speed, loc.bearing, loc.accuracy)
                         recordDriveFix(here)
                         host.updateSpeedLimit(here)
                         host.passAlert(here, loc.speed.toDouble())

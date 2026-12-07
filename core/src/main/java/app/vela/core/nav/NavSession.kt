@@ -708,6 +708,12 @@ class NavSession @Inject constructor(
         }
     }
 
+    /** A simulated drive's fix (`DemoTrace`), steered as a live GPS fix is: with its accuracy and,
+     *  while it moves, its course. Without the course a stops edit or a reroute during a demo was
+     *  asked with no heading and could plan a U-turn. */
+    fun onSimulatedFix(loc: LatLng, imperial: Boolean, speedMps: Float, bearingDeg: Float, accuracyM: Float) =
+        onLocation(loc, imperial, speedMps.toDouble(), accuracyM.toDouble(), bearingDeg.toDouble().takeIf { speedMps > SIM_COURSE_MIN_MPS })
+
     fun onLocation(
         loc: LatLng, imperial: Boolean = false, speedMps: Double? = null, accuracyM: Double? = null, bearingDeg: Double? = null,
         // False when [loc] is not this fix's own position: a dead-reckoned point, or the position
@@ -2283,6 +2289,8 @@ class NavSession @Inject constructor(
         const val OFF_LINE_MIN_RECHECK_M = 300.0    // ...except to bring back Google's line (RouteHeal.offGoogleLine; RecheckDials)
         /** A recheck starts only from a fix rated this good or better. */
         const val RECHECK_MAX_ACC_M = 30.0
+        /** A simulated fix slower than this carries no course, as a stopped live fix does. */
+        const val SIM_COURSE_MIN_MPS = 0.5f
         /** What a recheck brings back is taken only when the last trusted fix is this recent... */
         const val TRUSTED_FIX_MAX_AGE_MS = 5_000L
         /** ...and within this of the candidate's line, in its first [CAR_ON_CANDIDATE_ALONG_M]. */

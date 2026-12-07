@@ -5153,7 +5153,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   measured 12 m either side, pulling away at 1.8 m/s2 and braking at 2.2, from rest to rest. A
   constant 72 km/h cut off half the spoken lines on 110 m town blocks; this pace cuts none
   (`DemoTraceTest`). The car waits `START_HOLD_S` (3 s) before pulling away, while the opening
-  line is said. The demo drives the route the drive is on: when it changes to a new line that
+  line is said. Each fix reaches the session as a live GPS fix does (`NavSession.onSimulatedFix`):
+  its accuracy (5 m) and, above `SIM_COURSE_MIN_MPS` (0.5 m/s), its course, so a stops edit asks
+  for the new route along the car's way (`DemoCourseTest`). The demo drives the route the drive is on: when it changes to a new line that
   starts within `DEMO_REPLAN_NEAR_M` (150 m) of the car (a stop added, the stops edited), the
   trace is drawn again along it from the car's speed (`demoReplanned`). Start with a chosen
   start away from the car drives the planned line from that start; only a real drive re-plans
