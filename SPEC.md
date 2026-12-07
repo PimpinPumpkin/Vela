@@ -2589,7 +2589,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   A merge is said once: its near-band line, or the "then" of the step before it. At the merge
   itself it only buzzes. Arrival gets one near-band cue.
 - In English a lane clause on a ramp of the same side drops the ramp's side: "Use the right
-  lane to take the ramp toward ...", not "... the ramp on the right toward ...".
+  lane to take the ramp toward ...", not "... the ramp on the right toward ...". A line that
+  opens with where keeps it in front: "At the roundabout, use the left lane to take the 2nd
+  exit", not "use the left lane to at the roundabout".
 - On a drive an exit's near line keeps its lanes, as Google's: "Use the right lane to take exit
   519B". A turn's near line says none: Google's "At the light, turn right onto El Camino Avenue"
   followed "At the next light, use the right two lanes to turn right."

@@ -477,6 +477,11 @@ object EnNavStrings : NavStrings {
         // word so it reads as one sentence after the "In <distance>, " frame. A ramp on the side
         // the lanes already name loses its side: "use the right lane to take the ramp toward".
         val said = instruction.replaceFirst("the ramp on the $sideWord", "the ramp")
+        // A line that opens with where ("At the roundabout, take the 2nd exit") keeps that in
+        // front: "At the roundabout, use the left lane to take the 2nd exit", not "use the left
+        // lane to at the roundabout".
+        val where = EN_AT_LEAD.find(said)?.value
+        if (where != null) return "${where}use $lanes to " + said.substring(where.length).replaceFirstChar { it.lowercaseChar() }
         return "Use $lanes to " + said.replaceFirstChar { it.lowercaseChar() }
     }
 
@@ -540,6 +545,9 @@ object EnNavStrings : NavStrings {
         return s
     }
 }
+
+/** An English line's opening "At the roundabout, " that [EnNavStrings.useLanesToDo] keeps in front. */
+private val EN_AT_LEAD = Regex("""^At [^,]+, """)
 
 /** "Take exit 72B", the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
 private val EN_EXIT_HEAD = Regex("""Take exit (\S+)""")

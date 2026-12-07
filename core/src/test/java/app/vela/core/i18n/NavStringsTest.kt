@@ -230,6 +230,13 @@ class NavStringsTest {
         assertEquals("You've reached CT Imaging", en.expandForSpeech("You've reached CT Imaging"))
     }
 
+    @Test fun `an english lane line before a roundabout keeps the roundabout in front`() {
+        assertEquals("At the roundabout, use the left lane to take the 2nd exit onto Elm Street",
+            EnNavStrings.useLanesToDo(LaneSide.LEFT, 1, "At the roundabout, take the 2nd exit onto Elm Street"))
+        assertEquals("Use the right 2 lanes to take exit 52 toward Davis",
+            EnNavStrings.useLanesToDo(LaneSide.RIGHT, 2, "Take exit 52 toward Davis"))
+    }
+
     @Test fun `other languages keep the written ref`() {
         assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
         assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))

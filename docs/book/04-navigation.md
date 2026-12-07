@@ -132,8 +132,9 @@ turn. The voice says "turn left" 25 m out either way.
   across a divided road takes its lanes from the far carriageway, where the router marks which
   lanes turn; at the near one it counts every lane. A junction just past the turn, on the road
   turned onto, lends it none: those lanes are for the next turn. A ramp on the
-  same side does not say the side again: "Use the right lane to take the ramp toward ...". On a
-  drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
+  same side does not say the side again: "Use the right lane to take the ramp toward ...". At a
+  roundabout the lanes come after it: "At the roundabout, use the left lane to take the 2nd
+  exit". On a drive a right turn from the right lane alone, or a left from the left lane alone, says no lane,
   as Google's does; two lanes, a middle lane and exits still do. Neither does a fork that more
   than half the lanes take.
 - An exit followed less than 500 m on by a fork on its ramp to the same side names only the
