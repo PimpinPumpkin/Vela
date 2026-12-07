@@ -7996,7 +7996,10 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
 A road name can be in a different script than the guidance language.
 
 - `SpokenScript.forVoice(text, voiceLang, dict)` substitutes a real Latin name from the
-  dictionary first, then falls back to ICU transliteration. Each voice keeps its own script. ICU
+  dictionary first, then falls back to ICU transliteration. A run handed to ICU takes in the
+  combining marks and zero-width joiners inside its words (Devanagari vowel signs, Thai tone
+  marks, Hebrew points), which are not letters: cut at each one, ICU got single consonants and
+  the marks stayed in the spoken text. Each voice keeps its own script. ICU
   never romanizes CJK, because it reads Han as pinyin. The dictionary's real name does replace a
   CJK name for a reader of another script (Google's English directions keep Japanese road names
   in kanji); a Han reader (Chinese, Japanese) keeps kanji and kana.

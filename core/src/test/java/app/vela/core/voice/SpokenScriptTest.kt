@@ -46,6 +46,17 @@ class SpokenScriptTest {
         assertEquals("onto Champs then <דיזנגוף>", tag("onto Champs then דיזנגוף", "en"))
     }
 
+    @Test fun `a run keeps the marks inside its words`() {
+        // Devanagari vowel signs and the virama, Thai vowel and tone marks and a Persian
+        // zero-width non-joiner are not letters: a run cut at each one handed ICU single
+        // consonants and left the marks in the spoken text.
+        assertEquals("onto <नया> <मार्ग>", tag("onto नया मार्ग", "en"))
+        assertEquals("onto <ถนนสุขุม>", tag("onto ถนนสุขุม", "en"))
+        assertEquals("onto <کوچه\u200cباغ>", tag("onto کوچه\u200cباغ", "en"))
+        // A mark after a Latin letter stays with it and is never romanized.
+        assertEquals("onto Cafe\u0301", tag("onto Cafe\u0301", "en"))
+    }
+
     @Test fun `CJK is left for native voices, not mis-romanized`() {
         assertEquals("Turn onto 明治通り", tag("Turn onto 明治通り", "en"))
     }

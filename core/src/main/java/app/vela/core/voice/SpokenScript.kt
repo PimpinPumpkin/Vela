@@ -140,7 +140,10 @@ object SpokenScript {
         while (i < n) {
             if (needsRomanizing(text[i], voiceScript)) {
                 val start = i
-                while (i < n && needsRomanizing(text[i], voiceScript)) i++
+                // A run takes in the marks inside its words: a Devanagari vowel sign, a Thai tone
+                // mark or a Hebrew point is not a letter, and a run cut at one handed ICU each
+                // consonant alone and left the mark in the spoken text.
+                while (i < n && (needsRomanizing(text[i], voiceScript) || joinsRun(text[i]))) i++
                 out.append(romanize(text.substring(start, i)))
             } else {
                 out.append(text[i])
@@ -148,6 +151,12 @@ object SpokenScript {
             }
         }
         return out.toString()
+    }
+
+    /** A combining mark, or a zero-width joiner or non-joiner, which belongs to the word around it. */
+    private fun joinsRun(c: Char): Boolean = when (Character.getType(c)) {
+        Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() -> true
+        else -> c == '\u200C' || c == '\u200D'
     }
 
     /** A letter a reader of [script] can't read, for the dictionary swap: neither the reader's own
