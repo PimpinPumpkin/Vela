@@ -415,6 +415,43 @@ class HybridRouteTest {
         assertTrue(HybridRoute.stretchesFor(line, silent, turns = listOf(keep)).isEmpty())
     }
 
+    // One freeway north 1.1 km, then a split: the line bears 10 degrees right onto another freeway
+    // for 1.1 km. The open router drives the same way and says nothing at the split.
+    private val split = p(0.01, 0.0)
+    private val splitLine = listOf(p(0.0, 0.0), split, p(0.02, 0.00225))
+    private val splitM get() = HybridRoute.lengthOf(listOf(p(0.0, 0.0), split))
+    private val splitEnd get() = HybridRoute.lengthOf(splitLine)
+    private val noStep = route(splitLine, listOf(man(ManeuverType.DEPART, p(0.0, 0.0), 2240.0, "I 80"), man(ManeuverType.ARRIVE, p(0.02, 0.00225), 0.0)), RouteSource.OSRM)
+    private val slightRight = app.vela.core.model.StepName(split, "US-50 E", left = false, kind = app.vela.core.model.StepKind.SLIGHT)
+
+    @Test fun aKeepOntoAnotherRoadCountsWhereTheLineHardlyBends() {
+        // Google's "Turn slightly right onto US-50 E" at the gore gets a stretch from 150 + 90 m
+        // before it to 400 + 90 m after, as an exit does.
+        val st = HybridRoute.stretchesFor(splitLine, noStep, turns = listOf(slightRight)).single()
+        assertTrue("$st, split $splitM", st.fromM <= splitM - 240.0 && st.toM >= minOf(splitM + 490.0, splitEnd) - 1.0)
+        val unsaid = HybridRoute.googleStepsWithout(listOf(HybridRoute.StepAt(0.0, ManeuverType.DEPART), HybridRoute.StepAt(splitEnd, ManeuverType.ARRIVE)), splitLine, emptyList(), listOf(slightRight))
+        assertEquals(listOf(true to false), unsaid.map { it.keep to it.left })
+        // The open router's keep right 100 m past Google's point is that step.
+        val forkAt = p(0.010887, 0.0002)
+        val keeps = route(
+            splitLine,
+            listOf(man(ManeuverType.DEPART, p(0.0, 0.0), splitM + 100.0, "I 80"), man(ManeuverType.FORK_RIGHT, forkAt, 1030.0, "US 50"), man(ManeuverType.ARRIVE, p(0.02, 0.00225), 0.0)),
+            RouteSource.OSRM,
+        )
+        assertTrue(HybridRoute.stretchesFor(splitLine, keeps, turns = listOf(slightRight)).isEmpty())
+    }
+
+    @Test fun aKeepThatStaysOnTheRoadOrAPlainStepWithNoBendIsNoStep() {
+        assertTrue(HybridRoute.stretchesFor(splitLine, noStep, turns = listOf(slightRight.copy(stays = true))).isEmpty())
+        assertTrue(HybridRoute.stretchesFor(splitLine, noStep, turns = listOf(slightRight.copy(kind = null))).isEmpty())
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "googleKeepSteps") 0.0 else null }
+        try {
+            assertTrue(HybridRoute.stretchesFor(splitLine, noStep, turns = listOf(slightRight)).isEmpty())
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
     @Test fun aForkThatFollowsTheExitsSignFoldsOnlyWhereGooglesStepsHaveNone() {
         // Past Google's jog: an exit at 3.0 km signed toward I 5 South, then a keep left 800 m down
         // its ramp signed toward the same.

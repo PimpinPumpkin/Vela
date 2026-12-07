@@ -85,7 +85,9 @@ fails gets a stretch of its own, so no step is dropped without something coverin
 Google's reply lists its own exits and turns too, and each one needs a step. An exit with no
 open-router step to its side from 150 m before Google's point to 400 m after, or a turn (where
 Google's line bends 45 degrees or more) with none within 60 m, gets a stretch around it, so the
-stretch's steps say it. An exit ramp can run beside the freeway, inside the 15 m test, all the
+stretch's steps say it. So does a keep or slight turn off onto another road with no step in the
+exit's window, where the line hardly bends: one freeway that splits from another bends a few
+degrees, and the 45-degree test missed it. An exit ramp can run beside the freeway, inside the 15 m test, all the
 way to a fork on the ramp; the stretch then began at that fork, the exit's gore sat on the open
 router's part of the line, where its route went straight on with no step, and only the fork was
 said. After the stitch the same check counts what is still missing, for the trip file.

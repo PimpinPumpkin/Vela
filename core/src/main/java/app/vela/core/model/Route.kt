@@ -107,8 +107,14 @@ data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val 
 data class Diverge(val at: LatLng, val left: Boolean)
 
 /** One of Google's steps: its point ([at]), the street it goes onto ([road], as Google writes it,
- *  "E 8th St"), and the side it turns ([left]; null when the step does not say). */
-data class StepName(val at: LatLng, val road: String?, val left: Boolean?)
+ *  "E 8th St"), the side it turns ([left]; null when the step does not say), what its words say it
+ *  does ([kind]; null for a plain turn or none), and whether they keep the road it is on
+ *  ([stays]: "Keep right to stay on I-80 W"). */
+data class StepName(val at: LatLng, val road: String?, val left: Boolean?, val kind: StepKind? = null, val stays: Boolean = false)
+
+/** What one of Google's steps does, by its words: "Keep left" ([KEEP]), "Turn slightly right" or
+ *  "Slight left" ([SLIGHT]), or a step onto a ramp ([RAMP]). */
+enum class StepKind { KEEP, SLIGHT, RAMP }
 
 /** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref].
  *  [refHeading] is the compass letter Google signs [ref] with from there (HybridRoute.headRefs). */

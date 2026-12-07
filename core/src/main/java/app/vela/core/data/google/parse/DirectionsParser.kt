@@ -502,8 +502,23 @@ object DirectionsParser {
             }
         }
         if (road == null && left == null) return null
-        return app.vela.core.model.StepName(LatLng(lat, lng), road, left)
+        // What the step does, from its own words (the reply is always English); a road's name is
+        // left out, so a street called "Ramp Rd" is not a ramp.
+        val words = parts.joinToString("") { p -> if (!p.name || p.text.trim().lowercase() in SIDES) p.text else " " }.lowercase()
+        val kind = when {
+            KEEP_WORDS.containsMatchIn(words) -> app.vela.core.model.StepKind.KEEP
+            SLIGHT_WORDS.containsMatchIn(words) -> app.vela.core.model.StepKind.SLIGHT
+            RAMP_WORDS.containsMatchIn(words) -> app.vela.core.model.StepKind.RAMP
+            else -> null
+        }
+        return app.vela.core.model.StepName(LatLng(lat, lng), road, left, kind, stays = STAY_WORDS.containsMatchIn(words))
     }
+
+    private val SIDES = setOf("left", "right")
+    private val KEEP_WORDS = Regex("\\bkeep (left|right)\\b")
+    private val SLIGHT_WORDS = Regex("\\bslight(ly)? (left|right)\\b")
+    private val RAMP_WORDS = Regex("\\bramp\\b")
+    private val STAY_WORDS = Regex("\\bstay on\\b")
 
     private enum class Part { NUMBER, TOWARD, ONTO, FOR, OTHER }
     private val EXIT_WORD = Regex("\\b(exit|junction)\\b", RegexOption.IGNORE_CASE)

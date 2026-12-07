@@ -1215,14 +1215,18 @@ step for an exit with no side) from `EXIT_SIGN_EARLY_M` (150 m) before Google's 
 number within `SAME_EXIT_NUMBER_M` (600 m) either side: Google's point is where the exit lane
 starts, and on the captured Boston line it was 252 m past the router's step. A turn counts only where
 Google's line bends at least `GOOGLE_TURN_DEG` (45 degrees) within 40 m of its point, and is
-covered by a step to its side within `GOOGLE_TURN_M` (60 m). One that is not covered gets a
-stretch, unless a stretch already reaches round it: an exit from 150 + `PAD_M` m before its point
+covered by a step to its side within `GOOGLE_TURN_M` (60 m). Where the line bends less, a keep or
+slight turn off onto another road (`StepName.kind` `KEEP` or `SLIGHT`, and not `stays`: "Keep left
+to continue on I-5 N", "Turn slightly right onto US-50 E") still counts, and is covered by a step
+to its side in the exit's window: a split between two freeways bends a few degrees, and Google's
+point for it is the gore (switch `googleKeepSteps`). One that is not covered gets a stretch,
+unless a stretch already reaches round it: an exit or a keep from 150 + `PAD_M` m before its point
 to 400 + `PAD_M` m after, a turn `PAD_M` either side. The stretch's naming then says it. Without
 this, an exit whose ramp runs within `TIGHT_M` of the open route's freeway up to a fork on the
 ramp got a stretch that began at the fork, and the exit itself was never said. The hybrid's own
 steps are checked the same way after the stitch:
-`Route.made` gets `gUnsaid=<n>` and the `VelaDirections` line the count of Google's exits and
-turns still with no step. `HybridRouteTest`.
+`Route.made` gets `gUnsaid=<n>` and the `VelaDirections` line the count of Google's exits,
+turns and keeps still with no step. `HybridRouteTest`.
 
 #### Steps for a stretch
 
@@ -1535,7 +1539,10 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     list read `shieldRef` ("CA 1 N"), so the card says "NORTH" beside the number as Google's does.
 - Bare turns take Google's street (`Route.stepNames`, `DirectionsParser.stepNames`, the same
   `[7][2]` and `[14]` parts): every step's point, the name after "onto ", "stay on " or
-  "becomes ", and the side from a name that is "left" or "right". A plain turn with no name
+  "becomes ", and the side from a name that is "left" or "right". The words outside the names
+  also give what the step does (`StepName.kind`): "keep left" or "keep right" a `KEEP`, "slight"
+  or "slightly" before a side a `SLIGHT`, "ramp" a `RAMP`; and "stay on" sets `stays`. A `.names`
+  file beside a captured line carries both as two more columns. A plain turn with no name
   (strict mode leaves the short middle of a grid jog bare, since the street does not run
   `STRICT_RUN_M` past it) takes the street of the nearest unused step within `STEP_NAME_M`
   (25 m) that turns the same way or says no side. The route number then comes from the tiles
@@ -10115,6 +10122,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
+| `googleKeepSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a keep or slight turn of Google's off onto another road needs a step where the line does not bend, in the exit's window (4.2, Stretches); 0 counts only Google's turns that bend 45 degrees |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |

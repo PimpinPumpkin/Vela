@@ -44,54 +44,36 @@ class NamingStudyTest {
             app.vela.core.model.ExitSign(LatLng(la, lo), c[1].ifBlank { null }, c[2].ifBlank { null }, when (c[3]) { "L" -> true; "R" -> false; else -> null })
         }
 
-    /** Google's step names kept beside a captured line ([f]'s `<name>.names`: lat,lng|road|L or R). */
+    /** Google's step names kept beside a captured line ([f]'s `<name>.names`, rows read by [stepNameRow]). */
     private fun namesBeside(f: java.io.File): List<app.vela.core.model.StepName> =
-        java.io.File(f.parentFile, f.name.removeSuffix(".txt") + ".names").takeIf { it.exists() }?.readLines().orEmpty().mapNotNull { row ->
-            val c = row.split("|").takeIf { it.size == 3 } ?: return@mapNotNull null
-            val (la, lo) = c[0].split(",").map { it.toDouble() }
-            app.vela.core.model.StepName(LatLng(la, lo), c[1].ifBlank { null }, when (c[2]) { "L" -> true; "R" -> false; else -> null })
-        }
+        java.io.File(f.parentFile, f.name.removeSuffix(".txt") + ".names").takeIf { it.exists() }?.readLines().orEmpty().mapNotNull(::stepNameRow)
+
+    /** One row of a `.names` file: lat,lng|road|L or R, then optionally |keep, slight or ramp (what
+     *  the step's words say it does) and |stay (its words stay on the road). Lines captured before
+     *  the last two were written have three columns. */
+    private fun stepNameRow(row: String): app.vela.core.model.StepName? {
+        val c = row.split("|").takeIf { it.size in 3..5 } ?: return null
+        val (la, lo) = c[0].split(",").map { it.toDouble() }
+        val kind = app.vela.core.model.StepKind.entries.firstOrNull { it.name.equals(c.getOrNull(3), ignoreCase = true) }
+        return app.vela.core.model.StepName(LatLng(la, lo), c[1].ifBlank { null }, when (c[2]) { "L" -> true; "R" -> false; else -> null }, kind, stays = c.getOrNull(4) == "stay")
+    }
+
+    private fun stepNameRowOf(n: app.vela.core.model.StepName) =
+        "${n.at.lat},${n.at.lng}|${n.road.orEmpty()}|${when (n.left) { true -> "L"; false -> "R"; null -> "" }}|${n.kind?.name?.lowercase().orEmpty()}|${if (n.stays) "stay" else ""}"
 
     /**
-     * Google's own exits and turns on [line] that [route] has no step for: an exit with no step to
-     * its side from 150 m before its point to 400 m after and none with its number within 600 m, a turn (a side, and the line bending at
-     * least 45 degrees within 40 m) with none within 60 m. A merge, a roundabout or a U-turn counts
-     * for either side. Meters along the line, for a study note.
+     * Google's own exits, turns and keeps on [line] that [route] has no step for, as the app counts
+     * them after the stitch ([HybridRoute.googleStepsWithout]). Meters along the line, for a study
+     * note.
      */
     private fun googleStepsMissing(
         route: app.vela.core.model.Route, line: List<LatLng>, exits: List<app.vela.core.model.ExitSign>, names: List<app.vela.core.model.StepName>,
     ): List<String> {
-        val cum = app.vela.core.nav.RouteProjection.cumulative(line)
-        val grid = RouteGeometry.SegmentGrid(line, cum)
-        val total = cum.last()
-        val steps = ArrayList<Triple<Double, ManeuverType, String?>>()
         var at = 0.0
-        for (m in route.maneuvers) { steps += Triple(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)); at += m.distanceMeters }
-        fun says(t: ManeuverType, left: Boolean?): Boolean = when (t) {
-            ManeuverType.MERGE, ManeuverType.ROUNDABOUT, ManeuverType.EXIT_ROUNDABOUT, ManeuverType.UTURN -> true
-            ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT, ManeuverType.FORK_LEFT, ManeuverType.KEEP_LEFT, ManeuverType.RAMP_LEFT -> left != false
-            ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.KEEP_RIGHT, ManeuverType.RAMP_RIGHT -> left != true
-            else -> false
+        val steps = route.maneuvers.map { m -> HybridRoute.StepAt(at, m.type, app.vela.core.nav.ExitLabel.of(m.instruction)).also { at += m.distanceMeters } }
+        return HybridRoute.googleStepsWithout(steps, line, exits, names).map { g ->
+            "${if (g.exit) "exit" else if (g.keep) "keep" else "turn"} ${g.atM.toInt()} m ${when (g.left) { true -> "L"; false -> "R"; null -> "?" }}"
         }
-        val out = ArrayList<String>()
-        for (e in exits) {
-            val g = grid.along(e.at, 40.0) ?: continue
-            val number = e.number?.trim()?.uppercase()
-            if (steps.none { (m, t, x) -> (m - g in -150.0..400.0 && says(t, e.left)) || (number != null && x == number && kotlin.math.abs(m - g) <= 600.0) }) {
-                out += "exit ${g.toInt()} m ${when (e.left) { true -> "L"; false -> "R"; null -> "?" }}"
-            }
-        }
-        for (n in names) {
-            val left = n.left ?: continue
-            val g = grid.along(n.at, 40.0) ?: continue
-            if (g < 50.0 || g > total - 50.0) continue
-            var most = 0.0
-            var o = -40.0
-            while (o <= 40.0) { most = maxOf(most, kotlin.math.abs(app.vela.core.nav.StepAudit.bendAt(line, cum, g + o))); o += 10.0 }
-            if (most < 45.0) continue
-            if (steps.none { (m, t, _) -> kotlin.math.abs(m - g) <= 60.0 && says(t, left) }) out += "turn ${g.toInt()} m ${if (left) "L" else "R"}"
-        }
-        return out
     }
 
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
@@ -645,14 +627,13 @@ class NamingStudyTest {
                     ?: app.vela.core.data.google.PolylineCodec.decode(text, 6)
                 if (line.size < 5) continue
                 val len = app.vela.core.nav.RouteProjection.cumulative(line).last()
-                val lines = RoadNameTiles.linesAlong(line) ?: run { sb.append("${f.name} no tiles\n"); null } ?: continue
                 // Google's exits for the line, where its reply was kept (`<name>.exits`: lat,lng|number|signs|L or R).
                 val exits = java.io.File(f.parentFile, f.name.removeSuffix(".txt") + ".exits").takeIf { it.exists() }?.readLines().orEmpty().mapNotNull { row ->
                     val c = row.split("|").takeIf { it.size == 4 } ?: return@mapNotNull null
                     val (la, lo) = c[0].split(",").map { it.toDouble() }
                     app.vela.core.model.ExitSign(LatLng(la, lo), c[1].ifBlank { null }, c[2].ifBlank { null }, when (c[3]) { "L" -> true; "R" -> false; else -> null })
                 }
-                // Google's step names for the line (`<name>.names`: lat,lng|road|L or R), else read
+                // Google's step names for the line (`<name>.names`, [stepNameRow]), else read
                 // from the reply itself (`<name>.raw`, its top route), which writes the `.names`
                 // file beside it; -DvelaNoSteps leaves them out, for the before side of a diff.
                 val base = f.name.removeSuffix(".txt")
@@ -660,19 +641,17 @@ class NamingStudyTest {
                 val raw = java.io.File(f.parentFile, "$base.raw")
                 val steps = when {
                     System.getProperty("velaNoSteps") != null -> emptyList()
-                    stepsFile.exists() -> stepsFile.readLines().mapNotNull { row ->
-                        val c = row.split("|").takeIf { it.size == 3 } ?: return@mapNotNull null
-                        val (la, lo) = c[0].split(",").map { it.toDouble() }
-                        app.vela.core.model.StepName(LatLng(la, lo), c[1].ifBlank { null }, when (c[2]) { "L" -> true; "R" -> false; else -> null })
-                    }
+                    stepsFile.exists() -> stepsFile.readLines().mapNotNull(::stepNameRow)
                     raw.exists() -> raw.readText().let { t ->
                         val d = kotlinx.serialization.json.Json.parseToJsonElement(if (t.trimStart().startsWith(")]}'")) t.substringAfter('\n') else t)
                         app.vela.core.data.google.parse.DirectionsParser.stepNames((((d as kotlinx.serialization.json.JsonArray)[0] as kotlinx.serialization.json.JsonArray)[1] as kotlinx.serialization.json.JsonArray)[0])
                     }.also { list ->
-                        stepsFile.writeText(list.joinToString("\n", postfix = "\n") { "${it.at.lat},${it.at.lng}|${it.road.orEmpty()}|${when (it.left) { true -> "L"; false -> "R"; null -> "" }}" })
+                        stepsFile.writeText(list.joinToString("\n", postfix = "\n", transform = ::stepNameRowOf))
                     }
                     else -> emptyList()
                 }
+                // (Read before the tiles, so a line too long for them still gets its `.names`.)
+                val lines = RoadNameTiles.linesAlong(line) ?: run { sb.append("${f.name} no tiles\n"); null } ?: continue
                 val r = app.vela.core.model.Route(polyline = line, legs = emptyList(), distanceMeters = len, durationSeconds = len / 13.0, durationInTrafficSeconds = null, exitSigns = exits, stepNames = steps)
                 for (strict in listOf(false, true)) {
                     val named = LineNamer.name(r, lines, TravelMode.DRIVE, strict = strict) ?: run { sb.append("${f.name} s=$strict null\n"); null } ?: continue

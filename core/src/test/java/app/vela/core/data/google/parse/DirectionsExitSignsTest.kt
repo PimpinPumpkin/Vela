@@ -100,11 +100,31 @@ class DirectionsExitSignsTest {
             listOf(
                 app.vela.core.model.StepName(a, "E 8th St", false),
                 app.vela.core.model.StepName(b, "2nd St", true),
-                app.vela.core.model.StepName(a, "Country Club Dr", true),
+                app.vela.core.model.StepName(a, "Country Club Dr", true, stays = true),
                 app.vela.core.model.StepName(b, "King St", null),
-                app.vela.core.model.StepName(a, null, false),
+                app.vela.core.model.StepName(a, null, false, app.vela.core.model.StepKind.KEEP),
             ),
             steps,
         )
+    }
+
+    /** What a step does, from its words: a keep, a slight turn or a ramp, and whether it stays on
+     *  the road. A road's own name does not count ("Ramp Rd"). */
+    @Test fun aStepsWordsSayWhetherItIsAKeepASlightTurnOrARamp() {
+        val k = app.vela.core.model.StepKind.KEEP
+        val sl = app.vela.core.model.StepKind.SLIGHT
+        val steps = names(
+            Triple("Use the right 2 lanes to turn slightly [right] onto [US-50 E] (signs for [Placerville])", a, null),
+            Triple("Keep [left] to continue on [I-5 N], follow signs for [Redding]", b, null),
+            Triple("Keep [right] to stay on [I-80 W]", a, null),
+            Triple("Slight [left] onto the [Jibboom St] ramp", b, null),
+            Triple("Turn [right] onto the ramp to [I-80 W]", a, null),
+            Triple("Turn [right] onto [Ramp Rd]", b, null),
+        )
+        assertEquals(
+            listOf(sl to false, k to false, k to true, sl to false, app.vela.core.model.StepKind.RAMP to false, null to false),
+            steps.map { it.kind to it.stays },
+        )
+        assertEquals(listOf(false, true, false, true, false, false), steps.map { it.left })
     }
 }

@@ -20,4 +20,10 @@ object NamingDials {
      *  in meters. Dial `matchTileNameM`, 10 to 100. */
     fun matchTileNameM(c: Calibration = CalibrationStore.latest): Double =
         c.dial("matchTileNameM", StretchNamer.TILE_NAME_M).coerceIn(10.0, 100.0)
+
+    /** One of Google's keeps or slight turns off onto another road counts as a step the route
+     *  must have even where the line does not bend ([HybridRoute.googleStepsWithout]): one the open
+     *  route has no step for gets a stretch, and one the built route still lacks is counted.
+     *  Switch `googleKeepSteps`, on by default. */
+    fun googleKeepSteps(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleKeepSteps", 1.0) >= 0.5
 }
