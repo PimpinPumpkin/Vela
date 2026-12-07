@@ -2524,7 +2524,7 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     courses under `VEHICLE_RUN_TURN_DEG` (60 degrees) apart (`vehicleRun`). Indoor scatter does not
     hold that, and a car on 25 to 30 m fixes (a downtown street, a weak receiver) is then moving,
     not stationary: on a Davis fixture pulling away to 15 m/s on 25 m fixes the dot's worst lag is
-    under 10 m, where taken as stationary it trailed by up to 80 m and jumped forward every 6 s.
+    under 10 m, where taken as stationary it trailed by up to 80 m and moved only in jumps.
   - While a GPS fix is under `NETWORK_GPS_FRESH_S` (5 s) old, a network fix is taken only when the
     GPS is twice as wide and wider than 25 m, and a network drift moves the dot only after 10 s
     without GPS: indoors Wi-Fi and GPS often disagree by tens of meters, and taking both pulled the
@@ -2541,10 +2541,11 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     for the old smoothing), into a new trip named "Location test" for 1, 5 or 15 minutes, then
     stops by itself. The row counts down and has Stop. A test does not start during a drive, and
     a drive that starts stops it first (a `K` note says so) and closes its trip, so a drive never
-    records into a test's trip, which has no destination to trim around. The trip list leaves the test out until it
-    stops, so a trip is never shared while it is still being written. A test is kept with any
-    number of fixes, none included; a drive under 5 is dropped. The end is checked against
-    the wall clock each second, since a delay counts uptime and stalls while the phone sleeps.
+    records into a test's trip, which has no destination to trim around. The trip list leaves the
+    test out until it stops, so a trip is never shared while it is still being written. A test is
+    kept with any number of fixes, none included; a drive under 5 is dropped. The end is checked
+    against the wall clock each second, since a delay counts uptime and stalls while the phone
+    sleeps.
     The bearing field of those `N` lines is the compass, and each GPS fix carries the satellites'
     signal (4.10). Share trimmed keeps the steps and dot positions beside the fixes it keeps (14.3).
 - Time between fixes comes from `elapsedRealtimeNanos`. `loc.time` mixes GNSS UTC with the
@@ -6129,7 +6130,8 @@ the shared 12 s timeout cuts it off.
   fix more than `LEAVE_MAX_AGE_S` after the one before (Vela was away) and over `LEAVE_NEAR_M`
   from the stop forgets the drive and the stop, and the step counter stops: what the car did in
   the gap is unknown, so neither a light it stood at before nor where Vela opens next becomes the
-  spot. No fix with the simulated location on counts. Log tag `VelaParking` (the trigger, never the place).
+  spot. No fix with the simulated location on counts. Log tag `VelaParking` (the trigger, never
+  the place).
 - "Also when the car's Bluetooth disconnects" (`AutoParking.bluetooth`, pref `auto_parking_bt`,
   off, shown under "Save where I park") adds the car's Bluetooth dropping, as Google does.
   `CarBluetoothReceiver` takes `ACTION_ACL_DISCONNECTED` (a protected broadcast) for a device of
@@ -6142,7 +6144,8 @@ the shared 12 s timeout cuts it off.
   `BT_FIX_TIMEOUT_MS` (8 s), falling back to the last fix under `BT_LAST_FIX_MAX_S` (120 s), at
   `BT_MAX_ACC_M` (50 m) or better and slower than a walk. The first answer decides
   (`SaveOnce`): a new fix that comes in time is the only one saved, and one that is moving saves
-  nothing, so the timeout never saves the older fix after it. Nothing with the simulated location on.
+  nothing, so the timeout never saves the older fix after it. Nothing with the simulated location
+  on.
   Test hook: `setprop debug.vela.tune.parkBtTest 1`, then an explicit broadcast of
   `app.vela.test.CAR_BLUETOOTH_GONE` to the receiver (no device check).
 - The picker both Import buttons open starts in the phone's own storage at Download
@@ -9126,12 +9129,12 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   `places` in the file): `PLACE_FILES` (`vela_shortcuts`, `vela_saved_routes`, `vela_recents`,
   `vela_recent_places`) and `PLACE_KEYS` of `vela_settings` (the parking spot and the parking
   history, `start_view_loc`). A home-screen trip shortcut is not in it: its trip rides in the
-  shortcut's intent, which the launcher keeps. `SettingsBackup.skip` never writes or reads machine state: timestamps and
-  update-checker marks (the "Show what's new after updates" switch, `whats_new_after_update`, is a
-  choice and goes in the file), map crash counters, the popular-times miss count, speech model strikes,
-  the simulators, the Google session (`google_session_started`, `browser_viewport`,
-  `google_limited_session`), the cached sun position, and the
-  location and notification permission prompts, the Android Auto card's answer
+  shortcut's intent, which the launcher keeps. `SettingsBackup.skip` never writes or reads
+  machine state: timestamps and update-checker marks (the "Show what's new after updates" switch,
+  `whats_new_after_update`, is a choice and goes in the file), map crash counters, the
+  popular-times miss count, speech model strikes, the simulators, the Google session
+  (`google_session_started`, `browser_viewport`, `google_limited_session`), the cached sun
+  position, the location and notification permission prompts, the Android Auto card's answer
   (`car_prompt_done`, read against this phone's install), and where the downloads live
   (`offline_storage`: set alone it would point the stores at another volume without moving the
   files, and every region would read as gone). Import applies the same rules, so a
@@ -10240,8 +10243,8 @@ and the user's Home and Work is deleted, and the middle keeps full precision. Th
 covers a trip whose header has no destination and a drive ended far short of it. The start and
 end are both the first and last fix line and the first and last GPS fix of `GOOD_FIX_M` (50 m) or
 better, since a first or last line can be a Wi-Fi or cell fix far from where the trip began (a
-location test records every fix as it came; a drive can start in a garage). Rounding would protect the ends weakly and destroy
-the geometry.
+location test records every fix as it came; a drive can start in a garage). Rounding would
+protect the ends weakly and destroy the geometry.
 
 - An endpoint appears in seven places and all are handled: the fixes, the `META` destination, the
   `META` label, the maneuvers, the route polyline's start, the spoken lines and the card lines.
