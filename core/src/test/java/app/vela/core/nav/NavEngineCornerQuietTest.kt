@@ -308,6 +308,31 @@ class NavEngineCornerQuietTest {
         assertEquals("$said", 1, said.count { "destination will be" in it.second })
     }
 
+    @Test fun `a language with no then keeps the destination's own line after a close last turn`() {
+        // East 1500 m, left onto North Road, the destination 120 m up it on the right. Dutch has no
+        // "then": the near line says the turn alone, and the destination's approach line still comes.
+        val east = (0..150).map { pt(it * 10.0, 0.0) }
+        val north = (1..12).map { pt(1500.0, it * 10.0) }
+        val poly = east + north
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 1500.0, 150.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Sla linksaf naar North Road", pt(1500.0, 0.0), 120.0, 12.0, road = "North Road", instructionNoRoad = "Sla linksaf"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0, side = "right"),
+        )
+        val d = poly.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        val r = Route(poly, listOf(RouteLeg(d, d / 10, null, ms)), d, d / 10, null)
+        NavStringsRegistry.setLocale(Locale("nl"))
+        try {
+            val said = drive(r, quiet = true)
+            assertTrue("$said", said.any { it.second.endsWith("Uw bestemming ligt aan de rechterkant") && it.first > 1500.0 })
+            // The prepared lines have it too.
+            val prepared = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, cornerQuiet = true)
+            assertTrue("$prepared", prepared.any { it.endsWith("Uw bestemming ligt aan de rechterkant") })
+        } finally {
+            NavStringsRegistry.setLocale(Locale.US)
+        }
+    }
+
     @Test fun `a turn from the one lane at its own edge says no lanes, two lanes still do`() {
         fun withLanes(lanes: List<app.vela.core.model.Lane>): Route {
             val r = route()

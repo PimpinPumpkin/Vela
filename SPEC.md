@@ -2877,7 +2877,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   quiet turn is that turn's near line's "then", as Google's (it did so 20 m and about 100 m on,
   and gave a destination 180 m on its own line): "Turn right onto Kadema Drive. Then
   your destination will be on the left"; it then has no approach line of its own
-  (`chainedBands` 0 and 1), only the line on arriving.
+  (`chainedBands` 0 and 1), only the line on arriving. A language whose `thenAfter` adds nothing
+  (Dutch, Swedish and Japanese have no "then") says the turn alone, and the destination keeps its
+  approach line.
 - ETA sums the remaining step durations, the current leg pro-rated, times the route's traffic
   ratio, then times `etaScale`. It is never remaining distance over average speed, unless the
   steps carry under 70% of the route's duration. So every fold of one step into another (a

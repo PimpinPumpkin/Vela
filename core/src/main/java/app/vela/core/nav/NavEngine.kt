@@ -808,8 +808,11 @@ object NavEngine {
                     quietCorner && nearLine && !thenStopHere && !isArrive && arriveIdx >= 0 -> {
                         val own = if (firstForStep && lane != null) instr else withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr)
                         val side = when (maneuvers[arriveIdx].side) { "left" -> true; "right" -> false; else -> null }
-                        chainedNow = true; chainedIdx = arriveIdx; chainedOnNear = true
-                        nav().thenAfter(own, nav().destinationWillBe(side))
+                        // A language with no "then" says the turn alone, and the destination keeps
+                        // its own approach line.
+                        nav().thenAfter(own, nav().destinationWillBe(side)).also {
+                            if (it != own) { chainedNow = true; chainedIdx = arriveIdx; chainedOnNear = true }
+                        }
                     }
                     isArrive || (firstForStep && lane != null) -> instr
                     chainFirst -> withNext(withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr))
@@ -1701,8 +1704,8 @@ object NavEngine {
                     }
                     quiet && cueLine == CueLine.NEAR && arriveNext >= 0 -> {
                         val own = if (first && lane != null) instr else withLight(cue.takeIf { it == LightCue.AT_LIGHT || it == LightCue.AT_STOP }, instr)
-                        joinedArrive = true
                         nav().thenAfter(own, nav().destinationWillBe(when (ms[arriveNext].side) { "left" -> true; "right" -> false; else -> null }))
+                            .also { if (it != own) joinedArrive = true }
                     }
                     first && lane != null -> instr
                     first && nextIdx >= 0 && !(quiet && cueLine != CueLine.NEAR) -> {
