@@ -7028,11 +7028,18 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   carries the traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
   distance from the camera and expire as the car moves, so the colored bands along a highway
   grew, shrank and blinked (issue 733). It comes back when the drive ends.
-- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z15
-  (`SAT_DEEP_PROBE_ZOOM`) `refreshSatDeep` probes Esri's availability index at the view center, 20
-  then 21 then 22, stopping at the first missing level. Without 20 it asks for 19, then 18, and
-  takes 17 when both are missing: outside towns Esri's imagery often ends at 17 or 18, and past
-  its last level Esri serves a gray "Map data not yet available" tile, not a 404 (issue #1018).
+- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. Outside towns
+  Esri's imagery often ends at 17 or 18, its depth changes across seams, and past its last level
+  Esri serves a gray "Map data not yet available" tile, not a 404 (issue #1018). From z15
+  (`SAT_DEEP_PROBE_ZOOM`) `refreshSatDeep` asks Esri's availability index how deep the imagery
+  goes at five points, the center and the corners of a box twice the view (`SatDeep.probeBox`,
+  `samples`), and keeps the shallowest (`SatDeep.shallowest`), so the part of the view past a
+  seam is covered too. It asks level 19 at every point, then 20, 21 and 22 while every point has
+  the level before; where a point lacks 19 it asks 18 there, and takes 17 when one lacks 18. A
+  level's tiles are asked together, a tile two points share once, and each tile's answer is kept
+  for the session (512 tiles). The answer holds while the view stays inside the box and the zoom
+  in the whole level it was asked at, 15 to 18 (`SatDeep.serves`, `band`): zooming in past 16, 17
+  or 18 asks again over the smaller view. A failed request caches nothing.
   `MapUiState.satDeep` holds the answer (`SatDeep`): 20 to 22 for Esri's own deeper level, -17 to
   -19 for Google's imagery past Esri's last level.
 - `ensureSatelliteDeep` adds one raster layer above the base: Esri at the probed level, or

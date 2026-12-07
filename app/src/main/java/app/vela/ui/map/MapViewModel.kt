@@ -10645,17 +10645,19 @@ class MapViewModel @Inject constructor(
     }
 
     private var satDeepBox: DoubleArray? = null
+    private var satDeepBand = 0
     private var satDeepJob: kotlinx.coroutines.Job? = null
 
-    /** Deep-zoom satellite availability for the viewport (issue #244). The base imagery source is
-     *  capped at z19 (Esri's safe global max), so past that the renderer just stretched the z19
-     *  tile - the "blurry and unusable" report. Esri actually serves native z20+ in many areas and
-     *  publishes per-tile availability on the same service (`tilemap`), so this probes 22→21→20 at
-     *  the view center and reports the deepest level with data; where Esri tops out at 19 or lower
-     *  (17 or 18 is common outside towns, issue #1018) the map falls back to Google's imagery tiles
-     *  from there (Google upsamples rather than 404s
-     *  outside cities, so the fallback never paints holes). Area-cached like the other viewport
-     *  probes; a fetch failure caches nothing so the next idle retries. */
+    /** Deep-zoom satellite availability for the viewport (issues #244 and #1018). The base imagery
+     *  source is capped at z19 (Esri's safe global max), so past that the renderer just stretched
+     *  the z19 tile (the "blurry and unusable" report). Esri serves native z20+ in many areas and
+     *  publishes per-tile availability on the same service (`tilemap`); outside towns its imagery
+     *  often stops at 17 or 18, and the depth changes across seams. So this asks at the center and
+     *  the corners of a box twice the view and keeps the shallowest level ([SatDeep.shallowest]);
+     *  where that is 19 or lower the map falls back to Google's imagery from there (Google
+     *  upsamples rather than 404s outside cities, so the fallback never paints holes). The answer
+     *  holds while the view stays in the box and the zoom in its whole level ([SatDeep.serves]); a
+     *  fetch failure caches nothing so the next idle retries. */
     private fun refreshSatDeep(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
         if (!app.vela.ui.SatelliteLayer.on.value) {
             satDeepBox = null
@@ -10666,59 +10668,38 @@ class MapViewModel @Inject constructor(
         // Only probe when close enough that deep tiles are about to matter; keep whatever the
         // last probe found while zoomed out (the deep layers gate themselves by minZoom anyway).
         if (zoom < SAT_DEEP_PROBE_ZOOM) return
-        val cLat = (south + north) / 2; val cLng = (west + east) / 2
-        satDeepBox?.let { b ->
-            val insLat = (b[2] - b[0]) * 0.25; val insLng = (b[3] - b[1]) * 0.25
-            if (cLat in (b[0] + insLat)..(b[2] - insLat) && cLng in (b[1] + insLng)..(b[3] - insLng)) return
-        }
+        satDeepBox?.let { b -> if (SatDeep.serves(b, satDeepBand, south, west, north, east, zoom)) return }
         satDeepJob?.cancel()
         satDeepJob = viewModelScope.launch {
             kotlinx.coroutines.delay(350)
+            val box = SatDeep.probeBox(south, west, north, east)
             val level = withContext(Dispatchers.IO) {
-                runCatching {
-                    // Bottom-up: 20 first, because everywhere Esri stops at 19 (most of the
-                    // world outside metros) one request settles the Google fallback, where
-                    // 22-then-21-then-20 spent three sequential round trips on the blur. Only
-                    // areas that DO have z20 pay for the z21/z22 checks. ensureActive between
-                    // requests, or a probe canceled by the next pan keeps burning the chain.
-                    var found = -1
-                    for (lvl in intArrayOf(20, 21, 22)) {
-                        kotlin.coroutines.coroutineContext.ensureActive()
-                        if (!esriTileExists(cLat, cLng, lvl)) break
-                        found = lvl
-                    }
-                    // Esri stops at or below 19 here. Rural imagery often ends at 17 or 18, and
-                    // past its last level Esri draws a "Map data not yet available" tile (issue
-                    // #1018), so find the level and cover from there.
-                    if (found < 0) {
-                        kotlin.coroutines.coroutineContext.ensureActive()
-                        found = if (esriTileExists(cLat, cLng, 19)) 19 else {
-                            kotlin.coroutines.coroutineContext.ensureActive()
-                            if (esriTileExists(cLat, cLng, 18)) 18 else 17
-                        }
-                    }
-                    SatDeep.of(found)
-                }.getOrNull()
+                runCatching { SatDeep.of(SatDeep.shallowest(SatDeep.samples(box)) { l, x, y -> esriTileExists(l, x, y) }) }.getOrNull()
             } ?: return@launch // network failure: don't cache the box, retry on the next idle
-            val padLat = (north - south) * 0.5; val padLng = (east - west) * 0.5
-            satDeepBox = doubleArrayOf(south - padLat, west - padLng, north + padLat, east + padLng)
+            satDeepBox = box
+            satDeepBand = SatDeep.band(zoom)
             if (_state.value.satDeep != level) _state.update { it.copy(satDeep = level) }
         }
     }
 
+    /** Esri tiles already asked about this session, by level, x and y: the probes of a box and of
+     *  the smaller views inside it share tiles. */
+    private val esriTiles = object : java.util.LinkedHashMap<Long, Boolean>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Boolean>?) = size > 512
+    }
+
     /** One cell of Esri's World_Imagery `tilemap` availability index: 1 = a native tile exists at
      *  this level here. Throws on network/non-2xx so the caller can tell "no tile" from "no answer". */
-    private fun esriTileExists(lat: Double, lng: Double, level: Int): Boolean {
-        val n = 1 shl level
-        val x = ((lng + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
-        val latRad = Math.toRadians(lat)
-        val y = ((1.0 - Math.log(Math.tan(latRad) + 1.0 / Math.cos(latRad)) / Math.PI) / 2.0 * n)
-            .toInt().coerceIn(0, n - 1)
+    private fun esriTileExists(level: Int, x: Int, y: Int): Boolean {
+        val key = (level.toLong() shl 56) or (x.toLong() shl 28) or y.toLong()
+        synchronized(esriTiles) { esriTiles[key] }?.let { return it }
         val url = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/$level/$y/$x/1/1?f=json"
         val body = http.newCall(okhttp3.Request.Builder().url(url).build()).execute()
             .use { resp -> if (resp.isSuccessful) resp.body?.string() else throw java.io.IOException("tilemap ${resp.code}") }
             ?: throw java.io.IOException("tilemap empty body")
-        return org.json.JSONObject(body).optJSONArray("data")?.optInt(0, 0) == 1
+        val has = org.json.JSONObject(body).optJSONArray("data")?.optInt(0, 0) == 1
+        synchronized(esriTiles) { esriTiles[key] = has }
+        return has
     }
 
     private var imageryYearBox: DoubleArray? = null

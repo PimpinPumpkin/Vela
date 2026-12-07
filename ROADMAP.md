@@ -474,9 +474,11 @@ off the list when it has been.
   the view and many far, a city typed by name from another city, and a search over a panned view.
 - Satellite: where Esri's imagery ends at 17 or 18, the cover is opaque from half a zoom before
   the base asks for the missing level, so no gray "Map data not yet available" tile shows during
-  the fade (#1018, SPEC 6.3, Rasters, `SatDeep.fade`): unit tests against MapLibre's level rule.
-  Not yet seen on a phone: zoom in slowly over farmland where Esri ends at 17 or 18, with Google
-  on and with "Use Vela without Google".
+  the fade (#1018, SPEC 6.3, Rasters, `SatDeep.fade`), and the depth is the shallowest at the
+  center and corners of a box twice the view, asked again as the zoom passes 16, 17 and 18
+  (`SatDeep.shallowest`): unit tests against MapLibre's level rule and on a made-up seam. Not yet
+  seen on a phone: zoom in slowly over farmland where Esri ends at 17 or 18, and across a seam
+  where it ends at different levels, with Google on and with "Use Vela without Google".
 - A result whose Google reply has other text where a gas station has its price (a vacation
   rental's "Sleeps 6") no longer shows it as a fuel price (SPEC 3.2, `fuelPriceOf`): unit tests;
   not yet seen on a phone.
