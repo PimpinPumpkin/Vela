@@ -4705,6 +4705,10 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`TripStore.resumeTrip`), writes a `resumed:` note and its route as a block with reason
   `resume`. With no trip to continue it starts one. The fixes either side of the restart have
   a gap between them.
+- A drive ended from the notification's End or the car screen's stops the session there; the
+  phone sees the drive end without an arrival and runs its own end (`NavController.stopNav`), so
+  the trip closes and takes no more fixes, the resume offer is cleared and the route leaves the
+  map, as when the drive is ended on the phone.
 - `RD` carries the route's provenance flags and source name, then `named=KofN` (how many of
   its lefts, rights and U-turns name a road or a number; ramps, exits, merges, forks and
   roundabouts are not counted, since a sign names them) and `Route.made`, how the steps were put

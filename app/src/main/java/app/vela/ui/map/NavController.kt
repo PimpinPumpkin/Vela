@@ -83,6 +83,9 @@ internal class NavController(
     private val settingsPrefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
 
     private var replayJob: Job? = null
+    /** True while [stopNav] ends the drive itself, so the session's own end is not taken for one
+     *  that came from the notification or the car screen. */
+    private var endingNav = false
     private var replayOwnsNav = false // a replay auto-started the nav session → tear it down on end/supersede
     private var runUpGen = 0 // counts replayTrip calls: the newest one owns the run-up's mute
     /** The route the recording's last block holds ([syncTripRoute]). */
@@ -155,6 +158,12 @@ internal class NavController(
                 // so the later Done → stopNav → finishTrip is a harmless no-op.
                 val justArrived = ns.arrived && !_state.value.arrived
                 val navStarted = ns.navigating && !_state.value.navigating
+                // A drive ended outside the phone's End: the notification's End or the car screen's,
+                // which stop the session itself. The phone's own teardown runs at the end of this
+                // pass, as stopNav does, so the trip closes and stops taking fixes, the resume offer
+                // goes and the route leaves the map.
+                val endedElsewhere = !ns.navigating && _state.value.navigating && !ns.arrived &&
+                    !endingNav && !replayOwnsNav && !_state.value.replaying
                 // Record LIVE route swaps (reroute / accepted faster route) into the active trip
                 // as a new RP/RD/M block at the current fix position - without this the saved trip
                 // held only the start route while the drive continued on another, and a replay/
@@ -296,6 +305,7 @@ internal class NavController(
                         ),
                     )
                 }
+                if (endedElsewhere) stopNav()
             }
         }
         // Flipping "Warn me out loud" on MID-DRIVE fetches the current route's cameras right away;
@@ -682,6 +692,11 @@ internal class NavController(
         // (demoDriving ⟹ replaying && replayOwnsNav). Was demoDriving-only, so a recorded-trip replay's End
         // ran live teardown and left the replay job running (audit 2026-07-06).
         if (_state.value.replaying && replayOwnsNav) { stopReplay(); return }
+        endingNav = true
+        try { endNav() } finally { endingNav = false }
+    }
+
+    private fun endNav() {
         NavigationService.stop(appContext)
         navSession.stop()
         app.vela.core.data.TrackRide.clear() // a GPX track's ride is over (see clearRoute)
