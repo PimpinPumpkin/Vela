@@ -169,6 +169,15 @@ interface MapDataSource {
         turnRound: TurnRoundVerdict? = null,
     ): List<Route>
 
+    /** The time the chooser's Drive tab would show for a trip (the fastest route's, in traffic
+     *  when known), for a travel-mode chip: one Google request when Google answers, the whole
+     *  route chain only when it does not. Null when nothing answered. Default: the whole chain. */
+    suspend fun driveEta(
+        origin: LatLng, destination: LatLng, waypoints: List<LatLng> = emptyList(),
+        avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false,
+    ): Double? = directions(origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries)
+        .minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+
     /** Name a PROVISIONAL alternate ([Route.provisional]): the user picked it to drive, or it leads
      *  a drive's own answer, so its line gets real named turn-by-turn, built the way the top route
      *  is. Returns the named route, or the input unchanged if it's already named / can't be named.

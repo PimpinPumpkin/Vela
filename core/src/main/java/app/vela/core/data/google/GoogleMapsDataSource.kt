@@ -2467,6 +2467,27 @@ class GoogleMapsDataSource @Inject constructor(
         return (rSpeed / gSpeed).coerceIn(0.5, 3.0)
     }
 
+    /** A Drive chip's time from Google's reply alone: the fastest of its routes, as the tab's first
+     *  row shows (its routes carry Google's own in-traffic times, and the open router's route on
+     *  Google's course takes Google's), through the stops when Google's line passes them all.
+     *  Google silent, or a reply that misses a stop: the whole chain, as the tab asks. The
+     *  matcher, the tiles, the turn-ban probes and the lane detail are not asked for one number. */
+    override suspend fun driveEta(
+        origin: LatLng, destination: LatLng, waypoints: List<LatLng>,
+        avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean,
+    ): Double? {
+        val google = io {
+            runCatching {
+                googleDirectionsRetried(origin, destination, TravelMode.DRIVE, DirectionsDials.tries(false, calibration.current()), avoidTolls, avoidHighways, avoidFerries, waypoints)
+            }.getOrDefault(emptyList())
+        }.filter { waypoints.isEmpty() || (it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints)) }
+        google.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }?.let { return it }
+        return directions(
+            origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries,
+            urgent = false, departBearingDeg = null, budgetMs = null, behind = emptyList(), turnRound = null,
+        ).minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+    }
+
     /** Name a provisional alternate the moment the user picks it to drive, or when it leads a
      *  drive's own answer: built on its own line the way the top route is ([pickedOnLine]), else
      *  its turns named from the map tiles (LineNamer), else the open router snapped through it,

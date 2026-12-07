@@ -9116,8 +9116,11 @@ or last chip scrolls the row all the way to that end.
   step.
 - Off: the classic `DirectionsPanel`, which lists every route. Transit always uses it.
 - The other modes' times on the tabs are fetched in the background when directions open
-  (`MapViewModel.prefetchModeEtas`): drive, walk and bike from the routers, then transit, a
-  hidden Google page load. Dials `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike` and
+  (`MapViewModel.prefetchModeEtas`): drive from Google's reply alone (`MapDataSource.driveEta`:
+  the fastest of Google's routes in traffic, through the stops when Google's line passes them;
+  with Google silent, or a reply that misses a stop, the whole route chain), walk and bike from
+  the routers, then transit, a hidden Google page load. One number does not need the matcher, the
+  tiles, the turn-ban probes or the lane detail a drive's route build asks for. Dials `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike` and
   `modeEtaTransit` (`ModeEtaDials`, default 1) turn each off; that tab then has a time once it is
   opened.
 - Swap (`swapDirections`) flips `directionsReversed`: the place becomes the start and

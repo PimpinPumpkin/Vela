@@ -7859,7 +7859,8 @@ class MapViewModel @Inject constructor(
     ) {
         modeEtaJob?.cancel()
         val known = modeEtaCache[key].orEmpty()
-        // Cheap OSRM modes first; transit last because it is a hidden-WebView page load.
+        // Drive from Google's reply alone (MapDataSource.driveEta), the open router's modes next;
+        // transit last because it is a hidden-WebView page load.
         val missing = listOf(TravelMode.DRIVE, TravelMode.WALK, TravelMode.BICYCLE, TravelMode.TRANSIT)
             .filter { it != except && it !in known }
             .filter { it != TravelMode.TRANSIT || app.vela.core.data.RoutingPrefs.googleTraffic || googleOff() } // a Google page load, unless the planner answers
@@ -7870,8 +7871,12 @@ class MapViewModel @Inject constructor(
                 if (!_state.value.directionsOpen || modeEtaKey != key) return@launch
                 if (_state.value.travelMode == m) continue // the user tapped it; route() is on it
                 val eta = runCatching {
-                    if (m == TravelMode.TRANSIT) transitTrips(origin, dest, timeMode, timeEpochSec).firstOrNull()?.durationText?.let(::transitChipText)
-                    else shownDuration(dataSource.directions(origin, dest, m, stops, avoidTolls, avoidHighways, avoidFerries))?.let { formatDuration(it) }
+                    when (m) {
+                        TravelMode.TRANSIT -> transitTrips(origin, dest, timeMode, timeEpochSec).firstOrNull()?.durationText?.let(::transitChipText)
+                        // One number: not the whole route build (the matcher, the tiles, the turn-ban probes).
+                        TravelMode.DRIVE -> dataSource.driveEta(origin, dest, stops, avoidTolls, avoidHighways, avoidFerries)?.let { formatDuration(it) }
+                        else -> shownDuration(dataSource.directions(origin, dest, m, stops, avoidTolls, avoidHighways, avoidFerries))?.let { formatDuration(it) }
+                    }
                 }.getOrNull() ?: continue
                 publishModeEta(key, m, eta)
             }
