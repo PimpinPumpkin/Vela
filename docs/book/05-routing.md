@@ -476,7 +476,8 @@ uncolored.
 
 A reroute during a drive is the same decision under a deadline: one try per source, 1.5 s for
 the stretches, no lane detail, and the on-phone route taken early where a region covers the
-trip. [Chapter 4](04-navigation.md) has the deadlines.
+trip. A route whose matched stretches went without lanes is re-checked within about 20 seconds,
+and the same course built with its lanes takes its place. [Chapter 4](04-navigation.md) has the deadlines.
 
 A reroute starts the way the car is pointing. The open router gets `bearings=<heading>,65` on
 the first waypoint: wide enough for GPS noise and a car mid-turn, narrow enough to exclude a

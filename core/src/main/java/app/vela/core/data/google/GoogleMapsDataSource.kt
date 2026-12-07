@@ -2020,6 +2020,8 @@ class GoogleMapsDataSource @Inject constructor(
             // A stretch that went out bare is asked for again during the drive (RouteHeal), and
             // so is a match whose road pieces did not come: its turns carry no names either.
             namesShort = !namedInTime || stretchSource[2] > 0 || stretchNames[3] > 0,
+            // A matched stretch on an urgent build asked for no lanes (`lanes` above).
+            lanesShort = urgent && stretchSource[0] > 0,
         )?.let { h -> bans?.kept?.let { app.vela.core.data.naming.TurnBans.mark(h, it) } ?: h }
         if (hybridStretches.isNotEmpty() || (whole && hybrid != null)) runCatching {
             android.util.Log.i("VelaDirections", "$logAs: ${hybridStretches.size} stretch(es) off the open route, " +

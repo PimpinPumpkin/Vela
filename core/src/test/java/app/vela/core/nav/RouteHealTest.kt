@@ -71,6 +71,20 @@ class RouteHealTest {
         assertEquals("names", RouteHeal.gains(route(namesShort = true), route()))
     }
 
+    @Test fun `a reroute's route short of lanes is re-checked and the same course with lanes takes its place`() {
+        val hurried = route().copy(lanesShort = true)
+        assertTrue(RouteHeal.degraded(hurried))
+        assertEquals("lanes", RouteHeal.gains(hurried, route()))
+        assertNull("only from Google's line", RouteHeal.gains(hurried, route().copy(source = RouteSource.OSRM)))
+        assertNull("never for names", RouteHeal.gains(hurried, route(namesShort = true)))
+        assertNull("nor the other way round", RouteHeal.gains(route(), hurried))
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "lanesHeal") 0.0 else null }
+        try {
+            assertFalse(RouteHeal.degraded(hurried))
+            assertNull(RouteHeal.gains(hurried, route()))
+        } finally { app.vela.core.config.TuneOverride.reader = null }
+    }
+
     @Test fun `a candidate also short of names does not`() {
         assertNull(RouteHeal.gains(route(namesShort = true), route(namesShort = true)))
     }

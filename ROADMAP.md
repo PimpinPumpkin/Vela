@@ -450,6 +450,10 @@ off the list when it has been.
 - The other open service's car route (an avoid with Google silent, the way round a farm track) is
   asked from the car's course on a reroute, keeps a stand-in's mark, and gives way to Google's line
   at a re-check (SPEC 4.1, Avoid and Farm tracks): unit tests on a Davis fixture. Not yet driven.
+- A reroute's route whose matched stretches went without lane detail is healed by a re-check
+  (SPEC 4.5, `Route.lanesShort`, dial `lanesHeal`): unit tests on `RouteHeal`. Not yet driven:
+  after a reroute onto a stretch, check for a `recheck upgraded route for lanes` note and the
+  lane arrows coming back.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

@@ -6,14 +6,18 @@ import app.vela.core.model.RouteSource
 
 /**
  * When a drive's route is short of something a later answer can supply, and when a re-checked
- * route on the same course may quietly take its place. Three things can be short: the steps
+ * route on the same course may quietly take its place. Four things can be short: the steps
  * (Google's abbreviated ones, adopted while the open router was down), the street names (a
  * stretch named from its bends alone because the naming services did not answer in time,
- * [Route.namesShort]) and live traffic.
+ * [Route.namesShort]), the lanes on the stretches a reroute matched in a hurry
+ * ([Route.lanesShort], dial `lanesHeal`) and live traffic.
  */
 object RouteHeal {
-    /** [r] is short of steps, names or traffic: the drive re-checks it on the fast interval. */
-    fun degraded(r: Route): Boolean = !r.hasRealSteps || !r.hasLiveTraffic || r.namesShort
+    /** Switch `lanesHeal`, on: a route short of lanes is re-checked and healed as one short of names is. */
+    fun lanesHeal(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("lanesHeal", 1.0) >= 0.5
+
+    /** [r] is short of steps, names, lanes or traffic: the drive re-checks it on the fast interval. */
+    fun degraded(r: Route): Boolean = !r.hasRealSteps || !r.hasLiveTraffic || r.namesShort || (r.lanesShort && lanesHeal())
 
     /** [r] is not Google's line: the open router's own route, one snapped through points of
      *  Google's line (which goes its own way between them), the other open service's car route
@@ -29,8 +33,8 @@ object RouteHeal {
 
     /**
      * What [candidate] would put right in [current], as words for the trip note ("steps",
-     * "names", "traffic", "line", joined by "+"), or null when it brings nothing or would take
-     * any of the three away. The caller has already found the two on the same course. [lineOk]:
+     * "names", "lanes", "traffic", "line", joined by "+"), or null when it brings nothing or would
+     * take any of them away. The caller has already found the two on the same course. [lineOk]:
      * the caller drives a car and found that [candidate] does not turn it round, so Google's line
      * may replace a route that is not (a reroute that took the open router's route, because every
      * Google route turned the car round, kept the open router's way into the destination, a
@@ -43,15 +47,18 @@ object RouteHeal {
         // went around, and the same-course test samples too few points to see a short detour.
         val googleLine = googleLine(candidate)
         val names = current.namesShort && !candidate.namesShort && candidate.hasRealSteps && googleLine
+        // Lanes the same way: from Google's line built with its lane detail.
+        val lanes = lanesHeal() && current.lanesShort && !candidate.lanesShort && candidate.hasRealSteps && googleLine
         val traffic = !current.hasLiveTraffic && candidate.hasLiveTraffic
         val line = lineOk && googleLine && offGoogleLine(current) && candidate.hasRealSteps && !candidate.namesShort
         // Abbreviated steps are a fraction of the turns: every turn with some of them bare is
         // still the better list, so names only count as lost against real steps.
         val loses = (current.hasRealSteps && !candidate.hasRealSteps) ||
             (current.hasLiveTraffic && !candidate.hasLiveTraffic) ||
-            (current.hasRealSteps && !current.namesShort && candidate.namesShort)
-        if (loses || !(steps || names || traffic || line)) return null
-        return listOfNotNull("steps".takeIf { steps }, "names".takeIf { names }, "traffic".takeIf { traffic }, "line".takeIf { line }).joinToString("+")
+            (current.hasRealSteps && !current.namesShort && candidate.namesShort) ||
+            (current.hasRealSteps && !current.lanesShort && candidate.lanesShort)
+        if (loses || !(steps || names || lanes || traffic || line)) return null
+        return listOfNotNull("steps".takeIf { steps }, "names".takeIf { names }, "lanes".takeIf { lanes }, "traffic".takeIf { traffic }, "line".takeIf { line }).joinToString("+")
     }
 
     private fun googleLine(r: Route): Boolean =

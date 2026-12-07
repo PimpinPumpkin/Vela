@@ -286,6 +286,7 @@ object StopLegs {
             source = RouteSource.GOOGLE_HYBRID,
             diverges = legs.flatMap { it.diverges }.distinct(),
             namesShort = legs.any { it.namesShort },
+            lanesShort = legs.any { it.lanesShort },
             made = made,
         )
     }

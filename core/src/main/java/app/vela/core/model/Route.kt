@@ -348,6 +348,11 @@ data class Route(
      *  drive re-checks such a route on the fast interval and swaps in the same course once it
      *  comes back named ([app.vela.core.nav.RouteHeal]). */
     val namesShort: Boolean = false,
+    /** Lane detail was skipped to meet a reroute's deadline: the stretches of Google's line named
+     *  by the map matcher carry no lane arrows, which a planning fetch would have asked the open
+     *  router for. The drive re-checks such a route on the fast interval and swaps in the same
+     *  course built at leisure ([app.vela.core.nav.RouteHeal]). */
+    val lanesShort: Boolean = false,
     /** The legs of a trip through stops, each with its own time, in trip order: Google answers a
      *  waypointed request with one per leg (read by `DirectionsParser`), and the on-device chain
      *  keeps each leg's. The steps stay in [legs] as one leg; this is only the figures, so the

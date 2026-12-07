@@ -3315,7 +3315,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   and the old route's turn every other fix of a cooldown, and the old route's lines were no
   longer muted on those fixes.
 - The first `REROUTE_ESCALATE_AFTER` attempts are urgent: one try per source, a budget of the
-  deadline minus the finish reserve, shorter hybrid waits, no lane detail, and no via-snap
+  deadline minus the finish reserve, shorter hybrid waits, no lane detail (the route is marked
+  `Route.lanesShort` when a stretch was matched, and healed at a re-check, 4.5), and no via-snap
   unless an avoid is on. After that the three-try ladder runs under the longer deadline. The
   failure streak resets on any adopted route and on session start and stop.
 - Phone first: when `RouteEngine.covers(origin, destination, mode)` is true, an urgent fetch
@@ -3539,7 +3540,9 @@ brings back is dropped unless the last such fix, at most `TRUSTED_FIX_MAX_AGE_MS
 within `CAR_ON_CANDIDATE_M` (50 m) of the candidate's first km (`startsAtCar`). A real drive
 downtown had dead reckoning carry the puck down a reroute's line the car had not taken, and a
 recheck from there swapped in a route 185 m behind the car. A degraded route (`RouteHeal.degraded`) is one
-with abbreviated steps, no live traffic, or street names that fell short (`Route.namesShort`).
+with abbreviated steps, no live traffic, street names that fell short (`Route.namesShort`), or a
+reroute's matched stretches built without their lane detail (`Route.lanesShort`, dial
+`lanesHeal`).
 
 - Same course, with traffic: the shown arrival time is recalibrated. `etaScale` is multiplied by
   candidate ETA over time left, clamped 0.5 to 2.5, applied where the state is published, and
@@ -3575,10 +3578,11 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   own (`from the shared stretch`). The hold applies to both, its window cut at that point.
 - Same course, better quality (`RouteHeal.gains`): the candidate replaces the current route
   silently, unless it parts from the line just ahead of the car (Near a turn, below). Full steps
-  replace abbreviated ones, a named route replaces one short of names, and
-  a traffic-carrying route replaces a trafficless one. None of the three is given up for
-  another, except that full steps short of a name still replace abbreviated ones. The names
-  gain takes only a candidate that is Google's line (`GOOGLE_HYBRID` or `GOOGLE_LINE_NAMED`): a
+  replace abbreviated ones, a named route replaces one short of names, one with lane detail
+  replaces one short of lanes (`lanes`, dial `lanesHeal`: an urgent reroute's hybrid skips the
+  open router's lane detail on its matched stretches), and a traffic-carrying route replaces a
+  trafficless one. None of them is given up for another, except that full steps short of a name
+  still replace abbreviated ones. The names and lanes gains take only a candidate that is Google's line (`GOOGLE_HYBRID` or `GOOGLE_LINE_NAMED`): a
   re-check that could not build the hybrid answers with the open router's own route, and the
   same-course test (five samples) cannot see a short detour. The note in the trip says which
   was gained.
@@ -10090,6 +10094,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
+| `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.5); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `lineNamedFallback` | 1 | switch | remote+adb | `DirectionsDials.kt` | with the open router silent, Google's top route has its turns named from the map tiles, marked short of names (4.1); 0 sends Google's abbreviated steps |
 | `lodPitch` | 30 | 20 to 90 | remote+adb | `VelaMapView.kt` | tilt in degrees past which far tiles load at a lower zoom; 90 turns tile level of detail off. Read at map creation |
