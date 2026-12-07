@@ -94,7 +94,9 @@ object DirectionsParser {
         val polyline = googleGeometry?.takeIf { it.size >= 2 } ?: listOfNotNull(start, end)
         // A reply with no step list still drives: a start and an arrival, so the drive tracks
         // progress and arrives (the nav engine does nothing on a route with no steps).
-        val maneuvers = placeManeuvers(collectSteps(route), polyline).ifEmpty { bareSteps(polyline, distance, typicalDur) }
+        val steps = collectSteps(route)
+        val maneuvers = (if (app.vela.core.data.google.DirectionsDials.googleStepPoints()) placeAtPoints(steps, polyline) else null)
+            ?: placeManeuvers(steps.map { it.first }, polyline).ifEmpty { bareSteps(polyline, distance, typicalDur) }
         // The legs of a trip asked through stops, each timed on its own. Kept only when they tile
         // the trip's distance; a direct trip's single leg says nothing the summary does not.
         val legTimes = route.atPath(P, "legs", 1).arr()?.mapNotNull { leg ->
@@ -196,17 +198,114 @@ object DirectionsParser {
         )
     }
 
-    private fun collectSteps(route: JsonElement): List<Maneuver> {
-        val raw = ArrayList<String>()
+    /**
+     * The `<step>` markup steps of [route] in the reply's order, each with the point of the step it
+     * belongs to (`[7][2]`, the array that holds the markup at `[1]`; [forEachStep]), or null for
+     * markup found outside such an array.
+     */
+    private fun collectSteps(route: JsonElement): List<Pair<Maneuver, LatLng?>> {
+        val raw = ArrayList<Pair<String, LatLng?>>()
+        fun markup(n: JsonElement, at: LatLng?) {
+            when (n) {
+                is JsonArray -> n.forEach { markup(it, at) }
+                is JsonPrimitive -> n.str()?.let { if (it.contains("<step ")) raw.add(it to at) }
+                else -> {}
+            }
+        }
         fun walk(n: JsonElement) {
             when (n) {
-                is JsonArray -> n.forEach(::walk)
-                is JsonPrimitive -> n.str()?.let { if (it.contains("<step ")) raw.add(it) }
+                is JsonArray -> if (isStep(n)) markup(n, LatLng(n.at(7, 2, 2).dbl()!!, n.at(7, 2, 3).dbl()!!)) else n.forEach(::walk)
+                is JsonPrimitive -> markup(n, null)
                 else -> {}
             }
         }
         walk(route)
-        return raw.map { parseStep(it) }
+        return raw.map { (s, at) -> parseStep(s) to at }
+    }
+
+    /** A Google step's point may sit this far from the line and still place the step there. */
+    private const val STEP_POINT_OFF_M = 60.0
+    /** The first step is a start of its own only past this far into the line. */
+    private const val START_STEP_M = 1.0
+    /** Past the search's start, a nearer pass of the line must be closer by this much per meter
+     *  farther on to win: a line that passes its own earlier road keeps the earlier pass. */
+    private const val STEP_POINT_ANCHOR = 0.02
+
+    /**
+     * Google's keyless steps ([collectSteps]) each at its own point on [polyline], in order, with a
+     * start at the line's first point and an arrival at its last, and each step's distance the
+     * line from it to the next. The list is abbreviated and its step meters do not add up to the
+     * line, so placing by meters put a step a kilometer early on a highway and pinned the list's
+     * last real step (often a turn far from the end) to the destination. A step with no point, or
+     * one more than [STEP_POINT_OFF_M] from the line, goes where its share of the step meters puts
+     * it, between its neighbors. Null when no step has a point: [placeManeuvers] places them.
+     */
+    internal fun placeAtPoints(steps: List<Pair<Maneuver, LatLng?>>, polyline: List<LatLng>): List<Maneuver>? {
+        if (polyline.size < 2 || steps.none { it.second != null }) return null
+        val cum = DoubleArray(polyline.size).also { c -> for (i in 1 until polyline.size) c[i] = c[i - 1] + polyline[i - 1].distanceTo(polyline[i]) }
+        val total = cum.last()
+        // Each pointed step's place, searched from the step before it on.
+        val at = arrayOfNulls<Double>(steps.size)
+        var from = 0.0
+        for ((k, st) in steps.withIndex()) {
+            val p = st.second ?: continue
+            val a = alongFrom(polyline, cum, p, from) ?: continue
+            at[k] = a
+            from = a
+        }
+        // The rest by their share of the step meters, kept between their placed neighbors.
+        val stepTotal = steps.sumOf { it.first.distanceMeters }.coerceAtLeast(1.0)
+        var sum = 0.0
+        var lo = 0.0
+        val placed = DoubleArray(steps.size)
+        for (k in steps.indices) {
+            val hi = (k + 1 until steps.size).firstNotNullOfOrNull { at[it] } ?: total
+            placed[k] = at[k] ?: (sum / stepTotal * total).coerceIn(lo, maxOf(lo, hi))
+            lo = placed[k]
+            sum += steps[k].first.distanceMeters
+        }
+        val phrase = app.vela.core.data.RouteGeometry::osrmPhrase
+        val out = ArrayList<Pair<Double, Maneuver>>()
+        val first = steps.first().first
+        if (first.type != ManeuverType.DEPART && placed[0] > START_STEP_M) {
+            out += 0.0 to Maneuver(ManeuverType.DEPART, phrase("depart", null, null, null, null, null), polyline.first(), 0.0, 0.0)
+        }
+        for ((k, st) in steps.withIndex()) {
+            val m = st.first
+            val a = when {
+                k == 0 && m.type == ManeuverType.DEPART -> 0.0
+                k == steps.lastIndex && m.type == ManeuverType.ARRIVE -> total
+                else -> placed[k]
+            }
+            out += a to m.copy(location = pointAlong(polyline, if (total > 0.0) a / total else 0.0))
+        }
+        if (steps.last().first.type != ManeuverType.ARRIVE) {
+            out += total to Maneuver(ManeuverType.ARRIVE, phrase("arrive", null, null, null, null, null), polyline.last(), 0.0, 0.0)
+        }
+        return out.mapIndexed { k, (a, m) -> m.copy(distanceMeters = ((out.getOrNull(k + 1)?.first ?: a) - a).coerceAtLeast(0.0)) }
+    }
+
+    /** How far along [line] the pass nearest [p] at or past [fromM] is, or null when none is within
+     *  [STEP_POINT_OFF_M]. A pass farther on wins only by [STEP_POINT_ANCHOR] per meter. */
+    private fun alongFrom(line: List<LatLng>, cum: DoubleArray, p: LatLng, fromM: Double): Double? {
+        val k = kotlin.math.cos(Math.toRadians(p.lat))
+        var best: Double? = null
+        var bestScore = Double.MAX_VALUE
+        for (i in 0 until line.size - 1) {
+            if (cum[i + 1] < fromM) continue
+            val a = line[i]; val b = line[i + 1]
+            val bx = (b.lng - a.lng) * k; val by = b.lat - a.lat
+            val px = (p.lng - a.lng) * k; val py = p.lat - a.lat
+            val len2 = bx * bx + by * by
+            val t = if (len2 <= 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+            val along = maxOf(fromM, cum[i] + (cum[i + 1] - cum[i]) * t)
+            val f = if (cum[i + 1] > cum[i]) ((along - cum[i]) / (cum[i + 1] - cum[i])).coerceIn(0.0, 1.0) else 0.0
+            val d = LatLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f).distanceTo(p)
+            if (d > STEP_POINT_OFF_M) continue
+            val score = d + STEP_POINT_ANCHOR * (along - fromM)
+            if (score < bestScore) { bestScore = score; best = along }
+        }
+        return best
     }
 
     // The keyless feed carries the turn DIRECTION in a child <turn side='LEFT'|'RIGHT' type='SLIGHT'
@@ -334,12 +433,14 @@ object DirectionsParser {
             }
         }
 
+    /** One step of a route: its instruction parts at `[14]` and its point at `[7][2]`. */
+    private fun isStep(n: JsonElement?): Boolean {
+        val a = n.arr() ?: return false
+        return a.size > 14 && a[14] is JsonArray && a.at(7, 2, 2).dbl() != null && a.at(7, 2, 3).dbl() != null
+    }
+
     /** Calls [f] with every step of [route] and the side its ramp icon shows (null without one). */
     private fun forEachStep(route: JsonElement, f: (JsonArray, Boolean?) -> Unit) {
-        fun isStep(n: JsonElement?): Boolean {
-            val a = n.arr() ?: return false
-            return a.size > 14 && a[14] is JsonArray && a.at(7, 2, 2).dbl() != null && a.at(7, 2, 3).dbl() != null
-        }
         fun walk(n: JsonElement) {
             val a = n as? JsonArray ?: return
             if (a.isNotEmpty() && isStep(a[0])) {

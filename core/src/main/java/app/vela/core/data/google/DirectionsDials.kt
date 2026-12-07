@@ -65,6 +65,12 @@ object DirectionsDials {
     /** Dial `divergeBackStepM`, 25 to 1000: the open route is read every this many meters. */
     fun divergeBackStepM(c: Calibration = CalibrationStore.latest): Double = c.dial("divergeBackStepM", DIVERGE_BACK_STEP_M).coerceIn(25.0, 1000.0)
 
+    /** Switch `googleStepPoints`, on: Google's own short step list is placed step by step at each
+     *  step's point on the line, between a start and an arrival
+     *  ([app.vela.core.data.google.parse.DirectionsParser.placeAtPoints]); off, by each step's share
+     *  of the step meters, with the last step at the line's end. */
+    fun googleStepPoints(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleStepPoints", 1.0) >= 0.5
+
     /** What [retried] got: the answer (empty when no try answered), the tries spent, and whether
      *  Google refused. */
     data class Asked<T>(val answer: List<T>, val tries: Int, val refused: Boolean)

@@ -518,14 +518,23 @@ them one at a time.
 | `spans` | `route[3][5][0]` | `[level, startMeters, lengthMeters]`, congested stretches only |
 | `advisories` | `summary[9]` | the route's notes, each `[1, text, ..., [_, _, _, _, [[iconUrl, ...], ...]]]`; null with none. A note whose icon is `.../directions/advisory/svg/toll2.svg` ("This route has tolls.") sets `Route.tolls` `MAY_HAVE_TOLLS` (`DirectionsParser.tolled`, read by the icon so any language works). The live health probe's `directions-tolls` asks a Wilmington, DE to Baltimore trip and fails when no route carries it |
 
-Steps are `<step maneuver='..' meters='..'>` markup strings anywhere under the route node. The
+Steps are `<step maneuver='..' meters='..'>` markup strings under the route node. The
 turn side and severity are in the child `<turn side='..' type='..'>`. A leading "Use the ...
-lanes to" clause becomes `Maneuver.laneHint`.
+lanes to" clause becomes `Maneuver.laneHint`. Only some steps carry markup, so the list is
+short, it has no arrival, and its step meters do not add up to the line.
 
-`placeManeuvers` puts each maneuver on the polyline at the fraction given by the summed
-distance of the steps before it over the sum of all step distances, and pins the last one
-(ARRIVE) to the route end. Step distances fall short of the geometry, and an unpinned arrive
-lands early and fires the arrival trigger there.
+Each markup string sits at `[1]` of a step array whose `[7][2]` is the step's own point (the
+arrays `exitSigns` reads, below). `placeAtPoints` puts each step at its point on the line, in
+order: the pass of the line nearest the point from the step before it on, where a pass farther on
+must be nearer by 2 cm per meter to win (`STEP_POINT_ANCHOR`). It adds a start at the line's first
+point and an arrival at its last, and each step's distance is the line from it to the next. A step
+with no point, or one more than `STEP_POINT_OFF_M` (60 m) from the line, goes by its share of the
+step meters, kept between its placed neighbors. Placed by their share of the meters, a freeway
+exit was said a kilometer before its gore and the list's last real step, often a turn far from the
+end, was pinned to the destination and never said where it is. With switch `googleStepPoints`
+off, or no step with a point, `placeManeuvers` puts each maneuver at the fraction given by the
+summed distance of the steps before it over the sum of all step distances, and pins the last one
+to the route end.
 
 Request side: the mode is `!1e{MODE}` (0 drive, 1 bicycle, 2 walk, 3 transit). Avoid options
 apply to driving and sit in the `!6m` feature block: inside its `!2m` submessage `!1b1` avoids
@@ -10100,6 +10109,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
+| `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |

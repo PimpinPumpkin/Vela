@@ -365,6 +365,11 @@ off the list when it has been.
   for the trace reader and the yaw-source switch, and MockDrive compiles. Not yet run on a phone:
   check that the arrow turns with the trace on a desk and that the trace's turns land on the
   route's corners.
+- A drive on Google's own short step list (the open router down, no region) says each step at its
+  own point, between a start and an arrival (SPEC 3.4, `placeAtPoints`):
+  unit tests on a synthetic Sacramento freeway reply, and the step points read off saved replies.
+  Not yet heard on a drive; check with `openRouterOff` set that an exit is said at its gore and
+  the last turn before the destination where it is.
 - An exit or turn in Google's own steps that the open route has no step for gets a stretch of its
   own on a hybrid route, so it is said (SPEC 4.2, Stretches, `googleStepsWithout`): unit tests on
   a synthetic exit whose ramp runs beside the freeway to a fork, and the replay study. Not yet

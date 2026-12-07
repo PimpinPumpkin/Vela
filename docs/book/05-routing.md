@@ -259,8 +259,11 @@ Google's line (see Alternates). Failing that, the open route is driven.
   (`GOOGLE_LINE_NAMED`, no lanes), and is marked short of names, so the drive takes the full
   route once the open router answers; the rest keep Google's own short step lists
   (`GOOGLE_ABBREVIATED`), and so does the lead when the tiles do not name it. Google's short
-  steps give about 2 of 10 turns. A turn ban found earlier in the drive applies to these routes
-  too, though no open route checks them. A reply with no steps at all gets a start and an
+  steps give about 2 of 10 turns. Each is said at its own point, which the reply gives beside
+  it; placed by its share of the list's step meters, which do not add up to the line, an exit
+  was said a kilometer early and the list's last turn was saved for the destination. The list
+  gets a start and an arrival of its own. A turn ban found earlier in the drive applies to these
+  routes too, though no open route checks them. A reply with no steps at all gets a start and an
   arrival, so the drive still tracks and arrives.
 - Neither answers and no region covers the trip: no route.
 
