@@ -3515,7 +3515,8 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   part). A discontinuity calls `reseed` and is not averaged.
 - Speed is `core/location/SpeedKalman`. Each fix is the measurement. Between fixes the
   accelerometer steers the prediction: `MotionProvider` (`TYPE_LINEAR_ACCELERATION` plus
-  `TYPE_ROTATION_VECTOR`, no Google services), projected onto the travel bearing. Its noise is
+  `TYPE_ROTATION_VECTOR`, no Google services; registered only while the screen shows the drive,
+  4.7b, Idle and background cost), projected onto the travel bearing. Its noise is
   cut by the gain `a² / (a² + n²)` with `ACCEL_NOISE` 0.5, which keeps a 4 m/s² brake within 1.5
   percent and cuts 0.3 m/s² of vibration to a quarter.
 - A fix reaches the app about 150 ms after the GPS measured it (a Pixel 9 drive, 580 fixes:
@@ -4220,6 +4221,22 @@ screen-on flag drops while a drive is paused; the compass sensor is registered o
 map in the foreground; the last-known position is written at most once a minute or after 100 m
 (`LocationProvider`); the voice's AudioTrack is paused after each prompt; the day and night
 theme ticker waits in the background.
+
+A stopped activity (the screen off, another app in front) pauses the map's frame loops, but not a
+sensor listener or a loop on a timer, and it does not recompose, so an effect keyed on the drive
+is not ended by a drive that ends there. So:
+
+- The drive's motion sensors (the linear accelerometer and rotation vector for the arrow's speed,
+  the gyroscope and game rotation vector for the gyroscope arrow, about 130 events a second
+  together) are registered only while the activity is started and the drive runs
+  (`DriveLive.sensorsWanted`, on the lifecycle and on `DriveLive`, not on composition).
+  Emulator, a drive in Davis with the screen off: the app held four of these sensors and
+  `Stillness`'s accelerometer before, and the accelerometer alone after.
+- The map's timer loops wait while the activity is stopped or the map is hidden
+  (`MapHidden.awaitShown`): the cross-street callouts' pass (2 s) and progress (80 ms), the turn
+  callout's side (150 ms), the building-overlay gate (4 s) and the painted-roads dial (2 s).
+- `Stillness` (the accelerometer at rest test) and the speed-limit reader keep running with the
+  screen off: guidance and the speeding alert read them.
 
 #### A hidden map
 

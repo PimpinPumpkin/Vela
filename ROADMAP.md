@@ -1162,6 +1162,9 @@ off the list when it has been.
   with the screen off, and the first frame after a glance in a turn.
 - The drive's look holds through a missed turn and the reroute, and comes off for a pause (SPEC
   4.7b, The drive's look). Unit tests for the flag. Not yet seen at a real missed turn.
+- The drive's motion sensors and the map's timer loops stop with the screen off and after a drive
+  that ends in the background (SPEC 4.7b, Idle and background cost). Unit tests for the gate. Not
+  yet measured on a phone's battery over a long drive.
 
 ### Open from the October 2026 audit
 

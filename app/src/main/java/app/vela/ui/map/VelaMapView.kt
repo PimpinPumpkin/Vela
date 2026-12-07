@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import org.maplibre.android.geometry.LatLng as MLLatLng
 import org.maplibre.android.geometry.LatLngBounds as MLLatLngBounds
 
@@ -1163,6 +1164,10 @@ fun VelaMapView(
     // route and a reroute, off while paused. navMode is off whenever the arrow is not held to a
     // route, so keying the declutter on it undid the drive's setup at every missed turn.
     val driveLive = navMode || DriveLive.on.value
+    // A stopped activity (the screen off, another app in front) pauses the frame loops but not a
+    // sensor listener or a loop on a timer, and does not recompose, so an effect keyed on the drive
+    // runs on after the drive ends there. Those effects wait on the lifecycle themselves.
+    val mapLifecycle = LocalLifecycleOwner.current.lifecycle
     val ovlGateHook = remember { arrayOfNulls<() -> Unit>(1) } // the gate, callable from effects
     val ovlProbeRun = remember { arrayOfNulls<Runnable>(1) } // a probe sequence in flight (one point per frame)
     val tilted3d = remember { mutableStateOf(false) } // camera tilted enough for 3D buildings (hysteresis)
@@ -1735,6 +1740,7 @@ fun VelaMapView(
         var dictStaleTicks = 0
         var emptyPassTicks = 0 // consecutive quantum passes that placed no label (tiles still loading)
         while (true) {
+            MapHidden.awaitShown(mapLifecycle) // its query waits on the render thread; nobody sees the result
             val quantum = (navPuck.progressM / 400.0).toLong()
             val upcomingNow = upcomingRoadsHolder.value
             val quantumChanged = quantum != lastQuantum || upcomingNow != lastUpcoming
@@ -1855,6 +1861,7 @@ fun VelaMapView(
         if (!navMode || routePolyline.size < 2) return@LaunchedEffect
         val margin = 28f * context.resources.displayMetrics.density
         while (true) {
+            MapHidden.awaitShown(mapLifecycle)
             runCatching {
                 val map = mapRef
                 val w = mapView.width.toFloat()
@@ -1883,10 +1890,12 @@ fun VelaMapView(
         worldAccel[0] = 0f
         worldAccel[1] = 0f
         if (!navMode || replaying) return@LaunchedEffect
-        motionProvider.worldAccel().collect { a ->
-            worldAccel[0] = a[0]
-            worldAccel[1] = a[1]
-            worldAccelAt[0] = android.os.SystemClock.elapsedRealtime()
+        DriveLive.sensorsWanted(mapLifecycle).collectLatest { on ->
+            if (on) motionProvider.worldAccel().collect { a ->
+                worldAccel[0] = a[0]
+                worldAccel[1] = a[1]
+                worldAccelAt[0] = android.os.SystemClock.elapsedRealtime()
+            }
         }
     }
 
@@ -1901,9 +1910,12 @@ fun VelaMapView(
         if (!navMode || replaying || !app.vela.ui.GyroTurn.on.value) return@LaunchedEffect
         val played = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.vela.ui.YawSource.playback(context) }
         gyroYaw[2] = if (played != null) 1.0 else 0.0
-        app.vela.ui.YawSource.rates(motionProvider.yawRate(), played).collect { r ->
-            gyroYaw[0] = r.toDouble()
-            gyroYaw[1] = android.os.SystemClock.elapsedRealtime().toDouble()
+        DriveLive.sensorsWanted(mapLifecycle).collectLatest { on ->
+            gyroYaw[0] = Double.NaN
+            if (on) app.vela.ui.YawSource.rates(motionProvider.yawRate(), played).collect { r ->
+                gyroYaw[0] = r.toDouble()
+                gyroYaw[1] = android.os.SystemClock.elapsedRealtime().toDouble()
+            }
         }
     }
 
@@ -1925,6 +1937,7 @@ fun VelaMapView(
         ovlGateKey[0] = ""
         kotlinx.coroutines.delay(NAV_OVL_FIRST_MS)
         while (true) {
+            MapHidden.awaitShown(mapLifecycle)
             ovlGateHook[0]?.invoke()
             kotlinx.coroutines.delay(NAV_OVL_TICK_MS)
         }
@@ -2280,6 +2293,7 @@ fun VelaMapView(
         var shown = c.side
         while (true) {
             kotlinx.coroutines.delay(NAV_TURN_SIDE_TICK_MS)
+            MapHidden.awaitShown(mapLifecycle)
             val side = runCatching {
                 val map = mapRef ?: return@runCatching null
                 val x = map.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(c.at.lat, c.at.lng)).x
@@ -3491,6 +3505,7 @@ fun VelaMapView(
         var marks: List<app.vela.core.data.PaintedRoads.Mark> = emptyList()
         var mode = 0
         while (true) {
+            MapHidden.awaitShown(mapLifecycle)
             val dial = app.vela.ui.AppTune.local("paintedRoads")?.toInt() ?: 0
             if (dial != mode) { runCatching { PaintedRoadsLayer.clear(style) }; box = null; marks = emptyList(); mode = dial }
             when (dial) {

@@ -29,4 +29,12 @@ class DriveLiveTest {
         DriveLive.set(navigating = false, paused = false)
         assertFalse(DriveLive.on.value)
     }
+
+    @Test
+    fun theMotionSensorsRunOnlyWithTheScreenOnADrive() {
+        assertTrue(DriveLive.sensorsOn(started = true, live = true))
+        assertFalse(DriveLive.sensorsOn(started = false, live = true)) // the screen off, the app behind another
+        assertFalse(DriveLive.sensorsOn(started = true, live = false)) // the drive ended or paused
+        assertFalse(DriveLive.sensorsOn(started = false, live = false))
+    }
 }
