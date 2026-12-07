@@ -49,6 +49,13 @@ are separate systems, so support differs by language.
   Moonshine (English only) as alternatives.
 
 The language setting is in Settings > Appearance. "Follow system language" is on by default.
+"Directions language", beside it, can show and speak the turns in another of these languages than
+the menus.
+
+Weblate also holds translations started in other languages, Turkish, Slovenian, Slovak,
+Indonesian, Greek and Arabic among them. They ship in the app and show when the phone's own
+language is one of them and "Follow system language" is on. They are not in the picker yet,
+and their spoken directions are in English.
 
 Hungarian was contributed by Zsolt Laszlo Kaiser, Brazilian Portuguese by Netocon, and
 Estonian was started by Priit Jõerüüt.
