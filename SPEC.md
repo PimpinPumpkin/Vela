@@ -1498,7 +1498,12 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     Google's exit from 150 m before it to 400 m after, and it keeps its own signs ("Take the
     exit toward X" becomes "Take exit 75 toward X"). A Google exit goes only to the ramp, fork
     or keep of either source nearest it along the line: an on-ramp a few hundred meters past the
-    exit Google takes is not that exit (`HybridExitNumberTest`).
+    exit Google takes is not that exit (`HybridExitNumberTest`). A route the open router's steps
+    go out on whole (Google's line along it the whole way, the open router's other routes, a
+    snap, a trip through stops on the open route) gets the same from `applyTraffic`
+    (`HybridRoute.numberRoute`, each step placed by the sum of the steps before it), beside the
+    compass letters (`headRoute`); a Google exit off that route's line numbers nothing
+    (`ExitNumberSameCourseTest`).
   - `HybridRoute.headRefs` gives a step onto a numbered road the compass letter Google's step
     signs that number with ("Turn left onto CA-1 N" sets `refHeading` "N" on the turn onto
     19th Avenue in San Francisco). Google's step counts from `HEADING_EARLY_M` (400 m) before the

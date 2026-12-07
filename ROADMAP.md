@@ -454,6 +454,9 @@ off the list when it has been.
   (SPEC 4.5, `Route.lanesShort`, dial `lanesHeal`): unit tests on `RouteHeal`. Not yet driven:
   after a reroute onto a stretch, check for a `recheck upgraded route for lanes` note and the
   lane arrows coming back.
+- A freeway exit on a route that follows Google's line the whole way, or on one of the open
+  router's other routes, says Google's exit number (SPEC 4.2, `HybridRoute.numberRoute`): unit
+  tests on a Davis fixture exit. Not yet heard on a drive.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.
