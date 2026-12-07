@@ -2347,6 +2347,12 @@ During a drive:
   the way the car came.
   `MapViewModel.applyStops` calls it only when the list differs from
   `NavSession.remainingStops()`.
+- A drive resumed after its process died goes on through the stops it still had: the drive's
+  resume record (`vela_nav_resume`, `NavController.persistNav`) keeps `NavSession.stopsAhead()`,
+  the silent points of a saved route or a camera detour included (`ResumeStops`, written again
+  whenever the list ahead changes), the place the destination stands for (`place_text`,
+  `place_fid`, given back to `DestinationPlaces`) and the saved route's name (`way_name`). A
+  silent point the car left behind while the app was gone is still asked through.
 - `NavSession.State.nextStop` (`NextStop`: label, distance, seconds) is published with every fix,
   at `start`, and with every route swap (`seededNextStop`: a reroute, a faster route, a healed
   one, a stops edit), measured from the new route's start, so the figures never show the old

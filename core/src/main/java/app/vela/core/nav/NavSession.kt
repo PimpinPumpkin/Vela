@@ -617,6 +617,10 @@ class NavSession @Inject constructor(
      *  VISIBLE ones: a silent detour via is routed through but is not a stop to anyone. */
     fun remainingStops(): List<NavStop> = synchronized(stopLock) { stops.drop(passedStops).filter { !it.silent } }
 
+    /** Every stop still ahead, the silent ones too, in order: what a drive resumed after its
+     *  process died routes through ([ResumeStops]). */
+    fun stopsAhead(): List<NavStop> = synchronized(stopLock) { stops.drop(passedStops) }
+
     /** Replace the stops still ahead with [newRemaining] (the stops editor's Done during nav,
      *  issue #402: reorder, remove, add, then ONE replan from [loc]) and replan the drive through
      *  them. The same user-ordered reroute as [addStop]: no cooldown, no back-on-course discard,

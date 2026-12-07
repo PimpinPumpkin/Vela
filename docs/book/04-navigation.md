@@ -871,7 +871,10 @@ turned off in Settings.
 ### Resuming after the app was killed
 
 A drive saves its destination, label and travel mode when it starts, with a timestamp it
-refreshes every five minutes. If the process dies mid-drive, the next launch offers to resume
+refreshes every five minutes, and the stops still ahead (written again each time one is passed
+or the list changes), the hidden points of a saved route or camera detour among them, and the
+place the destination stands for, so a resumed drive goes through the same stops and ends at the
+same entrance. If the process dies mid-drive, the next launch offers to resume
 while that timestamp is under an hour old (`RESUME_MAX_AGE_MS`). Resume waits up to
 `RESUME_FRESH_FIX_WAIT_MS = 8_000` for a fix newer than the one on screen. A cold start shows
 the position where the process died, and a route from there draws the line over road already

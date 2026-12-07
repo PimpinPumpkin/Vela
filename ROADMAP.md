@@ -457,6 +457,10 @@ off the list when it has been.
 - A freeway exit on a route that follows Google's line the whole way, or on one of the open
   router's other routes, says Google's exit number (SPEC 4.2, `HybridRoute.numberRoute`): unit
   tests on a Davis fixture exit. Not yet heard on a drive.
+- A drive resumed after its process died keeps its stops, its saved route's points and its place
+  destination (SPEC 4.4, `ResumeStops`): a unit test for the record, and the app compiles. Not yet
+  tried on a phone: start a trip with a stop, kill the process with adb, resume, and check that
+  the route goes through the stop.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

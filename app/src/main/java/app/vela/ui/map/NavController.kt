@@ -126,6 +126,7 @@ internal class NavController(
     private var resumeDest: LatLng? = null   // stashed target for resumeNav() after maybeOfferResume()
     private var resumeMode: TravelMode = TravelMode.DRIVE
     private var lastNavHeartbeatMs = 0L       // last time we refreshed the persisted-nav "at" timestamp (see MapViewModel.NAV_HEARTBEAT_MS)
+    private var persistedStops: List<NavSession.NavStop>? = null // the stops ahead as last written to the resume record
     private val speeding = app.vela.core.nav.SpeedingAlerts()
 
     private var drProgressM = Double.NaN
@@ -302,6 +303,13 @@ internal class NavController(
                     if (now - lastNavHeartbeatMs > MapViewModel.NAV_HEARTBEAT_MS) {
                         lastNavHeartbeatMs = now
                         navResumePrefs.edit().putLong("at", now).apply()
+                    }
+                    // The stops still ahead, written when a stop is passed or the list is edited, so
+                    // a resumed drive neither skips one nor goes back to one already reached.
+                    val ahead = navSession.stopsAhead()
+                    if (ahead != persistedStops) {
+                        persistedStops = ahead
+                        navResumePrefs.edit().putString("stops", app.vela.core.nav.ResumeStops.encode(ahead)).apply()
                     }
                 }
                 if (justArrived) {
@@ -1092,10 +1100,18 @@ internal class NavController(
     /** Persist the active drive's DESTINATION so the next launch can offer to resume if the process was
      *  reaped mid-drive. Called on start + kept fresh through a resumed session. */
     private fun persistNav(dest: LatLng, label: String, mode: TravelMode) {
+        val ahead = navSession.stopsAhead()
+        persistedStops = ahead
+        // The place the destination stands for (DestinationPlaces), so the resumed route ends at
+        // its entrance too, and a saved route's name, said once when the drive leaves it.
+        val place = app.vela.core.data.DestinationPlaces.at(dest)
         navResumePrefs.edit()
             .putFloat("lat", dest.lat.toFloat()).putFloat("lng", dest.lng.toFloat())
             .putString("label", label).putString("mode", mode.name)
             .putBoolean("trip_avoid_tolls", app.vela.core.data.RoutingPrefs.tripAvoidTolls)
+            .putString("stops", app.vela.core.nav.ResumeStops.encode(ahead))
+            .putString("place_text", place?.text).putString("place_fid", place?.featureId)
+            .putString("way_name", navSession.plannedWayName)
             .putLong("at", System.currentTimeMillis())
             .apply()
     }
@@ -1121,6 +1137,7 @@ internal class NavController(
     private fun clearPersistedNav() {
         resumeDest = null
         lastNavHeartbeatMs = 0L // next drive's heartbeat starts fresh
+        persistedStops = null
         navResumePrefs.edit().clear().apply()
         if (_state.value.resumeNavLabel != null) _state.update { it.copy(resumeNavLabel = null) }
     }
@@ -1165,8 +1182,15 @@ internal class NavController(
             // The killed drive's avoids: the saved toggles and "Avoid tolls this trip" (issue #909).
             val prefs = app.vela.core.data.RoutingPrefs
             prefs.tripAvoidTolls = navResumePrefs.getBoolean("trip_avoid_tolls", false)
+            // The killed drive's stops still ahead, the silent points of its saved route or camera
+            // detour included, and the place its destination stands for.
+            val stops = app.vela.core.nav.ResumeStops.decode(navResumePrefs.getString("stops", null))
+            val placeFid = navResumePrefs.getString("place_fid", null)
+            val placeText = navResumePrefs.getString("place_text", null)
+            if (placeFid != null && placeText != null) app.vela.core.data.DestinationPlaces.remember(dest, placeText, placeFid)
+            val wayName = navResumePrefs.getString("way_name", null)
             val routes = runCatching {
-                dataSource.directions(origin, dest, mode, emptyList(), prefs.avoidTollsNow, prefs.avoidHighways, prefs.avoidFerries)
+                dataSource.directions(origin, dest, mode, stops.map { it.location }, prefs.avoidTollsNow, prefs.avoidHighways, prefs.avoidFerries)
             }.getOrDefault(emptyList())
             var route = routes.firstOrNull()
             if (route?.provisional == true) route = host.nameIfNeeded(route)
@@ -1182,8 +1206,9 @@ internal class NavController(
             val (resumedName, _) = NavSession.destinationDisplay(label, null, dest)
             resumeTrip(route, dest, label)
             phoneStartPending = true
-            navSession.start(route, dest, resumedName, _state.value.selectedEngine?.packageName, emptyList(), mode)
+            navSession.start(route, dest, resumedName, _state.value.selectedEngine?.packageName, stops, mode)
             if (!navSession.state.value.navigating) phoneStartPending = false
+            navSession.plannedWayName = wayName
             NavigationService.start(appContext)
             persistNav(dest, label, mode) // keep it persisted through the resumed drive
         }
