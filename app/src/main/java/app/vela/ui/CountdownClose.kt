@@ -1,7 +1,6 @@
 package app.vela.ui
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
@@ -257,7 +256,9 @@ fun CountdownPillButton(
                 // The focus ring and the press ripple wrap the pill's drawing, so the fill never
                 // paints over them.
                 .dpadHighlight(CircleShape)
-                .clickable(role = Role.Button, onClick = onClick)
+                // Key-driven, the ring is the only focus mark: no gray focus layer under it. The
+                // semantics below still name it a button.
+                .dpadClickable(onClick = onClick)
                 .then(pill)
                 .clearAndSetSemantics {
                     contentDescription = spoken
