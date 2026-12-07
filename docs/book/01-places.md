@@ -16,7 +16,7 @@ Settings > Places > "Place icons on the map" picks what draws the pins:
 
 Where no archive covers the view, every mode draws Google's places. A Google place's icon comes
 from its type, which Google sends the same in every language, before its category, which comes
-in the phone's language (SPEC 5.1, Icon groups). The default is
+in the phone's language ([SPEC 5.1, Icon groups](../../SPEC.md#icon-groups)). The default is
 `Calibration.defaultPlacesSource = "open"`, and a remote change to it reaches only people who
 never used the picker. "Show places" off hides every pin. "Parks, schools and civic places" off
 hides the park, education and civic groups.
@@ -47,7 +47,19 @@ list's editor has "Show on map". Turned off, that list's pins and lines leave th
 Maps' "Hide on your map" does, so a few lists can stay on screen without the rest. Opening the
 list from Your lists still shows everything in it. A place that is also in a list still on the
 map keeps its pin, and a starred place outside any list always draws. Search and the list
-pickers still offer every list. The rules are in [SPEC section 5.7](../../SPEC.md).
+pickers still offer every list. A saved pin opens its place the way the Saved list does, so the
+sheet finds the Google listing and shows its rating, hours and photos.
+
+The P button saves where you parked. The spot draws as its own pin, and each save keeps the one
+before in a parking history. With Settings > Map > "Save where I park" on (off by default), the
+spot saves itself after a drive: when you walk away from the car (Vela counts your steps while
+it is on screen), when the car screen disconnects, or when Vela leaves the screen within 400 m
+of the destination, so leaving Vela at a light saves nothing. Each of these also needs the car
+to have stood still after the drive and a fix under two minutes old within 25 m of where it
+stopped. "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which
+works with Vela closed. It asks for Nearby devices, to tell a car from headphones, and for
+location all the time. The rules are in
+[SPEC 5.7](../../SPEC.md#57-saved-places-lists-parking-and-imports).
 
 ## Where the data comes from
 
@@ -82,7 +94,7 @@ switched off, Google's keyless search.
 `tools/build-places-region.sh` loads the sources into one table, collapses duplicates, deletes
 closed places, scores each row, and sets its minimum zoom from its rank inside grid cells.
 `.github/workflows/places-overlays.yml` runs it per region.
-[SPEC section 5.2](../../SPEC.md) lists every category and threshold.
+[SPEC 5.2](../../SPEC.md#52-the-places-bake) lists every category and threshold.
 
 #### What gets in
 
@@ -269,9 +281,9 @@ place must be near the top of its cell: the top two per 1.6 km cell from z13, th
 400 m cell from z15, `openRankZ16` (3) from z16 and `openRankZ17` (8) from z17. From z17.5 the
 budget is per 100 m block: `openIconCapNear` (8), then `openIconCapClose` (16) from z18.5 and
 `openIconCapMax` (40) from z19.5. At every step a high enough prominence, between 4.5 and 6,
-passes regardless ([SPEC section 5.3](../../SPEC.md)).
+passes regardless ([SPEC 5.3](../../SPEC.md#53-what-draws-by-zoom)).
 
-A landmark passes every step through z17. From z17.5 a non-fuel tenant stays a dot until
+A landmark passes every step below z17.5. From z17.5 a non-fuel tenant stays a dot until
 z18.5, and a place in the default or health group must be in the top `openGenericBlockTop` (3)
 of its block or reach `openGenericMinProminence` (4.0), else it is a dot until
 `GENERIC_ICON_ZOOM` (20.3). This keeps a tower's office tenants from each taking a pin.
@@ -287,9 +299,10 @@ past `openGenericHideRank` (120) in its 400 m cell. That clears the office dots 
 downtown and leaves a home office on a residential street alone. The rule needs the `mark`
 property, so it never hides a named building.
 
-Labels follow the icon steps. From z17.5 a label also needs `rank <= openLabelCap` (20) or
-prominence >= 3.0, because each label costs glyph layout and a collision pass. Icons collide
-below z18 and may overlap from z18, so a shop under a stack still appears up close.
+Labels follow the icon steps. From z17.5 a label also needs `rank <= openLabelCap` (20),
+prominence >= 3.0 or a landmark, because each label costs glyph layout and a collision pass.
+Icons collide below z18 and may overlap from z18, so a shop under a stack still appears up
+close.
 
 Over an archive whose `rev` (its bake date) is at least `placesOneSetRev` (20260923) the app
 hides the basemap's own point layers (`poi_r1`, `poi_r7`, `poi_r20`). On a Pixel 4a this took
@@ -400,10 +413,14 @@ closed set.
 #### Which feature you tapped
 
 A parking pin, a search pin or a saved pin wins outright. Otherwise the nearest of a transit
-stop icon, a Google place and a basemap or archive place wins. The map first asks which icon is
-rendered at the tapped pixel. When a named place is there, only those compete, so a dot a few
-meters away cannot beat the icon under the finger. With nothing at the pixel, a 48 dp box
-decides, so a lone dot stays tappable.
+stop icon, a bike-share station, a Google place and a basemap or archive place wins. The map
+first asks which icon is rendered at the tapped pixel. When a named place is there, only those
+compete, so a dot a few meters away cannot beat the icon under the finger. With nothing at the
+pixel, a 48 dp box decides, so a lone dot stays tappable.
+
+A bike-share station opens its free bikes and docks with no Google lookup
+([chapter 9](09-transit.md#bike-share-stations)). While stations draw, Google's and the
+archive's bike-rental pins within 40 m of one step aside, so a station draws once.
 
 #### The sheet
 
