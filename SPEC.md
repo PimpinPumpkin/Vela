@@ -9757,8 +9757,9 @@ a number is the compiled default.
   same null at once, so the map does not ask all of them again on every pan while they refuse.
   A network error or timeout on any mirror, any other status or an unreadable body starts no
   cooldown: that is the phone's connection or the query, not the servers refusing.
-- FOSSGIS OSRM. `osrmBaseUrl` is the server (`https://routing.openstreetmap.de`); the backend
-  path (`routed-car` and the others) follows it. `osrmTries` (3, 1 to 3) caps the tries of
+- FOSSGIS OSRM. `osrmBaseUrl` is the server (`https://routing.openstreetmap.de`) for every OSRM
+  request, the along-route `table` (`AlongRouteDetour`) included; the backend path (`routed-car`
+  and the others) follows it. `osrmTries` (3, 1 to 3) caps the tries of
   every OSRM route request; a reroute's single try stays one. `openRouterOff` does what the adb
   switch `openRouterDown` does (4.6): the open router's route for a trip, with or without stops,
   answers nothing, and the route comes from Google or the downloaded region. The open router's

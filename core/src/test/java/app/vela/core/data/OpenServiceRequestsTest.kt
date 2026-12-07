@@ -51,6 +51,13 @@ class OpenServiceRequestsTest {
         assertEquals(1, asked.size)
     }
 
+    @Test fun theAlongRoutePricesAskThePushedOsrmServer() {
+        val place = app.vela.core.model.Place(id = "a", name = "a", location = LatLng(38.553, -121.708))
+        use(Calibration.DEFAULT.copy(osrmBaseUrl = "https://osrm.example.org"))
+        assertNull(AlongRouteDetour.fetch(net(), listOf(davis, sacramento), listOf(place)))
+        assertTrue(asked.toString(), asked.isNotEmpty() && asked.all { it.startsWith("https://osrm.example.org/routed-car/table/v1/driving/") })
+    }
+
     @Test fun valhallaAsksThePushedServerWithItsTries() {
         use(Calibration.DEFAULT)
         ValhallaRouter.route(net(), listOf(davis, sacramento), alternates = false)
