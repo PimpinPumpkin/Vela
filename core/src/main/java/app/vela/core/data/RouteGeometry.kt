@@ -63,6 +63,13 @@ object RouteGeometry {
     // One physical junction is often several OSM nodes (one traffic_signals node per approach/carriageway,
     // ~15-30 m apart) — cluster matched signals within this radius so we count INTERSECTIONS, not nodes.
     private const val LIGHT_CLUSTER_M = 30.0
+    /** A signal this close to a railway level crossing on the driven line guards the crossing and is
+     *  no junction's light ([enrichWithLights]). A crossing's road signal stands at its stop line, at
+     *  least 15 ft (4.6 m) from the nearest rail, so across two or three tracks it is within about
+     *  15 m of the crossing's node, a few meters more where the road crosses at a slant. A junction's
+     *  own signal is at that junction's stop line, so a junction 25 m or more past the tracks keeps
+     *  its light. */
+    internal const val CROSSING_SIGNAL_M = 25.0
     // A stop sign the route stops at this far before a turn, or this far past it (a sign on the
     // junction's own node lands either side of the vertex), is the turn's own: a stop line sits
     // a few meters to a lane's width short of the junction's middle.
@@ -1276,7 +1283,10 @@ object RouteGeometry {
      *
      * Lights: [signals] within [LIGHT_SNAP_M] of the driven line (a light on a parallel street does
      * not count), one per junction ([LIGHT_CLUSTER_M]), as `Maneuver.lightsBeforeM`. A signal
-     * within [LIGHT_CLUSTER_M] of the turn is the turn's own and sets `Maneuver.lightAtTurn`.
+     * within [LIGHT_CLUSTER_M] of the turn is the turn's own and sets `Maneuver.lightAtTurn`. Any
+     * other signal within [CROSSING_SIGNAL_M] of a railway level crossing ([crossings]) on the
+     * driven line guards the crossing and is not counted: a crossing's signal just before the
+     * turn's junction read "Go past this light, then at the next one, turn right".
      *
      * Stop signs: the [stops] the route stops at, by the map's rule for a stop sign on the route
      * (`RouteProjection.stopIsOnRoute`: on the line, its road running the way the car comes in),
@@ -1288,10 +1298,13 @@ object RouteGeometry {
      * The instruction text is left alone: the engine adds the clause when it speaks
      * (`NavEngine.lightCue`). The route itself comes back when no turn gains either.
      */
-    fun enrichWithLights(route: Route, signals: List<LatLng>, stops: List<TrafficControl> = emptyList()): Route {
+    fun enrichWithLights(route: Route, signals: List<LatLng>, stops: List<TrafficControl> = emptyList(), crossings: List<LatLng> = emptyList()): Route {
         val poly = route.polyline
         if ((signals.isEmpty() && stops.isEmpty()) || poly.size < 2) return route
         val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+        // The level crossings on the driven line.
+        val onLine = if (crossings.isEmpty() || signals.isEmpty()) emptyList() else
+            crossings.filter { app.vela.core.nav.RouteProjection.alongMeters(poly, cum, it, LIGHT_SNAP_M) != null }
         // Each step's vertex: the nearest one to its point within [STEP_PLACE_WINDOW_M] of where
         // the step lengths put it (scaled to the line's length), so a route that comes back along
         // the same road (out and back) finds each step on its own pass. Nothing that near: the
@@ -1344,6 +1357,7 @@ object RouteGeometry {
                 for (s in signals) {
                     if (prevPt.distanceTo(s) < LIGHT_CLUSTER_M) continue
                     if (turnPt.distanceTo(s) < LIGHT_CLUSTER_M) { atTurn = true; continue }
+                    if (onLine.any { it.distanceTo(s) < CROSSING_SIGNAL_M }) continue
                     val (at, before) = approach.minByOrNull { it.first.distanceTo(s) } ?: continue
                     if (at.distanceTo(s) >= LIGHT_SNAP_M) continue
                     if (clusters.none { it.first.distanceTo(s) < LIGHT_CLUSTER_M }) clusters.add(s to before)

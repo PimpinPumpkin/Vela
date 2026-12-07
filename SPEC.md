@@ -2847,7 +2847,17 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   - signals within `LIGHT_SNAP_M` (25 m) of the line, one per junction (`LIGHT_CLUSTER_M`, 30 m),
     as `Maneuver.lightsBeforeM` (meters before the turn). A signal within `LIGHT_CLUSTER_M` of
     the turn is the turn's own and sets `Maneuver.lightAtTurn` instead. One within
-    `LIGHT_CLUSTER_M` of the step before's corner is that corner's and does not count;
+    `LIGHT_CLUSTER_M` of the step before's corner is that corner's and does not count. Any other
+    signal within `CROSSING_SIGNAL_M` (25 m) of a railway level crossing on the line (within
+    `LIGHT_SNAP_M`) guards the crossing and does not count: a crossing's signal just before the
+    turn's junction said "Go past this light. Then, at the next one, turn right". A crossing's road
+    signal stands at its stop line, at least 15 ft (4.6 m) from the nearest rail, so across two or
+    three tracks it is within about 15 m of the crossing's node; a junction 25 m or more past the
+    tracks keeps its own light. The crossings come with the signals (`RoadFeatures.controlsAlong`
+    kind `R`, or the Overpass fallback, `OverpassTrafficSignals.fetchAlong`, which asks for
+    `railway=level_crossing` too). A signal tagged `traffic_signals=level_crossing` is a crossing
+    in both: the bake writes it as `R` (`scripts/road_features_tsv.py`), and Overpass's `kindOf`
+    reads it so. Files baked before keep it as a signal, and the distance rule covers them;
   - stop signs the route stops at, by the map's rule (`RouteProjection.stopIsOnRoute`: on the
     line, its road running the way the car comes in), one per junction, as
     `Maneuver.stopsBeforeM`. One within `STOP_AT_TURN_M` (30 m) before the turn or

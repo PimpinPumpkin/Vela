@@ -568,17 +568,18 @@ internal class NavController(
 
     private suspend fun enrichLights(route: app.vela.core.model.Route, overpass: Boolean): app.vela.core.model.Route {
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            var stops = emptyList<app.vela.core.data.TrafficControl>()
-            val signals = when (host.roadFeaturesCoverRoute(route.polyline)) {
+            // The level crossings too: a signal that guards one is no junction's light.
+            val all = when (host.roadFeaturesCoverRoute(route.polyline)) {
                 MapViewModel.RoadCover.LOADED -> withContext(Dispatchers.Default) {
-                    val all = app.vela.data.RoadFeatures.controlsAlong(route.polyline, app.vela.data.RoadFeatures.SIGNALS_ALONG_M)
-                    stops = all.filter { it.kind == app.vela.core.data.TrafficControl.Kind.STOP }
-                    all.filter { it.kind == app.vela.core.data.TrafficControl.Kind.SIGNAL }.map { it.loc }
+                    app.vela.data.RoadFeatures.controlsAlong(route.polyline, app.vela.data.RoadFeatures.SIGNALS_ALONG_M)
                 }
                 MapViewModel.RoadCover.FAILED -> emptyList()
                 MapViewModel.RoadCover.NONE -> if (overpass) app.vela.core.data.OverpassTrafficSignals.fetchAlong(http, route.polyline) else emptyList()
             }
-            app.vela.core.data.RouteGeometry.enrichWithLights(route, signals, stops)
+            val stops = all.filter { it.kind == app.vela.core.data.TrafficControl.Kind.STOP }
+            val signals = all.filter { it.kind == app.vela.core.data.TrafficControl.Kind.SIGNAL }.map { it.loc }
+            val crossings = all.filter { it.kind == app.vela.core.data.TrafficControl.Kind.RAIL_CROSSING }.map { it.loc }
+            app.vela.core.data.RouteGeometry.enrichWithLights(route, signals, stops, crossings)
         }
     }
 

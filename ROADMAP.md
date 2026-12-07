@@ -309,6 +309,10 @@ off the list when it has been.
 - On a car route a street that bends at a fork and keeps its name is said as a keep where the map
   matcher's junction shows another road going on (SPEC 4.2, The name check, `carSlight`): unit
   tests and the replay study (three keeps back on the stored lines). Not yet heard on a drive.
+- A traffic signal within 25 m of a railway level crossing on the route is not counted as a light
+  before a turn (SPEC 4.6, Guidance, `CROSSING_SIGNAL_M`), and the road-features bake writes a
+  signal tagged `traffic_signals=level_crossing` as a crossing: unit tests. Not yet heard on a
+  drive, and no region has been baked with the new kind.
 - The arrival says "You have arrived" without a side when the car was last seen in the
   destination zone off the line or driving the other way along it (SPEC 4.6,
   `NavState.endOffLine`): unit tests for another aisle of a lot, a U-turn, one GPS jump and a

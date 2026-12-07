@@ -153,6 +153,41 @@ class OsrmRouterTest {
         assertTrue("a light at the stop line is the turn's own", t2.lightAtTurn && t2.lightsBeforeM.isEmpty())
     }
 
+    @Test fun aSignalThatGuardsALevelCrossingIsNotALightToPass() {
+        // East 314 m to a left turn at a light (its stop line 15 m before the junction). A junction
+        // with a light 200 m before the turn, and a railway crossing 70 m before it with its own
+        // road signal at the stop line, 10 m before the tracks.
+        fun at(m: Double) = LatLng(38.5, -121.7 + m / 87_150.0)
+        val poly = (0..18).map { LatLng(38.5, -121.7 + it * 0.0002) }
+        val turnM = 0.0036 * 87_150.0
+        val route = Route(
+            poly,
+            listOf(RouteLeg(turnM, 0.0, null, listOf(
+                app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head east", poly[0], turnM, 0.0),
+                app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", poly[18], 0.0, 0.0),
+            ))),
+            turnM, 0.0, null,
+        )
+        val signals = listOf(at(turnM - 200.0), at(turnM - 80.0), at(turnM - 15.0))
+        val crossing = at(turnM - 70.0)
+        fun turn(crossings: List<LatLng>) = RouteGeometry.enrichWithLights(route, signals, emptyList(), crossings).legs[0].maneuvers.last()
+        // Counted, the crossing's signal made "Go past this light, then at the next one".
+        assertEquals(2, turn(emptyList()).lightsBeforeM.size)
+        val t = turn(listOf(crossing))
+        assertEquals("only the junction 200 m out is a light to pass: ${t.lightsBeforeM}", 1, t.lightsBeforeM.size)
+        assertEquals(200.0, t.lightsBeforeM.single(), 15.0)
+        assertTrue(t.lightAtTurn)
+        // A crossing 50 m from every signal leaves them all.
+        assertEquals(2, turn(listOf(at(turnM - 130.0))).lightsBeforeM.size)
+        // A crossing beside the turn's own junction does not take its light.
+        assertTrue(turn(listOf(at(turnM - 25.0))).lightAtTurn)
+        // One off the driven line (a track beside a parallel street) guards nothing on it.
+        assertEquals(2, turn(listOf(LatLng(38.5008, -121.7 + (turnM - 75.0) / 87_150.0))).lightsBeforeM.size)
+        // A signal mapped as the crossing's own is a crossing.
+        assertEquals(TrafficControl.Kind.RAIL_CROSSING, app.vela.core.data.OverpassTrafficSignals.kindOf(mapOf("highway" to "traffic_signals", "traffic_signals" to "level_crossing")))
+        assertEquals(TrafficControl.Kind.SIGNAL, app.vela.core.data.OverpassTrafficSignals.kindOf(mapOf("highway" to "traffic_signals")))
+    }
+
     @Test fun aTurnAtALightSaysAtTheLightNearTheTurnWhateverComesFirst() {
         val near = app.vela.core.nav.NavEngine.CueLine.NEAR
         val far = app.vela.core.nav.NavEngine.CueLine.FAR

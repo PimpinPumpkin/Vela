@@ -2,7 +2,9 @@
 """osmium geojsonseq on stdin -> gzipped `lat<TAB>lon<TAB>kind[<TAB>bearing]` TSV for RoadFeatures.
 
 kind: S traffic signal, T stop sign, R level crossing, H speed hump/bump/table/cushion,
-C fixed speed camera. Anything else on stdin is skipped. Prints the row count.
+C fixed speed camera. Anything else on stdin is skipped. Prints the row count. A traffic signal
+tagged `traffic_signals=level_crossing` guards a railway crossing, not a junction, and is written
+as R: the app's lights before a turn leave it out.
 
 BEARING: the orientation of the ROAD the node sits on, 0-179 degrees (undirected, so north-south is
 0 and east-west is 90), or empty when it could not be worked out. It is what tells a stop sign that
@@ -26,7 +28,7 @@ import sys
 def kind_of(p):
     hw = p.get("highway")
     if hw == "traffic_signals":
-        return "S"
+        return "R" if p.get("traffic_signals") == "level_crossing" else "S"
     if hw == "stop":
         return "T"
     if hw == "speed_camera":
