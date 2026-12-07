@@ -86,6 +86,34 @@ fun formatDuration(seconds: Double): String {
     return if (m == 0) "$h h" else "$h h $m min"
 }
 
+/** [formatDuration] for the voice, in words: the voice read "6 h 16 min" letter by letter.
+ *  English says "6 hours 16 minutes" ("1 minute" under a minute); other languages take the
+ *  platform's full unit names ("6 Stunden, 16 Minuten"), the short form if that fails. */
+fun spokenDuration(seconds: Double, locale: Locale = AppLocale.effective()): String {
+    val totalMin = (seconds / 60.0).roundToInt().coerceAtLeast(1)
+    val h = totalMin / 60
+    val m = totalMin % 60
+    if (locale.language != "en") {
+        runCatching {
+            val f = android.icu.text.MeasureFormat.getInstance(locale, android.icu.text.MeasureFormat.FormatWidth.WIDE)
+            val hours = android.icu.util.Measure(h, android.icu.util.MeasureUnit.HOUR)
+            val mins = android.icu.util.Measure(m, android.icu.util.MeasureUnit.MINUTE)
+            return when {
+                h == 0 -> f.formatMeasures(mins)
+                m == 0 -> f.formatMeasures(hours)
+                else -> f.formatMeasures(hours, mins)
+            }
+        }
+        return formatDuration(seconds)
+    }
+    fun n(v: Int, one: String) = if (v == 1) "1 $one" else "$v ${one}s"
+    return when {
+        h == 0 -> n(m, "minute")
+        m == 0 -> n(h, "hour")
+        else -> n(h, "hour") + " " + n(m, "minute")
+    }
+}
+
 /** [cents] as Canadian dollars in the app language: "$4.40", or "4,40 $" in French. */
 fun formatCad(cents: Int): String {
     val locale = if (AppLocale.effective().language == "fr") Locale.CANADA_FRENCH else Locale.CANADA

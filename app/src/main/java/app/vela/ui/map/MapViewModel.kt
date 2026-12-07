@@ -32,6 +32,7 @@ import app.vela.core.model.SavedPlace
 import app.vela.core.model.ShortcutKind
 import app.vela.core.model.TravelMode
 import app.vela.ui.formatDuration
+import app.vela.ui.spokenDuration
 import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import app.vela.core.nav.NavSession
@@ -2324,9 +2325,9 @@ class MapViewModel @Inject constructor(
             is app.vela.core.search.QueryIntent.Eta -> {
                 val s = _state.value
                 if (s.navigating && s.nav.remainingDuration > 0.0) {
-                    val msg = appContext.getString(R.string.intent_eta_reply, formatDuration(s.nav.remainingDuration))
-                    showStatus(msg)
-                    voice.speak(msg, interrupt = true)
+                    showStatus(appContext.getString(R.string.intent_eta_reply, formatDuration(s.nav.remainingDuration)))
+                    // Spoken in words: the voice read the card's "6 h 16 min" letter by letter.
+                    voice.speak(appContext.getString(R.string.intent_eta_reply, spokenDuration(s.nav.remainingDuration)), interrupt = true)
                 } else showStatus(appContext.getString(R.string.intent_eta_not_navigating))
             }
         }

@@ -8174,6 +8174,9 @@ language but Estonian, with English as a fallback in each.
 - A bare "X to Y" is a route only when X is not a question word or a verb.
 - `routeBetween` runs the whole phrase as a search first, so a place whose name contains "to"
   stays a place.
+- Eta, during a drive, shows "About 6 h 16 min to go" (`formatDuration`) and says it in words
+  (`spokenDuration`: "About 6 hours 16 minutes to go"; other languages the platform's full unit
+  names), since the voice read the short units letter by letter.
 
 A fuzzy pass runs after the exact passes miss, in spaced languages only. Tolerance is per word
 and only over the vocabulary, never the free text. Accents fold. One edit is allowed from four
