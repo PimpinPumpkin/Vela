@@ -494,7 +494,9 @@ Leaving the app during a drive shrinks it to a 3:4 mini map. All chrome is behin
 gate. "Turn card in the mini map" (on by default) shows the turn card across the top and the time
 left along the bottom. Off, one bar along the bottom carries the road, the distance to the turn
 and the arrival time. Both name the road the turn enters as the card does, "Russell Blvd" rather
-than the route number it also carries, which shows only for a road with no name (`pipRoad`). The compass and all gestures are off in the window, because the system's
+than the route number it also carries, which shows only for a road with no name (`pipRoad`).
+Off the route both say "Rerouting", or "No signal" and where the route is, as the turn card does,
+and show no turn. The compass and all gestures are off in the window, because the system's
 taps on it reach the map as gestures and detach the camera. While a car screen is connected
 there is no mini map: the car already shows the drive, and a second map would cost the phone
 its battery for nothing.
@@ -504,7 +506,9 @@ its battery for nothing.
 `NavigationService` mirrors the drive into a notification with the maneuver's glyph, its
 distance, the trip figures, and Pause and End. On Android 16 it asks to be promoted to a live
 update: a status-bar chip with the distance to the turn, and on the lock screen a bar scaled to
-the route with traffic and a point for each stop.
+the route with traffic and a point for each stop. Off the route the notification says
+"Rerouting", or "No signal" and where the route is, with no turn and no distance on the chip, so
+the banner a spoken "Rerouting" drops down never shows the turn just missed.
 
 A paused drive shows "Paused" in the bar, turns the line ahead lavender and lets the screen
 sleep. What pause holds, and the live update's conditions, are in [chapter 4](04-navigation.md).

@@ -51,6 +51,15 @@ class CardStepsTest {
         assertEquals(CardSteps.OffLine.NO_SIGNAL, CardSteps.offLine(NavState(backToRoute = back)))
     }
 
+    @Test fun `off the route the small surfaces lead with why and no distance`() {
+        assertEquals(CardSteps.Lead.Step(300.0), CardSteps.lead(NavState(distanceToNextManeuver = 300.0)))
+        val rerouting = CardSteps.lead(NavState(distanceToNextManeuver = 300.0, offRoute = true))
+        assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.REROUTING, null), rerouting)
+        assertEquals(null, rerouting.meters)
+        val back = BackToRoute(120.0, BackToRoute.Side.LEFT)
+        assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.NO_SIGNAL, back), CardSteps.lead(NavState(distanceToNextManeuver = 300.0, backToRoute = back)))
+    }
+
     @Test fun `a copy with lights added has the same steps, a new route does not`() {
         val lit = ring.mapIndexed { i, m -> if (i == 3) m.copy(lightsBeforeM = listOf(120.0), lightAtTurn = true) else m }
         assertTrue(CardSteps.sameSteps(ring, lit))

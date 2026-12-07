@@ -8679,7 +8679,9 @@ reuses it.
   as gestures and detach the follow camera. No PiP while a car session is up
   (`CarBridge.liveState`): the phone's map would render beside the car's. Both PiP layouts name
   the turn by the road it enters (`pipRoad`): `Maneuver.road`, shortened, as the card and the
-  voice name it, else the route number.
+  voice name it, else the route number. Off the route both lead as the turn card does
+  (`CardSteps.lead`): the refresh glyph and "Rerouting", or the no-signal glyph, "No signal" and
+  where the route is, with no turn and no distance.
 - Over the lock screen: while a drive runs and is not paused, and Settings > Navigation "Show the
   drive on the lock screen" is on (`LockScreenNav`, on by default), `MainActivity` shows over the
   lock screen (`setShowWhenLocked`; the window flag on Android 8.0), so the power button wakes the
@@ -9018,6 +9020,10 @@ bar chip and on the lock screen.
 - It is a `ProgressStyle` scaled to the route's length in meters. The tracker is the nav puck,
   the maneuver glyph is the large icon, the segments are the route's traffic spans, each
   remaining stop is a point, and the chip's critical text is the distance to the next turn.
+- The notification leads as the phone's turn card does (`CardSteps.lead`, `NavNotifText`). Off
+  the route its title is "Rerouting", or "No signal" and where the route is (`BackToRoute`), with
+  no large icon and no chip text: the old route's next turn is the one just missed, and the
+  banner a spoken "Rerouting" raises is this notification.
 - Below API 36, with no route, or if anything throws, the notification is unchanged.
 - The system raises the chip only while the app holds
   `android.permission.POST_PROMOTED_NOTIFICATIONS`, which the user can turn off in the app's

@@ -1221,6 +1221,10 @@ off the list when it has been.
   (SPEC 10.6, `adoptCarDrive`). Unit tests for the start rule. Not yet run on the Desktop Head
   Unit: check that the trip file has one start block and that the drive's end closes it. A drive
   started with the phone's map never opened still records nothing.
+- Off the route the drive notification, its live update chip and both picture-in-picture layouts
+  say "Rerouting" or "No signal" instead of the missed turn (SPEC 10.2, `CardSteps.lead`,
+  `NavNotifText`). Unit tests for the notification's title, chip and glyph. Not yet seen at a
+  missed turn with the app in the background or in the mini map.
 
 ### Open from the October 2026 audit
 

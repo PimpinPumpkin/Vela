@@ -4194,8 +4194,11 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         // glyph in a darker column at the left, the road the turn enters as the headline, and
         // under it the distance to the turn and the arrival clock. Flush with the window's
         // edges; the window clips the corners. The arrival clock is formatArrivalClock, which
-        // follows the phone's 12/24-hour setting (Clock24).
-        val next = state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
+        // follows the phone's 12/24-hour setting (Clock24). Off the route it leads as the turn
+        // card does (CardSteps.lead): why, and no turn, since the old route's is the one missed.
+        val lead = app.vela.core.nav.CardSteps.lead(state.nav)
+        val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
+        val next = if (off != null) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
         val roadOnly = next?.let(::pipRoad)
         val secs = state.nav.remainingDuration
         androidx.compose.material3.Surface(
@@ -4204,26 +4207,33 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                if (next != null) {
+                val glyph = if (off != null) pipOffGlyph(off) else next?.let { app.vela.ui.nav.maneuverIconFor(it) }
+                if (glyph != null) {
                     Box(
                         Modifier.fillMaxHeight()
                             .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f))
                             .padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(app.vela.ui.nav.maneuverIconFor(next), contentDescription = null, modifier = Modifier.size(26.dp))
+                        Icon(glyph, contentDescription = null, modifier = Modifier.size(26.dp))
                     }
                 }
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                    val head = if (off != null) pipOffTitle(off) else roadOnly ?: state.maneuverText
+                    val bold = off != null || roadOnly != null
                     Text(
-                        roadOnly ?: state.maneuverText,
-                        style = if (roadOnly != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (roadOnly != null) FontWeight.SemiBold else null,
-                        maxLines = if (roadOnly != null) 1 else 2,
+                        head,
+                        style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (bold) FontWeight.SemiBold else null,
+                        maxLines = if (bold) 1 else 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Text(
-                        formatDistance(state.nav.distanceToNextManeuver) + " · " + app.vela.ui.formatArrivalClock(secs),
+                        listOfNotNull(
+                            off?.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) },
+                            lead.meters?.let(::formatDistance),
+                            app.vela.ui.formatArrivalClock(secs),
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.72f),
                         maxLines = 1,
@@ -4234,6 +4244,16 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         }
     }
 }
+
+/** The mini map's glyph off the route: the turn card's ([app.vela.core.nav.CardSteps.OffLine]). */
+private fun pipOffGlyph(off: app.vela.core.nav.CardSteps.Lead.Off): androidx.compose.ui.graphics.vector.ImageVector =
+    if (off.why == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL) Sym.PublicOff else Sym.Refresh
+
+/** The mini map's headline off the route: "Rerouting…" or "No signal". */
+@Composable
+private fun pipOffTitle(off: app.vela.core.nav.CardSteps.Lead.Off): String =
+    if (off.why == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL) stringResource(R.string.nav_no_signal)
+    else stringResource(R.string.nav_rerouting).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
 
 /** The road the turn enters, as the mini map's headline: the road the turn card and the voice
  *  name (its name, or its number with Road numbers first), shortened ("W Covell Blvd"), else the
@@ -4248,8 +4268,11 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
         // Google's earlier shape: the turn card's own green with the glyph, the
         // distance as the headline and the turn text under it, across the top of the window.
         // The old dark strip put everything on one small line and read as a caption
-        // (user 2026-09-13: hard to parse next to Google's).
-        val next = state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
+        // (user 2026-09-13: hard to parse next to Google's). Off the route, why in place of the
+        // distance and no turn (CardSteps.lead).
+        val lead = app.vela.core.nav.CardSteps.lead(state.nav)
+        val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
+        val next = if (off != null) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
         androidx.compose.material3.Surface(
             // Flush with the window's edges, no margin or rounding (user 2026-10-03): a rounded card
             // inset 4 dp wasted the mini window's width; the window clips its own corners.
@@ -4261,9 +4284,10 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                 Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (next != null) {
+                val glyph = if (off != null) pipOffGlyph(off) else next?.let { app.vela.ui.nav.maneuverIconFor(it) }
+                if (glyph != null) {
                     Icon(
-                        app.vela.ui.nav.maneuverIconFor(next),
+                        glyph,
                         contentDescription = null,
                         modifier = Modifier.size(30.dp),
                     )
@@ -4271,7 +4295,7 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                 }
                 Column {
                     Text(
-                        formatDistance(state.nav.distanceToNextManeuver),
+                        if (off != null) pipOffTitle(off) else formatDistance(lead.meters ?: 0.0),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -4279,8 +4303,10 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                     // The road the turn enters, not the whole sentence: "Turn left o..." said
                     // nothing at the mini map's width; "County Rte E8" does.
                     val roadOnly = next?.let(::pipRoad)
-                    Text(
-                        roadOnly ?: state.maneuverText,
+                    val under = if (off != null) off.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) }
+                        else roadOnly ?: state.maneuverText
+                    if (under != null) Text(
+                        under,
                         style = if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                         maxLines = if (roadOnly != null) 1 else 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

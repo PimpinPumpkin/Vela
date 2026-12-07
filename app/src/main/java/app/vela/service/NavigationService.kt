@@ -178,12 +178,16 @@ class NavigationService : Service() {
         val total = s.route?.distanceMeters ?: 0.0
         val pct = if (total > 0.0) (s.nav.traveledM * 100.0 / total).toInt() else 0
         return listOf(
-            s.maneuverText, formatDistance(s.nav.distanceToNextManeuver), formatDuration(s.remainingDuration),
+            notifTitle(s), formatDistance(s.nav.distanceToNextManeuver), formatDuration(s.remainingDuration),
             formatDistance(s.remainingDistance), s.fasterRoute != null, s.fasterSavingSeconds.toInt() / 60,
             s.paused, s.nav.stepIndex, pct, System.currentTimeMillis() / 60_000,
             s.nextStop?.let { formatDuration(it.seconds) + formatDistance(it.distanceM) + it.label }.orEmpty(),
         ).joinToString("|")
     }
+
+    /** The notification's title ([NavNotifText.title]). */
+    private fun notifTitle(s: NavSession.State): String =
+        NavNotifText.title(s, { id, args -> getString(id, *args) }, ::formatDistance)
 
     /** Off when the user turned the turn channel off: the drive's card would vanish while on it. */
     private fun turnChannelOn(): Boolean =
@@ -201,17 +205,7 @@ class NavigationService : Service() {
         val s = navSession.state.value
         // Google-style: lead with the distance to the next turn ("In 500 ft · Turn right
         // onto Main St") when we have it, so the collapsed notification reads at a glance.
-        val title = when {
-            s.arrived -> getString(R.string.navservice_notif_title_arrived)
-            s.maneuverText.isEmpty() -> getString(R.string.navservice_notif_title_navigating)
-            s.nav.distanceToNextManeuver > 0.0 ->
-                getString(
-                    R.string.navservice_notif_title_in_distance,
-                    formatDistance(s.nav.distanceToNextManeuver),
-                    s.maneuverText,
-                )
-            else -> s.maneuverText
-        }
+        val title = notifTitle(s)
         val text = if (s.arrived) {
             ""
         } else {
@@ -254,11 +248,7 @@ class NavigationService : Service() {
         // The big left-hand arrow: the CURRENT maneuver's glyph (white on Vela teal), so the
         // notification shows WHAT to do, not just how far. Cached per type - state ticks every
         // second and re-rasterizing an identical bitmap each tick is waste.
-        val maneuverType = if (s.arrived) {
-            ManeuverType.ARRIVE
-        } else {
-            s.route?.maneuvers?.getOrNull(s.nav.stepIndex)?.type
-        }
+        val maneuverType = NavNotifText.glyph(s)
         // Material You (issue #15): the arrow tile + accent row follow the system accent when
         // the user opted into dynamic color; Vela teal otherwise (matches the in-app theme).
         val accent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && DynamicColor.isOn(this)) {
@@ -360,9 +350,7 @@ class NavigationService : Service() {
             if (points.isNotEmpty()) style.setProgressPoints(points)
             b.setStyle(style)
             b.setRequestPromotedOngoing(true)
-            if (!s.arrived && s.nav.distanceToNextManeuver > 0.0) {
-                b.setShortCriticalText(formatDistance(s.nav.distanceToNextManeuver))
-            }
+            NavNotifText.chipMeters(s)?.let { b.setShortCriticalText(formatDistance(it)) }
         }.onFailure { android.util.Log.d("VelaNav", "live update not applied: ${it.javaClass.simpleName}") }
     }
 

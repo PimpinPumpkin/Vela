@@ -45,4 +45,22 @@ object CardSteps {
         nav.offRoute -> OffLine.REROUTING
         else -> null
     }
+
+    /** What a card leads with, and the distance its headline gives ([meters], none off the route). */
+    sealed interface Lead {
+        val meters: Double?
+
+        /** Off the route ([offLine]): "Rerouting", or "No signal" and where the route is ([back]). */
+        data class Off(val why: OffLine, val back: BackToRoute?) : Lead {
+            override val meters: Double? get() = null
+        }
+
+        /** The next step, [meters] to it. */
+        data class Step(override val meters: Double) : Lead
+    }
+
+    /** What the phone's turn card leads with for [nav], which the drive's other small surfaces (the
+     *  notification and its status chip, the picture-in-picture card) follow: off the route the old
+     *  route's next turn is the one just missed, so they say why instead. */
+    fun lead(nav: NavState): Lead = offLine(nav)?.let { Lead.Off(it, nav.backToRoute) } ?: Lead.Step(nav.distanceToNextManeuver)
 }
