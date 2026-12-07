@@ -380,9 +380,9 @@ Every submitted query, typed or spoken, first goes through `QueryIntents.parse(t
 | Search | "where is the nearest pharmacy near me" | Strips the filler and searches "pharmacy" |
 | Eta | "what's my ETA" | While navigating, speaks and shows the remaining time |
 
-Null means plain search. There are word tables for 16 languages. Estonian, Thai and Persian have
-none and get only the English table. English is tried as a fallback in each, because "navigate
-to" on a French phone is common. Settings > Search lists example phrases
+Null means plain search. There are word tables for 16 languages. Estonian, Maltese, Thai and
+Persian have none and get only the English table. English is tried as a fallback in each, because
+"navigate to" on a French phone is common. Settings > Search lists example phrases
 (`VoiceCommandExamples`), and a test parses every one.
 
 The mic turns speech into text with Vela's on-device model when it is installed, or with an
@@ -684,8 +684,8 @@ replacing a far view) are not run.
 - The detour of a place along a route uses the open router's free-flow times, with no traffic.
   A place on a divided road can be priced from the carriageway it is nearest to, which may be the
   far one.
-- Intents need a word table. Estonian, Thai and Persian get the English table. Chinese and
-  Japanese get no fuzzy pass over their own words, only over the English fallback.
+- Intents need a word table. Estonian, Maltese, Thai and Persian get the English table. Chinese
+  and Japanese get no fuzzy pass over their own words, only over the English fallback.
 - Saved places do not enter the results list, only the suggestions. A search for a saved
   place's name relies on the provider finding it again.
 - The official Telegram app checks for the Google Maps package before it opens any location, so

@@ -1,6 +1,6 @@
 # Languages and translating
 
-Vela's interface is offered in 21 languages. Translations are done by the community on
+Vela's interface is offered in 22 languages. Translations are done by the community on
 Weblate:
 
 **<https://hosted.weblate.org/engage/vela-maps/>**
@@ -27,6 +27,7 @@ are separate systems, so support differs by language.
 | Hungarian | `hu` | yes | yes | yes | yes |
 | Romanian | `ro` | in progress | yes | yes | yes |
 | Estonian | `et` | in progress | English | system voice | yes |
+| Maltese | `mt` | in progress | English | system voice | yes |
 | Chinese (Simplified) | `zh` | yes | yes | yes (Mandarin) | yes |
 | Chinese (Traditional) | `zh-TW` | yes | yes | yes (the Mandarin voice) | yes |
 | Japanese | `ja` | yes | yes | system voice | yes |
@@ -36,13 +37,14 @@ are separate systems, so support differs by language.
 
 - **App text** means the language has its own string file. A string nobody has translated yet
   shows in English. Categories, hours and open or closed lines from Google arrive in the app
-  language too, except Thai, Persian and Estonian, which get them in English. Place names,
-  street names and reviews are data and are never translated.
+  language too, except Thai, Persian, Estonian and Maltese, which get them in English. Place
+  names, street names and reviews are data and are never translated.
 - **Spoken directions** are built from grammar templates per language (`NavStrings` in
   `:core`), so cases and word order are right.
 - **Vela voice** is the downloadable neural voice (Piper). There is no Piper voice for
-  Japanese, Thai, Hebrew or Estonian, so those use the phone's own text-to-speech in that language.
-  If the phone has none, navigation stays silent and a hint points at the voice settings.
+  Japanese, Thai, Hebrew, Estonian or Maltese, so those use the phone's own text-to-speech in
+  that language. If the phone has none, navigation stays silent and a hint points at the voice
+  settings.
 - **Dictation** runs on the phone. The default model is multilingual Whisper, set to the app
   language: tiny for English, base for any other language, with small as a bigger option.
   Settings > Search offers SenseVoice (English, Chinese, Japanese, Korean, Cantonese) and

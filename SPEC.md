@@ -8774,10 +8774,10 @@ its directory. One is forgiven, because a process killed mid-load strands the co
 
 ### 9.4 Interface language
 
-The picker has 21 languages (`AppLocale.SUPPORTED`). Thai (`th`) has the full interface, its own spoken
+The picker has 22 languages (`AppLocale.SUPPORTED`). Thai (`th`) has the full interface, its own spoken
 guidance (`ThNavStrings`) and the phone's own Thai voice; Google is still asked in English for
-Thai, because `SearchParser` has no Thai open and closed words yet. Estonian (`et`) has a partial translation
-from Weblate and English spoken guidance. Romanian (`ro`) has a partial translation, its own
+Thai, because `SearchParser` has no Thai open and closed words yet. Estonian (`et`) and Maltese (`mt`) have
+partial translations from Weblate and English spoken guidance. Romanian (`ro`) has a partial translation, its own
 spoken guidance (`RoNavStrings`) and the Mihai Piper voice. Persian (`fa`) has the full interface,
 its own spoken guidance (`FaNavStrings`, Persian digits) and the Ganji Adabi Piper voice; like Thai,
 Google is asked in English. Hebrew and Persian lay out right to left: `MainActivity` also
@@ -8835,7 +8835,7 @@ planned keeps the instructions it was built with.
 Every submitted query, typed or dictated, goes through `core/search/QueryIntents.parse(text,
 lang)` first: Home, Work, NavigateTo, Route(from, to), Search with filler stripped, or Eta. Null
 means a plain search, so the parser cannot make a query worse. Word tables cover every app
-language but Estonian, with English as a fallback in each.
+language but Estonian, Maltese, Thai and Persian, with English as a fallback in each.
 
 - A bare verb counts only before home or work or an explicit "from A to B".
 - The Home and Work chips (`openShortcut`, through `selectContactPlace`) and the typed or
