@@ -444,4 +444,20 @@ class OsrmRouterTest {
         assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp("Take the exit", 300.0), ramp("Take the exit", 300.0))).size)
         assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp(sign, 300.0), ramp(sign, 300.0, ManeuverType.RAMP_LEFT))).size)
     }
+
+    /** The exit lane carries no road and the ramp past it carries the one it merges onto: the one
+     *  exit left after the fold still leads there, for the road pill and "Continue on". */
+    @Test fun aRepeatedExitKeepsTheRoadTheSecondRampLeadsTo() {
+        val sign = "Take exit 71 toward CA 113 North: Woodland"
+        val lane = app.vela.core.model.Maneuver(ManeuverType.RAMP_RIGHT, sign, LatLng(0.0, 0.0), 400.0, 16.0)
+        val ramp = lane.copy(distanceMeters = 600.0, durationSeconds = 24.0, road = "CA 113", ref = "CA 113")
+        val one = RouteGeometry.foldRepeatedExits(listOf(lane, ramp)).single()
+        assertEquals("CA 113" to "CA 113", one.road to one.ref)
+        assertEquals("CA 113" to "CA 113", one.roadAt(700.0))
+        // A first ramp with a road of its own keeps it; the second's begins where the second did.
+        val named = lane.copy(road = "Russell Boulevard")
+        val two = RouteGeometry.foldRepeatedExits(listOf(named, ramp)).single()
+        assertEquals("Russell Boulevard", two.roadAt(100.0).first)
+        assertEquals("CA 113" to "CA 113", two.roadAt(700.0))
+    }
 }

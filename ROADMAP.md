@@ -1032,6 +1032,8 @@ off the list when it has been.
   and towns of the fork past it (SPEC 4.2, `disambiguateDest`). Unit tests. Not yet heard on a drive.
 - A fork toward a business route of the road being driven keeps its sign, not "stay on" (SPEC 4.2,
   `stayOnForks`). Unit tests. Not yet heard on a drive.
+- An exit signed twice keeps the road it leads to for the road pill and "Continue on" (SPEC 4.2,
+  `foldRepeatedExits`). Unit tests. Not yet seen on a drive.
 
 ### Open from the October 2026 audit
 

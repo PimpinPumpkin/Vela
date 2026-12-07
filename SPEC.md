@@ -1599,8 +1599,11 @@ reply with no step list at all gets a start covering the trip and an arrival
   ramp step's just before it (the same number or sign, the same side, a signed line, within
   `REPEATED_EXIT_MAX_M`, 1,000 m) is the same exit and folds into the first, which keeps its place
   and takes the second's length and time. OpenStreetMap can sign an exit lane and the ramp past it
-  alike, and the map matcher then gives two "Take exit 173" steps 419 m apart. A bare ramp line is
-  never folded. `OsrmRouterTest.anExitSignedTwiceOnTheLaneAndTheRampIsOneExit`.
+  alike, and the map matcher then gives two "Take exit 173" steps 419 m apart. The first takes the
+  second's road, ref and letter when it has none, so the road pill and "Continue on" name the road
+  the exit leads to; with a road of its own, the second's starts as a rename where the second
+  began. A bare ramp line is never folded. `OsrmRouterTest.anExitSignedTwiceOnTheLaneAndTheRampIsOneExit`,
+  `OsrmRouterTest.aRepeatedExitKeepsTheRoadTheSecondRampLeadsTo`.
 - `RouteGeometry.foldSameRoadMerges` folds a merge onto the road the driver is already on into
   the step before, which takes its length, road and ref. "Already on" means the road or ref the
   earlier steps entered is the merge's, or the step before pointed toward it and has run more

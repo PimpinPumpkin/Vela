@@ -799,7 +799,9 @@ object RouteGeometry {
      *  the same side, within [REPEATED_EXIT_MAX_M]) is the same exit: OpenStreetMap can sign the
      *  exit lane and the ramp past it alike, and the map matcher then says the exit twice, 400 m
      *  apart. It folds into the first, which keeps its place and takes the second's length and
-     *  time. A bare ramp line is never folded: two of them can be two ramps. */
+     *  time. The road the second leads to is the road the exit leads to: the first takes it when it
+     *  has none, and its renames follow. A bare ramp line is never folded: two of them can be two
+     *  ramps. */
     internal fun foldRepeatedExits(list: List<Maneuver>): List<Maneuver> {
         val out = mutableListOf<Maneuver>()
         for (m in list) {
@@ -809,9 +811,16 @@ object RouteGeometry {
             if (ramp && signed && prev != null && prev.type == m.type && prev.distanceMeters <= REPEATED_EXIT_MAX_M &&
                 prev.instruction.equals(m.instruction, ignoreCase = true)
             ) {
+                val named = prev.road != null || prev.ref != null
                 out[out.lastIndex] = prev.copy(
                     distanceMeters = prev.distanceMeters + m.distanceMeters,
                     durationSeconds = prev.durationSeconds + m.durationSeconds,
+                    road = if (named) prev.road else m.road,
+                    ref = if (named) prev.ref else m.ref,
+                    refHeading = if (named) prev.refHeading else m.refHeading,
+                    renames = prev.renames + (if (named && (m.road != prev.road || m.ref != prev.ref) && (m.road != null || m.ref != null))
+                        listOf(app.vela.core.model.RoadRename(prev.distanceMeters, m.road, m.ref, m.refHeading)) else emptyList()) +
+                        m.renames.map { it.copy(atMeters = it.atMeters + prev.distanceMeters) },
                 )
             } else {
                 out += m
