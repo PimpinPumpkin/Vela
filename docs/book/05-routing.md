@@ -140,7 +140,8 @@ same place ("Take exit 4A toward I-5 N: Redding"), along with the side it leaves
 reply holds every step at its exact point, also the ones its short step list leaves out. Where
 Google gives no side, the side is the one the line first moves 3 m off the highway to, which
 holds for a lane that runs on beside the highway and for a loop that turns 270 degrees. Where the
-tiles miss an exit, Google's is said. Where one freeway hands over to another with no link road
+tiles miss an exit, Google's is said. A roundabout named for its place ("At Gatwick Interchange,
+take the 2nd exit") and the way out of a parking lot are not exits. Where one freeway hands over to another with no link road
 in the map and too little bend for a turn, Google's keep or slight turn there is said as a keep,
 when the tiles show the highway's name or number changing across it and have no step of their
 own within 150 m.

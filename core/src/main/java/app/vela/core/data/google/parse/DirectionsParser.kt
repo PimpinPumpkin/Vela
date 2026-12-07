@@ -523,6 +523,8 @@ object DirectionsParser {
     private enum class Part { NUMBER, TOWARD, ONTO, FOR, OTHER }
     private val EXIT_WORD = Regex("\\b(exit|junction)\\b", RegexOption.IGNORE_CASE)
     private val RAMP_ICON = Regex("dir-tt-ramp-(left|right)")
+    private val RING_EXIT = Regex("""\btake the \d+(?:st|nd|rd|th) exit\b""", RegexOption.IGNORE_CASE)
+    private val LOT_EXIT = Regex("""\bexit the parking lot\b""", RegexOption.IGNORE_CASE)
     private val ROUTE_NUMBER = Regex("^[A-Z]{1,3}-?[0-9]{1,4}[A-Z]?( [NSEW]| North| South| East| West)?$")
 
     /** The exit [step] is, or null when it is no exit: its instruction names an exit or a motorway
@@ -534,6 +536,10 @@ object DirectionsParser {
         val parts = stepParts(step)
         val text = parts.joinToString("") { it.text }
         if ("roundabout" in text.lowercase() || !(left != null || EXIT_WORD.containsMatchIn(text))) return null
+        // A numbered exit of a junction is a roundabout's, named for its place where its words do
+        // not say "roundabout" ("At Gatwick Interchange, take the 2nd exit"), and leaving a parking
+        // lot is no exit off a road.
+        if (app.vela.core.data.google.DirectionsDials.googleRingNotExit() && (RING_EXIT.containsMatchIn(text) || LOT_EXIT.containsMatchIn(text))) return null
         // What each name is, from the words just before it; a "/" between two names keeps the
         // first one's kind ("toward Hollywood/I-110").
         var number: String? = null

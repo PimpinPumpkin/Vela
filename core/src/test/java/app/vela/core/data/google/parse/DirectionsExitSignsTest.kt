@@ -84,6 +84,22 @@ class DirectionsExitSignsTest {
         assertTrue(none.toString(), none.isEmpty())
     }
 
+    @Test fun aRoundaboutNamedForItsPlaceAndTheWayOutOfAParkingLotAreNoExits() {
+        // Steps of the captured world lines (google_lines/world): the junction's name says no
+        // "roundabout", and the way out of a lot says "exit".
+        val texts = arrayOf(
+            Triple("At [Gatwick Interchange], take the [2nd] exit onto [M23] heading to [Gatwick Arpt]/[Redhill]/[A23]", a, null),
+            Triple("At [Prins Bernhardplein], take the [1st] exit onto [Wibautstraat]/[S112]", a, null),
+            Triple("Exit the parking lot toward [West St]", a, null),
+        )
+        assertTrue(steps(*texts).toString(), steps(*texts).isEmpty())
+        // A UK junction still is one.
+        assertEquals("7", steps(Triple("At junction [7], take the [M6(N)] exit to [Birmingham(C&N)]", b, "dir-tt-ramp-left")).single().number)
+        // Switched off, only a step that says "roundabout" is left out, as before.
+        app.vela.core.config.TuneOverride.reader = { k -> if (k == "googleRingNotExit") 0.0 else null }
+        try { assertEquals(3, steps(*texts).size) } finally { app.vela.core.config.TuneOverride.reader = null }
+    }
+
     private fun names(vararg st: Triple<String, LatLng, String?>): List<app.vela.core.model.StepName> =
         DirectionsParser.stepNames(arr(arr(*st.map { (t, at, icon) -> stepOf(t, at, icon) }.toTypedArray())))
 

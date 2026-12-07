@@ -1515,7 +1515,10 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   markup: `[7][2]` is the maneuver's own point, `[14]` the whole instruction as parts with the
   names flagged, and the array the step heads carries its icon. A step is an exit when its
   text says "exit" or "junction" or its icon is `dir-tt-ramp-left`/`-right` (the side), and it
-  is no roundabout's. The words before each name say what it is: after "exit" or "junction"
+  is no roundabout's: its words do not say "roundabout", take a numbered exit ("At Gatwick
+  Interchange, take the 2nd exit onto M23", a roundabout named for its place) or leave a
+  parking lot ("Exit the parking lot toward West St"). Switch `googleRingNotExit` leaves the last
+  two in. The words before each name say what it is: after "exit" or "junction"
   the number, after "toward", "signs for" or "ramp to" a sign, after "for" or "onto" the road.
   Signs are written as the open router's are: route numbers, a colon, places ("I-5 N:
   Redding"). A sign that repeats the number is dropped. The reply is always `hl=en`.
@@ -10296,6 +10299,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleKeepSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a keep or slight turn of Google's off onto another road needs a step where the line does not bend, in the exit's window (4.2, Stretches); 0 counts only Google's turns that bend 45 degrees |
+| `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |

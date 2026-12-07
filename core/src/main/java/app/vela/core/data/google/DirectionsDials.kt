@@ -71,6 +71,13 @@ object DirectionsDials {
      *  of the step meters, with the last step at the line's end. */
     fun googleStepPoints(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleStepPoints", 1.0) >= 0.5
 
+    /** Switch `googleRingNotExit`, on: a step of Google's that takes a numbered exit of a junction
+     *  ("At Gatwick Interchange, take the 2nd exit onto M23", a roundabout named for its place) or
+     *  leaves a parking lot ("Exit the parking lot toward West St") is no exit off a road
+     *  ([app.vela.core.data.google.parse.DirectionsParser.exitSigns]); off, only a step whose words
+     *  say "roundabout" is left out. */
+    fun googleRingNotExit(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleRingNotExit", 1.0) >= 0.5
+
     /** What [retried] got: the answer (empty when no try answered), the tries spent, and whether
      *  Google refused. */
     data class Asked<T>(val answer: List<T>, val tries: Int, val refused: Boolean)
