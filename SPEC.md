@@ -6274,7 +6274,9 @@ the shared 12 s timeout cuts it off.
 - The ruler (issue #910) is the same tool with `DrawState.measure` set, opened from the layers
   panel's "Measure distance" row (`MapViewModel.startMeasure`). An orange line; its bar
   (`MeasureBar`) shows the total and, from three points, the last leg, with Undo and Done. Done
-  and Back clear it; nothing is saved.
+  and Back clear it; nothing is saved. On a D-pad-first device it opens with the map target
+  focused and engaged (`MapDpadTarget`), as Choose on map does: the arrows pan and OK adds a
+  point.
 
 ### 5.7 Saved places, lists, parking and imports
 

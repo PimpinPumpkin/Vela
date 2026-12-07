@@ -280,6 +280,7 @@ adb:
 | Place sheet | The drag handle | Back |
 | Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`) | Back |
 | Choose on map | The map target, engaged | OK confirms, Back cancels |
+| The ruler (`MeasureBar`) | The map target, engaged: OK adds a point. Back disengages, and the arrows reach Undo and Done | Done |
 | Step list | The first step, or the current step during a drive | Back |
 | Transit route detail (`RouteDetailSheet`) | The back arrow | Back |
 | Navigation | The map stays primary. The banner, bar handle and buttons are focus stops | Back asks to end the drive |
