@@ -3562,6 +3562,7 @@ fun VelaMapView(
             if (navFreeDrawn) return@LaunchedEffect
             wasNavRef[0] = false
             navPuck.kalman.reset() // nav ended — don't carry a stale speed into the next trip
+            navPuck.speed = 0.0
             navUserTilt[0] = Double.NaN // shove-set tilt is a per-drive override
             navTiltEase[0] = 55.0 // next drive starts at the default pitch, not wherever this one ended
             navTiltCeiling[0] = Double.NaN // the next drive's padding may differ
@@ -3650,7 +3651,9 @@ fun VelaMapView(
         }
         var wasHidden = false
         while (true) {
-            if (idleFrames > 60 && navPuck.speed < 0.3) kotlinx.coroutines.delay(NAV_IDLE_TICK_MS)
+            // Before the arrow engages (a car parked off the road) its speed is not modeled: only
+            // whether anything moved decides.
+            if (idleFrames > 60 && (!navPuck.engaged || navPuck.speed < 0.3)) kotlinx.coroutines.delay(NAV_IDLE_TICK_MS)
             val now = withFrameNanos { it }
             // Two frame deltas: dtRaw (true wall-clock, for the PHYSICS — a janky 150 ms frame
             // must integrate 150 ms of travel, else the puck loses distance and lurches at each

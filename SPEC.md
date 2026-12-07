@@ -3751,8 +3751,10 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   north, checked at camera idle because the turn's fling runs on after the fingers lift.
   While a drive follows the car a pinch does not turn the map. With "Keep north up" (`NorthLock`)
   no gesture turns it, and every drive runs north-up and flat.
-- A parked drive slows the loop to `NAV_IDLE_TICK_MS` (120 ms). A moving detached camera keeps
-  it at frame rate.
+- A parked drive slows the loop to `NAV_IDLE_TICK_MS` (120 ms): 60 frames with nothing written
+  and the arrow under 0.3 m/s, or, before the arrow engages, 60 frames in which nothing moved.
+  The arrow's speed is 0 at a drive's end, so the next drive does not start on the last one's. A
+  moving detached camera keeps it at frame rate.
 
 #### Framing
 

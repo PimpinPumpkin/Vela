@@ -470,8 +470,9 @@ stops, the callouts and 3D buildings. A new layer that should vanish there needs
 
 Every write in the per-frame loop is gated on change: the location dot is uploaded only when it
 moved or turned, and the camera is written only when one of its values changed. After 60 frames
-with nothing written and the arrow under 0.3 m/s, the loop waits `NAV_IDLE_TICK_MS = 120` ms
-between checks. On a Pixel 4a a parked drive draws 0 map frames and uses about 15% CPU. Without
+with nothing written and the arrow under 0.3 m/s, or before the arrow has engaged on the route,
+the loop waits `NAV_IDLE_TICK_MS = 120` ms between checks. A drive's end sets the arrow's speed
+to 0, so the next drive does not start on the last one's. On a Pixel 4a a parked drive draws 0 map frames and uses about 15% CPU. Without
 the gates it drew 59 fps and held about 93% of a core. A new per-frame write in that loop needs
 the same gate.
 
