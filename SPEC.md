@@ -2277,8 +2277,9 @@ During a drive:
   route for the new list.
 - The cues and the skip test act only while the engine's route is the very object the marks
   were measured on (`planRoute`). `applyEnrichedRoute(base, lit)` therefore replaces
-  `_state.route`, `planRoute` and every other reference to `base` together, and does nothing
-  unless both still are `base` and no reroute is in flight.
+  `_state.route`, `planRoute` and every other reference to `base` together, and only while both
+  still are `base` and no reroute is in flight; otherwise it waits out the reroute and marks the
+  route then on the same line, if any (4.6, Guidance).
 - Progress that jumps more than `STOP_SKIP_JUMP_M` (250 m) past the next stop in one fix, faster
   than `STOP_SKIP_SPEED_MPS` (70 m/s), is a skip (`NavEngine.stopSkipped`). Ground covered over
   a pause or a GPS gap is slower than that and counts as driven. The session holds the stops
@@ -3009,7 +3010,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
     "At the stop sign, turn right into the parking lot" for one.
   The marked copy goes to the session through `applyEnrichedRoute`; it has the same line, so the
   route observer writes no trip block and fetches nothing again. Instruction text is not
-  changed.
+  changed. Nothing asks again for the same line, so a copy that lands after the route was copied
+  with fresher traffic, or while a reroute is out, is not dropped: once no reroute is in flight,
+  its marks go onto the route being driven when that still has the line and the steps the lookup
+  began from (`NavSession.withLightsOf`). Dropped, the route ran without its light and stop-sign
+  cues to the end.
 - `NavEngine.lightCue` picks the cue for each line when it is spoken. A light counts as ahead when
   the car has at least `LIGHT_AHEAD_MIN_M` (20 m) to go to it. No line further out than
   `LIGHT_SPEAK_MAX_M` (800 m) gets a cue. The near line is the one said at the near band, or one

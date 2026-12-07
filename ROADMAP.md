@@ -394,6 +394,10 @@ off the list when it has been.
 - Lines keep the order they were asked in while the first waits for the music to duck
   (SPEC 9.1, `FocusLead`): unit tests. Not yet heard on a drive: check with music playing that
   "You've reached <stop>" comes before the turn line said at the stop.
+- Light and stop-sign cues that land after a traffic copy of the route, or during a reroute that
+  keeps the route, go onto the route being driven (SPEC 4.6, Guidance, `withLightsOf`): unit
+  tests. Not yet seen on a drive: a degraded start or a reroute discarded at once, then a turn at
+  a light said "At the light".
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.

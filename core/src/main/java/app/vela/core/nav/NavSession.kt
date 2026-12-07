@@ -281,9 +281,24 @@ class NavSession @Inject constructor(
      * while that is the very object in [planRoute]. So the two are replaced together, with every
      * other reference to [base], or not at all: nothing happens unless both still are [base] (a
      * reroute, a stops edit or the end of the drive got there first).
+     *
+     * Nothing looks the lights up again for the same line, so a lookup that lands after [base]
+     * was copied with fresher traffic, or while a reroute is out, is not thrown away: once no
+     * reroute is in flight, the marks go onto the route being driven if it is still [base]'s line
+     * with [base]'s steps ([withLightsOf]). A reroute that takes another line gets its own lookup.
      */
     fun applyEnrichedRoute(base: Route, lit: Route) {
-        swapSameLine(base, lit)
+        if (swapSameLine(base, lit)) return
+        scope.launch {
+            while (true) {
+                val job = rerouteJob
+                if (job != null && job.isActive) job.join() else break
+            }
+            val cur = _state.value.route ?: return@launch
+            if (!_state.value.navigating) return@launch
+            val carried = withLightsOf(cur, base, lit) ?: return@launch
+            if (swapSameLine(cur, carried)) note("light cues: put on the route that replaced the one they were looked up for")
+        }
     }
 
     /** Replace [base], the route being driven, with [next], a copy of it on the same line with
@@ -2168,6 +2183,14 @@ class NavSession @Inject constructor(
     // Public for destinationDisplay (callers build the arrive-step lines before start());
     // the tuning constants stay implementation detail by convention.
     companion object {
+        /** [cur] with the lights and stop signs of [lit], a marked copy of [base], when [cur] is
+         *  [base] or a copy of it with the same line and the same steps (a traffic copy keeps both);
+         *  null for any other route. */
+        internal fun withLightsOf(cur: Route, base: Route, lit: Route): Route? {
+            if (cur === lit || cur.polyline !== base.polyline || cur.legs !== base.legs) return null
+            return cur.copy(legs = lit.legs)
+        }
+
         /** Consecutive moving, on-route fixes before a paused drive resumes itself. Three fixes is
          *  a few seconds of actually driving, not a crawl across a forecourt that clips the route. */
         const val AUTO_RESUME_HITS = 3

@@ -305,7 +305,9 @@ A turn with no light of its own and one light just before it says "Go past this 
 left" on the near prompt. A "then" carries the cue: "Turn right onto Alvarado Avenue, then at
 the stop sign, turn right onto Catalina Drive". Both come from the road-features file of the
 region, which downloads by itself on the first drive there; where there is no region, the lights
-of a drive's first route are asked of the public Overpass server once. A route that comes back
+of a drive's first route are asked of the public Overpass server once. The lookup runs after the
+drive has started; when it lands after a traffic re-check copied the route, or while a reroute
+is out that then keeps the route, the lights still go onto the route being driven. A route that comes back
 along a road it went out on finds each turn's lights on its own pass. The stop sign counts only
 when it holds the car, by the same rule the map uses to draw it on the route (chapter 3). A
 signal that guards a railway crossing on the way, within 25 m of the tracks, is no junction's
