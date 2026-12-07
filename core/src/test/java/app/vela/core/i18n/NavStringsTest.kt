@@ -257,6 +257,19 @@ class NavStringsTest {
         assertEquals("۱.۵ کیلومتر", fa.spokenDistance(1500.0, false))
     }
 
+    @Test fun `hungarian takes az before a number only when it is said with a vowel`() {
+        val hu = HuNavStrings
+        fun exit(n: String) = hu.phrase("off ramp", null, null, null, n, null)
+        assertEquals("Hajts ki a 13 kijáratnál", exit("13"))
+        assertEquals("Hajts ki a 11 kijáratnál", exit("11"))
+        assertEquals("Hajts ki a 186 kijáratnál", exit("186"))
+        assertEquals("Hajts ki az 1A kijáratnál", exit("1A"))
+        assertEquals("Hajts ki az 52 kijáratnál", exit("52"))
+        assertEquals("Hajts ki az 1105 kijáratnál", exit("1105"))
+        assertEquals("A körforgalomnál hajts ki az 1. kijáratnál", hu.phrase("roundabout", null, null, null, null, 1))
+        assertEquals("A körforgalomnál hajts ki a 2. kijáratnál", hu.phrase("roundabout", null, null, null, null, 2))
+    }
+
     @Test fun `other languages keep the written ref`() {
         assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
         assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))

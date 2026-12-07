@@ -2624,10 +2624,13 @@ object HuNavStrings : NavStrings {
         val trimmed = text.trim().lowercase()
         val first = trimmed.firstOrNull() ?: return "a"
 
-        // Handle numbers (especially for roundabout exits)
+        // A number takes "az" when its spoken form starts with a vowel: every number led by a 5
+        // (öt, ötven, ötszáz), and a 1 that is said "egy", "első" or "ezer" (1, 1000 to 1999,
+        // 1000000 and on). 10 to 19 ("tíz", "tizen") and 100 to 199 ("száz") take "a": "a 13".
         if (first.isDigit()) {
-            // 1 (első), 5 (ötödik) start with vowels in Hungarian speech
-            return if (first == '1' || first == '5') "az $text" else "a $text"
+            val lead = trimmed.takeWhile { it.isDigit() }
+            val vowel = first == '5' || (first == '1' && (lead.length - 1) % 3 == 0)
+            return if (vowel) "az $text" else "a $text"
         }
 
         return if (first in "aeiouáéíóöőúüű") "az $text" else "a $text"
