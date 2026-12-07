@@ -994,6 +994,9 @@ class CarMapRenderer(
 
     // The ground the snapshot being drawn can show ([FrontClip]); set by [draw] for [project].
     private var frontClip: FrontClip? = null
+    // The box around that ground ([CarViewBox]); set by [draw]: only what can land on the snapshot
+    // is projected. Null projects everything.
+    private var viewBox: CarViewBox? = null
 
     /** Draws [snap], rendered with the camera bearing [camUsed], and the overlays on it. [clip]
      *  is the ground that camera can show. */
@@ -1002,6 +1005,17 @@ class CarMapRenderer(
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
         val bmp = runCatching { snap.bitmap }.getOrNull()
+        viewBox = bmp?.let { b ->
+            runCatching {
+                val w = b.width.toFloat()
+                val h = b.height.toFloat()
+                CarViewBox.around(
+                    listOf(PointF(0f, 0f), PointF(w, 0f), PointF(0f, h), PointF(w, h)).map { p ->
+                        snap.latLngForPixel(p).let { LatLng(it.latitude, it.longitude) }
+                    },
+                )
+            }.getOrNull()
+        }
         val canvas: Canvas = try { s.lockCanvas(null) } catch (t: Throwable) {
             if (!lockFailed) {
                 lockFailed = true
@@ -1098,8 +1112,10 @@ class CarMapRenderer(
             for (sp in spans) if (m >= sp.startMeters && m < sp.startMeters + sp.lengthMeters) return sp.level.coerceIn(1, 3)
             return 0
         }
+        val box = viewBox
         for (i in edge until poly.lastIndex) {
             if (cum[i + 1] <= cut.meters) continue
+            if (box != null && !box.touches(poly[i], poly[i + 1])) continue
             val lvl = levelAt((cum[i] + cum[i + 1]) / 2.0)
             if (lvl == 0) continue // free-flow already blue from the baseline
             val from = if (i == edge) cut.point else poly[i]
@@ -1187,10 +1203,13 @@ class CarMapRenderer(
     ): Path {
         val p = Path()
         val clip = frontClip
+        // Points off the snapshot are not projected: the pen lifts across them (CarViewBox).
+        val keep = viewBox?.keep(poly, range, first, last)
         var penDown = false
         var prev: LatLng? = null
         var prevIn = false
         for (i in range) {
+            if (keep != null && !keep[i - range.first]) { penDown = false; prev = null; continue }
             val cur = when (i) {
                 range.first -> first
                 range.last -> last
@@ -1405,7 +1424,9 @@ class CarMapRenderer(
     private fun drawCorridor(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
         if (zoom < 13.5) return
         val r = (minOf(width, height) / 90f).coerceIn(4f, 9f)
+        val box = viewBox
         fun dot(at: LatLng, color: Int) {
+            if (box != null && !box.contains(at)) return
             val pt = project(snap, at, sx, sy) ?: return
             glyphFill.color = color
             canvas.drawCircle(pt.x, pt.y, r, glyphFill)
@@ -1413,6 +1434,7 @@ class CarMapRenderer(
         }
         val signPx = controlGlyphPx(minOf(width, height), zoom)
         fun glyph(at: LatLng, bmp: android.graphics.Bitmap, h: Float) {
+            if (box != null && !box.contains(at)) return
             val pt = project(snap, at, sx, sy) ?: return
             val w = h * bmp.width / bmp.height
             glyphRect.set(pt.x - w / 2f, pt.y - h / 2f, pt.x + w / 2f, pt.y + h / 2f)

@@ -132,6 +132,10 @@ with no route when the phone's Traffic layer is on, as on the phone, and the pla
 the phone's filters (no vegetation icons; fuel only during a drive). Until the patched style exists
 on a fresh install, the plain style URL loads without any of this.
 
+Only the part of the route and the lights, signs and cameras that can land on the snapshot are
+projected onto it (`CarViewBox`, the ground at the bitmap's corners with a margin): each
+projection is a call into MapLibre, and a long route has thousands of points.
+
 A snapshot takes roughly 100 to 300 ms, so the car map moves in eased steps. The render loop ticks
 every `TICK_MS` (70 ms) and asks for one snapshot at a time. A request that arrives while one is
 in flight marks the map dirty, and the next snapshot starts when the current one lands.

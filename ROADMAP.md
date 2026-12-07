@@ -1171,6 +1171,9 @@ off the list when it has been.
 - In a turn the turn arrows keep their heads, and on Fiord and Black the drive hides the basemap's
   road names and numbers as on Liberty (SPEC 4.7b, Turns; 6.3, Street names). Unit tests for the
   kept layers. Not yet seen on a drive in those looks.
+- The car map projects only the part of the route, and the lights, signs and cameras, that can
+  land on its snapshot (SPEC 10.6, `CarViewBox`). Unit tests for the box. Not yet seen on the
+  Desktop Head Unit or in a car.
 
 ### Open from the October 2026 audit
 

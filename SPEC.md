@@ -9397,6 +9397,11 @@ The map:
   tilt lands about six screen heights below the center. `project` drops a point past it, and
   `pathOf` ends the line at the crossing and picks it up where it comes back. Flat, there is no
   limit.
+- Only what can land on the snapshot is projected. `CarViewBox` is the box around the ground at
+  the bitmap's four corners (`latLngForPixel`), grown by `MARGIN` (a quarter of its size) on every
+  side; `pathOf` lifts the pen across points whose segments miss it, and traffic spans, lights,
+  signs and cameras off it are skipped. Each projection is a call into MapLibre, and a long
+  route has thousands of points.
 - The arrow is the phone's puck bitmap, turned to its heading as the map draws it: a point
   `PUCK_AIM_PX` (40) ground pixels ahead of it along the heading is projected, and the arrow
   points at it. The heading minus the snapshot's bearing is the flat answer and the fallback;
