@@ -2209,6 +2209,19 @@ object NavEngine {
         // within [STOP_LEG_WINDOW_M] of the end of its leg, when that is not the window's edge. On a divided road with the pin across
         // it, the nearest pass of the whole line was the far side, after the route had turned
         // round past the stop, and the stop was said after the U-turn.
+        // A route cut at its stops (one RouteLeg per leg, `StopLegs`) says exactly where each stop
+        // is: the end of its leg, where the router's own line arrives at it. The point nearest the
+        // pin can be a later pass round the corner, and the stop was then said after the turn the
+        // next leg starts with.
+        val cut = route.legs.takeIf { byLeg && it.size == stops.size + 1 }
+        val cutSum = cut?.sumOf { it.distanceMeters } ?: 0.0
+        if (cut != null && cutSum > 0.0) {
+            var at = 0.0
+            val marks = cut.dropLast(1).map { leg -> at += leg.distanceMeters * total / cutSum; at }
+            if (stops.indices.all { i -> RouteProjection.pointAt(route.polyline, cum, marks[i]).distanceTo(stops[i]) <= app.vela.core.data.RouteGeometry.STOP_ON_LINE_M }) {
+                return marks
+            }
+        }
         val legs = route.legTimes.takeIf { byLeg && it.size == stops.size + 1 }
         val legSum = legs?.sumOf { it.distanceMeters } ?: 0.0
         val scale = if (legSum > 0.0) total / legSum else 0.0
@@ -2244,8 +2257,9 @@ object NavEngine {
     const val STOP_LEG_WINDOW_M = 400.0
     const val STOP_LEG_WINDOW_SHARE = 0.03
 
-    /** Switch `stopMarksByLeg`, on: a stop's mark is found near the end of its own leg when the
-     *  route has one leg time per leg ([stopMarks]); off, the nearest pass of the whole line. */
+    /** Switch `stopMarksByLeg`, on: a stop's mark is the end of its own leg on a route cut at its
+     *  stops, and is found near the end of its leg when the route has one leg time per leg
+     *  ([stopMarks]); off, the nearest pass of the whole line. */
     fun stopMarksByLeg(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stopMarksByLeg", 1.0) >= 0.5
 
     /** How many of the stops the drive has passed at [traveledM], counting on from [from] ([marks]

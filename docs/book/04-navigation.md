@@ -747,10 +747,11 @@ to the stop keeps its own lines, so driving through a stop does not leave its tu
 the corner. Android Auto and the notification still show the step. The `stopFirst` dial turns
 this off.
 
-A stop's mark is where the drive counts it reached. On a route with Google's leg lengths, the
-mark is the point nearest the stop's pin near the end of its leg (`stopMarksByLeg`); the nearest
-point of the whole line could be the far side of a divided road, after the route had already
-turned round.
+A stop's mark is where the drive counts it reached. On a trip with stops built on Google's line
+the mark is the end of the stop's leg, where Google's route arrives; on another route with
+Google's leg lengths, the point nearest the stop's pin near the end of its leg (`stopMarksByLeg`).
+The point of the whole line nearest the pin could be the far side of a divided road after the
+route had already turned round, or a street round the next corner.
 
 While a stop is ahead, the bottom bar's time, distance and arrival clock are for that stop, with
 "To <stop>" under them and the whole trip under that ("Trip 1 hr 5 min · 3:40 PM"). The step

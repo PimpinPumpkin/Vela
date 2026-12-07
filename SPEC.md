@@ -2244,10 +2244,14 @@ same road has two.
 During a drive:
 
 - `NavEngine.stopMarks(route, stops)` projects each stop onto the line in order. A stop over
-  `STOP_ON_ROUTE_M` (150 m) from it has a null mark. When the route has one leg time per leg
-  (`Route.legTimes`) and the `stopMarksByLeg` dial is on, a stop's mark is the point nearest its
-  pin within `STOP_LEG_WINDOW_M` (400 m, or 3% of the line) of where the legs put its leg's end,
-  unless that point is the window's edge, else the nearest pass after the mark before: on a divided road with the pin across it, the
+  `STOP_ON_ROUTE_M` (150 m) from it has a null mark. With the `stopMarksByLeg` dial on, a route
+  cut at its stops (one `RouteLeg` per leg, `StopLegs`) puts each mark at the end of the stop's
+  leg, where Google's line arrives at it, when every pin is within `STOP_ON_LINE_M` of its leg's
+  end: the point nearest the pin can be a pass round the next corner, and the stop was said after
+  the turn the next leg starts with. A route with one leg time per leg (`Route.legTimes`) puts a
+  stop's mark at the point nearest its pin within `STOP_LEG_WINDOW_M` (400 m, or 3% of the line)
+  of where the legs put its leg's end, unless that point is the window's edge, else the nearest
+  pass after the mark before: on a divided road with the pin across it, the
   nearest pass of the line was the far side, after the route had turned round past the stop, and
   the stop was said after the U-turn.
 - `NavSession` holds the stops, the marks and a passed counter, and speaks one cue per stop when

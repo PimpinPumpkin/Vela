@@ -129,4 +129,23 @@ class StopLegsTest {
         val same = StopLegs.join(google, listOf(one, two.copy(legs = listOf(two.legs[0].copy(maneuvers = two.maneuvers.map { it.copy(road = "Anderson Road") })))))!!
         assertTrue(same.maneuvers[1].renames.isEmpty())
     }
+
+    @Test fun `a stop is reached where its leg ends, not round the corner nearer its pin`() {
+        // Google arrives 50 m short of a corner; the pin sits by the street round it.
+        val line = east(0.0, 1000.0) + (1..15).map { pt(1000.0, it * 20.0) }
+        val google = Route(line, emptyList(), 1300.0, 130.0, null, source = RouteSource.GOOGLE_NAMED)
+        fun leg(pts: List<LatLng>, len: Double, ms: List<Maneuver>) =
+            Route(pts, listOf(RouteLeg(len, len / 10, null, ms)), len, len / 10, null, source = RouteSource.GOOGLE_HYBRID)
+        val one = leg(east(0.0, 940.0) + pt(950.0), 950.0, listOf(m(ManeuverType.DEPART, 0.0, 950.0, "Russell Boulevard"), m(ManeuverType.ARRIVE, 950.0, 0.0, "Russell Boulevard")))
+        val two = leg(listOf(pt(950.0)) + east(960.0, 1000.0) + (1..15).map { pt(1000.0, it * 20.0) }, 350.0, listOf(
+            m(ManeuverType.DEPART, 950.0, 50.0, "Russell Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Anderson Road", pt(1000.0), 300.0, 30.0, road = "Anderson Road"),
+            Maneuver(ManeuverType.ARRIVE, "", pt(1000.0, 300.0), 0.0, 0.0),
+        ))
+        val r = StopLegs.join(google, listOf(one, two))!!
+        val pin = pt(1030.0, 60.0)
+        assertEquals(950.0, app.vela.core.nav.NavEngine.stopMarks(r, listOf(pin))[0]!!, 5.0)
+        // Read off the whole line, the stop was round the corner, after the turn.
+        assertTrue(app.vela.core.nav.NavEngine.stopMarks(r, listOf(pin), byLeg = false)[0]!! > 1000.0)
+    }
 }
