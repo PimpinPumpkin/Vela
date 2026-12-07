@@ -233,7 +233,7 @@ banner, the road pill and the car screen keep the written "I 280" ([SPEC
 Road words are spelled out ("N Main St" is "North Main Street"), but a lettered street keeps its
 letter ("E Street", "N Street Northwest"), as do "U.S." and a transit line ("Take N"). "St" and
 "Dr" at the start of a name are "Saint" and "Doctor": "Saint Johns Road", "Doctor Martin Luther
-King Jr Boulevard".
+King Junior Boulevard".
 
 Prompts duck other audio (`VoiceGuide`). Focus is held for `FOCUS_HOLD_MS = 1500` after a line
 so music does not come back up between two prompts, and a phone call that takes focus silences

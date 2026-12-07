@@ -7934,9 +7934,10 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   line ("Take N towards Ocean Beach"). A letter and a period that start a name are the direction
   ("Get off at W. Capitol Avenue"); after a capitalized word they are an initial. "St" and "Dr"
   that start a name, before a capitalized word, are "Saint" and "Doctor" ("St Johns Road", "Dr
-  Martin Luther King Jr Boulevard"); after the name's own word they are "Street" and "Drive". A
-  name starts the line or follows a lowercase word, a number, or a comma, colon, semicolon or
-  '&'. "Ct" is "Court" only as written, so "CT Imaging" keeps its letters.
+  Martin Luther King Jr Boulevard", whose "Jr" is "Junior": eSpeak spelled it J R); after the
+  name's own word they are "Street" and "Drive". A name starts the line or follows a lowercase
+  word, a number, or a comma, colon, semicolon or '&'. "Ct" is "Court" only as written, so "CT
+  Imaging" keeps its letters.
 - `SpeechText.spokenRouteNumbers` (English) reads a three or four digit number after a route
   word (I, Interstate, US, SR, Route, Highway, Hwy) in pairs, as US drivers and Google do: "I
   280" as "I two eighty", "US 101" as "US one oh one", "I 505" as "I five oh five", a round

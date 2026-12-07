@@ -218,8 +218,10 @@ class NavStringsTest {
     @Test fun `St and Dr at the start of a name are Saint and Doctor`() {
         val en = EnNavStrings
         assertEquals("Turn right onto Saint Johns Road", en.expandForSpeech("Turn right onto St Johns Rd"))
-        assertEquals("Turn left onto Doctor Martin Luther King Jr Boulevard",
+        assertEquals("Turn left onto Doctor Martin Luther King Junior Boulevard",
             en.expandForSpeech("Turn left onto Dr Martin Luther King Jr Blvd"))
+        assertEquals("Turn right onto Doctor Martin Luther King Junior Way",
+            en.expandForSpeech("Turn right onto Dr. Martin Luther King Jr. Way"))
         assertEquals("Take the ramp, toward Saint Helena", en.expandForSpeech("Take the ramp toward St. Helena"))
         assertEquals("Saint Johns Road will be on your right", en.expandForSpeech("St Johns Rd will be on your right"))
         // After a name's own word they are the road type.
