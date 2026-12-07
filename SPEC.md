@@ -3361,7 +3361,9 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   waits until the car is `LATE_TURN_PAST_M` past that turn at its speed (`lateTurnWaitMs`, under
   7 s), asks again from the newest trusted fix and its course (`askReroute`, the reroute's own
   fetch), and swaps the answer in without a word (`adoptRecheck`), up to `LATE_TURN_ASKS` times
-  while each answer's first turn is still out of reach. It stops when another route took over,
+  while each answer's first turn is still out of reach. It stops when another route took over
+  (another line: the route's copy with its lights or fresher traffic is the same route, and
+  compared by object, lights landing after the reroute stopped every re-ask),
   when no answer comes, or when the car took the turn after all (`tookFirstTurn`: within
   `TOOK_TURN_M` of the line, `TOOK_TURN_PAST_M` past the turn, and within `TOOK_TURN_DEG` of the
   line's way; the engine's own step count is no help, since a car that drove past the turn is

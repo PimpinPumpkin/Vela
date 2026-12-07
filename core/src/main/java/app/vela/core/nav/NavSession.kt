@@ -2098,10 +2098,14 @@ class NavSession @Inject constructor(
         lateJob?.cancel()
         lateJob = scope.launch {
             var cur = adopted; var ahead = aheadM; var speed = speedMps
+            // The route's copy on the same line, with its lights and stop signs or fresher traffic
+            // ([swapSameLine]), is still this route: compared by object, the lights landing after
+            // the reroute stopped every re-ask.
+            fun stillOn() = _state.value.route?.polyline === cur.polyline
             repeat(LATE_TURN_ASKS) {
                 kotlinx.coroutines.delay(lateTurnWaitMs(ahead, speed))
                 if (gen != sessionGen) return@launch
-                if (_state.value.route !== cur) { note("reroute: another route took over before asking again past the first turn"); return@launch }
+                if (!stillOn()) { note("reroute: another route took over before asking again past the first turn"); return@launch }
                 val k = firstTurnIndex(cur)
                 fun tookIt() = lastTrustedFix?.let { tookFirstTurn(cur, k, it, lastBearing) } == true
                 if (tookIt()) { note("reroute: the car made the first turn after all, not asking again"); return@launch }
@@ -2115,7 +2119,7 @@ class NavSession @Inject constructor(
                 }
                 val got = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { job.await() }
                     ?: run { job.cancel(); note("reroute: asked again past the first turn, no answer, keeping the route"); return@launch }
-                if (gen != sessionGen || _state.value.route !== cur || tookIt() || _state.value.paused) return@launch
+                if (gen != sessionGen || !stillOn() || tookIt() || _state.value.paused) return@launch
                 val car = lastTrustedFix ?: return@launch
                 val nextAhead = firstTurnAheadM(got, car)
                 val stillLate = turnOutOfReach(nextAhead, lastTrustedSpeedMps)

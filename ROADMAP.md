@@ -402,6 +402,9 @@ off the list when it has been.
   Guidance, `lookPastQuiet`): unit tests on Davis fixture routes (a turn 250 m past a rename, an
   exit with a rename in its last two miles, a start followed by a rename) and the recorded drives
   replayed. Not yet heard on a drive: check a turn just past a change of street name.
+- A reroute whose first turn was out of reach is asked again past it when its lights land
+  first (SPEC 4.6, `followLate`): unit tests. Not yet seen on a drive: leaving a
+  parking lot onto a street with a light.
 - A drive's lane phrase waits while another ramp leaves the freeway to the same side before the
   step (SPEC 4.6, Guidance, `divergeBefore`): unit tests on a Davis fixture exit with a ramp
   400 m before it. Not yet heard on a drive.
