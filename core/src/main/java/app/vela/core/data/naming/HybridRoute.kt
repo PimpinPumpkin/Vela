@@ -440,6 +440,11 @@ object HybridRoute {
      *  same window LineNamer gives the tiles' exits. */
     private const val EXIT_SIGN_EARLY_M = 150.0
     private const val EXIT_SIGN_LATE_M = 400.0
+    /** The steps a Google exit can be ([numberOpenExits]). */
+    private val EXIT_LIKE = setOf(
+        ManeuverType.RAMP_LEFT, ManeuverType.RAMP_RIGHT, ManeuverType.FORK_LEFT, ManeuverType.FORK_RIGHT,
+        ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
+    )
 
     /**
      * Exit steps carried over from the open router ([fromOpen]) with no exit number take the
@@ -448,7 +453,10 @@ object HybridRoute {
      * the junction on its way, and Google's exits were only applied inside the stretches
      * (LineNamer): a faster route whose exit sat outside every stretch said
      * "Take the exit toward ..." where the first route had said its number (user drive
-     * 2026-12-02). [at] is each step's place along Google's line, [along] places a sign there.
+     * 2026-12-02). A sign belongs to the ramp, fork or keep nearest it along the line, from either
+     * source: an on-ramp a few hundred meters past the exit Google takes is not that exit, and
+     * did not take its number. [at] is each step's place along Google's line, [along] places a
+     * sign there.
      */
     internal fun numberOpenExits(
         ms: List<Maneuver>, at: List<Double>, fromOpen: List<Boolean>,
@@ -456,12 +464,14 @@ object HybridRoute {
     ): List<Maneuver> {
         val placed = signs.filter { !it.number.isNullOrBlank() }.mapNotNull { sg -> along(sg.at)?.let { it to sg } }
         if (placed.isEmpty()) return ms
+        val exitLike = ms.indices.filter { ms[it].type in EXIT_LIKE && at.getOrNull(it) != null }
         val used = HashSet<Int>()
         return ms.mapIndexed { k, m ->
             if (!fromOpen.getOrElse(k) { false } || (m.type != ManeuverType.RAMP_LEFT && m.type != ManeuverType.RAMP_RIGHT) ||
                 app.vela.core.nav.ExitLabel.of(m.instruction) != null) return@mapIndexed m
             val here = at.getOrNull(k) ?: return@mapIndexed m
             val best = placed.indices.filter { it !in used && here - placed[it].first in -EXIT_SIGN_EARLY_M..EXIT_SIGN_LATE_M }
+                .filter { p -> exitLike.minByOrNull { kotlin.math.abs(at[it] - placed[p].first) } == k }
                 .minByOrNull { kotlin.math.abs(here - placed[it].first) } ?: return@mapIndexed m
             val number = placed[best].second.number!!
             val text = withExitNumber(m.instruction, number) ?: return@mapIndexed m

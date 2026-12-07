@@ -1034,6 +1034,8 @@ off the list when it has been.
   `stayOnForks`). Unit tests. Not yet heard on a drive.
 - An exit signed twice keeps the road it leads to for the road pill and "Continue on" (SPEC 4.2,
   `foldRepeatedExits`). Unit tests. Not yet seen on a drive.
+- Google's exit number goes only to the exit step nearest it, never to an on-ramp just past it
+  (SPEC 4.2, `numberOpenExits`). Unit tests. Not yet heard on a drive.
 
 ### Open from the October 2026 audit
 

@@ -76,7 +76,9 @@ by `PAD_M` (90 m) and its ends are kept clear of corners, so the turn off the sh
 the turn back onto it fall inside it.
 
 Outside the stretches the two routes are on the same road, and the open router's steps are used
-as they are, with lanes, exit numbers and sign text. A step is used only if the open route
+as they are, with lanes, exit numbers and sign text. An exit there that the open map has no
+number for takes the number of Google's exit at the same place, when it is the exit step
+nearest that exit; an on-ramp just past it is not. A step is used only if the open route
 arrives at it and leaves it along Google's line (80 m before, up to 400 m after). A step that
 fails gets a stretch of its own, so no step is dropped without something covering its place.
 

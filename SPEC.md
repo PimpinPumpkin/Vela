@@ -1405,8 +1405,9 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     stretch can come without a number: OSRM has one only where OpenStreetMap marks the junction
     on the way it takes. `HybridRoute.numberOpenExits` gives it the number of
     Google's exit from 150 m before it to 400 m after, and it keeps its own signs ("Take the
-    exit toward X" becomes "Take exit 75 toward X"). Before, a faster route whose exit sat
-    outside the stretches lost the number the first route had said (user drive 2026-12-02).
+    exit toward X" becomes "Take exit 75 toward X"). A Google exit goes only to the ramp, fork
+    or keep of either source nearest it along the line: an on-ramp a few hundred meters past the
+    exit Google takes is not that exit (`HybridExitNumberTest`).
   - `HybridRoute.headRefs` gives a step onto a numbered road the compass letter Google's step
     signs that number with ("Turn left onto CA-1 N" sets `refHeading` "N" on the turn onto
     19th Avenue in San Francisco). Google's step counts from `HEADING_EARLY_M` (400 m) before the

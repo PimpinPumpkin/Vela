@@ -56,6 +56,18 @@ class HybridExitNumberTest {
         assertSame(turn, run(turn, at = 5100.0, signAt = 5050.0))
     }
 
+    @Test fun `an on-ramp past the exit Google takes keeps its words`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        // Google's exit 75 at 5050 m; the stretch's own exit step at 5080 m says it; 300 m on, the
+        // open router's ramp back onto the freeway.
+        val off = exit("Take exit 75 toward Mace Blvd")
+        val on = exit("Take the ramp on the right toward I 80 West")
+        val out = HybridRoute.numberOpenExits(listOf(off, on), listOf(5080.0, 5380.0), listOf(false, true), listOf(sign)) { 5050.0 }
+        assertSame(on, out[1])
+        // Alone, with no step nearer the sign, the open router's ramp there is the exit.
+        assertEquals("Take exit 75 toward I 80 West", HybridRoute.numberOpenExits(listOf(on), listOf(5380.0), listOf(true), listOf(sign)) { 5050.0 }.single().instruction)
+    }
+
     @Test fun `other languages keep their own words`() {
         NavStringsRegistry.setLocale(Locale.FRENCH)
         val bare = app.vela.core.data.RouteGeometry.osrmPhrase("off ramp", null, null, "Mace Boulevard", null, null)
