@@ -84,7 +84,9 @@ Tiles alone give a map with no routing or search. The card offers one of two add
 
 - The region's grid cells the frame touches. This is the default where cells are baked.
 - The whole region: the download above plus the region's building overlay
-  (`overlays/<id>.pmtiles`).
+  (`overlays/<id>.pmtiles`). The card gives the region the size the routing offer and the
+  Offline maps list give it, and the overlay's size apart ("plus about 662 MB of building
+  outlines") while the overlay is not on the phone.
 
 Where no place pack covers the area, the whole-region choice fetches places and addresses
 from OpenStreetMap live, padded by `GEOCODE_PAD_DEG` (0.09 degrees, about 10 km each way).

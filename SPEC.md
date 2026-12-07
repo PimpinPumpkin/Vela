@@ -7996,7 +7996,11 @@ Downloaded group can show and delete them per region.
 frame and are not installed, and `cellsMb` with their `installedMb` sum. Both are empty where
 the whole region is installed or the region has no cells. The card shows a cells checkbox above
 the whole-region one. The two exclude each other and cells are the default. Unticking cells
-leaves both off: the whole region is ticked by hand.
+leaves both off: the whole region is ticked by hand. The whole-region line gives the region the
+size the routing offer and Offline maps give it (`AreaPlan.withRegion`, `regionInstalledMb`) and,
+apart, the building overlay that choice also pulls when it is not on the phone
+(`regionOutlinesMb`, `settings_area_confirm_region_outlines`): one total read 1.8 GB on the card
+and 1.2 GB in the routing offer for the same region, a 662 MB overlay apart.
 
 `downloadPickedArea(withCells = true)` runs `downloadCells`: one cell at a time under the region
 download card (`routingDownloadingId` = `CELLS_DOWNLOAD_ID`, name "<region>, part k of n"),

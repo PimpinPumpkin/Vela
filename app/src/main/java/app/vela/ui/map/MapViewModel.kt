@@ -9900,6 +9900,9 @@ class MapViewModel @Inject constructor(
     data class AreaPlan(
         val viewMb: Int,
         val region: app.vela.offline.RoutingRegion?,
+        // The whole region at the size the routing offer and Offline maps give it
+        // ([regionInstalledMb][app.vela.ui.settings.sections.regionInstalledMb]), and apart from it
+        // the building outlines the card's whole-region choice also pulls, when not on the phone.
         val regionMb: Int,
         val regionInstalled: Boolean,
         val tiles: Int = 0,
@@ -9911,7 +9914,14 @@ class MapViewModel @Inject constructor(
         val cellsMb: Int = 0,
         val bounds: DoubleArray = DoubleArray(4), // s, w, n, e
         val minZ: Double = 0.0,
-    )
+        val regionOutlinesMb: Int = 0,
+    ) {
+        /** This plan with [region] to offer whole: [regionMb] counts what every other offer of the
+         *  region counts (routing, place pack, places and map), and the building outlines stay
+         *  apart in [regionOutlinesMb], so the card does not show a size no other screen gives it. */
+        fun withRegion(region: app.vela.offline.RoutingRegion, pack: app.vela.offline.RoutingRegion?, extrasMb: Int, outlinesMb: Int) =
+            copy(region = region, regionMb = app.vela.ui.settings.sections.regionInstalledMb(region, pack, extrasMb), regionOutlinesMb = outlinesMb)
+    }
 
     private var areaPickJob: Job? = null
     private val tileKbByRegion = HashMap<String, Double>()
@@ -9981,8 +9991,7 @@ class MapViewModel @Inject constructor(
         val cells = runCatching { cellStore.manifest(app.vela.core.config.VelaLinks.cellsManifest()) }.getOrDefault(emptyList())
             .filter { it.regionId == region.id && it.id !in installedCells }
             .let { cellStore.cellsFor(it, s, w, n, e) }
-        return base.copy(
-            region = region, regionMb = app.vela.ui.settings.sections.regionInstalledMb(region, pack, extras) + overlayMb,
+        return base.withRegion(region, pack, extras, overlayMb).copy(
             cells = cells, cellsMb = Math.round(cells.sumOf { it.installedMb }).toInt(),
         )
     }

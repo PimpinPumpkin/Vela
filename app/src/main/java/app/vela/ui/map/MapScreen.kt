@@ -7053,7 +7053,12 @@ private fun BoxScope.AreaPickOverlay(state: MapUiState, vm: MapViewModel, zoomBu
                 ) {
                     androidx.compose.material3.Checkbox(checked = regionOn, onCheckedChange = null)
                     Text(
-                        stringResource(R.string.settings_area_confirm_region, region.name, app.vela.ui.settings.sections.fmtMb(plan.regionMb)),
+                        if (plan.regionOutlinesMb > 0) {
+                            stringResource(
+                                R.string.settings_area_confirm_region_outlines, region.name,
+                                app.vela.ui.settings.sections.fmtMb(plan.regionMb), app.vela.ui.settings.sections.fmtMb(plan.regionOutlinesMb),
+                            )
+                        } else stringResource(R.string.settings_area_confirm_region, region.name, app.vela.ui.settings.sections.fmtMb(plan.regionMb)),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = 8.dp),
                     )
