@@ -6242,7 +6242,9 @@ the shared 12 s timeout cuts it off.
 
 - The lists dialog's Draw button sets `MapUiState.drawing` (`DrawState`). Every map tap and
   long press then adds a point (`drawDots`, `onDrawTap`), ahead of all tap resolution. Back
-  and Undo remove the point added last, then Back leaves.
+  and Undo remove the point added last, then Back leaves. With the D-pad map target engaged,
+  Back first disengages it (`MapDpadTarget`'s own handler, registered after the map's), so the
+  arrows reach the bar's Undo, Save or Done.
 - A line adds each point at its end. An area of 3 or more points places it with
   `core/util/AreaInsert`, so the outline does not fold over itself: the point goes where its two
   new sides cross the fewest sides of the outline. The end (between the last point and the
