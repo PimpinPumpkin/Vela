@@ -65,5 +65,20 @@ class RoadNameShortTest {
     @Test fun otherLanguagesPassThrough() {
         assertEquals("Rue de la Paix", RoadNameShort.shorten("Rue de la Paix"))
         assertEquals("Hauptstraße", RoadNameShort.shorten("Hauptstraße"))
+        // An English street word in another language's name is that language's word.
+        assertEquals("Rue de la Place", RoadNameShort.shorten("Rue de la Place"))
+        assertEquals("Turn right onto Rue de la Place", RoadNameShort.inText("Turn right onto Rue de la Place", "Rue de la Place"))
+        // English small words do not make a name foreign.
+        assertEquals("Avenue of the Stars", RoadNameShort.shorten("Avenue of the Stars"))
+        assertEquals("Isle of Palms Ct", RoadNameShort.shorten("Isle of Palms Court"))
+    }
+
+    @Test fun onlyTheStreetWordThatClosesTheNameIsShortened() {
+        assertEquals("Supreme Court Dr", RoadNameShort.shorten("Supreme Court Drive"))
+        assertEquals("Lake Boulevard Ext", RoadNameShort.shorten("Lake Boulevard Ext"))
+        // Before a route number it is the street word of a numbered road.
+        assertEquals("County Rd 98", RoadNameShort.shorten("County Road 98"))
+        assertEquals("County Rd E8", RoadNameShort.shorten("County Road E8"))
+        assertEquals("Old Hwy 40", RoadNameShort.shorten("Old Highway 40"))
     }
 }

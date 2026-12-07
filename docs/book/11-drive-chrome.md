@@ -143,7 +143,8 @@ many are known by nothing else; "Road numbers first" under Navigation puts the n
 road that has one, for the dedication names ("Pearl Harbor Memorial Expressway") no sign shows,
 and the directions of the next route say the number too. Street words are abbreviated the way a
 sign does it, on the pill, on the turn card and its "then" line and on the car screen; the voice
-says them in full. The name follows a road that changes it with no turn: the step that enters the
+says them in full. Only the word that closes the name is a street word ("Supreme Court Dr"), and a
+name in another language ("Rue de la Place") is left whole. The name follows a road that changes it with no turn: the step that enters the
 road carries the change at its place, wherever on the route it was found (the open router's
 steps, or the map tiles on a stretch where Google's line leaves the open route).
 

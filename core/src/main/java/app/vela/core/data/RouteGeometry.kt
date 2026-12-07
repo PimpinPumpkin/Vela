@@ -1765,7 +1765,7 @@ object RouteGeometry {
             if (words.last() in COMPASS) words = words.dropLast(1)
         }
         if (words.isEmpty()) return null
-        return app.vela.core.util.RoadNameShort.shorten(words.joinToString(" ")).lowercase()
+        return app.vela.core.util.RoadNameShort.compareForm(words.joinToString(" ")).lowercase()
     }
     private val COMPASS = setOf(
         "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest",

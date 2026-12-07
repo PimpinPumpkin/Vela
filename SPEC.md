@@ -8711,7 +8711,10 @@ or last chip scrolls the row all the way to that end.
 - Road-name pill: its width is the room between the speed readout's right edge
   (`speedBoxRightPx`) plus 8 dp and the FAB column, at least 96 dp. Every name is shortened
   by `RoadNameShort` ("W Covell Blvd"), and the text shrinks to 80 percent before it is
-  ellipsized. The turn card and its "then" line shorten the road inside their text the same way
+  ellipsized. Only the street word that closes the name is shortened: the last word, or the one
+  before a closing direction or a route number ("Russell Rd NE", "County Rd 98"); one inside the
+  name stays ("Supreme Court Dr"). A name with a lowercase word English does not use ("Rue de la
+  Place") is another language's and stays whole. The turn card and its "then" line shorten the road inside their text the same way
   (`RoadNameShort.inText`, the maneuver's `road`), and so does the car's step and its "Continue
   on" (issue #837). The voice keeps the full words: it speaks `maneuverText`, not the card.
 
