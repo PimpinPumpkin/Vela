@@ -195,8 +195,11 @@ turn. The voice says "turn left" 25 m out either way.
 - A fork on an exit ramp is its own step, said like any fork. One close to the exit rides on the
   exit's line: "Take the exit toward ..., then keep left". One 500 m to 2 km on that only follows
   the exit's own sign (the exit toward "I 5 South: Stockton, Pocket Rd", the fork toward "I 5
-  South: Stockton") is part of the exit and says nothing, as in Google's steps. A fork toward one
-  of the exit's places, or a route the exit did not name, is a choice and stays. The merge at the ramp's end is folded
+  South: Stockton") is part of the exit and says nothing on a route that follows Google's line,
+  where Google's own steps have nothing there. Where Google has a step at it, or the route has no
+  Google steps, it stays: the signs look the same at a ramp split Google does say. A fork toward
+  one of the exit's places, or a route the exit did not name, is a choice and stays. The merge at
+  the ramp's end is folded
   into the step before it. So is the end of a ramp the open router calls a slight turn onto the
   freeway the exit's sign named (`joinReclass`): it is a merge, not "Turn slight left".
 - A continue or a straight-on is silent unless its lanes show a real fork.

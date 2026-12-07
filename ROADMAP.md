@@ -305,7 +305,9 @@ off the list when it has been.
   a step (SPEC 4.6, Guidance, `FAR_HOLD_M`): unit tests on a Davis fixture slowdown. Not yet
   heard on a drive in traffic.
 - A fork 500 m to 2 km down an exit's ramp that only follows the exit's own sign is folded into
-  the exit (SPEC 4.2, `foldSignedForks`): unit tests and the replay study. Not yet heard on a drive.
+  the exit on a hybrid route where Google's own steps have none near it (SPEC 4.2,
+  `foldSignedForks`, `Route.stepPoints`): unit tests. Not yet heard on a drive, and the replay
+  study and the recorded drives carry no Google step points, so neither exercises it.
 - On a car route a street that bends at a fork and keeps its name is said as a keep where the map
   matcher's junction shows another road going on (SPEC 4.2, The name check, `carSlight`): unit
   tests and the replay study (three keeps back on the stored lines). Not yet heard on a drive.

@@ -539,8 +539,16 @@ object HybridRoute {
             numberOpenExits(said, kept.map { it.m }, kept.map { it.fromOpen }, google.exitSigns) { grid.along(it, SNAP_M) },
             kept.map { it.m }, google.stepNames,
         ) { grid.along(it, SNAP_M) }
+        // A fork on an exit's ramp that only follows the exit's sign is folded into it where
+        // Google's own steps have none near it (RouteGeometry.foldSignedForks).
+        val googleAt = google.stepPoints.mapNotNull { grid.along(it, SNAP_M) }
+        val shaped = RouteGeometry.stayOnForks(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(numbered)))
+        val shapedAt = shaped.runningFold(0.0) { acc, m -> acc + m.distanceMeters }
+        val folded = if (googleAt.isEmpty()) shaped else RouteGeometry.foldSignedForks(shaped) { i ->
+            googleAt.none { kotlin.math.abs(it - shapedAt[i]) <= GOOGLE_SILENT_M }
+        }
         return google.copy(
-            legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.lanesToNextFork(RouteGeometry.exitTowardNext(RouteGeometry.stayOnForks(RouteGeometry.foldTurnLanes(google.polyline, RouteGeometry.foldSameRoadMerges(numbered))))))),
+            legs = listOf(RouteLeg(google.distanceMeters, google.durationSeconds, google.durationInTrafficSeconds, RouteGeometry.lanesToNextFork(RouteGeometry.exitTowardNext(folded)))),
             provisional = false,
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_HYBRID,
@@ -548,6 +556,9 @@ object HybridRoute {
             diverges = open.diverges,
         )
     }
+
+    /** A fork with one of Google's steps this close is one Google says ([stitch]). */
+    private const val GOOGLE_SILENT_M = 300.0
 
     /** Google's exit is the open router's exit seen this far later or earlier along the line
      *  (the router's step sits where the ramp parts, Google's where the exit lane starts): the

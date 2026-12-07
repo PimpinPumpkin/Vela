@@ -38,6 +38,16 @@ class DirectionsExitSignsTest {
     private val a = LatLng(38.5700, -121.5146)
     private val b = LatLng(38.5804, -121.5048)
 
+    @Test fun everyStepGivesItsPoint() {
+        // A plain step, an exit and a keep with no name: all three are Google's steps.
+        val route = arr(arr(
+            stepOf("Head [east] on [F St]", a, null),
+            stepOf("Take exit [519B] toward [Downtown]", b, "dir-tt-ramp-right"),
+            stepOf("Keep [left]", LatLng(38.5900, -121.4900), null),
+        ))
+        assertEquals(listOf(a, b, LatLng(38.5900, -121.4900)), DirectionsParser.stepPoints(route))
+    }
+
     @Test fun anExitGivesItsNumberItsSignsAndItsSide() {
         val signs = steps(
             Triple("Take exit [4A] to merge onto [I-5 N] toward [Redding]", a, "dir-tt-ramp-right"),

@@ -118,6 +118,7 @@ object DirectionsParser {
             typicalHighSeconds = typicalHigh,
             exitSigns = runCatching { exitSigns(route) }.getOrDefault(emptyList()),
             stepNames = runCatching { stepNames(route) }.getOrDefault(emptyList()),
+            stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
         )
     }
@@ -323,6 +324,15 @@ object DirectionsParser {
      */
     internal fun stepNames(route: JsonElement): List<app.vela.core.model.StepName> =
         ArrayList<app.vela.core.model.StepName>().also { out -> forEachStep(route) { st, _ -> stepName(st)?.let { out += it } } }
+
+    /** The point of every step of [route] (`[7][2]`), in the reply's order. */
+    internal fun stepPoints(route: JsonElement): List<LatLng> =
+        ArrayList<LatLng>().also { out ->
+            forEachStep(route) { st, _ ->
+                val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
+                if (lat != null && lng != null) out += LatLng(lat, lng)
+            }
+        }
 
     /** Calls [f] with every step of [route] and the side its ramp icon shows (null without one). */
     private fun forEachStep(route: JsonElement, f: (JsonArray, Boolean?) -> Unit) {

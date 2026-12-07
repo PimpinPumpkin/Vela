@@ -76,6 +76,7 @@ object RouteRejoin {
             roadNamesLatin = old.roadNamesLatin + head.roadNamesLatin,
             exitSigns = head.exitSigns + old.exitSigns,
             stepNames = head.stepNames + old.stepNames,
+            stepPoints = head.stepPoints + old.stepPoints,
             diverges = head.diverges + old.diverges,
             made = "$MADE${headSteps.size - 1}",
         )

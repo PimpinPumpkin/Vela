@@ -363,6 +363,10 @@ data class Route(
      *  by `DirectionsParser`). A turn the map tiles leave unnamed takes the street of the one at
      *  its corner (`LineNamer`). Empty for every other router. */
     val stepNames: List<StepName> = emptyList(),
+    /** The point of every one of Google's steps along [polyline] (read by `DirectionsParser`), for
+     *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
+     *  other router. */
+    val stepPoints: List<LatLng> = emptyList(),
     /** The posted limits along [polyline], when the router read them from its own data (the
      *  on-device obf router). Empty for every other source: the drive samples those ahead of the
      *  car instead ([app.vela.core.nav.LimitDrops.sample]). */

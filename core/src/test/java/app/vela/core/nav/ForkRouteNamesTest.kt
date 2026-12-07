@@ -366,7 +366,8 @@ class ForkRouteNamesTest {
 
     @Test fun `a fork that only follows the exit's own sign is part of the exit`() {
         val steps = exitThenOnward("I 5 South: Stockton, Pocket Rd", "I 5 South: Stockton")
-        val out = RouteGeometry.exitTowardNext(steps)
+        // Where Google's steps have nothing at the fork (HybridRoute.stitch asks).
+        val out = RouteGeometry.exitTowardNext(RouteGeometry.foldSignedForks(steps) { true })
         assertEquals(listOf(ManeuverType.DEPART, ManeuverType.RAMP_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.ARRIVE), out.map { it.type })
         val exit = out[1]
         assertEquals("Take the exit toward I 5 South: Stockton, Pocket Rd", exit.instruction)
@@ -377,18 +378,23 @@ class ForkRouteNamesTest {
         assertEquals("I 5", exit.roadAt(1600.0).second)
         assertNull(exit.roadAt(1500.0).second)
         // A second run changes nothing.
-        assertEquals(out, RouteGeometry.exitTowardNext(out))
+        assertEquals(out, RouteGeometry.exitTowardNext(RouteGeometry.foldSignedForks(out) { true }))
+        // Where Google has a step there, or on its own, the fork stays.
+        assertEquals(steps, RouteGeometry.foldSignedForks(steps) { false })
+        assertEquals(steps, RouteGeometry.exitTowardNext(steps))
     }
 
     @Test fun `a fork that is a choice stays after the exit`() {
         fun kept(exitSign: String, forkSign: String, exitLen: Double = 1530.0) =
-            RouteGeometry.exitTowardNext(exitThenOnward(exitSign, forkSign, exitLen)).any { it.type == ManeuverType.KEEP_LEFT }
+            RouteGeometry.exitTowardNext(RouteGeometry.foldSignedForks(exitThenOnward(exitSign, forkSign, exitLen)) { true }).any { it.type == ManeuverType.KEEP_LEFT }
         // Places only: one of the exit's places, which Google says too.
         assertTrue(kept("Pocket Rd, Florin Rd", "Florin Rd"))
         // A route the exit did not name, or did not name that way.
         assertTrue(kept("I 5 South: Stockton, Pocket Rd", "US 50 East: Stockton"))
         assertTrue(kept("I 5 South: Stockton, Pocket Rd", "I 5 North: Stockton"))
         assertTrue(kept("I 5: Stockton, Pocket Rd", "I 5 South: Stockton"))
+        // One of two routes the exit served: the fork picks between them.
+        assertTrue(kept("I 5 South, US 50 East: Stockton, Pocket Rd", "I 5 South: Stockton"))
         // A place the exit's sign did not name.
         assertTrue(kept("I 5 South: Stockton, Pocket Rd", "I 5 South: Lodi"))
         // Under 500 m on: it rides on the exit's line, and its lanes narrow the exit's.
@@ -396,7 +402,7 @@ class ForkRouteNamesTest {
         // Over 2 km on: not the exit's ramp.
         assertTrue(kept("I 5 South: Stockton, Pocket Rd", "I 5 South: Stockton", exitLen = 2500.0))
         // An exit to both ways of the route: the fork picks one, and the exit takes its sign.
-        val both = RouteGeometry.exitTowardNext(exitThenOnward("I 5 North, I 5 South: Woodland, Stockton", "I 5 South: Stockton"))
+        val both = RouteGeometry.exitTowardNext(RouteGeometry.foldSignedForks(exitThenOnward("I 5 North, I 5 South: Woodland, Stockton", "I 5 South: Stockton")) { true })
         assertEquals("Take the exit toward I 5 South: Stockton", both[1].instruction)
         assertEquals(ManeuverType.KEEP_LEFT, both[2].type)
     }

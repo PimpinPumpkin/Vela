@@ -415,6 +415,38 @@ class HybridRouteTest {
         assertTrue(HybridRoute.stretchesFor(line, silent, turns = listOf(keep)).isEmpty())
     }
 
+    @Test fun aForkThatFollowsTheExitsSignFoldsOnlyWhereGooglesStepsHaveNone() {
+        // Past Google's jog: an exit at 3.0 km signed toward I 5 South, then a keep left 800 m down
+        // its ramp signed toward the same.
+        val openX = route(
+            openLine,
+            listOf(
+                man(ManeuverType.DEPART, p(0.0, 0.0), 3000.0, "First St"),
+                Maneuver(ManeuverType.RAMP_RIGHT, "Take the exit toward I 5 South: Stockton, Pocket Rd", p(0.027, 0.0), 800.0, 40.0),
+                Maneuver(ManeuverType.KEEP_LEFT, "Keep left toward I 5 South: Stockton", p(0.0342, 0.0), 640.0, 30.0),
+                man(ManeuverType.ARRIVE, p(0.04, 0.0), 0.0),
+            ),
+            RouteSource.OSRM,
+        )
+        val s = HybridRoute.stretches(googleLine, openLine).single()
+        val named = listOf(
+            man(ManeuverType.DEPART, p(0.0, 0.0), 100.0),
+            man(ManeuverType.TURN_RIGHT, p(0.01, 0.0), 260.0, "Elm St"),
+            man(ManeuverType.TURN_LEFT, p(0.01, 0.003), 1110.0, "Second St"),
+            man(ManeuverType.TURN_LEFT, p(0.02, 0.003), 260.0, "Pine St"),
+            man(ManeuverType.TURN_RIGHT, p(0.02, 0.0), s.toM - s.fromM - 1730.0, "First St"),
+            man(ManeuverType.ARRIVE, p(0.021, 0.0), 0.0),
+        )
+        fun keeps(points: List<LatLng>) = HybridRoute.stitch(google.copy(stepPoints = points), openX, listOf(s to named))!!
+            .maneuvers.any { it.type == ManeuverType.KEEP_LEFT }
+        // Google's steps: the start, the exit, the end. Nothing at the fork: it is part of the exit.
+        assertTrue(!keeps(listOf(p(0.0, 0.0), p(0.027, 0.0), p(0.04, 0.0))))
+        // A step of Google's at the fork: Google says it, and so does Vela.
+        assertTrue(keeps(listOf(p(0.0, 0.0), p(0.027, 0.0), p(0.0342, 0.0), p(0.04, 0.0))))
+        // No Google steps to ask: kept.
+        assertTrue(keeps(emptyList()))
+    }
+
     @Test fun theStepsLengthsAddUpToWhereEachTurnIs() {
         // A stretch from the trip's start whose matched path begins 90 m along the line.
         val g = route(listOf(p(0.0, 0.0), p(0.01, 0.0), p(0.01, 0.01)), emptyList(), RouteSource.GOOGLE_NAMED)

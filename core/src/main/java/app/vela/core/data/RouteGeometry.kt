@@ -1104,12 +1104,11 @@ object RouteGeometry {
      * ramp when that one names a single direction of the same route ("Keep slight left toward I 5
      * North: Redding"): the card, the step list, the "Then" line and the voice then name the way
      * the route goes, as Google's do. The fork must start within [BOTH_WAYS_FORK_M] of the exit.
-     * Languages without a sign marker keep their text. A fork that only follows the exit's own
-     * sign is folded into the exit first ([foldSignedForks]).
+     * Languages without a sign marker keep their text.
      */
     internal fun exitTowardNext(list: List<Maneuver>): List<Maneuver> {
         val nav = app.vela.core.i18n.NavStringsRegistry.current()
-        val steps = foldSignedForks(list)
+        val steps = list
         return steps.mapIndexed { i, m ->
             val next = steps.getOrNull(i + 1) ?: return@mapIndexed m
             if (m.type !in BOTH_WAYS_TYPES || next.type !in BOTH_WAYS_TYPES || m.distanceMeters > BOTH_WAYS_FORK_M) return@mapIndexed m
@@ -1145,12 +1144,18 @@ object RouteGeometry {
      * dropped and its length, time and renames go to the exit, with a rename onto the fork's road
      * where it differs, so the steps still tile the line. It stays when it is a choice: its sign
      * names places only (one of the exit's places, as Google says too), a route the exit did not
-     * name, or one the exit named both ways ([exitTowardNext] takes that sign), when it has an exit
-     * number of its own, or says it stays on the road. One under [EXIT_COMPLEX_GAP_M] stays too:
+     * name, or one the exit named both ways ([exitTowardNext] takes that sign), or not every route
+     * the exit named (it picks between them), when it has an exit number of its own, or says it
+     * stays on the road. One under [EXIT_COMPLEX_GAP_M] stays too:
      * it rides on the exit's line and its lanes narrow the exit's ([lanesToNextFork]). Languages
      * without a sign marker keep every step.
+     *
+     * The signs cannot tell such a fork from one Google says ("use the middle lane to take the
+     * ramp" at a ramp split signed like the exit), so only a fork Google's own steps pass over is
+     * folded: [googleSilent] is asked for each fork's index in [list], and a route with no Google
+     * steps folds nothing (`HybridRoute.stitch` is the one caller).
      */
-    internal fun foldSignedForks(list: List<Maneuver>): List<Maneuver> {
+    internal fun foldSignedForks(list: List<Maneuver>, googleSilent: (Int) -> Boolean): List<Maneuver> {
         val nav = app.vela.core.i18n.NavStringsRegistry.current()
         fun items(sign: String) = sign.split(':', ',', ';', '/').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         fun follows(m: Maneuver, f: Maneuver): Boolean {
@@ -1162,15 +1167,17 @@ object RouteGeometry {
             val ways = nav.signParts(m.instruction).mapNotNull(::routeWay)
             val forkWays = nav.signParts(f.instruction).mapNotNull(::routeWay)
             if (forkWays.isEmpty()) return false
+            // The same routes: a fork toward one of two routes the exit served picks between them.
+            if (ways.map { it.first }.toSet() != forkWays.map { it.first }.toSet()) return false
             for ((route, way) in forkWays) {
                 if (way.isEmpty() || ways.filter { it.first == route }.map { it.second }.toSet() != setOf(way)) return false
             }
             return items(mine).containsAll(items(theirs))
         }
         val out = ArrayList<Maneuver>(list.size)
-        for (f in list) {
+        for ((i, f) in list.withIndex()) {
             val m = out.lastOrNull()
-            if (m == null || !follows(m, f)) { out += f; continue }
+            if (m == null || !follows(m, f) || !googleSilent(i)) { out += f; continue }
             onSignedFork?.invoke(m, f)
             val (road, ref) = m.roadAt(m.distanceMeters)
             val onto = if ((f.road != null || f.ref != null) && (f.road != road || f.ref != ref)) {
