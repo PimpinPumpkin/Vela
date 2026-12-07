@@ -17,7 +17,6 @@ import app.vela.car.CarMapRenderer
 import app.vela.car.ManeuverMapper
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** The active-guidance car screen: renders [NavSession] state into a [NavigationTemplate]
  *  (route map surface + next-maneuver card + destination ETA). Voice already speaks from NavSession.
@@ -227,7 +226,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // voice button, not in its place: while an offer stood, the car had no way to mute (#927).
         val faster = s.fasterRoute
         if (faster != null && s.fasterSavingSeconds >= 60) {
-            val mins = (s.fasterSavingSeconds / 60).roundToInt().coerceAtLeast(1)
+            val mins = app.vela.core.nav.NavSession.savedMinutes(s.fasterSavingSeconds)
             strip.addAction(
                 Action.Builder()
                     .setTitle(carContext.getString(app.vela.R.string.car_faster_route, mins))

@@ -3558,8 +3558,9 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
   it at once. Nor does a same-course gain take one. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears
-  to beat traffic. A dismissed candidate returns only when it saves 60 s more than before. An
-  offer nobody answers is dropped as a dismissal after `FASTER_OFFER_TTL_S` (45 s, dial
+  to beat traffic. The voice, the phone's card and the car's button all say the saving in whole
+  minutes rounded half up, at least 1 (`NavSession.savedMinutes`). A dismissed candidate returns
+  only when it saves 60 s more than before. An offer nobody answers is dropped as a dismissal after `FASTER_OFFER_TTL_S` (45 s, dial
   `fasterOfferTtlS`): the phone's card counts its own 10 s, but with the screen off or on the car
   screen no card counts, and an offer left up stopped every re-check and was taken stale when the
   screen came back.

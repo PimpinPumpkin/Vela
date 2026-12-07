@@ -1646,7 +1646,7 @@ class NavSession @Inject constructor(
                 kotlinx.coroutines.delay(FASTER_CHIME_LEAD_MS) // let the chime finish before the voice
                 voice.speak(
                     app.vela.core.i18n.NavStringsRegistry.current()
-                        .fasterRouteAvailable((saving / 60).toInt().coerceAtLeast(1)),
+                        .fasterRouteAvailable(savedMinutes(saving)),
                 )
             } else {
                 note(
@@ -2213,6 +2213,10 @@ class NavSession @Inject constructor(
     // Public for destinationDisplay (callers build the arrive-step lines before start());
     // the tuning constants stay implementation detail by convention.
     companion object {
+        /** The whole minutes a faster route's saving of [seconds] is said as: rounded, as the
+         *  phone's card, the car's button and the auto-accept threshold read it, and at least 1. */
+        fun savedMinutes(seconds: Double): Int = Math.round(seconds / 60.0).toInt().coerceAtLeast(1)
+
         /** [cur] with the lights and stop signs of [lit], a marked copy of [base], when [cur] is
          *  [base] or a copy of it with the same line and the same steps (a traffic copy keeps both);
          *  null for any other route. */

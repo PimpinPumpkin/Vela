@@ -143,4 +143,11 @@ class LateLightCuesTest {
         val copy = base.copy(trafficSpans = listOf(TrafficSpan(3, 200.0, 300.0)))
         assertTrue(NavSession.withLightsOf(copy, base, lit(base))!!.lightAtTurn())
     }
+
+    @Test fun `a faster route's saving is said in rounded minutes, as the card and the car show it`() {
+        // 4 min 30 s: "saves 5 minutes" on the card and the car; the voice said 4.
+        assertEquals(5, NavSession.savedMinutes(270.0))
+        assertEquals(4, NavSession.savedMinutes(260.0))
+        assertEquals(1, NavSession.savedMinutes(20.0))
+    }
 }
