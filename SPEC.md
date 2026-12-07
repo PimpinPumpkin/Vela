@@ -9124,8 +9124,9 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   `vela_notices`, `vela_voice_level`) and the custom font (`fonts/ui.ttf` as base64, at most
   `MAX_FONT_BYTES`, 12 MB, the font picker's own limit). With "Include places" (on by default,
   `places` in the file): `PLACE_FILES` (`vela_shortcuts`, `vela_saved_routes`, `vela_recents`,
-  `vela_recent_places`) and `PLACE_KEYS` of `vela_settings` (the parking spot and the parking history, `start_view_loc`,
-  the trip shortcuts). `SettingsBackup.skip` never writes or reads machine state: timestamps and
+  `vela_recent_places`) and `PLACE_KEYS` of `vela_settings` (the parking spot and the parking
+  history, `start_view_loc`). A home-screen trip shortcut is not in it: its trip rides in the
+  shortcut's intent, which the launcher keeps. `SettingsBackup.skip` never writes or reads machine state: timestamps and
   update-checker marks (the "Show what's new after updates" switch, `whats_new_after_update`, is a
   choice and goes in the file), map crash counters, the popular-times miss count, speech model strikes,
   the simulators, the Google session (`google_session_started`, `browser_viewport`,

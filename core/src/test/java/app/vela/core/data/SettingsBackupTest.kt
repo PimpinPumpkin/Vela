@@ -48,8 +48,7 @@ class SettingsBackupTest {
     @Test
     fun placesFollowTheSwitch() {
         for ((file, k) in listOf("vela_shortcuts" to "home", "vela_saved_routes" to "routes", "vela_recents" to "q",
-                "vela_recent_places" to "p", "vela_settings" to "parking_lat", "vela_settings" to "parking_history", "vela_settings" to "start_view_loc",
-                "vela_settings" to "trip_names")) {
+                "vela_recent_places" to "p", "vela_settings" to "parking_lat", "vela_settings" to "parking_history", "vela_settings" to "start_view_loc")) {
             assertTrue("$file/$k on", SettingsBackup.keep(file, k, places = true))
             assertFalse("$file/$k off", SettingsBackup.keep(file, k, places = false))
         }
@@ -92,7 +91,7 @@ class SettingsBackupTest {
     fun placesOffLeavesThemOutOfTheFile() {
         val text = SettingsBackup.encode(
             mapOf(
-                "vela_settings" to mapOf("theme_mode" to "dark", "parking_lat" to 38.5449f, "trip_names" to "Work|Gym", "parking_history" to "38.5450,-121.7405,1700000000000"),
+                "vela_settings" to mapOf("theme_mode" to "dark", "parking_lat" to 38.5449f, "start_view_loc" to "Work|Gym", "parking_history" to "38.5450,-121.7405,1700000000000"),
                 "vela_shortcuts" to mapOf("home" to "Davis"),
                 "vela_recents" to mapOf("q" to "coffee"),
             ),

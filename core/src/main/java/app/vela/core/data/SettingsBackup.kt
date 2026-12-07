@@ -20,8 +20,9 @@ import kotlinx.serialization.json.longOrNull
  * - Settings, always: the preference files in [SETTINGS_FILES] (choices, the welcome and tips
  *   already seen, each voice's loudness), and the custom interface font when there is one.
  * - Places, when the user includes them: Home and Work, saved routes, search history (the files
- *   in [PLACE_FILES]), and the keys of `vela_settings` in [PLACE_KEYS] (the parking spot, where
- *   the map opens, the home-screen trip shortcuts).
+ *   in [PLACE_FILES]), and the keys of `vela_settings` in [PLACE_KEYS] (the parking spot and its
+ *   history, where the map opens). A home-screen trip shortcut keeps its trip in the launcher's
+ *   copy of its intent, not in a preference, so it is not in the file.
  *
  * A key [skip] matches is never written or read: machine state that is not a choice and would be
  * wrong on another phone (timestamps, crash and health counters, the simulators, the Google
@@ -44,7 +45,7 @@ object SettingsBackup {
     val PLACE_FILES = listOf("vela_shortcuts", "vela_saved_routes", "vela_recents", "vela_recent_places")
 
     /** Keys of `vela_settings` that hold a place. */
-    val PLACE_KEYS = setOf("parking_lat", "parking_lng", "parking_at", "parking_history", "start_view_loc", "trip_names", "trip_lats", "trip_lngs")
+    val PLACE_KEYS = setOf("parking_lat", "parking_lng", "parking_at", "parking_history", "start_view_loc")
 
     /** The largest font the file carries; the font picker refuses anything larger (`AppFont`). */
     const val MAX_FONT_BYTES = 12 * 1024 * 1024
