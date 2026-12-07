@@ -171,11 +171,13 @@ fun CarPhoneCard(vm: MapViewModel) {
                 )
             }
             Spacer(Modifier.height(36.dp))
-            Button(
-                onClick = { CarPhoneMap.showHere() },
-                shape = CircleShape,
-                modifier = Modifier.focusRequester(rememberDpadAutoFocus()).dpadHighlight(CircleShape),
-            ) { Text(stringResource(R.string.car_phone_show_map)) }
+            DpadRingBox(CircleShape) {
+                Button(
+                    onClick = { CarPhoneMap.showHere() },
+                    shape = CircleShape,
+                    modifier = Modifier.focusRequester(rememberDpadAutoFocus()),
+                ) { Text(stringResource(R.string.car_phone_show_map)) }
+            }
         }
     }
 }

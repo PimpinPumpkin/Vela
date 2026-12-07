@@ -10119,8 +10119,8 @@ car does not gray Vela out while in gear.
   large type: the next turn's glyph, distance and text, off the route "Rerouting" or "No signal"
   and where the route is with no turn, away from a GPX track the way to it. It recomposes only
   when the text shown changes (the distance moves in its rounded steps). Last, "Show map here",
-  which brings the map back until that session ends
-  (`CarBridge.session` counts sessions). When the session ends the map comes back by itself. The
+  ringed at its visible height (`DpadRingBox`, 10.3), which brings the map back until that session
+  ends (`CarBridge.session` counts sessions). When the session ends the map comes back by itself. The
   map's saveable state is kept for its return (`rememberSaveableStateHolder`); the map view is
   built again, as at a launch. The map keys are off with it (`MapKeys.mapShowing`), so a key reaches
   the card's button. Settings > Android Auto > "Show the map on the phone too"
