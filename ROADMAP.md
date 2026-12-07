@@ -1209,6 +1209,9 @@ off the list when it has been.
   with a reroute while the first strip downloads.
 - A paused drive never dead-reckons along the route when the GPS drops (SPEC 4.6, Tunnels,
   `tunnelReckonEligible`). Unit tests for the gate. Not yet seen paused in a parking garage.
+- A drive starts with the camera following the car after a simulated drive or a replay was
+  ended with the map panned or in the overview (SPEC 4.7a, `acrossDriveEdge`). Unit tests for the
+  state. Not yet seen on a phone.
 
 ### Open from the October 2026 audit
 

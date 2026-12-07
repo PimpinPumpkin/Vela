@@ -423,7 +423,8 @@ flat. The car screen runs the same zoom and turn on the phone's switch. The numb
 4.7, Framing.
 
 Start cuts to the car: the camera jumps to the nav zoom, flat, and tilts in with
-`NAV_START_TILT_TAU_S = 3` s. A flight down from the route overview loads a set of tiles at every
+`NAV_START_TILT_TAU_S = 3` s. A pan or overview left from the drive before, a simulated drive or a
+replay ended with the map moved, is cleared at every start, however the drive began. A flight down from the route overview loads a set of tiles at every
 zoom it crosses. On a Pixel 4a, seconds 2 to 4 after Start ran 6 to 20 fps flying and 29 to 59
 cutting.
 

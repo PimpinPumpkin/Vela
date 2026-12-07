@@ -4179,7 +4179,9 @@ Measured and not worth doing:
 Frame rates are a Pixel 4a on a demo drive, per second from Start.
 
 - The drive starts with a cut. Its first camera move is a `moveCamera` to the car at the nav
-  zoom, tilt 0, and the tilt eases to 55 with `NAV_START_TILT_TAU_S` (3 s). A flight from the
+  zoom, tilt 0, and the tilt eases to 55 with `NAV_START_TILT_TAU_S` (3 s). Every start, from the
+  phone, the car, a simulated drive, a replay or a resume, clears a pan or overview left from the
+  drive before (`acrossDriveEdge`), so the camera follows from the first frame. A flight from the
   route overview places a tile set at every zoom it crosses: seconds 2 to 4 ran 6 to 20 fps
   flying and 29 to 59 cutting. A 0.55 s tilt ease has one second at 5 to 9 fps.
 - The overview and the way back are cuts too. A fresh Overview press `moveCamera`s to the fit;

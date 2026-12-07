@@ -269,7 +269,7 @@ internal class NavController(
                         navDestAddress = ns.destinationAddress,
                         arrivedDistanceMeters = ns.tripDistanceMeters,
                         arrivedSeconds = ns.tripElapsedSeconds,
-                    )
+                    ).acrossDriveEdge(started = ns.navigating && !it.navigating)
                 }
                 // Local-only nav breadcrumbs (no-op unless Diagnostics is opted in): a
                 // start/arrival trail + per-drive distance & time, so an exported session shows
@@ -1871,6 +1871,13 @@ internal class NavController(
 
 /** How long a resume waits for a fix newer than the launch seed before routing from the seed. */
 private const val RESUME_FRESH_FIX_WAIT_MS = 8_000L
+
+/** The drive's own screen state as a drive starts ([started]), whoever started it: the phone, the
+ *  car screen, a simulated drive, a trip replay or a resume. Every drive starts with the camera
+ *  following the car: a pan or the overview left over from a simulated drive or a replay ended
+ *  while the map was moved started the next drive with the camera loose. */
+internal fun MapUiState.acrossDriveEdge(started: Boolean): MapUiState =
+    if (started) copy(navCameraDetached = false, inNavOverview = false) else this
 
 /** Tunnel dead reckoning runs ([NavController.tunnelDeadReckonLoop]): a live drive on its route, not
  *  paused, whose guidance feed ([lastNavFedMs]) has been quiet longer than
