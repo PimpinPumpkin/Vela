@@ -137,19 +137,28 @@ object SpeechText {
      * ever sees it. Same approach as the street ordinals above: fix the TEXT, do not fight the G2P.
      *
      * English only, and only where the whole token is a time: a bare "12:05" in other prose is rare
-     * and reading it as a clock is right anyway. A minute of 00 is dropped, the way people say it.
+     * and reading it as a clock is right anyway. With AM or PM a minute of 00 is dropped, the way
+     * people say it ("six PM"). On the 24-hour clock, which has no AM or PM, the hour alone read as
+     * a count, so 00 minutes are "hundred" ("21:00" is "twenty one hundred", "09:00" "oh nine
+     * hundred"), midnight is "midnight", and hour 0 is "zero" ("00:30" is "zero thirty").
      */
     fun spokenClock(text: String): String =
         CLOCK.replace(text) { m ->
             val h = m.groupValues[1].toInt()
             val min = m.groupValues[2].toInt()
             val suffix = m.groupValues[3]
+            if (suffix.isBlank() && min == 0) {
+                if (h == 0) return@replace "midnight"
+                val oh = if (m.groupValues[1].length == 2 && h < 10) "oh " else ""
+                return@replace "$oh${twoDigitCardinal(h)} hundred"
+            }
+            val hour = if (h == 0) (if (suffix.isBlank()) "zero" else "twelve") else twoDigitCardinal(h)
             val minuteWords = when {
                 min == 0 -> ""
                 min < 10 -> " oh ${CARD[min]}"
                 else -> " ${twoDigitCardinal(min)}"
             }
-            (twoDigitCardinal(h) + minuteWords + if (suffix.isBlank()) "" else " $suffix").trim()
+            (hour + minuteWords + if (suffix.isBlank()) "" else " $suffix").trim()
         }
 
     /** 0-99 as words: the hour and minutes of a clock time, the pairs of a route number. */

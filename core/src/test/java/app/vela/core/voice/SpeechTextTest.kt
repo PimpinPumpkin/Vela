@@ -271,6 +271,18 @@ class SpeechTextTest {
         assertEquals("ten thirty AM", SpeechText.spokenClock("10:30 AM"))
     }
 
+    @Test fun `a 24-hour time on the hour and at midnight keeps its hour`() {
+        // With no AM or PM, the hour alone read as a count, and hour 0 read as nothing.
+        assertEquals("twenty one hundred", SpeechText.spokenClock("21:00"))
+        assertEquals("oh nine hundred", SpeechText.spokenClock("09:00"))
+        assertEquals("midnight", SpeechText.spokenClock("00:00"))
+        assertEquals("zero thirty", SpeechText.spokenClock("00:30"))
+        assertEquals("zero oh five", SpeechText.spokenClock("00:05"))
+        assertEquals("twelve thirty AM", SpeechText.spokenClock("0:30 AM"))
+        assertEquals("Davis Food Co-op closes at midnight and you arrive around twenty three forty",
+            SpeechText.spokenClock("Davis Food Co-op closes at 00:00 and you arrive around 23:40"))
+    }
+
     @Test fun `it only rewrites what is actually a clock`() {
         assertEquals("a 1:5 slope", SpeechText.spokenClock("a 1:5 slope"))
         assertEquals("ratio 30:70", SpeechText.spokenClock("ratio 30:70"))

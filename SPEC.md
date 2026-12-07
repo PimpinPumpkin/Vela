@@ -7900,8 +7900,11 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   and by a focus loss, as a line playing is (`FocusLead`).
 - Text is fixed before the phonemizer. `SpeechText.spokenNumbers` expands three-digit street
   ordinals ("128th" as "one twenty eighth", space not hyphen). `SpeechText.spokenClock`
-  (English) spells out clock times, which otherwise read as a measurement. A new spoken string
-  with numbers, units or punctuation needs the same look, and a test.
+  (English) spells out clock times, which otherwise read as a measurement. With AM or PM a time
+  on the hour drops its minutes ("six PM"); on the 24-hour clock the hour alone read as a count,
+  so it is "twenty one hundred" ("09:00" is "oh nine hundred"), 00:00 is "midnight" and hour 0 is
+  "zero" ("zero thirty"). A new spoken string with numbers, units or punctuation needs the same
+  look, and a test.
 - `expandForSpeech` (English) puts a comma before " toward " and speaks route refs written with
   a space or a hyphen. Only the spoken text changes: the banner, the road pill and the car
   screen keep "I 280" and "CA 113". An Interstate is "I 80", as Google says it, and "Interstate
