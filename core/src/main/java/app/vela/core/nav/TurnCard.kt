@@ -112,12 +112,13 @@ object TurnCard {
             val label = "Exit ${it.groupValues[1]}"
             if (seen.add(label.lowercase())) out.add(CardSign(isExit = true, label = label))
         }
-        explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.let { shortQualifiers(it) }?.takeIf { it.isNotBlank() && !isHistoricRef(it) }?.let {
+        explicitRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.let { shortQualifiers(it) }?.takeIf { it.isNotBlank() && !isHistoricRef(it) && !isRouteId(it) }?.let {
             if (seen.add(routeKey(it))) out.add(CardSign(isExit = false, label = it))
         }
         ROUTE_RE.findAll(text).forEach { m ->
-            // "US 40 Hist" is a historic route, not signed as US 40 today: no shield.
-            if (HIST_AFTER.matchesAt(text, m.range.last + 1)) return@forEach
+            // "US 40 Hist" is a historic route, not signed as US 40 today: no shield. A road's ID
+            // ("CO 10000") is on no sign either.
+            if (HIST_AFTER.matchesAt(text, m.range.last + 1) || isRouteId(m.value)) return@forEach
             val label = shortQualifiers(m.value.trim().replace(WS_RUN, " ").uppercase())
             val k = routeKey(label)
             // A bare "Hwy 71" in a name says no system: it is the route the card already shields with
@@ -181,10 +182,11 @@ object TurnCard {
 
     /** The shield of the road being driven, beside the distance: none while rerouting, on a
      *  swiped-ahead step ([previewing], whose card is about a turn down the road and not where the
-     *  car is), for a historic route, or for one the turn's own badges already show. */
+     *  car is), for a historic route, for a road's ID ([isRouteId]), or for one the turn's own
+     *  badges already show. */
     fun currentShield(currentRef: String?, rerouting: Boolean, signs: List<CardSign>, previewing: Boolean = false): String? =
         if (rerouting || previewing) null else currentRef?.trim()?.replace(WS_RUN, " ")?.uppercase()?.takeIf { c ->
-            c.isNotBlank() && !isHistoricRef(c) && signs.none { routeKey(it.label) == routeKey(c) }
+            c.isNotBlank() && !isHistoricRef(c) && !isRouteId(c) && signs.none { routeKey(it.label) == routeKey(c) }
         }
 
     // ---- Lanes ----
@@ -428,7 +430,7 @@ object TurnCard {
      */
     fun carCueTexts(m: Maneuver, note: String, strings: NavStrings = NavStringsRegistry.current()): CueTexts {
         val said = RoadNameShort.inText(strings.cue(m.instruction), m.road)
-            .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(RoadNameShort::shorten) ?: m.ref?.takeIf { it.isNotBlank() } ?: " " }
+            .ifBlank { m.road?.takeIf { it.isNotBlank() }?.let(RoadNameShort::shorten) ?: signedRef(m.ref)?.takeIf { it.isNotBlank() } ?: " " }
         // A turn OpenStreetMap bans that Google's route keeps (TurnBans) says so on the car too.
         val noted = { s: String -> if (m.mayBeBanned && note.isNotBlank()) "$s ($note)" else s }
         val keepsSentence = m.type == ManeuverType.DEPART || m.type == ManeuverType.ARRIVE ||
@@ -460,7 +462,7 @@ object TurnCard {
                 for (k in dests.size - 1 downTo 1) shorter += head + dests.take(k).joinToString(", ") to false
                 for (k in dests.size downTo 1) shorter += dests.take(k).joinToString(" / ") to true
             }
-            else -> roadLed(m.ref)
+            else -> roadLed(signedRef(m.ref))
         }
         val texts = arrayListOf(said)
         var place = if (cueLeads) 0 else -1

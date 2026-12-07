@@ -40,7 +40,8 @@ object RouteShields {
         val stretches = ArrayList<Stretch>()
         fun add(fromM: Double, toM: Double, ref: String?) {
             if (toM <= fromM) return
-            val r = ref?.trim().orEmpty()
+            // A road's ID ([isRouteId]) is no number: its stretch gets no shield.
+            val r = signedRef(ref?.trim()).orEmpty()
             val last = stretches.lastOrNull()
             if (last != null && key(last.ref) == key(r) && kotlin.math.abs(last.toM - fromM) < 1.0) last.toM = toM
             else stretches += Stretch(fromM, toM, r)

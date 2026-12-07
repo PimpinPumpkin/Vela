@@ -254,9 +254,11 @@ object RoadNameTiles {
      * system apart (`network` "us-interstate", `route_1_network` "US:CA"): "I 80", "US 50",
      * "CA 99", "ON 401". A bare number read as a route had no shield and no compass letter. A ref
      * that already has its letters ("CR J8", "I 80 Business") and any other network stay as they are.
+     * A road's ID is dropped (`isRouteId`).
      */
     internal fun tileRef(ref: String?, network: String?, route1: String?): String? {
         val r = ref?.trim()?.takeIf { it.isNotEmpty() } ?: return ref
+        if (app.vela.core.nav.isRouteId(r)) return null
         if (!r.first().isDigit()) return r
         // "US:CA" or "CA:ON": the state or province code, two letters.
         val region = route1?.split(':')?.getOrNull(1)?.takeIf { it.length == 2 && it.all(Char::isUpperCase) }

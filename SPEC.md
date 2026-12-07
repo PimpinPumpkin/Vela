@@ -3045,7 +3045,14 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   exit leaves that road, and the card read it as the road ahead; a sign that names the road still
   gives its shield ("Take exit 52 to stay on I 80"). A
   historic route ("US 40 Hist", `isHistoricRef`) gets no shield, on the maneuver or as the
-  current road: it is not signed as the route, and Google's card shows none. The card's
+  current road: it is not signed as the route, and Google's card shows none. A ref whose number
+  runs to five digits or more (`isRouteId`, `ROUTE_ID_DIGITS`; "CO10000") is a road's ID: US and
+  Canadian route numbers have at most four digits and a letter, and a county road's ID whose
+  prefix was also a state's code drew a state shield. It is no route anywhere: no shield on the
+  card or the map, nothing in the road pill or the car's road name, and no "onto" in the step's
+  words or voice. The open router's, Valhalla's and the offline router's steps and the tile names
+  drop it where it comes in (`signedRefList`, `signedRef`), and the card, the pill and the map
+  shields skip it too. Dial `routeIdDigits` (11.5). The card's
   "then" row skips a roundabout's own exit step and shows the maneuver after it at the summed
   distance, and swiping ahead or back passes over that step (`CardSteps`, `core/nav`). The glance
   screen and the car's "then" follow the same rule.
@@ -6588,8 +6595,8 @@ Fiord's `highway_ref`): every numbered road in view carried them, the other carr
 The driven road gets its own instead (`core/nav/RouteShields`, layer `vela-nav-shields`): from
 the steps' refs and mid-leg renames, one shield `FIRST_AFTER_M` (350 m) into each numbered
 stretch of `MIN_STRETCH_M` (900 m) or more, then every `EVERY_M` (1,600 m), none within
-`END_CLEAR_M` (300 m) of its end. A business or alternate route (`routeQualifier`) gets none,
-and a letter written against the number stays ("31W"). Computed once per route in
+`END_CLEAR_M` (300 m) of its end. A business or alternate route (`routeQualifier`) and a road's
+ID (`isRouteId`) get none, and a letter written against the number stays ("31W"). Computed once per route in
 `MapSurface`, drawn with the same images, placed under the signs and callouts so those win a
 collision. Hidden in the overview with the other `vela-nav-` layers.
 
@@ -8776,7 +8783,8 @@ or last chip scrolls the row all the way to that end.
   Autoroute, Autostrada, Autopista, Autovia or Autobahn), or where the name only says the
   number again ("State Route 9"). An expressway, a parkway or a turnpike keeps its name. The
   number stays on the turn card as the current road's chip. With Road numbers first
-  (`RoadNumbers`, issue #836) the number wherever there is one.
+  (`RoadNumbers`, issue #836) the number wherever there is one. A road's ID (`isRouteId`) is no
+  number, and a name that is only one is no name.
 - The road a direction names ("Turn right onto X") is `instructionRoad(name, ref)`: the name,
   the number where there is no name, and the number wherever there is one with Road numbers
   first. `RouteGeometry`, `LineNamer` and `ObfRouteEngine` call it as they phrase a step, so
@@ -9868,6 +9876,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadNameSpacingMax` | 1500 | not under `roadNameSpacingClose` | adb-only | `VelaMapView.kt` | street-name spacing at z21 |
 | `roadSnapOff` | 0 | switch | remote+adb | `VelaMapView.kt` | 1 stops moving the fix onto the road on a drive with no route (`RoadSnap`) |
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
+| `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |

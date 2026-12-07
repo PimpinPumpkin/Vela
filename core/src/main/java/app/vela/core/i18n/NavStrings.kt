@@ -558,7 +558,7 @@ private val EN_TOWARD_INTERSTATE = Regex("""\b([Tt]oward) I[ -](\d+)""")
 private val EN_INTERSTATE = Regex("""\bI[ -](\d+)""")
 private val EN_US_HYPHEN = Regex("""\bUS-(\d+)""")
 private val EN_STATE_ROUTE = Regex("""\b(?:${(app.vela.core.nav.STATE_PROVINCE + "SR").joinToString("|")}) (\d{1,4})\b""")
-private val EN_STATE_ROUTE_HYPHEN = Regex("""\b[A-Z]{2}-(\d+)""")
+private val EN_STATE_ROUTE_HYPHEN = Regex("""\b[A-Z]{2}-(\d{1,4})(?!\d)""")
 
 /** Where a name starts, for [EN_NAME_TITLE] and [EN_DOTTED_DIRECTION]: the start of the line, or
  *  after a lowercase word ("onto", "toward"), a number ("1451 St Johns Road") or a comma, colon,

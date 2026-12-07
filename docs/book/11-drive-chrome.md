@@ -58,7 +58,9 @@ letter keeps it ("US 31W" and "US 31E" are two shields), a business or alternate
 banner on a plain chip ("I 80 BUS") and is not the main line's shield, and a frontage road gets
 none. "NE 2" is Nebraska's route; "NW 48th St" and "SW 3 Rd" are streets. An exit's shields come
 from its sign: the number of the road being left is not drawn as the road the exit leads to. A
-historic route such as Historic US 40 gets no shield. Lanes sit on a darker strip across the card's foot.
+historic route such as Historic US 40 gets no shield, and neither does a road's ID: a ref whose
+number has five digits or more ("CO10000") is on no sign, so the card, the map, the road pill and
+the voice leave it out. Lanes sit on a darker strip across the card's foot.
 The lane arrows are Google's, measured off its card. Every arrow a lane allows is drawn whole from
 the lane's center and they lie over one another, the lit one on top, so a straight-or-right lane
 is a straight arrow with the right arrow's bend coming off its shaft, and a turn looks the same in

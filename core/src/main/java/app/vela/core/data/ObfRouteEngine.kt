@@ -382,6 +382,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                 val name = obj.getName()?.takeIf { it.isNotBlank() }
                 val ref = runCatching { obj.getRef(null, false, forward) }.getOrNull()
                     ?.takeIf { it.isNotBlank() }?.split(';', ',')?.first()?.trim()?.takeIf { it.isNotEmpty() }
+                    .let { app.vela.core.nav.signedRef(it) }
                 val dest = runCatching { obj.getDestinationName(null, false, forward) }.getOrNull()?.takeIf { it.isNotBlank() }
                 val road = app.vela.core.nav.instructionRoad(name, ref)
                 val type = if (isFirst) ManeuverType.DEPART else spokenType(turn!!)

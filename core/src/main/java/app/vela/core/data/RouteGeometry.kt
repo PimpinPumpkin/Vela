@@ -435,7 +435,7 @@ object RouteGeometry {
             steps.mapIndexedNotNull { i, s ->
                 val here = along
                 along += s["distance"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-                val prevRef = steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull
+                val prevRef = app.vela.core.nav.signedRefList(steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull)
                 osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1)) { cornerAt(poly, cum, here) }
                     ?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
             }
@@ -1557,7 +1557,8 @@ object RouteGeometry {
         // Dropping it (the old bug) left highway steps nameless → generic "take the exit" AND no shield
         // (the banner parses shields out of the instruction text). `destinations` is where a ramp goes
         // ("I-80 East: Sacramento"). road = name ?: ref so surface streets read by name, highways by shield.
-        val ref = s["ref"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        // A road's ID among the numbers ("CO10000") is on no sign: it is left out (isRouteId).
+        val ref = app.vela.core.nav.signedRefList(s["ref"]?.jsonPrimitive?.contentOrNull)
         val dest = s["destinations"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val exits = s["exits"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         // A road with several route numbers ("US 50;I 80 Business") is said by its first, the one

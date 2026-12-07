@@ -753,7 +753,9 @@ object ValhallaRouter {
                 // (end-to-end study, 2026-10-02). The enter step reads the exit step's names.
                 val exitStep = if (vType == 26) mans.getOrNull(i + 1)?.takeIf { it["type"]?.jsonPrimitive?.intOrNull == 27 } else null
                 val nameSrc = exitStep ?: m
+                // A road's ID ("CO10000") is no name and no route number (isRouteId).
                 val names = (nameSrc["begin_street_names"] ?: nameSrc["street_names"])?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+                    .filterNot { ROUTE_NUMBER.containsMatchIn(it) && app.vela.core.nav.isRouteId(it) }
                 // A route number among the names ("US 50" beside "Capital City Freeway") is the
                 // shield; the first real name is the road. A road with only a number keeps it.
                 // (Not a heritage designation: "US 40 Historic" on a downtown street is on no sign.)

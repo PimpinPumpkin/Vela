@@ -1231,7 +1231,7 @@ object NavEngine {
         if (left < maxOf(CONTINUE_MIN_M, farM + v * BAND_MERGE_S)) return null
         val length = nav().spokenLength(left, imperial)
         if (!sameRoadTo(ms, next, traveled)) return nav().continueAhead(length)
-        val road = highwayLabel(ms, 0) ?: (dep.road ?: dep.ref)?.takeIf { it.isNotBlank() } ?: return null
+        val road = highwayLabel(ms, 0) ?: (dep.road ?: signedRef(dep.ref))?.takeIf { it.isNotBlank() } ?: return null
         return nav().continueFor(road, length)
     }
 

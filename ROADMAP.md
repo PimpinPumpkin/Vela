@@ -1137,6 +1137,9 @@ off the list when it has been.
   "I 280" said "I two eighty", "Interstate 80" after "toward", "CA 113" as "State Route one
   thirteen". Unit tests and Whisper transcripts of the HFC voice on a desktop. Not yet heard on a
   phone or a drive, nor through a phone's own speech engine.
+- A ref whose number has five digits or more is a road's ID, never a route (SPEC 4.6,
+  `isRouteId`, dial `routeIdDigits`): no shield on the card or the map, no road pill, no spoken
+  number. Unit tests and the recorded-drive replay. Not yet seen on a phone or a drive.
 - An exit whose sign names both directions of a route keeps its number and takes the direction
   and towns of the fork past it (SPEC 4.2, `disambiguateDest`). Unit tests. Not yet heard on a drive.
 - A fork toward a business route of the road being driven keeps its sign, not "stay on" (SPEC 4.2,

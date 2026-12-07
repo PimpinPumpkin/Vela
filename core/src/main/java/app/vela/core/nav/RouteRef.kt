@@ -41,7 +41,7 @@ fun parseRouteRef(label: String): RouteRef {
     val prefix = core.takeWhile { !it.isDigit() }.filter { it.isLetter() }.uppercase()
     val qualifier = routeQualifier(core)
     val type = when {
-        qualifier != null -> ShieldType.GENERIC
+        qualifier != null || isRouteId(core) -> ShieldType.GENERIC
         prefix == "I" -> ShieldType.INTERSTATE
         prefix == "US" || prefix == "USHWY" -> ShieldType.US_ROUTE
         prefix == "SR" || prefix == "HWY" || prefix in STATE_PROVINCE -> ShieldType.STATE
@@ -50,6 +50,43 @@ fun parseRouteRef(label: String): RouteRef {
     return RouteRef(type, number, dir, t, qualifier)
 }
 private val ROUTE_DIRECTION = Regex("""\s([NSEW])$""", RegexOption.IGNORE_CASE)
+
+/** A ref whose number runs to this many digits is a road's ID, never a signed route: US and
+ *  Canadian route numbers have at most four digits and a letter. */
+const val ROUTE_ID_DIGITS = 5
+
+/**
+ * True when [ref] is a road's ID and no route number on any sign: its number runs to
+ * [ROUTE_ID_DIGITS] digits or more ("CO10000"). Map data carries such IDs on county roads, and a
+ * two-letter prefix that is also a state's code read as a state route. The turn card, the shields
+ * along the line, the road pill, the car screen and the voice treat it as no route number at all.
+ * The dial `routeIdDigits` sets the count; 0 turns the rule off.
+ */
+fun isRouteId(ref: String?): Boolean {
+    if (ref.isNullOrEmpty()) return false
+    val min = routeIdDigits()
+    if (min <= 0) return false
+    var run = 0
+    for (c in ref) {
+        run = if (c in '0'..'9') run + 1 else 0
+        if (run >= min) return true
+    }
+    return false
+}
+
+/** [ref], or null when it is a road's ID ([isRouteId]). */
+fun signedRef(ref: String?): String? = ref?.takeUnless { isRouteId(it) }
+
+/** A router's list of route numbers ("US 50;I 80 Business") without the IDs in it; null when
+ *  none is left. */
+fun signedRefList(refs: String?): String? =
+    refs?.split(';')?.map { it.trim() }?.filter { it.isNotEmpty() && !isRouteId(it) }?.takeIf { it.isNotEmpty() }?.joinToString(";")
+
+/** The dial behind [isRouteId]: 0 is off, anything else is clamped to 5 to 12 digits. */
+private fun routeIdDigits(): Int {
+    val v = app.vela.core.config.CalibrationStore.latest.tune("routeIdDigits", ROUTE_ID_DIGITS.toDouble())
+    return if (v < 0.5) 0 else v.toInt().coerceIn(ROUTE_ID_DIGITS, 12)
+}
 /** A route number with the capital letter written against it, when no other letter follows. */
 private val ROUTE_NUMBER_IN = Regex("""\d+(?:[A-Z](?![A-Za-z]))?""")
 
@@ -167,9 +204,12 @@ object RoadNumbers {
 }
 
 /** The road a turn direction names ("Turn right onto X"): the name, or the number where there is
- *  no name; the number wherever there is one with [RoadNumbers] on. */
-fun instructionRoad(name: String?, ref: String?): String? =
-    if (RoadNumbers.preferred && !ref.isNullOrBlank()) roadLabel(name, ref) else name ?: ref
+ *  no name; the number wherever there is one with [RoadNumbers] on. A road's ID ([isRouteId]) is
+ *  no number. */
+fun instructionRoad(name: String?, ref: String?): String? {
+    val r = signedRef(ref)
+    return if (RoadNumbers.preferred && !r.isNullOrBlank()) roadLabel(name, r) else name ?: r
+}
 
 /**
  * What to call the road being driven, from its [name] and its route number [ref]. The name when
@@ -184,8 +224,9 @@ fun roadLabel(name: String?, ref: String?, heading: String? = null): String? =
     selectRoadLabel(name, ref, heading) { text, _ -> text }
 
 private inline fun <T> selectRoadLabel(name: String?, ref: String?, heading: String?, show: (text: String, fromRef: Boolean) -> T): T? {
-    val n = name?.trim()?.takeIf { it.isNotEmpty() }
-    val given = ref?.trim()?.takeIf { it.isNotEmpty() }
+    // A road's ID is no number to show, and neither is a name that is only one ([isRouteId]).
+    val n = name?.trim()?.takeIf { it.isNotEmpty() && !(isRouteId(it) && isBareRouteLabel(it)) }
+    val given = signedRef(ref?.trim()?.takeIf { it.isNotEmpty() })
     // A router can send "I 80 East" as the number, as the name, or as both.
     if (given == null) {
         val (route, letter) = splitHeading(n)
