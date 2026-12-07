@@ -721,8 +721,10 @@ class NavSession @Inject constructor(
         // Consume a failed-reroute latch clear HERE, on the location thread, so the engine
         // computes FROM the cleared state (4 more deviated fixes → natural retry) — clearing it
         // from the reroute coroutine raced this frame's state write and could be silently undone.
+        // The car stays off the route while the hits rebuild (NavState.retryReroute): the card
+        // keeps "Rerouting" and the old route's lines stay muted until the retry asks.
         val nav = if (pendingLatchClear.compareAndSet(true, false)) {
-            s.nav.copy(offRoute = false, offRouteHits = 0)
+            s.nav.copy(offRouteHits = 0, retryReroute = s.nav.offRoute)
         } else {
             s.nav
         }

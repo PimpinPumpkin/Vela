@@ -518,7 +518,15 @@ object NavEngine {
             moving && straightPast && offDist > offRouteM * 0.25 -> state.offRouteHits + 2
             else -> state.offRouteHits + 1
         }
-        val offRoute = offHits >= OFF_ROUTE_HITS
+        // RETRYING A REROUTE THE SESSION COULD NOT START (inside its cooldown, or after a failed
+        // fetch): the session sets the hit count back to 0 ([NavState.retryReroute]) so that a few
+        // more deviated fixes ask again. The car is still off the route meanwhile: set back to
+        // "on the route" too, the card showed the old route's turn on every other fix of a
+        // reroute's cooldown and the old route's lines were no longer muted. Off it stays while
+        // the hits rebuild, or the car stands off the line; the retry asks when they are back.
+        val retrying = state.retryReroute && state.offRoute
+        val latched = offHits >= OFF_ROUTE_HITS
+        val offRoute = latched || retrying && (offHits > 0 || !moving && offDist > offRouteM)
         // Consecutive on-corridor+moving fixes — the SUSTAINED "back on the line" signal. offRoute clears
         // on ONE fix within OFF_ROUTE_M, which is too weak to justify abandoning an in-flight reroute (a
         // single spurious graze on a parallel/overlapping leg would kill a legitimate reroute). This counts
@@ -541,9 +549,10 @@ object NavEngine {
         val crowToDest = loc.distanceTo(maneuvers.last().location)
         val outsideDestZone = remaining > DEST_ZONE_M || crowToDest > DEST_ZONE_M
         var rerouteBlocked = state.rerouteBlocked
-        if (offRoute && !state.offRoute) {
+        if (offRoute && !state.offRoute || retrying && latched) {
             // Rising edge: fire, unless we're in the destination zone — then REMEMBER the
             // suppression, because the edge only happens once and the driver may keep going.
+            // A retry fires when its hits are back at the bar.
             if (outsideDestZone) events += NavEvent.RerouteNeeded else rerouteBlocked = true
         } else if (offRoute && rerouteBlocked && outsideDestZone) {
             // The suppressed excursion left the destination zone (wrong parking entrance that
@@ -1125,6 +1134,7 @@ object NavEngine {
             remainingDuration = remainingDuration(route, maneuvers, stepIndex, distToNext, remaining, approachLegM),
             offRoute = offRoute,
             offRouteHits = offHits,
+            retryReroute = retrying && offRoute && !latched,
             onRouteStreak = onRouteStreak,
             spoken = spoken,
             traveledM = traveled,

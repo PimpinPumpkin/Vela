@@ -510,8 +510,10 @@ recheck and a stops edit go through the same check.
 If two moving fixes in a row are back on the original line while the fetch is out, the new route
 is thrown away when it lands.
 
-A failed attempt, and a request the cooldown dropped, both clear the off-route latch on the
-location thread. The next few off-route fixes then ask again, so a failure never ends rerouting.
+A failed attempt, and a request the cooldown dropped, both set the off-route count back to zero
+on the location thread. The next few off-route fixes then ask again, so a failure never ends
+rerouting. The drive stays off the route meanwhile, so the turn card keeps "Rerouting" and the
+old route's lines stay unsaid.
 
 The first attempt of a burst plays a falling two-note chime, says "Rerouting" and buzzes. The
 retries after it are silent. Every attempt writes a line to the diagnostics ring and the

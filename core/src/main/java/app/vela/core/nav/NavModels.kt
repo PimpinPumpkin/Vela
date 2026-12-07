@@ -10,6 +10,8 @@ data class NavState(
     val remainingDuration: Double = 0.0,
     val offRoute: Boolean = false,
     val offRouteHits: Int = 0,
+    val retryReroute: Boolean = false, // the session set the hits back to ask again for a reroute it could
+                                       // not start: [offRoute] holds while the hits rebuild (NavEngine.update)
     val arrived: Boolean = false,
     val spoken: Set<Int> = emptySet(), // prompt band SLOTS (0=far, 1=near) already spoken this step —
                                        // slots, not meters: the thresholds scale with live speed

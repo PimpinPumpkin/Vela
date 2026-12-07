@@ -3247,8 +3247,13 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   than its deadline plus the grace is abandoned and a new one starts. The fetch runs on an
   unstructured scope: `withTimeoutOrNull` cannot interrupt a blocked socket read or the
   on-device search, and a fetch stuck there would otherwise block every later reroute.
-- A failed fetch clears the off-route latch on the location thread, and so does a request the
-  cooldown turned away, so the next deviated fixes ask again.
+- A failed fetch sets the off-route hit count back to 0 on the location thread, and so does a
+  request the cooldown turned away, so the next deviated fixes ask again: the request goes out
+  when the hits are back at `OFF_ROUTE_HITS` (`NavState.retryReroute`). The car stays off the
+  route meanwhile, while the hits rebuild or it stands off the line. Set back to "on the route"
+  as well, the car card and the wake screen (`CardSteps.offLine`) flipped between "Rerouting"
+  and the old route's turn every other fix of a cooldown, and the old route's lines were no
+  longer muted on those fixes.
 - The first `REROUTE_ESCALATE_AFTER` attempts are urgent: one try per source, a budget of the
   deadline minus the finish reserve, shorter hybrid waits, no lane detail, and no via-snap
   unless an avoid is on. After that the three-try ladder runs under the longer deadline. The
