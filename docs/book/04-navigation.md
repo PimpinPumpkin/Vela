@@ -949,6 +949,10 @@ today's code would show on the drive's own inputs and lists every one that diffe
 drive showed, so a card that changes is seen before it ships. The voice's light and lane lines
 come back from the recorded marks too.
 
+On a phone, a mock drive of a recorded trip (`scripts/mockdrive/MockDrive.java`) sends the
+trip's fixes as they were recorded, and with the trip's nav trace named by an adb dial the arrow
+turns at the drive's recorded rate, not the still phone's (SPEC 4.10, gyro playback).
+
 ## Limits
 
 - Paused, the distance left stays the route's remaining distance, because Vela cannot know how

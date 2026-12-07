@@ -344,7 +344,10 @@ the phone is being pushed sideways: a car turning at speed pushes, a mount twist
 The camera leads the arrow by a third of a second of the measured turn, inside the same limits.
 The nav trace's `gyro_dps` column says which way each frame was drawn, and `camera_target_deg`
 where the camera was aiming. A trip saved with the trace on keeps that drive's trace, and
-sharing trips from the list sends it with them.
+sharing trips from the list sends it with them. A phone lying on a desk feels no turn, so a mock
+drive of a recorded trip can play that trace's yaw rate to the arrow instead (gyro playback, SPEC
+4.10): MockDrive sends the trip's fixes as they were recorded and starts the trace's clock with
+the first one.
 
 Between fixes the arrow glides along the route, so at a corner a car drives straight through it
 went round the turn for a second or two. With the gyroscope on, the arrow waits at a sharp

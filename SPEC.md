@@ -4636,6 +4636,20 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   from before 2026-12-06 saved its start block before `NavSession.start` added the arrival's side,
   so it can end in a bare arrival where the drive said the side; the summary's side is the one
   `withArrivalSide` gives.
+- Gyro playback, for a mock drive of a recorded trip on a phone lying still: with
+  `debug.vela.tune.gyroTrace` naming a nav trace (14.2), the drive arrow's yaw rate is that
+  trace's `gyro_dps` at the trace's time instead of the gyroscope's reading (`YawSource`,
+  `GyroPlayback`; a row stands for 250 ms, and a row with none leaves the arrow on the road
+  ahead), and the accelerometer cap is not applied. The trace's clock is
+  `debug.vela.tune.gyroTraceAt`, the `elapsedRealtime` at which its `t_ms` 0 falls; until it is
+  set the arrow follows the road. `scripts/mockdrive/MockDrive.java` given a trip file plays its
+  GPS fixes as recorded (speed, bearing, accuracy, spacing) and sets `gyroTraceAt` at the first,
+  so the trace lines up with the fixes within a fix's age. The recipe: push the trip to
+  `/data/local/tmp/trip.csv` and its trace into the app's external files folder
+  (`/sdcard/Android/data/app.vela/files/gyro.csv`), `setprop debug.vela.tune.gyroTrace gyro.csv`,
+  hold the mock at the trip's first fix, start the drive in Vela (the dial is read when the drive
+  starts), then run MockDrive on the trip; clear both properties afterwards. The dial also takes a
+  path, or the id of a trip whose trace is on the phone.
 - Demo drive (pref `demo_drive`, off by default): `DemoTrace.fromRoute` turns a planned route
   into one `ReplayFix` per second and runs it down the same hermetic path. The drive keeps a
   realistic pace: each step at its length over its time (4.5 to 38 m/s; the route's average or
@@ -9548,6 +9562,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
 | `gpsBrakeBelow` | 20 | 0 to 40 | remote+adb | `VelaMapView.kt` | m/s under which `gpsBrake` acts |
 | `gyroCourse` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow turns with the gyroscope between fixes; 0 off. Read every 2 s |
+| `gyroTrace` | unset | none | adb-only | `GyroTurn.kt` | a nav trace (a path, a file in the app's external files folder, or a trip id) whose `gyro_dps` turns the drive arrow in place of the gyroscope (gyro playback, 4.10); read when a drive starts |
+| `gyroTraceAt` | unset | none | adb-only | `GyroTurn.kt` | the `elapsedRealtime` in ms at which the played trace's `t_ms` 0 falls; MockDrive sets it at a trip's first fix |
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
@@ -9837,7 +9853,7 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   (`hold=`, meters along the route, NaN for none), and each fix the puck takes (its
   along-route meters, speed and age), also goes to logcat as `VelaNavTrace` on the
   `elapsedRealtime` clock, which `scripts/mockdrive/lagcheck.py` lines up with MockDrive's send
-  times.
+  times. A trip's trace can turn the arrow on a mock drive of that trip (gyro playback, 4.10).
 
 ### 14.3 Sharing a trip
 

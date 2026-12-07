@@ -1874,12 +1874,17 @@ fun VelaMapView(
     }
 
     // The car's rate of turn for the gyroscope-turned arrow (GyroTurn, Settings > Diagnostics):
-    // [rate in deg/s, elapsedRealtime of the reading]. Only while that switch is on in a live drive.
-    val gyroYaw = remember { doubleArrayOf(Double.NaN, 0.0) }
+    // [rate in deg/s, elapsedRealtime of the reading, 1 when it is played from a nav trace]. Only
+    // while that switch is on in a live drive. With the adb dial gyroTrace the rate is a recorded
+    // trace's, played by time (YawSource), for a mock drive on a phone lying still.
+    val gyroYaw = remember { doubleArrayOf(Double.NaN, 0.0, 0.0) }
     LaunchedEffect(navMode, replaying, app.vela.ui.GyroTurn.on.value) {
         gyroYaw[0] = Double.NaN
+        gyroYaw[2] = 0.0
         if (!navMode || replaying || !app.vela.ui.GyroTurn.on.value) return@LaunchedEffect
-        motionProvider.yawRate().collect { r ->
+        val played = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.vela.ui.YawSource.playback(context) }
+        gyroYaw[2] = if (played != null) 1.0 else 0.0
+        app.vela.ui.YawSource.rates(motionProvider.yawRate(), played).collect { r ->
             gyroYaw[0] = r.toDouble()
             gyroYaw[1] = android.os.SystemClock.elapsedRealtime().toDouble()
         }
@@ -3828,7 +3833,8 @@ fun VelaMapView(
                         aheadM = maxOf(GYRO_ENV_AHEAD_MIN_M, navPuck.speed * GYRO_ENV_AHEAD_S), out = env)
                     val gh = navPuck.gyro
                     // Capped at the turn the sideways push allows, so a twisting mount is clipped.
-                    val cap = if (android.os.SystemClock.elapsedRealtime() - worldAccelAt[0] > GYRO_FRESH_MS) null
+                    // Not for a played trace: the phone's accelerometer did not ride that drive.
+                    val cap = if (gyroYaw[2] == 1.0 || android.os.SystemClock.elapsedRealtime() - worldAccelAt[0] > GYRO_FRESH_MS) null
                         else app.vela.core.location.GyroHeading.accelCapDps(
                             kotlin.math.hypot(worldAccel[0].toDouble(), worldAccel[1].toDouble()), navPuck.speed)
                     val course = navPuck.fixCourse.takeIf {
