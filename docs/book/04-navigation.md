@@ -7,6 +7,8 @@ and a voice. On a trip with stops the bar's figures are for the next stop, named
 with the whole trip on a line below. Around them:
 
 - Pause, in the bottom bar. While paused the route line turns lavender.
+- On a trip with stops, "Arrived at <stop>" with a Continue button on the turn card at each stop.
+  The next leg starts on Continue, after 30 seconds, or when you drive off.
 - A faster-route offer that settles itself after ten seconds.
 - A step list that opens on the step you are on, with a divider at every stop.
 - The name of the road you are on.
@@ -752,13 +754,39 @@ Pause is in the bottom bar and on the notification beside End, since the phone i
 cradle when the driver decides to pull in. The car screen shows "Paused" in place of the turn
 card but has no Pause button of its own: its strip is the voice button and End, as Google's is.
 
+The wait at a stop (below) is this hold too, with its own ways out instead of auto-resume.
+
 ### Stops
 
 A stop counts as passed when progress comes within `STOP_ARRIVE_TOL_M = 25` of its mark on the
-route, and the voice says "You've reached <stop>". The same words show in the status card under
-the turn card for 8 seconds, with the voice muted too, and the phone gives a short buzz then a
-long one when "Vibrate on turns" is on for the travel mode (`NavSession.onStopReached`,
+route, and the voice says "You've reached <stop>". The phone gives a short buzz then a long one
+when "Vibrate on turns" is on for the travel mode (`NavSession.onStopReached`,
 `Haptics.stopReached`). The destination keeps its own arrival card.
+
+Then the drive waits at the stop before the next leg: the turn card shows "Arrived at <stop>"
+with the flag and Continue, the voice says nothing more, and the line ahead is drawn as a paused
+drive's. Unlike a pause, the screen stays on and over the lock screen, so the card can be seen. The wait is a pause (above) that ends on its own:
+
+```
+STOP_CONTINUE_S = 30   // the wait; Continue fills up across it (dial stopContinueS, 0 = no wait)
+STOP_LEAVE_M    = 50   // a moving car this far from the stop and its point on the line has driven off
+AUTO_RESUME_HITS = 3   // or this many moving fixes in a row once the car has stood still
+```
+
+Continue (on the card, the car or the notification) starts the next leg at once, and so does
+Resume. The leg starts the way a resume does: off the route it reroutes once, on it the step
+ahead is said with its distance ("In 300 meters, turn left onto Oak Avenue"). The time is the
+drive's own, so the leg starts with the screen off or with only the car screen up. A car that
+keeps going is guided again 50 m past the stop. One still braking into the stop is not taken for
+one leaving it: moving counts only once the car has stood still. The lines of the fix that
+reached the stop belong to the next leg and wait with it; a reroute or re-check in flight is
+dropped, since it was planned through the stop. A stops edit or the lights landing during the
+wait keep it.
+
+No wait for a silent stop, a stop reached by coming near its pin (the car only passed close to
+it), the destination, or a walk or a ride, whose next turn can come within the wait. With the
+dial at 0 there is no wait, and the status card under the turn card says "You've reached <stop>"
+for 8 seconds.
 
 The voice also says a stop is coming, the way it says the destination is:
 
@@ -794,12 +822,12 @@ LOT_DEST_BACK_M = 400   // the turn into a parking lot is looked for this far be
 
 The stop comes first. A step 100 m or more past the next stop (`stopFirstGapM`) says nothing
 until the stop is reached: "In 150 meters, Davis Food Co-op will be on your right", "You've
-reached Davis Food Co-op", then "In 300 meters, make a U-turn". The turn card shows the stop,
-with the distance to it and the step after it as its "Then". This is Google's order; without
-it a U-turn just past a stop is said before the stop and again after it. A step closer than that
-to the stop keeps its own lines, so driving through a stop does not leave its turn unsaid until
-the corner. Android Auto and the notification still show the step. The `stopFirst` dial turns
-this off.
+reached Davis Food Co-op", then, when the next leg starts, "In 300 meters, make a U-turn". The
+turn card shows the stop, with the distance to it and the step after it as its "Then". This is
+Google's order; without it a U-turn just past a stop is said before the stop and again after
+it. A step closer than that to the stop keeps its own lines, so driving through a stop does not
+leave its turn unsaid until the corner. Android Auto and the notification still show the step.
+The `stopFirst` dial turns this off.
 
 A stop's mark is where the drive counts it reached. On a trip with stops built on Google's line
 the mark is the end of the stop's leg, where Google's route arrives; on another route with

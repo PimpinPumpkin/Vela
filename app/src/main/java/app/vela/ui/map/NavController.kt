@@ -260,6 +260,7 @@ internal class NavController(
                     it.copy(
                         navigating = ns.navigating,
                         navPaused = ns.paused,
+                        navAtStop = ns.atStop,
                         // Every drive starts in the chosen orientation (heading-up unless
                         // Settings > Navigation says north-up, or Settings > Map keeps north up).
                         // The compass toggle is per-drive.

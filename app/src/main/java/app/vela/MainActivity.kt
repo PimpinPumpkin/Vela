@@ -78,11 +78,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Over the lock screen while a drive runs and is not paused (Settings > Navigation, on by
-        // default): the power button wakes the phone to the route, not the PIN prompt.
+        // Over the lock screen while a drive runs and is not paused, or waits at a stop (Settings >
+        // Navigation, on by default): the power button wakes the phone to the route, not the PIN prompt.
         lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(
-                vm.state.map { it.navigating && !it.navPaused }.distinctUntilChanged(),
+                vm.state.map { it.driveAwake }.distinctUntilChanged(),
                 androidx.compose.runtime.snapshotFlow { app.vela.ui.LockScreenNav.on.value },
             ) { driving, on -> driving && on }.distinctUntilChanged().collect { show ->
                 runCatching { app.vela.ui.LockScreenNav.show(this@MainActivity, show) }
@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
         // Any key but volume ends a turn wake's glance screen, as a touch does.
         if (event.action == android.view.KeyEvent.ACTION_DOWN && !event.isVolumeKey()) {
             val s = vm.state.value
-            app.vela.ui.LockScreenNav.userActive(this, s.navigating && !s.navPaused)
+            app.vela.ui.LockScreenNav.userActive(this, s.driveAwake)
         }
         val typing = event.isPrintingKey
         if (!typing && app.vela.ui.MapKeys.handle(event)) return true
@@ -211,14 +211,14 @@ class MainActivity : ComponentActivity() {
             app.vela.ui.AppVisibility.screenOn.value = on
             if (!on) return
             val s = vm.state.value
-            app.vela.ui.LockScreenNav.userActive(this@MainActivity, s.navigating && !s.navPaused, screenOn = true)
+            app.vela.ui.LockScreenNav.userActive(this@MainActivity, s.driveAwake, screenOn = true)
         }
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             val s = vm.state.value
-            app.vela.ui.LockScreenNav.userActive(this, s.navigating && !s.navPaused)
+            app.vela.ui.LockScreenNav.userActive(this, s.driveAwake)
         }
         return super.dispatchTouchEvent(ev)
     }

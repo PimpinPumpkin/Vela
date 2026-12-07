@@ -186,15 +186,7 @@ fun ManeuverBanner(
     // card is a shade darker than the card either way.
     val night = app.vela.ui.theme.isMapDark()
     val material = app.vela.ui.theme.wallpaperColorsInUse()
-    val scheme = MaterialTheme.colorScheme
-    val container = when {
-        material -> if (previewing) scheme.surfaceVariant else scheme.primaryContainer
-        previewing -> NavPreviewGray
-        night -> NavBannerTeal
-        else -> NavBannerGreen
-    }
-    val content = if (material) (if (previewing) scheme.onSurfaceVariant else scheme.onPrimaryContainer)
-    else androidx.compose.ui.graphics.Color.White
+    val (container, content) = turnCardColors(previewing)
     val thenContainer = when {
         material -> androidx.compose.ui.graphics.lerp(container, androidx.compose.ui.graphics.Color.Black, 0.15f)
         night -> NavThenTeal
@@ -576,6 +568,24 @@ fun ManeuverBanner(
         }
     }
     }
+}
+
+/** The turn card's container and ink ([ManeuverBanner]): Google's day green, or its night teal
+ *  while the map is dark, and Google's preview gray for a swiped-ahead step, all with white ink;
+ *  with the wallpaper's colors on, the scheme's primary container (its surface variant for a
+ *  swiped-ahead step) with its own ink. */
+@Composable
+internal fun turnCardColors(previewing: Boolean = false): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    if (app.vela.ui.theme.wallpaperColorsInUse()) {
+        return if (previewing) scheme.surfaceVariant to scheme.onSurfaceVariant else scheme.primaryContainer to scheme.onPrimaryContainer
+    }
+    val container = when {
+        previewing -> NavPreviewGray
+        app.vela.ui.theme.isMapDark() -> NavBannerTeal
+        else -> NavBannerGreen
+    }
+    return container to Color.White
 }
 
 /** The turn card's most height in portrait, as a fraction of the screen (large text). */

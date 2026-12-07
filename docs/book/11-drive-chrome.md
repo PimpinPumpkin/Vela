@@ -549,6 +549,8 @@ to it ([chapter 5](05-routing.md#riding-a-gpx-track)).
 
 A paused drive shows "Paused" in the bar, turns the line ahead lavender and lets the screen
 sleep. What pause holds, and the live update's conditions, are in [chapter 4](04-navigation.md).
+Waiting at a stop, the notification says "Arrived at <stop>" with the flag, and its Pause button
+reads Continue.
 
 While a drive runs, Vela shows over the lock screen, so the power button brings back the route,
 not the PIN prompt ("Show the drive on the lock screen", Settings > Navigation, on by default).
@@ -593,8 +595,16 @@ Material You.
   its clock.
 - A heads-up card that stays until it is answered (no voice installed at all) keeps its text
   Dismiss and has no ring.
+- The wait at a stop is the same pill: Continue fills up over the wait's 30 seconds. The drive
+  keeps that time, so a card drawn partway through, after the screen was off, starts with what is
+  left.
 
 ### Stops during the drive
+
+At a stop the drive has reached, the turn card is the stop (`StopWaitCard`): the flag, "Arrived at
+Davis Food Co-op" and Continue, in the turn card's own colors and place. Nothing in `MapScreen`
+draws it: `NavTurnBanner` puts it where the turn card goes. When the wait ends the turn card
+comes back. When it ends is in [chapter 4](04-navigation.md).
 
 The step list's first row is the stops row. With no stops it reads "Edit route" and opens the
 stops editor. With stops it lists them and offers "Remove next", which asks first. The editor's

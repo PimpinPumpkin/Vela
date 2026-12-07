@@ -520,6 +520,12 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Trips with stops
 
+- The wait at a stop (SPEC 4.4): the turn card's "Arrived at <stop>" with Continue filling over
+  30 s, the car's message card with Continue, the notification's title and Continue action.
+  Seen on the 4a in a simulated drive. Check on a real stop that pulling into a lot does not
+  start the next leg early (`stopLeaveM`, the speed rule), that a driver who keeps going hears
+  the next turn about 50 m on, and that Continue on a car screen and the notification start the
+  leg.
 - A drive resumed after its process died keeps its stops, its saved route's points and its place
   destination (SPEC 4.4, `ResumeStops`): start a trip with a stop, kill the process, resume.
 - A stop offered by a tap while driving goes when the drive ends (SPEC 4.11), and the offer

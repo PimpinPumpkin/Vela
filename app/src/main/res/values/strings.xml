@@ -1706,6 +1706,11 @@
     <string name="nav_left_your_route">Left “%1$s”. Taking the fastest way.</string>
     <string name="nav_reached_stop">You\'ve reached %1$s</string>
     <string name="nav_reached_your_stop">You\'ve reached your stop</string>
+    <!-- The turn card, the notification and the car screen while the drive waits at a stop it has reached. %1$s is the stop's name. -->
+    <string name="nav_arrived_at_stop">Arrived at %1$s</string>
+    <string name="nav_arrived_at_your_stop">Arrived at your stop</string>
+    <!-- The button that starts the next leg of a drive waiting at a stop. -->
+    <string name="nav_stop_continue">Continue</string>
     <string name="list_sound_label">Sound when you drive past one</string>
     <string name="list_sound_off">Off</string>
     <string name="list_sound_ping">Ping</string>

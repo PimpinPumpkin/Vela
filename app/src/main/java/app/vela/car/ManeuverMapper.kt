@@ -68,7 +68,7 @@ object ManeuverMapper {
 
     /** The phone's glyph for a maneuver. Android Auto draws no turn card for a step whose maneuver
      *  has no icon, so every maneuver sent to the car gets one. */
-    private fun glyph(type: ManeuverType): androidx.car.app.model.CarIcon? = runCatching {
+    internal fun glyph(type: ManeuverType): androidx.car.app.model.CarIcon? = runCatching {
         val bmp = app.vela.service.NavGlyphs.bitmap(type, GLYPH_PX, android.graphics.Color.TRANSPARENT)
         androidx.car.app.model.CarIcon.Builder(androidx.core.graphics.drawable.IconCompat.createWithBitmap(bmp)).build()
     }.getOrNull()

@@ -63,17 +63,19 @@ import kotlin.math.sin
  *   animations" on a timed card went at once.
  * - `held` stops it (focus on the card) and it carries on from there. A new `restartKey` or
  *   duration starts it again from full; a recomposition does not.
+ * - `elapsedMs` starts it part-run, for a prompt whose time is kept elsewhere (the wait at a stop,
+ *   timed by the drive): the control shows the time that is really left when it first draws.
  * - The controls draw it in the draw phase, so the countdown never recomposes the card. Only the
  *   TalkBack labels, in whole seconds, recompose the control that carries it.
  * - With "Remove animations" on it steps once a second instead of moving smoothly.
  */
 @Stable
-class PromptCountdown internal constructor(val totalMs: Long) {
+class PromptCountdown internal constructor(val totalMs: Long, startLeftMs: Long = totalMs) {
     /** What the controls draw, in ms; written by the clock, read in the draw phase. */
-    internal val shown = mutableLongStateOf(totalMs)
+    internal val shown = mutableLongStateOf(startLeftMs)
 
     /** The exact time left, for a clock that resumes after a hold. Not state: nothing draws it. */
-    internal var leftMs = totalMs
+    internal var leftMs = startLeftMs
 
     /** The share of the time left, 1 down to 0. Read it in a draw block. */
     fun fractionLeft(): Float = (shown.longValue.toFloat() / totalMs).coerceIn(0f, 1f)
@@ -85,18 +87,27 @@ class PromptCountdown internal constructor(val totalMs: Long) {
 
         /** The seconds a label reads, rounded up so it never says 0 before the prompt goes. */
         fun secondsLeft(shownMs: Long): Int = ((shownMs.coerceAtLeast(0L) + 999L) / 1000L).toInt()
+
+        /** The time a clock of [totalMs] starts with after [elapsedMs] have run elsewhere: at least
+         *  1 ms, so a clock that starts out of time still calls its timeout on its first frame. */
+        fun startLeftMs(totalMs: Long, elapsedMs: Long): Long = (totalMs - elapsedMs.coerceAtLeast(0L)).coerceIn(1L, totalMs.coerceAtLeast(1L))
     }
 }
 
-/** The clock for one prompt: counts [durationMs] down and calls [onTimeout] at zero. */
+/** The clock for one prompt: counts [durationMs] down, from [elapsedMs] already run, and calls
+ *  [onTimeout] at zero. */
 @Composable
 fun rememberPromptCountdown(
     durationMs: Long,
     onTimeout: () -> Unit,
     restartKey: Any? = null,
     held: Boolean = false,
+    elapsedMs: Long = 0L,
 ): PromptCountdown {
-    val clock = remember(restartKey, durationMs) { PromptCountdown(durationMs.coerceAtLeast(1L)) }
+    val clock = remember(restartKey, durationMs) {
+        val total = durationMs.coerceAtLeast(1L)
+        PromptCountdown(total, PromptCountdown.startLeftMs(total, elapsedMs))
+    }
     val timeout by rememberUpdatedState(onTimeout)
     LaunchedEffect(clock, held) {
         if (held || clock.leftMs <= 0L) return@LaunchedEffect

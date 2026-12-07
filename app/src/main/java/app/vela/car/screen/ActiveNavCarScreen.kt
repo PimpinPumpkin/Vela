@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  *  (route map surface + next-maneuver card + destination ETA). Voice already speaks from NavSession.
  *  The action strip is icon-only: the voice button, which steps on, alerts only and off (its slot
  *  goes to a titled "Faster -N min" offer when one is pending), and a red end button that stops
- *  the session. */
+ *  the session. While the drive waits at a stop, a titled Continue comes first. */
 class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     Screen(carContext), DefaultLifecycleObserver {
 
@@ -150,8 +150,11 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             lastNarrow = narrow
             android.util.Log.i("VelaCar", "turn card for a $mapDp dp map leads with ${if (narrow) "the place" else "the sentence"}")
         }
+        // Waiting at a stop: the stop with the flag, as the phone's card, and Continue in the strip.
+        val atStop = s.atStop
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
-            if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
+            if (atStop != null) stopWaitInfo(atStop)
+            else if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
             else if (off != null) offLineInfo(off, s.nav.backToRoute)
             else ManeuverMapper.routingInfo(next, then, toNextM, imperial, variants, narrow, thenGap, laneShow)
         // What the car's card shows, for the recorded drive (TripLog `C`), when it changes.
@@ -222,6 +225,16 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         }
 
         val strip = ActionStrip.Builder()
+        // Continue at a stop starts the next leg, as the phone's does. Titled: an icon would not
+        // say what it does.
+        if (atStop != null) {
+            strip.addAction(
+                Action.Builder()
+                    .setTitle(carContext.getString(app.vela.R.string.nav_stop_continue))
+                    .setOnClickListener { deps.navSession.continueFromStop(); invalidate() }
+                    .build(),
+            )
+        }
         // A faster-route offer (when present) comes first as a tappable "Faster −N min", beside the
         // voice button, not in its place: while an offer stood, the car had no way to mute (#927).
         val faster = s.fasterRoute
@@ -276,6 +289,15 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .setDestinationTravelEstimate(shownEstimate)
             .setActionStrip(strip.build())
             .setMapActionStrip(mapStrip)
+            .build()
+    }
+
+    /** The card while the drive waits at a stop it has reached: "Arrived at <stop>" with the flag. */
+    private fun stopWaitInfo(at: app.vela.core.nav.NavSession.AtStop): androidx.car.app.navigation.model.MessageInfo {
+        val title = if (at.label.isBlank()) carContext.getString(app.vela.R.string.nav_arrived_at_your_stop)
+        else carContext.getString(app.vela.R.string.nav_arrived_at_stop, at.label)
+        return androidx.car.app.navigation.model.MessageInfo.Builder(title)
+            .apply { ManeuverMapper.glyph(app.vela.core.model.ManeuverType.ARRIVE)?.let { setImage(it) } }
             .build()
     }
 

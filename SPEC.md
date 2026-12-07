@@ -1019,7 +1019,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Road numbers first | `RoadNumbers`, `road_numbers`, off | mirrored into `core/nav/RoadNumbers.preferred`: `roadLabel` and `instructionRoad` put the number on every road that has one (issue #836) |
 | Navigation > Zoom out as far as | `ZoomToTurn.floor`, `zoom_to_turn_floor`, 0 | the floor of Zoom to the next turn, 12, 10 or 8 (Town, Region, Far); 0 is no pick, and the `turnZoomMin` dial decides (4.7, Framing) |
 | Navigation > FreeFused | `FreeFused.on`, `fused_position`, true | guidance steers by `PositionFilter`'s position; off, by the fix as it came, and the dot takes the low-pass while navigating (4.6, Fixes). The `freeFusedOff` dial turns it off for every install |
-| Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
+| Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused, or waits at a stop (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
@@ -2383,9 +2383,35 @@ During a drive:
   progress comes within `STOP_ARRIVE_TOL_M` (25 m) of its mark. With each cue it calls
   `onStopReached` with the stop's label, and buzzes once (`Haptics.stopReached`, 120 ms, a 100 ms
   gap, 450 ms) when the mode's "Vibrate on turns" is on. The app shows the label in the status
-  card for 8 s ("You've reached <stop>"), with the voice muted too. Neither happens for a silent
-  stop or while a replay runs through fixes to reach a moment (`silent`). The label is a place
-  name and goes into no log line or `K` note.
+  card for 8 s ("You've reached <stop>"), with the voice muted too, unless the drive waits at the
+  stop (below), whose turn card says it. Neither happens for a silent stop or while a replay runs
+  through fixes to reach a moment (`silent`). The label is a place name and goes into no log line
+  or `K` note.
+- The wait at a stop (`NavSession.beginStopWait`). A drive that reaches a stop by its mark holds
+  the next leg there: `State.atStop` (`AtStop`: the label, when the wait began on the boot clock,
+  and its length) is set together with `paused`, so the hold is the pause's (4.6, Pause): no
+  engine, voice, reroute or re-check, the line drawn as a paused drive's, and the route work in
+  flight dropped, since a reroute or re-check asked before the stop plans through it. The lines,
+  buzzes and reroute of the fix that reached the stop belong to the next leg and are dropped with
+  it; "You've reached <stop>" is said. A silent stop, a stop reached near its pin
+  (`STOP_NEAR_PIN_M`), which the car only passes close to, the destination, and a walk or a ride
+  (whose next turn can come within the wait) go straight on. The next leg starts
+  (`endStopWait`), with what a resume does (4.6, Pause: progress moves to the car and the step
+  ahead is said with its distance, or one reroute when the car is off the route), on the first of:
+  - Continue: on the phone's turn card, on the car, or Resume on the bar or the notification
+    (`continueFromStop`; `setPaused(false)` during a wait is the same);
+  - the end of the wait, `STOP_CONTINUE_S` (30 s, dial `stopContinueS`; 0 never waits), timed by
+    the session itself so that it also ends with the screen off or on the car alone;
+  - a moving fix (the pause's floor, 2 m/s when driving) with an accuracy within
+    `RECHECK_MAX_ACC_M` (30 m), farther than `STOP_LEAVE_M` (50 m, dial `stopLeaveM`) from both
+    the stop's pin and its point on the line: a car that keeps going is guided again 50 m past
+    the stop, about 5 s on at town speed;
+  - `AUTO_RESUME_HITS` (3) moving fixes in a row once the car has stood still since the wait
+    began: a car still braking into the stop is not taken for one leaving it.
+- A route swapped in during the wait (a stops edit, the lights landing) keeps it. A drive resumed
+  after its process died does not wait: the stop was passed and is not in its resume record
+  (`stopsAhead`, below). The trip file notes `waiting at the stop` and `next leg started:` with
+  why, never the stop's name. `StopWaitTest`.
 - Rechecks fetch with `stops.drop(passedStops)`, so a traffic re-check never pulls a drive off
   a saved route or a camera detour. A reroute after leaving the route drops the silent stops
   and fetches through the real ones only: the driver is taken on from here, not back to the
@@ -3018,9 +3044,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   stop says nothing until the car is within `STOP_ARRIVE_TOL_M` of the stop's mark: none of its
   approach lines, its line at the turn, a "then" that names it from the step before, or a
   "Continue on" line whose distance runs to it. The stop's own line is said before the stop and
-  "You've reached" at it (the session says that before the fix's own lines), then the step's
-  first line with its distance. Google's order is the same: the stop, then the way on from it,
-  so a U-turn after a stop is not said before the stop. A step closer to the stop
+  "You've reached" at it (the session says that before the fix's own lines), then, when the next
+  leg starts (4.4, the wait at a stop), the step's first line with its distance. Google's order is
+  the same: the stop, then the way on from it, so a U-turn after a stop is not said before the
+  stop. A step closer to the stop
   keeps its lines, so a stop driven through does not leave its turn unsaid until the corner.
   Meanwhile `NavState.stopFirstM` is the distance to the stop, and the phone's turn card shows
   the stop (its name, the arrival glyph and that distance) with the waiting step as its "then".
@@ -3820,7 +3847,9 @@ arriving, which in French and German says the car has arrived ("vous êtes arriv
 `autoResumeArmed`, and then `AUTO_RESUME_HITS` (3) consecutive moving, on-route fixes going
 within `AUTO_RESUME_DEG` (45) of the route's own way there (`routeWayAt`) resume, so driving across
 the route does not. Without the arming step a pause taken at speed would resume itself three
-fixes later. `PauseSessionTest`.
+fixes later. A drive waiting at a stop is paused with `atStop` set (4.4, the wait at a stop): it
+leaves the wait by that wait's rules, not by auto-resume, and Resume starts the next leg.
+`PauseSessionTest`.
 
 ### 4.7 The puck and the camera
 
@@ -4546,7 +4575,8 @@ MapScreen reads the sheet's edge and the puck's screen position through `SheetEd
 `PuckScreen`: composition sees threshold booleans and layout reads the position. Also gated: the
 speed readout recomposes on a new digit only; a newly closed place updates the places filter,
 not the sources; the nav notification re-posts only when what it shows changes (`notifKey`); the
-screen-on flag drops while a drive is paused; the compass sensor is registered only on the bare
+screen-on flag drops while a drive is paused, but not while it waits at a stop
+(`MapUiState.driveAwake`), whose card counts down to the next leg; the compass sensor is registered only on the bare
 map in the foreground; the last-known position is written at most once a minute or after 100 m
 (`LocationProvider`); the voice's AudioTrack is paused after each prompt; the day and night
 theme ticker waits in the background.
@@ -8928,9 +8958,11 @@ reuses it.
   older phones, #953) the update card's button and the layers button sat under it. The compass,
   which MapLibre places from the map's own edge, adds the bar's width to its right margin.
 - A prompt that goes away by itself (the faster-route offer, a timed heads-up card, the
-  tap-to-stop offer) shows the time left on the control whose action happens at zero
-  (`ui/CountdownClose.kt`). One `PromptCountdown` per prompt (`rememberPromptCountdown`) drives
-  that control; the other control of the prompt is drawn plain.
+  tap-to-stop offer, the wait at a stop) shows the time left on the control whose action happens
+  at zero (`ui/CountdownClose.kt`). One `PromptCountdown` per prompt (`rememberPromptCountdown`)
+  drives that control; the other control of the prompt is drawn plain. A prompt whose time is
+  kept elsewhere starts its clock part-run (`elapsedMs`), at no less than 1 ms, so one drawn after
+  its time is up still times out on its first frame.
   - `CountdownCloseButton`, when zero dismisses: an X in a 36 dp circle of the card's on-color
     at 50%, 1.5 dp wide. With a clock a 3 dp ring over the circle drains clockwise from twelve
     o'clock, as Google Maps draws it, and the thin circle shows only where it has drained. The
@@ -8992,7 +9024,7 @@ reuses it.
   drive on the lock screen" is on (`LockScreenNav`, on by default), `MainActivity` shows over the
   lock screen (`setShowWhenLocked`; the window flag on Android 8.0), so the power button wakes the
   phone to the route instead of the PIN prompt. Paused or ended, the lock screen covers the app
-  again. A drive's chrome has no way to Settings except the no-voice pill, and over a locked phone
+  again; waiting at a stop (4.4) it does not (`MapUiState.driveAwake`). A drive's chrome has no way to Settings except the no-voice pill, and over a locked phone
   `openSettings` runs only after `requestDismissKeyguard` succeeds.
 - Wake for turns: with "Wake the screen before each turn" on (`LockScreenNav.wake`, on by
   default, shown only under the switch above), a driving route that is not paused, no car session
@@ -9164,6 +9196,13 @@ or last chip scrolls the row all the way to that end.
   `surfaceVariant` with its ink, the "Then" tab the card's color 15 percent toward black, the
   lane strip black at 22 percent over either, and the unlit lane arrows halfway between the ink
   and the strip.
+- While the drive waits at a stop (`MapUiState.navAtStop`, 4.4) the turn card is `StopWaitCard`,
+  in the live card's colors (`turnCardColors`): the flag (54 dp), "Arrived at <stop>" (`titleLarge`
+  semibold, at most 3 lines; "Arrived at your stop" for a stop with no name) and Continue, a
+  `CountdownPillButton` whose fill is the wait's clock, started at the time already spent since
+  the session keeps the time. `NavTurnBanner` draws it in the turn card's place, with the same
+  edges reported, so MapScreen takes nothing new. The bar's pause button shows resume, which is
+  Continue.
 - A drive's first step shows Google's straight arrow with a dashed tail (`HeadToward` in
   `StepsSheet.kt`).
   The lane strip under a preview is #474747 (`NavPreviewStrip`), under the live card black at 22
@@ -9347,7 +9386,9 @@ bar chip and on the lock screen.
 - The notification leads as the phone's turn card does (`CardSteps.lead`, `NavNotifText`). Off
   the route its title is "Rerouting", or "No signal" and where the route is (`BackToRoute`), with
   no large icon and no chip text: the old route's next turn is the one just missed, and the
-  banner a spoken "Rerouting" raises is this notification.
+  banner a spoken "Rerouting" raises is this notification. Waiting at a stop (4.4) its title is
+  "Arrived at <stop>" with the flag as the large icon and no chip text, and its Pause action reads
+  Continue and starts the next leg.
 - Below API 36, with no route, or if anything throws, the notification is unchanged.
 - The system raises the chip only while the app holds
   `android.permission.POST_PROMOTED_NOTIFICATIONS`, which the user can turn off in the app's
@@ -9777,7 +9818,11 @@ car does not gray Vela out while in gear.
   which always show the tenth. A host may draw a plain `UNIT_MILES` without its decimal, and a
   turn a quarter mile off read "0 mi" (issue #1091).
 - On the drive screen a drive paused on the phone shows a `MessageInfo` ("Paused") in place of
-  the turn card. Off the route (`CardSteps.offLine`) the card is a `MessageInfo` too, as the
+  the turn card. A drive waiting at a stop (4.4) shows a `MessageInfo` "Arrived at <stop>" with
+  the flag glyph instead, and the action strip leads with a titled Continue that starts the next
+  leg (`continueFromStop`); the navigation strip takes four actions with titles. The library has
+  no arrival template for a stop inside a `NavigationTemplate`, and a timed `Alert` (car API 5)
+  would keep a second clock: the session keeps the one. Off the route (`CardSteps.offLine`) the card is a `MessageInfo` too, as the
   phone's card is: "Rerouting" while a new route is asked for, or "No signal" with where the
   route is (`BackToRoute`, "The route is 300 ft to your left"). The trip sent to the cluster is
   then loading, with no step: the missed turn shows nowhere. The card leads with the next turn however far off it is, as the phone's does, and
@@ -10410,9 +10455,11 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
+| `stopContinueS` | 30 (`NavSession.STOP_CONTINUE_S`) | 0 to 600 | remote+adb | `NavSession.kt` | seconds a drive waits at a stop it has reached before the next leg starts by itself (4.4, the wait at a stop); 0 never waits, the next leg's lines come at once |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |
+| `stopLeaveM` | 50 (`NavSession.STOP_LEAVE_M`) | 10 to 500 | remote+adb | `NavSession.kt` | meters from a stop's pin and its point on the line a moving car must be to end the wait there |
 | `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |

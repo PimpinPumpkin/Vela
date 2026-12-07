@@ -344,7 +344,14 @@ class NavigationService : Service() {
             .setContentIntent(open)
             .addAction(
                 0,
-                getString(if (paused) R.string.navservice_notif_action_resume else R.string.navservice_notif_action_pause),
+                // Waiting at a stop, the same action starts the next leg (NavSession.setPaused).
+                getString(
+                    when {
+                        s.atStop != null -> R.string.nav_stop_continue
+                        paused -> R.string.navservice_notif_action_resume
+                        else -> R.string.navservice_notif_action_pause
+                    },
+                ),
                 pause,
             )
             .addAction(0, getString(R.string.navservice_notif_action_end), stop)

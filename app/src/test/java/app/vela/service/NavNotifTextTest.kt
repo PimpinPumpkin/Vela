@@ -19,6 +19,7 @@ class NavNotifTextTest {
         R.string.navservice_notif_title_arrived to "arrived", R.string.navservice_notif_title_navigating to "navigating",
         R.string.navservice_notif_title_in_distance to "in", R.string.nav_rerouting to "rerouting…",
         R.string.nav_no_signal to "no signal", R.string.nav_back_to_route_left to "route left",
+        R.string.nav_arrived_at_stop to "arrived at", R.string.nav_arrived_at_your_stop to "arrived at your stop",
     )
     private val str: (Int, Array<out Any>) -> String = { id, args -> names.getValue(id) + if (args.isEmpty()) "" else args.joinToString(",", "(", ")") }
     private val dist: (Double) -> String = { "${it.toInt()} m" }
@@ -56,5 +57,14 @@ class NavNotifTextTest {
         val lost = onRoute.copy(nav = onRoute.nav.copy(offRoute = true, backToRoute = BackToRoute(90.0, BackToRoute.Side.LEFT)))
         assertEquals("no signal · route left(90 m)", NavNotifText.title(lost, str, dist))
         assertNull(NavNotifText.chipMeters(lost))
+    }
+
+    @Test fun `waiting at a stop it says the stop, with the flag and no distance`() {
+        val wait = onRoute.copy(paused = true, atStop = NavSession.AtStop("Davis Food Co-op", 0L, 30_000L))
+        assertEquals("arrived at(Davis Food Co-op)", NavNotifText.title(wait, str, dist))
+        assertNull(NavNotifText.chipMeters(wait))
+        assertEquals(ManeuverType.ARRIVE, NavNotifText.glyph(wait))
+        val unnamed = onRoute.copy(paused = true, atStop = NavSession.AtStop("", 0L, 30_000L))
+        assertEquals("arrived at your stop", NavNotifText.title(unnamed, str, dist))
     }
 }

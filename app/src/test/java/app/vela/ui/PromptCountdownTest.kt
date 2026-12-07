@@ -45,4 +45,16 @@ class PromptCountdownTest {
         assertEquals(15_000L, c.leftMs)
         assertEquals(15_000L, c.shown.longValue)
     }
+
+    // The wait at a stop is timed by the drive: a card drawn 12 s into a 30 s wait starts with
+    // 18 s left, and one drawn after the time is up still gets its first frame to time out.
+    @Test fun aClockTimedElsewhereStartsWithWhatIsLeft() {
+        assertEquals(18_000L, PromptCountdown.startLeftMs(30_000L, 12_000L))
+        assertEquals(30_000L, PromptCountdown.startLeftMs(30_000L, 0L))
+        assertEquals(30_000L, PromptCountdown.startLeftMs(30_000L, -500L))
+        assertEquals(1L, PromptCountdown.startLeftMs(30_000L, 45_000L))
+        val c = PromptCountdown(30_000L, 18_000L)
+        assertEquals(0.6f, c.fractionLeft(), 1e-6f)
+        assertEquals(18_000L, c.leftMs)
+    }
 }

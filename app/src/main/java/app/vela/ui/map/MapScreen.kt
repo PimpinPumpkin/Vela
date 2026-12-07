@@ -438,9 +438,9 @@ fun MapScreen(
     // the instant nav ends, the setting is turned off, or this screen leaves
     // composition, so the screen sleeps normally again everywhere else.
     // Not while the drive is paused: a car pulled over with the drive held kept the screen on
-    // for as long as it sat there.
-    val keepAwakeOn = remember(state.navigating, state.navPaused) {
-        state.navigating && !state.navPaused &&
+    // for as long as it sat there. The wait at a stop keeps it ([MapUiState.driveAwake]).
+    val keepAwakeOn = remember(state.driveAwake) {
+        state.driveAwake &&
             context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
                 .getBoolean("keep_screen_on_nav", true)
     }
@@ -4401,6 +4401,27 @@ private fun BoxScope.NavTurnBanner(
     sidePanelWidthDp: androidx.compose.ui.unit.Dp,
     onBottomPx: (Int) -> Unit,
 ) {
+    // Landscape: the turn card becomes a LEFT column rather than a full-width banner
+    // (issue #297). Spanning the width, it and the ETA bar left a thin horizontal
+    // sliver of map between them with the puck half under the bar - the road ahead is
+    // exactly what you need to see while driving.
+    val cardModifier = Modifier
+        .align(if (landscapeChrome) Alignment.TopStart else Alignment.TopCenter)
+        .landscapeColumn(landscapeChrome, sidePanelWidthDp)
+        .statusBarsPadding()
+        .padding(start = if (landscapeChrome) NAV_LAND_EDGE_DP else 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+        .coversMap() // docs/dpad.md, map keys
+        // Report the banner's bottom edge so the compass can drop just below it (any height),
+        // and to the drive camera, which keeps the road ahead out from under it.
+        .onGloballyPositioned {
+            onBottomPx((it.positionInRoot().y + it.size.height).roundToInt())
+            NavChromeEdges.bannerBottomPx = (it.positionInWindow().y + it.size.height).roundToInt()
+        }
+    // Waiting at a stop the drive has reached: the card is the stop, with Continue.
+    state.navAtStop?.let { at ->
+        app.vela.ui.nav.StopWaitCard(at, onContinue = vm::continueFromStop, modifier = cardModifier)
+        return
+    }
     val mans = state.activeRoute?.maneuvers
     val liveStep = state.nav.stepIndex
     val previewing = state.previewStepIndex != null
@@ -4498,22 +4519,7 @@ private fun BoxScope.NavTurnBanner(
             if (prev <= liveStep) vm.clearPreview() else vm.previewStep(prev)
         },
         onExitPreview = vm::clearPreview,
-        // Landscape: the turn card becomes a LEFT column rather than a full-width banner
-        // (issue #297). Spanning the width, it and the ETA bar left a thin horizontal
-        // sliver of map between them with the puck half under the bar - the road ahead is
-        // exactly what you need to see while driving.
-        modifier = Modifier
-            .align(if (landscapeChrome) Alignment.TopStart else Alignment.TopCenter)
-            .landscapeColumn(landscapeChrome, sidePanelWidthDp)
-            .statusBarsPadding()
-            .padding(start = if (landscapeChrome) NAV_LAND_EDGE_DP else 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
-            .coversMap() // docs/dpad.md, map keys
-            // Report the banner's bottom edge so the compass can drop just below it (any height),
-            // and to the drive camera, which keeps the road ahead out from under it.
-            .onGloballyPositioned {
-                onBottomPx((it.positionInRoot().y + it.size.height).roundToInt())
-                NavChromeEdges.bannerBottomPx = (it.positionInWindow().y + it.size.height).roundToInt()
-            },
+        modifier = cardModifier,
     )
 }
 

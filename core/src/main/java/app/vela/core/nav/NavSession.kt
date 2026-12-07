@@ -77,6 +77,10 @@ class NavSession @Inject constructor(
         /** The last same-course re-check's figures for the trip ahead, which color the time left
          *  while fresh ([TripTraffic], [tripTraffic]). */
         val tripAhead: TripTraffic.Ahead? = null,
+        /** The drive is waiting at a stop it has just reached ([AtStop]): the next leg is held as
+         *  a pause holds a drive ([paused] is set too) until Continue, the end of the wait, or the
+         *  car driving off. Null otherwise. */
+        val atStop: AtStop? = null,
     ) {
         /** The grade of the trip ahead for the time left, the phone's and the car's
          *  ([TripTraffic.grade]); [stale]: [NavSession.trafficStale]. */
@@ -87,6 +91,11 @@ class NavSession @Inject constructor(
     /** Distance and time to the next stop ([NavSession.nextStop]), the time carrying the same
      *  live-traffic calibration as the whole trip's. */
     data class NextStop(val label: String, val distanceM: Double, val seconds: Double)
+
+    /** A wait at a stop ([State.atStop]): the stop's [label] (may be blank), when the wait began on
+     *  the boot clock ([sinceMs]) and how long it lasts before the next leg starts by itself
+     *  ([waitMs]). The label is a place name: never log it or write it to the trip. */
+    data class AtStop(val label: String, val sinceMs: Long, val waitMs: Long)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -132,6 +141,17 @@ class NavSession @Inject constructor(
         }
         if (_walkWatch.value != watch) _walkWatch.value = watch
     }
+
+    /** The boot clock the wait at a stop is timed on ([AtStop.sinceMs]); a test sets its own. */
+    internal var clockMs: () -> Long = { SystemClock.elapsedRealtime() }
+    /** The wait at a stop: its timer, where the stop is (its pin and its point on the line), and
+     *  the drive-off watch ([maybeLeaveStop]). */
+    @Volatile private var stopWaitJob: Job? = null
+    private var stopWaitPin: LatLng? = null
+    private var stopWaitOnLine: LatLng? = null
+    /** The car has stood still since the wait began: moving again then counts ([stopWaitHits]). */
+    private var stopWaitArmed = false
+    private var stopWaitHits = 0
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var destination: LatLng? = null
@@ -254,7 +274,7 @@ class NavSession @Inject constructor(
     // The whole plan (stops + marks + counter + the route the marks were measured on) is guarded by
     // [stopLock] and swapped ATOMICALLY with a new route: reroute() runs on Dispatchers.Default while
     // onLocation arrives on the location thread — without the lock (and the planRoute identity check in
-    // announceStopsPassed) a fix still measured against the OLD route could be compared to the NEW marks,
+    // passStops) a fix still measured against the OLD route could be compared to the NEW marks,
     // firing every remaining cue at once and permanently dropping unvisited stops.
     private val stopLock = Any()
     private var mode: TravelMode = TravelMode.DRIVE
@@ -263,7 +283,7 @@ class NavSession @Inject constructor(
     private var passedStops = 0
     private var planRoute: Route? = null // the route [stopMarks] were computed against
     // The pins of the stops that had a mark on a route this drive followed: on a road, so never
-    // reached by coming near the pin (see announceStopsPassed).
+    // reached by coming near the pin (see passStops).
     private val markedPins = HashSet<LatLng>()
     private var trackGuide = TrackGuide.State() // where the rider stands on a GPX track ride (TrackRide)
 
@@ -354,6 +374,7 @@ class NavSession @Inject constructor(
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
         rerouteJob?.cancel()
         lateJob?.cancel()
+        stopWaitJob?.cancel()
         pendingLatchClear.set(false)  // a stale clear from the previous session must not leak in
         // Nor the last drive's failed offline reroute: its "No signal" showed on the new drive's
         // card until the car had moved along the new route.
@@ -571,6 +592,7 @@ class NavSession @Inject constructor(
         recheckJob?.cancel()
         rerouteJob?.cancel()
         lateJob?.cancel()
+        stopWaitJob?.cancel()
         pendingLatchClear.set(false)
         noSignalReroute = false
         backCum = null
@@ -748,7 +770,9 @@ class NavSession @Inject constructor(
         if (s.paused) {
             // Whatever is driven during the hold was driven: the first fix after it is not a jump.
             synchronized(stopLock) { progressRoute = null }
-            maybeAutoResume(loc, route, speedMps, accuracyM, bearingDeg)
+            val at = s.atStop
+            if (at != null) maybeLeaveStop(loc, speedMps, accuracyM, at)
+            else maybeAutoResume(loc, route, speedMps, accuracyM, bearingDeg)
             return
         }
 
@@ -859,7 +883,7 @@ class NavSession @Inject constructor(
         // Guard the write on route IDENTITY: a reroute/faster-route can swap route+NavState while
         // this update was computing on the OLD route — writing `next` (old-route traveledM /
         // stepIndex) onto the fresh route corrupted progress and could false-arrive right after
-        // a reroute. Same pattern announceStopsPassed already uses; drop the stale frame whole.
+        // a reroute. Same pattern passStops already uses; drop the stale frame whole.
         var applied = false
         _state.update {
             if (it.route !== route) it else {
@@ -916,12 +940,21 @@ class NavSession @Inject constructor(
         if (skipped) {
             if (!skipNoted) { note("progress jumped past a stop, not counting it: rerouting through the stops"); skipNoted = true }
             if (!replayMode) reroute(loc, departCourse) // replays play recorded swaps back instead
+        } else {
+            skipNoted = false
+        }
+        val reached = if (skipped) null else passStops(route, next.traveledM, loc)
+        // A stop the drive waits at ([beginStopWait]): this fix's lines, buzzes and reroute are the
+        // next leg's, and they wait with it. Continue says the leg's first line. Driving only: a
+        // walker or a rider passing a stop has the next turn within the wait.
+        val waitAt = reached?.waitAt?.takeIf { mode == TravelMode.DRIVE && stopWaitMs() > 0L && events.none { it == NavEvent.Arrived } }
+        if (reached != null && waitAt != null) {
+            beginStopWait(route, waitAt, reached.waitMark, speedMps)
+            sayStopsPassed(reached)
+            return
         }
         val interrupting = events.any { it is NavEvent.Speak && it.interrupt }
-        if (!skipped) {
-            skipNoted = false
-            if (!interrupting) announceStopsPassed(route, next.traveledM, loc)
-        }
+        if (reached != null && !interrupting) sayStopsPassed(reached)
         val spokeNow = events.any { it is NavEvent.Speak }
         events.forEach { ev ->
             when (ev) {
@@ -944,7 +977,7 @@ class NavSession @Inject constructor(
                 }
             }
         }
-        if (!skipped && interrupting) announceStopsPassed(route, next.traveledM, loc)
+        if (reached != null && interrupting) sayStopsPassed(reached)
         if (_state.value.navigating) prewarmPrompts(route, next, speedMps ?: 0.0, imperial, spokeNow)
         if (_state.value.navigating && !_state.value.arrived) updateWalkAway(loc, speedMps)
         // A recheck starts from where the phone is, never from a dead-reckoned or held point, a
@@ -1024,18 +1057,28 @@ class NavSession @Inject constructor(
         )
     }
 
-    /** Per-stop arrival cue: as along-route progress passes each waypoint's mark, announce it once, in
-     *  order ("You've reached <stop>"). A stop with no mark (not locatable on the route) is passed
-     *  silently once a later stop is ([NavEngine.stopsPassed]); it used to count as passed at once,
-     *  which dropped every stop on the first fix after a stops edit. [route] must be the route
-     *  [traveledM] was measured on: if a reroute swapped the plan mid-fix, the identity check drops
-     *  the stale frame instead of comparing old progress to new marks (which would fire every cue at once). */
-    private fun announceStopsPassed(route: Route, traveledM: Double, loc: LatLng) {
+    /** The stops one fix reached ([passStops]): the names to say, the count, and the stop to wait at. */
+    private class Reached(
+        val labels: List<String>, val passed: Int, val count: Int,
+        /** The stop the drive waits at ([beginStopWait]), and its mark: the last stop reached on this
+         *  fix when it is one the driver asked for and it was reached by its mark. A stop reached by
+         *  coming near its pin ([STOP_NEAR_PIN_M]) is passed close by, not driven to. */
+        val waitAt: NavStop?, val waitMark: Double,
+    )
+
+    /** Per-stop arrival cue: as along-route progress passes each waypoint's mark, count it once, in
+     *  order, and return what to say for it ("You've reached <stop>", [sayStopsPassed]), or null when
+     *  no stop was passed. A stop with no mark (not locatable on the route) is passed silently once
+     *  a later stop is ([NavEngine.stopsPassed]); it used to count as passed at once, which dropped
+     *  every stop on the first fix after a stops edit. [route] must be the route [traveledM] was
+     *  measured on: if a reroute swapped the plan mid-fix, the identity check drops the stale frame
+     *  instead of comparing old progress to new marks (which would fire every cue at once). */
+    private fun passStops(route: Route, traveledM: Double, loc: LatLng): Reached? {
         val toSpeak = mutableListOf<String>()
-        var passedNow = 0
-        var stopCount = 0
+        var waitAt: NavStop? = null
+        var waitMark = 0.0
         synchronized(stopLock) {
-            if (route !== planRoute) return
+            if (route !== planRoute) return null
             val byMarks = NavEngine.stopsPassed(stopMarks, stops.size, passedStops, traveledM, STOP_ARRIVE_TOL_M)
             // A stop whose pin is too far from any road to get a mark (the middle of a mall or a
             // park) is reached by coming near the pin. With no later mark to pass it by, it used
@@ -1053,23 +1096,123 @@ class NavSession @Inject constructor(
                 ) passed++
             }
             for (i in passedStops until passed) {
-                if ((stopMarks.getOrNull(i) != null || i >= byMarks) && !stops[i].silent) toSpeak += stops[i].label
+                if ((stopMarks.getOrNull(i) != null || i >= byMarks) && !stops[i].silent) {
+                    toSpeak += stops[i].label
+                    val mark = stopMarks.getOrNull(i)
+                    if (mark != null && i < byMarks) { waitAt = stops[i]; waitMark = mark } else waitAt = null
+                }
             }
+            if (passed == passedStops) return null
             // Counts only, for a test on a phone: no name, no place.
-            if (passed != passedStops) runCatching { android.util.Log.i("VelaDirections", "stops: $passed of ${stops.size} passed") }
+            runCatching { android.util.Log.i("VelaDirections", "stops: $passed of ${stops.size} passed") }
             passedStops = passed
-            passedNow = passed
-            stopCount = stops.size
+            return Reached(toSpeak, passed, stops.size, waitAt, waitMark)
         }
+    }
+
+    /** Say and show the stops [r] reached: "You've reached <stop>", a buzz, and the card. */
+    private fun sayStopsPassed(r: Reached) {
+        val toSpeak = r.labels
         toSpeak.forEach { label -> voice.speak(app.vela.core.i18n.NavStringsRegistry.current().reachedStop(label)) }
         // The count, never the stop's name: a note goes into the trip file and out with a share.
-        if (toSpeak.isNotEmpty()) note("reached a stop: $passedNow of $stopCount passed")
+        if (toSpeak.isNotEmpty()) note("reached a stop: ${r.passed} of ${r.count} passed")
         // Seen and felt as well as heard (issue #955): a card and a buzz, also with the voice muted.
         // Not while a replay runs through fixes to reach a moment ([silent]).
         if (toSpeak.isNotEmpty() && !silent) {
             haptics.stopReached(mode)
             toSpeak.forEach { label -> onStopReached?.invoke(label) }
         }
+    }
+
+    /** How long the drive waits at a stop it has reached before the next leg starts by itself; 0
+     *  never waits (dial `stopContinueS`). */
+    private fun stopWaitMs(): Long =
+        (app.vela.core.config.CalibrationStore.latest.tune("stopContinueS", STOP_CONTINUE_S).coerceIn(0.0, 600.0) * 1000.0).toLong()
+
+    /** A moving car this far from the stop it waits at has driven off (dial `stopLeaveM`). */
+    private fun stopLeaveM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("stopLeaveM", STOP_LEAVE_M).coerceIn(10.0, 500.0)
+
+    /** "Stationary" for this mode: 2 m/s is parked for a car but faster than most walkers. */
+    private fun movingFloor(): Double = when (mode) {
+        TravelMode.WALK -> 0.6
+        TravelMode.BICYCLE -> 1.0
+        else -> 2.0
+    }
+
+    /**
+     * Hold the next leg at [stop], just reached at [markM] along [route]: the drive is paused with
+     * the stop in [State.atStop], and the next leg starts on Continue ([continueFromStop]), after
+     * [stopWaitMs], or when the car drives off ([maybeLeaveStop]). The work in flight is dropped,
+     * as a pause drops it: a reroute or a re-check asked before the stop was reached plans
+     * through it.
+     */
+    private fun beginStopWait(route: Route, stop: NavStop, markM: Double, speedMps: Double?) {
+        val waitMs = stopWaitMs()
+        if (rerouteJob?.isActive == true || lateJob?.isActive == true || recheckJob?.isActive == true) note("stop wait: dropped the route work in flight")
+        rerouteJob?.cancel()
+        lateJob?.cancel()
+        recheckJob?.cancel()
+        quietStart = false
+        openPending = false
+        backOnRouteHits = 0
+        autoResumeArmed = false
+        stopWaitPin = stop.location
+        stopWaitOnLine = route.polyline.takeIf { it.size >= 2 }?.let { RouteProjection.pointAt(it, RouteProjection.cumulative(it), markM) }
+        stopWaitArmed = (speedMps ?: 0.0) < movingFloor()
+        stopWaitHits = 0
+        val at = AtStop(stop.label, clockMs(), waitMs)
+        _state.update { it.copy(paused = true, atStop = at) }
+        note("waiting at the stop: the next leg starts on Continue, in ${waitMs / 1000} s, or when the car drives off")
+        val gen = sessionGen
+        stopWaitJob?.cancel()
+        stopWaitJob = scope.launch {
+            kotlinx.coroutines.delay(waitMs)
+            if (gen == sessionGen) endStopWait(at, "the wait ran out")
+        }
+    }
+
+    /**
+     * A fix during the wait at a stop ([AtStop]). The next leg starts when the wait has run out, when
+     * a moving fix is more than [stopLeaveM] from both the stop's pin and its point on the line, or
+     * after [AUTO_RESUME_HITS] moving fixes in a row once the car has stood still (as a pause
+     * resumes itself, [maybeAutoResume]). A car that drives on without stopping is never left
+     * without guidance; one still braking into the stop is not taken for one leaving it.
+     */
+    private fun maybeLeaveStop(loc: LatLng, speedMps: Double?, accuracyM: Double?, at: AtStop) {
+        if (clockMs() - at.sinceMs >= at.waitMs) {
+            endStopWait(at, "the wait ran out")
+            return
+        }
+        val moving = (speedMps ?: 0.0) >= movingFloor()
+        if (!moving) stopWaitArmed = true
+        stopWaitHits = if (moving && stopWaitArmed) stopWaitHits + 1 else 0
+        val fromStop = listOfNotNull(stopWaitPin, stopWaitOnLine).minOfOrNull { loc.distanceTo(it) } ?: 0.0
+        val sure = accuracyM == null || accuracyM <= RECHECK_MAX_ACC_M
+        when {
+            moving && sure && fromStop > stopLeaveM() -> endStopWait(at, "the car drove off, ${fromStop.toInt()} m from the stop")
+            stopWaitHits >= AUTO_RESUME_HITS -> endStopWait(at, "the car is moving again")
+        }
+    }
+
+    /** Start the next leg now, from the wait at a stop (the card's Continue, the car's, the
+     *  notification's). Nothing when the drive is not waiting at one. */
+    fun continueFromStop() = endStopWait(null, "Continue")
+
+    /** End the wait [expect] (any wait when null) and go on from where the car is ([goOn]). */
+    private fun endStopWait(expect: AtStop?, why: String) {
+        var ended: AtStop? = null
+        _state.update { s ->
+            val at = s.atStop
+            ended = if (s.navigating && at != null && (expect == null || at === expect)) at else null
+            if (ended != null) s.copy(paused = false, atStop = null) else s
+        }
+        if (ended == null) return
+        stopWaitJob?.cancel()
+        backOnRouteHits = 0
+        autoResumeArmed = false
+        note("next leg started: $why")
+        goOn()
     }
 
     /** Every nav decision the session makes, for the diag ring AND the trip file (`K` lines,
@@ -1100,6 +1243,12 @@ class NavSession @Inject constructor(
      */
     fun setPaused(on: Boolean) {
         val s = _state.value
+        // Waiting at a stop the drive is held already; Resume there (the bar's, the notification's)
+        // is Continue.
+        if (!on && s.atStop != null) {
+            endStopWait(null, "resumed")
+            return
+        }
         if (!s.navigating || s.paused == on) return
         backOnRouteHits = 0
         autoResumeArmed = false
@@ -1119,7 +1268,13 @@ class NavSession @Inject constructor(
         _state.update { it.copy(paused = on) }
         note(if (on) "paused" else "resumed")
         if (on) return
-        val route = s.route ?: return
+        goOn()
+    }
+
+    /** A held drive going on with the car at [lastLoc]: off the route it reroutes once; on it,
+     *  progress moves there and the step ahead is said ([resumeHere]). */
+    private fun goOn() {
+        val route = _state.value.route ?: return
         val loc = lastLoc ?: return
         val off = perpendicularToRouteM(route, loc) > NavEngine.offRouteCorridor(mode, null)
         if (off) {
@@ -2644,6 +2799,12 @@ class NavSession @Inject constructor(
         const val STOP_SKIP_SPEED_MPS = 70.0
         /** An unmarked stop is reached within this of its pin. */
         const val STOP_NEAR_PIN_M = 250.0
+        /** Seconds the drive waits at a stop it has reached before the next leg starts by itself
+         *  (dial `stopContinueS`, 0 never waits). */
+        const val STOP_CONTINUE_S = 30.0
+        /** A moving car this far from the stop it waits at has driven off (dial `stopLeaveM`): a car
+         *  that keeps going is guided again 50 m past the stop, about 5 s on at town speed. */
+        const val STOP_LEAVE_M = 50.0
         /** The parking-lot lookup's whole budget: a tile or two from the map's store or its host. */
         const val LOT_LOOKUP_TIMEOUT_MS = 8_000L
 

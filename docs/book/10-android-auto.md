@@ -385,7 +385,10 @@ session's place list is not allowed on that display and crashes the app there.
   and so do roundabouts: the car's roundabout arrow does not show which exit. The cluster always
   gets the sentence first.
 
-A paused drive shows "Paused" in place of the turn card. Off the route the card says
+A paused drive shows "Paused" in place of the turn card. A drive waiting at a stop shows "Arrived
+at <stop>" with the flag, and a Continue button leads the buttons over the map; it starts the next
+leg as the phone's does ([chapter 4](04-navigation.md)). The Car App Library has no arrival screen
+for a stop during guidance, so this is the message card the pause uses. Off the route the card says
 "Rerouting", or "No signal" and where the route is, as the phone's card does, and the cluster gets
 a loading trip with no step: the turn the car missed shows nowhere. Away from a GPX track the
 card leads with the way to it, "Go to the start of the route" or "Return to the route", at the

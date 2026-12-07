@@ -335,6 +335,9 @@ data class MapUiState(
     val navigating: Boolean = false,
     /** The drive is held: route and figures frozen, puck free, nothing spoken or rerouted. */
     val navPaused: Boolean = false,
+    /** The drive is waiting at a stop it has just reached (`NavSession.State.atStop`; [navPaused]
+     *  is set too): the turn card is the stop with Continue. */
+    val navAtStop: app.vela.core.nav.NavSession.AtStop? = null,
     val resumeNavLabel: String? = null, // a nav session was interrupted (process killed mid-drive) and can
                                         // be resumed — drives the "Resume navigation to <label>?" prompt
     val navCameraDetached: Boolean = false,
@@ -484,6 +487,11 @@ data class MapUiState(
     /** The lists whose pins and shapes draw on the map: those switched on, and the open one
      *  ([app.vela.core.model.ListsOnMap.shown]). [lists] itself while every list is on. */
     val listsOnMap: List<app.vela.core.model.PlaceList> get() = app.vela.core.model.ListsOnMap.shown(lists, openListId)
+
+    /** The drive keeps the screen awake and shows over the lock screen: navigating and not paused,
+     *  or waiting at a stop, whose card counts down to the next leg. A drive the driver paused lets
+     *  the screen sleep and the lock screen cover it. */
+    val driveAwake: Boolean get() = navigating && (!navPaused || navAtStop != null)
 }
 
 /**
@@ -660,7 +668,8 @@ class MapViewModel @Inject constructor(
         navSession.onStopReached = { label ->
             val msg = if (label.isBlank()) appContext.getString(R.string.nav_reached_your_stop)
             else appContext.getString(R.string.nav_reached_stop, label)
-            viewModelScope.launch { flashStatus(msg, 8_000L) }
+            // A drive that waits at the stop shows it on the turn card instead.
+            if (navSession.state.value.atStop == null) viewModelScope.launch { flashStatus(msg, 8_000L) }
         }
         // The GraphHopper graphs retired 2026-09-15: reclaim any old install and say so once.
         viewModelScope.launch(Dispatchers.IO) {
@@ -8131,6 +8140,9 @@ class MapViewModel @Inject constructor(
         if (!s.navigating) return
         navSession.setPaused(!s.navPaused)
     }
+
+    /** Start the next leg now, from the wait at a stop (the turn card's Continue). */
+    fun continueFromStop() = navSession.continueFromStop()
 
     /** The drive's speaker button: On, then Alerts only, then Off, then On again (issue 735). */
     fun toggleVoice() = when {

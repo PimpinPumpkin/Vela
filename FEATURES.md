@@ -233,9 +233,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   unanswered offer.
 - "Only when it saves at least" (Any, 3, 5 or 10 minutes) limits that to offers that save that
   much. A smaller offer still shows and can be taken by a tap.
-- A prompt that goes away by itself (a faster route, a tapped stop, a heads-up) shows the time
-  left on the button that acts when it runs out: Switch fills up on a faster route that will be
-  taken, otherwise a ring drains around its X.
+- A prompt that goes away by itself (a faster route, a tapped stop, a heads-up, the wait at a
+  stop) shows the time left on the button that acts when it runs out: Switch fills up on a faster
+  route that will be taken, Continue at a stop, otherwise a ring drains around its X.
 - The route line is colored by congestion, and the colors ahead follow each traffic re-check
   during a drive. Near the car a jam stays until two re-checks in a row leave it out and eases a
   level at a time, so the line under you does not flicker. "Road behind you" keeps the driven
@@ -280,10 +280,13 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   stops and records into the same trip.
 - In a tunnel Vela keeps estimating your position.
 - A stop is announced as it comes up ("then Davis Food Co-op will be on your right", "turn left into
-  the parking lot" where the map shows one) and when you reach it, with a card naming it (also with
-  the voice off) and a buzz when "Vibrate on turns" is on. A turn after a stop is said once you
+  the parking lot" where the map shows one) and when you reach it, with the turn card naming it
+  (also with the voice off) and a buzz when "Vibrate on turns" is on. A turn after a stop is said once you
   reach the stop, and until then the turn card shows the stop. Arrival is announced with the trip's
   time and distance. Parking near the destination and walking off ends the drive as arrived.
+- At each stop of a drive the turn card says "Arrived at <stop>" with Continue, and guidance
+  waits. The next leg starts on Continue, after 30 seconds, or as soon as you drive off, with its
+  first turn and the distance to it. The car screen and the notification show the stop too.
 - The turn off the street at the end of a trip reads "Turn left into the parking lot" when the
   map shows it entering the destination's lot.
 - "Tap places while driving (experiment)" offers a tapped place as a stop, with the time it adds.
