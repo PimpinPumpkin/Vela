@@ -96,6 +96,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Search
 
 - Search by name, category or address, biased to the area in view.
+- A name keeps Google's order of results, while kinds of places and chains list nearest first.
+  "Pizza near Sacramento" searches Sacramento, and a city, a country, a postal code or an address
+  shows alone, as on Google's site.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns.
@@ -210,7 +213,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   below. The notification and Android Auto show the next stop too.
 - The time left is green, amber or red by the traffic on the trip still ahead: amber when
   traffic adds more than 15% and at least 2 minutes, red more than 40% and at least 5 minutes, so
-  a short trip a few seconds slow stays green, and a jam behind you no longer counts. The route
+  a short trip a few seconds slow stays green, and a jam already behind you does not count. The route
   list grades its times and traffic words the same way.
 - Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. Start
   pressed away from the route plans again from where you are, quietly.
@@ -279,7 +282,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   reach the stop, and until then the turn card shows the stop. Arrival is announced with the trip's
   time and distance. Parking near the destination and walking off ends the drive as arrived.
 - The turn off the street at the end of a trip reads "Turn left into the parking lot" when the
-  map shows it entering the destination's lot, where it used to be a bare "Turn left".
+  map shows it entering the destination's lot.
 - "Tap places while driving (experiment)" offers a tapped place as a stop, with the time it adds.
 - During a drive the only places on the map are gas stations. "Simplify the map in turns" hides more
   while turning.
