@@ -1044,6 +1044,8 @@ off the list when it has been.
   `cornerStayOn`). Unit tests; 40 of the 983 steps in the tile census. Not yet heard on a drive.
 - A route that comes back along the road it went out on keeps the light and stop-sign cues on
   the way back (SPEC 4.6, `enrichWithLights`). Unit tests. Not yet heard on a drive.
+- An unnamed road with two route numbers is said by the first (SPEC 4.2). Unit tests. Not yet
+  heard on a drive.
 
 ### Open from the October 2026 audit
 

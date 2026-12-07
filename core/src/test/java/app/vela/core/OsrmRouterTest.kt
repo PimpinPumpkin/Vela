@@ -6,6 +6,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -164,6 +165,23 @@ class OsrmRouterTest {
         assertEquals("Go past this light. Then, at the next one, turn left onto Main Street", lead(400.0, far))
         assertEquals("At the light, turn left onto Main Street", lead(30.0, app.vela.core.nav.NavEngine.CueLine.NOW))
         assertEquals("At the light, turn left onto Main Street", lead(200.0, app.vela.core.nav.NavEngine.CueLine.THEN))
+    }
+
+    /** A road OpenStreetMap numbers twice and names not at all is said by its first number, the
+     *  one on its shield. Sacramento fixture: US 50 and I 80 Business share the freeway. */
+    @Test fun anUnnamedRoadWithTwoNumbersIsSaidByTheFirst() {
+        val poly = (0..40).map { cornerPt(it * 10.0, 0.0) }
+        fun step(type: String, mod: String?, at: LatLng, dist: Double, name: String, ref: String? = null) =
+            """{"maneuver":{"type":"$type",${mod?.let { "\"modifier\":\"$it\"," } ?: ""}"location":[${at.lng},${at.lat}]},"name":"$name",""" +
+                (ref?.let { """"ref":"$it",""" } ?: "") + """"distance":$dist,"duration":${dist / 10},"intersections":[{}]}"""
+        val json = """{"distance":400.0,"duration":40.0,"geometry":"${app.vela.core.data.google.PolylineCodec.encode(poly, 6).replace("\\", "\\\\")}","legs":[{"steps":[
+            ${step("depart", null, poly[0], 200.0, "Capitol Mall")},
+            ${step("merge", "slight right", poly[20], 200.0, "", "US 50;I 80 Business")},
+            ${step("arrive", null, poly.last(), 0.0, "")}]}]}"""
+        val ms = RouteGeometry.parseOsrmRoute(kotlinx.serialization.json.Json.parseToJsonElement(json).jsonObject)!!.maneuvers
+        val merge = ms.single { it.type == ManeuverType.MERGE }
+        assertEquals("Merge onto US 50", merge.instruction)
+        assertEquals("US 50", merge.ref)
     }
 
     /** North 600 m, a U-turn, back south along the same road 400 m, then right: the light at 300 m

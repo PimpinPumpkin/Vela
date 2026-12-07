@@ -1617,6 +1617,9 @@ reply with no step list at all gets a start covering the trip and an arrival
   aside; LineNamer's when the tiles give the same name across the bend. A slight bend, and a
   language without a "stay on" line, keep their words. `StreetCurveTest`,
   `LineNamerTest.aCornerOfOneStreetSaysToStayOnIt`.
+- An OSRM road with several route numbers and no name ("US 50;I 80 Business") is said by its
+  first number, the one its shield shows: "Merge onto US 50".
+  `OsrmRouterTest.anUnnamedRoadWithTwoNumbersIsSaidByTheFirst`.
 - `RouteGeometry.foldSameRoadMerges` folds a merge onto the road the driver is already on into
   the step before, which takes its length, road and ref. "Already on" means the road or ref the
   earlier steps entered is the merge's, or the step before pointed toward it and has run more
