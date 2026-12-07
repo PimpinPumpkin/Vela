@@ -80,6 +80,8 @@ reason.
 
 ```
 far prompt   = max(400 m, speed x 35 s)
+exit far     = at most 850 m              // a ramp on a drive: "In half a mile"
+two-mile     = 3200 m                     // a ramp 4.8 km past a merge, ramp or fork, at 50 mph or more
 near prompt  = max(150 m, speed x 10 s)
 town near    = max(60 m, speed x 9 s)     // a left or right on a drive
 one prompt   = max(near, speed x 15 s)    // anything at 50 mph or more; exits from 34 mph
@@ -108,6 +110,19 @@ keeps the largest far band the car had within 2 km of it since it passed the ste
 exit shrank the band faster than the car closed on the exit, so the first line came at the 400 m
 floor where Google says "In half a mile". A car that has crawled the whole way keeps the band of
 its crawl.
+A freeway exit is said as Google says it. Its first prompt comes no farther out than 850 m, held
+or not, so it says "In half a mile" where the speed's band said "three quarters of a mile" from 65
+mph. When the exit is 4.8 km or more past the step before it, and that step joined the freeway (a
+merge, a ramp, a fork or a keep, or the start of the route), it is also said 3200 m out in the
+same words: "In 2 miles, take exit 4 toward Covell Boulevard", then "In half a mile, take exit 4
+toward Covell Boulevard", then "Take exit 4" near the gore. The two-mile line needs the car at 50
+mph or more; in a jam two miles is minutes away. A route swapped in by a re-check starts at the
+car, so it carries the line, said or still to come, from the route it replaced. Google said "In 2
+miles" 3.1 to 3.2 km before exits at the end of stretches of 3.3 miles and more, and only "In half
+a mile" before an exit a mile or less past the step before; it never said "In 1 mile". It said
+none before the ramp off a state road joined at a stop sign 5 miles back, which it called "the
+ramp": the route has no road class, and a road joined by a turn is not a freeway. Forks and keeps
+are unchanged. Each rule has a dial that turns it off (SPEC 11.5).
 On a numbered highway with nothing to do for a while the voice says so, as Google's does:
 "Continue on I 80 East for 9 miles" where the on-ramp merges, and once just past a fork or keep
 onto a highway, when the next step is at least 1.2 km off. In town it says nothing of the kind.

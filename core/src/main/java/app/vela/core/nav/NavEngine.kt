@@ -616,9 +616,10 @@ object NavEngine {
         // near and at the turn made eight lines of one exit, the fork on its ramp and the merge
         // after it. Both bands are the same distance, so they are said as one.
         val detail = SpokenDetail.mode
-        // The held band is the current step's; a later step's is its own, from the car's speed.
+        // The held band is the current step's; a later step's is its own, from the car's speed. A
+        // drive's freeway exit says its first line at half a mile at most, as Google's does.
         fun bandsFor(i: Int): Pair<Double, Double> {
-            val far = if (i == idxCur) farM else liveFarM
+            val far = minOf(if (i == idxCur) farM else liveFarM, exitFarM(maneuvers, i, cornerQuiet, trackRide))
             return if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(maneuvers, i, v)) {
                 maxOf(nearM, round50(v * FAST_APPROACH_S)).let { it to it }
             } else if (townNear(maneuvers, i, cornerQuiet, trackRide)) far to townNearBand(v)
@@ -755,6 +756,18 @@ object NavEngine {
                 continuedStep = idxCur
                 startContinue = false
             } else if (traveled > CONTINUE_WINDOW_M || stepIndex > idxCur) startContinue = false
+        }
+        // GOOGLE'S TWO-MILE LINE. A drive's freeway exit at the end of a long stretch is said about
+        // two miles out as well, in the words of its first line: "In 2 miles, take exit 4 toward
+        // Covell Boulevard". Its far and near lines follow as before.
+        var earlySaid = state.earlySaidStep
+        if (!voiceSilent && detail == SpokenDetail.Mode.FULL && !prevCornerHold && cornerQuiet && !trackRide &&
+            !isArrive && earlySaid != idxCur && spoken.isEmpty() && events.none { it is NavEvent.Speak }
+        ) {
+            earlyLine(maneuvers, manAlong, idxCur, dtn, v, imperial, lane, state.earlyKeptStep == idxCur, bandsFor(idxCur).first)?.let {
+                events += NavEvent.Speak(it)
+                earlySaid = idxCur
+            }
         }
         // The approach line said on this fix, taken back when the line at the turn comes on the same
         // fix (a route that starts, or is swapped in, inside the turn-now point): one line for one
@@ -1043,6 +1056,7 @@ object NavEngine {
             startContinue = startContinue,
             farHeldM = farHeld,
             farHeldStep = idxCur,
+            earlySaidStep = earlySaid,
             // Named on a near line, the turn after keeps its own near line, said after this corner.
             // A town turn that will say nothing at its corner keeps its near line however it was named.
             chainedBands = if (!chainedNow) state.chainedBands
@@ -1332,6 +1346,74 @@ object NavEngine {
     const val FAR_HOLD_M = 2000.0
     /** The most a held far band can be: [farBand] at 36 m/s (80 mph). */
     const val FAR_HOLD_MAX_M = 1250.0
+
+    /** On a drive a freeway exit's first approach line comes no farther out than this, and is
+     *  said "In half a mile" ([exitFarM], dial `exitFarM`). The speed's far band put it at "three
+     *  quarters of a mile" from 29 m/s. Google said it 800 to 900 m out on the Sacramento fixture
+     *  drive. */
+    const val EXIT_FAR_M = 850.0
+    /** Where a freeway exit's two-mile line is said, meters before the exit ([earlyLine], dial
+     *  `exitEarlyM`; two miles is 3219 m). Google said "In 2 miles" 3.1 to 3.2 km out. */
+    const val EXIT_EARLY_M = 3200.0
+    /** The two-mile line is said only for an exit this far or farther past the step before it
+     *  that joined the freeway, or the route's start ([earlyStretch], dial `exitEarlyStretchM`).
+     *  Google said it after stretches of 3.3 miles and more, and gave an exit 0.8 to 1 mile past
+     *  the step before only "In half a mile". It keeps the line well clear of "Continue on I 80
+     *  East for 3 miles". */
+    const val EXIT_EARLY_STRETCH_M = 4800.0
+    /** The two-mile line needs the car at this speed or faster (dial `exitEarlyMps`): the route
+     *  carries no road class, and in a jam two miles is minutes away. */
+    const val EXIT_EARLY_MPS = SpokenDetail.FAST_MPS
+    /** The two-mile line is said only this close to [EXIT_EARLY_M] (as a share of it), so it
+     *  always means two miles; a car that reaches the exit's stretch later goes without it. */
+    private const val EXIT_EARLY_SHARE = 0.85
+
+    /** A ramp step: the exit off a freeway, or a ramp off a fast road. */
+    private fun rampStep(m: Maneuver) = m.type == ManeuverType.RAMP_LEFT || m.type == ManeuverType.RAMP_RIGHT
+
+    /** The most step [i]'s far band can be on a drive in the full voice ([VoiceDials.exitFarM] for
+     *  a ramp, held or not), else infinity. */
+    internal fun exitFarM(ms: List<Maneuver>, i: Int, cornerQuiet: Boolean, trackRide: Boolean): Double {
+        if (!cornerQuiet || trackRide || SpokenDetail.mode != SpokenDetail.Mode.FULL || i !in ms.indices || !rampStep(ms[i])) return Double.POSITIVE_INFINITY
+        return VoiceDials.exitFarM().takeIf { it > 0.0 } ?: Double.POSITIVE_INFINITY
+    }
+
+    /** Whether ramp [i] is at least [VoiceDials.exitEarlyStretchM] past the step before it that the
+     *  voice speaks, and that step joined a freeway: a merge, a ramp, a fork or a keep, or the
+     *  route's start. A road joined by a turn is crossed at grade, and Google called the ramp off
+     *  one "the ramp" and said no two-mile line. */
+    internal fun earlyStretch(ms: List<Maneuver>, manAlong: DoubleArray, i: Int): Boolean {
+        if (i < 1 || i !in ms.indices || manAlong.size != ms.size) return false
+        var p = i - 1
+        while (p > 0 && quiet(ms, p)) p--
+        val joins = p == 0 || ms[p].type == ManeuverType.MERGE || (SpokenDetail.exitLike(ms[p].type) && ms[p].type != ManeuverType.UTURN)
+        return joins && manAlong[i] - manAlong[p] >= VoiceDials.exitEarlyStretchM()
+    }
+
+    /** Google's two-mile line, in the words of the step's first line: "In 2 miles, use the right
+     *  lane to take exit 4 toward Covell Boulevard". [lane]: the lanes said where it is said. */
+    internal fun earlyText(m: Maneuver, lane: app.vela.core.model.LaneGuidance?, imperial: Boolean): String {
+        val sign = nav().spokenSign(m.spokenInstruction())
+        return nav().inThen(nav().spokenLength(VoiceDials.exitEarlyM(), imperial), if (lane != null) nav().useLanesToDo(lane.side, lane.count, sign) else sign)
+    }
+
+    /**
+     * A drive's two-mile line for ramp [i], [dtn] meters ahead at [v] m/s, or null: the car is
+     * within [VoiceDials.exitEarlyM] of it and no more than [EXIT_EARLY_SHARE] inside that, at
+     * [VoiceDials.exitEarlyMps] or faster, the ramp is reached by a long stretch ([earlyStretch],
+     * or [kept] by a route swap) and its first line ([farM] out) is more than [BAND_MERGE_S] away.
+     */
+    private fun earlyLine(
+        ms: List<Maneuver>, manAlong: DoubleArray, i: Int, dtn: Double, v: Double, imperial: Boolean,
+        lane: app.vela.core.model.LaneGuidance?, kept: Boolean, farM: Double,
+    ): String? {
+        if (!rampStep(ms[i]) || !VoiceDials.exitEarly()) return null
+        val at = VoiceDials.exitEarlyM()
+        if (dtn > at || dtn < at * EXIT_EARLY_SHARE || dtn - farM < v * BAND_MERGE_S) return null
+        if (v < VoiceDials.exitEarlyMps()) return null
+        if (!kept && !earlyStretch(ms, manAlong, i)) return null
+        return earlyText(ms[i], lane, imperial)
+    }
     /** The approach bands (0 far, 1 near) a turn [toTurnM] ahead is already inside at [v] m/s:
      *  the ones the engine counts as said when it says that turn's line there. */
     internal fun bandsWithin(toTurnM: Double, v: Double, trackRide: Boolean = false): Set<Int> =
@@ -1339,7 +1421,8 @@ object NavEngine {
 
     /** [state] moved forward to [alongM] on [route], for a paused drive resuming there: the steps
      *  behind are done, the one ahead is current, and the approach bands the car is already inside
-     *  count as said, since the resume line says that step. A car back on the line behind its
+     *  count as said, since the resume line says that step, and so does its two-mile line when the
+     *  car is inside it or will be within [BAND_MERGE_S]. A car back on the line behind its
      *  progress keeps the progress it had. */
     internal fun resumedAt(route: Route, state: NavState, alongM: Double, speedMps: Double?): NavState {
         val last = route.maneuvers.lastIndex
@@ -1348,10 +1431,12 @@ object NavEngine {
         var k = state.stepIndex.coerceIn(0, last)
         while (k < last && manAlong[k] <= alongM) k++
         val toNext = (manAlong[k] - alongM).coerceAtLeast(0.0)
+        val pace = (speedMps ?: 0.0).coerceAtLeast(MIN_PACE_MPS)
         return state.copy(
             traveledM = alongM, stepIndex = k, distanceToNextManeuver = toNext,
             spoken = bandsWithin(toNext, speedMps ?: 0.0), chainedStep = -1,
             offRoute = false, offRouteHits = 0, reacquireHits = 0,
+            earlySaidStep = if (toNext - VoiceDials.exitEarlyM() < pace * BAND_MERGE_S) k else state.earlySaidStep,
         )
     }
 
@@ -1368,7 +1453,9 @@ object NavEngine {
      * [SAME_TURN_M] past its far side (a roundabout's exit step, or [RouteHeal.FAR_SIDE_M] past its
      * entry), its approach bands and turn-now line count as said, and so do the step its lines
      * named as their "then" when that is [to]'s next step too: the new route does not say them
-     * again. Its held far band ([NavState.farHeldM]) goes on with it. A turn that differs is said
+     * again. Its held far band ([NavState.farHeldM]) goes on with it, and so does a ramp's two-mile
+     * line ([earlyLine]): said ([NavState.earlySaidStep]), or still to come when [from] reached the
+     * ramp by a long enough stretch ([NavState.earlyKeptStep]). A turn that differs is said
      * in full. [car]: where the car is.
      */
     internal fun carrySaid(from: Route, old: NavState, to: Route, car: LatLng, fresh: NavState): NavState {
@@ -1391,9 +1478,14 @@ object NavEngine {
         // The far band held on the way to this step goes on with it: a re-check in the jam
         // before an exit put it back to the car's crawl.
         val held = old.farHeldM.takeIf { old.farHeldStep == i && it > 0.0 }
-        if (said.isEmpty() && chained == null && held == null) return start
+        // An exit's two-mile line goes on with it, said or still to come: a route that starts at
+        // the car is reached by a stretch only as long as the swap left.
+        val early = old.earlySaidStep == i
+        if (said.isEmpty() && chained == null && held == null && !early && !rampStep(fm[i])) return start
         val fCum = cumulative(from.polyline)
         val fAlong = placeSteps(from, fCum)
+        val keepEarly = rampStep(fm[i]) && (old.earlyKeptStep == i || earlyStretch(fm, fAlong, i))
+        if (said.isEmpty() && chained == null && held == null && !early && !keepEarly) return start
         val fCar = projectAlong(from.polyline, fCum, car, old.traveledM - 60.0, old.traveledM + 600.0, anchorM = old.traveledM).first
         // The step the engine takes up on [to]: the first one ahead of the car the voice speaks.
         var k = ahead
@@ -1420,6 +1512,8 @@ object NavEngine {
             continuedStep = if (old.continuedStep == i) k else -1,
             farHeldM = held ?: 0.0,
             farHeldStep = if (held != null) k else -1,
+            earlySaidStep = if (early) k else -1,
+            earlyKeptStep = if (keepEarly) k else -1,
         )
     }
 
@@ -1626,13 +1720,15 @@ object NavEngine {
      * the current turn) are left out. A turn said on the line before it ("then") has that line
      * prepared, and its own lines are the ones update still says. A line this misses (a real
      * distance on a short step, a speed that has moved a band) is synthesized when spoken.
-     * [heldFarM] is the far band update holds for the current turn ([NavState.farHeldM]).
+     * [heldFarM] is the far band update holds for the current turn ([NavState.farHeldM]). A ramp's
+     * two-mile line ([earlyLine]) is prepared while it is still to come; [earlySaidStep] is the step
+     * it was said for ([NavState.earlySaidStep]).
      */
     fun upcomingPrompts(
         route: Route, fromStep: Int, spoken: Set<Int>, speedMps: Double, imperial: Boolean, count: Int = 2,
         nearestFirst: Boolean = true, trackRide: Boolean = false, toTurnM: Double = Double.NaN,
         chainedStep: Int = -1, chainedStepBands: Set<Int> = emptySet(), cornerQuiet: Boolean = false,
-        heldFarM: Double = 0.0,
+        heldFarM: Double = 0.0, earlySaidStep: Int = -1,
     ): List<String> {
         val ms = route.maneuvers
         val geom = geomFor(route)
@@ -1645,7 +1741,7 @@ object NavEngine {
         val turnNowM = (speedMps * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
         val detail = SpokenDetail.mode
         fun bandsOf(k: Int): List<Double> {
-            val f = if (k == fromStep) maxOf(far, heldFarM) else far
+            val f = minOf(if (k == fromStep) maxOf(far, heldFarM) else far, exitFarM(ms, k, cornerQuiet, trackRide))
             return if (detail == SpokenDetail.Mode.FULL && !cornerQuiet && oneApproach(ms, k, speedMps)) maxOf(near, round50(speedMps * FAST_APPROACH_S)).let { listOf(it, it) }
             else if (townNear(ms, k, cornerQuiet, trackRide)) listOf(f, townNearBand(speedMps))
             else listOf(f, near)
@@ -1789,6 +1885,14 @@ object NavEngine {
                 var p = i - 1
                 while (p > 0 && quiet(ms, p)) p--
                 if (p >= 1) continueAfter(ms, manAlong, i, manAlong[p] + CORNER_CLEAR_M, speedMps, imperial, far)?.let { lines += it }
+            }
+            // A ramp's two-mile line, with the lanes said where it is said, while it is still to come.
+            val earlyAt = VoiceDials.exitEarlyM()
+            if (cornerQuiet && !trackRide && rampStep(m) && VoiceDials.exitEarly() && earlySaidStep != i && said.isEmpty() &&
+                (i != fromStep || toTurnM.isNaN() || toTurnM >= earlyAt * EXIT_EARLY_SHARE) && earlyStretch(ms, manAlong, i)
+            ) {
+                val earlyLane = spokenLanes(m, true)?.takeUnless { divergeBefore(geom, manAlong[i] - earlyAt, i, m.type) }
+                lines += earlyText(m, earlyLane, imperial)
             }
             var nearAlways = true // the near band said before the turn, wherever the car came in
             var saidSome = false

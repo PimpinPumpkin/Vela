@@ -168,7 +168,7 @@ class NavEngineFreewayTest {
             2000.0 to Maneuver(ManeuverType.RAMP_RIGHT, "Take exit 519B toward J Street, Downtown", pt(0.0, 0.0), 0.0, 0.0, lanes = lanes),
         )
         val said = cruise(r)
-        assertTrue("$said", said.any { it.second == "In 900 meters, Use the right lane to take exit 519B toward J Street, Downtown" })
+        assertTrue("$said", said.any { it.second == "In 850 meters, Use the right lane to take exit 519B toward J Street, Downtown" })
         assertTrue("$said", said.any { it.second == "Use the right lane to take exit 519B" })
     }
 }

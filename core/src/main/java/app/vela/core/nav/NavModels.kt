@@ -41,6 +41,9 @@ data class NavState(
                                         // its "Continue on X for N" ([NavEngine.START_CONTINUE_M])
     val farHeldM: Double = 0.0,        // the largest far band of the approach to step [farHeldStep] (NavEngine.FAR_HOLD_M):
     val farHeldStep: Int = -1,         // a drive's far band does not shrink while the car slows for traffic
+    val earlySaidStep: Int = -1,       // the exit whose two-mile line ("In 2 miles, take exit 4") was said (NavEngine.earlyLine)
+    val earlyKeptStep: Int = -1,       // the exit a swapped-in route keeps the two-mile line for: the route it
+                                       // replaced reached it by a stretch long enough (NavEngine.carrySaid)
 )
 
 /**

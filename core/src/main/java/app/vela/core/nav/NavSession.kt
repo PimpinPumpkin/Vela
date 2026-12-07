@@ -513,11 +513,11 @@ class NavSession @Inject constructor(
         val near = kotlin.math.round(speedMps * 10.0 / 50.0).toInt()
         // The far band the engine holds for this step while the car slows (NavState.farHeldM).
         val held = if (nav.farHeldStep == nav.stepIndex) nav.farHeldM else 0.0
-        val key = "${System.identityHashCode(route)}|${nav.stepIndex}|${nav.spoken}|$far|$near|${held.toInt()}"
+        val key = "${System.identityHashCode(route)}|${nav.stepIndex}|${nav.spoken}|$far|$near|${held.toInt()}|${nav.earlySaidStep}"
         if (key == prewarmKey && !spoke) return
         prewarmKey = key
         // After the events below are spoken: speak() runs first on the same worker.
-        val lines = NavEngine.upcomingPrompts(route, nav.stepIndex, nav.spoken, speedMps, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), toTurnM = nav.distanceToNextManeuver, chainedStep = nav.chainedStep, chainedStepBands = nav.chainedBands, cornerQuiet = mode == TravelMode.DRIVE, heldFarM = held)
+        val lines = NavEngine.upcomingPrompts(route, nav.stepIndex, nav.spoken, speedMps, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), toTurnM = nav.distanceToNextManeuver, chainedStep = nav.chainedStep, chainedStepBands = nav.chainedBands, cornerQuiet = mode == TravelMode.DRIVE, heldFarM = held, earlySaidStep = nav.earlySaidStep)
         // Then "Rerouting" and the distance clauses, kept for the drive (SpokenPieces).
         scope.launch { voice.prepareAll(lines, SpokenPieces.forDrive(imperial)) }
     }

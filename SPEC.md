@@ -2593,6 +2593,30 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   the start of the step keeps the live band, and so does a town turn: held, a car slowing for
   lights before a turn said "In half a mile" where 41 of the 70 recorded drives
   (`DriveReplayTest`) had "In a quarter mile". `NavEngineFarHoldTest`.
+- On a drive in the full voice a ramp (`RAMP_LEFT`, `RAMP_RIGHT`: a freeway exit, or a ramp off a
+  fast road) says its first approach line no farther out than `EXIT_FAR_M` (850 m), held band or
+  not (`NavEngine.exitFarM`): "In half a mile". The speed's far band put it at "three quarters of
+  a mile" from 29 m/s. Google said "In half a mile" 800 to 900 m out on the Sacramento fixture
+  drive. A band nearer than that (under 24 m/s, nothing held) stands.
+- A ramp at the end of a long stretch also says Google's two-mile line, in the words of its first
+  line: "In 2 miles, take exit 4 toward Covell Boulevard" (`NavEngine.earlyLine`, the distance
+  from `spokenLength`, "3 kilometers" in metric). It is said once (`NavState.earlySaidStep`), at
+  `EXIT_EARLY_M` (3200 m) or no more than 15% inside it, when the step before the ramp that the
+  voice speaks is at least `EXIT_EARLY_STRETCH_M` (4.8 km) back and joined a freeway (a merge,
+  ramp, fork or keep, or the route's start: `earlyStretch`), the car is at `EXIT_EARLY_MPS` (22.2
+  m/s) or faster, and no other line is said on that fix. The far and near lines follow as before,
+  and the far line keeps the sign and lanes of a first line. A route swap onto the same ramp
+  carries the line, said or to come (`carrySaid`, `NavState.earlyKeptStep`): a re-check's route
+  starts at the car, so its own stretch is only what was left. A resume inside it counts it said
+  (`resumedAt`). `upcomingPrompts` prepares it, and `SpokenPieces` keeps its "In 2 miles," clause.
+  Forks and keeps are left as they were. Google, on recorded freeway drives: "In 2 miles" 3.1 to
+  3.2 km before exits reached by stretches of 3.3 miles and more, the same words again at half a
+  mile, and the exit's own line near the gore; only "In half a mile" before exits 0.8 to 1 mile
+  past the step before; no "In 1 mile" line before any exit; and none before the ramp off a state
+  route joined at a stop sign, 5 miles on, which it called "the ramp". The route carries no road
+  class: the step that joined the road and the car's speed stand in for one. The dials
+  `exitEarly`, `exitEarlyM`, `exitEarlyStretchM`, `exitEarlyMps` and `exitFarM` (11.5) turn each
+  rule off or move it. `NavEngineExitCadenceTest`.
 - On a drive in the full voice a left or right (`NavEngine.townNear`: slight and sharp included)
   has its near band at `v × TOWN_NEAR_S` (9 s), at least `TOWN_NEAR_MIN_M` (60 m), rounded to
   10 m (`townNearBand`). That line is the last before the corner, and the 150 m floor put it 12 s
@@ -9768,6 +9792,11 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `directionsTries` | 3 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a planning fetch |
 | `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
+| `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
+| `exitEarlyM` | 3200 (`EXIT_EARLY_M`) | 1600 to 5000 | remote+adb | `VoiceDials.kt` | meters before the exit the two-mile line is said |
+| `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
+| `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
+| `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |

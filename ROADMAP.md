@@ -371,6 +371,11 @@ off the list when it has been.
 - A drive's far line holds the band the car had on the approach while it slows for traffic before
   a step (SPEC 4.6, Guidance, `FAR_HOLD_M`): unit tests on a Davis fixture slowdown. Not yet
   heard on a drive in traffic.
+- A drive's freeway exit says Google's two-mile line after a long stretch and its first line at
+  half a mile (SPEC 4.6, Guidance, `earlyLine`, `EXIT_FAR_M`): unit tests on a Davis fixture
+  freeway (long and short stretches, a slowdown, an exit after a merge, route swaps), the
+  recorded drives replayed, and a simulated Davis to Sacramento airport drive on the emulator
+  (both exits said at 2 miles, half a mile and near the gore). Not yet heard on a drive.
 - A fork 500 m to 2 km down an exit's ramp that only follows the exit's own sign is folded into
   the exit on a hybrid route where Google's own steps have none near it (SPEC 4.2,
   `foldSignedForks`, `Route.stepPoints`): unit tests. Not yet heard on a drive, and the replay
