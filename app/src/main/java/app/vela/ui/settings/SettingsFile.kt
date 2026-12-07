@@ -176,7 +176,8 @@ internal object SettingsFile {
     /**
      * Makes the phone match [got] with `commit`, so it is on disk before the restart: the keys
      * [SettingsBackup.resets] lists are removed (they read their default again) and the file's
-     * keys are written. The font goes beside its target and is renamed over it; `AppFont.init`
+     * keys are written. The font goes beside its target and is swapped in with the old one set
+     * aside until it is ([app.vela.core.util.AtomicFiles.replace]); `AppFont.init`
      * loads it at the next launch and drops the choice if the platform cannot build it. A file
      * with no font resets the font choice, so the old font file goes too.
      */
@@ -190,8 +191,8 @@ internal object SettingsFile {
             dest.parentFile?.mkdirs()
             val tmp = java.io.File(dest.parentFile, "restore.tmp")
             tmp.writeBytes(f.bytes)
-            dest.delete()
-            check(tmp.renameTo(dest))
+            // A failed swap keeps the old font, and the import reports the error with nothing changed.
+            check(app.vela.core.util.AtomicFiles.replace(tmp, dest))
         } else if (FONT_NAME_KEY in resets["vela_settings"].orEmpty()) {
             dest.delete()
         }

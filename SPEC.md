@@ -9136,7 +9136,9 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   files, and every region would read as gone). Import applies the same rules, so a
   hand-edited file cannot set a skipped key and a file made without places sets none. It reads
   at most 17 MB, asks before writing, writes with `commit`, puts the font beside its target and
-  renames it over (`AppFont.init` drops it at launch if the platform cannot build it), and
+  swaps it in with the old font set aside until the swap is done (`AtomicFiles.replace`; a failed
+  swap keeps the old font and reports the error with nothing changed; `AppFont.init` drops it at
+  launch if the platform cannot build it), and
   restarts the process, since the settings holders read their values once in `VelaApp`. Import
   makes what the file covers match it: a setting at its default is not stored, so the file leaves
   it out, and `SettingsBackup.resets` removes every such key the phone has (skipped keys never;
