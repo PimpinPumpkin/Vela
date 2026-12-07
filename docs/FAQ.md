@@ -29,19 +29,19 @@ type, address, and often phone and hours).
 | The map itself: roads, buildings, labels, house numbers | OpenStreetMap, served as vector tiles by OpenFreeMap, or from a downloaded region | Never | With a downloaded region |
 | Businesses on the map | Vela's baked open data (Overture, AllThePlaces, OpenStreetMap), or Google, or both: your choice | Only in Google or Both mode | Vela data mode, in a downloaded region |
 | A place's hours, reviews, photos, phone | Google, when you tap the place | Yes | No; the tile's own name, type and address still show, and often its phone and hours |
-| Suggestions while you type | Google's own autocomplete; the open Photon geocoder too for text that starts with a house number; your recents, saved places and downloaded regions on the phone | Yes (the typed text), when online | Your own history, and addresses in downloaded regions |
+| Suggestions while you type | Google's own autocomplete, and one Google search for a typed house address none of its suggestions places near the map; the open Photon geocoder too for text that starts with a house number; your recents, saved places and downloaded regions on the phone | Yes (the typed text), when online | Your own history, and addresses in downloaded regions |
 | Search | Google, when you submit it; offline, Vela's own place and address data for the region | Yes when online | Yes, within a downloaded region |
 | Dropping a pin, tapping a house number or a building | Google names the spot, as its own dropped-pin card does; the downloaded address packs, then OpenStreetMap's Nominatim, when Google is off or does not answer. A spot looked up in the last 30 days is named from the phone | Yes, that one point, unless Google is off or the phone already knows the spot | A spot looked up before, and addresses in downloaded regions; otherwise the pin drops without a street name |
 | Driving routes | Google's own route, so it knows about traffic and closed roads. The turn-by-turn instructions are put on it from OpenStreetMap: the open OSRM router's where its roads match, and the open Valhalla server's for the stretches that differ. If Google does not answer, the OSRM route. Offline, the router on your phone | Yes, the trip's start, end and stops, unless Settings > Privacy "Live traffic only when I tap" is on and you have not tapped Show traffic | Yes, with a downloaded region, without traffic |
 | Walking and cycling routes | Open routers on OpenStreetMap data. Google's walk is used only when it is much shorter, with street names from the map | A walk asks Google once for comparison | Yes, with a downloaded region |
 | Live traffic and arrival times | Google | Yes | No. You still get a route and an estimate without traffic |
 | Reroutes while driving | The same as planning, with a short deadline; the phone's own data when there is no signal | Yes, your current position (as long as Google is on) | Yes |
-| Speed limits, traffic lights, stop signs, level crossings | OpenStreetMap, baked per region | Never | Yes |
+| Speed limits, traffic lights, stop signs, level crossings | OpenStreetMap, baked per region: the lights, signs and crossings in a small file per region, the limits streamed online and in a downloaded region offline | Never | Lights, signs and crossings once their region's file is on the phone; limits with a downloaded region |
 | Surveillance and speed cameras | OpenStreetMap and DeFlock, bundled or baked | Never | Yes |
 | Fuel prices on gas stations | US: Google, in the search reply. UK: the government's Fuel Finder data, from a file Vela hosts | US: as part of the search. UK: never | UK: the last file downloaded |
 | Transit departures | Transitous, an open GTFS service; the stop's Google page where Transitous has no coverage | Only for that fallback | The last board seen at a stop, marked with its time |
 | Transit directions | Google; Transitous' own planner when Google is off, has nothing, or has only a walk | Yes, unless Google is off | No |
-| Satellite view (off by default) | Esri World Imagery; Google's imagery for close zoom where Esri has none | Only those close-ups | No |
+| Satellite view (off by default) | Esri World Imagery; Google's imagery for close zoom where Esri's stops short, often at zoom 17 to 19 outside towns | Only those close-ups | No |
 | Traffic overlay (off by default) | Google's traffic tiles | Yes, while it is on | No |
 | Street View | Google | Yes | No |
 
@@ -118,10 +118,10 @@ outdoors.
 
 ## Why is the voice I picked not the one I hear?
 
-Directions are spoken in Vela's language, by a voice of that language. A Spanish voice with
-Vela in English is kept but not used, and its row in the voice library says so. Set the
-language in Settings > Appearance and the voice speaks. A directions language apart from the
-app's is not built yet.
+Directions are spoken in the directions language, by a voice of that language. That is Vela's
+own language unless Settings > Appearance > "Directions language" picks another one. A Spanish
+voice with directions in English is kept but not used, and its row in the voice library says
+so. Set the language, or the directions language alone, to Spanish and the voice speaks.
 
 ## Where do updates come from?
 
@@ -130,5 +130,5 @@ stable channel, a nightly one, and a canary channel for testers in the in-app up
 The in-app updater follows the one you pick under Settings > About > "Update channel". Every
 channel is signed with the same key, so switching never needs a reinstall.
 Since October 22, 2026 a release carries one APK per chip type beside an all-in-one one;
-almost every phone wants `vela-maps-arm64.apk` (74 MB instead of 122). Obtainium, the
+almost every phone wants `vela-maps-arm64.apk` (about 70 MB instead of about 120). Obtainium, the
 F-Droid repo and the in-app updater pick the right file themselves.
