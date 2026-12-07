@@ -7028,7 +7028,7 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   carries the traffic, and in the tilted drive view the raster's tiles load at a different zoom for every
   distance from the camera and expire as the car moves, so the colored bands along a highway
   grew, shrank and blinked (issue 733). It comes back when the drive ends.
-- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z16
+- Satellite base imagery (Esri) caps at z19 and MapLibre stretches past it. From z15
   (`SAT_DEEP_PROBE_ZOOM`) `refreshSatDeep` probes Esri's availability index at the view center, 20
   then 21 then 22, stopping at the first missing level. Without 20 it asks for 19, then 18, and
   takes 17 when both are missing: outside towns Esri's imagery often ends at 17 or 18, and past
@@ -7041,8 +7041,9 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   stretches its own z19).
 - Over Esri's own deeper tiles and over Google where Esri ends at 19, the cover cross-fades in,
   opacity 0 at z18.6 to 1 at z19.6, because the deeper tiles are a different capture program.
-  Where Esri ends at 17 or 18 (T) Google fades in from T-0.4 and is opaque by T+0.5, the zoom the
-  base asks for the missing level; Esri's own last level stretched shows from T+0.4 at once. The
+  MapLibre draws a 256 px raster source at level round(zoom + 1), so where Esri ends at 17 or 18
+  (T) the base asks for the missing level T+1 from zoom T-0.5. Google fades in there from T-1.4
+  and is opaque by T-0.5, and Esri's own last level stretched shows from T-0.6 at once. The
   layer's minzoom is the fade's first stop, so it loads no tiles while invisible. The credit under
   the map (`SatelliteCredit`) names Google from the same stops.
 

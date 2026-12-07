@@ -11725,7 +11725,7 @@ class MapViewModel @Inject constructor(
          *  layer and re-lays out the map, so at a downloaded region's edge this is what keeps a pan
          *  along the border from stuttering on every camera idle (issue #552). */
         const val BASEMAP_SWAP_COOLDOWN_MS = 2_000L
-        const val SAT_DEEP_PROBE_ZOOM = 16.0 // probe deep-imagery availability once this close (a cover from 16.6 where Esri ends at 17, issue #1018)
+        const val SAT_DEEP_PROBE_ZOOM = 15.0 // probe deep-imagery availability once this close (a cover from 15.6 where Esri ends at 17, issue #1018)
         // One glyph per intersection: per-approach OSM nodes within this radius merge before draw.
         // 30 m was the spoken pass-the-light radius and it is too tight for a real four-way, where
         // the stop line on each approach sits well back from the middle: a wide junction drew two

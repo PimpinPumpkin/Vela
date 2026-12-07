@@ -6,9 +6,9 @@ package app.vela.ui.map
  * base's z19, and -17 to -19 Google's imagery past Esri's deepest level (17 to 19).
  *
  * Past its deepest level Esri does not answer 404: it serves a gray "Map data not yet available"
- * tile. Rural imagery often ends at 17 or 18, so the base drew that tile for a zoom or two before
- * the cover started at 18.6. The base asks for level T+1 from zoom T+0.5, so the cover has to be
- * opaque by then.
+ * tile. Rural imagery often ends at 17 or 18. MapLibre draws a 256 px raster source at level
+ * round(zoom + 1), so the base asks for level T+1 from zoom T-0.5, and the cover has to be opaque
+ * by then.
  */
 internal object SatDeep {
     /** The base imagery source's max zoom (`ensureSatellite`). */
@@ -33,8 +33,8 @@ internal object SatDeep {
      *  is opaque by. Esri's own last level stretched is the base's pixels, so it shows at once. */
     fun fade(deep: Int): Pair<Float, Float> = when {
         deep < 0 && -deep >= BASE_MAX -> DEEP_FADE_FROM to DEEP_FADE_TO
-        deep < 0 -> (-deep - 0.4f) to (-deep + 0.5f)
-        deep < BASE_MAX -> (deep + 0.4f) to (deep + 0.4f)
+        deep < 0 -> (-deep - 1.4f) to (-deep - 0.5f)
+        deep < BASE_MAX -> (deep - 0.6f) to (deep - 0.6f)
         else -> DEEP_FADE_FROM to DEEP_FADE_TO
     }
 }
