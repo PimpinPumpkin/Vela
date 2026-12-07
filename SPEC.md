@@ -3487,7 +3487,9 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   that moved less than 50 m at both ends are no change. The new spans go out on a copy of the
   route on the same line, swapped in with every reference to the old one (`swapSameLine`, as
   the traffic lights are), so it is not a route swap: no trip block, no `etaScale` reset, no
-  callout reset. The line, the car's line, the notification, the road-ahead bar and the trip's
+  callout reset, and the fast heal's and the stand-in's counts go on (`degradedRouteRef`,
+  `standInTurnWaitsFor`); begun again at each copy, a route copied at every re-check never ran
+  out of fast re-checks. The line, the car's line, the notification, the road-ahead bar and the trip's
   `eta:` note all read the route's spans, so all of them show the held set and a jam that
   formed after the route was fetched. The trip notes `recheck: traffic ahead updated from the
   re-check` with the count of stretches ahead (`Route.stretchesAhead`), before and after.

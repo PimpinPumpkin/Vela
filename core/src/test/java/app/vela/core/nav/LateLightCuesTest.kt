@@ -120,6 +120,22 @@ class LateLightCuesTest {
         s.stop()
     }
 
+    @Test fun `a copy of the route keeps the re-check budgets it had`() {
+        val s = session()
+        val base = planned()
+        s.start(base, base.polyline.last(), "Davis Depot")
+        fun field(name: String) = NavSession::class.java.getDeclaredField(name).apply { isAccessible = true }
+        field("degradedRouteRef").set(s, base)
+        field("degradedFastRechecks").setInt(s, 3)
+        field("standInTurnWaitsFor").set(s, base)
+        field("standInTurnWaits").setInt(s, 2)
+        val copy = trafficCopy(s, base)
+        assertTrue("the fast heal counts on for the copy", field("degradedRouteRef").get(s) === copy)
+        assertTrue("the stand-in's waits count on for the copy", field("standInTurnWaitsFor").get(s) === copy)
+        assertEquals(3, field("degradedFastRechecks").getInt(s))
+        s.stop()
+    }
+
     @Test fun `lights for a line the drive has left are dropped`() {
         val base = planned()
         val other = planned()

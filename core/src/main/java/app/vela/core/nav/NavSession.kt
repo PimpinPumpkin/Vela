@@ -326,6 +326,10 @@ class NavSession @Inject constructor(
         }
         if (partRetryOn === base) partRetryOn = next
         if (partWaitsFor === base) partWaitsFor = next
+        // The same route for the re-check budgets too: each copy began the degraded route's fast
+        // heal and the stand-in's waits again, so a route copied at every re-check never ran out.
+        if (degradedRouteRef === base) degradedRouteRef = next
+        if (standInTurnWaitsFor === base) standInTurnWaitsFor = next
         return true
     }
 
