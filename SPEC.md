@@ -3449,7 +3449,11 @@ with abbreviated steps, no live traffic, or street names that fell short (`Route
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
   it at once. Nor does a same-course gain take one. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears
-  to beat traffic. A dismissed candidate returns only when it saves 60 s more than before.
+  to beat traffic. A dismissed candidate returns only when it saves 60 s more than before. An
+  offer nobody answers is dropped as a dismissal after `FASTER_OFFER_TTL_S` (45 s, dial
+  `fasterOfferTtlS`): the phone's card counts its own 10 s, but with the screen off or on the car
+  screen no card counts, and an offer left up stopped every re-check and was taken stale when the
+  screen came back.
 
 Near a turn (`RouteHeal.partsNear`): a re-check's route never replaces the route being driven,
 as a gain or for a stand-in, when it leaves that route's line between the car and the swap
@@ -9822,6 +9826,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
 | `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
+| `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.5); 0 never drops it |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |

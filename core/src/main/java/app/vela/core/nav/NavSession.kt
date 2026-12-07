@@ -1172,6 +1172,20 @@ class NavSession @Inject constructor(
     }
 
 
+    /** When the faster-route offer now up was made (elapsedRealtime), for its expiry
+     *  ([fasterOfferExpired]). */
+    @Volatile private var fasterOfferedAtMs = 0L
+
+    /** True when the offer up was made longer ago than the dial `fasterOfferTtlS` (0: never). The
+     *  phone's card counts it down and takes or drops it, but no card counts with the screen off
+     *  or on the car screen, and an offer left up stopped every re-check for the rest of the drive
+     *  and was taken stale when the screen came back. */
+    internal fun fasterOfferExpired(now: Long): Boolean {
+        if (_state.value.fasterRoute == null) return false
+        val ttl = fasterOfferTtlMs()
+        return ttl > 0 && now - fasterOfferedAtMs > ttl
+    }
+
     fun dismissFasterRoute() {
         // Remember what was dismissed so the next recheck doesn't re-offer (and re-speak) the
         // same candidate two minutes later — it must beat this saving by a real margin first.
@@ -1339,6 +1353,8 @@ class NavSession @Inject constructor(
         if (app.vela.core.data.TrackRide.isTrack(_state.value.route)) return // a track ride never looks for another route
         if (!liveRechecks) return // privacy opt-out: no periodic current-position requests
         val now = SystemClock.elapsedRealtime()
+        // An offer nobody answered goes, as a dismissal, so re-checks go on (fasterOfferExpired).
+        if (fasterOfferExpired(now)) { dismissFasterRoute(); note("faster route offer expired") }
         // A DEGRADED adopted route (abbreviated steps from the Google fallback, or no live
         // traffic) already has a silent heal below - but on the ~2 min cadence the driver sat
         // with a nameless banner disagreeing with the blue line for minutes after a reroute
@@ -1576,6 +1592,7 @@ class NavSession @Inject constructor(
             val plausible = candidateEta in (baseline * MIN_PLAUSIBLE_ETA_FRACTION)..(baseline * 0.9)
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
+                fasterOfferedAtMs = SystemClock.elapsedRealtime()
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
                 voice.fasterRouteChime()
                 kotlinx.coroutines.delay(FASTER_CHIME_LEAD_MS) // let the chime finish before the voice
@@ -2401,6 +2418,14 @@ class NavSession @Inject constructor(
             return perp <= CAR_ON_CANDIDATE_M
         }
         const val FASTER_THRESHOLD_S = 90.0        // only offer if it saves real time
+        /** An offer nobody answered is dropped after this long (dial `fasterOfferTtlS`). The
+         *  phone's card counts down 10 s; this is for when no card is counting. */
+        const val FASTER_OFFER_TTL_S = 45.0
+        /** The dial behind [FASTER_OFFER_TTL_S]: 0 never expires an offer, else 15 to 600 s. */
+        internal fun fasterOfferTtlMs(): Long {
+            val v = app.vela.core.config.CalibrationStore.latest.tune("fasterOfferTtlS", FASTER_OFFER_TTL_S)
+            return if (!v.isFinite() || v <= 0.0) 0L else (v.coerceIn(15.0, 600.0) * 1000).toLong()
+        }
         const val FASTER_CHIME_LEAD_MS = 450L       // the faster-route chime, then the spoken offer
         const val REROUTE_COOLDOWN_MS = 10_000L    // min gap between ADOPTED reroutes (no reroute storms)
         /** The gap after a reroute whose route the car never joined ([rerouteCooldownMs]). */

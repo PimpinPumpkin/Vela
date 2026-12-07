@@ -182,6 +182,26 @@ class PauseSessionTest {
         s.stop()
     }
 
+    @Test fun `a faster-route offer nobody answers expires and re-checks go on`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val s = session(AtomicInteger(), answerDelayMs = 0)
+        s.start(turns(), at(700.0, 1000.0), "Davis Depot")
+        assertFalse(s.fasterOfferExpired(1_000_000L))
+        // Put an offer up, made at t = 10 s.
+        @Suppress("UNCHECKED_CAST")
+        val st = NavSession::class.java.getDeclaredField("_state").apply { isAccessible = true }.get(s) as kotlinx.coroutines.flow.MutableStateFlow<NavSession.State>
+        st.value = st.value.copy(fasterRoute = planned(), fasterSavingSeconds = 240.0)
+        NavSession::class.java.getDeclaredField("fasterOfferedAtMs").apply { isAccessible = true }.setLong(s, 10_000L)
+        val ttl = NavSession.fasterOfferTtlMs()
+        assertTrue(ttl == 45_000L)
+        assertFalse(s.fasterOfferExpired(10_000L + ttl - 1))
+        assertTrue(s.fasterOfferExpired(10_000L + ttl + 1))
+        s.dismissFasterRoute()
+        assertTrue(s.state.value.fasterRoute == null)
+        assertFalse(s.fasterOfferExpired(10_000L + ttl + 1))
+        s.stop()
+    }
+
     @Test fun `a drive started while already rolling along its route says to continue on its road`() {
         NavStringsRegistry.setLocale(Locale.ENGLISH)
         val s = session(AtomicInteger(), answerDelayMs = 0)
