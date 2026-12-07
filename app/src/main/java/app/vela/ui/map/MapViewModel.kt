@@ -9202,6 +9202,13 @@ class MapViewModel @Inject constructor(
         }
         statusJob = viewModelScope.launch {
             delay(millis)
+            // A key user on the card holds it (StatusHold). Once focus leaves, the card runs out
+            // the rest of its own clock and clears the status; this clears it only if the card
+            // is no longer drawn.
+            if (StatusHold.held.value) {
+                androidx.compose.runtime.snapshotFlow { StatusHold.held.value }.first { !it }
+                delay(millis)
+            }
             _state.update {
                 if (it.status == msg) it.copy(status = null, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null, statusAutoMs = null) else it
             }

@@ -5638,6 +5638,9 @@ private fun InfoCard(
             left.animateTo(0f, androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
             dismiss.value()
         }
+        // The view model's own clear of a flashed status waits while the card holds focus.
+        androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
     }
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
@@ -5654,7 +5657,7 @@ private fun InfoCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onAction) { Text(actionLabel) }
+                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
                     Spacer(Modifier.width(4.dp))
                     Button(
                         onClick = onPill,
@@ -5673,13 +5676,19 @@ private fun InfoCard(
                     Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
                     Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
                 }
-                TextButton(onClick = onAction) { Text(actionLabel) }
+                TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
             }
         }
         if (autoMs != null) {
             app.vela.ui.VelaProgressBarOf({ left.value }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
         }
     }
+}
+
+/** Whether key focus is on a self-dismissing [InfoCard]. [MapViewModel.flashStatus] clears its
+ *  status only once this is false, so the card stays while a key user is on it. */
+internal object StatusHold {
+    val held = mutableStateOf(false)
 }
 
 /** Voice-download progress over the map — makes the onboarding one-tap install visible (it used to

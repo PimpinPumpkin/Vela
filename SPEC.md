@@ -8546,7 +8546,9 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   (`VoiceRow`, issue 701).
 - `showStatus` cards dismiss after `STATUS_AUTO_MS` (10 s) with a draining bar
   (`InfoCard(autoMs)`), frozen while focused. A card with a fix (`statusVoiceAction`) stays.
-  `flashStatus` cards drain over their own duration.
+  `flashStatus` cards drain over their own duration. The view model's own clear of a flashed
+  card waits while the card has focus (`StatusHold`), then leaves it to the card's clock, and
+  clears it one duration later only if the card is no longer drawn.
 - A system TTS keeps the voice chosen in its own settings (`TextToSpeech.defaultVoice`) when that
   voice speaks the directions' language, offline and installed (`VoiceGuide.ownVoice`). Otherwise
   it sets the language and takes the best-rated installed offline voice for it
