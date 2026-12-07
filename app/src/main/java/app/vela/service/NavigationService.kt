@@ -216,6 +216,15 @@ class NavigationService : Service() {
         stopSelf(lastStartId)
     }
 
+    /** Material You (issue #15): the notifications' accent and the arrow tile follow the system
+     *  accent when the user opted into dynamic color; Vela teal otherwise (the in-app theme). */
+    private fun accent(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && DynamicColor.isOn(this)) {
+            getColor(android.R.color.system_accent1_600)
+        } else {
+            NavGlyphs.TEAL
+        }
+
     /** The car card: a car screen is up and no drive runs. Quiet and on its own channel, so it can
      *  be hidden in Android's settings without hiding the drive. Tapping it opens Vela. */
     private fun carNotification(): Notification {
@@ -227,7 +236,7 @@ class NavigationService : Service() {
         return NotificationCompat.Builder(this, CAR_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_car_drive)
             .setContentTitle(getString(R.string.navservice_car_title))
-            .setColor(NavGlyphs.TEAL)
+            .setColor(accent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -314,13 +323,7 @@ class NavigationService : Service() {
         // notification shows WHAT to do, not just how far. Cached per type - state ticks every
         // second and re-rasterizing an identical bitmap each tick is waste.
         val maneuverType = NavNotifText.glyph(s)
-        // Material You (issue #15): the arrow tile + accent row follow the system accent when
-        // the user opted into dynamic color; Vela teal otherwise (matches the in-app theme).
-        val accent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && DynamicColor.isOn(this)) {
-            getColor(android.R.color.system_accent1_600)
-        } else {
-            NavGlyphs.TEAL
-        }
+        val accent = accent()
         val largeIcon = maneuverType?.let { t ->
             cachedGlyph?.takeIf { cachedGlyphType == t && cachedGlyphAccent == accent } ?: NavGlyphs.bitmap(
                 t,

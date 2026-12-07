@@ -9613,7 +9613,8 @@ car does not gray Vela out while in gear.
   from the car speaks with the Piper voice when it is installed and chosen (the service attaches
   the synth).
 - While a car session is up, `NavigationService` runs as the `location` foreground service with
-  the car card: "Connected to your car", channel `vela_car` ("Car connection", LOW, silent).
+  the car card: "Connected to your car", channel `vela_car` ("Car connection", LOW, silent). Its
+  accent is the drive card's: the system accent with Material You on, Vela's teal otherwise.
   Android counts an app whose only screen is the car's as in the background (the `CarAppService`
   reference), and with location allowed only while in use it stops the session's fixes once the
   phone locks unless such a service runs. The service asks for no location itself; it keeps the
