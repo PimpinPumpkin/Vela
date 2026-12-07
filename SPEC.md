@@ -5946,6 +5946,12 @@ when the feature ids match. Two requests at most.
   `SUGGEST_NEAR_M` (80 km) of the view when there are any (issue #746): the keyless
   autocomplete mixes the same number on streets abroad into its rows (two of four from a view
   over Paris, 2026-10-10), and a `gl` country code makes no difference to that.
+- A typed house address (`AddressQuery.parse`) that no autocomplete row, and no exact on-device
+  hit, is within `SUGGEST_NEAR_M` (80 km) of the view asks the search endpoint once, over the
+  address window, and its rows that are the address near the view lead the suggestions, by
+  `AddressQuery.score` then nearest, three at most (`AddressSuggest`). The autocomplete ranks a
+  street address by its words: a Davis house typed with its town listed houses in another
+  state's town of a similar name, and with "CA" added one in Canada, while Enter found the house.
 - Local suggestions (recent queries and places, saved and list places, opted-in contacts) are
   computed synchronously per keystroke and are all that shows offline. Contacts load into
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.

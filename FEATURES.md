@@ -94,6 +94,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Search by name, category or address, biased to the area in view.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
+  A typed house address suggests the house near the map first, even where Google's autocomplete
+  lists only houses of that number in other towns.
 - Results as pins and cards with rating, distance from you (wherever the map is), open status,
   photos and action buttons. A card's Share sends the name, the address and a Google Maps link as
   text.

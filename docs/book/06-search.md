@@ -45,7 +45,8 @@ saved, each row with a pin toggle.
 | Your own rows | Recent searches and places, saved places, list members and contacts, matched on the phone |
 
 While you type, the text goes to Google's autocomplete on each pause, to Photon when it starts
-with a house number, and to Google's search only when the autocomplete does not answer. A
+with a house number, and to Google's search only when the autocomplete does not answer, or
+answers a house address with no row that is it near the view. A
 contact's address string is sent to the geocoder when you pick the row. The name stays on the
 phone.
 
@@ -92,7 +93,9 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md).
    a house number and a word (`PhotonGeocoder.looksLikeAddress`), and the on-device geocoder
    when it starts with a digit or names a street type (`OfflineAddressStore.looksLikeAddress`).
 5. It asks Google's autocomplete (`MapDataSource.suggest`). If that returns any row, those are
-   the suggestions and Photon's call is canceled.
+   the suggestions and Photon's call is canceled. When the text is a house address and no row is
+   that address near the view, the search endpoint is asked once too, and its rows that are the
+   address lead (`AddressSuggest`).
 6. If the autocomplete fails or returns nothing (offline, Google off, a block), the fallback
    runs: the search endpoint, Photon and the on-device geocoder, merged.
 

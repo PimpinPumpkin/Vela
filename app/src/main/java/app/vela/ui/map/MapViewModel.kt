@@ -1594,6 +1594,19 @@ class MapViewModel @Inject constructor(
                     val autoPlaces = if (term.trim().all { it.isDigit() } && near != null) {
                         auto.places.filter { it.location.distanceTo(near) <= SUGGEST_NEAR_M }.ifEmpty { auto.places }
                     } else auto.places
+                    // A house address none of the rows is, near the view (AddressSuggest): the
+                    // autocomplete ranks it by its words and listed a town of a similar name in
+                    // another state. The search endpoint, which Enter asks, is asked once and its
+                    // rows that are the address near the view lead.
+                    val exactLocal = localAddrs.filterNot { app.vela.core.data.OfflineAddressStore.isApproximate(it) }
+                    val searched = if (AddressSuggest.missing(term, near, autoPlaces + exactLocal, SUGGEST_NEAR_M)) {
+                        val found = runCatching { dataSource.search(term, near, suggestSpan, rankFrom = rankBias(near)).places }.getOrDefault(emptyList())
+                        AddressSuggest.hits(term, near, found, SUGGEST_NEAR_M).also {
+                            android.util.Log.i("VelaSuggest", "address: no autocomplete row is it near the view, the search added ${it.size}")
+                        }
+                    } else emptyList()
+                    if (_state.value.query.trim() != term) return@launch // typed on while the search was out
+                    val googleRows = searched + autoPlaces
                     fun carries(p: Place) = parsedAddr != null && app.vela.core.util.AddressQuery.matches(term, p.name, p.address)
                     fun coveredByGoogle(p: Place): Boolean {
                         // An approximate OSM estimate (interpolated, a neighbor house, or the street's
@@ -1601,8 +1614,8 @@ class MapViewModel @Inject constructor(
                         // point 200 m off at an intersection never leads Google's exact house. Rows
                         // that are only nearby places do not count: for a house Google does not
                         // know, the estimate is the one answer.
-                        if (app.vela.core.data.OfflineAddressStore.isApproximate(p)) return autoPlaces.any(::carries)
-                        return houseNo != null && autoPlaces.any { g ->
+                        if (app.vela.core.data.OfflineAddressStore.isApproximate(p)) return googleRows.any(::carries)
+                        return houseNo != null && googleRows.any { g ->
                             g.location.distanceTo(p.location) < 120.0 &&
                                 (carries(g) || g.name.contains(houseNo) || g.address?.contains(houseNo) == true)
                         }
@@ -1616,7 +1629,7 @@ class MapViewModel @Inject constructor(
                     // Looking far away and nothing here starts with the typed name: the place you
                     // mean is probably near you (user 2026-09-22), so its rows lead.
                     val home = homeSuggestions(term, near, autoPlaces)
-                    val deduped = (addrLead + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } }).filterNot {
+                    val deduped = (addrLead + searched + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } }).filterNot {
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
                     _state.update { it.copy(suggestions = deduped.take(8), querySuggestions = auto.queries.take(3)) }
