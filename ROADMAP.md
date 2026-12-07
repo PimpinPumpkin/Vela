@@ -537,6 +537,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### The drive's map
 
+- The countdown on prompts that close themselves (SPEC 10.2, `PromptCountdown`): the ring around
+  the X, and the fill across Switch on a faster route that will be taken. Seen on the Android 8
+  emulator. Check on a phone that both move smoothly, that Switch reads in Material You colors,
+  and that a real faster-route offer still resolves at ten seconds.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles

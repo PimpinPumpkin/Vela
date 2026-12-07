@@ -3796,14 +3796,16 @@ level` to its note, and `(the car crawling)` while the car crawls; one that chan
 else notes `recheck: traffic ahead kept from ...` with the count. Counts only. The trip's `eta:`
 note counts stretches the same way (`Route.stretchesAhead`).
 
-The offer resolves itself. A bar across the card drains over 10 s, and focus anywhere on the
-card freezes it until focus leaves. Then the route is taken, or dismissed when `FasterRouteAuto`
-(pref `faster_route_auto`) is off. With it on, `FasterRouteAuto.minSave` (pref
-`faster_route_min_save`: 0 for any, 3, 5 or 10 minutes) is the least saving taken at zero
-(`FasterRouteAuto.takes`). The saving is compared in the whole minutes the card prints
-(`formatDuration` rounds half up), so a card that reads "3 min" meets 3. A smaller offer is
-still shown and still taken by a tap, and is dismissed at zero. The countdown is keyed on the
-offer, so a recomposition cannot restart it.
+The offer resolves itself over 10 s. The card has Switch and an X, and the time left is drawn on
+the one that acts at zero (`PromptCountdown`, 10.2): a fill across Switch when the route will be
+taken, with the X in its plain circle; the ring around the X when the offer will be dismissed,
+with the plain filled Switch. Focus anywhere on the card freezes the clock until focus leaves. At zero the route is
+taken, or dismissed when `FasterRouteAuto` (pref `faster_route_auto`) is off. With it on,
+`FasterRouteAuto.minSave` (pref `faster_route_min_save`: 0 for any, 3, 5 or 10 minutes) is the
+least saving taken at zero (`FasterRouteAuto.takes`). The saving is compared in the whole
+minutes the card prints (`formatDuration` rounds half up), so a card that reads "3 min" meets 3.
+A smaller offer is still shown and still taken by a tap, and is dismissed at zero. The countdown
+is keyed on the offer, so a recomposition cannot restart it.
 
 #### Tunnels
 
@@ -5258,9 +5260,9 @@ bar.
   live remaining time. The candidate goes last in the waypoint list, where `addStopDuringNav`
   puts it. A difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
   figure. The fetch changes nothing in the session.
-- The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown as a countdown ring
-  around the close button. Focus anywhere on the card freezes the countdown until focus leaves,
-  as on the faster-route card. The countdown is keyed on `navTapOfferTick`, which every offer
+- The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown by the ring around its
+  X (`CountdownCloseButton`, 10.2). Focus anywhere on the card freezes the countdown until focus
+  leaves, as on the faster-route card. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
 - The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
   or the car), and a drive starts with none (`acrossDriveEdge`), so the next drive does not open
@@ -8590,9 +8592,10 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   A selected voice of another language than the app's is never heard, so its row in the voice
   library says which language directions are spoken in and which one the voice needs
   (`VoiceRow`, issue 701).
-- `showStatus` cards dismiss after `STATUS_AUTO_MS` (10 s) with a draining bar
-  (`InfoCard(autoMs)`), frozen while focused. A card with a fix (`statusVoiceAction`) stays.
-  `flashStatus` cards drain over their own duration. The view model's own clear of a flashed
+- `showStatus` cards dismiss after `STATUS_AUTO_MS` (10 s), frozen while focused. Their
+  dismiss is the countdown X (`InfoCard(autoMs)`, `CountdownCloseButton`, 10.2), after the pill
+  when there is one. A card with a fix (`statusVoiceAction`) stays and keeps its text Dismiss.
+  `flashStatus` cards count down over their own duration. The view model's own clear of a flashed
   card waits while the card has focus (`StatusHold`), then leaves it to the card's clock, and
   clears it one duration later only if the card is no longer drawn.
 - A system TTS keeps the voice chosen in its own settings (`TextToSpeech.defaultVoice`) when that
@@ -8979,6 +8982,38 @@ reuses it.
   secondaryContainer mixed 10% toward its on-color (`mapCardContainer`): 2.0:1 against a dark map,
   text 6:1. Under Material You the mix is of the wallpaper's own pair. Their text buttons take the
   card's own text color: teal on the card measured 3.2:1.
+- A prompt that goes away by itself (the faster-route offer, a timed heads-up card, the
+  tap-to-stop offer) shows the time left on the control whose action happens at zero
+  (`ui/CountdownClose.kt`). One `PromptCountdown` per prompt (`rememberPromptCountdown`) drives
+  that control; the other control of the prompt is drawn plain.
+  - `CountdownCloseButton`, when zero dismisses: an X in a 36 dp circle of the card's on-color
+    at 60%, 1.5 dp wide. With a clock a 3 dp ring over the circle drains clockwise from twelve
+    o'clock, as Google Maps draws it, and the thin circle shows only where it has drained. The
+    ring is a sweep from `primary` at its moving end to `primary` at 60% alpha. Without a clock
+    it is the X in its circle.
+  - `CountdownPillButton`, when zero takes the pill's action (Switch on a faster route that will
+    be taken): the pill starts `primaryContainer` inside a 1.5 dp `primary` outline, a `primary`
+    fill runs across it from its start edge, and the action happens when the fill reaches the far
+    edge. The label is drawn in `onPrimaryContainer` and again, clipped to the fill, in
+    `onPrimary`. This is the timed button of the Android for Cars design guide, whose countdown
+    is "shading that moves horizontally across the button". The pill is drawn by hand: a Material
+    `Button`'s 48 dp touch box would put the fill outside the 40 dp pill. Without a clock it is
+    the filled `primary` pill.
+  - Contrast (WCAG), Vela light and dark, then Material You by tone: the label 12.6, 6.5 and 13.3
+    on the time left, 4.5, 5.2 and 6.5 on the fill; fill against time left 3.3, 3.5 and 5.0; the
+    outline against the faster-route card 3.5, 3.2 and 4.4. The time left alone is 1.06:1 against
+    that card in light (`primaryContainer` on `secondaryContainer`), which is why the pill is
+    outlined. The X's circle is 3.2:1 or more against each card, the ring's head 3.1:1 or more,
+    its faint end 2:1 or more.
+  - The clock counts frame time and ignores the animator duration scale. An `Animatable` tween
+    runs for its duration times that scale, so with "Remove animations" on a timed card went at
+    once. With animations removed the ring and the fill step once a second.
+  - Both draw in the draw phase from the time the clock writes. Only the TalkBack labels,
+    "Dismiss, closes in N seconds" and "Switch, automatically in N seconds" in whole seconds,
+    recompose the control that carries them.
+  - The clock restarts on its `restartKey` or a new duration, never on a recomposition. `held`
+    stops it and it resumes where it stopped. Both controls carry `dpadHighlight`, and OK on
+    either acts.
 - In landscape, route and drive chrome is a left column. Both sheets, the route pickers, the
   endpoints card, the turn card and the nav bar take a start alignment plus
   `landscapeColumn(...)`, which caps the width at `sidePanelWidth()` and pads the display cutout

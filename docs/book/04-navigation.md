@@ -683,11 +683,14 @@ is said in full. The new route's turns you have already made are done: a recheck
 before a corner can land just after it, and the line at the turn, with its buzz, would come for
 a turn already behind you. A stop already announced stays announced.
 
-The offer is a card with a bar that drains for ten seconds, after a rising two-note chime and a
-spoken line. Focus anywhere on the card stops the clock, which gives a phone driven by keys the
-time it needs. At zero the route is taken. With "Take faster routes automatically" off, the
-offer is dismissed at zero. Under that switch, "Only when it saves at least" (Any, 3, 5 or 10
-minutes) sets the least saving that is taken at zero. A smaller offer still shows and Switch
+The offer is a card with Switch and an X, after a rising two-note chime and a spoken line, and
+it lasts ten seconds. The time left is drawn on the control that acts at zero
+([chapter 11](11-drive-chrome.md)): a fill runs across Switch when the route will be taken, and
+the ring around the X drains when the offer will be dismissed. Focus anywhere on the card stops
+the clock, which gives a phone driven by keys the time it needs. At zero the route is taken.
+With "Take faster routes automatically" off, the offer is dismissed at zero. Under that switch,
+"Only when it saves at least" (Any, 3, 5 or 10 minutes) sets the least saving that is taken at
+zero. A smaller offer still shows and Switch
 still takes it; at zero it is dismissed. The saving is judged in the minutes the card shows,
 so a card that reads "3 min" meets a 3 minute minimum. With the screen off, or on the car screen
 alone, no card counts down: an offer nobody answers is dropped as a dismissal after 45 s
