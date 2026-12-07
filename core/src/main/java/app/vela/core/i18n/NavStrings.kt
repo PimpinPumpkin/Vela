@@ -522,7 +522,13 @@ object EnNavStrings : NavStrings {
         // (user ear-report 2026-07-16), so speak it as "take the 186 exit". Display keeps
         // "Take exit 186"; the exit-tab chip is unaffected (it reads the banner text).
         s = Regex("""\btake exit (\w+)""", RegexOption.IGNORE_CASE).replace(s) { "take the ${it.groupValues[1]} exit" }
+        // "St" and "Dr" that start a name are Saint and Doctor ("onto St Johns Road", "Dr Martin
+        // Luther King Jr Boulevard"); after a name's own word they are Street and Drive below.
+        s = EN_NAME_TITLE.replace(s) { it.groupValues[1] + (if (it.groupValues[2] == "St") "Saint " else "Doctor ") }
+        // A compass letter with a period that starts a name: "at W. Capitol" is West Capitol.
+        s = EN_DOTTED_DIRECTION.replace(s) { it.groupValues[1] + EN_COMPASS.getValue(it.groupValues[2]) + " " }
         EN_SPEECH_WORDS.forEach { (re, rep) -> s = re.replace(s, rep) }
+        s = EN_LONE_DIRECTION.replace(s) { EN_COMPASS.getValue(it.value) }
         s = SpeechText.spokenNumbers(s) // "128th" → "one twenty eighth" (space, not hyphen — the compound got a mushy -ty), not a mangled "one hundred and 28th"
         // "I 505" -> "I five oh five", "US 101" -> "US one oh one", as drivers and Google say them.
         s = SpeechText.spokenRouteNumbers(s)
@@ -544,9 +550,33 @@ private val EN_US_HYPHEN = Regex("""\bUS-(\d+)""")
 private val EN_STATE_ROUTE = Regex("""\b(?:${(app.vela.core.nav.STATE_PROVINCE + "SR").joinToString("|")}) (\d{1,4})\b""")
 private val EN_STATE_ROUTE_HYPHEN = Regex("""\b[A-Z]{2}-(\d+)""")
 
+/** Where a name starts, for [EN_NAME_TITLE] and [EN_DOTTED_DIRECTION]: the start of the line, or
+ *  after a lowercase word ("onto", "toward"), a number ("1451 St Johns Road") or a comma, colon,
+ *  semicolon or '&'. A capitalized word before it is the name's own ("Main St", "James W."). */
+private const val EN_NAME_START = """(^|\b[a-z]+ |\b\d+ |[,:;&] )"""
+
+/** "St" or "Dr" at the start of a name, before a capitalized word: Saint and Doctor. */
+private val EN_NAME_TITLE = Regex(EN_NAME_START + """(St|Dr)\.? (?=[A-Z])""")
+
+/** A compass letter and a period at the start of a name, before a capitalized word ("at W.
+ *  Capitol"). After a name's own word the letter is an initial ("James W. Childress"). */
+private val EN_DOTTED_DIRECTION = Regex(EN_NAME_START + """([NSEW])\. (?=[A-Z])""")
+
+/** A lone compass letter: "N Main Street" is North Main Street. It stays a letter before a street
+ *  word (a lettered street: "E Street", "N St NW"), touching a '.', an apostrophe or a '&' ("U.S.",
+ *  "AT&T"), and right after "Take", where the transit guidance names its line ("Take N towards
+ *  Ocean Beach"). Run after [EN_SPEECH_WORDS], so the street word is already spelled out. */
+private val EN_LONE_DIRECTION = Regex(
+    """(?<![.'’&])(?<!Take )\b[NSEW]\b(?![.'’&])(?! (?:Street|Avenue|Boulevard|Road|Drive|Lane|Court|""" +
+        """Place|Terrace|Circle|Square|Trail|Way|Alley|Parkway|Highway|Expressway|Freeway|Plaza|Loop|Row|Path|Walk)\b)"""
+)
+
+private val EN_COMPASS = mapOf("N" to "North", "S" to "South", "E" to "East", "W" to "West")
+
 /** Whole-word road-abbreviation → spoken form, applied only by [EnNavStrings.expandForSpeech]. Road-type
- *  suffixes are case-insensitive; the directionals are uppercase (as they appear in road names) and come
- *  LAST so they can't chew into a word an earlier rule expanded. */
+ *  suffixes are case-insensitive, except "Ct" ("CT Imaging" is not a court); the two-letter
+ *  directionals are uppercase (as they appear in road names) and come LAST so they can't chew into a
+ *  word an earlier rule expanded. */
 private val EN_SPEECH_WORDS: List<Pair<Regex, String>> = listOf(
     Regex("\\bSt\\b", RegexOption.IGNORE_CASE) to "Street",
     Regex("\\bAve\\b", RegexOption.IGNORE_CASE) to "Avenue",
@@ -554,7 +584,7 @@ private val EN_SPEECH_WORDS: List<Pair<Regex, String>> = listOf(
     Regex("\\bRd\\b", RegexOption.IGNORE_CASE) to "Road",
     Regex("\\bDr\\b", RegexOption.IGNORE_CASE) to "Drive",
     Regex("\\bLn\\b", RegexOption.IGNORE_CASE) to "Lane",
-    Regex("\\bCt\\b", RegexOption.IGNORE_CASE) to "Court",
+    Regex("\\bCt\\b") to "Court",
     Regex("\\bPkwy\\b", RegexOption.IGNORE_CASE) to "Parkway",
     Regex("\\bHwy\\b", RegexOption.IGNORE_CASE) to "Highway",
     Regex("\\bPl\\b", RegexOption.IGNORE_CASE) to "Place",
@@ -572,10 +602,6 @@ private val EN_SPEECH_WORDS: List<Pair<Regex, String>> = listOf(
     Regex("\\bNW\\b") to "Northwest",
     Regex("\\bSE\\b") to "Southeast",
     Regex("\\bSW\\b") to "Southwest",
-    Regex("\\bN\\b") to "North",
-    Regex("\\bS\\b") to "South",
-    Regex("\\bE\\b") to "East",
-    Regex("\\bW\\b") to "West",
 )
 
 /**

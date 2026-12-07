@@ -225,6 +225,10 @@ oh five North", and "CA 113" as "State Route one thirteen". A round hundred is "
 Right after "toward" an Interstate is "Interstate 80": the voice runs "toward I" into one word
 and the I is lost. Exit numbers, distances and house numbers stay plain numbers. The banner, the
 road pill and the car screen keep the written "I 280" ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
+Road words are spelled out ("N Main St" is "North Main Street"), but a lettered street keeps its
+letter ("E Street", "N Street Northwest"), as do "U.S." and a transit line ("Take N"). "St" and
+"Dr" at the start of a name are "Saint" and "Doctor": "Saint Johns Road", "Doctor Martin Luther
+King Jr Boulevard".
 
 Prompts duck other audio (`VoiceGuide`). Focus is held for `FOCUS_HOLD_MS = 1500` after a line
 so music does not come back up between two prompts, and a phone call that takes focus silences

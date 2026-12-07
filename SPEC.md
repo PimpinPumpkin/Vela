@@ -7911,6 +7911,16 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   code ("CA 113", "SR 99", "CA-99") is "State Route": the bare code mangled its consonant. With
   a space only a known code (`STATE_PROVINCE`, or SR) with up to four digits counts, so an
   address's "CA 95616" is left alone.
+- `expandForSpeech` (English) spells out road words and compass letters ("N Main St" is "North
+  Main Street"). A lone compass letter stays a letter before a street word, which makes it a
+  lettered street ("E Street"; "N St NW" is "N Street Northwest"), touching a period, an
+  apostrophe or a '&' ("U.S.", "S&P"), and right after "Take", where transit guidance names its
+  line ("Take N towards Ocean Beach"). A letter and a period that start a name are the direction
+  ("Get off at W. Capitol Avenue"); after a capitalized word they are an initial. "St" and "Dr"
+  that start a name, before a capitalized word, are "Saint" and "Doctor" ("St Johns Road", "Dr
+  Martin Luther King Jr Boulevard"); after the name's own word they are "Street" and "Drive". A
+  name starts the line or follows a lowercase word, a number, or a comma, colon, semicolon or
+  '&'. "Ct" is "Court" only as written, so "CT Imaging" keeps its letters.
 - `SpeechText.spokenRouteNumbers` (English) reads a three or four digit number after a route
   word (I, Interstate, US, SR, Route, Highway, Hwy) in pairs, as US drivers and Google do: "I
   280" as "I two eighty", "US 101" as "US one oh one", "I 505" as "I five oh five", a round

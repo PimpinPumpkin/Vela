@@ -188,6 +188,37 @@ class NavStringsTest {
         assertEquals("Continue for 280 miles", en.expandForSpeech("Continue for 280 miles"))
     }
 
+    @Test fun `a lettered street, an initialism and a transit line keep their letter`() {
+        val en = EnNavStrings
+        assertEquals("Turn right onto E Street", en.expandForSpeech("Turn right onto E Street"))
+        assertEquals("Turn left onto N Street Northwest", en.expandForSpeech("Turn left onto N St NW"))
+        assertEquals("Turn right onto J Street", en.expandForSpeech("Turn right onto J St"))
+        assertEquals("Head to U.S. Route 50", en.expandForSpeech("Head to U.S. Route 50"))
+        assertEquals("You've reached S&P Deli", en.expandForSpeech("You've reached S&P Deli"))
+        assertEquals("You've reached Anna W. Smith Dental", en.expandForSpeech("You've reached Anna W. Smith Dental"))
+        assertEquals("Take N towards Ocean Beach from Church Street & Duboce Avenue",
+            en.expandForSpeech("Take N towards Ocean Beach from Church St & Duboce Ave"))
+        // A compass letter before a name, or after a road, is still the direction.
+        assertEquals("Turn left onto North Main Street", en.expandForSpeech("Turn left onto N Main St"))
+        assertEquals("Turn right onto 5th Avenue South", en.expandForSpeech("Turn right onto 5th Ave S"))
+        assertEquals("Get off at West Capitol Avenue", en.expandForSpeech("Get off at W. Capitol Ave"))
+    }
+
+    @Test fun `St and Dr at the start of a name are Saint and Doctor`() {
+        val en = EnNavStrings
+        assertEquals("Turn right onto Saint Johns Road", en.expandForSpeech("Turn right onto St Johns Rd"))
+        assertEquals("Turn left onto Doctor Martin Luther King Jr Boulevard",
+            en.expandForSpeech("Turn left onto Dr Martin Luther King Jr Blvd"))
+        assertEquals("Take the ramp, toward Saint Helena", en.expandForSpeech("Take the ramp toward St. Helena"))
+        assertEquals("Saint Johns Road will be on your right", en.expandForSpeech("St Johns Rd will be on your right"))
+        // After a name's own word they are the road type.
+        assertEquals("Turn left onto Elm Drive", en.expandForSpeech("Turn left onto Elm Dr"))
+        assertEquals("Turn left onto 5th Street Northwest", en.expandForSpeech("Turn left onto 5th St NW"))
+        // "Ct" is a court only as written: "CT" is not.
+        assertEquals("Turn right onto Oak Court", en.expandForSpeech("Turn right onto Oak Ct"))
+        assertEquals("You've reached CT Imaging", en.expandForSpeech("You've reached CT Imaging"))
+    }
+
     @Test fun `other languages keep the written ref`() {
         assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
         assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))
