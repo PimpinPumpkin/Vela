@@ -3,15 +3,20 @@ package app.vela.web
 import android.content.Context
 import android.util.Log
 import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import app.vela.core.config.CalibrationStore
 import app.vela.core.data.google.SearchPb
 import app.vela.core.data.google.parse.PopularTimesParser
+import app.vela.core.data.google.parse.SearchPopularTimesParser
 import app.vela.core.model.Place
 import app.vela.core.model.PlaceDetails
+import app.vela.core.placedata.PopularTimesCache
+import app.vela.ui.AppTune
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
@@ -19,37 +24,55 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Fetches a place's **popular-times** histogram through a hidden [WebView] - the
- * same trick as [WebPhotoFetcher], and for the same reason: the keyless `/search`
- * over OkHttp is **bot-degraded** (TLS-fingerprint) and strips the `[84]`
- * histogram, so we'd wrongly concluded popular times was login-gated. A WebView is
- * real Chromium, so its same-origin search comes back undegraded - the full
- * ~240 KB response *with* `[84]` - for an anonymous, no-login session (proven
- * on-device 2026-06-19; photos work the same way).
+ * Fetches a place's popular-times histogram through a hidden [WebView].
  *
- * Warms google.com → maps.google.com (an established anonymous session matters here
- * - a freshly-seeded one still gets a stub), then runs a same-origin `fetch` of the
- * exact search URL the app already builds and parses it with [PopularTimesParser].
- * Best-effort + lazy: any failure returns null and the sheet just omits the section.
+ * When `searchPopularTimes` is on (the default), reads the week from Google Search's result page
+ * (`Calibration.searchPopularTimesUrl`) via a same-origin fetch from a blank google.com document
+ * whenever session cookies already exist (skipping the ~35 subresources of the home-page warm and
+ * the full Maps warm). Results are cached per feature id for 7 days on disk ([PopularTimesCache],
+ * "none" for 1 day), bare addresses and dropped pins are skipped ([PageResourceRules]), and images,
+ * fonts and media are never fetched in the hidden view. Falls back to the Maps `tbm=map` fetch when
+ * requested with [popularOnly] false.
  */
 @Singleton
 class WebPopularTimesFetcher @Inject constructor(
     @ApplicationContext context: Context,
     private val calibration: CalibrationStore,
 ) : HiddenWebView(context, "popular") {
+    /** Popular times per place, 7 days, memory and disk (under cacheDir so Clear cache empties it):
+     *  a place opened again needs no page. */
+    private val cache = PopularTimesCache(java.io.File(context.cacheDir, "popularcache"))
+
+    /** Drops cached popular times in memory and on disk (called on Clear history / Clear map cache). */
+    fun clearCache() = cache.clear()
     @Volatile private var warm: CompletableDeferred<Unit>? = null
     private var warmFinishes = 0
+    /** True while the current warm is the blank google.com document, not the home page. */
+    @Volatile private var warmBlank = false
+    /** Persisted blank-vs-home verdict, re-validated against age and session on every use. */
+    @Volatile private var cachedVerdict: PopularWarmVerdict.Stored? = null
+    @Volatile private var verdictLoaded = false
+    /** True while retrying with the full home-page warm during a blank-vs-home check. */
+    @Volatile private var homeRetry = false
+    /** True while running the Search fetch or navigation: skips script bundles and beacons too. */
+    @Volatile private var navLean = false
 
-    /** Rich details for [place] (popular times + editorial/owner descriptions), or
-     *  null on any failure / nothing extra for it. */
-    suspend fun fetch(place: Place): PlaceDetails? {
+    /** Rich details for [place] (popular times, plus editorial/owner descriptions when [popularOnly]
+     *  is false), or null on failure or when [place] cannot have popular times. */
+    suspend fun fetch(place: Place, popularOnly: Boolean = false): PlaceDetails? {
         if (place.name.isBlank()) return null
-        val cal = calibration.current()
-        // A *specific* query (name + address) is essential: a bare-name search comes back as a
-        // 20-result [64] list trimmed of [84], while name+address resolves to the single focused
-        // result that keeps the histogram. Thread it through BOTH the pb's !1s query block and the
-        // q= param so they agree.
+        if (!PageResourceRules.popularPageWanted(place)) return null
         val query = specificQuery(place)
+        val fromSearch = if (AppTune.on("searchPopularTimes", true)) fetchSearchPage(place, query) else null
+        if (popularOnly) return fromSearch
+        val d = fetchQuery(place, query)?.let { m ->
+            if (m.popularTimes == null && fromSearch != null) m.copy(popularTimes = fromSearch.popularTimes) else m
+        } ?: fromSearch
+        return d
+    }
+
+    private suspend fun fetchQuery(place: Place, query: String): PlaceDetails? {
+        val cal = calibration.current()
         val pb = SearchPb.build(query, place.location, cal.searchPb)
         val url = "${cal.searchEndpoint}&q=${enc(query)}&pb=${enc(pb)}"
         val raw = session {
@@ -64,36 +87,38 @@ class WebPopularTimesFetcher @Inject constructor(
         return d
     }
 
-    /** name + address (commas dropped - the geocoder resolves the flat form most
-     *  reliably), or name alone if we have no address. The address pins the query to
-     *  the one place so Google returns a single focused result with `[84]`, not the
-     *  histogram-less 20-result list a bare name yields. */
+    /** name + address (commas dropped), or name alone if there is no address. */
     private fun specificQuery(place: Place): String {
         val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
         return if (addr.isNullOrBlank()) place.name else "${place.name} $addr"
     }
 
-    /** Warm the session ahead of the first real fetch (e.g. on search), so popular
-     *  times + the other details land faster once a place is opened. Fire-and-forget;
-     *  idempotent (a warm already in progress is awaited, not restarted). */
+    /** Warm the session ahead of the first real fetch. Fire-and-forget; idempotent. */
     suspend fun prewarm() {
         runCatching { withTimeoutOrNull(MAX_WARM_MS + 2_000L) { session { ensureWarm() } } }
     }
 
-    /** Warm google.com -> maps once. The two-step establishes a real NID; a freshly
-     *  consent-seeded session still gets a degraded (histogram-less) search. The page-finish
-     *  callback drives it: first finish loads the maps warm URL, the second settles it. */
     private suspend fun ensureWarm() = withContext(Dispatchers.Main) {
         warm?.let { it.await(); return@withContext }
         val w = CompletableDeferred<Unit>()
         warm = w
         warmFinishes = 0
         val wv = ensureWebView()
-        wv.loadUrl(calibration.current().homeWarmUrl)
+        warmBlank = blankWarmOk()
+        if (warmBlank) {
+            wv.loadDataWithBaseURL("https://www.google.com/", "<!doctype html><title></title>", "text/html", "utf-8", null)
+        } else {
+            wv.loadUrl(calibration.current().homeWarmUrl)
+        }
         main.postDelayed({ if (!w.isCompleted) w.complete(Unit) }, MAX_WARM_MS)
         w.await()
-        // The surrounding session() pauses the view once the fetch is done.
     }
+
+    /** Data-only hidden page: images, fonts and media are never requested (`popularPageLean` 0
+     *  loads them again); the Search fetch/navigation also skips script bundles and beacons. */
+    override fun skipResource(request: WebResourceRequest): Boolean =
+        (AppTune.on("popularPageLean", true) && PageResourceRules.skippable(request)) ||
+            (navLean && !request.isForMainFrame && PageResourceRules.navNoise(request.url?.host.orEmpty(), request.url?.path.orEmpty()))
 
     override fun configure(view: WebView) {
         val cm = CookieManager.getInstance()
@@ -107,14 +132,128 @@ class WebPopularTimesFetcher @Inject constructor(
         val w = warm ?: return
         if (w.isCompleted) return
         warmFinishes++
-        when (warmFinishes) {
-            1 -> main.postDelayed({ view.loadUrl(calibration.current().sessionWarmUrl) }, 500)
+        val mapsWarm = !AppTune.on("searchPopularTimes", true)
+        when {
+            warmBlank -> w.complete(Unit)
+            warmFinishes == 1 && mapsWarm -> main.postDelayed({ view.loadUrl(calibration.current().sessionWarmUrl) }, 500)
             else -> main.postDelayed({ if (!w.isCompleted) w.complete(Unit) }, SETTLE_MS)
         }
     }
 
+    /** Whether a blank google.com document can stand in for the home-page warm: only for the
+     *  Search path, only while the shared store holds Google session cookies, and never when the
+     *  persisted verdict ([PopularWarmVerdict]) says the home page is needed. */
+    private fun blankWarmOk(): Boolean {
+        if (!AppTune.on("searchPopularTimes", true)) return false
+        AppTune.local("popularBlankWarm")?.let { return it >= 0.5 }
+        if (homeRetry) return false
+        if (activeVerdict()?.useBlank == false) return false
+        if (!AppTune.on("popularBlankWarm", true)) return false
+        val names = runCatching { CookieManager.getInstance().getCookie("https://www.google.com") }.getOrNull()
+            ?.split(';')?.map { it.substringBefore('=').trim() }.orEmpty()
+        return names.any { it == "NID" || it == "AEC" || it == "ENID" }
+    }
+
+    private fun activeVerdict(): PopularWarmVerdict.Stored? {
+        if (!verdictLoaded) {
+            verdictLoaded = true
+            cachedVerdict = runCatching { PopularWarmVerdict.load(context) }.getOrNull()
+        }
+        val v = cachedVerdict
+        return if (PopularWarmVerdict.shouldRecheck(v, System.currentTimeMillis(), SessionRotation.sessionStarted(context))) null else v
+    }
+
+    private suspend fun fetchSearchPage(place: Place, query: String): PlaceDetails? {
+        val fid = place.featureId
+        if (!fid.isNullOrBlank() && !AppTune.localOn("popularCacheSkip")) {
+            withContext(Dispatchers.IO) { cache.get(fid) }?.let { hit ->
+                Log.i(TAG, "popular: cache ${if (hit.times != null) "times" else "none"}")
+                return hit.times?.let { PlaceDetails(popularTimes = it) }
+            }
+        }
+        val hl = WebReviewsFetcher.reviewsHl()
+        val gl = DiagRegion.of(context).lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
+        val url = calibration.current().searchPopularTimes(enc(query), enc(hl), gl)
+        navLean = AppTune.on("popularPageLean", true)
+        val raw = try {
+            session {
+                val first = request(TOTAL_TIMEOUT_MS) { id ->
+                    ensureWarm()
+                    evaluate(script(id, url))
+                }
+                val miss = first.isNullOrEmpty() || (!fid.isNullOrBlank() && !first.contains(fid))
+                if (!warmBlank || activeVerdict() != null || !miss || AppTune.local("popularBlankWarm") != null) return@session first
+                // Blank warm missed: compare once against the full home-page warm and persist the verdict for a week.
+                Log.i(TAG, "popular: blank warm page not about the place, retrying with the home page")
+                homeRetry = true
+                withContext(Dispatchers.Main) { warm = null }
+                val second = try {
+                    request(TOTAL_TIMEOUT_MS) { id ->
+                        ensureWarm()
+                        evaluate(script(id, url))
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    homeRetry = false
+                    throw e
+                }
+                if (second.isNullOrEmpty()) {
+                    homeRetry = false
+                    withContext(Dispatchers.Main) { warm = null }
+                    Log.i(TAG, "popular: home-page warm gave no page, check left for later")
+                    return@session first
+                }
+                val homeBetter = fid.isNullOrBlank() || second.contains(fid)
+                homeRetry = false
+                val decidedNow = System.currentTimeMillis()
+                val decidedSession = SessionRotation.sessionStarted(context)
+                cachedVerdict = PopularWarmVerdict.Stored(useBlank = !homeBetter, checkedAtMs = decidedNow, sessionStarted = decidedSession)
+                Log.i(TAG, "popular: home-page warm ${if (homeBetter) "found the place, blank warm off" else "did no better, blank warm kept"}")
+                runCatching { PopularWarmVerdict.save(context, useBlank = !homeBetter, nowMs = decidedNow, sessionNow = decidedSession) }
+                if (homeBetter) second else first
+            }
+        } finally {
+            navLean = false
+        }
+        // A same-origin fetch can return Google's JS-required shell (`enablejs?sei=`); navigating
+        // once in the hidden view lets the page's own script pass the check.
+        val shell = raw != null && raw.length < 300_000 && raw.contains("enablejs?sei=") && !raw.contains("[[1,[[[")
+        val navAsk = shell && AppTune.on("popularNav", true) && PageResourceRules.navWanted(place)
+        val page = if (navAsk) fetchSearchByNavigation(url, fid) ?: raw else raw
+        val aboutPlace = page != null && (fid.isNullOrBlank() || page.contains(fid)) && !(page === raw && shell)
+        val times = if (page.isNullOrEmpty() || !aboutPlace) null else runCatching { SearchPopularTimesParser.parse(page) }.getOrNull()
+        Log.i(TAG, "popular: search page raw=${raw?.length ?: -1} shell=$shell page=${page?.length ?: -1} aboutPlace=$aboutPlace times=${times != null}")
+        if (!fid.isNullOrBlank() && !page.isNullOrEmpty() && aboutPlace) withContext(Dispatchers.IO) { cache.put(fid, times) }
+        return times?.let { PlaceDetails(popularTimes = it) }
+    }
+
+    private suspend fun fetchSearchByNavigation(url: String, fid: String?): String? {
+        val t0 = System.currentTimeMillis()
+        val reply = session {
+            navLean = AppTune.on("popularPageLean", true)
+            try {
+                request(NAV_TIMEOUT_MS) { id ->
+                    ensureWarm()
+                    load(url, id)
+                    while (isPending(id) && System.currentTimeMillis() - t0 < NAV_TIMEOUT_MS - 2_000L) {
+                        kotlinx.coroutines.delay(400)
+                        evaluate(popularDomScriptOf(id, fid.orEmpty(), final = false))
+                    }
+                    if (isPending(id)) evaluate(popularDomScriptOf(id, fid.orEmpty(), final = true))
+                }
+            } finally {
+                navLean = false
+                withContext(NonCancellable + Dispatchers.Main) {
+                    webView?.let { runCatching { it.stopLoading(); it.loadUrl("about:blank") } }
+                    warm = null
+                }
+            }
+        }
+        Log.i(TAG, "popular: nav bytes=${reply?.length ?: -1} ms=${System.currentTimeMillis() - t0}")
+        return reply?.takeIf { it.isNotEmpty() }
+    }
+
     override fun onReaped() {
-        warm = null // the next fetch re-runs the warm sequence
+        warm = null
     }
 
     private fun script(id: String, url: String): String {
@@ -140,7 +279,28 @@ class WebPopularTimesFetcher @Inject constructor(
     private companion object {
         const val TAG = "VelaWeb"
         const val TOTAL_TIMEOUT_MS = 22_000L
+        const val NAV_TIMEOUT_MS = 24_000L
         const val SETTLE_MS = 1_200L
         const val MAX_WARM_MS = 9_000L
     }
+}
+
+/** Hands the loaded Search document for request [id] over once it holds the popular-times week
+ *  (`[[1,[[[`) and, when given, the place's feature id. */
+internal fun popularDomScriptOf(id: String, fid: String, final: Boolean): String {
+    fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    return """
+        (function(){
+          try {
+            var h = document.documentElement ? document.documentElement.outerHTML : "";
+            var f = ${q(fid)};
+            var about = f === "" || h.indexOf(f) >= 0;
+            var ready = document.readyState !== "loading";
+            if (ready && about && h.indexOf('[[1,[[[') >= 0) { VelaBridge.onResult(${q(id)}, h.slice(0, 2000000)); return; }
+            var full = document.readyState === "complete" && about && h.length > 300000;
+            if (full || ($final && ready && about && h.length > 300000)) VelaBridge.onResult(${q(id)}, h.slice(0, 2000000));
+            else if ($final) VelaBridge.onResult(${q(id)}, "");
+          } catch (e) { if ($final) VelaBridge.onResult(${q(id)}, ""); }
+        })();
+    """.trimIndent()
 }

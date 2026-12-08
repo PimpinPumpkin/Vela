@@ -20,7 +20,12 @@ import kotlinx.coroutines.delay
  * dropped link does not stay an empty gray box for as long as the sheet is open (SPEC 3.7).
  */
 @Composable
-internal fun PlacePhoto(url: String?, contentDescription: String?, modifier: Modifier = Modifier) {
+internal fun PlacePhoto(
+    url: String?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    deferOffScreen: Boolean = false,
+) {
     var attempt by remember(url) { mutableIntStateOf(0) }
     var failed by remember(url) { mutableIntStateOf(-1) }
     LaunchedEffect(url, failed) {
@@ -30,13 +35,23 @@ internal fun PlacePhoto(url: String?, contentDescription: String?, modifier: Mod
     }
     // A new key is a new request: Coil keeps no failed result, so the photo is fetched again.
     key(attempt) {
-        AsyncImage(
-            model = url,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            onError = { failed = attempt },
-            modifier = modifier,
-        )
+        if (deferOffScreen) {
+            OnScreenAsyncImage(
+                model = url,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                onError = { failed = attempt },
+                modifier = modifier,
+            )
+        } else {
+            AsyncImage(
+                model = url,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                onError = { failed = attempt },
+                modifier = modifier,
+            )
+        }
     }
 }
 
