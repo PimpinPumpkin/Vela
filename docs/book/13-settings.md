@@ -173,10 +173,12 @@ whatever the head unit's is. [SPEC 9.4](../../SPEC.md#94-interface-language) has
 
 ### Motion
 
-A Settings page slides in over 250 ms while the page under it moves a quarter of the width the
-other way. Back reverses it, and a right-to-left language mirrors it.
+Every duration and curve here comes from the motion kit, `VelaMotion` ([SPEC 10.1](../../SPEC.md)).
+A Settings page opened from the map rises over 300 ms (8 percent of the screen height plus a fade)
+and falls over 180 ms. A move from one page to another slides 30 dp while fading, and Back
+reverses it; a right-to-left language mirrors it.
 
-Map sheets go through `SheetTransition`, 250 ms up and 200 ms down. It keeps a snapshot of the
+Map sheets go through `SheetTransition`, 300 ms up and 180 ms down. It keeps a snapshot of the
 outgoing sheet until the slide ends, because the state that sheet showed is already cleared.
 Each kind of sheet has one stable key (`BottomOverlay`), so place details that arrive late do
 not replay the entrance. The animation is handed that key and nothing else, and one snapshot per
@@ -185,11 +187,11 @@ it kept every state it ever saw, and with them every route that had been dismiss
 back swipe returns the sheet and changes nothing.
 
 The step list keeps its own animation, shared with the navigation bar. When browsing and
-navigation swap, the top controls fade and slide (`NavigationChromeTransition`). The map and
+navigation swap, the top controls fade and scale (`NavigationChromeTransition`). The map and
 the guidance session stay live.
 
-`PageTransitions` switches all of this off. It does not affect dragging a sheet by hand, the map
-camera or the photo viewer.
+`PageTransitions` switches all of this off, and the system "remove animations" setting does the
+same. It does not affect dragging a sheet by hand, the map camera or the photo viewer.
 [SPEC 10.4](../../SPEC.md#page-transitions-and-predictive-back) has every duration and
 exception.
 

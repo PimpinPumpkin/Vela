@@ -44,10 +44,51 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         liveConfig.value = android.content.res.Configuration(newConfig)
+        // A fold/unfold or a move to another display changes the panel without a pause: the pinned mode id belongs to the old one.
+        applyRefreshRate(wantHighRefresh)
+    }
+
+    /** Last requested state, so a display change (fold/unfold, external screen) re-picks the mode. */
+    private var wantHighRefresh = true
+
+    /** Votes for the current display's highest refresh rate at the current physical resolution
+     *  (switching resolution would trigger a mode-set flash), or clears the vote so the system decides. */
+    private fun applyRefreshRate(high: Boolean) {
+        wantHighRefresh = high
+        runCatching {
+            @Suppress("DEPRECATION")
+            val display = (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) this.display
+                else windowManager.defaultDisplay) ?: return
+            val cur = display.mode.let {
+                app.vela.ui.DisplayRefresh.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate)
+            }
+            val modes = display.supportedModes.map {
+                app.vela.ui.DisplayRefresh.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate)
+            }
+            val vote = app.vela.ui.DisplayRefresh.voteFor(high, cur, modes)
+            val lp = window.attributes
+            if (lp.preferredDisplayModeId != vote.modeId || lp.preferredRefreshRate != vote.refreshRate) {
+                lp.preferredDisplayModeId = vote.modeId
+                lp.preferredRefreshRate = vote.refreshRate
+                window.attributes = lp
+            }
+            android.util.Log.i(
+                "VelaHz",
+                "refresh vote: ${if (high) "${vote.refreshRate} Hz (mode ${vote.modeId})" else "system default"}; " +
+                    "panel modes=${modes.joinToString { "%.0f".format(it.refreshRate) }}",
+            )
+        }.onFailure { android.util.Log.w("VelaHz", "refresh vote failed", it) }
     }
 
     override fun onResume() {
         super.onResume()
+        applyRefreshRate(
+            app.vela.ui.DisplayRefresh.wantHigh(
+                enabled = app.vela.ui.AppTune.on("highRefreshRate", true),
+                driving = vm.state.value.navigating,
+                hot = app.vela.ui.map.HeatCap.hot.value,
+            ),
+        )
         // The 12/24-hour clock setting can change while Vela sits in the background (issue #357).
         app.vela.ui.Clock24.refresh(this)
     }
@@ -78,6 +119,25 @@ class MainActivity : ComponentActivity() {
                         .onFailure { android.util.Log.w("VelaPip", "setPictureInPictureParams failed", it) }
                 }
             }
+        }
+        // High refresh rate (120 Hz etc). Without a window vote, SurfaceFlinger's heuristics often
+        // keep a SurfaceView map at 60 Hz because the 60 Hz vsync it hands the map proves 60 is
+        // enough. MapLibre is already uncapped (HeatCap.UNCAPPED); voting for the panel's fastest
+        // same-resolution mode unlocks native refresh rates and releases the vote while HeatCap
+        // caps a hot drive to 30 fps.
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                vm.state.map { it.navigating }.distinctUntilChanged(),
+                androidx.compose.runtime.snapshotFlow { app.vela.ui.map.HeatCap.hot.value },
+            ) { driving, hot ->
+                app.vela.ui.DisplayRefresh.wantHigh(
+                    enabled = app.vela.ui.AppTune.on("highRefreshRate", true),
+                    driving = driving,
+                    hot = hot,
+                )
+            }
+                .distinctUntilChanged()
+                .collect { high -> applyRefreshRate(high) }
         }
         // Over the lock screen while a drive runs and is not paused (Settings > Navigation, on by
         // default): the power button wakes the phone to the route, not the PIN prompt.

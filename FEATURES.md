@@ -46,8 +46,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "House numbers" sets how far out numbers show. "Fill missing buildings" draws buildings the map
   lacks.
 - A blue dot with a heading cone, or a wide circle when the fix is approximate.
-- When the phone runs hot during a drive, the map draws at 30 frames a second to leave room for
-  the voice.
+- On high-refresh-rate screens (90 or 120 Hz), the map uses the display's fastest refresh rate at
+  the current resolution. When the phone runs hot during a drive, the map drops to 30 frames a
+  second to leave room for the voice.
 - Driving with no route, the map turns heading-up and shows your speed and the limit. "Turn the
   map as you drive" off keeps it north-up, and two-finger rotation still works. The dot sits on
   the road you are driving, not beside it where a weak GPS puts it.
@@ -524,7 +525,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   backgrounds stay black.
 - "Font" offers Google Sans Flex, Vazirmatn, the system font or your own font file. "Interface size" scales the
   interface.
-- "Page transitions" turns sliding motion off. "Call it just Maps" renames the launcher entry.
+- Sheets, Settings pages and map controls use shared motion timings. "Page transitions" (or
+  Android's "remove animations" setting) turns sliding motion off. "Call it just Maps" renames the
+  launcher entry.
 - Settings is a hub of pages with a search box that jumps to the row.
 - "Load voice search at startup", and "Compatibility rendering" for phones whose map crashes at
   startup.

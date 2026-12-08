@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,10 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.vela.ui.motion.VelaMotion
 
 internal val LocalSheetActive = androidx.compose.runtime.compositionLocalOf { true }
 
-/** Retains the outgoing snapshot until it has slid away, including after model data is cleared. */
+/**
+ * Retains the outgoing snapshot until it has slid away, including after model data is cleared. The rise and the fall are the
+ * motion kit's sheetRise and sheetFall (SPEC 10.1); the switch is [PageTransitions].
+ */
 @Composable
 internal fun <T> SheetTransition(
     targetState: T,
@@ -62,10 +64,10 @@ internal fun <T> SheetTransition(
             val to = held[this.targetState]
             val animate = enabled && from != null && to != null && animateChange(from.content, to.content)
             val enter = if (animate && to?.let { animateContent(it.content) } == true) {
-                slideInVertically(tween(250)) { it }
+                VelaMotion.sheetRise
             } else EnterTransition.None
             val exit = if (animate && from?.let { !it.gesture.committed && animateContent(it.content) } == true) {
-                slideOutVertically(tween(200)) { it }
+                VelaMotion.sheetFall
             } else ExitTransition.None
             (enter togetherWith exit).using(sizeTransform = null)
         },
@@ -100,7 +102,7 @@ internal fun <T> SheetTransition(
             progress = events.map { it.progress },
             update = { if (enabled) gesture.fraction.snapTo(it) },
             commit = {
-                if (enabled) gesture.fraction.animateTo(1f, tween(160))
+                if (enabled) gesture.fraction.animateTo(1f, tween(VelaMotion.SHEET_FALL_MS, easing = VelaMotion.SHEET_FALL_EASING))
                 // An external navigation event may have replaced the sheet during the gesture.
                 val close = latestBack
                 if (latestKey == key && close != null) {
@@ -111,7 +113,7 @@ internal fun <T> SheetTransition(
                 }
             },
             cancel = {
-                gesture.resetJob = scope.launch { gesture.fraction.animateTo(0f, tween(180)) }
+                gesture.resetJob = scope.launch { gesture.fraction.animateTo(0f, tween(VelaMotion.SHEET_FALL_MS, easing = VelaMotion.SHEET_RISE_EASING)) }
             },
         )
     }
