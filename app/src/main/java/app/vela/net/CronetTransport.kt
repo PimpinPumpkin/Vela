@@ -150,6 +150,7 @@ class CronetTransport(
             b.setUploadDataProvider(UploadDataProviders.create(buf.readByteArray()), executor)
         }
         val urlReq = b.build()
+        val sentAt = System.currentTimeMillis()
         urlReq.start()
         // The OkHttp call's own deadline (12 s on the shared client) still bounds the wait.
         val limitMs = chain.call().timeout().timeoutNanos().takeIf { it > 0 }?.let { it / 1_000_000 } ?: 30_000L
@@ -173,7 +174,11 @@ class CronetTransport(
         // The request that answered, after redirects, as OkHttp reports it: a reply that landed on
         // Google's sorry page or consent wall says so (`GoogleRefusal`).
         val landed = i.url.takeIf { it != req.url.toString() }?.toHttpUrlOrNull()?.let { req.newBuilder().url(it).build() } ?: req
+        // The send and receive times are what an HTTP cache ages a stored reply by (Coil's disk
+        // cache reads them as OkHttp's does): left at 0, every photo looked decades old, was never
+        // served from disk, and each sheet, reopen and repeated tile fetched it from Google again.
         return Response.Builder().request(landed).protocol(proto).code(i.httpStatusCode).message(i.httpStatusText ?: "")
+            .sentRequestAtMillis(sentAt).receivedResponseAtMillis(System.currentTimeMillis())
             .headers(headers)
             .body(out.toByteArray().toResponseBody(headers["Content-Type"]?.toMediaTypeOrNull()))
             .build()

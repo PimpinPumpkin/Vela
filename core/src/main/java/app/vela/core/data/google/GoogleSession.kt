@@ -3,6 +3,8 @@ package app.vela.core.data.google
 import app.vela.core.config.CalibrationStore
 import app.vela.core.data.google.BrowserHeaders.browserHeaders
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -32,7 +34,16 @@ class GoogleSession @Inject constructor(
     @Volatile
     private var warmed = false
 
+    /** One warm GET per session however many callers arrive together (the first tap's search,
+     *  photos and details used to send one each). */
+    private val warmLock = Mutex()
+
     suspend fun ensure() {
+        if (warmed) return
+        warmLock.withLock { warmOnce() }
+    }
+
+    private suspend fun warmOnce() {
         if (warmed) return
         withContext(Dispatchers.IO) {
             runCatching {

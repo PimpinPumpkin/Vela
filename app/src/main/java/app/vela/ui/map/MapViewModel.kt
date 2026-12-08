@@ -2231,11 +2231,14 @@ class MapViewModel @Inject constructor(
 
     fun toggleSave() {
         val p = _state.value.selected ?: return
+        val prevCount = savedStore.saved().size
         // A pin or an address is kept as a label on its point; reopening it never looks up a listing.
         // A map label starred before its listing loaded gets the same mark, and is told apart by
         // its id (SavedPlace.awaitsListing): that one is looked up when it is next opened online.
         savedStore.toggle(SavedPlace.of(p).copy(bare = !p.isListing()))
-        _state.update { it.copy(saved = savedStore.saved()) }
+        val nowSaved = savedStore.saved()
+        _state.update { it.copy(saved = nowSaved) }
+        if (nowSaved.size > prevCount) saveReviewsScrape(p)
     }
 
     fun selectSaved(sp: SavedPlace) {
@@ -4516,20 +4519,23 @@ class MapViewModel @Inject constructor(
                 "address".takeIf { p.address.isNullOrBlank() }, "hours".takeIf { p.hours.size < 2 },
             )
             suspend fun focusedSearch() = runCatching { dataSource.placeDetails(p) }.getOrNull()
-            // A reply can carry the count and still lack popular times the place has (seen on the 4a),
-            // so retry whenever popular times are missing; after the retry a reply with a count is
-            // taken as "this place has none".
+            // A reply can carry the count and still lack popular times the place has (seen on the 4a).
+            // With `searchPopularTimes` off that retries whenever popular times are missing; on, the
+            // Search page fills them in, so only a stripped reply (no count) is retried.
             fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null)
             val fidKey = p.featureId
             val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, PlaceCacheDials.detailsMs()) }
             // Each reply is shown as it lands; only popular times wait on the retries.
             var focused = if (cachedDetails == null && tuneOn("nativeDetails")) focusedSearch()?.also { mergeDetails(p, it) } else null
-            if (placeTries() >= 2 && cachedDetails == null && tuneOn("nativeDetails") && focused?.popularTimes == null) {
+            // Popular times come from the Search page below, so a reply with its count and no week is
+            // final for the retries: they exist for a stripped reply, and each is a request plus a wait.
+            fun retryFor(f: app.vela.core.model.PlaceDetails?) = f?.popularTimes == null && (!tuneOn("searchPopularTimes") || !complete(f))
+            if (placeTries() >= 2 && cachedDetails == null && tuneOn("nativeDetails") && retryFor(focused)) {
                 delay(placeRetryWait(1))
                 if (_state.value.selected?.id != p.id) return@launch
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
             }
-            if (placeTries() >= 3 && cachedDetails == null && tuneOn("nativeDetails") && focused?.popularTimes == null) { // third and last
+            if (placeTries() >= 3 && cachedDetails == null && tuneOn("nativeDetails") && retryFor(focused)) { // third and last
                 delay(placeRetryWait(2))
                 if (_state.value.selected?.id != p.id) return@launch
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
@@ -4543,8 +4549,17 @@ class MapViewModel @Inject constructor(
             // goes on working for some 20 s after its answer (two bursts of two to three cores'
             // worth on a 4a, which landed in the first seconds of a drive started promptly).
             val pageWanted = _state.value.let { !it.navigating && !it.directionsOpen }
-            val d = cachedDetails ?: (native ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
-                ?.also { if (fidKey != null) placeCachePut(detailsCache, fidKey, it) }
+            // Maps' limited view leaves popular times out of a complete reply too: the Search page
+            // fills in the week (WebPopularTimesFetcher, `searchPopularTimes`).
+            val shownWeek = cachedDetails?.popularTimes ?: native?.popularTimes ?: p.popularTimes
+            val weekMissing = cachedDetails == null && native != null && shownWeek == null
+            val searchTimes = if (weekMissing && pageWanted && tuneOn("searchPopularTimes")) {
+                runCatching { webPopularTimes.fetch(p, popularOnly = true) }.getOrNull()?.popularTimes
+            } else null
+            val d = cachedDetails
+                ?: (native?.let { n -> searchTimes?.let { n.copy(popularTimes = it) } ?: n }
+                    ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
+                    ?.also { if (fidKey != null) placeCachePut(detailsCache, fidKey, it) }
             if (d != null) mergeDetails(p, d)
             // Only an answer counts: a fetch that failed or was skipped says nothing about charts.
             if (d != null && p.isListing()) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
@@ -4883,11 +4898,21 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             val page = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl(), token) }.getOrNull()
             android.util.Log.i("VelaPlaceLoad", "reviews: next page ${page?.reviews?.size ?: -1}")
+            // The feed has no next page to give (a limited view): the page is the only way to more.
+            val sel = _state.value.selected
+            // An answer with no reviews, not a failed request (that one keeps the token for a retry).
+            if (page != null && page.reviews.isEmpty() && sel?.featureId == fid &&
+                ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.MORE, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = fid in scrapedReviewsFor, reviewCount = sel.reviewCount)
+            ) {
+                _state.update { it.copy(reviewsMoreLoading = false, reviewsNextToken = null) }
+                fetchReviews(sel, force = true)
+                return@launch
+            }
             _state.update {
                 if (it.selected?.featureId != fid) it.copy(reviewsMoreLoading = false)
                 else it.copy(
                     reviews = (it.reviews + page?.reviews.orEmpty()).distinctBy { r -> r.author to r.text },
-                    reviewsNextToken = page?.nextToken,
+                    reviewsNextToken = if (page == null) it.reviewsNextToken else page.nextToken,
                     reviewsMoreLoading = false,
                 )
             }
@@ -4897,30 +4922,103 @@ class MapViewModel @Inject constructor(
     /** Pull full reviews for a place by its Google feature id (best-effort,
      *  applied only if it's still the selected place when they arrive). */
     private var reviewsJob: Job? = null
+    /** The place whose page scrape is running now, until it has answered. */
+    private var reviewsScrapeFid: String? = null
+    /** Cancel the running review load. A scrape cut off before it answered did not read its place, so
+     *  that place may be scraped again (the once-per-process mark is for a place the page has read). */
+    private fun cancelReviewsJob() {
+        reviewsJob?.cancel()
+        reviewsScrapeFid?.let { scrapedReviewsFor.remove(it) }
+        reviewsScrapeFid = null
+    }
 
     /**
-     * The reviews for [p], loaded only once the Reviews tab is on screen (2026-09-25). The inline
-     * reviews come from a hidden Google page, and the Google request counter measured that page at
-     * about 137 requests per place tap, around 90% of Vela's Google traffic, while most taps never
-     * scroll down to the reviews. So a tap arms it ([reviewsPendingFor], shown as loading) and
-     * [ensureReviews], called when the tab's area comes into view, starts it. Settings >
-     * Performance "Load all photos and reviews" ([app.vela.ui.FullPlaceLoad]) keeps the old eager load.
+     * The reviews for [p]. A tap loads the one-request review feed ([fetchReviewsLight]) instead of
+     * the hidden Google page (~137 Google requests), and arms [reviewsPendingFor] so [ensureReviews]
+     * falls back to the hidden page only when the feed came back empty or limited ([ReviewLoadPolicy]).
+     * Settings > Performance "Load all photos and reviews" ([app.vela.ui.FullPlaceLoad]) keeps the
+     * eager hidden-page load.
      */
     private fun requestReviews(p: Place) {
         val onTap = app.vela.ui.ReviewsOnTap.on.value
-        if (app.vela.ui.FullPlaceLoad.on.value && !onTap) { reviewsPendingFor = null; fetchReviews(p); return }
+        beginPlaceLoadTally(p)
+        lightReviews = LightReviews.NONE
+        lightLimited = false
+        reviewsTabOpen = false
+        if (ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.TAP, app.vela.ui.FullPlaceLoad.on.value, lightGave = false, alreadyScraped = false) && !onTap) {
+            placeLoadFull = true
+            reviewsPendingFor = null; fetchReviews(p); return
+        }
         if (!app.vela.ui.ShowReviews.on.value || googleOff()) return
-        reviewsJob?.cancel()
+        cancelReviewsJob()
         reviewsPendingFor = p
-        val google = !p.featureId.isNullOrBlank()
+        // Only a place the feed and the page both read: an address or a bare stop would spin forever.
+        val google = !p.featureId.isNullOrBlank() && p.isListing() && !(p.rating == null && p.category?.let { isTransitCategory(it) } == true)
         // Loading, not empty: the tab must never flash "no reviews" before it has asked.
         _state.update { it.copy(reviews = emptyList(), reviewsLoading = google && !onTap, reviewsAwaitingTapFor = p.id.takeIf { google && onTap }, reviewsFound = 0, reviewsLimited = false, reviewsNextToken = null, reviewsMoreLoading = false) }
+        if (google && !onTap) fetchReviewsLight(p)
+    }
+
+    /** What the one-request feed did for the open place: it is the tap's whole review load. */
+    private enum class LightReviews { NONE, PENDING, OK, EMPTY }
+    private var lightReviews = LightReviews.NONE
+    /** The feed's list was a limited view (end flag, fewer reviews than the place has): opening the
+     *  Reviews tab runs the full page once ([ReviewLoadPolicy]). */
+    private var lightLimited = false
+    /** The Reviews tab has come into view for the open place. */
+    private var reviewsTabOpen = false
+    /** Feature ids whose reviews the hidden page already scraped in this process: at most one
+     *  scrape per place, however many other places were opened in between. */
+    private val scrapedReviewsFor = mutableSetOf<String>()
+
+    // One log line per tap: how many Google requests the load made, and which kind it was.
+    private var placeLoadBase = 0
+    private var placeLoadKinds: Map<String, Int> = emptyMap()
+    private var placeLoadId: String? = null
+    @Volatile private var placeLoadFull = false
+    private var placeLoadJob: Job? = null
+
+    private fun googleRequestsToday(): Int =
+        app.vela.core.net.GoogleUsage.snapshot()[app.vela.core.net.GoogleUsage.today()]?.values?.sum() ?: 0
+
+    private fun googleKindsToday(): Map<String, Int> =
+        app.vela.core.net.GoogleUsage.snapshot()[app.vela.core.net.GoogleUsage.today()].orEmpty()
+
+    /** Arm the tap's request tally; [logPlaceLoadTally] reads it once the loads have settled. */
+    private fun beginPlaceLoadTally(p: Place) {
+        placeLoadBase = googleRequestsToday()
+        placeLoadKinds = googleKindsToday()
+        placeLoadId = p.id
+        placeLoadFull = false
+        placeLoadJob?.cancel()
+        placeLoadJob = viewModelScope.launch {
+            delay(PLACE_LOAD_TALLY_MS)
+            logPlaceLoadTally(p.id)
+        }
+    }
+
+    /** `VelaPlaceLoad google requests: N (light|full)`: everything sent to Google since the tap
+     *  (the app's own count, so a map settle in the same seconds is inside it). */
+    private fun logPlaceLoadTally(placeId: String) {
+        if (placeLoadId != placeId) return
+        // The total stays first (tools read it); the kinds after it say where the requests went.
+        android.util.Log.i("VelaPlaceLoad", "google requests: ${googleRequestsToday() - placeLoadBase} (${if (placeLoadFull) "full" else "light"})" +
+            PlaceLoadTally.kindsSuffix(placeLoadKinds, googleKindsToday()))
     }
 
     /** "Show reviews" tapped ([app.vela.ui.ReviewsOnTap]). */
     fun loadReviewsNow() {
         _state.update { it.copy(reviewsAwaitingTapFor = null, reviewsLoading = true) }
-        startPendingReviews()
+        reviewsTabOpen = true
+        val p = reviewsPendingFor
+        if (p != null && !app.vela.ui.FullPlaceLoad.on.value && tuneOn("nativeReviewFeed") && lightReviews == LightReviews.NONE &&
+            app.vela.ui.ShowReviews.on.value && !googleOff() && p.isListing() && !p.featureId.isNullOrBlank() &&
+            !(p.rating == null && p.category?.let { isTransitCategory(it) } == true)
+        ) {
+            fetchReviewsLight(p)
+        } else {
+            startPendingReviews()
+        }
     }
 
     /** The Reviews tab is on screen: start the reviews armed by [requestReviews] for the place still
@@ -4930,15 +5028,90 @@ class MapViewModel @Inject constructor(
         // the page's WebView boot and script were on the drive's first seconds (Perfetto 2026-09-28).
         if (_state.value.navigating) return
         if (app.vela.ui.ReviewsOnTap.on.value) return
+        reviewsTabOpen = true
         startPendingReviews()
     }
 
     private fun startPendingReviews() {
         val p = reviewsPendingFor ?: return
+        // The tap's one-request feed is still out: the tab waits for it and the feed's own
+        // finish calls back here if it came up empty or limited.
+        if (lightReviews == LightReviews.PENDING) return
+        // The feed can answer after a drive began: the page waits (still armed) for the tab to open again.
+        if (_state.value.navigating) return
         val sel = _state.value.selected
+        if (sel == null || (sel.id != p.id && sel.featureId != p.featureId)) { reviewsPendingFor = null; return }
+        val scrape = ReviewLoadPolicy.scrape(
+            ReviewLoadPolicy.Trigger.TAB, app.vela.ui.FullPlaceLoad.on.value,
+            lightGave = lightReviews == LightReviews.OK, alreadyScraped = sel.featureId in scrapedReviewsFor,
+            lightLimited = lightLimited, reviewCount = sel.reviewCount,
+        )
         reviewsPendingFor = null
-        if (sel == null || (sel.id != p.id && sel.featureId != p.featureId)) return
-        fetchReviews(sel)
+        if (scrape) fetchReviews(sel)
+        // No scrape (the page already ran for this place or it has 0 reviews): nothing else is
+        // coming, so the tab must not keep spinning on whatever the empty feed left.
+        else _state.update { if (it.selected?.featureId == sel.featureId && it.reviewsLoading) it.copy(reviewsLoading = false) else it }
+    }
+
+    /**
+     * A place tap's reviews: the review summary comes with the search reply, and the first page of
+     * reviews is ONE feed request (a second after an empty first answer, which is what a fresh
+     * Google session gives). The hidden page that costs about 137 requests is not started here: it
+     * runs when the Reviews tab finds the feed empty or limited, when "More reviews" has no next
+     * page, or when the place is saved ([ReviewLoadPolicy]). `nativeReviewFeed` 0 in the
+     * calibration tuning turns the feed off and the tab goes back to scraping on arrival.
+     */
+    private fun fetchReviewsLight(p: Place) {
+        if (!tuneOn("nativeReviewFeed")) return
+        // Same gates as the page: no section, no feed.
+        if (!app.vela.ui.ShowReviews.on.value || googleOff()) return
+        if (p.rating == null && p.category?.let { isTransitCategory(it) } == true) return
+        if (!p.isListing()) return
+        val fid = p.featureId?.takeIf { it.isNotBlank() } ?: return
+        lightReviews = LightReviews.PENDING
+        reviewsJob = viewModelScope.launch {
+            val hl = app.vela.web.WebReviewsFetcher.reviewsHl()
+            val cached = placeCacheGet(feedCache, fid, PlaceCacheDials.reviewsMs())
+            // A canceled job must stop here, not read as "no feed" and write state over the new load.
+            suspend fun feedOrNull() = try { dataSource.reviewFeed(fid, hl) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { null }
+            var feed = cached ?: feedOrNull()
+            if (placeTries() >= 2 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
+                delay(placeRetryWait(1))
+                if (_state.value.selected?.featureId != fid) return@launch
+                feed = feedOrNull()
+            }
+            coroutineContext.ensureActive()
+            if (_state.value.selected?.featureId != fid) return@launch
+            // Limited view = the feed ends after a short list for a place that has more. The count
+            // is read now: a tapped label's place gets its review count from the details that
+            // arrive while the feed loads.
+            val expected = _state.value.selected?.reviewCount ?: p.reviewCount ?: 0
+            val limited = feed != null && ReviewLoadPolicy.feedLimited(feed.end, feed.reviews.size, expected, FIRST_REVIEWS)
+            android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}")
+            if (feed != null && feed.reviews.isNotEmpty()) {
+                if (cached == null) placeCachePut(feedCache, fid, feed)
+                lightReviews = LightReviews.OK
+                lightLimited = limited
+                // A limited list stays armed: the Reviews tab, once opened, runs the full page.
+                if (!limited) reviewsPendingFor = null
+                _state.update { it.copy(reviews = feed.reviews, reviewsLoading = false, reviewsFound = 0, reviewsLimited = limited, reviewsNextToken = feed.nextToken) }
+                if (limited && reviewsTabOpen) startPendingReviews()
+            } else {
+                lightReviews = LightReviews.EMPTY
+                // The tab is already on screen: it needs reviews now, so the page runs.
+                if (reviewsTabOpen) startPendingReviews()
+            }
+        }
+    }
+
+    /** The place was just saved: run the page once so the saved copy has its full reviews
+     *  (the tap itself only loaded the feed's first page). */
+    private fun saveReviewsScrape(p: Place) {
+        if (!app.vela.ui.ShowReviews.on.value || googleOff() || !p.isListing() || p.featureId.isNullOrBlank()) return
+        if (!ReviewLoadPolicy.scrape(ReviewLoadPolicy.Trigger.SAVE, app.vela.ui.FullPlaceLoad.on.value, lightGave = lightReviews == LightReviews.OK, alreadyScraped = p.featureId in scrapedReviewsFor, reviewCount = p.reviewCount)) return
+        // An unopened sheet that was armed for the tab is covered by this run.
+        reviewsPendingFor = null
+        fetchReviews(p, force = true)
     }
 
     private var reviewsPendingFor: Place? = null
@@ -4958,8 +5131,9 @@ class MapViewModel @Inject constructor(
         // 40 s Taco Bell grind would otherwise make the NEXT place's reviews queue behind it
         // (~90 s worst case to first review). Canceling frees the mutex immediately, and this
         // fetch's page navigation kills the old page's scraper script.
-        reviewsJob?.cancel()
-        // The INLINE reviews are now the native scraped list (smooth, no nested WebView) — always
+        cancelReviewsJob()
+        if (lightReviews == LightReviews.PENDING) lightReviews = LightReviews.NONE // the page replaces the feed
+        // The INLINE reviews are now the native scraped list (smooth, no nested WebView) - always
         // run the scrape. The live Google panel is a separate FULL-SCREEN "read all" view that
         // loads its own reviews on demand, so it no longer suppresses this. ([force] is now moot
         // but kept for the retry path's call sites.)
@@ -4968,21 +5142,30 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(reviews = emptyList(), reviewsLoading = false, reviewsFound = 0) }
             return
         }
+        // Reviews already on screen (the feed's first page) stay until the page has at least as many,
+        // and then so do the feed's next-page token and limited flag.
+        val feedToken = _state.value.reviewsNextToken.takeIf { _state.value.selected?.featureId == fid }
+        val feedLimitedFlag = _state.value.reviewsLimited && _state.value.selected?.featureId == fid
         _state.update { it.copy(reviewsLoading = true, reviewsFound = 0, reviewsLimited = false, reviewsNextToken = null, reviewsMoreLoading = false) }
-        // Live progress off the scrape (arrives on a WebView thread — StateFlow.update is
+        scrapedReviewsFor.add(fid)
+        reviewsScrapeFid = fid
+        placeLoadFull = true
+        val scrapeBase = googleRequestsToday()
+        // Live progress off the scrape (arrives on a WebView thread; StateFlow.update is
         // thread-safe). Feature-id-gated so a slow scrape can't tick a different place's counter.
         val onProgress: (Int) -> Unit = { n ->
             _state.update { if (it.selected?.featureId == fid) it.copy(reviewsFound = n) else it }
         }
         // Stream the accumulated reviews into the list AS THEY'RE SCRAPED, under the progress bar
-        // — 30 s of bar-only was a dead wait. Also gated on reviewsLoading inside the atomic
+        // (30 s of bar-only was a dead wait). Also gated on reviewsLoading inside the atomic
         // update: the final result clears that flag in the same copy, so a straggler partial
         // racing past the finish line can't overwrite the complete list with a prefix.
         var streamed: List<Review> = emptyList()
         val onPartial: (List<Review>) -> Unit = { list ->
             streamed = list
             _state.update {
-                if (it.selected?.featureId == fid && it.reviewsLoading) it.copy(reviews = list) else it
+                // Never a shorter list than the one already shown (the feed's first page).
+                if (it.selected?.featureId == fid && it.reviewsLoading && list.size >= it.reviews.size) it.copy(reviews = list) else it
             }
         }
         reviewsJob = viewModelScope.launch {
@@ -4993,7 +5176,7 @@ class MapViewModel @Inject constructor(
             // that genuinely has no reviews (count 0/unknown) stops after the first try, so we
             // never hammer the endpoint for places with nothing to fetch.
             val expected = p.reviewCount ?: 0
-            // A Kotlin-side timeout returns EMPTY even after partials streamed — keep the streamed
+            // A Kotlin-side timeout returns EMPTY even after partials streamed: keep the streamed
             // set rather than wiping the list the user is already reading (empty < partial < full).
             fun settle(r: List<Review>) = if (r.isEmpty()) streamed else r
             // Retry when the attempt produced nothing OR only a suspicious sliver of a place that
@@ -5006,49 +5189,15 @@ class MapViewModel @Inject constructor(
             // another feed request, and the All reviews page has the rest.
             val fullLoad = app.vela.ui.FullPlaceLoad.on.value || force
             val reviewCap = if (fullLoad) 50 else FIRST_REVIEWS
-            // FIRST PAGE = ONE REQUEST (2026-09-23): the feed RPC the place page's Reviews tab makes
-            // answers a plain request with Calibration.rpcContext. The hidden page scrape (a whole
-            // Google web app plus a feed request per scroll) is the fallback, and the full load.
-            // OFF by default (2026-09-23, measured on a healthy Pixel 9): Google serves NEW anonymous
-            // sessions its limited view. The feed now rides the WebView's aged session (aged = true)
-            // and still answered 0 reviews there on 2026-09-24, while the page scrape (capped at 10)
-            // on that same session gets the full list. `nativeReviewFeed` 1 turns this path on once
-            // a capture shows the feed answering in full.
-            if (!fullLoad && tuneOn("nativeReviewFeed", default = false)) {
-                val cached = placeCacheGet(feedCache, fid, PlaceCacheDials.reviewsMs())
-                var feed = cached ?: runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                // Same fresh-session retry as the photos. Unless the count is KNOWN to be 0: a stripped
-                // search reply (the same fresh-session window) has no count at all.
-                if (placeTries() >= 2 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
-                    delay(placeRetryWait(1))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    feed = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                }
-                if (placeTries() >= 3 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) { // a third try, later, before the page scrape
-                    delay(placeRetryWait(2))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    feed = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                }
-                // Limited view = the feed ends after a short list for a place that has more.
-                val limited = feed != null && feed.end && feed.reviews.isNotEmpty() && feed.reviews.size < minOf(FIRST_REVIEWS, expected)
-                android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}${if (feed?.reviews.isNullOrEmpty()) ", scraping the page" else ""}")
-                if (feed != null && feed.reviews.isNotEmpty()) {
-                    if (cached == null) placeCachePut(feedCache, fid, feed)
-                    if (_state.value.selected?.featureId == fid) {
-                        _state.update { it.copy(reviews = feed.reviews, reviewsLoading = false, reviewsFound = 0, reviewsLimited = limited, reviewsNextToken = feed.nextToken) }
-                    }
-                    return@launch
-                }
-            }
             val onHist: (List<Int>) -> Unit = { counts ->
                 _state.update { st -> val sel = st.selected; if (sel?.featureId == fid && sel.ratingHistogram == null) st.copy(selected = sel.copy(ratingHistogram = counts)) else st }
             }
             var revs = settle(runCatching { webReviews.fetch(fid, onProgress, onPartial, reviewCap, onHistogram = onHist) }.getOrDefault(emptyList()))
-            coroutineContext.ensureActive() // superseded by a newer fetch — don't touch state below
+            coroutineContext.ensureActive() // superseded by a newer fetch; don't touch state below
             var attempt = 1
             // A fresh fetch clears the flake within a few seconds (confirmed: a manual tap-to-
             // retry succeeds), so auto-retry across a ~3 s window before falling back to the
-            // manual retry — most flakes self-heal without the user touching anything.
+            // manual retry: most flakes self-heal without the user touching anything.
             while (tooFew(revs) && expected > 0 && attempt <= 2) {
                 delay(app.vela.core.util.Jitter.around(500L * attempt)) // the WebView fetch is thorough (internal polling); one retry covers a page-load miss
                 if (_state.value.selected?.featureId != fid) return@launch // user moved on
@@ -5059,13 +5208,19 @@ class MapViewModel @Inject constructor(
                 coroutineContext.ensureActive()
                 attempt++
             }
+            android.util.Log.i("VelaPlaceLoad", "google requests: ${googleRequestsToday() - scrapeBase} (full, reviews page)")
+            if (reviewsScrapeFid == fid) reviewsScrapeFid = null // answered: the place counts as scraped
             if (_state.value.selected?.featureId == fid) {
-                _state.update { it.copy(reviews = revs, reviewsLoading = false, reviewsFound = 0) }
+                // A page that found fewer than the feed's first page keeps what is on screen.
+                _state.update {
+                    if (revs.size >= it.reviews.size) it.copy(reviews = revs, reviewsLoading = false, reviewsFound = 0)
+                    else it.copy(reviewsNextToken = feedToken, reviewsLimited = feedLimitedFlag, reviewsLoading = false, reviewsFound = 0)
+                }
             }
         }
     }
 
-    /** User tapped "retry" on the reviews tab after a transient empty fetch — re-run it for
+    /** User tapped "retry" on the reviews tab after a transient empty fetch: re-run it for
      *  the open place. (The reviews RPC flakes intermittently; the auto-retry covers a quick
      *  blip, this covers one that's stuck for longer than the place sheet's first try.) */
     fun retryReviews() {
@@ -5074,7 +5229,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearSelection() {
-        reviewsJob?.cancel() // free the scrape WebView/mutex — nothing is reading its result now
+        cancelReviewsJob() // free the scrape WebView/mutex; nothing is reading its result now
         routeJob?.cancel() // a directions fetch in flight must not resurrect routes after we clear them
         cancelRouteAlternatives()
         // Remember what the user just had open: the close-triggered ambient repaint re-cuts the
@@ -6414,6 +6569,7 @@ class MapViewModel @Inject constructor(
             app.vela.core.data.PlaceCache.clear(placeCacheDir())
             app.vela.core.data.StreetViewCache.clear(svCacheDir())
             clearPinAddresses()
+            runCatching { webPopularTimes.clearCache() }
         }
     }
 
@@ -9871,7 +10027,10 @@ class MapViewModel @Inject constructor(
      *  clearAmbientCache only drops the cache the map filled while browsing. Packs the database
      *  after, so the cleared bytes leave the file (issue #601). The kept pin addresses go too. */
     suspend fun clearMapCache(flash: Boolean = true): Unit = kotlinx.coroutines.withContext(Dispatchers.Main) {
-        kotlinx.coroutines.withContext(Dispatchers.IO) { clearPinAddresses() }
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            clearPinAddresses()
+            runCatching { webPopularTimes.clearCache() }
+        }
         kotlinx.coroutines.suspendCancellableCoroutine { cont ->
             runCatching {
                 org.maplibre.android.offline.OfflineManager.getInstance(appContext).clearAmbientCache(
@@ -11700,6 +11859,8 @@ class MapViewModel @Inject constructor(
         /** What a place tap loads before "More photos" / All reviews (2026-09-23, FullPlaceLoad off). */
         const val FIRST_PHOTOS = 6
         const val FIRST_REVIEWS = 10
+        /** How long after a place tap [logPlaceLoadTally] reads the Google request delta. */
+        private const val PLACE_LOAD_TALLY_MS = 12_000L
         /** Per-place cache ages, the defaults of [PlaceCacheDials]. */
         const val PHOTOS_CACHE_MS = 6 * 3_600_000L
         const val REVIEWS_CACHE_MS = 6 * 3_600_000L

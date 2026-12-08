@@ -3867,7 +3867,7 @@ private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (I
                             .dpadHighlight(RoundedCornerShape(12.dp))
                             .clickable { onOpen(i) },
                     ) {
-                        AsyncImage(
+                        OnScreenAsyncImage(
                             model = place.photoUrls.getOrNull(i),
                             contentDescription = stringResource(R.string.place_photo_number, i + 1),
                             contentScale = ContentScale.Crop,
@@ -4556,7 +4556,7 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (review.authorPhoto != null) {
-                AsyncImage(
+                OnScreenAsyncImage(
                     model = review.authorPhoto,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -4629,7 +4629,7 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 review.photos.forEachIndexed { i, url ->
-                    AsyncImage(
+                    OnScreenAsyncImage(
                         model = url,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
@@ -5275,7 +5275,7 @@ private fun PhotosTab(
                             Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(8.dp))
                                 .background(dim.copy(alpha = 0.2f)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpen(i) },
                         ) {
-                            AsyncImage(
+                            OnScreenAsyncImage(
                                 model = place.photoUrls.getOrNull(i)?.atWidth(360),
                                 contentDescription = stringResource(R.string.place_photo_number, i + 1),
                                 contentScale = ContentScale.Crop,
@@ -5357,7 +5357,7 @@ private fun UpdatesSection(
             }
             if (u.imageUrl != null && app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value) {
                 Spacer(Modifier.width(12.dp))
-                AsyncImage(
+                OnScreenAsyncImage(
                     model = u.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(dim.copy(alpha = 0.2f)),
                 )

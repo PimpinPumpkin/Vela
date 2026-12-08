@@ -44,7 +44,7 @@ logged-out browser's. They are not tied to an account.
 | **google.com** (autocomplete) | as you type in the search box, each time you pause, from the second character (the remote settings can move this to the fifth, never earlier) | your IP, the text so far, the map view (center and span), and a cookie that lasts only while Vela runs. When the map shows somewhere 50 km or more from you, a second request centered on your position |
 | **google.com** (search) | every search you submit; a tap on a place on the map; a house address you type, when none of the autocomplete's suggestions is that address near the map, at the same pause as the autocomplete; a search along a route; importing a Google Takeout list | your IP, the query (for a tap, the place's name), the map view (for a tap, the tapped spot). When you search from inside the view, a second request over about 2.5 km around your position so nearby places rank first. A search along a route asks around the route's middle, or on a route over 25 km up to ten views 20 km apart along it. A Takeout import searches each place's name near where its Google id puts it, one place at a time. The same short-lived cookie |
 | **google.com** (places on the map) | with "Place icons on the map" on **Both** (one request after you stop panning) or **Google** (as you pan), and on **Vela data** where Vela has no place data for the view | your IP, the map area |
-| **google.com** (place details, photos, reviews) | opening a place | your IP, the place's name and address or Google's id for it, and the Google session cookie (below). Photos and reviewers' pictures load from Google's image hosts (`googleusercontent.com`, `ggpht.com`) |
+| **google.com** (place details, photos, reviews) | opening a place | your IP, the place's name and address or Google's id for it, and the Google session cookie (below). Reviews are paged from Google Search's review endpoint (with Maps' feed as fallback) instead of loading the full Maps page on tap. Photos and reviewers' pictures load from Google's image hosts (`googleusercontent.com`, `ggpht.com`), are cached on disk, and below-the-fold images wait until scrolled near |
 | **google.com** (shared lists, My Maps) | opening a shared Google Maps list link, or a Google My Maps link | your IP, the list's or the map's id, and the same short-lived cookie. A My Maps map's marker icons load from Google's icon server (`mt.googleapis.com`), or from the addresses the map's author gave them |
 | **google.com** (a point's address) | long-pressing to drop a pin, tapping a house number, a building or an unnamed icon, picking a point with "Choose on map", and opening a link that is only a coordinate, when the phone has not looked up the same spot (within about 10 m) in the last 30 days. "Look up dropped pins on Google" (Settings > Privacy) or "Use Vela without Google" turns it off, and the address then comes from the phone or Nominatim | your IP, that one coordinate (as the point and as the center of a map view about 1.5 km tall), and the same short-lived cookie |
 | **google.com** (directions) | planning a driving route, a walking route once, and a cycling route when the bike-lanes setting is off or its routers have no answer | your IP, and the coordinates of the start, the end and any stops. When the end is a place found on Google, its name, address and Google id too. The start is your position when you route from "Your location". Google's answer is the route you drive. A drive is asked twice, the second time with tolls avoided, to show a no-toll route beside a toll one; Settings > Navigation > "No-toll route option" turns the second off |
@@ -146,14 +146,18 @@ too, run Vela over a VPN or Tor.
 Some of Google's data is only served to a real browser engine. For these Vela loads a
 `google.com/maps` page in a hidden, logged-out WebView and reads the result:
 
-- **Reviews:** a place's first reviews, loaded when you scroll to them, and the full-screen
-  reviews page when you open it. Settings > Places > "Show reviews" turns reviews off, and
-  "Load reviews only when I tap" waits for a button.
+- **Reviews, as a fallback:** a place's reviews load from the one-request review feed on tap.
+  The hidden Maps page runs only when the Reviews tab finds that feed empty or limited, when
+  "More reviews" returns nothing, when you save the place, or with "Load all photos and reviews"
+  on. The full-screen reviews page loads only when you tap "Read all reviews". Settings > Places
+  > "Show reviews" turns reviews off, and "Load reviews only when I tap" waits for a button.
 - **Photos, as a fallback:** the first photos and each "More photos" page are plain requests.
   The gallery page, which also carries the Menu tab, is loaded only when those come back empty
   or cannot page further.
-- **Popular times and missing details:** only when the search reply and a plain follow-up
-  request both came back without them.
+- **Popular times and missing details:** when the plain search reply lacks weekly popular times
+  for a business, Vela reads them from Google Search's result page inside a lean hidden view that
+  skips images, fonts and media, skips bare addresses and dropped pins, and keeps results in cache
+  for 7 days. The Maps details page runs only when the plain details search came back stripped.
 - **Transit directions**, and a run's stop list when the open transit data has none.
 - **Departure boards** where Transitous has no coverage for the stop.
 - **A shared place link that names only Google's place id** (`maps?cid=`), opened in Vela: the
@@ -187,6 +191,10 @@ Stored locally and never transmitted:
   the same spot is not looked up twice. They are in the app's cache: Android's Clear cache
   deletes them, and so do Settings > Privacy > "Clear history" and Settings > Offline maps >
   "Clear map cache"
+- Weekly popular-times histograms for places you opened in the last 7 days (400 places at most;
+  1 day for places with none), so reopening a place needs no hidden page load. They live in the
+  app's cache and are deleted by Android's Clear cache, "Clear history", "Clear map cache" and
+  "Delete all offline data"
 
 Uninstalling the app removes all of it.
 

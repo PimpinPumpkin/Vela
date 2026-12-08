@@ -68,9 +68,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
-- Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
-  Google's full page.
-- Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
+- Reviews paged 20 at a time with reviewers' photos, a star breakdown, sorting and search.
+  "Read all reviews" opens Google's full page.
+- Photos in a grid by category with a full-screen viewer, and popular times by day and hour
+  (cached for a week on the phone, with off-screen photos waiting until you scroll near them).
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.
 - Share sends a Google Maps link, a geo: pin, coordinates or the address, or opens another map app.
 - A Google Maps directions link opens as the trip it describes, with its start, its stops, the
