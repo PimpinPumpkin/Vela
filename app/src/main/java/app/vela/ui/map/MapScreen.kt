@@ -5620,7 +5620,7 @@ private fun InfoCard(
     modifier: Modifier = Modifier,
     pillLabel: String? = null,
     onPill: (() -> Unit)? = null,
-    // Self-dismissing after this long: the dismiss becomes an X whose ring is the clock
+    // Self-dismissing after this long: the dismiss becomes an X pill whose draining fill is the clock
     // (CountdownCloseButton), as on the faster-route card; focus anywhere on the card (reaching
     // for it with keys) freezes it. Null = stays put, with the text dismiss.
     autoMs: Long? = null,
@@ -5639,6 +5639,7 @@ private fun InfoCard(
                 restartKey = body,
                 held = held,
                 tint = SheetPalette.ink(dark),
+                container = SheetPalette.bg(dark),
             )
         } else {
             TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
@@ -5662,7 +5663,7 @@ private fun InfoCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The text dismiss leads the pill; the countdown X follows it, as on the
+                    // The text dismiss leads the pill; the countdown X pill follows it, as on the
                     // faster-route card.
                     if (autoMs == null) { dismissButton(); Spacer(Modifier.width(4.dp)) }
                     Button(
@@ -5670,7 +5671,7 @@ private fun InfoCard(
                         shape = CircleShape,
                         modifier = Modifier.dpadHighlight(CircleShape),
                     ) { Text(pillLabel) }
-                    if (autoMs != null) dismissButton()
+                    if (autoMs != null) { Spacer(Modifier.width(8.dp)); dismissButton() }
                 }
             }
         } else {
@@ -5945,7 +5946,7 @@ private fun FasterRouteCard(
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -5957,8 +5958,9 @@ private fun FasterRouteCard(
                 )
             }
             // The clock goes on the control that acts at zero: a fill across Switch when the
-            // route will be taken, the ring around the X when the offer will be dismissed. The
-            // other control is plain: the filled pill, or the X in its circle. The X keeps an explicit contrast pair: under Material You a
+            // route will be taken, a fill draining out of the X pill when the offer will be
+            // dismissed. The other control is plain: the filled pill, or the outlined X pill. The
+            // X keeps an explicit contrast pair: under Material You a
             // primary control can land on the same pastel as the card (the old "No" all but
             // vanished, user 2026-07-14); onSecondaryContainer is guaranteed against
             // secondaryContainer.
@@ -5976,7 +5978,9 @@ private fun FasterRouteCard(
             app.vela.ui.CountdownCloseButton(
                 countdown = clock.takeIf { !take },
                 onClose = onDismiss,
+                modifier = Modifier.padding(start = 8.dp),
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                container = app.vela.ui.theme.mapCardContainer(),
             )
         }
     }

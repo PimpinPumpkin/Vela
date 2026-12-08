@@ -686,7 +686,7 @@ a turn already behind you. A stop already announced stays announced.
 The offer is a card with Switch and an X, after a rising two-note chime and a spoken line, and
 it lasts ten seconds. The time left is drawn on the control that acts at zero
 ([chapter 11](11-drive-chrome.md)): a fill runs across Switch when the route will be taken, and
-the ring around the X drains when the offer will be dismissed. Focus anywhere on the card stops
+the fill drains out of the X pill when the offer will be dismissed. Focus anywhere on the card stops
 the clock, which gives a phone driven by keys the time it needs. At zero the route is taken.
 With "Take faster routes automatically" off, the offer is dismissed at zero. Under that switch,
 "Only when it saves at least" (Any, 3, 5 or 10 minutes) sets the least saving that is taken at

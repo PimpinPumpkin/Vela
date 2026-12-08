@@ -1,5 +1,6 @@
 package app.vela.ui.nav
 
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1607,7 +1608,7 @@ fun ArrivalSummary(
  * while driving only OFFERS it; this card's button is the second tap that changes the drive, which
  * is the whole point: one stray touch at speed must not re-route you.
  *
- * The card takes itself away. [autoDismissMs] drains the ring around the close button
+ * The card takes itself away. [autoDismissMs] drains the fill out of the X pill
  * ([app.vela.ui.CountdownCloseButton]) and calls [onDismiss] at zero, so an offer the driver
  * ignores cannot sit over the map for the rest of the drive; the countdown restarts with
  * [offerKey], which changes on every tap. Key paths get a longer window from the caller, and the
@@ -1679,8 +1680,10 @@ fun NavStopOffer(
                 durationMs = autoDismissMs,
                 onClose = onDismiss,
                 onTimeout = onDismiss,
+                modifier = Modifier.padding(start = 8.dp),
                 restartKey = offerKey,
                 held = held,
+                container = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
             )
         }
     }

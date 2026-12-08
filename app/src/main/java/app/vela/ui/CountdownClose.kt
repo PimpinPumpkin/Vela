@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,13 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.center
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,14 +43,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.vela.R
 import app.vela.ui.icons.Sym
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * The clock of a prompt that goes away by itself (the faster-route offer, the heads-up card, the
- * tap-to-stop offer). The time left is drawn on the control whose action happens at zero: a ring
- * around the X ([CountdownCloseButton]) when zero dismisses, a fill across the pill
- * ([CountdownPillButton]) when zero takes the pill's action, as Android Auto draws a timed button.
+ * tap-to-stop offer). The time left is drawn on the control whose action happens at zero: a fill
+ * that drains out of the X pill ([CountdownCloseButton]) when zero dismisses, a fill that runs
+ * across the action pill ([CountdownPillButton]) when zero takes its action, as Android Auto draws
+ * a timed button.
  * There is no number to read at speed.
  *
  * - It runs on frame time and calls `onTimeout` at zero. It ignores the system's animator duration
@@ -116,7 +110,7 @@ fun rememberPromptCountdown(
     return clock
 }
 
-/** A card that only closes itself: the X carries its own clock. */
+/** A card that only closes itself: the X pill carries its own clock. */
 @Composable
 fun CountdownCloseButton(
     durationMs: Long,
@@ -126,19 +120,22 @@ fun CountdownCloseButton(
     restartKey: Any? = null,
     held: Boolean = false,
     tint: Color = LocalContentColor.current,
+    container: Color = MaterialTheme.colorScheme.surface,
 ) = CountdownCloseButton(
     rememberPromptCountdown(durationMs, onTimeout, restartKey, held),
     onClose,
     modifier,
     tint,
+    container,
 )
 
 /**
- * The X of a timed prompt, inside a thin circle. With a [countdown] a thick ring over the circle
- * drains clockwise from twelve o'clock as the time runs out, as Google Maps draws it, and the thin
- * circle is what has drained; with none it is the X in its circle, for a prompt whose clock is on
- * another control. [tint] is the X and the circle: the on-color of the card it sits on. The ring
- * is a sweep from `primary` at its moving end to `primary` at [TAIL_ALPHA] at the other.
+ * The X of a timed prompt, in a pill outlined in [tint] at [OUTLINE_ALPHA]. With a [countdown] the
+ * pill starts filled with [tint] at [FILL_ALPHA] and the fill drains from the far edge back to the
+ * start edge as the time runs out; the prompt goes when it is empty. The X is drawn in [tint] on
+ * what has drained and in [container], the card's own color, on the fill, so it reads on both.
+ * With none it is the X in its outlined pill, for a prompt whose clock is on another control.
+ * [tint] is the card's on-color.
  */
 @Composable
 fun CountdownCloseButton(
@@ -146,52 +143,58 @@ fun CountdownCloseButton(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
+    container: Color = MaterialTheme.colorScheme.surface,
 ) {
-    val head = MaterialTheme.colorScheme.primary
-    IconButton(onClick = onClose, modifier = modifier.dpadHighlight(CircleShape)) {
-        Box(
-            Modifier
-                .size(RING_DP.dp)
-                .drawWithCache {
-                    val stroke = STROKE_DP.dp.toPx()
-                    val inset = stroke / 2f
-                    val arcSize = Size(size.width - stroke, size.height - stroke)
-                    val radius = (size.minDimension - stroke) / 2f
-                    val brush = Brush.sweepGradient(listOf(head, head.copy(alpha = TAIL_ALPHA)), size.center)
-                    val circle = tint.copy(alpha = CIRCLE_ALPHA)
-                    val circleStyle = Stroke(CIRCLE_DP.dp.toPx())
-                    // A square end with a round cap drawn on the moving end only: a round cap
-                    // reaches back past the sweep's seam and took the faint color there, and a
-                    // drawn cap on the faint end doubles its alpha where it overlaps the arc.
-                    val arcStyle = Stroke(stroke, cap = StrokeCap.Butt)
-                    onDrawBehind {
-                        val f = countdown?.fractionLeft() ?: 0f
-                        // The thin circle only where the ring has drained, so the two never mix.
-                        if (f < 1f) drawArc(circle, -90f, 360f * (1f - f), false, Offset(inset, inset), arcSize, style = circleStyle)
-                        if (f > 0f) {
-                            // Turned so the arc starts at its moving end and the gradient moves
-                            // with it; it runs clockwise from there back to twelve o'clock.
-                            val start = -90f + 360f * (1f - f)
-                            rotate(start) {
-                                drawArc(brush, 0f, 360f * f, false, Offset(inset, inset), arcSize, style = arcStyle)
-                            }
-                            val a = Math.toRadians(start.toDouble())
-                            val c = size.center
-                            drawCircle(head, stroke / 2f, Offset(c.x + radius * cos(a).toFloat(), c.y + radius * sin(a).toFloat()))
+    val label = if (countdown == null) {
+        stringResource(R.string.mapscreen_dismiss)
+    } else {
+        val seconds by remember(countdown) { derivedStateOf { PromptCountdown.secondsLeft(countdown.shown.longValue) } }
+        pluralStringResource(R.plurals.countdown_close, seconds, seconds)
+    }
+    val x = androidx.compose.ui.graphics.vector.rememberVectorPainter(Sym.Close)
+    // Solid, so the outline under it does not show through.
+    val fill = tint.copy(alpha = FILL_ALPHA).compositeOver(container)
+    Box(
+        modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            // The focus ring and the press ripple wrap the pill's drawing, as on the action pill.
+            .dpadHighlight(CircleShape)
+            .dpadClickable(onClick = onClose)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+            }
+            .size(PILL_W_DP.dp, ButtonDefaults.MinHeight)
+            .drawWithCache {
+                val icon = Size(ICON_DP.dp.toPx(), ICON_DP.dp.toPx())
+                val at = Offset((size.width - icon.width) / 2f, (size.height - icon.height) / 2f)
+                val onCard = androidx.compose.ui.graphics.ColorFilter.tint(tint)
+                val onFill = androidx.compose.ui.graphics.ColorFilter.tint(container)
+                val line = OUTLINE_DP.dp.toPx()
+                val outline = tint.copy(alpha = OUTLINE_ALPHA)
+                onDrawBehind {
+                    // The outline goes under the fill, so a full pill has no darker rim.
+                    drawRoundRect(
+                        outline,
+                        topLeft = Offset(line / 2f, line / 2f),
+                        size = Size(size.width - line, size.height - line),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(line),
+                    )
+                    translate(at.x, at.y) { with(x) { draw(icon, colorFilter = onCard) } }
+                    val w = size.width * (countdown?.fractionLeft() ?: 0f)
+                    if (w > 0f) {
+                        // Anchored at the start edge, so it drains toward it.
+                        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
+                        clipRect(left, 0f, left + w, size.height) {
+                            drawRect(fill)
+                            translate(at.x, at.y) { with(x) { draw(icon, colorFilter = onFill) } }
                         }
                     }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            val label = if (countdown == null) {
-                stringResource(R.string.mapscreen_dismiss)
-            } else {
-                val seconds by remember(countdown) { derivedStateOf { PromptCountdown.secondsLeft(countdown.shown.longValue) } }
-                pluralStringResource(R.plurals.countdown_close, seconds, seconds)
-            }
-            Icon(Sym.Close, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
-        }
-    }
+                }
+            },
+    )
 }
 
 /**
@@ -273,11 +276,11 @@ fun CountdownPillButton(
     }
 }
 
-private const val RING_DP = 36
-private const val STROKE_DP = 3
-private const val CIRCLE_DP = 1.5f
-/** The circle is the card's on-color at this alpha: 3.2:1 or more against each card it sits on. */
-private const val CIRCLE_ALPHA = 0.6f
-/** The ring's faint end: 2:1 or more against each card. */
-private const val TAIL_ALPHA = 0.6f
+private const val PILL_W_DP = 64
+private const val ICON_DP = 20
+private const val OUTLINE_DP = 1.5f
+/** The outline is the card's on-color at this alpha: 3.2:1 or more against each card it sits on. */
+private const val OUTLINE_ALPHA = 0.6f
+/** The fill: 3.6:1 or more against each card, and the X on it in the card's color the same. */
+private const val FILL_ALPHA = 0.65f
 private const val PILL_OUTLINE_DP = 1.5f

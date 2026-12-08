@@ -3798,8 +3798,8 @@ note counts stretches the same way (`Route.stretchesAhead`).
 
 The offer resolves itself over 10 s. The card has Switch and an X, and the time left is drawn on
 the one that acts at zero (`PromptCountdown`, 10.2): a fill across Switch when the route will be
-taken, with the X in its plain circle; the ring around the X when the offer will be dismissed,
-with the plain filled Switch. Focus anywhere on the card freezes the clock until focus leaves. At zero the route is
+taken, with the X in its plain outlined pill; the fill draining out of the X pill when the
+offer will be dismissed, with the plain filled Switch. Focus anywhere on the card freezes the clock until focus leaves. At zero the route is
 taken, or dismissed when `FasterRouteAuto` (pref `faster_route_auto`) is off. With it on,
 `FasterRouteAuto.minSave` (pref `faster_route_min_save`: 0 for any, 3, 5 or 10 minutes) is the
 least saving taken at zero (`FasterRouteAuto.takes`). The saving is compared in the whole
@@ -5260,8 +5260,8 @@ bar.
   live remaining time. The candidate goes last in the waypoint list, where `addStopDuringNav`
   puts it. A difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
   figure. The fetch changes nothing in the session.
-- The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown by the ring around its
-  X (`CountdownCloseButton`, 10.2). Focus anywhere on the card freezes the countdown until focus
+- The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown by the fill draining
+  out of its X pill (`CountdownCloseButton`, 10.2). Focus anywhere on the card freezes the countdown until focus
   leaves, as on the faster-route card. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
 - The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
@@ -8593,7 +8593,7 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   library says which language directions are spoken in and which one the voice needs
   (`VoiceRow`, issue 701).
 - `showStatus` cards dismiss after `STATUS_AUTO_MS` (10 s), frozen while focused. Their
-  dismiss is the countdown X (`InfoCard(autoMs)`, `CountdownCloseButton`, 10.2), after the pill
+  dismiss is the countdown X pill (`InfoCard(autoMs)`, `CountdownCloseButton`, 10.2), after the pill
   when there is one. A card with a fix (`statusVoiceAction`) stays and keeps its text Dismiss.
   `flashStatus` cards count down over their own duration. The view model's own clear of a flashed
   card waits while the card has focus (`StatusHold`), then leaves it to the card's clock, and
@@ -8986,11 +8986,12 @@ reuses it.
   tap-to-stop offer) shows the time left on the control whose action happens at zero
   (`ui/CountdownClose.kt`). One `PromptCountdown` per prompt (`rememberPromptCountdown`) drives
   that control; the other control of the prompt is drawn plain.
-  - `CountdownCloseButton`, when zero dismisses: an X in a 36 dp circle of the card's on-color
-    at 60%, 1.5 dp wide. With a clock a 3 dp ring over the circle drains clockwise from twelve
-    o'clock, as Google Maps draws it, and the thin circle shows only where it has drained. The
-    ring is a sweep from `primary` at its moving end to `primary` at 60% alpha. Without a clock
-    it is the X in its circle.
+  - `CountdownCloseButton`, when zero dismisses: an X in a 64 by 40 dp pill outlined 1.5 dp in
+    the card's on-color at 60%. With a clock the pill starts filled with the on-color at 65% over
+    the card (solid, so the outline does not show through), and the fill drains from the far edge
+    back to the start edge; the prompt goes when it is empty. The X is the on-color on what has
+    drained and the card's own color on the fill. Without a clock it is the X in its outlined
+    pill. It sits 8 dp after the pill before it.
   - `CountdownPillButton`, when zero takes the pill's action (Switch on a faster route that will
     be taken): the pill starts `primaryContainer` inside a 1.5 dp `primary` outline, a `primary`
     fill runs across it from its start edge, and the action happens when the fill reaches the far
@@ -9003,11 +9004,12 @@ reuses it.
     on the time left, 4.5, 5.2 and 6.5 on the fill; fill against time left 3.3, 3.5 and 5.0; the
     outline against the faster-route card 3.5, 3.2 and 4.4. The time left alone is 1.06:1 against
     that card in light (`primaryContainer` on `secondaryContainer`), which is why the pill is
-    outlined. The X's circle is 3.2:1 or more against each card, the ring's head 3.1:1 or more,
-    its faint end 2:1 or more.
+    outlined. On the X pill, the outline is 3.2:1 or more against each card, and the fill against
+    the card, like the X on the fill, 3.6:1 or more (heads-up card 5.0 light and 7.0 dark,
+    faster-route card 4.8 and 3.6).
   - The clock counts frame time and ignores the animator duration scale. An `Animatable` tween
     runs for its duration times that scale, so with "Remove animations" on a timed card went at
-    once. With animations removed the ring and the fill step once a second.
+    once. With animations removed the fills step once a second.
   - Both draw in the draw phase from the time the clock writes. Only the TalkBack labels,
     "Dismiss, closes in N seconds" and "Switch, automatically in N seconds" in whole seconds,
     recompose the control that carries them.
