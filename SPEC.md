@@ -5949,8 +5949,8 @@ when the feature ids match. Two requests at most.
   state, a county, a city or a postal code with no bounds, so an entry with no category and no
   rating and no address at all is a country or a state (6.5), one whose address is only its
   region is a city or a county (11.5), and "Postal code" is 13. Anything else is a place.
-- A result pin tapped on the map keeps the zoom when Settings > Search > "Zoom in on a tapped
-  result" is off (`ResultTapZoom`, pref `result_tap_zoom`, default on). The map pans only until
+- A result pin tapped on the map keeps the zoom, as in Google Maps, unless Settings > Search >
+  "Zoom in on a tapped result" is on (`ResultTapZoom`, pref `result_tap_zoom`, off). The map pans only until
   the pin's point is inside `ResultCamera.clearBox`: `SIDE_DP` (32 dp) in from the sides and the
   side panel, `BOTTOM_DP` (24 dp) above the sheet's inset, and `TOP_DP` (120 dp: the search bar
   and the pin's own height) under the status bar, `TOP_LAND_DP` (56 dp) in landscape, where the
