@@ -57,6 +57,14 @@ data class Calibration(
     // The review feed (`qv9Egd`) batchexecute URL. `_reqid` is replaced per call and `hl` localized,
     // as for [photosEndpoint].
     val reviewFeedEndpoint: String = DEFAULT_REVIEW_FEED_ENDPOINT,
+    // Google Search's 20-per-page place reviews GET ({HL}, {REQPLD}) and its `reqpld` JSON body
+    // template ({FID}, {TOKEN}). Tried before [reviewFeedEndpoint] (dial `searchReviews`, default 1)
+    // because Maps serves signed-out sessions its limited view while Search pages 20 at a time.
+    val searchReviewsUrl: String = DEFAULT_SEARCH_REVIEWS_URL,
+    val searchReviewsPayload: String = DEFAULT_SEARCH_REVIEWS_PAYLOAD,
+    // Google Search's result page for one place ({QUERY}, {HL}, {GL}), read by the hidden
+    // popular-times fetcher when Maps leaves the histogram out (dial `searchPopularTimes`, default 1).
+    val searchPopularTimesUrl: String = DEFAULT_SEARCH_POPULAR_TIMES_URL,
     // Raster tiles MapLibre fills itself ({z} {x} {y}): the live traffic overlay (phone and car
     // map) and the satellite close-ups past Esri's last level.
     val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
@@ -218,9 +226,9 @@ data class Calibration(
     val requestUrls: List<String>
         get() = listOf(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
-            reviewFeedEndpoint, streetViewSearchUrl, streetViewPanoUrl, streetViewTileUrl, streetViewThumbUrl,
-            trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl, cidPageUrl, homeWarmUrl, photoWarmUrl,
-            myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
+            reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
+            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
+            cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
         )
 
     // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
@@ -244,6 +252,14 @@ data class Calibration(
     fun myMapsKml(mid: String): String = myMapsKmlUrl.replace("{MID}", mid)
 
     fun myMapsViewer(mid: String): String = myMapsViewerUrl.replace("{MID}", mid)
+
+    /** [hl] and [reqpld] already URL-encoded. */
+    fun searchReviews(hl: String, reqpld: String): String =
+        searchReviewsUrl.replace("{HL}", hl).replace("{REQPLD}", reqpld)
+
+    /** [query] and [hl] already URL-encoded; [gl] a two-letter lower-case region code. */
+    fun searchPopularTimes(query: String, hl: String, gl: String): String =
+        searchPopularTimesUrl.replace("{HL}", hl).replace("{GL}", gl).replace("{QUERY}", query)
 
     companion object {
         // libritts_r speaker 14 — picked by ear as the clearest default (2026-07-02).
@@ -276,6 +292,12 @@ data class Calibration(
                 "&w=408&h=240&yaw={YAW}&pitch=0&thumbfov=100"
         const val DEFAULT_REVIEW_FEED_ENDPOINT =
             "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us&_reqid=1&rt=c"
+        const val DEFAULT_SEARCH_REVIEWS_URL =
+            "https://www.google.com/httpservice/web/PrivateLocalSearchUiDataService/GetLocalBoqProxy?msc=gwsrpc&hl={HL}&reqpld={REQPLD}"
+        const val DEFAULT_SEARCH_REVIEWS_PAYLOAD =
+            "[null,[null,null,null,null,null,null,null,null,null,[null,1,null,null,null,null,null,null,null,null,null," +
+                "[\"{FID}\"],null,null,null,null,[1,1,null,[[3],[4],[5],[6],[7]]],null,null,{TOKEN},null,null,null,0]]]"
+        const val DEFAULT_SEARCH_POPULAR_TIMES_URL = "https://www.google.com/search?q={QUERY}&hl={HL}&gl={GL}"
         // The web map's own `/maps/vt` traffic tile, trimmed: no map version epoch, so it does not
         // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile.
         const val DEFAULT_TRAFFIC_TILES =
@@ -294,6 +316,9 @@ data class Calibration(
          *  keeps the compiled value (`CalibrationStore.parseBundle`). */
         val TEMPLATE_PLACEHOLDERS: Map<String, List<String>> = mapOf(
             "revealPb" to listOf("{SPAN}", "{VLNG}", "{VLAT}", "{LNG}", "{LAT}"),
+            "searchReviewsUrl" to listOf("{HL}", "{REQPLD}"),
+            "searchReviewsPayload" to listOf("{FID}", "{TOKEN}"),
+            "searchPopularTimesUrl" to listOf("{QUERY}", "{HL}", "{GL}"),
             "streetViewPanoUrl" to listOf("{PANOID}"),
             "streetViewTileUrl" to listOf("{PANOID}", "{X}", "{Y}", "{ZOOM}"),
             "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),

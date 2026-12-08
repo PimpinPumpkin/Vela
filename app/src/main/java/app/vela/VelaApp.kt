@@ -36,6 +36,9 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // The shared client (Google hosts go over Cronet and are counted), with Chrome's image
         // headers put on Google image requests first; Coil's own client said "okhttp/4.12.0".
         .okHttpClient { http.newBuilder().apply { interceptors().add(0, app.vela.core.net.GoogleTransport.imageHeaders) }.build() }
+        // A picture on disk is served as it is: Google's photo URLs name one fixed image, and with
+        // HTTP freshness rules every reopen and repeated tile went back to Google.
+        .respectCacheHeaders(false)
         .memoryCache {
             coil.memory.MemoryCache.Builder(this)
                 .maxSizeBytes(if (app.vela.ui.MemoryPressure.lowRam) 16 * 1024 * 1024 else 48 * 1024 * 1024)
@@ -98,6 +101,16 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.web.GoogleStanding.init(this)
         app.vela.web.GoogleTelemetry.init(this)
         app.vela.diag.GoogleUsageStore.init(this) // Settings > Privacy > Requests to Google
+        // adb-only: `setprop debug.vela.tune.googleReqLog 1` logs every counted Google request
+        // (`VelaGReq kind | url`) so a place open can be broken down request by request.
+        if (app.vela.ui.AppTune.localOn("googleReqLog")) app.vela.core.net.GoogleUsage.trace = { kind, url ->
+            android.util.Log.i("VelaGReq", "$kind | ${url.take(400)}")
+        }
+        // adb-only: `setprop debug.vela.tune.imageCacheClear 1` empties Coil's disk cache at launch,
+        // so a before/after request count opens the same places cold.
+        if (app.vela.ui.AppTune.localOn("imageCacheClear")) {
+            Thread { runCatching { coil.Coil.imageLoader(this).diskCache?.clear() } }.start()
+        }
         // adb-only: `setprop debug.vela.tune.feedDump 1` saves raw review-feed replies to
         // Android/data/app.vela/files/feeddump/ (ReviewFeedDebug). Never on otherwise.
         if (app.vela.ui.AppTune.localOn("feedDump")) {

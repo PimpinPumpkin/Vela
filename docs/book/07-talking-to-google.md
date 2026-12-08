@@ -177,7 +177,8 @@ can override only the thing that moved. The bundle carries:
 - Request and response shape: endpoint URLs, request templates, `rpcContext`, and the
   positional paths the search, directions, autocomplete and dropped-pin parsers read. Paths merge key by key
   over the compiled ones, so a moved field is a one-line edit.
-- Every other Google address: the review feed (`reviewFeedEndpoint`), Street View
+- Every other Google address: the review feeds (`reviewFeedEndpoint`, `searchReviewsUrl` with
+  `searchReviewsPayload`), the Search popular-times page (`searchPopularTimesUrl`), Street View
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
   traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
   (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
@@ -221,7 +222,11 @@ the file that reads it. The ones on the Google path:
 | `webProxy` | 0 | 1 sends a Google page's requests from the app |
 | `nativePlacePhotos` | 1 | 0 reads a place's first photos from the page |
 | `nativeDetails` | 1 | 0 reads a place's details from the page |
-| `nativeReviewFeed` | 0 | 1 asks the review feed for the first reviews |
+| `nativeReviewFeed` | 1 | 0 scrapes the hidden page when the Reviews tab opens instead of asking the one-request review feed on tap |
+| `searchReviews` | 1 | tries Google Search's 20-per-page review feed before Maps' `qv9Egd` feed |
+| `searchPopularTimes` | 1 | fills missing weekly popular times from Google Search's result page instead of retrying Maps details |
+| `popularBlankWarm`, `popularPageLean`, `popularNav` | 1 each | blank `google.com` document warm, skipping images/fonts/media in the popular-times WebView, and shell navigation fallback |
+| `imagesOnScreen` | 1 | defers below-the-fold place-sheet images until their slot comes within 320 dp of the viewport |
 | `placeTries`, `placeRetryMs`, `placeRetryStepMs` | 3, 2500, 1000 | the per-place retry schedule |
 | `ambientFanoutPermits` | 4 | parallel parses in the map fan-out, read at process start |
 | `directionsTries`, `directionsRerouteTries`, `directionsRetryMs` | 3, 1, 300 | Google directions tries per planning fetch and per reroute (1 to 3), and the backoff step (200 to 5000 ms) |
@@ -261,9 +266,9 @@ back over a JavaScript bridge.
 
 | Page | What it is for | When it loads |
 | --- | --- | --- |
-| Reviews | a place's first reviews, read off its place page | when the Reviews tab scrolls into view, outside a drive |
+| Reviews | a place's reviews, read off its place page | fallback when the one-request feed came back empty or limited on tab open, when "More reviews" returns empty, on Save, or with "Load all photos and reviews" on, outside a drive |
 | Photos | the gallery walked tab by tab, the only source of photo categories | on the Menu chip, and on "More photos" when the photo request will not page |
-| Details | the details search run from inside a Google page | only when every plain try came back stripped |
+| Details / popular times | Google Search's result page (`searchPopularTimesUrl`, lean rules, 7-day cache) or the Maps details search | when a business listing lacks popular times after the plain details search (or when every plain try came back stripped); bare addresses, areas and dropped pins are skipped |
 | Transit directions | itineraries. A plain request with the transit flag was answered with a driving reply | on every transit directions request ([chapter 9](09-transit.md)) |
 | Stop board | a stop's departures, embedded in its place page | when the open transit data has no board for the stop ([chapter 9](09-transit.md)) |
 | Place link | the place a link with only a place id (`?cid=`) names, such as Vela's own place shares. Google's page rewrites its address to the place's own link | when such a link opens, for up to 10 s |
@@ -375,22 +380,41 @@ with its date. "More photos" asks for the next page, one request per page, and w
 page when a page comes back empty twice. If the first request stays empty after every try, the
 sheet keeps the search reply's photo and leaves the page walk to a tap on "More photos".
 
-The first reviews are read from the place page, up to `FIRST_REVIEWS = 10`. The one-request
-review feed (`qv9Egd`, `reviewFeed`) is built and off. It answers a plain request, but a new
-session gets only about five reviews with no paging, and for a session with the full view
-Google expects a single-use token that only its own page creates, so a request without it gets
-an empty list. The rest of the reviews are on the All reviews page.
+For reviews, `requestReviews` runs one feed request on tap (`reviewFeed`, behind
+`nativeReviewFeed`, default 1) and never boots the ~137-request hidden page on tap unless "Load
+all photos and reviews" is on. `reviewFeed` asks Google Search's `GetLocalBoqProxy` endpoint
+first (`searchReviewsUrl` / `searchReviewsPayload`, behind `searchReviews`, default 1): Search's
+local sheet is not under Maps' signed-out limited-view cap and pages 20 reviews at a time with a
+next-page token. If Search returns nothing it falls back to Maps' `qv9Egd` RPC, and
+`ReviewLoadPolicy` falls back to the hidden `?cid=` page only when the Reviews tab finds the feed
+empty or limited, when "More reviews" comes back empty, or when the user saves the place (at most
+once per place per process). The rest of the reviews remain on the All reviews page.
 
 Details are popular times, the editorial blurb, the review count, hours and the address.
 Nothing is asked when the search reply already has popular times, a review count, an address
 and weekly hours. Otherwise `placeDetails` sends the search the details page runs, the place's
 name plus its address, as a plain request, and each reply is merged into the sheet as it lands.
-The details page loads only when no try returned popular times or a review count, and not
-during a drive or with the route chooser open.
+With `searchPopularTimes` on (default 1), a reply that already carries a review count skips the
+extra Maps retries and fills a missing weekly histogram from Google Search's result page
+(`WebPopularTimesFetcher.fetch(p, popularOnly = true)`, `SearchPopularTimesParser`), using a
+blank `google.com` document warm when session cookies exist (`popularBlankWarm`, checked once per
+7 days and per session rotation via `PopularWarmVerdict`), skipping images, fonts and media
+(`PageResourceRules`, `popularPageLean`), skipping bare addresses, category-less areas and
+dropped pins, and caching answers for 7 days (1 day for "none") under `cacheDir/popularcache`.
+The full Maps details page loads only when no plain try returned popular times or a review count,
+and neither page loads during a drive or with the route chooser open.
+
+Place-sheet images ride Coil's disk cache across opens (`CronetTransport` stamps
+`sentRequestAtMillis` and `receivedResponseAtMillis` on the synthetic response and Coil sets
+`respectCacheHeaders(false)`), and below-the-fold sections (Menu tiles, review avatars and photos,
+Photos tab grid, Updates thumbnails) wait inside `OnScreenAsyncImage` (`imagesOnScreen`) until
+their slot comes within 320 dp of the viewport.
 
 A Google listing whose replies named no Street View panorama gets one more request once the
-details are in: the nearest panorama on its street, for the thumbnail (`thumbPano`). It is
-skipped with Load photos off, with Load photos only when I tap on, and with Google off.
+details are in: the nearest panorama on its street, for the thumbnail (`thumbPano`).
+`GoogleMapsDataSource.streetView` caches its last 24 answers in memory and stops probing on the
+24 m ring once a matching street panorama lands within 30 m. It is skipped with Load photos off,
+with Load photos only when I tap on, and with Google off.
 
 Both RPCs need the header `x-maps-diversion-context-bin` (`Calibration.rpcContext`, `CAE=`).
 Without it the gallery answers zero photos and the feed answers empty.
@@ -405,8 +429,10 @@ are missing. Answers are cached per place for the life of the process: photos an
 The switches that put a piece back on its page:
 
 - By calibration push: `nativePlacePhotos` 0 reads the first photos from the page walk,
-  stopped at `FIRST_PHOTOS = 6`, and `nativeDetails` 0 goes straight to the details page.
-  `nativeReviewFeed` works the other way: 1 turns the feed on.
+  stopped at `FIRST_PHOTOS = 6`, `nativeDetails` 0 goes straight to the details page,
+  `nativeReviewFeed` 0 scrapes reviews when the tab opens, `searchReviews` 0 goes straight to
+  `qv9Egd`, `searchPopularTimes` 0 restores the Maps details retries and Maps fallback, and
+  `imagesOnScreen` 0 loads below-the-fold images on mount.
 - Per phone: Settings > Performance > "Load all photos and reviews" walks the whole gallery and
   reads up to 50 reviews on every tap.
 

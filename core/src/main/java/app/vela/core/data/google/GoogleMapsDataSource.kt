@@ -767,6 +767,27 @@ class GoogleMapsDataSource @Inject constructor(
         if (!featureId.contains(":")) return@io null
         session.ensure()
         val cal = calibration.current()
+        // Google Search's review pages first (calibration `searchReviews`, 1 = on): Maps serves
+        // signed-out sessions its limited view (a handful of reviews and no next page), while
+        // Search pages 20 at a time to the end. An empty or failed answer falls through to Maps.
+        if (cal.tune("searchReviews", 1.0) >= 0.5) {
+            runCatching {
+                val payload = app.vela.core.data.google.parse.SearchReviewParser.requestPayload(
+                    featureId = featureId,
+                    token = pageToken,
+                    template = cal.searchReviewsPayload,
+                )
+                val url = cal.searchReviews((hl ?: "en").enc(), payload.enc())
+                app.vela.core.data.google.parse.SearchReviewParser.parse(getSearch(url, kind = "reviews"))
+            }
+                .onFailure { diag.record("reviews", "search reviews failed: ${it.javaClass.simpleName} ${it.message}") }
+                .getOrNull()
+                ?.takeIf { it.reviews.isNotEmpty() }
+                ?.let { feed ->
+                    diag.record("reviews", "search${if (pageToken.isNotEmpty()) " page" else ""}: ${feed.reviews.size} review(s)${if (feed.nextToken != null) ", more to come" else ", end of list"}")
+                    return@io feed
+                }
+        }
         // The token rides inside a JSON string inside the proto: keep it to the base64url alphabet.
         val token = pageToken.filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == '=' }
         val inner = cal.reviewFeedProto.replace("{FID}", featureId).replace("{TOKEN}", token)
@@ -835,11 +856,27 @@ class GoogleMapsDataSource @Inject constructor(
         runCatching { PhotosParser.parse(post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)) }.getOrDefault(emptyList())
     }
 
+    /** The last settled answers of [streetView] by point and street (a reopened place, or its sheet
+     *  and the viewer asking for the same spot, costs no lookup). Misses and fallbacks are asked again. */
+    private val streetViewAnswers = object : LinkedHashMap<String, app.vela.core.model.StreetViewPano>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, app.vela.core.model.StreetViewPano>?) = size > 24
+    }
+
     override suspend fun streetView(location: LatLng, preferStreet: String?): app.vela.core.model.StreetViewPano? = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io null
+        val key = "%.6f,%.6f|%s".format(java.util.Locale.US, location.lat, location.lng, preferStreet.orEmpty())
+        synchronized(streetViewAnswers) { streetViewAnswers[key] }?.let { return@io it }
+        val (pano, keep) = streetViewLookup(location, preferStreet) ?: return@io null
+        if (keep) synchronized(streetViewAnswers) { streetViewAnswers[key] = pano }
+        pano
+    }
+
+    /** The pano for [location], and whether it is a settled answer worth keeping (a fallback to the
+     *  nearest pano after the street probes found nothing may be a probe that failed, so it is not). */
+    private suspend fun streetViewLookup(location: LatLng, preferStreet: String?): Pair<app.vela.core.model.StreetViewPano, Boolean>? {
         // Keyless nearest-pano lookup, authorized by referer. The parser returns null with no imagery
         // near the point.
-        val nearest = streetViewNearest(location.lat, location.lng) ?: return@io null
+        val nearest = streetViewNearest(location.lat, location.lng) ?: return null
 
         // Address-street preference (Google-like). Google's address geocode can sit SET-BACK from the
         // street - a mid-block building has the frontage on the avenue and a service alley behind, and
@@ -854,20 +891,24 @@ class GoogleMapsDataSource @Inject constructor(
             StreetViewParser.streetOf(preferStreet) == null ||
             StreetViewParser.streetMatches(nearest.addressLabel, preferStreet)
         ) {
-            return@io nearest
+            return nearest to true
         }
         val perpA = (nearest.headingDeg + 90.0) % 360.0
         val perpB = (nearest.headingDeg + 270.0) % 360.0
-        val probes = STREET_PROBE_RADII_M.flatMap {
-            listOf(location.destinationPoint(it, perpA), location.destinationPoint(it, perpB))
+        // Near ring first (both sides at once); the farther ring is asked only when the near one
+        // found no pano on the street within STREET_PROBE_SETTLE_M, so a close frontage costs two
+        // lookups instead of four, and a far near-ring answer still meets the farther ring's.
+        val found = ArrayList<app.vela.core.model.StreetViewPano>()
+        for (radius in STREET_PROBE_RADII_M) {
+            val ring = listOf(location.destinationPoint(radius, perpA), location.destinationPoint(radius, perpB))
+            found += coroutineScope {
+                ring.map { pt -> async { streetViewNearest(pt.lat, pt.lng) } }.awaitAll()
+            }.filterNotNull().filter { StreetViewParser.streetMatches(it.addressLabel, preferStreet) }
+            val best = found.minByOrNull { location.distanceTo(LatLng(it.lat, it.lng)) }
+            if (best != null && location.distanceTo(LatLng(best.lat, best.lng)) <= STREET_PROBE_SETTLE_M) break
         }
-        val match = coroutineScope {
-            probes.map { pt -> async { streetViewNearest(pt.lat, pt.lng) } }.awaitAll()
-        }.filterNotNull()
-            .filter { StreetViewParser.streetMatches(it.addressLabel, preferStreet) }
-            .distinctBy { it.panoId }
-            .minByOrNull { location.distanceTo(LatLng(it.lat, it.lng)) }
-        match ?: nearest
+        val match = found.minByOrNull { location.distanceTo(LatLng(it.lat, it.lng)) }
+        return if (match != null) match to true else nearest to false
     }
 
     private val STREETVIEW_RADII_M = listOf(50, 200)
@@ -2751,6 +2792,22 @@ class GoogleMapsDataSource @Inject constructor(
         }
     }
 
+    /** A GET as Google Search's own page script sends it (same-origin XHR from www.google.com/,
+     *  the session's cookies): Search's place-sheet RPCs. */
+    private fun getSearch(url: String, kind: String? = null): String {
+        val cal = calibration.current()
+        val req = Request.Builder()
+            .url(url)
+            .apply { kind?.let { tag(app.vela.core.net.GoogleUsage.Kind::class.java, app.vela.core.net.GoogleUsage.Kind(it)) } }
+            .browserXhrHeaders(cal.userAgent, cal.secChUa, "https://www.google.com/")
+            .let { agedTag(it, true) }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+            return resp.body?.string().orEmpty()
+        }
+    }
+
     private fun post(url: String, body: String, aged: Boolean = false): String {
         val cal = calibration.current()
         val media = "application/x-www-form-urlencoded;charset=UTF-8".toMediaType()
@@ -2970,7 +3027,9 @@ class GoogleMapsDataSource @Inject constructor(
         const val ALT_BASES_KEPT = 24
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings
-        // cover the usual sidewalk+setback distance; each ring probes both perpendiculars → 4 probes.
+        // cover the usual sidewalk+setback distance; each ring probes both perpendiculars.
         val STREET_PROBE_RADII_M = doubleArrayOf(24.0, 40.0)
+        /** A street probe answer this close to the place ends the probing (no farther ring asked). */
+        const val STREET_PROBE_SETTLE_M = 30.0
     }
 }
