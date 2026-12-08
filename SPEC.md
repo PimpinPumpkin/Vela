@@ -8983,10 +8983,12 @@ reuses it.
   like the other map buttons: with the bar on the side (landscape on Android 8 head units and
   older phones, #953) the update card's button and the layers button sat under it. The compass,
   which MapLibre places from the map's own edge, adds the bar's width to its right margin.
-  In dark mode the stack's cards (downloads, the update card, notices, the faster-route offer) take
+  In dark mode the stack's cards (downloads, the update card, notices) take
   secondaryContainer mixed 10% toward its on-color (`mapCardContainer`): 2.0:1 against a dark map,
   text 6:1. Under Material You the mix is of the wallpaper's own pair. Their text buttons take the
-  card's own text color: teal on the card measured 3.2:1.
+  card's own text color: teal on the card measured 3.2:1. The faster-route offer and the heads-up
+  cards take the sheet's surface (`SheetPalette`), as Google Maps draws its timed prompts on its
+  surface color; in dark mode a tinted offer sat a shade off the turn card.
 - A prompt that goes away by itself (the faster-route offer, a timed heads-up card, the
   tap-to-stop offer) has Google Maps' timed-prompt buttons (`TimedPromptButton`,
   `ui/PromptCountdown.kt`), and the time left is drawn on the button whose action happens at

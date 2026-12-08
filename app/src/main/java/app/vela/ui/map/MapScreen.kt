@@ -5929,15 +5929,16 @@ private fun FasterRouteCard(
     // seconds, and focus landing anywhere on the card, which is what reaching for it looks like on
     // a key-driven phone, freezes the countdown until it leaves again.
     var held by remember(offerKey) { mutableStateOf(false) }
+    // Google Maps draws its timed prompts on its plain surface color. The same dress as the
+    // heads-up card it shares the drive with: a tinted card sat a shade off the turn card in dark.
+    val dark = isAppInDarkTheme()
     Card(
         modifier.clearOfSideNavBar()
             .fillMaxWidth()
             .onFocusChanged { held = it.hasFocus },
-        // The same dress as every other card in the stack (update, downloads, notices): it used
-        // to be the one tertiary card, which read as a different kind of thing (user 2026-09-23).
         colors = CardDefaults.cardColors(
-            containerColor = app.vela.ui.theme.mapCardContainer(),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = SheetPalette.bg(dark),
+            contentColor = SheetPalette.ink(dark),
         ),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -5945,6 +5946,7 @@ private fun FasterRouteCard(
             Text(
                 stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
                 style = MaterialTheme.typography.bodySmall,
+                color = SheetPalette.dim(dark),
             )
             // Google Maps' timed prompt: the dismiss as an X pill, then Switch across the rest of the
             // row, and the clock on the one that acts at zero (TimedPromptButton). The quiet pill is drawn from
@@ -5956,8 +5958,8 @@ private fun FasterRouteCard(
                 restartKey = offerKey to autoAccept,
                 held = held,
             )
-            val ink = MaterialTheme.colorScheme.onSecondaryContainer
-            val card = app.vela.ui.theme.mapCardContainer()
+            val ink = SheetPalette.ink(dark)
+            val card = SheetPalette.bg(dark)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 app.vela.ui.TimedCloseButton(
                     label = stringResource(R.string.mapscreen_dismiss),

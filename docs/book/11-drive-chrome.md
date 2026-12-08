@@ -571,6 +571,7 @@ before you arrive, "what is my ETA") go away by themselves.
 The time left is drawn on the control whose action happens when it runs out, so there is no
 number to read at speed.
 
+- The cards are the sheet's white or dark gray, the color Google Maps draws its prompts on.
 - The buttons are Google Maps' timed-prompt buttons, pills 56 dp tall (`TimedPromptButton`). The
   dismiss is a short quiet pill with an X, first. The action, filled in the theme's primary color,
   takes the rest of the row, and its label can take two lines.
@@ -582,7 +583,7 @@ number to read at speed.
   taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least".
   It goes on Switch on a faster route that will be taken.
 - The quiet pill is the card's own text color at 10% over the card, so it stays visible on the
-  pastel faster-route card and under Material You.
+  white and dark gray cards and under Material You.
 - The colors are measured against each card in both themes; the numbers are in SPEC 10.2.
 - The timing is each prompt's own: 10 seconds for the faster route and the ETA answer, 15 for
   the closing card, 10 or 25 for the stop offer ([chapter 4](04-navigation.md)).
