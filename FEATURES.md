@@ -232,7 +232,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A faster route is offered when traffic changes. "Take faster routes automatically" accepts an
   unanswered offer.
 - "Only when it saves at least" (Any, 3, 5 or 10 minutes) limits that to offers that save that
-  much. A smaller offer still shows and can be taken by a tap.
+  much. A smaller one is not offered unless "Still offer smaller savings" is on.
 - A prompt that goes away by itself (a faster route, a tapped stop, a heads-up) shows the time
   left as Google Maps does: a shade runs across the button that acts when it runs out, Switch on
   a faster route that will be taken, otherwise Dismiss.

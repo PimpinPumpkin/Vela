@@ -3804,8 +3804,10 @@ taken, or dismissed when `FasterRouteAuto` (pref `faster_route_auto`) is off. Wi
 `FasterRouteAuto.minSave` (pref `faster_route_min_save`: 0 for any, 3, 5 or 10 minutes) is the
 least saving taken at zero (`FasterRouteAuto.takes`). The saving is compared in the whole
 minutes the card prints (`formatDuration` rounds half up), so a card that reads "3 min" meets 3.
-A smaller offer is still shown and still taken by a tap, and is dismissed at zero. The countdown
-is keyed on the offer, so a recomposition cannot restart it.
+A smaller offer is not made (`RoutingPrefs.offersFaster`, mirrored from `FasterRouteAuto`; a `K`
+note says so) unless `FasterRouteAuto.offerSmaller` (pref `faster_route_offer_smaller`, off) is
+on: then it is shown, a tap takes it, and it is dismissed at zero. The countdown is keyed on the
+offer, so a recomposition cannot restart it.
 
 #### Tunnels
 

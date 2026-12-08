@@ -690,8 +690,8 @@ across the X when the offer will be dismissed. Focus anywhere on the card stops
 the clock, which gives a phone driven by keys the time it needs. At zero the route is taken.
 With "Take faster routes automatically" off, the offer is dismissed at zero. Under that switch,
 "Only when it saves at least" (Any, 3, 5 or 10 minutes) sets the least saving that is taken at
-zero. A smaller offer still shows and Switch
-still takes it; at zero it is dismissed. The saving is judged in the minutes the card shows,
+zero, and a smaller one is not offered. "Still offer smaller savings" (off) shows the smaller
+ones too: Switch takes them, and at zero they are dismissed. The saving is judged in the minutes the card shows,
 so a card that reads "3 min" meets a 3 minute minimum. With the screen off, or on the car screen
 alone, no card counts down: an offer nobody answers is dropped as a dismissal after 45 s
 (`FASTER_OFFER_TTL_S`, dial `fasterOfferTtlS`), so rechecks go on and a stale offer is never

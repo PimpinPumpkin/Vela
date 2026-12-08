@@ -580,7 +580,8 @@ number to read at speed.
   pale Switch in dark mode. Vela darkens or lightens each pill away from its label, at least 16%
   and as much as it takes to stand 1.6:1 off the pill, so the label only gets easier to read.
 - It goes on the X on every heads-up card, the stop offer, and a faster route that will not be
-  taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least".
+  taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least"
+  shown because "Still offer smaller savings" is on.
   It goes on Switch on a faster route that will be taken.
 - The quiet pill is the card's own text color at 10% over the card, so it stays visible on the
   white and dark gray cards and under Material You.

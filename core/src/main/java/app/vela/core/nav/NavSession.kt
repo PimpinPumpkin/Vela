@@ -1673,6 +1673,12 @@ class NavSession @Inject constructor(
             // abbreviated one on the strength of an incomparable ETA).
             val plausible = candidateEta in (baseline * MIN_PLAUSIBLE_ETA_FRACTION)..(baseline * 0.9)
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
+                // Under the least saving picked in Settings, and smaller offers not wanted (#1029).
+                if (!app.vela.core.data.RoutingPrefs.offersFaster(saving)) {
+                    note("recheck: kept current route (candidate saves ${saving.toInt()} s, under the " +
+                        "${app.vela.core.data.RoutingPrefs.fasterMinMinutes} min minimum)")
+                    return@launch
+                }
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
                 fasterOfferedAtMs = SystemClock.elapsedRealtime()
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }

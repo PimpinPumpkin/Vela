@@ -1492,6 +1492,7 @@
     <string name="settings_faster_auto_hint">When a faster route comes up mid drive, it is taken if you do not answer within a few seconds. Turn this off and an unanswered offer is dismissed instead. Either way the offer never stays on the map waiting.</string>
     <string name="settings_faster_auto_min">Only when it saves at least</string>
     <string name="settings_faster_auto_min_any">Any</string>
+    <string name="settings_faster_offer_smaller">Still offer smaller savings</string>
     <string name="settings_faster_auto_min_hint">A faster route that saves less is still offered, and Switch still takes it. Left unanswered, it is dismissed.</string>
     <string name="settings_pause_in_bar">Pause button on the navigation bar</string>
     <string name="settings_pause_in_bar_hint">Puts pause beside the trip figures, where the step list button would be, and leaves mute with the map buttons. Off puts both on one button at the right of the map. Swipe up or use the arrow to open the step list either way.</string>
