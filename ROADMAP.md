@@ -646,6 +646,11 @@ Each says what a check would look at. Take one off the list when it has been see
   Google's Android Auto passes its own location access.
 - Android Automotive 10 and 11 keep Vela in the home screen's map pane (#879): seen on the
   Automotive 14 emulator only.
+- The car map drawn from the downloaded files with no internet (#1110, SPEC 7.5 rules 5 and 6).
+  Seen on the Desktop Head Unit with Delaware downloaded and Wi-Fi and data off: the car moved to
+  the files in about 35 s, drew labeled streets from zoom 15 to 19 with the phone's own map open
+  beside it, and went back to streaming 15 s after Wi-Fi returned. Not yet seen on a real head
+  unit, with the world view and no fix, with Traffic on, or on a car Wi-Fi with no internet.
 
 #### Recording and replay
 

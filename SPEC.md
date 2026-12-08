@@ -7943,10 +7943,10 @@ region, which is why the places bake fails a region whose extract will not downl
 
 Each rule prevents a blank map.
 
-1. `withLocalBasemap` removes the `openmaptiles` source from the style JSON and points its
-   layers at `vela-basemap`. The archive is added under that id after the style loads, and the
-   layers are re-attached. A source declared in the JSON or handed to the style builder never
-   gets past the z0 tile.
+1. `withLocalBasemap` (`OfflineStyleJson.mount`) removes the `openmaptiles` source from the
+   style JSON and points its layers at `vela-basemap`. The archive is added under that id after
+   the style loads, and the layers are re-attached. A source declared in the JSON or handed to
+   the style builder never gets past the z0 tile.
 2. A labeled tile completes only once every glyph range and the sprite resolve, and with no
    signal a remote host never answers. Both are served from `file://`: glyphs from the pack in
    `glyphs/` (`GlyphPackStore`, `PACK_VERSION` 2; an older pack is replaced once per run on an
@@ -7956,9 +7956,28 @@ Each rule prevents a blank map.
    cache folder fails when the maps are on the card.
 3. A process that starts offline on the remote style leaves the engine's shared glyph and
    sprite managers with requests that never answer, for every later style. The archive is
-   therefore picked before the first style load (`refreshBasemapArchive(seed)` at init).
+   therefore picked before the first style load (`refreshBasemapArchive(seed)` at init). The car
+   map picks its file before it builds its first snapshotter.
 4. Every helper that reads the basemap source goes through `basemapSrc(style)`, or the offline
    map comes up light and bare.
+5. The car map cannot follow rule 1. A `MapSnapshotter` cannot remove or re-add a layer, and it
+   adds a style builder's sources from its style-loaded callback, which for a JSON style runs
+   inside its constructor, before the native object is attached, so the add throws (MapLibre
+   13.6.1). The car keeps `openmaptiles` and turns it into a plain tile template,
+   `https://vela-basemap.invalid/<file key>/<installed set>/{z}/{x}/{y}.pbf`
+   (`OfflineStyleJson.fromFiles`, `LocalBasemapTiles.fileTiles`), and `LocalBasemapTiles`
+   answers every request to it on the phone: the full-depth region whose boundary holds the
+   tile, else the file picked for the view, else the world file, else an empty 204. The keys are
+   hashes, so no region name reaches the engine's logs, and the installed-set part changes with
+   any download or delete, so the engine's cache never serves a tile from an older file. Every
+   other source (Natural Earth's shaded relief, the traffic raster) is dropped with its layers: a
+   snapshot fails whole when one resource fails. Without the glyph pack the labels are dropped
+   too, and without the sprite copy the sprite.
+6. MapLibre holds every HTTP request, with no timeout, while its connectivity receiver (started
+   by the phone's map view) says there is no network. The car's file tiles are HTTP requests, so
+   while the car draws from the files it calls `MapLibre.setConnected(true)`, and
+   `setConnected(null)` when it streams again, loses its surface or stops. Meanwhile the phone
+   map's remote requests fail and retry instead of waiting, as on a network with no internet.
 
 ### 7.6 Grid-cell downloads
 
@@ -9934,10 +9953,25 @@ The map:
   the patched style does not exist yet the plain URL loads, without them; the next render after
   the file appears rebuilds the snapshotter on it (`reloadIfPatched`), so the Traffic switch and
   the fills do not wait for the next connection.
+- With no validated network (a car Wi-Fi or a hotspot with no internet counts as none, as on the
+  phone) and a downloaded basemap installed, the map draws from the downloaded files (SPEC 7.5,
+  rules 5 and 6). The style is the phone's offline one (`MapFonts.offlineStyle`: the look's
+  patched cache, else the bundled Liberty painted as the Vela look), then `CarStyle.inject`, then
+  `OfflineStyleJson.fromFiles`. The file is `BasemapTileStore.installedFor(center, keepMounted =
+  true)`, else any region, else the world file. The source's max zoom is that file's, or under
+  the world file the deepest region's. The style is planned off the main thread before the
+  snapshotter is built (`planStyle`), and the frame on screen stays until the new one lands.
+- Every `BASEMAP_CHECK_MS` (4 s) the renderer asks again, network first, then the file, and
+  rebuilds the snapshotter when the answer changed, at most once per `BASEMAP_SWAP_MS` (10 s).
+  The same check keeps `LocalBasemapTiles`' list of files current in a process the car started.
+- A failed snapshot draws nothing: the screen keeps its last frame, or stays black before the
+  first. The reason is logged under `VelaCar` once a minute per reason, addresses cut to their
+  host and tile numbers and decimals taken out (`scrubReason`).
 - `applyOverlays` runs before each themed render: the traffic layer is visible with no route when
-  the phone's Traffic layer is on and "Use Vela without Google" is off, as on the phone, and the
-  basemap place icon tiers take the phone's `applyPoiTierFilters` (vegetation out; fuel only during
-  a drive). Each is set again only when its state changes.
+  the phone's Traffic layer is on and "Use Vela without Google" is off, as on the phone, and
+  never while the map is drawn from the downloaded files. The basemap place icon tiers take the
+  phone's `applyPoiTierFilters` (vegetation out; fuel only during a drive). Each is set again only
+  when its state changes.
 - Each snapshot's time, zoom, tilt, traffic state and speed are logged under `VelaCar` at debug
   level (`setprop log.tag.VelaCar DEBUG` on the phone), the measure of what a raster or a tilt
   costs per frame.

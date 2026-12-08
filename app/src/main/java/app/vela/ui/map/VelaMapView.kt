@@ -299,7 +299,7 @@ private const val MARKER_INDEX_PROP = "vela-marker-index"
 // Ambient Google POIs — small category dots (reusing PoiIcons' `vela-poi-<group>` images), the
 // "Google for the businesses" layer that replaces the OSM business POIs on the bare browse map.
 private const val AMBIENT_SRC = "vela-ambient-src"
-private const val LOCAL_BASEMAP_SRC = "vela-basemap" // the installed offline basemap archive, see withLocalBasemap
+private const val LOCAL_BASEMAP_SRC = app.vela.offline.OfflineStyleJson.LOCAL_SRC // the installed offline basemap archive, see withLocalBasemap
 
 /** The id of the basemap vector source on [style]: OpenFreeMap's "openmaptiles" online, the local
  *  archive's id when an installed region drives the map. Every helper that reads or extends the
@@ -9386,36 +9386,17 @@ private fun namesAgree(a: String, b: String): Boolean = app.vela.core.util.Place
 private fun withLocalBasemap(context: android.content.Context, json: String, archive: String?): String {
     if (archive == null) return json
     return runCatching {
-        val root = org.json.JSONObject(json)
-        // Drop the online source and point every layer at a NEW id the builder adds programmatically.
-        // Re-using the id "openmaptiles" for the local archive loaded nothing past the z0 tile while
-        // the identical URI under a fresh id loaded everything (device, 2026-09-14); the old id is
-        // referenced by the road-name dictionary and the hillshade guard, which stay online-only.
-        root.getJSONObject("sources").remove("openmaptiles")
-        val layers = root.getJSONArray("layers")
-        var moved = 0
+        // Every layer moves to a NEW id the map adds after the style loads (OfflineStyleJson.mount),
+        // and the glyphs and sprite come from files/.
+        val mounted = app.vela.offline.OfflineStyleJson.mount(
+            json,
+            glyphs = app.vela.offline.GlyphPackStore.glyphUrl(context),
+            sprite = app.vela.offline.GlyphPackStore.spriteUrl(context),
+        )
         localBasemapLayerIds.clear()
-        for (i in 0 until layers.length()) {
-            val l = layers.getJSONObject(i)
-            if (l.optString("source") == "openmaptiles") { l.put("source", LOCAL_BASEMAP_SRC); localBasemapLayerIds += l.getString("id"); moved++ }
-            // The glyph pack on disk carries the live style's stack names (Noto Sans Regular / Italic /
-            // Bold, Roboto composited over them); the bundled Liberty asset asks for Roboto stacks.
-            l.optJSONObject("layout")?.let { lay ->
-                val tf = lay.optJSONArray("text-font") ?: return@let
-                val out = org.json.JSONArray()
-                for (k in 0 until tf.length()) out.put(app.vela.offline.GlyphPackStore.stackName(tf.getString(k)))
-                lay.put("text-font", out)
-            }
-        }
-        // Text layout needs every glyph range it touches and the sprite to RESOLVE; with no signal a
-        // remote host never answers and every tile with a label stays incomplete (the whole map
-        // blank, 2026-09-14). The glyph pack and the sprite live in files/ (asset:// hung the same
-        // way), so both are served from disk here whenever the pack is installed.
-        val glyphs = app.vela.offline.GlyphPackStore.glyphUrl(context)
-        if (glyphs != null) root.put("glyphs", glyphs)
-        app.vela.offline.GlyphPackStore.spriteUrl(context)?.let { root.put("sprite", it) }
-        android.util.Log.i("VelaBasemap", "style tile source -> ${archive.substringAfterLast('/')} ($moved layers re-pointed)")
-        root.toString()
+        localBasemapLayerIds += mounted.layerIds
+        android.util.Log.i("VelaBasemap", "style tile source -> ${archive.substringAfterLast('/')} (${mounted.layerIds.size} layers re-pointed)")
+        mounted.json
     }.getOrElse { android.util.Log.w("VelaBasemap", "style rewrite failed", it); json }
 }
 

@@ -56,12 +56,17 @@ import kotlin.math.roundToInt
  * night by the host's day/night signal; the old darkening color filter only covers a frame drawn
  * before the palette is applied. The phone's runtime layers (the plaza and parking fills, the
  * traffic raster) are written into the style JSON first ([CarStyle]).
+ *
+ * With no internet (no validated network, as on the phone) and a downloaded basemap installed, the
+ * map draws from the downloaded files ([planStyle], SPEC 7.5): a snapshot fails whole when any tile,
+ * glyph range or sprite fails, so a style that needs the network leaves the car screen black.
  */
 class CarMapRenderer(
     private val carContext: CarContext,
     private val locationProvider: LocationProvider,
     private val navSession: NavSession,
     private val routeEngine: RouteEngine? = null,
+    private val basemapStore: app.vela.offline.BasemapTileStore? = null,
 ) : SurfaceCallback {
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
@@ -220,6 +225,26 @@ class CarMapRenderer(
         const val SNAP_MAX_M = 40.0   // map-match to the route only within this distance (else off-route)
         const val FLING_TAU_S = 0.35  // a fling's speed falls to a third in this long
         const val FLING_STOP_PX_S = 40.0 // and stops below this
+        /** The loaded-style key of the streamed map; a map drawn from downloaded files has its own. */
+        const val STREAM_KEY = "stream"
+        /** How often the car checks the network and which downloaded file the view is in. */
+        const val BASEMAP_CHECK_MS = 4_000L
+        /** The least time between two rebuilds of the snapshotter for a new map source. */
+        const val BASEMAP_SWAP_MS = 10_000L
+        /** A repeated snapshot failure is logged again after this long. */
+        const val FAIL_LOG_MS = 60_000L
+
+        private val URL_PATH = Regex("""([a-z]+://[^/\s"']*)[^\s"']*""")
+        private val TILE_PATH = Regex("""\d+/\d+/\d+""")
+        private val DECIMAL = Regex("""-?\d+\.\d+""")
+
+        /** A snapshot error as it may be logged: an address keeps its host only, and tile numbers
+         *  and decimals go, since either can say where the car is. */
+        fun scrubReason(msg: String?): String = (msg ?: "no reason given")
+            .replace(URL_PATH) { it.groupValues[1] + "/..." }
+            .replace(TILE_PATH, "z/x/y")
+            .replace(DECIMAL, "#")
+            .take(200)
     }
 
     private fun navigating() = navSession.state.value.navigating
@@ -425,7 +450,7 @@ class CarMapRenderer(
     private fun isNight(): Boolean {
         // A look Vela does not paint is as dark as it comes.
         val look = app.vela.ui.MapLook.style.value
-        if (!look.painted) return look.darkLook
+        if (!stylePainted) return look.darkLook
         return when (app.vela.ui.theme.AppTheme.mode.value) {
             app.vela.ui.theme.ThemeMode.LIGHT -> false
             app.vela.ui.theme.ThemeMode.DARK, app.vela.ui.theme.ThemeMode.AMOLED -> true
@@ -529,6 +554,7 @@ class CarMapRenderer(
             }
         }
         startTicker()
+        startBasemapWatch()
     }
 
     /** Steady loop that eases the displayed puck/bearing toward the GPS targets, so the map glides
@@ -586,11 +612,17 @@ class CarMapRenderer(
         collectJob = null
         tickerJob?.cancel()
         tickerJob = null
+        basemapJob?.cancel()
+        basemapJob = null
+        buildJob?.cancel()
+        buildJob = null
         // Session teardown: release the native snapshotter too (onSurfaceDestroyed may not fire on an
         // abnormal projection end). Safe here because stop() is session-scoped, not per-screen.
         runCatching { snapshotter?.cancel() }
         snapshotter = null
         lastSnapshot = null
+        loadedKey = null
+        holdEngineOnline(false)
     }
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
@@ -626,63 +658,233 @@ class CarMapRenderer(
             requestRender()
             return
         }
+        // A snapshotter for this size is being built; it renders when it lands.
+        if (s == null && buildJob?.isActive == true && snapWidth == width && snapHeight == height) return
         runCatching { s?.cancel() }
-        // Same style resolution as the phone map: MapFonts' Roboto-patched Liberty when its
-        // cache is ready (read + handed over as JSON - the snapshotter has no file:// branch
-        // of its own), else the plain URL. Without this the car screen kept Noto after the
-        // phone flipped to Roboto.
+        snapshotter = null
+        snapWidth = width; snapHeight = height
+        buildSnapshotter()
+    }
+
+    // The style the snapshotter was built on: STREAM_KEY, or the key of the downloaded files it
+    // draws from (the preferred file and the installed set). The basemap watch rebuilds the
+    // snapshotter when the wanted key differs.
+    private var loadedKey: String? = null
+    @Volatile private var loadedFile: java.io.File? = null
+    @Volatile private var fromFiles = false
+    @Volatile private var stylePainted = true // the loaded style takes Vela's palette (applyTheme, isNight)
+    private var lastSwapMs = 0L
+    private var forcedOnline = false
+    private var buildJob: Job? = null
+    private var basemapJob: Job? = null
+
+    /** What the snapshotter loads: [json], or [uri] when that is null. [file] is the downloaded
+     *  file the map draws from, null when it streams. [plain] is the plain URL, without the car
+     *  layers. [layerIds] are the style's layers, for the palette's blanket passes. */
+    private class StylePlan(
+        val json: String?,
+        val uri: String,
+        val key: String,
+        val file: java.io.File?,
+        val plain: Boolean,
+        val painted: Boolean,
+        val layerIds: List<String>,
+    )
+
+    /** The downloaded file the view draws from with no internet, its tile template and key. */
+    private class FilePick(val file: java.io.File, val id: String, val tiles: String, val maxZoom: Int, val key: String)
+
+    /** Builds the snapshotter off the main thread: picking the file reads tiles out of the
+     *  archives, and the style JSON is read and rewritten. */
+    private fun buildSnapshotter() {
+        buildJob?.cancel()
+        val at = center
+        val w = width
+        val h = height
+        buildJob = scope.launch {
+            val plan = withContext(Dispatchers.IO) {
+                runCatching { planStyle(at) }.getOrElse {
+                    android.util.Log.w("VelaCar", "style plan failed: ${it.javaClass.simpleName}")
+                    val look = app.vela.ui.MapLook.style.value
+                    StylePlan(null, look.uri, STREAM_KEY, null, plain = true, painted = look.painted, layerIds = emptyList())
+                }
+            }
+            if (surface == null || width != w || height != h) return@launch
+            createSnapshotter(plan, w, h)
+        }
+    }
+
+    /** The network has reached the internet. A car Wi-Fi or a hotspot with no data does not count,
+     *  the phone's rule (MapViewModel.isValidated). */
+    private fun networkValidated(): Boolean = runCatching {
+        val cm = carContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }.getOrDefault(true)
+
+    /**
+     * The downloaded file to draw [at] from, null with internet or with nothing installed. The
+     * phone's offline pick (`installedFor` with `keepMounted`, so the file in use stays while its
+     * roads are near), else any region, else the world file. Off the main thread. Also keeps the
+     * tile hook's list of files current, which the streamed map reads too.
+     */
+    private fun pickFile(at: LatLng?): FilePick? {
+        val store = basemapStore ?: return null
+        val installed = runCatching { store.installed() }.getOrDefault(emptyMap())
+        app.vela.offline.LocalBasemapTiles.refresh(installed, app.vela.offline.BasemapTileStore.WORLD_ID, app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM)
+        if (installed.isEmpty() || networkValidated()) return null
+        val world = app.vela.offline.BasemapTileStore.WORLD_ID
+        val file = runCatching { store.installedFor(at, loadedFile, keepMounted = true) }.getOrNull()
+            ?: installed.entries.firstOrNull { it.key != world }?.value
+            ?: installed[world]
+            ?: return null
+        val id = installed.entries.firstOrNull { it.value == file }?.key ?: return null
+        // The source's depth is the file's own (a shallow bake overzooms its last level). The
+        // world file is shallow, and under it a region tile is still wanted at street zoom.
+        val depth = { f: java.io.File -> app.vela.offline.PmtilesReader.header(f)?.maxZoom }
+        val maxZoom = if (id != world) depth(file) ?: app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM
+        else installed.filterKeys { it != world }.values.mapNotNull { depth(it) }.maxOrNull() ?: depth(file) ?: 6
+        val tiles = app.vela.offline.LocalBasemapTiles.fileTiles(id)
+        val labels = app.vela.offline.GlyphPackStore.installed(carContext)
+        return FilePick(file, id, tiles, maxZoom, "files:$tiles|z$maxZoom|labels=$labels")
+    }
+
+    /**
+     * The style for the map at [at]. Online, as the phone streams it: MapFonts' Roboto-patched copy
+     * of the look when its cache is ready (read and handed over as JSON), else the plain URL,
+     * without the car layers until the patched copy exists ([reloadIfPatched]). With no internet
+     * and a downloaded basemap, the phone's offline style (the look's cache, else the bundled
+     * Liberty), the car layers, then the files rewrite (OfflineStyleJson.fromFiles). Picked before
+     * the first style load, as the phone does (SPEC 7.5).
+     */
+    private fun planStyle(at: LatLng?): StylePlan {
         val look = app.vela.ui.MapLook.style.value
-        val effectiveStyle = app.vela.ui.map.MapFonts.effective(look.uri)
-        // The phone's runtime layers (the plaza and parking fills, the traffic raster) go into
-        // the JSON, since the snapshotter cannot add a layer once loaded. Until the patched style
-        // exists the plain URL loads, without them. The twins belong to the Vela look: on another
-        // look nothing would color them, so only the traffic raster goes in.
-        val patchedJson = if (effectiveStyle.startsWith("file://")) {
-            runCatching { java.io.File(effectiveStyle.removePrefix("file://")).readText() }
-                .getOrNull()?.takeIf { it.isNotBlank() }?.let { CarStyle.inject(it, app.vela.core.config.CalibrationStore.latest.trafficTileUrl, twins = look.painted) }
+        val traffic = app.vela.core.config.CalibrationStore.latest.trafficTileUrl
+        val effective = app.vela.ui.map.MapFonts.effective(look.uri)
+        val cached = if (effective.startsWith("file://")) {
+            runCatching { java.io.File(effective.removePrefix("file://")).readText() }.getOrNull()?.takeIf { it.isNotBlank() }
         } else null
-        loadedPlain = patchedJson == null
-        // The layer ids of the style being loaded, for the palette's blanket passes: the patched
-        // JSON when there is one, else the bundled Liberty asset (the same layer ids as the live
-        // style; it is the phone's offline fallback for the same reason).
-        styleLayerIds = runCatching {
-            val json = patchedJson ?: carContext.assets.open("styles/liberty-roboto.json").bufferedReader().use { it.readText() }
-            val layers = org.json.JSONObject(json).getJSONArray("layers")
-            (0 until layers.length()).map { layers.getJSONObject(it).getString("id") }
-        }.getOrDefault(emptyList())
-        val opts = MapSnapshotter.Options(width, height)
-            .let { if (patchedJson != null) it.withStyleJson(patchedJson) else it.withStyle(look.uri) }
+        val asset = { runCatching { carContext.assets.open("styles/liberty-roboto.json").bufferedReader().use { it.readText() } }.getOrNull() }
+        val pick = pickFile(at)
+        if (pick != null) {
+            val base = app.vela.ui.map.MapFonts.offlineStyle(look, cached, asset)
+            val json = base?.let {
+                app.vela.offline.OfflineStyleJson.fromFiles(
+                    CarStyle.inject(it.json, traffic, twins = it.painted),
+                    pick.tiles,
+                    pick.maxZoom,
+                    glyphs = app.vela.offline.GlyphPackStore.glyphUrl(carContext),
+                    sprite = app.vela.offline.GlyphPackStore.spriteUrl(carContext),
+                )
+            }
+            if (base != null && json != null) return StylePlan(json, look.uri, pick.key, pick.file, plain = false, painted = base.painted, layerIds = layerIdsOf(json))
+            android.util.Log.w("VelaCar", "no style to draw the downloaded files with; streaming")
+        }
+        // The phone's runtime layers (the plaza and parking fills, the traffic raster) go into
+        // the JSON, since the snapshotter cannot add a layer once loaded. The twins belong to the
+        // Vela look: on another look nothing would color them, so only the traffic raster goes in.
+        val patched = cached?.let { CarStyle.inject(it, traffic, twins = look.painted) }
+        // The layer ids: the patched JSON's, else the bundled Liberty asset's (the same ids as the
+        // live style).
+        return StylePlan(
+            patched, look.uri, pick?.key ?: STREAM_KEY, null, plain = patched == null, painted = look.painted,
+            layerIds = (patched ?: asset())?.let { layerIdsOf(it) }.orEmpty(),
+        )
+    }
+
+    private fun layerIdsOf(json: String): List<String> = runCatching {
+        val layers = org.json.JSONObject(json).getJSONArray("layers")
+        (0 until layers.length()).map { layers.getJSONObject(it).getString("id") }
+    }.getOrDefault(emptyList())
+
+    private fun createSnapshotter(plan: StylePlan, w: Int, h: Int) {
+        loadedPlain = plan.plain
+        loadedKey = plan.key
+        loadedFile = plan.file
+        fromFiles = plan.file != null
+        stylePainted = plan.painted
+        styleLayerIds = plan.layerIds
+        lastSwapMs = android.os.SystemClock.elapsedRealtime()
+        holdEngineOnline(fromFiles)
+        android.util.Log.i("VelaCar", if (fromFiles) "map drawn from the downloaded files" else "map streamed")
+        val opts = MapSnapshotter.Options(w, h)
+            .let { if (plan.json != null) it.withStyleJson(plan.json) else it.withStyle(plan.uri) }
             .withPixelRatio(1.0f)
             .withLogo(false)
         themed = false
         trafficShown = null; fuelOnlyShown = null
-        snapshotter = runCatching { QuietSnapshotter(carContext, opts) }.getOrNull()?.also { s2 ->
-            // Vela's own palette on the car map (the same applyMapTheme the phone runs): until
-            // 2026-09-21 the car drew stock Liberty under a darkening color filter, which read as
-            // "a weird theme that is not ours" (user). This observer is a backstop: for a JSON style
-            // it never fires (the style parses before setObserver runs), so the palette actually
-            // goes on from the first snapshot callback in requestRender.
-            s2.setObserver(object : MapSnapshotter.Observer {
-                override fun onDidFinishLoadingStyle() {
-                    applyTheme(s2)
-                    requestRender()
-                }
-                override fun onStyleImageMissing(id: String) {}
-            })
-        }
-        snapWidth = width; snapHeight = height
+        snapshotter = runCatching { QuietSnapshotter(carContext, opts) }
+            .onFailure { android.util.Log.w("VelaCar", "snapshotter failed: ${it.javaClass.simpleName}") }
+            .getOrNull()?.also { s2 ->
+                // Vela's own palette on the car map (the same applyMapTheme the phone runs). This
+                // observer is a backstop: for a JSON style it never fires (the style parses before
+                // setObserver runs), so the palette goes on from the first snapshot in requestRender.
+                s2.setObserver(object : MapSnapshotter.Observer {
+                    override fun onDidFinishLoadingStyle() {
+                        applyTheme(s2)
+                        requestRender()
+                    }
+                    override fun onStyleImageMissing(id: String) {}
+                })
+            }
+        snapWidth = w; snapHeight = h
         requestRender()
+    }
+
+    /**
+     * MapLibre holds every HTTP request, with no timeout, while its connectivity receiver (started
+     * by the phone's map view) says there is no network. The file tiles are HTTP requests that
+     * [app.vela.offline.LocalBasemapTiles] answers on the phone, so while the car draws from the
+     * files the engine is told it is connected. Cleared when the car streams again, loses its
+     * surface or stops.
+     */
+    private fun holdEngineOnline(on: Boolean) {
+        if (on == forcedOnline) return
+        forcedOnline = on
+        runCatching { MapLibre.setConnected(if (on) true else null) }
+    }
+
+    /** Every [BASEMAP_CHECK_MS], the source the map should draw from: streamed with internet, else
+     *  the downloaded file the view is in. A change rebuilds the snapshotter, at most once per
+     *  [BASEMAP_SWAP_MS]. */
+    private fun startBasemapWatch() {
+        basemapJob?.cancel()
+        if (basemapStore == null) return
+        basemapJob = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(BASEMAP_CHECK_MS)
+                if (surface == null || snapshotter == null || buildJob?.isActive == true) continue
+                val at = center
+                val want = withContext(Dispatchers.IO) { runCatching { pickFile(at)?.key ?: STREAM_KEY }.getOrNull() } ?: continue
+                if (want == loadedKey) continue
+                if (android.os.SystemClock.elapsedRealtime() - lastSwapMs < BASEMAP_SWAP_MS) continue
+                android.util.Log.i("VelaCar", if (want == STREAM_KEY) "internet back: streaming the map" else "no internet: drawing the downloaded files")
+                rebuild()
+            }
+        }
+    }
+
+    /** A new snapshotter on the current surface, for a new style. */
+    private fun rebuild() {
+        runCatching { snapshotter?.cancel() }
+        snapshotter = null
+        snapWidth = 0; snapHeight = 0
+        rendering = false; dirty = false
+        surface?.let { onSurfaceAvailable(SurfaceContainer(it, width, height, carContext.resources.displayMetrics.densityDpi)) }
     }
 
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         runCatching { onSurfaceGone?.invoke() }
         runCatching { surface?.release() }
         surface = null
+        buildJob?.cancel()
         runCatching { snapshotter?.cancel() }
         snapshotter = null
         snapWidth = 0; snapHeight = 0
         lastSnapshot = null
-        rendering = false; dirty = false // the canceled snapshot's callback won't fire — unstick the flag
+        loadedKey = null
+        holdEngineOnline(false)
+        rendering = false; dirty = false // the canceled snapshot's callback will not fire: unstick the flag
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) { visible = Rect(visibleArea); reframeIfFitChanged(); requestRender() }
@@ -827,7 +1029,8 @@ class CarMapRenderer(
         val host = app.vela.ui.map.SnapshotterHost(s, styleLayerIds)
         val ok = runCatching {
             // The Vela look takes the palette; another OpenFreeMap look keeps its own, as on the phone.
-            if (app.vela.ui.MapLook.style.value.painted) app.vela.ui.map.applyMapTheme(
+            // Offline, the Liberty asset standing in for a look with no cache is painted as Vela's.
+            if (stylePainted) app.vela.ui.map.applyMapTheme(
                 host,
                 dark = night,
                 amoled = night && app.vela.ui.theme.AppTheme.mode.value == app.vela.ui.theme.ThemeMode.AMOLED,
@@ -919,8 +1122,25 @@ class CarMapRenderer(
                 lastSnapshot = result
                 draw(result, bearingUsed, clip)
                 if (dirty) { dirty = false; requestRender() }
-            }, { rendering = false })
+            }, { err ->
+                rendering = false
+                logSnapshotFailure(err)
+            })
         }.onFailure { rendering = false }
+    }
+
+    private var failLoggedMs = 0L
+    private var failLogged = ""
+
+    /** A failed snapshot draws nothing, so the screen keeps its last frame, or stays black before
+     *  the first. Why goes to the log, once per [FAIL_LOG_MS] for the same reason. */
+    private fun logSnapshotFailure(err: String?) {
+        val why = scrubReason(err)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (why == failLogged && now - failLoggedMs < FAIL_LOG_MS) return
+        failLogged = why
+        failLoggedMs = now
+        android.util.Log.w("VelaCar", "snapshot failed (${if (fromFiles) "downloaded files" else "streamed"}): $why")
     }
 
     private var trafficShown: Boolean? = null
@@ -940,19 +1160,16 @@ class CarMapRenderer(
     private fun reloadIfPatched(): Boolean {
         if (!loadedPlain || reloadedForPatched || !patchedStyleReady() || surface == null) return false
         reloadedForPatched = true
-        runCatching { snapshotter?.cancel() }
-        snapshotter = null
-        snapWidth = 0; snapHeight = 0
-        rendering = false; dirty = false
-        surface?.let { onSurfaceAvailable(SurfaceContainer(it, width, height, carContext.resources.displayMetrics.densityDpi)) }
+        rebuild()
         return true
     }
 
     /** The style's switchable layers, set when their state changes: Google's traffic raster with
      *  no route when the phone's Traffic layer is on (and Google is allowed), as the phone shows
-     *  it; and the basemap's place icons cut to fuel during a drive, as on the phone. */
+     *  it, never while the map draws from the downloaded files; and the basemap's place icons cut
+     *  to fuel during a drive, as on the phone. */
     private fun applyOverlays(s: MapSnapshotter, nav: Boolean) {
-        val traffic = app.vela.ui.Traffic.on.value && !app.vela.ui.GoogleFree.on.value && !nav
+        val traffic = app.vela.ui.Traffic.on.value && !app.vela.ui.GoogleFree.on.value && !nav && !fromFiles
         if (traffic != trafficShown) {
             trafficShown = traffic
             runCatching {

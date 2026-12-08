@@ -41,7 +41,8 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
   or guidance logic of its own. [Chapter 4](04-navigation.md) covers the drive.
 - The map is the phone's Liberty style on OpenFreeMap vector tiles, with the Roboto-patched style
   file when the phone has one, rendered by MapLibre on the phone. Tiles inside a downloaded region
-  are read from that file through the phone map's hook (`LocalBasemapTiles`).
+  are read from that file through the phone map's hook (`LocalBasemapTiles`). With no internet the
+  whole map comes from the downloaded files ([chapter 8](08-offline.md)).
 - Routes come from the phone's directions call ([chapter 5](05-routing.md)). Search and nearby
   places come from the phone's search ([chapter 6](06-search.md)).
 - Lights, stop signs, level crossings, speed humps and speed cameras along the route come from the
@@ -159,6 +160,29 @@ carry the phone's layer ids, so the palette colors them the same way. The traffi
 with no route when the phone's Traffic layer is on, as on the phone, and the place icon tiers take
 the phone's filters (no vegetation icons; fuel only during a drive). Until the patched style exists
 on a fresh install, the plain style URL loads without any of this.
+
+### The map with no internet
+
+A snapshot fails whole when any tile, font range or icon sheet fails to load, and a failed
+snapshot draws nothing, so with no internet a streamed style leaves the car screen black. The car
+map then draws the downloaded files, as the phone map does. Before it builds a snapshotter, the
+renderer asks whether the network has reached the internet (a car Wi-Fi with
+no data counts as offline, as on the phone) and, if not, which downloaded file the view is in,
+by the phone's own offline pick. The style is the phone's offline style with the car layers added,
+then rewritten so that it needs nothing from the network: fonts and icons from the files the
+phone uses offline, Natural Earth's relief and the traffic raster dropped, and the vector tiles
+from an address no network serves, which the phone's tile hook answers from the downloaded files
+(the region whose outline holds the tile, the file picked for the view, the world file, or an
+empty tile). The snapshotter cannot mount a file the way the phone map does, because it cannot
+take layers out and put them back, and it cannot add a source to a style handed over as text.
+
+MapLibre holds every web request while its connectivity receiver says there is no network, and
+the answered tiles are web requests as far as it knows, so while the car draws from the files it
+tells MapLibre the network is up. Every 4 s the renderer asks the two questions again and rebuilds
+the snapshotter when the answer changes, at most once every 10 s: back on the streamed map when the
+internet returns, or onto the next file when the view moves into another downloaded region. The
+rules are in [SPEC 7.5](../../SPEC.md#75-offline-basemap-rules) and
+[SPEC 10.6](../../SPEC.md#106-android-auto).
 
 Only the part of the route and the lights, signs and cameras that can land on the snapshot are
 projected onto it (`CarViewBox`, the ground at the bitmap's corners with a margin): each

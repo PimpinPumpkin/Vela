@@ -176,6 +176,12 @@ map's source:
 Labels need the glyph pack on the phone, because a labeled tile never completes while a
 remote font host fails to answer.
 
+The car screen makes the same pick but cannot mount the file. It keeps the style's own tile
+source and points it at an address that `LocalBasemapTiles` answers from the files: the region
+whose boundary holds the tile, else the picked file, else the world floor, else an empty tile.
+Inside the downloaded regions' boundaries that draws a neighbor too. [Chapter 10](10-android-auto.md)
+has the rest.
+
 The places layer (`PmtilesRegionStore.sourcesFor`) mounts every installed archive whose box
 touches the view, nearest first, at most `MAX_MOUNTED` (8), minus any nested inside another,
 which would draw the overlap twice.

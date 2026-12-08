@@ -416,6 +416,11 @@ signed file the app fetches at launch (SPEC 11).
   through `ViewFetch`, which leaves a request that is out to land for up to 15 s.
 - A SurfaceView's window hole does not follow a Compose resize. Recreate the view.
 - An interceptor on MapLibre's HTTP client is installed after `MapLibre.getInstance`.
+- MapLibre holds every HTTP request, with no timeout, while its connectivity receiver says there
+  is no network, a request an interceptor would answer included. `MapLibre.setConnected(true)`
+  lifts the hold and `setConnected(null)` hands it back to the receiver.
+- A `MapSnapshotter` given a JSON style adds the style builder's sources inside its constructor,
+  before its native object exists, and the add throws. Write the source into the JSON.
 - The pmtiles path never cold-fetches a tile two or more levels under the camera. A layer
   whose archive stops at z17 arms at z17 and gates visibility by opacity.
 - A streamed `pmtiles://https://` source goes through `StreamedPmtiles` (`overlaySource`), never
