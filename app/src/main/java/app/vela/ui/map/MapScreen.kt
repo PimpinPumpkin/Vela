@@ -5620,31 +5620,15 @@ private fun InfoCard(
     modifier: Modifier = Modifier,
     pillLabel: String? = null,
     onPill: (() -> Unit)? = null,
-    // Self-dismissing after this long: the dismiss becomes an X pill whose draining fill is the clock
-    // (CountdownCloseButton), as on the faster-route card; focus anywhere on the card (reaching
-    // for it with keys) freezes it. Null = stays put, with the text dismiss.
+    // Self-dismissing after this long: the buttons become Google Maps' timed-prompt pills and the
+    // dismiss carries the clock (TimedPromptButton); focus anywhere on the card (reaching for it
+    // with keys) freezes it. Null = stays put, with the text dismiss.
     autoMs: Long? = null,
 ) {
     // Fixed sheet palette so this banner reads as the same gray as the place sheet
     // and results list, not a wallpaper-tinted Material card.
     val dark = isAppInDarkTheme()
     var held by remember(body) { mutableStateOf(false) }
-    // The dismiss: a text button on a card that stays, the countdown X on one that goes by itself.
-    val dismissButton: @Composable () -> Unit = {
-        if (autoMs != null) {
-            app.vela.ui.CountdownCloseButton(
-                durationMs = autoMs,
-                onClose = onAction,
-                onTimeout = onAction,
-                restartKey = body,
-                held = held,
-                tint = SheetPalette.ink(dark),
-                container = SheetPalette.bg(dark),
-            )
-        } else {
-            TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
-        }
-    }
     // The view model's own clear of a flashed status waits while the card holds focus.
     androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
@@ -5652,7 +5636,54 @@ private fun InfoCard(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
-        if (pillLabel != null && onPill != null) {
+        if (autoMs != null) {
+            // A card that goes by itself: text, then the dismiss pill with the clock on it, and the
+            // action pill beside it at the same width.
+            val clock = app.vela.ui.rememberPromptCountdown(autoMs, onAction, restartKey = body, held = held)
+            val dismiss: @Composable (Modifier) -> Unit = { m ->
+                app.vela.ui.TimedPromptButton(
+                    label = actionLabel,
+                    onClick = onAction,
+                    countdown = clock,
+                    modifier = m,
+                    ink = SheetPalette.ink(dark),
+                    card = SheetPalette.bg(dark),
+                )
+            }
+            val text: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
+                    Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
+                    Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
+                }
+            }
+            if (pillLabel != null && onPill != null) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    text(Modifier)
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        dismiss(Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        app.vela.ui.TimedPromptButton(
+                            label = pillLabel,
+                            onClick = onPill,
+                            countdown = null,
+                            modifier = Modifier.weight(1f),
+                            primary = true,
+                            ink = SheetPalette.ink(dark),
+                            card = SheetPalette.bg(dark),
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    text(Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    dismiss(Modifier)
+                }
+            }
+        } else if (pillLabel != null && onPill != null) {
             // With a primary action the card takes the UpdateCard layout: text block, then a
             // trailing row of quiet-dismiss + filled pill (reads by shape/fill, color-blind safe).
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
@@ -5663,20 +5694,18 @@ private fun InfoCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The text dismiss leads the pill; the countdown X pill follows it, as on the
-                    // faster-route card.
-                    if (autoMs == null) { dismissButton(); Spacer(Modifier.width(4.dp)) }
+                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
+                    Spacer(Modifier.width(4.dp))
                     Button(
                         onClick = onPill,
                         shape = CircleShape,
                         modifier = Modifier.dpadHighlight(CircleShape),
                     ) { Text(pillLabel) }
-                    if (autoMs != null) { Spacer(Modifier.width(8.dp)); dismissButton() }
                 }
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (autoMs != null) 8.dp else 16.dp),
+                Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -5684,7 +5713,7 @@ private fun InfoCard(
                     Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
                     Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
                 }
-                dismissButton()
+                TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
             }
         }
     }
@@ -5945,43 +5974,44 @@ private fun FasterRouteCard(
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            // The clock goes on the control that acts at zero: a fill across Switch when the
-            // route will be taken, a fill draining out of the X pill when the offer will be
-            // dismissed. The other control is plain: the filled pill, or the outlined X pill. The
-            // X keeps an explicit contrast pair: under Material You a
-            // primary control can land on the same pastel as the card (the old "No" all but
-            // vanished, user 2026-07-14); onSecondaryContainer is guaranteed against
-            // secondaryContainer.
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            // Google Maps' timed prompt: two pills at the same width, Dismiss then Switch, and the
+            // clock on the one that acts at zero (TimedPromptButton). The quiet pill is drawn from
+            // the card's own colors: under Material You a primary-container pill can land on the
+            // same pastel as the card (the old "No" all but vanished, user 2026-07-14).
             val clock = app.vela.ui.rememberPromptCountdown(
                 durationMs = autoMs,
                 onTimeout = if (take) onSwitch else onDismiss,
                 restartKey = offerKey to autoAccept,
                 held = held,
             )
-            app.vela.ui.CountdownPillButton(
-                label = stringResource(R.string.mapscreen_switch),
-                onClick = onSwitch,
-                countdown = clock.takeIf { take },
-            )
-            app.vela.ui.CountdownCloseButton(
-                countdown = clock.takeIf { !take },
-                onClose = onDismiss,
-                modifier = Modifier.padding(start = 8.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                container = app.vela.ui.theme.mapCardContainer(),
-            )
+            val ink = MaterialTheme.colorScheme.onSecondaryContainer
+            val card = app.vela.ui.theme.mapCardContainer()
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.vela.ui.TimedPromptButton(
+                    label = stringResource(R.string.mapscreen_dismiss),
+                    onClick = onDismiss,
+                    countdown = clock.takeIf { !take },
+                    modifier = Modifier.weight(1f),
+                    ink = ink,
+                    card = card,
+                )
+                Spacer(Modifier.width(8.dp))
+                app.vela.ui.TimedPromptButton(
+                    label = stringResource(R.string.mapscreen_switch),
+                    onClick = onSwitch,
+                    countdown = clock.takeIf { take },
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                    ink = ink,
+                    card = card,
+                )
+            }
         }
     }
 }

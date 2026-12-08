@@ -571,25 +571,22 @@ the app's language, a place closing before you arrive, "what is my ETA") go away
 The time left is drawn on the control whose action happens when it runs out, so there is no
 number to read at speed.
 
-- A prompt that is dismissed at the end shows its X in a pill that starts filled in a gray of
-  the card's own ink and drains from its far edge back to its start (`CountdownCloseButton`).
-  The prompt goes when it is empty. The X is drawn in the card's color on the fill and in its ink
-  on what has drained. That is every heads-up card, the stop offer, and a faster route that
-  will not be taken: "Take faster routes automatically" off, or a saving under "Only when it
-  saves at least".
-- A faster route that will be taken shows Switch as a pale pill outlined in the primary color,
-  which fills with that color from its start edge; the route is taken when it is full
-  (`CountdownPillButton`). That is how Android Auto draws a timed button. The label is drawn in
-  the pale part's own ink and again in the fill's, so it reads on both. It is in the theme's
-  primary color, so it follows the wallpaper under Material You. The X beside it is a plain
-  outlined pill.
-- The colors are measured against each card in both themes and in Material You's tones; the
-  numbers are in SPEC 10.2.
+- The buttons are Google Maps' timed-prompt buttons: pills 56 dp tall at the same width, the
+  quiet one first and the action, filled in the theme's primary color, after it. Labels can take
+  two lines (`TimedPromptButton`).
+- The clock is a faint shade of the card's text color, 16% as in Google Maps, that runs across
+  the counting pill from its start edge. The prompt acts when it reaches the far edge.
+- It goes on Dismiss on every heads-up card, the stop offer, and a faster route that will not be
+  taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least".
+  It goes on Switch on a faster route that will be taken.
+- The quiet pill is the card's own text color at 10% over the card, so it stays visible on the
+  pastel faster-route card and under Material You.
+- The colors are measured against each card in both themes; the numbers are in SPEC 10.2.
 - The timing is each prompt's own: 10 seconds for the faster route and the ETA answer, 15 for
   the voice and closing cards, 10 or 25 for the stop offer ([chapter 4](04-navigation.md)).
 - It counts real time, whatever the system's animation speed. With "Remove animations" on, the
-  fills move once a second.
-- TalkBack reads "Dismiss, closes in 8 seconds" or "Switch, automatically in 8 seconds". With
+  shade moves once a second.
+- TalkBack reads "Dismiss, automatically in 8 seconds" or "Switch, automatically in 8 seconds". With
   keys each takes focus like any button, and focus on the faster-route or heads-up card stops
   its clock.
 - A heads-up card that stays until it is answered (no voice installed at all) keeps its text
@@ -612,8 +609,8 @@ above a 3-button navigation bar, so its buttons stay in reach.
   the place, fetched within `NAV_DETOUR_TIMEOUT_MS = 8_000`, against the drive's live remaining
   time. A difference under 20 seconds or over 3 hours shows no figure.
 - Only the card's buttons change the drive, so a stray touch at speed reroutes nobody.
-- The card dismisses itself after 10 seconds, 25 on a phone driven by keys, with the fill
-  draining out of its X pill as the clock, and goes when the drive ends.
+- The card has Dismiss and Add stop pills under the name. It dismisses itself after 10 seconds, 25
+  on a phone driven by keys, with the clock on Dismiss, and goes when the drive ends.
 - Within `NAV_STOP_MATCH_M = 60` m of a stop still ahead, the card also offers "Remove stop".
 
 ### Driving mode

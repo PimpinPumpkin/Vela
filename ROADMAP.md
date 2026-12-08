@@ -537,10 +537,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### The drive's map
 
-- The countdown on prompts that close themselves (SPEC 10.2, `PromptCountdown`): the fill
-  draining out of the X pill, and the fill across Switch on a faster route that will be taken.
-  The X pill seen on the heads-up card on an Android 14 emulator, light and dark. Check on a phone that both move smoothly, that Switch reads in Material You colors,
-  and that a real faster-route offer still resolves at ten seconds.
+- The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
+  Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
+  emulator, light and dark. Check on a phone that the shade moves smoothly and is visible enough
+  (1.11:1 on Switch in dark), that the pills read in Material You colors, and that a real
+  faster-route offer still resolves at ten seconds.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles

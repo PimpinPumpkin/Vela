@@ -234,8 +234,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Only when it saves at least" (Any, 3, 5 or 10 minutes) limits that to offers that save that
   much. A smaller offer still shows and can be taken by a tap.
 - A prompt that goes away by itself (a faster route, a tapped stop, a heads-up) shows the time
-  left on the button that acts when it runs out: Switch fills up on a faster route that will be
-  taken, otherwise the X button is a pill whose fill drains away.
+  left as Google Maps does: a shade runs across the button that acts when it runs out, Switch on
+  a faster route that will be taken, otherwise Dismiss.
 - The route line is colored by congestion, and the colors ahead follow each traffic re-check
   during a drive. Near the car a jam stays until two re-checks in a row leave it out and eases a
   level at a time, so the line under you does not flicker. "Road behind you" keeps the driven

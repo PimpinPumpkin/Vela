@@ -1608,8 +1608,8 @@ fun ArrivalSummary(
  * while driving only OFFERS it; this card's button is the second tap that changes the drive, which
  * is the whole point: one stray touch at speed must not re-route you.
  *
- * The card takes itself away. [autoDismissMs] drains the fill out of the X pill
- * ([app.vela.ui.CountdownCloseButton]) and calls [onDismiss] at zero, so an offer the driver
+ * The card takes itself away. [autoDismissMs] runs a shade across the Dismiss pill
+ * ([app.vela.ui.TimedPromptButton]) and calls [onDismiss] at zero, so an offer the driver
  * ignores cannot sit over the map for the rest of the drive; the countdown restarts with
  * [offerKey], which changes on every tap. Key paths get a longer window from the caller, and the
  * countdown stops while focus is on the card.
@@ -1642,49 +1642,55 @@ fun NavStopOffer(
         tonalElevation = 3.dp,
         shadowElevation = 6.dp,
     ) {
-        Row(
-            Modifier.padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
+        Column(Modifier.padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (meta.isNotBlank()) {
                 Text(
-                    name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
+                    meta,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                if (meta.isNotBlank()) {
-                    Text(
-                        meta,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            }
+            // Google Maps' timed prompt: pills at the same width under the name, the clock on
+            // Dismiss. Restarts on a new offer only: a recomposition while the same offer is up (a
+            // speedo tick, the detour figure landing) must not give the driver back their ten seconds.
+            val clock = app.vela.ui.rememberPromptCountdown(autoDismissMs, onDismiss, restartKey = offerKey, held = held)
+            val card = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.vela.ui.TimedPromptButton(
+                    label = stringResource(R.string.mapscreen_dismiss),
+                    onClick = onDismiss,
+                    countdown = clock,
+                    modifier = Modifier.weight(1f),
+                    card = card,
+                )
+                if (onRemove != null) {
+                    Spacer(Modifier.width(8.dp))
+                    app.vela.ui.TimedPromptButton(
+                        label = stringResource(R.string.nav_stop_offer_remove),
+                        onClick = onRemove,
+                        countdown = null,
+                        modifier = Modifier.weight(1f),
+                        card = card,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
+                app.vela.ui.TimedPromptButton(
+                    label = stringResource(R.string.nav_stop_offer_add),
+                    onClick = onAdd,
+                    countdown = null,
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                    card = card,
+                )
             }
-            Spacer(Modifier.width(10.dp))
-            if (onRemove != null) {
-                androidx.compose.material3.TextButton(
-                    onClick = onRemove,
-                    modifier = Modifier.dpadHighlight(RoundedCornerShape(20.dp)),
-                ) { Text(stringResource(R.string.nav_stop_offer_remove)) }
-            }
-            androidx.compose.material3.Button(
-                onClick = onAdd,
-                modifier = Modifier.dpadHighlight(RoundedCornerShape(20.dp)),
-            ) { Text(stringResource(R.string.nav_stop_offer_add)) }
-            // Restarts on a new offer only: a recomposition while the same offer is up (a speedo
-            // tick, the detour figure landing) must not give the driver back their ten seconds.
-            app.vela.ui.CountdownCloseButton(
-                durationMs = autoDismissMs,
-                onClose = onDismiss,
-                onTimeout = onDismiss,
-                modifier = Modifier.padding(start = 8.dp),
-                restartKey = offerKey,
-                held = held,
-                container = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-            )
         }
     }
 }
