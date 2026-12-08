@@ -683,10 +683,10 @@ is said in full. The new route's turns you have already made are done: a recheck
 before a corner can land just after it, and the line at the turn, with its buzz, would come for
 a turn already behind you. A stop already announced stays announced.
 
-The offer is a card with Dismiss and Switch pills, after a rising two-note chime and a spoken
+The offer is a card with an X pill and a Switch pill, after a rising two-note chime and a spoken
 line, and it lasts ten seconds. The time left is drawn on the pill that acts at zero
 ([chapter 11](11-drive-chrome.md)): a shade runs across Switch when the route will be taken, and
-across Dismiss when the offer will be dismissed. Focus anywhere on the card stops
+across the X when the offer will be dismissed. Focus anywhere on the card stops
 the clock, which gives a phone driven by keys the time it needs. At zero the route is taken.
 With "Take faster routes automatically" off, the offer is dismissed at zero. Under that switch,
 "Only when it saves at least" (Any, 3, 5 or 10 minutes) sets the least saving that is taken at

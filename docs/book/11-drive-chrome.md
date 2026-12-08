@@ -571,14 +571,14 @@ before you arrive, "what is my ETA") go away by themselves.
 The time left is drawn on the control whose action happens when it runs out, so there is no
 number to read at speed.
 
-- The buttons are Google Maps' timed-prompt buttons: pills 56 dp tall at the same width, the
-  quiet one first and the action, filled in the theme's primary color, after it. Labels can take
-  two lines (`TimedPromptButton`).
+- The buttons are Google Maps' timed-prompt buttons, pills 56 dp tall (`TimedPromptButton`). The
+  dismiss is a short quiet pill with an X, first. The action, filled in the theme's primary color,
+  takes the rest of the row, and its label can take two lines.
 - The clock is a shade that runs across the counting pill from its start edge. The prompt acts
   when it reaches the far edge. Google Maps uses a fixed 16% shade, which all but vanished on the
   pale Switch in dark mode. Vela darkens or lightens each pill away from its label, at least 16%
   and as much as it takes to stand 1.6:1 off the pill, so the label only gets easier to read.
-- It goes on Dismiss on every heads-up card, the stop offer, and a faster route that will not be
+- It goes on the X on every heads-up card, the stop offer, and a faster route that will not be
   taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least".
   It goes on Switch on a faster route that will be taken.
 - The quiet pill is the card's own text color at 10% over the card, so it stays visible on the
@@ -593,7 +593,7 @@ number to read at speed.
   its clock.
 - A heads-up card about a voice stays until it is answered, since the drive is silent until
   then: no voice installed at all, or none for the language directions are spoken in. Its
-  Dismiss and download pills have no clock.
+  X and Download pills have no clock.
 
 ### Stops during the drive
 
@@ -612,8 +612,8 @@ above a 3-button navigation bar, so its buttons stay in reach.
   the place, fetched within `NAV_DETOUR_TIMEOUT_MS = 8_000`, against the drive's live remaining
   time. A difference under 20 seconds or over 3 hours shows no figure.
 - Only the card's buttons change the drive, so a stray touch at speed reroutes nobody.
-- The card has Dismiss and Add stop pills under the name. It dismisses itself after 10 seconds, 25
-  on a phone driven by keys, with the clock on Dismiss, and goes when the drive ends.
+- The card has an X and an Add stop pill under the name. It dismisses itself after 10 seconds, 25
+  on a phone driven by keys, with the clock on the X, and goes when the drive ends.
 - Within `NAV_STOP_MATCH_M = 60` m of a stop still ahead, the card also offers "Remove stop".
 
 ### Driving mode

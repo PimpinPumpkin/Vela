@@ -3796,9 +3796,9 @@ level` to its note, and `(the car crawling)` while the car crawls; one that chan
 else notes `recheck: traffic ahead kept from ...` with the count. Counts only. The trip's `eta:`
 note counts stretches the same way (`Route.stretchesAhead`).
 
-The offer resolves itself over 10 s. The card has Dismiss and Switch pills at the same width, and
-the time left is drawn on the one that acts at zero (`TimedPromptButton`, 10.2): on Switch when
-the route will be taken, on Dismiss when the offer will be dismissed. Focus anywhere on the card
+The offer resolves itself over 10 s. The card has an X pill to dismiss and a Switch pill across
+the rest of the row, and the time left is drawn on the one that acts at zero (`TimedPromptButton`,
+10.2): on Switch when the route will be taken, on the X when the offer will be dismissed. Focus anywhere on the card
 freezes the clock until focus leaves. At zero the route is
 taken, or dismissed when `FasterRouteAuto` (pref `faster_route_auto`) is off. With it on,
 `FasterRouteAuto.minSave` (pref `faster_route_min_save`: 0 for any, 3, 5 or 10 minutes) is the
@@ -5260,9 +5260,9 @@ bar.
   live remaining time. The candidate goes last in the waypoint list, where `addStopDuringNav`
   puts it. A difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
   figure. The fetch changes nothing in the session.
-- The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown on its Dismiss pill
-  (`TimedPromptButton`, 10.2). Dismiss, Remove stop (when the place is already a stop) and Add
-  stop sit under the name at the same width. Focus anywhere on the card freezes the countdown
+- The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown on its X pill
+  (`TimedCloseButton`, 10.2). The X, Remove stop (when the place is already a stop) and Add stop
+  sit under the name, the two action pills sharing the rest of the row. Focus anywhere on the card freezes the countdown
   until focus leaves, as on the faster-route card. The countdown is keyed on `navTapOfferTick`, which every offer
   bumps, since a second tap on the same place leaves the state equal.
 - The offer ends with the drive, however it ends (an arrival, End on the phone, the notification
@@ -8595,10 +8595,11 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   library says which language directions are spoken in and which one the voice needs
   (`VoiceRow`, issue 701).
 - `showStatus` cards dismiss after `STATUS_AUTO_MS` (10 s), frozen while focused. Their
-  dismiss is a Dismiss pill with the clock on it (`InfoCard(autoMs)`, `TimedPromptButton`, 10.2),
+  dismiss is an X pill with the clock on it (`InfoCard(autoMs)`, `TimedCloseButton`, 10.2),
   beside the text. A card with a fix (`statusVoiceAction`) stays until it is answered. A card
-  with an action pill has its Dismiss and the action as pills at the same width under the text,
-  with the clock on Dismiss when it goes by itself.
+  with an action pill has the X and the action pill under the text, the action across the rest of
+  the row, with the clock on the X when it goes by itself. A card that stays has the X with no
+  clock.
   `flashStatus` cards count down over their own duration. The view model's own clear of a flashed
   card waits while the card has focus (`StatusHold`), then leaves it to the card's clock, and
   clears it one duration later only if the card is no longer drawn.
@@ -8990,9 +8991,11 @@ reuses it.
   tap-to-stop offer) has Google Maps' timed-prompt buttons (`TimedPromptButton`,
   `ui/PromptCountdown.kt`), and the time left is drawn on the button whose action happens at
   zero, whichever that is. One `PromptCountdown` per prompt (`rememberPromptCountdown`) drives it.
-  - Each button is a pill 56 dp tall, its label `titleSmall` on up to two lines. The buttons of a
-    prompt sit in a row at the same width, 8 dp apart, the quiet one first. The action is the
-    filled `primary` pill. The quiet pill is the card's on-color at 10% over the card, a step off
+  - Each button is a pill 56 dp tall, its label `titleSmall` on up to two lines. The dismiss is
+    the quiet pill with an X, 80 dp wide (`TimedCloseButton`); its label ("Dismiss", "Got it") is
+    for TalkBack only. It comes first, and the action pills share the rest of the row, 8 dp apart.
+    Google Maps writes "No thanks" on a pill as wide as the action; the X leaves a long action
+    label (a voice download with its name and size) room for one line. The action is the filled `primary` pill. The quiet pill is the card's on-color at 10% over the card, a step off
     whatever color the card is, so it never matches the card under Material You.
   - The clock is a shade that runs across the counting pill from its start edge, under the label.
     The prompt acts when it reaches the far edge. Google Maps 26.46 draws its prompt timer the same

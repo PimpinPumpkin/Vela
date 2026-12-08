@@ -1658,17 +1658,16 @@ fun NavStopOffer(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
-            // Google Maps' timed prompt: pills at the same width under the name, the clock on
-            // Dismiss. Restarts on a new offer only: a recomposition while the same offer is up (a
+            // Google Maps' timed prompt under the name: the dismiss as an X pill carrying the clock,
+            // then the action pills at the same width. Restarts on a new offer only: a recomposition while the same offer is up (a
             // speedo tick, the detour figure landing) must not give the driver back their ten seconds.
             val clock = app.vela.ui.rememberPromptCountdown(autoDismissMs, onDismiss, restartKey = offerKey, held = held)
             val card = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                app.vela.ui.TimedPromptButton(
+                app.vela.ui.TimedCloseButton(
                     label = stringResource(R.string.mapscreen_dismiss),
                     onClick = onDismiss,
                     countdown = clock,
-                    modifier = Modifier.weight(1f),
                     card = card,
                 )
                 if (onRemove != null) {

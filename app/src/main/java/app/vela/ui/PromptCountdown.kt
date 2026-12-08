@@ -3,7 +3,9 @@ package app.vela.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.vela.R
+import app.vela.ui.icons.Sym
 
 /**
  * The clock of a prompt that goes away by itself (the faster-route offer, the heads-up card, the
@@ -108,7 +112,8 @@ fun rememberPromptCountdown(
  * action, the app's filled pill in `primary`. Otherwise it is the quiet pill, [ink] at
  * [QUIET_ALPHA] over [card]. With a [countdown] a shade ([timerShade]) runs across the pill from its
  * start edge, and the prompt acts when it reaches the far edge. Only the button whose action
- * happens at zero carries it. [ink] is the card's on-color, and [card] its color.
+ * happens at zero carries it. [ink] is the card's on-color, and [card] its color. With an [icon]
+ * the pill shows the icon, and [label] is only what TalkBack reads.
  */
 @Composable
 fun TimedPromptButton(
@@ -119,6 +124,7 @@ fun TimedPromptButton(
     primary: Boolean = false,
     ink: Color = LocalContentColor.current,
     card: Color = MaterialTheme.colorScheme.surface,
+    icon: ImageVector? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg = if (primary) scheme.primary else ink.copy(alpha = QUIET_ALPHA).compositeOver(card)
@@ -151,24 +157,44 @@ fun TimedPromptButton(
                 contentDescription = spoken
                 role = Role.Button
             }
-            .defaultMinSize(minWidth = MIN_W_DP.dp, minHeight = HEIGHT_DP.dp)
+            .defaultMinSize(minWidth = (if (icon != null) ICON_W_DP else MIN_W_DP).dp, minHeight = HEIGHT_DP.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall,
-            color = fg,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
+        } else {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall,
+                color = fg,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
+
+/**
+ * The dismiss of a prompt: the quiet pill with an X, [ICON_W_DP] wide, so the action beside it
+ * gets the rest of the row. [label] is what TalkBack reads ("Dismiss", "Got it").
+ */
+@Composable
+fun TimedCloseButton(
+    label: String,
+    onClick: () -> Unit,
+    countdown: PromptCountdown?,
+    modifier: Modifier = Modifier,
+    ink: Color = LocalContentColor.current,
+    card: Color = MaterialTheme.colorScheme.surface,
+) = TimedPromptButton(label, onClick, countdown, modifier, primary = false, ink = ink, card = card, icon = Sym.Close)
 
 /** Google Maps' prompt button height. */
 private const val HEIGHT_DP = 56
 private const val MIN_W_DP = 96
+/** The X pill's width: wider than tall, so the time-left shade reads as a sweep. */
+private const val ICON_W_DP = 80
 /** The quiet pill: the card's on-color at this alpha over the card, a step off the card itself. */
 private const val QUIET_ALPHA = 0.10f
 

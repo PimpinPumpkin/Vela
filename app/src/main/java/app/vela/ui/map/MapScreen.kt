@@ -5635,12 +5635,12 @@ private fun InfoCard(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
-        // Google Maps' prompt buttons (TimedPromptButton): the dismiss carries the clock when the
-        // card goes by itself; a card with an action has the two pills at the same width under the
-        // text; a card that stays with nothing to do keeps a text dismiss.
+        // Google Maps' prompt buttons (TimedPromptButton), with the dismiss as an X pill
+        // (TimedCloseButton) that carries the clock when the card goes by itself. A card with an
+        // action has the X and the action pill under the text; one without has the X beside it.
         val clock = autoMs?.let { app.vela.ui.rememberPromptCountdown(it, onAction, restartKey = body, held = held) }
         val dismiss: @Composable (Modifier) -> Unit = { m ->
-            app.vela.ui.TimedPromptButton(
+            app.vela.ui.TimedCloseButton(
                 label = actionLabel,
                 onClick = onAction,
                 countdown = clock,
@@ -5659,7 +5659,7 @@ private fun InfoCard(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 text(Modifier)
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    dismiss(Modifier.weight(1f))
+                    dismiss(Modifier)
                     Spacer(Modifier.width(8.dp))
                     app.vela.ui.TimedPromptButton(
                         label = pillLabel,
@@ -5674,16 +5674,12 @@ private fun InfoCard(
             }
         } else {
             Row(
-                if (clock != null) Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp) else Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 text(Modifier.weight(1f))
-                if (clock != null) {
-                    Spacer(Modifier.width(12.dp))
-                    dismiss(Modifier)
-                } else {
-                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
-                }
+                Spacer(Modifier.width(12.dp))
+                dismiss(Modifier)
             }
         }
     }
@@ -5950,8 +5946,8 @@ private fun FasterRouteCard(
                 stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
                 style = MaterialTheme.typography.bodySmall,
             )
-            // Google Maps' timed prompt: two pills at the same width, Dismiss then Switch, and the
-            // clock on the one that acts at zero (TimedPromptButton). The quiet pill is drawn from
+            // Google Maps' timed prompt: the dismiss as an X pill, then Switch across the rest of the
+            // row, and the clock on the one that acts at zero (TimedPromptButton). The quiet pill is drawn from
             // the card's own colors: under Material You a primary-container pill can land on the
             // same pastel as the card (the old "No" all but vanished, user 2026-07-14).
             val clock = app.vela.ui.rememberPromptCountdown(
@@ -5963,11 +5959,10 @@ private fun FasterRouteCard(
             val ink = MaterialTheme.colorScheme.onSecondaryContainer
             val card = app.vela.ui.theme.mapCardContainer()
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                app.vela.ui.TimedPromptButton(
+                app.vela.ui.TimedCloseButton(
                     label = stringResource(R.string.mapscreen_dismiss),
                     onClick = onDismiss,
                     countdown = clock.takeIf { !take },
-                    modifier = Modifier.weight(1f),
                     ink = ink,
                     card = card,
                 )
