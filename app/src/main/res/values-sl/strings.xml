@@ -231,8 +231,8 @@
     <string name="settings_start_view_saved">Vela se bo odprla v tem pogledu.</string>
     <string name="settings_speed_display">Prikaži hitrost in omejitev hitrosti</string>
     <string name="settings_speed_display_hint">Med vožnjo na telefonu in zaslonu avtomobila prikaže vašo hitrost ter omejitev hitrosti</string>
-    <string name="settings_car_speed">Vaša hitrost na zaslonu avtomobila</string>
-    <string name="settings_car_speed_hint">Če je izklopljeno, zaslon avtomobila prikazuje samo omejitev hitrosti, saj ima vozilo svoj merilnik.</string>
+    <string name="settings_car_speed">Vaša trenutna hitrost na zaslonu</string>
+    <string name="settings_car_speed_hint">Če je izklopljeno, zaslon prikazuje samo omejitev hitrosti, saj ima vozilo svoj merilnik.</string>
     <string name="settings_places_shared_pack">Kraji pokrivajo celotno regijo %1$s (%2$s)</string>
     <string name="settings_routing_places_downloading">Shranjevanje krajev · %1$d%%</string>
     <string name="settings_get_places">Prenesi mesta</string>
@@ -601,7 +601,7 @@
     <string name="mapscreen_faster_route_title">Hitrejša pot</string>
     <string name="mapscreen_no">Ne</string>
     <string name="mapscreen_switch">Preklopi</string>
-    <string name="mapscreen_resume">Nadaljuj</string>
+    <string name="mapscreen_resume">Vrni se na zemljevid</string>
     <string name="mapscreen_your_destination">tvoj cilj</string>
     <string name="root_not_now">Ne zdaj</string>
     <string name="root_voice_title">Glas za govorno navigacijo</string>
@@ -617,7 +617,7 @@
     <string name="nav_voice_button">Govorna navodila: vklopljena, samo opozorila ali izklopljena</string>
     <string name="nav_steps">Navodila</string>
     <string name="nav_pause">Začasno ustavi vožnjo</string>
-    <string name="nav_resume">Nadaljuj vožnjo</string>
+    <string name="nav_resume">Nadaljuj z vožnjo</string>
     <string name="nav_paused">Začasno ustavljeno</string>
     <string name="nav_end">Končaj</string>
     <string name="nav_trip_time">Čas vožnje</string>
@@ -626,7 +626,7 @@
     <string name="steps_title">Navodila</string>
     <string name="steps_live_traffic">promet v živo</string>
     <string name="steps_close_cd">Zapri navodila</string>
-    <string name="steps_continue">Nadaljuj</string>
+    <string name="steps_continue">Naprej</string>
     <string name="welcome_tagline">Zemljevidi in navigacija brez Googla.</string>
     <string name="welcome_feature_no_tracking_title">Brez sledenja</string>
     <string name="welcome_feature_private_body">Brez računa, oglasov, analitike in strežnika Vela.</string>
@@ -658,7 +658,7 @@
     <string name="welcome_donate_dismiss">Morda pozneje</string>
     <string name="search_close_cd">Zapri iskanje</string>
     <string name="search_fill_cd">Vnesi v iskalno polje</string>
-    <string name="search_placeholder">Išči</string>
+    <string name="search_placeholder">Iščite tukaj</string>
     <string name="search_offline">Brez povezave</string>
     <string name="search_clear_cd">Počisti iskanje</string>
     <string name="search_settings_cd">Nastavitve</string>
@@ -869,11 +869,11 @@
     <string name="settings_font_choose">Izberi datoteko pisave …</string>
     <string name="settings_font_bad">Datoteke ni mogoče prebrati kot pisave.</string>
     <string name="settings_font_custom">Pisava po meri</string>
-    <string name="settings_traffic_lights">Semaforji in znaki STOP v navodilih</string>
+    <string name="settings_traffic_lights">Semaforji in znaki \"Stop\" v navodilih</string>
     <string name="settings_speeding_alert">Opozorilo o prekoračitvi hitrosti</string>
     <string name="settings_softkeys">Fizični funkcijski tipki</string>
     <string name="settings_softkeys_calibrate">Umeri funkcijski tipki</string>
-    <string name="settings_nav_tap_places">Izbiranje krajev med vožnjo (preizkusno)</string>
+    <string name="settings_nav_tap_places">Izbiranje mest med vožnjo (preizkusno)</string>
     <string name="settings_reviews_on_tap">Ocene naloži šele ob dotiku</string>
     <string name="settings_route_traffic_on_tap">Prometne podatke naloži šele ob dotiku</string>
     <string name="settings_photos_on_tap">Fotografije naloži šele ob dotiku</string>
@@ -1275,7 +1275,7 @@
     <string name="settings_turn_arrows_hint">Med vožnjo na poti prikazuje majhne puščice pri prihajajočih zavojih.</string>
     <string name="settings_route_bar_hint">Vrstica ob zemljevidu prikazuje promet in dogajanje na preostanku poti. Prikazuje samo podatke, ki jih Vela pozna: zastoje, semaforje, znake stop, železniške prehode, hitrostne ovire in radarje. Samo v pokončnem načinu.</string>
     <string name="settings_font_flex_hint">Google Sans Flex je odprto licencirana sorodna pisava Googlove pisave. Podpira latinične črke; za druge pisave se uporablja sistemska pisava.</string>
-    <string name="settings_traffic_lights_hint">Pri zavijanju omeni semafor ali znak STOP: »pri semaforju zavijte desno«, »pri znaku STOP zavijte levo«. Ni na voljo v vseh jezikih.</string>
+    <string name="settings_traffic_lights_hint">Pri zavijanju omeni semafor ali znak \"Stop\": »pri semaforju zavijte desno«, »pri znaku \"Stop\" zavijte levo«. Ni na voljo v vseh jezikih.</string>
     <string name="settings_speeding_alert_hint">Ko nekaj sekund vozite nad omejitvijo hitrosti, izgovori »Presegate omejitev hitrosti«. Opozorilo ponovi, če najprej upočasnite, nato pa znova prekoračite omejitev. Deluje samo tam, kjer je omejitev znana in prikazana ob oznaki hitrosti. Privzeto je izklopljeno.</string>
     <string name="nav_speeding_alert">Presegate omejitev hitrosti</string>
     <string name="settings_softkeys_hint">Z dvema programskima tipkama telefona povečajte ali pomanjšajte zemljevid. Samo za telefone s fizično tipkovnico.</string>
@@ -1497,7 +1497,7 @@
     <string name="mapvm_gpx_end">Konec sledi %1$s</string>
     <string name="mapvm_gpx_unreadable">V tej datoteki ni bilo mogoče najti sledi</string>
     <string name="mapvm_gpx_matching">Ujemanje sledi %1$s cestam …</string>
-    <string name="mapscreen_vela_voice">Glas Vela</string>
+    <string name="mapscreen_vela_voice">Velin glas</string>
     <plurals name="place_transit_stops">
         <!-- format -->
         <item quantity="one">%1$d postajališče</item>
@@ -1519,10 +1519,10 @@
     <string name="list_show_on_map">Prikaži na zemljevidu</string>
     <string name="list_hidden_on_map">Skrito na zemljevidu</string>
     <plurals name="lists_delete_count">
-        <item quantity="one">Izbrišem ta seznam?</item>
-        <item quantity="two">Izbrišem %d seznama?</item>
-        <item quantity="few">Izbrišem %d sezname?</item>
-        <item quantity="other">Izbrišem %d seznamov?</item>
+        <item quantity="one">Ali želite izbrisati %d seznam?</item>
+        <item quantity="two">Ali želite izbrisati %d seznama?</item>
+        <item quantity="few">Ali želite izbrisati %d sezname?</item>
+        <item quantity="other">Ali želite izbrisati %d seznamov?</item>
     </plurals>
     <plurals name="map_save_list">
         <item quantity="one">Seznam shranjenih mest · %1$d mesto</item>
@@ -1566,12 +1566,12 @@
     </plurals>
     <plurals name="settings_takeout_need_google">
         <item quantity="one">%1$d mesto je treba poiskati v Googlu.</item>
-        <item quantity="two">%1$d mesti je treba poiskati v Googlu.“</item>
+        <item quantity="two">%1$d mesti je treba poiskati v Googlu.</item>
         <item quantity="few">%1$d mesta je treba poiskati v Googlu.</item>
         <item quantity="other">%1$d mest je treba poiskati v Googlu.</item>
     </plurals>
     <plurals name="settings_takeout_need_google_none">
-        <item quantity="one">%1$d kraj je treba poiskati z Googlom, zato seznam »%2$s« ni bil ustvarjen.„</item>
+        <item quantity="one">%1$d kraj je treba poiskati z Googlom, zato seznam »%2$s« ni bil ustvarjen.</item>
         <item quantity="two">%1$d kraja je treba poiskati z Googlom, zato seznam »%2$s« ni bil ustvarjen.</item>
         <item quantity="few">%1$d kraje je treba poiskati z Googlom, zato seznam »%2$s« ni bil ustvarjen.</item>
         <item quantity="other">%1$d krajev je treba poiskati z Googlom, zato seznam »%2$s« ni bil ustvarjen.</item>
@@ -1676,10 +1676,10 @@
     <string name="nav_reached_stop">Prispeli ste na cilj: %1$s</string>
     <string name="nav_reached_your_stop">Prispeli ste na vaše postajališče</string>
     <plurals name="bulk_selected">
-        <item quantity="one">Izbrano: %1$d</item>
-        <item quantity="two">Izbrano: %1$d</item>
-        <item quantity="few">Izbrano: %1$d</item>
-        <item quantity="other">Izbrano: %1$d</item>
+        <item quantity="one">Izbrano %1$d</item>
+        <item quantity="two">Izbrano %1$d</item>
+        <item quantity="few">Izbrano %1$d</item>
+        <item quantity="other">Izbrano %1$d</item>
     </plurals>
     <plurals name="bulk_remove_title">
         <item quantity="one">Odstranim %1$d mesto?</item>
@@ -1695,4 +1695,62 @@
     </plurals>
     <string name="settings_theme_amoled_for_dark">Črna AMOLED za temni način</string>
     <string name="settings_theme_amoled_for_dark_hint">Ko aplikacija ali zemljevid samodejno preklopi v temni način, glede na sistemske nastavitve, ob sončnem zahodu ali med nočno vožnjo, se namesto temno sive uporabi prava črna.</string>
+    <string name="settings_area_confirm_region_outlines">Prenesite tudi %1$s za navigacijo brez povezave, kraje in zemljevid zunaj tega območja: približno %2$s ter še približno %3$s obrisov stavb. Ti podatki so na voljo samo kot celotna regija.</string>
+    <string name="settings_pin_lookup">Poišči postavljene oznake v Googlu</string>
+    <string name="settings_pin_lookup_hint">Če spustite žebljiček ali se dotaknete hišne številke, se uporabi naslov, ki ga prikaže Google Maps. Izklopljeno = naslov se pridobi iz OpenStreetMap, lokacija pa se nikoli ne pošlje Googlu.</string>
+    <string name="google_usage_kind_pins">Naslovi dodanih oznak</string>
+    <string name="search_open_now_none">Trenutno ni nič odprto. Prikazani so vsi rezultati.</string>
+    <string name="settings_open_now_default">Privzeto vključi možnost »Odprto zdaj«</string>
+    <string name="settings_open_now_default_hint">Pri iskanju mesta, na primer kavarne ali picerije, je filter »Odprto zdaj« privzeto vklopljen. Iskanje imen in naslovov prikaže vse rezultate.</string>
+    <string name="settings_result_tap_zoom">Približaj izbrani rezultat</string>
+    <string name="settings_result_tap_zoom_hint">Ko je možnost izklopljena, dotik žebljička rezultata ohrani povečavo. Zemljevid se premakne le, če bi bil žebljiček skrit.</string>
+    <string name="navservice_channel_car_name">Povezava z vozilom</string>
+    <string name="navservice_car_title">Povezano z vozilom</string>
+    <string name="settings_maps_links_owned">Povezavo, ki je zatemnjena ali se samodejno znova izklopi, uporablja Google Zemljevidi ali aplikacija Google. Najprej v nastavitvah »Privzeto odpiranje« te aplikacije izklopite možnost »Odpiranje podprtih povezav«.</string>
+    <string name="settings_android_auto">Android Auto</string>
+    <string name="settings_hub_android_auto_sub">Vela na zaslonu vašega vozila</string>
+    <string name="car_alt_title">Alternative za Android Auto</string>
+    <string name="car_alt_body">Brezplačna in odprtokodna. Prikazuje Velo na zaslonu vašega avtomobila namesto sistema Android Auto.</string>
+    <string name="car_alt_suggested">Predlagano. %1$s</string>
+    <string name="car_alt_gearslip">Razvita skupaj z Velo. Brezplačna in odprtokodna.</string>
+    <string name="car_alt_aare">Brezplačna in odprtokodna aplikacija. Pridobi lahko certifikat, ki ga potrebujejo številni sistemi vozil, izdelani približno od leta 2020 naprej.</string>
+    <string name="car_alt_graphene_auto">Gearslip je izdelan za GrapheneOS in ne pošilja poročil o uporabi.</string>
+    <string name="car_alt_mycar">Gearslip z dodatnimi funkcijami.</string>
+    <string name="car_check_listing_title">Prikaz aplikacije Vela v sistemu Android Auto</string>
+    <string name="car_check_king_title">Namestitveni program King</string>
+    <string name="car_check_king_body">Z njim lahko namestite Velo tako, da jo Android Auto prikaže na seznamu. To deluje, vendar zahteva več korakov, po posodobitvi pa jih bo morda treba ponoviti.</string>
+    <string name="car_check_auto_yes">Android Auto je nameščen</string>
+    <string name="car_check_auto_no">Android Auto ni nameščen</string>
+    <string name="car_check_auto_no_body">Namestite jo iz Trgovine Play, da boste lahko Velo uporabljali na zaslonu avtomobila.</string>
+    <string name="car_check_record_yes">Namestitev aplikacije Vela je zabeležena kot namestitev iz Trgovine Play</string>
+    <string name="car_check_record_no">Namestitev aplikacije Vela ni prepoznana kot namestitev iz Trgovine Play</string>
+    <string name="car_check_record_yes_body">Android Auto prikaže samo navigacijske aplikacije, ki jih je namestila Trgovina Play, Android pa to namestitev šteje kot eno.</string>
+    <string name="car_check_record_body">Android Auto prikaže samo navigacijske aplikacije, ki jih je namestila Trgovina Play. Namestitev preko inštalacijskega programa King se šteje kot ena od njih.</string>
+    <string name="car_check_guide">Preberite navodila za nastavitev</string>
+    <string name="car_check_manual">Koraki, ki jih Vela ne more preveriti</string>
+    <string name="car_check_unknown_title">Neznani viri v Android Auto</string>
+    <string name="car_check_unknown_body">V nastavitvah Android Auto desetkrat tapnite »Različica«, nato pa v meniju pod »Nastavitve za razvijalce« omogočite »Neznani viri«. Vela ne more preveriti, ali je ta možnost omogočena.</string>
+    <string name="car_check_updates_title">Posodobitve</string>
+    <string name="car_check_updates_body">Če posodobitev namestite neposredno v Veli, se zapis razveljavi, zato Vela posodobitve zadrži. Namesto tega vam ponudi datoteko, ki jo lahko namestite z istim orodjem.</string>
+    <string name="car_check_sandboxed_title">Android Auto na tej napravi ne prikaže aplikacije Vela</string>
+    <string name="car_check_sandboxed_body">Ko Trgovina Play deluje kot običajna aplikacija, Android Auto prikaže samo navigacijske aplikacije, ki jih dovoljuje Google, ne glede na način njihove namestitve.</string>
+    <string name="car_check_no_play_title">Android Auto se ne more zagnati na tej napravi</string>
+    <string name="car_check_no_play_body">Potrebuje storitve Trgovine Play.</string>
+    <string name="car_prompt_title">Vela v tvojem vozilu</string>
+    <string name="car_prompt_body_not_recorded">Android Auto ne bo prikazal aplikacije Vela, ker je trenutno nameščena na neustrezen način. Težavo lahko odpravite tako, da aplikacijo Vela znova namestite z inštalacijsko aplikacijo King; navodila najdete v Nastavitve &gt; Android Auto. Aplikacijo Vela lahko na zaslonu avtomobila prikaže tudi %1$s, brezplačna in odprtokodna zamenjava za Android Auto.</string>
+    <string name="car_prompt_body_sandboxed">Android Auto na tej napravi ne bo prikazal aplikacije Vela. %1$s, brezplačna in odprtokodna zamenjava za Android Auto, jo lahko prikaže na zaslonu vašega avtomobila.</string>
+    <string name="car_prompt_body_no_play">Android Auto brez storitev Trgovine Play ne more delovati na tem telefonu. %1$s, brezplačna in odprtokodna zamenjava za Android Auto, lahko prikaže Velo na zaslonu avtomobila.</string>
+    <string name="car_prompt_open">Pokaži mi</string>
+    <string name="settings_faster_auto_min">Samo, ko prihrani vsaj</string>
+    <string name="settings_faster_auto_min_any">Katerakoli</string>
+    <string name="settings_faster_auto_min_hint">Hitrejša pot, ki prihrani manj časa, je še vedno ponujena in možnost »Preklopi« jo še vedno izbere. Če ne odgovorite, se ponudba opusti.</string>
+    <string name="settings_route_bar_hide_empty">Skrij, ko spredaj ni ničesar</string>
+    <string name="settings_route_bar_hide_empty_hint">Skrije vrstico, če na naslednjih 5 km ni nobenih sprememb.</string>
+    <string name="settings_toll_warning">Opozori pred potjo s cestnino</string>
+    <string name="settings_toll_warning_hint">Ob začetku vožnje s cestninami najprej vpraša: izogniti se jim na tej vožnji ali nadaljevati. Vaša shranjena nastavitev »Izogibaj se cestninam« se ne spremeni, Android Auto pa začne brez vprašanja.</string>
+    <string name="toll_warn_title">Ta pot vključuje cestnine</string>
+    <string name="toll_warn_title_may">Ta pot lahko vključuje cestnine</string>
+    <string name="toll_warn_avoid">Tokrat se izogni cestninam</string>
+    <string name="toll_warn_continue">Nadaljuj vožnjo</string>
+    <string name="toll_warn_dont_ask">Ne sprašuj ponovno</string>
 </resources>
