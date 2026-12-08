@@ -8967,6 +8967,10 @@ reuses it.
   like the other map buttons: with the bar on the side (landscape on Android 8 head units and
   older phones, #953) the update card's button and the layers button sat under it. The compass,
   which MapLibre places from the map's own edge, adds the bar's width to its right margin.
+  In dark mode the stack's cards (downloads, the update card, notices, the faster-route offer) take
+  secondaryContainer mixed 10% toward its on-color (`mapCardContainer`): 2.0:1 against a dark map,
+  text 6:1. Under Material You the mix is of the wallpaper's own pair. Their text buttons take the
+  card's own text color: teal on the card measured 3.2:1.
 - In landscape, route and drive chrome is a left column. Both sheets, the route pickers, the
   endpoints card, the turn card and the nav bar take a start alignment plus
   `landscapeColumn(...)`, which caps the width at `sidePanelWidth()` and pads the display cutout

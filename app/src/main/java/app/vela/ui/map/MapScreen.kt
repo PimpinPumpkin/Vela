@@ -5700,7 +5700,7 @@ private fun VoiceDownloadCard(installing: Boolean, pct: Float, onCancel: (() -> 
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
@@ -5735,7 +5735,7 @@ private fun RegionDownloadCard(name: String, places: Boolean, pct: Int, area: Bo
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
@@ -5791,7 +5791,7 @@ private fun UpdateCard(
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
@@ -5803,7 +5803,7 @@ private fun UpdateCard(
             val plainNotes = remember(notes) { plainReleaseNotes(notes) }
             if (plainNotes.isNotEmpty() && downloadPct == null) {
                 var showNotes by remember { mutableStateOf(false) }
-                TextButton(onClick = { showNotes = !showNotes }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                TextButton(onClick = { showNotes = !showNotes }, colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(stringResource(if (showNotes) R.string.update_notes_hide else R.string.update_notes_show), style = MaterialTheme.typography.labelLarge)
                 }
                 if (showNotes) {
@@ -5832,7 +5832,7 @@ private fun UpdateCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
+                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current)) { Text(stringResource(R.string.update_later)) }
                     Spacer(Modifier.width(4.dp))
                     // A filled primary pill, same treatment as the dialogs' confirm button: the
                     // action reads by SHAPE and fill, not by text color alone (color-blind safe).
@@ -5873,7 +5873,7 @@ private fun NoticeCard(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
     val container = when (notice.level) {
         Notice.LEVEL_ERROR -> MaterialTheme.colorScheme.errorContainer
         Notice.LEVEL_WARN -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
+        else -> app.vela.ui.theme.mapCardContainer()
     }
     val content = when (notice.level) {
         Notice.LEVEL_ERROR -> MaterialTheme.colorScheme.onErrorContainer
@@ -5893,11 +5893,11 @@ private fun NoticeCard(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 notice.url?.let { url ->
-                    TextButton(onClick = {
+                    TextButton(colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     }) { Text(stringResource(R.string.mapscreen_learn_more)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.mapscreen_dismiss)) }
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current)) { Text(stringResource(R.string.mapscreen_dismiss)) }
             }
         }
     }
@@ -5945,11 +5945,11 @@ private fun FasterRouteCard(
             .fillMaxWidth()
             .onFocusChanged { held = it.hasFocus },
         // The same dress as every other card in the stack (update, downloads, notices) and the
-        // same pair as its own countdown bar (primary on secondaryContainer): it used to be the one
+        // same pair as its own countdown bar (primary on the stack's card color): it used to be the one
         // tertiary card with a primary bar inside, which read as a different kind of thing
         // (user 2026-09-23).
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
