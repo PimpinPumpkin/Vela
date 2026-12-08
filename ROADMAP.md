@@ -385,6 +385,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - The speed limit sign follows the phone's region: the red ring in the UK in mph, the "SPEED
   LIMIT" rectangle only in the US (SPEC 4.7, the speed box, dial `speedSignByRegion`): unit tests
   and a compile. Not yet seen on a phone, a car screen or the route bar with the region set to GB.
+- On a UK phone English says yards and "At junction 9, take the exit", and the card and the
+  car show yards (SPEC 4.6, Guidance, dial `ukEnglish`): unit tests and the world drives. Not
+  yet heard on a UK drive.
 - English says a route number written "E 4" or "A 100" as the letter and the number, a Canadian
   provincial route as "Highway", and no longer "State Route" for "AP-7" or "BR-116" (SPEC 9.1,
   dials `letterRouteJoin`, `provinceHighway`, `stateRouteKnownCodes`): heard on a Piper voice,

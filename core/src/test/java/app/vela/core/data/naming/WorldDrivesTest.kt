@@ -301,6 +301,8 @@ class WorldDrivesTest {
             for (job in jobs) {
                 val tag = job.tag
                 val c = countries.getValue(tag.substringBefore('-'))
+                // The phone's region is the country's, as on a phone bought there.
+                app.vela.core.nav.RegionRules.phone = c.code
                 googleNow = job.line?.let { googleReply(it, job.google) }
                 val langs = listOfNotNull("en", c.lang).distinct()
                 for (lang in langs) {
@@ -357,11 +359,11 @@ class WorldDrivesTest {
                             val metricWords = Regex("""\b(meters|kilometers|kilometer|meter)\b""").containsMatchIn(v)
                             if (!imperial && imperialWords) breaks += "$tag: imperial distance in a metric country: \"$voice\""
                             if (imperial && metricWords) breaks += "$tag: metric distance in a country that signs miles: \"$voice\""
-                            if (imperial && Regex("""\bin \d+ feet\b|\bin [\d,]+ feet\b""").containsMatchIn(v)) count("UK lines in feet (Google's UK voice says yards)")
+                            if (imperial && Regex("""\bin [\d,]+ feet\b""").containsMatchIn(v)) breaks += "$tag: feet on a UK phone, where Vela says yards: \"$voice\""
                             // The two-mile exit line said in km.
                             if (!imperial && Regex("""^in 3 kilometers\b""").containsMatchIn(v)) count("early exit lines in km")
                             if (Regex("""^in 2 miles\b""").containsMatchIn(v)) count("early exit lines in miles")
-                            if (Regex("""\bexit\b""").containsMatchIn(v) && c.code == "GB") count("UK lines that say exit")
+                            if (Regex("""\bexit [0-9]|\bthe [0-9]+[a-z]? exit\b""").containsMatchIn(v) && c.code == "GB") breaks += "$tag: a numbered exit on a UK phone, where Vela says junction: \"$voice\""
                         }
                     }
 
@@ -446,6 +448,7 @@ class WorldDrivesTest {
             }
         } finally {
             app.vela.core.data.ValhallaRouter.onMatchFail = null
+            app.vela.core.nav.RegionRules.phone = null
             NavStringsRegistry.setLocale(Locale.ENGLISH)
             RoadNameTiles.fetch = tilesBefore
             RoadNameTiles.clearCache()

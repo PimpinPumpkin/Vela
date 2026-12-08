@@ -2028,8 +2028,9 @@ Seoul is the open router's alone.
 services asked live, one request a second, their answers kept (`-DvelaWorldCache`). Then
 `StepAudit`, the turn card's shields, and a simulated drive (`DemoTrace`, `NavReplay` with quiet
 corners) in English and in the country's language where a `NavStrings` table has it, every line
-printed as written and as spoken. It fails on Interstate wording outside the US, on miles or feet
-where the signs are metric and the reverse, and on a roundabout drawn going round the wrong way
+printed as written and as spoken, with the phone's region set to the country. It fails on
+Interstate wording outside the US, on miles or feet where the signs are metric and the reverse, on
+feet or a numbered exit said on a UK phone, and on a roundabout drawn going round the wrong way
 for the side of the road. It lists where the steps differ from Google's: a roundabout exit
 counted differently, a turn the other way, a step missing, an exit without its number, Google's
 "junction" wording, a street named differently. `WorldRulesTest` holds the country rules that need
@@ -3123,6 +3124,13 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   100 feet and at most 1000 up to 1,150 feet (`EnNavStrings.spokenDistance`); then "a quarter
   mile", "half a mile" and "three quarters of a mile", then miles. Google, on the same fixtures:
   "800 feet" about 280 m out, "1,000 feet" 330 to 410 m out, "a quarter mile" from 480 m.
+- On a UK phone (`RegionRules.ukEnglish`: the phone's region is GB, switch `ukEnglish`) English
+  says yards in place of feet, to the nearest 10 under 100 and the nearest 50 up to 1,150 feet,
+  then "a quarter of a mile". `expandForSpeech` says a numbered exit as its junction: "Take exit
+  9 toward Gatwick" is "At junction 9, take the exit, toward Gatwick", as Google's UK steps
+  word it ("At junction 9, exit toward Gatwick Arpt"). The junction opens its clause: "At
+  junction 7, use the left 2 lanes to take the exit". The turn card and the car show yards
+  under 1,000 feet. The written step keeps "Take exit 9" and the card its exit tab.
 - CONTINUE and STRAIGHT are silent unless their lanes show a real fork
   (`continueHasGenuineFork`). The DEPART maneuver is spoken once by `NavSession.start` and
   skipped by the engine.
@@ -4333,8 +4341,8 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
   the white "SPEED LIMIT" rectangle in the US and its territories, the red ring everywhere else,
   the UK's miles included. With no region the units decide, the rectangle with miles (switch
   `speedSignByRegion`, off restores that). "Use miles" defaults on where roads are signed in miles
-  (`RegionRules.MILES`: US, GB, LR, MM). Neither knows the country of the road being driven: Vela
-  has no country for a route.
+  (`RegionRules.MILES`: US, GB, LR, MM), and on a UK phone a short distance is in yards (4.6, Guidance).
+  None of these knows the country of the road being driven: Vela has no country for a route.
 - `SearchGates.drivingChrome` says when the chrome draws: the mode on, nothing owning the
   screen (no drive, search page, place, results, directions, steps, pick, replay, arrival,
   Street View, area pick, drawing or resume prompt). `fabChromeOk` is false while it draws, so
@@ -10456,6 +10464,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
+| `ukEnglish` | 1 | switch | remote+adb | `RegionRules.kt` | on a phone whose region is GB, English says yards and "a quarter of a mile", the card and the car show yards, and a numbered exit is said as its junction (4.6); 0 says feet and exits as in the US |
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |

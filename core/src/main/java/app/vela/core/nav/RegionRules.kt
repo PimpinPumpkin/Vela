@@ -17,6 +17,19 @@ object RegionRules {
 
     fun milesByDefault(region: String?): Boolean = region?.uppercase() in MILES
 
+    /** The phone's region, mirrored from the app's `Units.region` at launch. */
+    @Volatile var phone: String? = null
+
+    /**
+     * Whether distances and guidance follow the UK: the phone's region is the UK and the switch
+     * `ukEnglish` is on. A short distance in miles is in yards (spoken, on the turn card and in
+     * the car), the quarter is "a quarter of a mile", and a numbered exit is said as its junction
+     * ("At junction 9, take the exit"), as the UK signs them and as Google's UK steps say it
+     * (SPEC 4.6, Guidance).
+     */
+    fun ukEnglish(): Boolean =
+        phone?.uppercase() == "GB" && app.vela.core.config.CalibrationStore.latest.tune("ukEnglish", 1.0) >= 0.5
+
     /**
      * Whether the speed box draws the limit as the American rectangle ([SPEED_LIMIT_RECTANGLE]),
      * else the red ring. With no region, or with the switch `speedSignByRegion` off, the units

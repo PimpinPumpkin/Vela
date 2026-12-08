@@ -130,8 +130,9 @@ object ManeuverMapper {
         strings: app.vela.core.i18n.NavStrings = app.vela.core.i18n.NavStringsRegistry.current(),
     ): app.vela.core.nav.TurnCard.CueTexts = app.vela.core.nav.TurnCard.carCueTexts(m, note, strings)
 
-    /** Meters as a car [Distance] in the user's unit system: feet under 1,000 ft and meters under
-     *  1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the turn so the
+    /** Meters as a car [Distance] in the user's unit system: feet (yards on a UK phone,
+     *  `RegionRules.ukEnglish`) under 1,000 ft and meters under 1,000 m, to the nearest 10 under
+     *  100 and the nearest 50 above, 0 allowed at the turn so the
      *  host can say "now"; then miles or kilometers to a tenth, sent as the `_P1` units, which
      *  always show the tenth. A host may draw a plain [Distance.UNIT_MILES] without its decimal,
      *  and a turn a quarter mile off read "0 mi" (issue #1091). */
@@ -139,7 +140,9 @@ object ManeuverMapper {
         val m = meters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
         return if (imperial) {
             val feet = m * 3.28084
-            if (feet < 1000) Distance.create(roundStep(feet, if (feet >= 100) 50.0 else 10.0), Distance.UNIT_FEET)
+            val yards = m * 1.09361
+            if (feet < 1000 && app.vela.core.nav.RegionRules.ukEnglish()) Distance.create(roundStep(yards, if (yards >= 100) 50.0 else 10.0), Distance.UNIT_YARDS)
+            else if (feet < 1000) Distance.create(roundStep(feet, if (feet >= 100) 50.0 else 10.0), Distance.UNIT_FEET)
             else Distance.create(tenth(m / 1609.344), Distance.UNIT_MILES_P1)
         } else {
             if (m < 1000) Distance.create(roundStep(m, if (m >= 100) 50.0 else 10.0), Distance.UNIT_METERS)

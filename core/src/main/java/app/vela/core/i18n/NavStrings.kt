@@ -299,9 +299,13 @@ object EnNavStrings : NavStrings {
     }
 
     // Feet under ~0.15 mi, else miles; meters under ~1 km, else kilometers (unchanged from NavEngine).
+    // On a UK phone yards take the feet's place, in tens under 100 and then fifties.
     override fun spokenDistance(meters: Double, imperial: Boolean): String = if (imperial) {
         val feet = meters * 3.28084
-        if (feet < 800) "${(if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50)} feet"
+        val british = app.vela.core.nav.RegionRules.ukEnglish()
+        val yards = meters * 1.09361
+        if (british && feet < 1150) "${if (yards < 100) maxOf(10, (yards / 10).roundToInt() * 10) else (yards / 50).roundToInt() * 50} yards"
+        else if (feet < 800) "${(if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50)} feet"
         // "A quarter mile" is 1,320 feet: nearer than about 1,150 it says too much. Google says
         // "800 feet" and "1,000 feet" here. No comma: SpeechText splits a line at commas.
         else if (feet < 1150) "${(feet / 100).roundToInt().coerceAtMost(10) * 100} feet"
@@ -311,7 +315,7 @@ object EnNavStrings : NavStrings {
             // whole band this way; the banner keeps the exact figure. Above a mile, decimals
             // read fine ("1.2 miles").
             when ((meters / 402.336).roundToInt().coerceAtLeast(1)) {
-                1 -> "a quarter mile"
+                1 -> if (british) "a quarter of a mile" else "a quarter mile"
                 2 -> "half a mile"
                 3 -> "three quarters of a mile"
                 else -> {
@@ -549,6 +553,15 @@ object EnNavStrings : NavStrings {
         // ran into it ("toward I 80" heard as "or die 80"). Said in one breath with the clause
         // before it, "toward eye 80" is heard (SPEC 9.1 has the counts).
         s = (if (eye) EN_TOWARD_NOT_INTERSTATE else EN_TOWARD).replace(s, ", toward ")
+        // On a UK phone a numbered exit is its junction, as the signs number it and Google's UK
+        // steps say it ("At junction 9, exit toward Gatwick").
+        if (app.vela.core.nav.RegionRules.ukEnglish()) {
+            s = EN_TAKE_EXIT_JUNCTION.replace(s) {
+                val (lead, then, before, t, num) = it.destructured
+                val upper = (before.firstOrNull() ?: t.first()).isUpperCase()
+                lead + then + (if (upper) "At" else "at") + " junction $num, " + before.replaceFirstChar { c -> c.lowercase() } + "take the exit"
+            }
+        }
         // "Take exit 186" mis-vowels the same way ("tacake") now that the short repeat forms can
         // end right after the number - "take the ..." is the onset espeak reliably gets right
         // (user ear-report 2026-07-16), so speak it as "take the 186 exit". Display keeps
@@ -575,6 +588,11 @@ object EnNavStrings : NavStrings {
 
 /** An English line's opening "At the roundabout, " that [EnNavStrings.useLanesToDo] keeps in front. */
 private val EN_AT_LEAD = Regex("""^At [^,]+, """)
+
+/** "Take exit 9" as [EnNavStrings.expandForSpeech] says it on a UK phone: the junction opens the
+ *  clause ("At junction 9, take the exit", "At junction 7, use the left 2 lanes to take the exit"),
+ *  after a "then" that starts it. */
+private val EN_TAKE_EXIT_JUNCTION = Regex("""(^|[,.] )((?:[Tt]hen )?)([^,.]*?)\b([Tt])ake exit (\w+)""")
 
 /** "Take exit 72B", the numbered-exit head [EnNavStrings.cue] shortens to "Exit 72B". */
 private val EN_EXIT_HEAD = Regex("""Take exit (\S+)""")
