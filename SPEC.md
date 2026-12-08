@@ -8589,13 +8589,16 @@ download self-heals. The selection is `voice_model`, the speaker per voice `voic
   stays silent and fires `langUnavailable`, whose card offers a one-tap download of the
   language's recommended voice (`PiperCatalog.defaultFor`, `MapUiState.statusVoiceDownloadId`),
   its button "Download Vela voice (67 MB)" (`voiceDownloadLabel`): the speaker's name is for the
-  voice library.
+  voice library. The card shows once per language and stays until it is answered, since the drive
+  is silent until then.
   A selected voice of another language than the app's is never heard, so its row in the voice
   library says which language directions are spoken in and which one the voice needs
   (`VoiceRow`, issue 701).
 - `showStatus` cards dismiss after `STATUS_AUTO_MS` (10 s), frozen while focused. Their
   dismiss is a Dismiss pill with the clock on it (`InfoCard(autoMs)`, `TimedPromptButton`, 10.2),
-  beside the text, or under it at the same width as the card's action pill when there is one. A card with a fix (`statusVoiceAction`) stays and keeps its text Dismiss.
+  beside the text. A card with a fix (`statusVoiceAction`) stays until it is answered. A card
+  with an action pill has its Dismiss and the action as pills at the same width under the text,
+  with the clock on Dismiss when it goes by itself.
   `flashStatus` cards count down over their own duration. The view model's own clear of a flashed
   card waits while the card has focus (`StatusHold`), then leaves it to the card's clock, and
   clears it one duration later only if the card is no longer drawn.
@@ -8991,14 +8994,18 @@ reuses it.
     prompt sit in a row at the same width, 8 dp apart, the quiet one first. The action is the
     filled `primary` pill. The quiet pill is the card's on-color at 10% over the card, a step off
     whatever color the card is, so it never matches the card under Material You.
-  - The clock is a shade of the card's on-color at 16% that runs across the counting pill from its
-    start edge, under the label. The prompt acts when it reaches the far edge. Google Maps 26.46
-    draws its prompt timer the same way: a horizontal progress bar at alpha 0.16 in its on-neutral
-    color, clipped from the left, on the button that is the default, which can be "No thanks".
+  - The clock is a shade that runs across the counting pill from its start edge, under the label.
+    The prompt acts when it reaches the far edge. Google Maps 26.46 draws its prompt timer the same
+    way: a horizontal progress bar at alpha 0.16 in its on-neutral color, clipped from the left, on
+    the button that is the default, which can be "No thanks".
+  - The shade (`timerShade`) is black or white, whichever moves the pill away from its label, at
+    the least alpha from 16% that sets it 1.6:1 off the pill, up to 60%. A pill too near black or
+    white for that (the quiet pill on a white or near-black card) takes the label's own color
+    instead, as far as the label keeps 4.5:1. Google's fixed 16% left the shade 1.11:1 on Switch in
+    dark mode.
   - Contrast (WCAG), measured on the Android 14 emulator in Vela's light and dark themes: the
-    quiet pill against its card 1.21 to 1.30, the primary pill 3.15 to 7.4. Labels 4.5 or more on
-    every pill, shaded or not. The shade against the unshaded pill 1.36 to 1.59 on the quiet pill
-    and 1.23 light, 1.11 dark on Switch.
+    quiet pill against its card 1.21 to 1.30, the primary pill 3.15 to 7.4, the shade against the
+    rest of the pill 1.60 to 1.64 on every pill. Labels 4.5 or more on every pill, shaded or not.
   - The clock counts frame time and ignores the animator duration scale. An `Animatable` tween
     runs for its duration times that scale, so with "Remove animations" on a timed card went at
     once. With animations removed the shade steps once a second.

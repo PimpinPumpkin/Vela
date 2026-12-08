@@ -539,8 +539,8 @@ Each says what a check would look at. Take one off the list when it has been see
 
 - The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
   Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
-  emulator, light and dark. Check on a phone that the shade moves smoothly and is visible enough
-  (1.11:1 on Switch in dark), that the pills read in Material You colors, and that a real
+  emulator, light and dark, with the missing-voice card staying until answered. Check on a phone
+  that the shade moves smoothly, that the pills read in Material You colors, and that a real
   faster-route offer still resolves at ten seconds.
 - The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
   (SPEC 4.7b, 6.4).

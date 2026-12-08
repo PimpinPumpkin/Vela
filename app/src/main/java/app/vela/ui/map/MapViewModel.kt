@@ -878,8 +878,13 @@ class MapViewModel @Inject constructor(
                 // phone switched to Russian mid-session went silent with a hint that only opened the
                 // library). Once it is installed the guide switches to it by itself (voiceFor).
                 val voiceId = if (hasVela) app.vela.core.voice.PiperCatalog.defaultFor(lang).id else null
+                // It stays until it is answered: without the voice the drive is silent, and the card
+                // shows once per language.
                 viewModelScope.launch(Dispatchers.Main) {
-                    flashStatus(msg, 15_000L, voiceAction = true, ttsSettings = !hasVela, voiceDownloadId = voiceId)
+                    statusJob?.cancel()
+                    _state.update {
+                        it.copy(status = msg, statusVoiceAction = true, statusOpensTtsSettings = !hasVela, statusVoiceDownloadId = voiceId, statusAutoMs = null)
+                    }
                 }
             }
         }

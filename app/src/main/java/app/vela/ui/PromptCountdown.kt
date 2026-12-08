@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -105,9 +106,9 @@ fun rememberPromptCountdown(
  * A button on a prompt that goes away by itself, drawn as Google Maps draws the buttons of its
  * timed prompts: a pill [HEIGHT_DP] tall with its label on up to two lines. [primary] is the
  * action, the app's filled pill in `primary`. Otherwise it is the quiet pill, [ink] at
- * [QUIET_ALPHA] over [card]. With a [countdown] a shade of [ink] at [SHADE_ALPHA] runs across the
- * pill from its start edge, and the prompt acts when it reaches the far edge. Only the button whose
- * action happens at zero carries it. [ink] is the card's on-color, and [card] its color.
+ * [QUIET_ALPHA] over [card]. With a [countdown] a shade ([timerShade]) runs across the pill from its
+ * start edge, and the prompt acts when it reaches the far edge. Only the button whose action
+ * happens at zero carries it. [ink] is the card's on-color, and [card] its color.
  */
 @Composable
 fun TimedPromptButton(
@@ -122,7 +123,7 @@ fun TimedPromptButton(
     val scheme = MaterialTheme.colorScheme
     val bg = if (primary) scheme.primary else ink.copy(alpha = QUIET_ALPHA).compositeOver(card)
     val fg = if (primary) scheme.onPrimary else ink
-    val shade = ink.copy(alpha = SHADE_ALPHA)
+    val shade = remember(bg, fg) { timerShade(bg, fg) }
     val spoken = if (countdown == null) {
         label
     } else {
@@ -170,5 +171,48 @@ private const val HEIGHT_DP = 56
 private const val MIN_W_DP = 96
 /** The quiet pill: the card's on-color at this alpha over the card, a step off the card itself. */
 private const val QUIET_ALPHA = 0.10f
-/** The time-left shade, Google Maps' value: its on-neutral color at 16% over the button. */
-private const val SHADE_ALPHA = 0.16f
+
+/**
+ * The color of the time-left shade on a pill of [pill] color with a label in [label]. Black or
+ * white, whichever moves the pill away from its label, so the label only gains contrast, at the
+ * least alpha from [SHADE_MIN_ALPHA] that sets it [SHADE_CONTRAST] off the pill. A pill too close to
+ * black or white for that (the quiet pill on a white card) takes the label's own color instead, as
+ * far as the label keeps [LABEL_CONTRAST].
+ */
+internal fun timerShade(pill: Color, label: Color): Color {
+    val base = pill.copy(alpha = 1f)
+    val ink = label.compositeOver(base)
+    val away = if (ink.luminance() > base.luminance()) Color.Black else Color.White
+    fun mix(c: Color, a: Float) = c.copy(alpha = a).compositeOver(base)
+    var a = SHADE_MIN_ALPHA
+    while (a <= SHADE_MAX_ALPHA + 1e-4f) {
+        val c = mix(away, a)
+        if (contrast(c, base) >= SHADE_CONTRAST) return c
+        a += 0.01f
+    }
+    var best = mix(ink, SHADE_MIN_ALPHA)
+    a = SHADE_MIN_ALPHA
+    while (a <= SHADE_MAX_ALPHA + 1e-4f) {
+        val c = mix(ink, a)
+        if (contrast(ink, c) < LABEL_CONTRAST) break
+        best = c
+        if (contrast(c, base) >= SHADE_CONTRAST) break
+        a += 0.01f
+    }
+    val awayMost = mix(away, SHADE_MAX_ALPHA)
+    return if (contrast(awayMost, base) > contrast(best, base)) awayMost else best
+}
+
+/** WCAG contrast ratio of two opaque colors. */
+internal fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
+}
+
+/** Google Maps' prompt timer is its on-neutral color at 16%; the shade is never fainter. */
+private const val SHADE_MIN_ALPHA = 0.16f
+private const val SHADE_MAX_ALPHA = 0.6f
+/** The shaded part against the rest of the pill. */
+private const val SHADE_CONTRAST = 1.6f
+private const val LABEL_CONTRAST = 4.5f

@@ -566,16 +566,18 @@ is up.
 
 ### Prompts that close themselves
 
-The faster-route offer, the tap-to-stop offer and the timed heads-up cards (a missing voice for
-the app's language, a place closing before you arrive, "what is my ETA") go away by themselves.
+The faster-route offer, the tap-to-stop offer and the timed heads-up cards (a place closing
+before you arrive, "what is my ETA") go away by themselves.
 The time left is drawn on the control whose action happens when it runs out, so there is no
 number to read at speed.
 
 - The buttons are Google Maps' timed-prompt buttons: pills 56 dp tall at the same width, the
   quiet one first and the action, filled in the theme's primary color, after it. Labels can take
   two lines (`TimedPromptButton`).
-- The clock is a faint shade of the card's text color, 16% as in Google Maps, that runs across
-  the counting pill from its start edge. The prompt acts when it reaches the far edge.
+- The clock is a shade that runs across the counting pill from its start edge. The prompt acts
+  when it reaches the far edge. Google Maps uses a fixed 16% shade, which all but vanished on the
+  pale Switch in dark mode. Vela darkens or lightens each pill away from its label, at least 16%
+  and as much as it takes to stand 1.6:1 off the pill, so the label only gets easier to read.
 - It goes on Dismiss on every heads-up card, the stop offer, and a faster route that will not be
   taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least".
   It goes on Switch on a faster route that will be taken.
@@ -583,14 +585,15 @@ number to read at speed.
   pastel faster-route card and under Material You.
 - The colors are measured against each card in both themes; the numbers are in SPEC 10.2.
 - The timing is each prompt's own: 10 seconds for the faster route and the ETA answer, 15 for
-  the voice and closing cards, 10 or 25 for the stop offer ([chapter 4](04-navigation.md)).
+  the closing card, 10 or 25 for the stop offer ([chapter 4](04-navigation.md)).
 - It counts real time, whatever the system's animation speed. With "Remove animations" on, the
   shade moves once a second.
 - TalkBack reads "Dismiss, automatically in 8 seconds" or "Switch, automatically in 8 seconds". With
   keys each takes focus like any button, and focus on the faster-route or heads-up card stops
   its clock.
-- A heads-up card that stays until it is answered (no voice installed at all) keeps its text
-  Dismiss and has no clock.
+- A heads-up card about a voice stays until it is answered, since the drive is silent until
+  then: no voice installed at all, or none for the language directions are spoken in. Its
+  Dismiss and download pills have no clock.
 
 ### Stops during the drive
 

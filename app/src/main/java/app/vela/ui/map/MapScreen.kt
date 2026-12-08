@@ -5620,9 +5620,8 @@ private fun InfoCard(
     modifier: Modifier = Modifier,
     pillLabel: String? = null,
     onPill: (() -> Unit)? = null,
-    // Self-dismissing after this long: the buttons become Google Maps' timed-prompt pills and the
-    // dismiss carries the clock (TimedPromptButton); focus anywhere on the card (reaching for it
-    // with keys) freezes it. Null = stays put, with the text dismiss.
+    // Self-dismissing after this long: the dismiss pill carries the clock (TimedPromptButton);
+    // focus anywhere on the card (reaching for it with keys) freezes it. Null = stays until answered.
     autoMs: Long? = null,
 ) {
     // Fixed sheet palette so this banner reads as the same gray as the place sheet
@@ -5636,84 +5635,55 @@ private fun InfoCard(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
-        if (autoMs != null) {
-            // A card that goes by itself: text, then the dismiss pill with the clock on it, and the
-            // action pill beside it at the same width.
-            val clock = app.vela.ui.rememberPromptCountdown(autoMs, onAction, restartKey = body, held = held)
-            val dismiss: @Composable (Modifier) -> Unit = { m ->
-                app.vela.ui.TimedPromptButton(
-                    label = actionLabel,
-                    onClick = onAction,
-                    countdown = clock,
-                    modifier = m,
-                    ink = SheetPalette.ink(dark),
-                    card = SheetPalette.bg(dark),
-                )
-            }
-            val text: @Composable (Modifier) -> Unit = { m ->
-                Column(m) {
-                    Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
-                    Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
-                }
-            }
-            if (pillLabel != null && onPill != null) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    text(Modifier)
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        dismiss(Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        app.vela.ui.TimedPromptButton(
-                            label = pillLabel,
-                            onClick = onPill,
-                            countdown = null,
-                            modifier = Modifier.weight(1f),
-                            primary = true,
-                            ink = SheetPalette.ink(dark),
-                            card = SheetPalette.bg(dark),
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    text(Modifier.weight(1f))
-                    Spacer(Modifier.width(12.dp))
-                    dismiss(Modifier)
-                }
-            }
-        } else if (pillLabel != null && onPill != null) {
-            // With a primary action the card takes the UpdateCard layout: text block, then a
-            // trailing row of quiet-dismiss + filled pill (reads by shape/fill, color-blind safe).
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
+        // Google Maps' prompt buttons (TimedPromptButton): the dismiss carries the clock when the
+        // card goes by itself; a card with an action has the two pills at the same width under the
+        // text; a card that stays with nothing to do keeps a text dismiss.
+        val clock = autoMs?.let { app.vela.ui.rememberPromptCountdown(it, onAction, restartKey = body, held = held) }
+        val dismiss: @Composable (Modifier) -> Unit = { m ->
+            app.vela.ui.TimedPromptButton(
+                label = actionLabel,
+                onClick = onAction,
+                countdown = clock,
+                modifier = m,
+                ink = SheetPalette.ink(dark),
+                card = SheetPalette.bg(dark),
+            )
+        }
+        val text: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
                 Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
-                    Spacer(Modifier.width(4.dp))
-                    Button(
+            }
+        }
+        if (pillLabel != null && onPill != null) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                text(Modifier)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    dismiss(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    app.vela.ui.TimedPromptButton(
+                        label = pillLabel,
                         onClick = onPill,
-                        shape = CircleShape,
-                        modifier = Modifier.dpadHighlight(CircleShape),
-                    ) { Text(pillLabel) }
+                        countdown = null,
+                        modifier = Modifier.weight(1f),
+                        primary = true,
+                        ink = SheetPalette.ink(dark),
+                        card = SheetPalette.bg(dark),
+                    )
                 }
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                if (clock != null) Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp) else Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
-                    Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
+                text(Modifier.weight(1f))
+                if (clock != null) {
+                    Spacer(Modifier.width(12.dp))
+                    dismiss(Modifier)
+                } else {
+                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
                 }
-                TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
             }
         }
     }
