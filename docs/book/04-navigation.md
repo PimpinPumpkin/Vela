@@ -390,6 +390,12 @@ HEADING_NEAR_M   = 25     // a course matching the route this far ahead or behin
 For driving, a 5 m fix gives a 28 m corridor, a fix with no accuracy figure 42 m, and a 30 m fix
 70 m.
 
+A walk leaves its route by distance alone (switch `walkDistanceOnly`): its course never counts.
+A walker turns round in a step, and the foot router asked again from where the walker stands
+answers with the same line pointing the same way, so a walker going the other way along the line
+was rerouted to the same line every few seconds. A path that runs closer beside the route than the
+corridor is the price: it is not seen as leaving.
+
 The engine steers by FreeFused, Vela's own fused position (`PositionFilter`). Each GPS fix and
 its Doppler speed and course go through a Kalman filter. It follows the fix without lag and skips a fix that
 leaps away from how the car is moving; three such fixes in a row while moving are taken as real.

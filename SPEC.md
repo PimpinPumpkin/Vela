@@ -2809,7 +2809,13 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   a hit even inside the corridor, and two when it is also a quarter-corridor off the line. It
   never counts toward the on-route streak. Driving, the course counts only from
   `HEADING_MIN_MPS` (5 m/s) and from a fix rated `HEADING_MAX_ACC_M` (30 m) or better
-  (`headingMinMps`; walking and cycling keep their moving floor). A car pulling away from a
+  (`headingMinMps`; cycling keeps its moving floor). A walk counts no course
+  (`NavEngine.update`'s `headingRule` false, switch `walkDistanceOnly`): it leaves its route by
+  distance alone. A walker turns round in a step, and the foot router asked again from the
+  walker, with no heading, answers with the same line the same way, so a walker going the other
+  way along the line was off route within three fixes and rerouted to the same line every few
+  seconds. A wrong path counts once the walker is a corridor's width off it (15 m with a good
+  fix); a path that runs closer beside the route than that is not seen. A car pulling away from a
   light between tall buildings was read crawling backward along its own route at 2.7 to
   3.9 m/s for three fixes, on the line, and was rerouted three times in 50 s.
   A course within 60 degrees of the route's bearing `HEADING_NEAR_M` (25 m) ahead or behind is
@@ -2817,7 +2823,7 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   or not swung enough once it projects past it, and a turn the route makes, taken as told, would
   read as driving against it. A wrong turn points away from the road on both sides of the corner
   and still counts.
-- Straight on where the route turns: a moving fix (from `HEADING_MIN_MPS`) a quarter-corridor or
+- Straight on where the route turns (not on a walk, as above): a moving fix (from `HEADING_MIN_MPS`) a quarter-corridor or
   more off the line, whose course is within `STRAIGHT_ON_DEG` (12) of the route's bearing
   `HEADING_NEAR_M` behind and against its bearing `HEADING_NEAR_M` ahead, and ahead of the point
   it projects to along the road behind by at least `STRAIGHT_AHEAD_SHARE` (0.5) of its distance
@@ -10613,6 +10619,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |
 | `voiceText` | unset | text | adb-only | `MapViewModel.kt` | dictation returns these words as heard |
+| `walkDistanceOnly` | 1 | switch | remote+adb | `WalkDials.kt` | a walk leaves its route by distance only: the course never counts against it (4.6, Progress and off route); 0 counts the course from the walking floor, as a ride's |
 | `walkJogM` | 25 | 5 to 40 | remote+adb | `WalkDials.kt` | a walk's turn followed within this many meters by another is one movement, dropped when the two end within 30 degrees of the way they began (4.3, Walking) |
 | `walkJogs` | 1 | switch | remote+adb | `WalkDials.kt` | folds a walk's crossing between two sidewalks (`walkJogM`) into the movement it is (4.3, Walking); 0 keeps the open router's two turns |
 | `walkLightCues` | 1 | switch | remote+adb | `WalkDials.kt` | a walk looks up and says no traffic lights or stop signs and never asks Overpass for them (4.6, Guidance); drives and rides keep them; 0 gives a walk them too |

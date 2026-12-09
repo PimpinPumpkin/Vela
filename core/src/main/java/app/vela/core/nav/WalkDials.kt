@@ -44,6 +44,12 @@ object WalkDials {
     fun startPassMinM(c: Calibration = CalibrationStore.latest): Double =
         c.tune("walkStartPassMinM", START_PASS_MIN_M).takeIf { it.isFinite() }?.coerceIn(0.0, 30.0) ?: START_PASS_MIN_M
 
+    /** Switch `walkDistanceOnly`: a walk leaves its route by distance only; the course never
+     *  counts against it ([NavEngine.update]'s `headingRule`). A walker turns round in a step, and
+     *  the foot router asked again from the walker answers the same way, so walking against the
+     *  line rerouted every few seconds to the same line. */
+    fun distanceOnly(c: Calibration = CalibrationStore.latest): Boolean = c.tune("walkDistanceOnly", 1.0) >= 0.5
+
     const val OPEN_NAME_MS = 3_000.0
     const val OPEN_NAME_URGENT_MS = 1_500.0
     /** Wider than a GPX ride's 15 m: a crossing of a four-lane street between its sidewalks. */

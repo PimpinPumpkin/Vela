@@ -793,7 +793,8 @@ class NavSession @Inject constructor(
         val course = bearingDeg.takeIf { accuracyM == null || accuracyM <= NavEngine.HEADING_MAX_ACC_M }
         val departCourse = lastBearing
         val (engineNext, engineEvents) = NavEngine.update(route, nav, loc, imperial, speedMps, movingFloor, offRoute, farOff, course, stopAhead, headingMinMps(),
-            trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE)
+            trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE,
+            headingRule = !(mode == TravelMode.WALK && WalkDials.distanceOnly()))
         // A track ride (TrackRide) away from its line (TrackGuide.away): the engine still counts
         // from the track's start (or the last point reached), so its turns and distances are not
         // the rider's. The banner says to go to the start, or back to the route, with the distance

@@ -499,6 +499,8 @@ Each says what a check would look at. Take one off the list when it has been see
 - A walk started a corner or two along the route passes those corners without a word
   (`walkStartPass`), and walks say no traffic lights (`walkLightCues`): unit
   tests. Check the first lines of a walk started away from where it was planned.
+- A walk leaves its route by distance only (`walkDistanceOnly`, SPEC 4.6): unit tests. Check a
+  walk turned round on its line (no "Rerouting") and a wrong path taken (it reroutes).
 
 #### Reroutes and re-checks
 

@@ -217,7 +217,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   traffic adds more than 15% and at least 2 minutes, red more than 40% and at least 5 minutes, so
   a short trip a few seconds slow stays green, and a jam already behind you does not count. The route
   list grades its times and traffic words the same way.
-- Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. Start
+- Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. A walk
+  reroutes only when you leave its line: walking it the other way is not a wrong turn. Start
   pressed away from the route plans again from where you are, quietly.
 - A reroute that could not use Google's route in time, or whose route loops off the road and
   back, switches to Google's route at the next traffic re-check, unless Google's route goes

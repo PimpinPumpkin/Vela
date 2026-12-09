@@ -312,8 +312,9 @@ object NavEngine {
         headingMinMps: Double = HEADING_MIN_MPS,
         trackRide: Boolean = false,
         cornerQuiet: Boolean = false,
+        headingRule: Boolean = true,
     ): Pair<NavState, List<NavEvent>> {
-        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet)
+        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet, headingRule)
         val (s, events) = pass(state)
         val ms = route.maneuvers
         val k = s.stepIndex
@@ -390,6 +391,10 @@ object NavEngine {
         // the next step's line waits until the car is [CORNER_CLEAR_M] past it. False keeps the
         // line at the turn and the highway's one approach line (walking, cycling).
         cornerQuiet: Boolean = false,
+        // The course counts against the route ([HEADING_OFF_DEG], straight on where the route
+        // turns). False on a walk (NavSession, switch `walkDistanceOnly`): a walk leaves its route
+        // by distance only.
+        headingRule: Boolean = true,
     ): Pair<NavState, List<NavEvent>> {
         val events = mutableListOf<NavEvent>()
         val maneuvers = route.maneuvers
@@ -487,7 +492,7 @@ object NavEngine {
         fun against(m: Double) = routeBearingAt(route.polyline, cum, m)?.let { rb ->
             kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) > HEADING_OFF_DEG
         }
-        val headingOff = moving && (speedMps ?: 99.0) >= headingMinMps && bearingDeg != null &&
+        val headingOff = headingRule && moving && (speedMps ?: 99.0) >= headingMinMps && bearingDeg != null &&
             against(traveled) == true && against(minOf(total, traveled + HEADING_NEAR_M)) != false &&
             against(maxOf(0.0, traveled - HEADING_NEAR_M)) != false
         // STRAIGHT ON WHERE THE ROUTE TURNS: past the corner the fix projects onto the corner
@@ -499,7 +504,7 @@ object NavEngine {
         // short of the corner sits beside the line, and in a lane on a wide road it is a quarter
         // corridor off, so without this every turn read as straight on from 25 m before the corner.
         val behindBearing = routeBearingAt(route.polyline, cum, maxOf(0.0, traveled - HEADING_NEAR_M))
-        val straightPast = moving && (speedMps ?: 99.0) >= headingMinMps && bearingDeg != null &&
+        val straightPast = headingRule && moving && (speedMps ?: 99.0) >= headingMinMps && bearingDeg != null &&
             behindBearing?.let { rb ->
                 kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) <= STRAIGHT_ON_DEG
             } == true && against(minOf(total, traveled + HEADING_NEAR_M)) == true &&
