@@ -10434,12 +10434,13 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.
 - `notices`: `id`, `level`, `title`, `body`, `url`, and `text`, the other languages:
   `{"de": {"title": "...", "body": "...", "url": "..."}, "pt-BR": {...}}`. `title`, `body` and `url`
-  are English. The app shows the entry for its language (`NavStringsRegistry.tagOf`): the whole
-  tag, else its language, else any entry in that language, else English; keys match without
-  case, with `_` as `-`, and `he`/`iw` and `id`/`in` both work. An entry's missing `url` keeps the
-  English one (`Notice.inLanguage`). A build from before `text` reads the English fields. Level
-  `urgent` is a modal dialog, any other a dismissable card on the map. Notices are read with the
-  rest of the file, once per launch.
+  are English. The app shows the entry for the language its screens are in
+  (`AppLocale.shown`, through `NavStringsRegistry.tagOf`): the whole tag, else its language, else
+  any entry in that language, else English. Keys match without case, with `_` as `-`, and `he`/`iw`
+  and `id`/`in` both work. An entry's missing `url` keeps the English one (`Notice.inLanguage`). A
+  build from before `text` reads the English fields. Level `urgent` is a modal dialog, any other a
+  dismissable card; both show on the bare map only. Notices are read with the rest of the file,
+  once per launch.
 - `carApps`: the Android Auto replacements Settings > Android Auto lists and its card names
   (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip",
   "note": "..."}, ...]`, `note` optional. An entry with a blank name, or a `url` that is not https

@@ -2147,24 +2147,6 @@ fun MapScreen(
               )
             // Imported Google list preview: offer to save (nothing persisted until tapped).
             // A pill under the search bar, clear of the results sheet at the bottom.
-            // A pushed URGENT notice (calibration.json, level "urgent") is a modal, not a card —
-        // for announcements that must be seen (the "servers overloaded" class of message).
-        // Same signed channel + the same one-time dismissal persistence as the cards.
-        state.notices.firstOrNull { it.level == app.vela.core.config.Notice.LEVEL_URGENT }?.let { n ->
-            app.vela.ui.VelaDialog(
-                onDismissRequest = { vm.dismissNotice(n.id) },
-                title = n.title,
-                confirmText = stringResource(android.R.string.ok),
-                onConfirm = { vm.dismissNotice(n.id) },
-                dismissText = if (n.url != null) stringResource(R.string.mapscreen_learn_more) else stringResource(R.string.place_close),
-                onDismiss = {
-                    n.url?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
-                    vm.dismissNotice(n.id)
-                },
-            ) {
-                Text(n.body)
-            }
-        }
         // Not over the expanded list: the banner sat on its filter row.
         state.pendingImport?.takeIf { !resultsExpanded }?.let { imp ->
                 val savedMsg = stringResource(R.string.map_list_saved, imp.title)
@@ -2628,6 +2610,7 @@ fun MapScreen(
                     state.notices.filterNot { it.level == app.vela.core.config.Notice.LEVEL_URGENT }.forEach { n ->
                         NoticeCard(n, onDismiss = { vm.dismissNotice(n.id) })
                     }
+                    UrgentNoticeDialog(state.notices, vm)
                 }
             }
         }
@@ -5868,6 +5851,27 @@ internal fun plainReleaseNotes(notes: String): String =
         .joinToString("\n")
 
 private val NOTES_HEADING = Regex("""^#*\s*What's (new|changed) in \d""")
+
+/** A pushed notice of level urgent, for announcements that must be seen: a dialog over the bare
+ *  map instead of a card, dismissed for good either way, as a card is. */
+@Composable
+private fun UrgentNoticeDialog(notices: List<Notice>, vm: MapViewModel) {
+    val n = notices.firstOrNull { it.level == Notice.LEVEL_URGENT } ?: return
+    val context = LocalContext.current
+    app.vela.ui.VelaDialog(
+        onDismissRequest = { vm.dismissNotice(n.id) },
+        title = n.title,
+        confirmText = stringResource(android.R.string.ok),
+        onConfirm = { vm.dismissNotice(n.id) },
+        dismissText = if (n.url != null) stringResource(R.string.mapscreen_learn_more) else stringResource(R.string.place_close),
+        onDismiss = {
+            n.url?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
+            vm.dismissNotice(n.id)
+        },
+    ) {
+        Text(n.body)
+    }
+}
 
 /** A notice pushed through the signed calibration channel - level-tinted, with an
  *  optional "Learn more" link and a per-id Dismiss. */

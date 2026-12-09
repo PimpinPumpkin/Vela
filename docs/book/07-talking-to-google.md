@@ -194,8 +194,8 @@ can override only the thing that moved. The bundle carries:
   as stations (`bikeShareSkip`).
 - Fleet defaults such as the voice, the map palette and the places source. A user's own
   setting always wins.
-- Notices. Level `urgent` is a dialog; `info`, `warn` and `error` are dismissable cards on the
-  bare map. Dismissal is remembered per notice `id`. A notice carries English in `title` and
+- Notices. Level `urgent` is a dialog and `info`, `warn` and `error` are dismissable cards, both
+  on the bare map. Dismissal is remembered per notice `id`. A notice carries English in `title` and
   `body` and any other language under `text`; the app shows its own language when the notice has
   it and English when not. `scripts/dev-command.sh notice @file.json` shows one on a test phone
   before it is pushed.
