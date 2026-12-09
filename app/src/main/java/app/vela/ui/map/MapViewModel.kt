@@ -3968,12 +3968,36 @@ class MapViewModel @Inject constructor(
         RegexOption.IGNORE_CASE,
     )
 
+    /** Category words of a stop that is not a station: a bus, coach or ferry stop. Such a place's
+     *  board comes from the nearest stop of its own kind, and any other transit place's from the
+     *  nearest station ([Transitous.stopAt]), so a bus stop beside a station keeps its own board. */
+    private val NOT_STATION_CAT_COMPILED = Regex(
+        """bus|coach|otobüs|otobûs|автобус|λεωφορ|אוטובוס|حافل|اتوبوس|バス|公交|公車|巴士|버스|बस|รถเมล์|รถบัส|strætó|karozz|""" +
+            """ferry|fähr|färja|ferje|ferge|veerpont|traghett|паром|מעבורת|フェリー|渡轮|渡輪|페리""",
+        RegexOption.IGNORE_CASE,
+    )
+
     // Remote-overridable via the signed calibration bundle (transitCategoryWords /
-    // transitExcludeWords - each term joins one case-insensitive alternation): a missing or wrong
-    // word in some language becomes a config edit, not an app release. Falls back to the compiled
-    // regexes when absent or unbuildable.
+    // transitExcludeWords / transitNotStationWords - each term joins one case-insensitive
+    // alternation): a missing or wrong word in some language becomes a config edit, not an app
+    // release. Falls back to the compiled regexes when absent or unbuildable.
     @Volatile private var TRANSIT_CAT = TRANSIT_CAT_COMPILED
     @Volatile private var NON_TRANSIT_CAT = NON_TRANSIT_CAT_COMPILED
+    @Volatile private var NOT_STATION_CAT = NOT_STATION_CAT_COMPILED
+
+    /** Whether a transit place of this category is a station rather than a bus, coach or ferry stop.
+     *  No category counts as a station. */
+    private fun isStationCategory(cat: String?): Boolean = cat == null || !NOT_STATION_CAT.containsMatchIn(cat)
+
+    /** The Transitous stop or station a place at [at] stands for, with its board; null when
+     *  Transitous has no board there. The stop goes to [startBoardRefresh], which asks it again. */
+    private suspend fun transitousBoardAt(at: LatLng, station: Boolean): Pair<app.vela.core.data.transit.Transitous.MapStop, app.vela.core.model.StopDepartures>? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val stop = app.vela.core.data.transit.Transitous.stopAt(http, at.lat, at.lng, station)
+                stop?.let { s -> app.vela.core.data.transit.Transitous.boardFor(http, s, app.vela.ui.DemoClock.epochSec())?.let { s to it } }
+            }.getOrNull()
+        }
 
     /** The ONE transit-category predicate: a gate word must match AND no exclusion word may. A
      *  bike-share or bike rental category is never a stop, whatever the published lists hold
@@ -3994,6 +4018,9 @@ class MapViewModel @Inject constructor(
         NON_TRANSIT_CAT = cal.transitExcludeWords?.takeIf { it.isNotEmpty() }?.let { words ->
             runCatching { Regex(words.joinToString("|"), RegexOption.IGNORE_CASE) }.getOrNull()
         } ?: NON_TRANSIT_CAT_COMPILED
+        NOT_STATION_CAT = cal.transitNotStationWords?.takeIf { it.isNotEmpty() }?.let { words ->
+            runCatching { Regex(words.joinToString("|"), RegexOption.IGNORE_CASE) }.getOrNull()
+        } ?: NOT_STATION_CAT_COMPILED
         app.vela.core.data.transit.Transitous.bikeShareSkip = cal.bikeShareSkip.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
 
@@ -4012,9 +4039,11 @@ class MapViewModel @Inject constructor(
 
     /** Keep a Transitous board fresh while its sheet is open: re-query the open feed every 30 s
      *  (one small JSON call, same cadence as the countdown clock) and swap the board in place.
-     *  Ends itself the moment the selection changes. Google-page boards are NOT refreshed - that
-     *  path is a full WebView load, and its realtime drift is the price of the fallback. */
-    private fun startBoardRefresh(selId: String, lat: Double, lng: Double) {
+     *  It asks for the very [stop] the first board came from, so a station keeps every line its
+     *  board opened with. Ends itself the moment the selection changes. Google-page boards are NOT
+     *  refreshed - that path is a full WebView load, and its realtime drift is the price of the
+     *  fallback. */
+    private fun startBoardRefresh(selId: String, stop: app.vela.core.data.transit.Transitous.MapStop) {
         boardRefreshJob?.cancel()
         boardRefreshJob = viewModelScope.launch {
             while (true) {
@@ -4025,8 +4054,9 @@ class MapViewModel @Inject constructor(
                 app.vela.ui.AppVisibility.foreground.first { it }
                 if (_state.value.selected?.id != selId) return@launch
                 val fresh = withContext(Dispatchers.IO) {
-                    runCatching { app.vela.core.data.transit.Transitous.board(http, lat, lng, app.vela.ui.DemoClock.epochSec()) }.getOrNull()
+                    runCatching { app.vela.core.data.transit.Transitous.boardFor(http, stop, app.vela.ui.DemoClock.epochSec()) }.getOrNull()
                 }
+                android.util.Log.i("VelaDepartures", "refresh lines=${fresh?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")
                 if (fresh != null && fresh.lines.isNotEmpty()) {
                     _state.update { st ->
                         if (st.selected?.id == selId) st.copy(stopDepartures = fresh, stopDeparturesFor = selId) else st
@@ -4055,17 +4085,17 @@ class MapViewModel @Inject constructor(
         // Google blob paths below stay as the fallback where Transitous has no coverage.
         _state.update { if (owns(it)) it.copy(stopDeparturesLoading = true, stopDeparturesFor = p.id) else it }
         viewModelScope.launch {
-            val board = withContext(Dispatchers.IO) {
-                runCatching { app.vela.core.data.transit.Transitous.board(http, p.location.lat, p.location.lng, app.vela.ui.DemoClock.epochSec()) }.getOrNull()
-            }
-            android.util.Log.i("VelaDepartures", "transitous lines=${board?.lines?.size ?: -1}")
-            if (board != null && board.lines.isNotEmpty()) {
+            // A stop named for its corner can be Google's "Intersection": a street stop, never a station.
+            val found = transitousBoardAt(p.location, station = isTransit && isStationCategory(cat))
+            val board = found?.second
+            android.util.Log.i("VelaDepartures", "transitous lines=${board?.lines?.size ?: -1} ids=${found?.first?.let { app.vela.core.data.transit.Transitous.boardIds(it).size } ?: 0}")
+            if (found != null && board != null && board.lines.isNotEmpty()) {
                 withContext(Dispatchers.IO) { transitBoardCache.put(p.location.lat, p.location.lng, board) }
                 _state.update { st ->
                     if (!owns(st)) st
                     else st.copy(stopDepartures = board, stopDeparturesLoading = false, stopDeparturesFor = p.id, stopDeparturesCachedAt = null)
                 }
-                startBoardRefresh(p.id, p.location.lat, p.location.lng)
+                startBoardRefresh(p.id, found.first)
                 return@launch
             }
             // The Google fallbacks need a Google listing and Google itself.
@@ -5700,12 +5730,9 @@ class MapViewModel @Inject constructor(
                 // of what Google resolution did. The Google-page fallback is impossible here anyway
                 // (no feature id), so this is Transitous-or-nothing, which is correct.
                 _state.update { if (isPlaceholder(it.selected, placeholder)) it.copy(stopDeparturesLoading = true, stopDeparturesFor = placeholder.id) else it }
-                val board = withContext(Dispatchers.IO) {
-                    runCatching {
-                        app.vela.core.data.transit.Transitous.board(http, location.lat, location.lng, app.vela.ui.DemoClock.epochSec())
-                    }.getOrNull()
-                }
-                android.util.Log.i("VelaDepartures", "hinted-tap fallback lines=${board?.lines?.size ?: -1}")
+                val found = transitousBoardAt(location, station = isStationCategory(transitHint))
+                val board = found?.second
+                android.util.Log.i("VelaDepartures", "hinted-tap fallback lines=${board?.lines?.size ?: -1} ids=${found?.first?.let { app.vela.core.data.transit.Transitous.boardIds(it).size } ?: 0}")
                 _state.update {
                     if (isPlaceholder(it.selected, placeholder)) {
                         it.copy(
@@ -5715,8 +5742,8 @@ class MapViewModel @Inject constructor(
                         )
                     } else it
                 }
-                if (board != null && board.lines.isNotEmpty()) {
-                    startBoardRefresh(placeholder.id, location.lat, location.lng)
+                if (found != null && board != null && board.lines.isNotEmpty()) {
+                    startBoardRefresh(placeholder.id, found.first)
                 }
             }
           } finally {
@@ -11016,17 +11043,14 @@ class MapViewModel @Inject constructor(
                 // is drawn (don't blank the layer on a blip) and leave the box unset so we retry.
                 withContext(Dispatchers.IO) { runCatching { transitStopCache.lookup(s0, w0, n0, e0) }.getOrNull() } ?: return@send false
             }
-            android.util.Log.i("VelaTransit", "transit stops: ${stops.size} (${if (live != null) "live" else "cached"}) in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
             transitStopsBox = doubleArrayOf(s0, w0, n0, e0)
-            // One icon per station: bays collapse onto their parent (the board queries the parent
-            // anyway), and a same-named directional pair folds into ONE icon at its midpoint whose
-            // board carries both directions (Transitous.mergeDirectionalPairs; user 2026-07-13 -
-            // the two curbs reading as a doubled stop). Direction-suffixed names differ, so a
-            // "NB Station"/"SB Station" pair naturally stays separate.
-            // (The icon stands for the whole station, so it carries every mode its bays have: the
-            // stop filter in Settings asks "does anything of this kind stop here".)
-            val deduped = stops.groupBy { it.parentId ?: it.stopId }.map { (_, group) -> group.first().copy(modes = group.flatMap { it.modes }.distinct()) }
-            _state.update { it.copy(transitStops = app.vela.core.data.transit.Transitous.mergeDirectionalPairs(deduped)) }
+            // One icon per stop or station, by the one grouping rule every board path also uses
+            // (Transitous.stopIcons): bays onto their parent, a directional pair onto its midpoint,
+            // one station's several feeds onto one badge. The icon carries every mode of its
+            // stops: the stop filter in Settings asks "does anything of this kind stop here".
+            val icons = withContext(Dispatchers.Default) { app.vela.core.data.transit.Transitous.stopIcons(stops) }
+            android.util.Log.i("VelaTransit", "transit stops: ${stops.size} (${if (live != null) "live" else "cached"}), ${icons.size} icons, ${icons.count { app.vela.core.data.transit.Transitous.isStation(it) }} stations in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+            _state.update { it.copy(transitStops = icons) }
             true
         }, landed = {
             // The map moved on while the request was out: ask for where it is now.
@@ -11074,7 +11098,8 @@ class MapViewModel @Inject constructor(
                 if (st.selected?.id != placeholder.id) st
                 else st.copy(stopDepartures = board?.takeIf { it.lines.isNotEmpty() }, stopDeparturesLoading = false, stopDeparturesFor = placeholder.id, stopDeparturesCachedAt = null)
             }
-            if (board != null && board.lines.isNotEmpty()) startBoardRefresh(placeholder.id, stop.lat, stop.lon)
+            android.util.Log.i("VelaDepartures", "stop icon lines=${board?.lines?.size ?: -1} ids=${app.vela.core.data.transit.Transitous.boardIds(stop).size}")
+            if (board != null && board.lines.isNotEmpty()) startBoardRefresh(placeholder.id, stop)
         }
     }
 

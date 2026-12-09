@@ -138,6 +138,9 @@ data class Calibration(
     // contains "station", and boards now fetch by proximity, so a fuel stop next to a bus stop
     // showed that stop's departures (device report 2026-07-13). Multilingual like the gate itself.
     val transitExcludeWords: List<String>? = null,
+    // Category words of a transit stop that is not a station (bus, coach, ferry): its board comes
+    // from the nearest stop of its own kind, never a station beside it. Multilingual like the gate.
+    val transitNotStationWords: List<String>? = null,
     // Bike-share operators never drawn as stations, by provider id or group name
     // (`Transitous.bikeShareSkip`): the escape hatch for a free-floating operator whose parking
     // spots get past the spacing and return rules. Absent or empty: none.

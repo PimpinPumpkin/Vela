@@ -72,14 +72,18 @@ traffic on the bus's route. GTFS-Realtime knows only how late a vehicle is now.
 
 ### Finding the board for a stop
 
-A tapped stop icon knows its stop id (`Transitous.boardFor`). A place sheet gets a board when its
-category reads as a transit stop (`isTransitCategory`: word lists per language that calibration
-can replace, with exclusions so a gas station is not a station, and a compiled list of bike words
-so a bike-share station is not one either). `Transitous.board` then takes
-the nearest of the stops within 200 m of the place. A tapped basemap stop with no Google listing
-gets its board the same way.
+A tapped stop icon knows the stops it stands for (`Transitous.boardFor`). A place sheet gets a
+board when its category reads as a transit stop (`isTransitCategory`: word lists per language that
+calibration can replace, with exclusions so a gas station is not a station, and a compiled list of
+bike words so a bike-share station is not one either). `Transitous.stopAt` then groups the stops
+within 200 m of the place the way the map does (below) and takes the group of the nearest station
+stop. For a bus, coach or ferry stop, which another word list tells from the category, it takes
+the nearest other stop instead, so a bus stop beside a station keeps its own board. A tapped
+basemap stop with no Google listing gets its board the same way, its map kind standing in for the
+category. Whichever way a board opens, the 30-second refresh asks the same group again, so it
+never loses lines.
 
-The request names the stop's parent station when it has one. A parent id covers every bay, so a
+The request names each stop's parent station when it has one. A parent id covers every bay, so a
 transit center comes back as one board.
 
 ### What goes on the board
@@ -192,17 +196,38 @@ rules.
 A US stop at an intersection is usually two stops, one per curb. GTFS gives both the same name
 and no direction, so unmerged they draw as two overlapping badges with half the departures each.
 
-`Transitous.mergeDirectionalPairs` folds same-named stops within 160 m (`PAIR_MERGE_M`) into one
-icon at their midpoint. Names are compared by `stopKey`, which ignores case, ordinals,
-abbreviations and the order of the cross streets. Stops within 3 m (`COLOCATED_M`) fold first
-whatever their names, because one corner can appear in several feeds. Around Bryant Park in New
-York this took 78 icons down to 55. A second pass folds stations whose names agree without the
-station words (`stationKey`), so London's "Bond Street Station" platform and "Bond Street
-Underground Station" are one badge. Bus stops are left out of that pass.
+`Transitous.stopIcons` is the one rule for what is one icon, used by the map and by every board.
+Stops are one icon when they share a parent station, sit within 3 m of each other (`COLOCATED_M`)
+whatever their names, or share a name within 160 m (`PAIR_MERGE_M`). Names are compared by
+`stopKey`, which ignores case, ordinals, abbreviations and the order of the cross streets. One
+corner can appear in several feeds: around Bryant Park in New York this took 78 icons down to 55.
 
-The merged board asks for every id, and the headsigns put the two directions on separate rows.
-Names that differ ("NB Station", "SB Station") never merge. Direction is never guessed from
-geometry, because the feed has no bearings.
+A big station often comes from several feeds that share no ids. London's national rail feed has
+Highbury & Islington with the Overground and Great Northern, and the bus open data feed has the
+Underground station, with the Victoria line, 77 m away under another name. Two stations whose
+names agree without the station words (`stationKey`) are one badge within 160 m
+(`STATION_MERGE_M`). The key also drops "DLR", "line" and apostrophes, and a closing parenthesis
+with no line in it, so "Stratford (London)", "Stratford DLR Station" and "Stratford Underground
+Station" are one badge, and it reads "Hbf" as "Hauptbahnhof" for Vienna. Names must match whole:
+Shepherd's Bush and Shepherd's Bush Market stay two, and "Bond Street (Elizabeth line)" stays
+apart from the Underground's Bond Street. The 160 m reaches Stratford's farthest DLR platform
+(145 m from the national rail stop) and stays under the 168 m between Hammersmith's two stations,
+which also differ by the lines in their names.
+
+Bus stops never take the station link, so a bus stop named for a station keeps its own icon, and
+its board shows its own buses only. The service links London's "Highbury & Islington Station" bus
+stops to the Underground station, so a reply for either carries both, and the filter keeps the
+Victoria line off the bus stop's board. A station's board keeps everything the service links to
+it, the buses beside it included.
+
+A stop with no modes has nothing calling at it, as at an entrance. It is left out and links
+nothing, so a station with several entrances cannot become several icons or chain two stations
+together. Transitous's stop list returned no such stop in the London and Vienna replies checked
+([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
+
+The merged board asks for every id, at most eight, and the headsigns put the two directions on
+separate rows. Names that differ ("NB Station", "SB Station") never merge. Direction is never
+guessed from geometry, because the feed has no bearings.
 
 ### The stop list of a run
 

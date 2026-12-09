@@ -260,6 +260,7 @@ class CalibrationStore @Inject constructor(
                 statusOpenWords = wordMap("statusOpenWords"),
                 transitCategoryWords = wordList("transitCategoryWords"),
                 transitExcludeWords = wordList("transitExcludeWords"),
+                transitNotStationWords = wordList("transitNotStationWords"),
                 bikeShareSkip = wordList("bikeShareSkip"),
                 nameFilterFoodWords = wordList("nameFilterFoodWords"),
                 transitLineColors = Calibration.DEFAULT_TRANSIT_LINE_COLORS + remoteLineColors,

@@ -8270,9 +8270,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 
 #### Stops and boards
 
-- Boards refresh every 30 s while the sheet is open. Google-fallback boards are one-shot: a
-  refresh there is a whole page load.
-- A multi-bay center merges through its parent station.
+- Boards refresh every 30 s while the sheet is open, from the icon the board opened with
+  (`Transitous.boardFor` on the same `MapStop`), so a refreshed board keeps every line it had.
+  Google-fallback boards are one-shot: a refresh there is a whole page load.
 - A board row's pill takes the feed's `routeColor` and `routeTextColor`. A line with no color
   takes one from `transitLineColors` (`LineColors.pick`), keyed by the reply's `agencyName`, then
   the route short or long name, or `*` for the agency's other lines. The value is `rrggbb` or
@@ -8287,21 +8287,48 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   theirs in case the feed drops them. A Central or Circle line of another agency keeps the theme
   color. The same rule colors a run's stop list (`/trip`) and the planner's legs. The colored
   lines on the map are not covered: `map/routes` names no agency.
-- `Transitous.mergeDirectionalPairs` folds same-name stops within `PAIR_MERGE_M` (160 m) to their
-  midpoint with the other ids as siblings, because US GTFS names both curbs alike and has no
-  direction field. The board merges stop times across siblings, fetched in parallel; its
-  `(route, headsign)` rows keep the directions apart. Direction-suffixed names never merge.
-  A second pass folds stations (a metro or train mode) whose names agree once the station words
-  are dropped (`Transitous.stationKey`: "station", "underground", "tube", "metro", "subway",
-  "railway", "rail", "train"): London lists a Bond Street platform as "Bond Street Station" beside
-  "Bond Street Underground Station", and the two badges drew on top of each other (issue #999).
-  Bus stops never join that pass.
-- "Same name" is `Transitous.stopKey`: case, ordinals, "&" / "/" / "at", street-type and compass
-  abbreviations and cross-street order do not count.
-- Before that pass, stops within `COLOCATED_M` (3 m) fold whatever their names: one corner in
-  several feeds, or a station complex's several parents. An all-caps merged name shows in title
-  case (`Transitous.displayName`). Midtown Manhattan: 78 icons become 55.
-- A merged icon carries the modes of every stop in it.
+- One rule makes the map's icons, and every board path uses it (`Transitous.stopIcons`). Two
+  stops of a `map/stops` reply are one icon when any of these holds, and groups chain:
+  - they are children of one parent station (a multi-bay center);
+  - they are within `COLOCATED_M` (3 m), whatever their names: one corner in several feeds, or a
+    station complex's several parents. Midtown Manhattan: 78 icons become 55;
+  - they share a `Transitous.stopKey` within `PAIR_MERGE_M` (160 m), because US GTFS names both
+    curbs alike and has no direction field. Direction-suffixed names never merge;
+  - both are stations (a metro or train mode, `Transitous.isStation`) and share a
+    `Transitous.stationKey` within `STATION_MERGE_M` (160 m): one station in feeds that share no
+    ids. London's national rail feed has Highbury & Islington (Overground, Great Northern) and the
+    bus open data feed (BODS) has its Underground station (Victoria line) 77 m away; Stratford is
+    national rail, DLR and Underground stops, the farthest DLR platform 145 m from the national
+    rail stop. 160 m stays under the 168 m between Hammersmith's two stations (2026-12-08).
+- A bus stop never takes the station link, so one named for a station ("Highbury & Islington
+  Station") keeps its own icon (issue #999).
+- A stop with no modes has nothing calling at it, such as an entrance or a generic node (GTFS
+  location types 2 and 3). It is left out and links nothing, so a station's entrances can neither
+  draw icons nor chain two stations. In `map/stops` replies over five London boxes (Highbury,
+  Stratford, Stratford International, Shepherd's Bush to Hammersmith, Edgware Road to Bond
+  Street) and Vienna's main station (2026-12-08, 331 stops) every stop had modes and the vertex
+  type `TRANSIT`, and no parent station was listed as a stop. A reply with no modes at all keeps
+  every stop.
+- An icon sits at its stops' mean position and carries every mode of every stop in it. Its board
+  asks for each stop's parent id, or its own id without one, the most used first, at most
+  `BOARD_MAX_IDS` (8), fetched in parallel; the `(route, headsign)` rows keep the directions apart.
+  A station shows the name most of its station stops carry, the shortest on a tie. An all-caps
+  merged name shows in title case (`Transitous.displayName`).
+- `Transitous.stopKey`: case, ordinals, "&" / "/" / "at", street-type and compass abbreviations
+  and cross-street order do not count. `Transitous.stationKey` also drops the station words
+  ("station", "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train",
+  "dlr", "line") and apostrophes, reads "Hbf" as "Hauptbahnhof", and drops a parenthesis that
+  ends the name when no line or mode word is in it. "Stratford (London)", "Stratford DLR Station"
+  and "Stratford Underground Station" are "stratford", and "Wien HBF (AT)" is "wien
+  hauptbahnhof". "Bond Street (Elizabeth line)" keeps "elizabeth" and stays apart from the
+  Underground's Bond Street. Keys match whole, never by prefix: Shepherd's Bush and Shepherd's
+  Bush Market are two stations at any distance, and Edgware Road and Hammersmith are two each,
+  apart by the lines in their names.
+- A station's board is everything the service answers for its ids. The service links stops it
+  takes for one place, so Highbury & Islington's Underground id also answers with the bus pair
+  beside it, and the station's board shows those buses. A stop with no metro or train mode shows
+  its own calls only (`Transitous.ownTimes`: the call's stop or parent id is one of the icon's),
+  so the bus pair's board is not the Victoria line's.
 - A stop's badge follows its modes (`stopKind`): a train calls there, a rounded square with the
   railway glyph; else a subway, tram or light rail, a rounded square with the subway glyph; else
   the round bus badge. A station badge is drawn from z15 and named at once; a bus badge from z16
@@ -8340,8 +8367,13 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - The board fetch is gated on category: multilingual gate words must match and exclusion words
   (fuel, EV, emergency, broadcast) must not, because "station" is in all of them. Both regexes
   are remotely overridable.
-- A tap the basemap class marks as transit, with no Google stop listing, gets a Transitous board
-  by proximity.
+- A place's board (a Google listing, a tapped basemap station) comes from `Transitous.stopAt`: the
+  stops within 200 m grouped by `stopIcons`, and the group of the nearest station stop, or for a
+  bus, coach or ferry stop the nearest other stop; with none of that kind, the nearest stop's
+  group. A listing is a bus, coach or ferry stop when its category matches `transitNotStationWords`
+  (compiled in `MapViewModel`, replaceable from calibration); a basemap tap's kind stands in for
+  the category. A tap the basemap marks as transit, with no Google stop listing, gets its board
+  this way too.
 - A transit-named place that resolves to an "Intersection" re-resolves to the co-located stop:
   search `<name> bus stop`, then `bus stop`, nearest live transit listing within 250 m (a real
   pair measured 89 m).
@@ -10300,7 +10332,8 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `parts`, `street`; 3.1), `stopBoardIndices`.
 - The browser identity fields.
 - Word tables: `statusClosedWords`, `statusOpenWords`, `transitCategoryWords`,
-  `transitExcludeWords`, `bikeShareSkip` (bike-share operators never drawn as stations, section
+  `transitExcludeWords`, `transitNotStationWords` (the categories of a bus, coach or ferry stop,
+  whose board is never a station's, section 8), `bikeShareSkip` (bike-share operators never drawn as stations, section
   8), `nameFilterFoodWords` (the dishes and drinks a search along a route
   takes as describing words, SPEC 5.6), `reviewWords`, and the review scrape's CSS
   `reviewSelectors`.

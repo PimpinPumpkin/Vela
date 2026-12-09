@@ -24,8 +24,8 @@ import java.util.Locale
  * open GTFS + GTFS-Realtime feeds (MOTIS server). It is to transit what FOSSGIS OSRM is to road
  * routing: canonical agency data, no account, fair-use community hosting.
  *
- * This client covers Vela's DEPARTURE BOARDS (phase 1 of the Transitous adoption): [board] finds the
- * stop(s) at a coordinate via `map/stops` and reads `stoptimes` - which, unlike Google's anonymous
+ * This client covers Vela's DEPARTURE BOARDS (phase 1 of the Transitous adoption): [stopAt] finds the
+ * stop(s) at a coordinate via `map/stops` and [boardFor] reads `stoptimes` - which, unlike Google's anonymous
  * place page, returns EVERY route serving the stop, with realtime flags and the agency's own route
  * colors. Querying a stop's PARENT station id aggregates all its child stops/bays (verified live),
  * so a multi-bay transit center gets one complete merged board for free.
@@ -59,8 +59,8 @@ object Transitous {
         val lon: Double = 0.0,
         // What stops here ("BUS", "SUBWAY", "TRAM", "REGIONAL_RAIL", ...), as the service names them.
         val modes: List<String> = emptyList(),
-        // Same-named directional siblings folded into this icon (never on the wire - filled by
-        // mergeDirectionalPairs). Their boards merge into this stop's board.
+        // The other stops and stations folded into this icon, each by its parent station's id or
+        // its own (never on the wire - filled by stopIcons). Their boards merge into this one.
         val siblingIds: List<String> = emptyList(),
     )
 
@@ -89,6 +89,10 @@ object Transitous {
         val scheduledDeparture: String? = null,
         val tz: String? = null,
         val cancelled: Boolean = false,
+        // The stop this call is at and its parent station: a reply for one stop also carries the
+        // stops the service links to it, which a bus stop's board leaves out ([ownTimes]).
+        val stopId: String? = null,
+        val parentId: String? = null,
     )
 
     // --- API --------------------------------------------------------------------------------------
@@ -476,12 +480,29 @@ object Transitous {
             .sortedBy { distM(lat, lng, it.lat, it.lon) }
     }
 
-    /** The board for a KNOWN stop (a tapped map icon) - no proximity lookup needed. Queries the
-     *  parent station when the stop has one, so a hub icon shows the whole merged board. */
+    /** The board for a KNOWN stop or station: a tapped map icon, or the icon [stopAt] picked. It
+     *  asks for every id the icon stands for ([boardIds]) in parallel. A station's board is all the
+     *  service answers for them, the stops it links to them included. A stop with no metro or train
+     *  mode shows its own departures only ([ownTimes]). */
     fun boardFor(http: OkHttpClient, stop: MapStop, timeEpochSec: Long? = null): StopDepartures? {
-        val ids = (listOf(stop.parentId ?: stop.stopId) + stop.siblingIds).distinct()
-        val times = timesFor(http, ids, timeEpochSec).ifEmpty { return null }
+        val ids = boardIds(stop)
+        val all = timesFor(http, ids, timeEpochSec)
+        val times = (if (isStation(stop)) all else ownTimes(all, ids)).ifEmpty { return null }
         return buildBoard(times, stationName = stop.name)
+    }
+
+    /** The ids a stop's board asks for: its parent station's id or its own, then its siblings', at
+     *  most [BOARD_MAX_IDS]. */
+    fun boardIds(stop: MapStop): List<String> =
+        (listOf(stop.parentId ?: stop.stopId) + stop.siblingIds).distinct().take(BOARD_MAX_IDS)
+
+    /** The calls in [times] at the stops [ids] name, by stop or by parent station. The service links
+     *  stops it takes for one place, and a reply for one carries the others' departures: London's
+     *  bus stops "Highbury & Islington Station" answer with the Victoria line. A call with no stop id
+     *  is kept. */
+    internal fun ownTimes(times: List<StopTime>, ids: Collection<String>): List<StopTime> {
+        val own = ids.toSet()
+        return times.filter { t -> t.place.stopId == null || t.place.stopId in own || t.place.parentId?.let { it in own } == true }
     }
 
     private val pool = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "transitous").apply { isDaemon = true } }
@@ -502,99 +523,132 @@ object Transitous {
     }
 
     /**
-     * The full departure board for the stop at ([lat], [lng]): nearest stop GROUP within ~200 m
-     * (grouped by parent station so a hub's bays merge into one board), grouped by (route, headsign)
-     * into the same [StopDepartures] model the Google-blob parser feeds - the whole board UI (pills,
-     * countdowns, day markers) renders it unchanged. Null when Transitous has nothing here (no
-     * coverage, no stop, network failure) - the caller falls back to the Google path.
+     * The stop or station a place at ([lat], [lng]) stands for, as the map draws it: the stops
+     * within ~200 m grouped by [stopIcons], and the group of the nearest station stop when
+     * [station] (a basemap station, a listing that is not a bus stop), else of the nearest other
+     * stop. With none of that kind, the nearest stop's group. Its board is [boardFor], and the open
+     * sheet's refresh asks the same icon again. Null when Transitous has no stop here or failed.
      */
-    fun board(http: OkHttpClient, lat: Double, lng: Double, timeEpochSec: Long? = null): StopDepartures? {
-        val stops = stopsNear(http, lat, lng)
-        if (stops.isEmpty()) return null
-        // Prefer the nearest stop's PARENT station (aggregates every bay), and fold in any
-        // same-named sibling nearby - the two curbs of a directional pair - so one board carries
-        // both directions, told apart by their headsigns (Google's treatment).
-        val nearest = stops.first()
-        val key = stopKey(nearest.name)
-        val ids = stops
-            .filter { (stopKey(it.name) == key && distM(nearest.lat, nearest.lon, it.lat, it.lon) < PAIR_MERGE_M) ||
-                distM(nearest.lat, nearest.lon, it.lat, it.lon) < COLOCATED_M }
-            .map { it.parentId ?: it.stopId }
-            .distinct()
-        val times = timesFor(http, ids, timeEpochSec).ifEmpty { return null }
-        return buildBoard(times, stationName = nearest.name)
+    fun stopAt(http: OkHttpClient, lat: Double, lng: Double, station: Boolean): MapStop? =
+        pickStop(stopsNear(http, lat, lng), lat, lng, station)
+
+    /** Pure half of [stopAt]. */
+    internal fun pickStop(stops: List<MapStop>, lat: Double, lng: Double, station: Boolean): MapStop? {
+        val groups = groupStops(stops)
+        val near = groups.flatten().sortedBy { distM(lat, lng, it.lat, it.lon) }
+        val target = near.firstOrNull { isStation(it) == station } ?: near.firstOrNull() ?: return null
+        return iconOf(groups.first { g -> g.any { it === target } })
     }
 
-    /** Fold same-named stops within [radiusM] into ONE map icon at the cluster midpoint, carrying
-     *  the rest as [MapStop.siblingIds] - the two curbs of a directional pair become one stop like
-     *  Google's POI, and the merged board's headsigns tell the directions apart. Distinct names
-     *  (a "NB Station"/"SB Station" pair) and far-apart same names both stay separate. */
-    fun mergeDirectionalPairs(stops: List<MapStop>, radiusM: Double = PAIR_MERGE_M): List<MapStop> {
-        val pairs = foldNear(mergeColocated(stops), radiusM) { stopKey(it.name) }
-        // Then one station under two names (issue #999: "Bond Street Underground Station" and a
-        // platform listed as "Bond Street Station"), stations only, so a bus stop called "X Station"
-        // keeps its own icon beside the station.
-        val (stations, rest) = pairs.partition { st -> st.modes.any { kindOf(it).let { k -> k == Kind.METRO || k == Kind.TRAIN } } }
-        return (rest + foldNear(stations, radiusM) { stationKey(it.name) })
-            .map { if (it.name == it.name.uppercase() && it.name.any(Char::isLetter)) it.copy(name = displayName(listOf(it.name))) else it }
-    }
-
-    /** [stops] with those sharing a [key] within [radiusM] of each other folded into one. */
-    private fun foldNear(stops: List<MapStop>, radiusM: Double, key: (MapStop) -> String): List<MapStop> =
-        stops.groupBy(key).flatMap { (_, group) ->
-            if (group.size < 2) return@flatMap group
-            val clusters = mutableListOf<MutableList<MapStop>>()
-            for (st in group) {
-                val home = clusters.firstOrNull { cl ->
-                    cl.any { distM(it.lat, it.lon, st.lat, st.lon) < radiusM }
-                }
-                if (home != null) home.add(st) else clusters.add(mutableListOf(st))
-            }
-            clusters.map { cl ->
-                if (cl.size == 1) cl.first()
-                else cl.first().copy(
-                    name = displayName(cl.map { it.name }),
-                    lat = cl.sumOf { it.lat } / cl.size,
-                    lon = cl.sumOf { it.lon } / cl.size,
-                    siblingIds = (cl.drop(1).map { it.stopId } + cl.flatMap { it.siblingIds }).distinct(),
-                    modes = cl.flatMap { it.modes }.distinct(),
-                )
-            }
-        }
-
-    /** [stopKey] without the words that only say it is a station ("Underground Station"). */
-    fun stationKey(name: String): String =
-        stopKey(name).split('|').map { part -> part.split(' ').filter { it !in STATION_WORDS }.joinToString(" ") }
-            .filter { it.isNotEmpty() }.sorted().joinToString("|")
-
-    private val STATION_WORDS = setOf("station", "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train")
+    /** Whether a metro or a train calls at [stop]. */
+    fun isStation(stop: MapStop): Boolean = stop.modes.any { kindOf(it).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
 
     /**
-     * ONE PHYSICAL STOP, SEVERAL FEEDS (2026-09-22, user: "bus icons right next to each other on the
-     * same side of the same block" in Midtown). MTA publishes a GTFS feed per borough plus MTA Bus
-     * Company, and a Manhattan corner served by an express route appears in two or three of them at
-     * the SAME coordinate; NY Waterway lists it again under "E 42nd St & Madison Ave", and Times
-     * Square is four subway stations on one point. Stops within [COLOCATED_M] fold whatever their
-     * names (132 stops around Bryant Park, 107 pairs within 30 m). The radius stays tiny on purpose:
-     * a BRT's NB and SB platforms ~11 m apart are separate stops with separate names.
+     * One map icon per stop or station, from the stops of a `map/stops` reply (SPEC 8, Stops and
+     * boards). Two stops are in one group when any of these holds, and groups chain:
+     * - they are children of one parent station;
+     * - they are within [COLOCATED_M], whatever their names: one corner in several feeds;
+     * - their [stopKey] is the same and they are within [radiusM]: the two curbs of a directional
+     *   pair, which US feeds name alike with no direction field;
+     * - both are stations ([isStation]) with the same [stationKey] within [STATION_MERGE_M]: one
+     *   station in several feeds that share no ids (London's national rail and Underground).
+     * A bus stop never takes the last link, so a bus stop named for a station keeps its own icon.
+     * A stop with no modes has nothing calling at it (an entrance or a generic node, should the
+     * service list one): it is left out and links nothing, unless no stop in the list has modes.
      */
-    fun mergeColocated(stops: List<MapStop>): List<MapStop> {
-        val clusters = mutableListOf<MutableList<MapStop>>()
-        for (st in stops) {
-            val home = clusters.firstOrNull { cl -> cl.any { distM(it.lat, it.lon, st.lat, st.lon) < COLOCATED_M } }
-            if (home != null) home.add(st) else clusters.add(mutableListOf(st))
+    fun stopIcons(stops: List<MapStop>, radiusM: Double = PAIR_MERGE_M): List<MapStop> =
+        groupStops(stops, radiusM).map { iconOf(it) }
+
+    /** The groups behind [stopIcons], each in input order. */
+    internal fun groupStops(stops: List<MapStop>, radiusM: Double = PAIR_MERGE_M): List<List<MapStop>> {
+        val use = if (stops.any { it.modes.isNotEmpty() }) stops.filter { it.modes.isNotEmpty() } else stops
+        val n = use.size
+        if (n == 0) return emptyList()
+        val up = IntArray(n) { it }
+        fun find(i: Int): Int {
+            var r = i
+            while (up[r] != r) r = up[r]
+            var j = i
+            while (up[j] != r) { val next = up[j]; up[j] = r; j = next }
+            return r
         }
-        return clusters.map { cl ->
-            if (cl.size == 1) cl.first()
-            else cl.first().copy(
-                name = displayName(cl.map { it.name }),
-                siblingIds = (cl.drop(1).map { it.stopId } + cl.flatMap { it.siblingIds }).distinct(),
-                // The merged icon stands for every stop in it: a bus stop on top of a subway
-                // platform keeps the subway.
-                modes = cl.flatMap { it.modes }.distinct(),
-            )
+        fun join(a: Int, b: Int) { val ra = find(a); val rb = find(b); if (ra != rb) up[maxOf(ra, rb)] = minOf(ra, rb) }
+        // Meters on a plane through the first stop: a reply spans a few kilometers.
+        val mPerLng = 111_320.0 * Math.cos(Math.toRadians(use[0].lat))
+        val xs = DoubleArray(n) { use[it].lon * mPerLng }
+        val ys = DoubleArray(n) { use[it].lat * 111_320.0 }
+        fun joinWithin(members: List<Int>, meters: Double) {
+            for (a in members.indices) for (b in a + 1 until members.size) {
+                val dx = xs[members[a]] - xs[members[b]]
+                val dy = ys[members[a]] - ys[members[b]]
+                if (dx * dx + dy * dy < meters * meters) join(members[a], members[b])
+            }
         }
+        val firstOfParent = HashMap<String, Int>()
+        for (i in 0 until n) {
+            val parent = use[i].parentId ?: continue
+            val first = firstOfParent.getOrPut(parent) { i }
+            if (first != i) join(first, i)
+        }
+        joinWithin((0 until n).toList(), COLOCATED_M)
+        for ((key, members) in (0 until n).groupBy { stopKey(use[it].name) }) if (key.isNotEmpty()) joinWithin(members, radiusM)
+        for ((key, members) in (0 until n).filter { isStation(use[it]) }.groupBy { stationKey(use[it].name) }) {
+            if (key.isNotEmpty()) joinWithin(members, STATION_MERGE_M)
+        }
+        return (0 until n).groupBy { find(it) }.values.map { g -> g.map { use[it] } }
     }
+
+    /** One icon for a group: at the members' mean position, with every mode of every member. Its
+     *  board ids are the members' parent or own ids, the most used first, so a station with many
+     *  platforms leads; the rest are [MapStop.siblingIds]. A station shows the name most of its
+     *  station stops carry, the shortest on a tie ("Stratford (London)" over "Stratford
+     *  Underground Station"); an all-caps name reads in title case ([displayName]). */
+    private fun iconOf(group: List<MapStop>): MapStop {
+        if (group.size == 1) {
+            val only = group[0]
+            return if (only.name == only.name.uppercase() && only.name.any(Char::isLetter)) only.copy(name = displayName(listOf(only.name))) else only
+        }
+        val ids = group.groupingBy { it.parentId ?: it.stopId }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        val head = group.first { (it.parentId ?: it.stopId) == ids[0] }
+        val stations = group.filter { isStation(it) }
+        val names = if (stations.isEmpty()) group.map { it.name }.distinct()
+        else stations.groupingBy { it.name }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length }).map { it.key }
+        return head.copy(
+            name = displayName(names),
+            lat = group.sumOf { it.lat } / group.size,
+            lon = group.sumOf { it.lon } / group.size,
+            siblingIds = (ids.drop(1) + group.flatMap { it.siblingIds }).distinct().filter { it != ids[0] },
+            modes = group.flatMap { it.modes }.distinct(),
+        )
+    }
+
+    /**
+     * The key two stations must share to be one icon ([stopIcons]): [stopKey] without the words that
+     * only say it is a station ("Underground Station", "DLR", "line"), with "Hbf" read as
+     * "Hauptbahnhof" and apostrophes dropped ("Shepherd's Bush", "Shepherds Bush"). A parenthesis
+     * that ends the name goes when no line or mode word is in it: "Stratford (London)" is
+     * "stratford", while "Bond Street (Elizabeth line)" keeps "elizabeth". Keys match whole, never
+     * by prefix: "Shepherd's Bush" and "Shepherd's Bush Market" are two stations.
+     */
+    fun stationKey(name: String): String {
+        var s = name.replace(APOSTROPHES, "").trim()
+        TRAILING_PAREN.find(s)?.let { m ->
+            val inner = m.groupValues[1].lowercase().split(WORD_SPLIT).filter { it.isNotEmpty() }
+            if (inner.none { it in LINE_WORDS }) s = s.substring(0, m.range.first)
+        }
+        return stopKey(s).split('|').map { part ->
+            part.split(' ').map { STATION_ABBREV[it] ?: it }.filter { it.isNotEmpty() && it !in STATION_WORDS }.joinToString(" ")
+        }.filter { it.isNotEmpty() }.sorted().joinToString("|")
+    }
+
+    private val STATION_WORDS = setOf("station", "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train", "dlr", "line")
+    /** Words that keep a parenthesis in a station's key: it names a line or a mode. */
+    private val LINE_WORDS = STATION_WORDS - setOf("station", "stn") + setOf("lines", "overground", "tram", "tramlink", "bus", "coach", "ferry")
+    private val STATION_ABBREV = mapOf("hbf" to "hauptbahnhof", "bhf" to "bahnhof")
+    private val APOSTROPHES = Regex("['’ʼ`]")
+    private val TRAILING_PAREN = Regex("\\(([^()]*)\\)\\s*$")
+    private val WORD_SPLIT = Regex("[^\\p{L}\\p{N}]+")
 
     /** The comparison key for a stop name: case, "42nd" / "42", "&" / "/" / "at", street-type and
      *  compass abbreviations, and the ORDER of the two cross streets all stop mattering, so
@@ -646,7 +700,19 @@ object Transitous {
     const val EARLY_DOUBT_S = 180L
 
     private const val PAIR_MERGE_M = 160.0
+    /** Two stations with one [stationKey] this close are one icon. It reaches Stratford's DLR
+     *  platforms, 145 m from the national rail stop, and stays under the 168 m between
+     *  Hammersmith's two stations, which also differ by line name (London, 2026-12-08). */
+    private const val STATION_MERGE_M = 160.0
+    /** The most ids one board asks for, each a request of up to 50 departures. A London
+     *  interchange is two or three; Vienna's main station in every feed that lists it is more than
+     *  this, and the service already answers each of them with the others' departures. */
+    const val BOARD_MAX_IDS = 8
     private const val LAP_SAME_STOP_M = 30.0
+    /** Stops this close are one stop whatever their names: one corner in several feeds (MTA's
+     *  per-borough bus feeds, NY Waterway's own spelling; 132 stops around Bryant Park, 107 pairs
+     *  within 30 m), or a station complex's several parents. A BRT's NB and SB platforms 11 m
+     *  apart stay two. */
     private const val COLOCATED_M = 3.0
 
     /** Pure grouping of raw stop times into the board model (unit-tested; no network). */
