@@ -35,7 +35,7 @@ internal object CarOpenSearch {
             android.util.Log.i("VelaSearch", "car open search: own data ${own.size} in ${t1 - t0} ms, open search not asked")
             return own
         }
-        val open = runCatching { deps.mapDataSource.searchOpen(query, near, near).places }.getOrDefault(emptyList())
+        val open = app.vela.data.OpenSearchWait.places(deps.mapDataSource, query, near, near)
         android.util.Log.i("VelaSearch", "car open search: own data ${own.size} in ${t1 - t0} ms, open search ${open.size} in ${android.os.SystemClock.elapsedRealtime() - t1} ms")
         return merge(own, open)
     }

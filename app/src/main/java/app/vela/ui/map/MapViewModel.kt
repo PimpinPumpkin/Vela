@@ -1660,8 +1660,9 @@ class MapViewModel @Inject constructor(
                 }
                 return@launch
             }
-            // Google refusing search (`SearchRefusal`): the open search answers, as with Google off.
-            suspend fun open() = dataSource.searchOpen(term, near, rankBias(near)).places
+            // Google refusing search (`SearchRefusal`): the open search answers, as with Google off,
+            // for as long as `openSearchWaitMs` allows.
+            suspend fun open() = app.vela.data.OpenSearchWait.places(dataSource, term, near, rankBias(near))
             val res = runCatching {
                 if (autoAsked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException) open()
                 else try {
@@ -3153,7 +3154,7 @@ class MapViewModel @Inject constructor(
                 val plain = if (refused) openNowBase?.takeIf { it != q } else null
                 if (plain != null) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
                 if (refused) android.util.Log.i("VelaSearch", "google refused: the open search answers")
-                val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress) { landmarkTop = it }
+                val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress, bounded = refused) { landmarkTop = it }
                 // A typed house address whose results carry no such house number: the search
                 // endpoint ranks by prominence over the window and answered "459 Ralston" typed
                 // from another state with businesses named Ralston. Google's autocomplete
@@ -3325,9 +3326,10 @@ class MapViewModel @Inject constructor(
     private val archiveHttp by lazy { http.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build() }
 
     /** The open search ([MapDataSource.searchOpen], Photon) beside Vela's own places data: a search
-     *  with Google off, and one Google refuses (SPEC 5.6). [onLandmark] gets a top hit named exactly
-     *  as typed over a wide view, which opens on its own. */
-    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult {
+     *  with Google off, and one Google refuses (SPEC 5.6), which waits for Photon only as long as
+     *  `openSearchWaitMs` allows ([bounded]). [onLandmark] gets a top hit named exactly as typed
+     *  over a wide view, which opens on its own. */
+    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, bounded: Boolean = false, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult {
         // Without Google the online answer is Photon (OSM names and addresses, no
         // categories), so the downloaded places the map draws (Overture, AllThePlaces,
         // OSM) and the place packs are searched too and lead: "Restaurants" with Google
@@ -3355,7 +3357,9 @@ class MapViewModel @Inject constructor(
         val alone = local.isNotEmpty() && (category || (!isAddress && localNear > 0))
         android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${if (alone) "not asked" else "asked"}")
         if (alone) return app.vela.core.model.SearchResult(q, local)
-        return dataSource.searchOpen(q, near, rankFrom = rankBias(near)).let { r ->
+        val asked = if (bounded) app.vela.core.model.SearchResult(q, app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)))
+        else dataSource.searchOpen(q, near, rankFrom = rankBias(near))
+        return asked.let { r ->
             val open = r.places.filterNot { p ->
                 local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 }
             }

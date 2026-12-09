@@ -262,7 +262,9 @@ ask again. The open search answers, as with Google off, then the on-device searc
 says Google is not answering searches right now. For the next `searchRefusalHoldS` (60 s) every
 search, suggestion and next page goes straight there without asking Google, so typing does not
 add to the count that got the phone refused. An empty answer from Google is not a refusal and
-still reads "No results". The car's search answers a refused or failed search the same way
+still reads "No results". The open search gets 6 s there (`openSearchWaitMs`); a slow or dead
+Photon no longer holds the list for the shared client's 12 s. The car's search answers a refused
+or failed search the same way
 ([chapter 10](10-android-auto.md)). The rules are in
 [SPEC 5.6](../../SPEC.md#when-google-refuses-a-search).
 

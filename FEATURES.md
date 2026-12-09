@@ -494,7 +494,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   from the car's assistant opens the search on it. Gas stations in car
   results show their fuel price.
 - When Google refuses or fails a search on the car, the car answers from open map data and says
-  so, or says search is not working right now.
+  so, or says search is not working right now, waiting at most 6 seconds for the open search.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
   limit, from a downloaded region or streamed as on the phone; your speed too if you switch it

@@ -6219,6 +6219,12 @@ when the feature ids match. Two requests at most.
   downloaded and read from the files while typing, and the downloaded addresses for an address),
   alone for a kind of place or for a name within `NEAR_M` (3 km) of the car, else followed by
   the open search's rows that are not one of them (the same name within `SAME_PLACE_M`, 120 m).
+- The open search answers a refused search, and on the car a failed one, within `openSearchWaitMs`
+  (`OpenSearchWait`, 6 s); after that the search answers without it. Through the shared client
+  it waited out the client's 12 s call timeout before the list said nothing was found. The request
+  runs on a scope of its own, so the deadline leaves its blocking reads behind. At the Davis
+  fixture on 2026-12-09 its two requests answered in 2.5 to 5.0 s from a Pixel 4a (three car
+  searches). A search with Google off is not bounded.
 - `searchRefusalSim` (adb only) answers Google's search and autocomplete on the phone with a
   refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall
   (`app/net/SearchRefusalSim`, in front of the Google transport).
@@ -11035,6 +11041,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openRankZ17` | 8 | 0 to 50 | remote+adb | `VelaMapView.kt` | the same at z17 |
 | `openRouterDown` | 0 | switch | adb-only | `VelaApp.kt` | takes OSRM and Valhalla as down, to try the fallbacks; read at launch |
 | `openRouterOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | what the adb hook `openRouterDown` does: the open router's route for a trip answers nothing, so the route comes from Google or the downloaded region (other OSRM and all Valhalla requests still go out) |
+| `openSearchWaitMs` | 6000 (`OpenSearchWait.WAIT_MS`) | 1000 to 12000 ms | remote+adb | `OpenSearchWait.kt` | the longest a search Google refused, on the phone or the car, or a car search whose Google reply failed, waits for the open search (Photon) before it answers without it (5.6) |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
