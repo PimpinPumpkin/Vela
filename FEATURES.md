@@ -168,8 +168,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   with a toll price asks first. "Avoid tolls this trip" plans the trip again without them and
   leaves the saved Avoid tolls choice alone; Continue starts the drive. A drive started from
   Android Auto does not ask.
-- Walking uses the open foot router. "Bike routes prefer bike lanes and quiet streets" is on by
-  default.
+- Walking uses the open foot router, its sidewalks named after their streets from the map, and a
+  crossing between two sidewalks is no turn. A walk started a corner or two along says nothing of
+  the corners behind. "Bike routes prefer bike lanes and quiet streets" is on by default.
 - Ride a GPX track: open or share a `.gpx` file with Vela and the trip to its end follows the
   track with spoken turns, drawn solid with the whole track shown in purple and a green pin at
   its start. The voice says "Go to the start of the route", "Route started", "Left the route"
@@ -296,7 +297,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   right", "at the stop sign, turn left" (from further out "at the next stop sign"), and "go past
   this light, then turn left" when one light comes just before a turn with none of its own. On
   by default, in English, and "go past this light" in a few other languages. A turn into a parking
-  lot names no stop sign.
+  lot names no stop sign. A walk says no lights or stop signs.
 
 ## Transit
 

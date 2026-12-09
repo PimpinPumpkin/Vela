@@ -1525,6 +1525,32 @@ object NavEngine {
     internal fun bandsWithin(toTurnM: Double, v: Double, trackRide: Boolean = false): Set<Int> =
         setOfNotNull(0.takeIf { toTurnM <= farBand(v, trackRide) }, 1.takeIf { toTurnM <= nearBand(v, trackRide) })
 
+    /**
+     * [state] on the first fix of a walk ([loc]), moved past the turns the walker already stands
+     * past: a walk is planned from where the phone was before Start, often across a corner or two
+     * from where the walker is by then, and the engine said the line at the turn for a corner
+     * behind the walker. The fix is looked for along the first
+     * [windowM] of the line and must lie within [corridorM] of it; a turn counts as passed when
+     * the fix is at least [minBehindM] beyond it, so a walker standing at a corner is still told
+     * to turn there. Nothing is said for the turns passed, and the step ahead is said as usual.
+     * [state] as it is when no turn is passed.
+     */
+    internal fun passedAtStart(route: Route, state: NavState, loc: LatLng, corridorM: Double, windowM: Double, minBehindM: Double): NavState {
+        val ms = route.maneuvers
+        if (ms.size < 3 || route.polyline.size < 2 || state.stepIndex > 1 || state.traveledM > 0.0) return state
+        val g = geomFor(route)
+        val (along, off) = projectAlong(route.polyline, g.cum, loc, 0.0, windowM, anchorM = 0.0)
+        if (off > corridorM) return state
+        val first = state.stepIndex.coerceAtLeast(1)
+        var k = first
+        while (k < ms.lastIndex && g.manAlong[k] + minBehindM <= along) k++
+        if (k == first) return state
+        return state.copy(
+            traveledM = along, stepIndex = k, distanceToNextManeuver = (g.manAlong[k] - along).coerceAtLeast(0.0),
+            spoken = emptySet(), chainedStep = -1, aheadStep = -1, aheadSpoken = emptySet(),
+        )
+    }
+
     /** [state] moved forward to [alongM] on [route], for a paused drive resuming there: the steps
      *  behind are done, the one ahead is current, and the approach bands the car is already inside
      *  count as said, since the resume line says that step, and so does its two-mile line when the

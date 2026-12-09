@@ -492,6 +492,13 @@ Each says what a check would look at. Take one off the list when it has been see
 - A walk asks for its route again only when the connection comes back, never on a signal tick of
   a network that stayed up (`ValidatedEdge`, SPEC 4.6): unit tests. Check a walk's trip for no
   "network back" notes while the phone stayed online.
+- The open walk named from the map tiles and its crossings between sidewalks folded (SPEC 4.3,
+  Walking, switches `walkOpenNamed` and `walkJogs`): unit tests on a Davis sidewalk pair. Check a
+  walk where sidewalks are mapped apart: the card names the street and no "Turn right, then turn
+  left" at a crossing.
+- A walk started a corner or two along the route passes those corners without a word
+  (`walkStartPass`), and walks say no traffic lights (`walkLightCues`): unit
+  tests. Check the first lines of a walk started away from where it was planned.
 
 #### Reroutes and re-checks
 

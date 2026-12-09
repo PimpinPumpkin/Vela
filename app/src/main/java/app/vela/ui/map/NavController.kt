@@ -599,6 +599,8 @@ internal class NavController(
      */
     private fun lightCues(route: app.vela.core.model.Route, first: Boolean) {
         if (!settingsPrefs.getBoolean("nav_traffic_lights", NAV_TRAFFIC_LIGHTS_DEFAULT)) return
+        // A car's landmark: nothing is looked up, Overpass included, for a walk.
+        if (!app.vela.core.nav.WalkDials.lightCues(navSession.travelMode)) return
         val words = app.vela.core.i18n.NavStringsRegistry.current()
         if (words.passLights(1).isBlank() && words.atLight("") == null && words.atStop("") == null) return
         scope.launch {

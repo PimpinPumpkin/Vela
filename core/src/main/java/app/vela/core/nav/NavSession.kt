@@ -258,6 +258,10 @@ class NavSession @Inject constructor(
     // firing every remaining cue at once and permanently dropping unvisited stops.
     private val stopLock = Any()
     private var mode: TravelMode = TravelMode.DRIVE
+    /** A walk whose first fix is still to come ([NavEngine.passedAtStart]). */
+    @Volatile private var walkStartPending = false
+    /** The travel mode of the drive under way (or the last one). */
+    val travelMode: TravelMode get() = mode
     private var stops: List<NavStop> = emptyList()
     private var stopMarks: List<Double?> = emptyList()
     private var passedStops = 0
@@ -350,6 +354,7 @@ class NavSession @Inject constructor(
         this.destination = destination
         this.addressAt = addressAt
         this.mode = mode
+        walkStartPending = mode == TravelMode.WALK && WalkDials.startPass()
         plannedWayName = null
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
         rerouteJob?.cancel()
@@ -757,10 +762,17 @@ class NavSession @Inject constructor(
         // from the reroute coroutine raced this frame's state write and could be silently undone.
         // The car stays off the route while the hits rebuild (NavState.retryReroute): the card
         // keeps "Rerouting" and the old route's lines stay muted until the retry asks.
-        val nav = if (pendingLatchClear.compareAndSet(true, false)) {
+        val latched = if (pendingLatchClear.compareAndSet(true, false)) {
             s.nav.copy(offRouteHits = 0, retryReroute = s.nav.offRoute)
         } else {
             s.nav
+        }
+        // A walk's first fix: the turns the walker already stands past are passed without a word
+        // (NavEngine.passedAtStart, switch `walkStartPass`).
+        val nav = if (!walkStartPending) latched else {
+            walkStartPending = false
+            NavEngine.passedAtStart(route, latched, loc, NavEngine.offRouteCorridor(mode, accuracyM), WalkDials.startPassM(), WalkDials.startPassMinM())
+                .also { if (it !== latched) note("start: the walker is past ${it.stepIndex - maxOf(1, latched.stepIndex)} turn(s), passed without a word") }
         }
         // "Stationary" is mode-relative: 2 m/s is parked for a car but faster than most walkers.
         val movingFloor = when (mode) {

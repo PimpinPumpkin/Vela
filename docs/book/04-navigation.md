@@ -324,7 +324,8 @@ the "then" ("then use the left lane to keep left"), and a merge said this way is
 A roundabout keeps its own lines.
 
 "Lights and stop signs in directions" (Settings > Navigation, on by default) names the light
-or stop sign at a turn, as Google does: the far prompt says "At the next light, turn left onto
+or stop sign at a turn, as Google does (a walk says none, switch
+`walkLightCues`): the far prompt says "At the next light, turn left onto
 La Rue Road" in place of the distance when no other light comes first. With exactly one light
 first, at most 400 m ahead, it says "Go past this light. Then, at the next one, turn left onto
 La Rue Road", and with more, the distance. Then the near prompt and the line at the turn say "At

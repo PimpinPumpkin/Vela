@@ -2191,18 +2191,37 @@ class GoogleMapsDataSource @Inject constructor(
                 lines?.let { app.vela.core.data.naming.LineNamer.name(gTop, it, TravelMode.WALK) }
             }
         } else null
+        // The open walk named from the tiles, and each crossing between two sidewalks one movement.
+        val tidied = openTop?.let { tidyWalk(it, urgent) }
+        val openOut = if (tidied != null && tidied !== openTop) listOf(tidied) + open.drop(1) else open
         val line = "walk: open ${openTop?.distanceMeters?.toInt()} m, google ${gTop?.distanceMeters?.toInt()} m" +
             (if (shorter) (if (named != null) ", google named (${named.maneuvers.size} steps)" else ", google shorter but not named") else "") +
-            (if (shorter) " tiles ${tilesMs} ms ($tileLines lines), named share ${"%.2f".format(app.vela.core.data.naming.LineNamer.lastNamedShare)}, total ${System.currentTimeMillis() - t0} ms" else "")
+            (if (shorter) " tiles ${tilesMs} ms ($tileLines lines), named share ${"%.2f".format(app.vela.core.data.naming.LineNamer.lastNamedShare)}, total ${System.currentTimeMillis() - t0} ms" else "") +
+            (if (tidied != null && tidied !== openTop) ", open steps ${openTop?.maneuvers?.size} to ${tidied.maneuvers.size}" + (if ("walkNamed" in tidied.made) " named" else "") else "")
         diag.record("directions", line)
         android.util.Log.d("VelaWalk", line)
         // The drive's record too: lengths and counts only, no position.
         app.vela.core.diag.TripLines.add("K", line)
         when {
-            named != null -> listOf(named) + open
-            open.isNotEmpty() -> open
+            named != null -> listOf(named) + openOut
+            openOut.isNotEmpty() -> openOut
             else -> null
         }
+    }
+
+    /** The open walk [r] named from the map tiles and its sidewalk crossings folded
+     *  ([app.vela.core.data.WalkSteps.tidy]), as the switches allow (`walkOpenNamed`, `walkJogs`).
+     *  The tiles get [app.vela.core.nav.WalkDials.openNameMs]; past it the walk keeps the router's
+     *  names. The fetch runs on an unstructured scope so the deadline can leave it. */
+    private suspend fun tidyWalk(r: Route, urgent: Boolean): Route {
+        val lines = if (app.vela.core.nav.WalkDials.openNamed() && app.vela.core.data.WalkSteps.nameable(r)) {
+            val d = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async {
+                runCatching { app.vela.core.data.naming.RoadNameTiles.linesAlong(r.polyline) }.getOrNull()
+            }
+            kotlinx.coroutines.withTimeoutOrNull(app.vela.core.nav.WalkDials.openNameMs(urgent)) { d.await() }
+        } else null
+        val jogM = if (app.vela.core.nav.WalkDials.jogs()) app.vela.core.nav.WalkDials.jogM() else null
+        return app.vela.core.data.WalkSteps.tidy(r, lines, jogM)
     }
 
     private suspend fun bikeSafeRoutes(

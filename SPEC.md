@@ -2170,6 +2170,32 @@ forced through points on Google's line doubles back at each one (20 to 120% long
 Sacramento walks). There is no traffic row for walking. The `walk:` line gives both lengths and
 whether Google's walk was named, in logcat `VelaWalk` and as a `K` note on the trip.
 
+The open walk is made readable before it is offered, on planning fetches and reroutes alike
+(`WalkSteps.tidy`). Where sidewalks and crossings are mapped as ways of their own, the open router
+walks them and has no street name for them: every turn is bare, and a crossing between two
+sidewalks is two turns a few meters apart ("Turn right, then turn left").
+
+- Named from the tiles (switch `walkOpenNamed`): a walk of plain steps with a bare turn or
+  departure is named by `LineNamer` on foot, as Google's walk is, from the tiles along it, fetched
+  on an unstructured scope within `walkOpenNameMs` (3 s) when planned and
+  `walkOpenNameUrgentMs` (1.5 s) on a reroute. A sidewalk within 25 m of its street takes the
+  street's name. The named steps replace the router's only when they name more of the departure
+  and the turns. A walk with a ferry, a roundabout or a U-turn keeps the router's steps.
+- Crossings folded (switch `walkJogs`): a turn followed within `walkJogM` (25 m, a four-lane
+  street between its sidewalks) by another is one movement (`TrackRide.withoutJogs`, a GPX ride's
+  rule with its 15 m): within 30 degrees of the way it began it is no turn, else one turn onto the
+  second's road. A turn within 15 m of the arrival is dropped.
+- The route's `made` says `walkNamed` and `walkJogs=<steps folded>`, and the `walk:` line the
+  open walk's steps before and after.
+
+A walk is planned from where the phone was before Start, often a corner or two from where the
+walker is by then. Its first fix passes the turns the walker already stands past without a word
+(switch `walkStartPass`, `NavEngine.passedAtStart`): the fix is looked for along the first
+`walkStartPassM` (100 m) of the line, inside the walking corridor (4.6), and a turn counts as
+passed when the fix is at least `walkStartPassMinM` (5 m) beyond it, so a walker at a corner is
+still told to turn there. Without it the engine said the line at the turn for a corner behind
+the walker. A `start:` note on the trip says how many turns were passed.
+
 #### Cycling
 
 `RoutingPrefs.bikeSafe` is on by default. `bikeSafeRoutes` tries the on-device bicycle profile
@@ -3165,7 +3191,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - Maneuvers more than `PASSED_SLACK_M` (75 m) behind are caught up silently.
 - Lights and stop signs in directions (Settings > Navigation, pref `nav_traffic_lights`, on by
   default, `NAV_TRAFFIC_LIGHTS_DEFAULT`; a switch set either way keeps its value; "go past this light" is in English, Hungarian, Romanian and Persian, "at the light"
-  and the stop-sign phrases in English only). With it on, `NavController.lightCues` reads the
+  and the stop-sign phrases in English only). Not on a walk (switch `walkLightCues`,
+  `WalkDials.lightCues`): they are a road user's landmark, and a walk neither looks them up nor
+  asks Overpass for them. Drives and rides keep them. With it on, `NavController.lightCues` reads the
   signals and stop signs along each route the drive takes up and `RouteGeometry.enrichWithLights`
   marks them on the left and right turns, sharp ones included (`LIGHT_TURNS`; never a ramp, fork,
   merge, roundabout or continue), within `LIGHT_APPROACH_M` (800 m) before the turn. Each step
@@ -10585,6 +10613,15 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |
 | `voiceText` | unset | text | adb-only | `MapViewModel.kt` | dictation returns these words as heard |
+| `walkJogM` | 25 | 5 to 40 | remote+adb | `WalkDials.kt` | a walk's turn followed within this many meters by another is one movement, dropped when the two end within 30 degrees of the way they began (4.3, Walking) |
+| `walkJogs` | 1 | switch | remote+adb | `WalkDials.kt` | folds a walk's crossing between two sidewalks (`walkJogM`) into the movement it is (4.3, Walking); 0 keeps the open router's two turns |
+| `walkLightCues` | 1 | switch | remote+adb | `WalkDials.kt` | a walk looks up and says no traffic lights or stop signs and never asks Overpass for them (4.6, Guidance); drives and rides keep them; 0 gives a walk them too |
+| `walkOpenNamed` | 1 | switch | remote+adb | `WalkDials.kt` | names the open foot router's walk from the map tiles when that names more of its turns (4.3, Walking); 0 keeps the router's names |
+| `walkOpenNameMs` | 3000 | 300 to 8000 | remote+adb | `WalkDials.kt` | how long a planned walk waits for the tiles that name it, ms |
+| `walkOpenNameUrgentMs` | 1500 | 300 to 8000 | remote+adb | `WalkDials.kt` | the same on a reroute, ms |
+| `walkStartPass` | 1 | switch | remote+adb | `WalkDials.kt` | a walk's first fix passes, without a word, the turns the walker already stands past (4.3, Walking); 0 says the line at the turn for them |
+| `walkStartPassM` | 100 | 20 to 300 | remote+adb | `WalkDials.kt` | how far along the walk its first fix is looked for, meters |
+| `walkStartPassMinM` | 5 | 0 to 30 | remote+adb | `WalkDials.kt` | a turn counts as passed only this far behind the first fix, meters |
 | `webProxy` | 0 | switch | remote+adb | `WebProxy.kt` | 1 sends a hidden Google page's requests from the app (3.6) |
 | `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
 | `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |

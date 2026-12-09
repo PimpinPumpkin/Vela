@@ -5,11 +5,13 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import app.vela.core.config.CalibrationStore
 import app.vela.core.config.JsTransforms
+import app.vela.core.config.TuneOverride
 import app.vela.core.data.RouteEngine
 import app.vela.core.diag.DiagLog
 import app.vela.core.diag.TripLines
 import app.vela.core.i18n.NavStringsRegistry
 import app.vela.core.model.LatLng
+import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
 import kotlinx.coroutines.runBlocking
@@ -38,6 +40,7 @@ class WalkRoutesTest {
 
     @After fun noSink() {
         TripLines.sink = null
+        TuneOverride.reader = null
     }
 
     /** One step of the open router's reply: [type] with [mod] at [at], [dist] meters to the next. */
@@ -115,5 +118,30 @@ class WalkRoutesTest {
     @Test fun `a walk that sets off on a nameless sidewalk says which way`() {
         val routes = walk(east600.first(), east600.last(), openReply(east600, listOf(step("depart", null, east600.first(), 600.0), step("arrive", null, east600.last(), 0.0))))
         assertEquals("Head east", routes.first().maneuvers.first().instruction)
+    }
+
+    /** East on the north sidewalk, across the street to the south one (24 m), east again: the
+     *  open router's sidewalks have no names and the crossing is two turns. */
+    private val jogLine = (0..20).map { pt(it * 10.0, 12.0) } + (1..23).map { pt(200.0, 12.0 - it) } + (0..20).map { pt(200.0 + it * 10.0, -12.0) }
+    private val jogged = openReply(jogLine, listOf(
+        step("depart", null, jogLine.first(), 200.0),
+        step("turn", "right", pt(200.0, 12.0), 24.0),
+        step("turn", "left", pt(200.0, -12.0), 200.0),
+        step("arrive", null, jogLine.last(), 0.0),
+    ))
+
+    @Test fun `a crossing between two sidewalks is no turn on a walk`() {
+        val notes = Collections.synchronizedList(ArrayList<String>())
+        TripLines.sink = { tag, payload -> if (tag == "K") notes += payload }
+        val top = walk(jogLine.first(), jogLine.last(), jogged).first()
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.ARRIVE), top.maneuvers.map { it.type })
+        assertEquals("Head east", top.maneuvers.first().instruction)
+        assertTrue("$notes", notes.any { it.startsWith("walk: ") && it.endsWith("open steps 4 to 2") })
+    }
+
+    @Test fun `with the switch off the crossing is said as two turns`() {
+        TuneOverride.reader = { key -> if (key == "walkJogs") 0.0 else null }
+        val top = walk(jogLine.first(), jogLine.last(), jogged).first()
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_RIGHT, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), top.maneuvers.map { it.type })
     }
 }

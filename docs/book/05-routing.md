@@ -613,6 +613,18 @@ where OpenStreetMap lacks a path or a crossing, or when the open router gave not
 and Sacramento trips the open walk matched or beat Google's. On a Dhaka trip Google's was 4.6 km
 against 5.6 km. Both lengths go on the trip record as a `walk:` note.
 
+Where sidewalks and crossings are mapped as ways of their own, the open router walks them and has
+no name for them: every turn comes out bare, and each crossing between two sidewalks is "Turn
+right, then turn left". `WalkSteps.tidy` names the open walk from the tiles with `LineNamer`, as
+Google's walk is named (a sidewalk takes its street's name), and takes a turn followed within 25 m
+by another as one movement, no turn at all when it ends the way it began. Each part has its own
+switch (`walkOpenNamed`, `walkJogs`, SPEC 11.5).
+
+A walk is planned from where the phone was before Start, often a corner or two from where the
+walker stands by then. The first fix passes the corners behind without a word
+(`NavEngine.passedAtStart`, switch `walkStartPass`), so no "Turn right" is said for a corner
+already behind the walker.
+
 Google's walk keeps its own line, and `LineNamer` names its turns from the tiles. At least half
 the line must be named or the route is dropped, and a road bridge's name never labels the
 street under it. The line is never snapped through the foot router. Points on Google's line
