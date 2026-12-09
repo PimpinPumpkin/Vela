@@ -197,8 +197,9 @@ can override only the thing that moved. The bundle carries:
 - Notices. Level `urgent` is a dialog and `info`, `warn` and `error` are dismissable cards, both
   on the bare map. Dismissal is remembered per notice `id`. A notice carries English in `title` and
   `body` and any other language under `text`; the app shows its own language when the notice has
-  it and English when not. `scripts/dev-command.sh notice @file.json` shows one on a test phone
-  before it is pushed.
+  it and English when not. The file is asked again for notices every 15 minutes while Vela is on
+  screen, so a notice reaches people who already have it open. `scripts/dev-command.sh notice
+  @file.json` shows one on a test phone before it is pushed.
 - The project's own links (`links`, [SPEC 11.4](../../SPEC.md#114-the-projects-own-links)), so a
   push can move where the app finds its repository, its downloads and this file.
 - Tuning dials and parsing code, both below.

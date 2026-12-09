@@ -559,6 +559,9 @@ class MapViewModel @Inject constructor(
     // Notices shown by the adb `notice` command (DevCommands), to see one before it is pushed. Never
     // persisted; dismissing one does not record its id. Above init: refreshNotices runs there.
     private var previewNotices: List<Notice> = emptyList()
+    // When the settings file was last asked for its notices (the launch fetch counts). Above init:
+    // the recheck loop there reads it on its first pass.
+    private var noticesCheckedAt = android.os.SystemClock.elapsedRealtime()
 
     // The nav side (start/stop/demo/replay, the nav-state observer, dead reckoning, the corridor
     // fetches, the route bar, resume) lives in NavController; the view model keeps the shared
@@ -918,6 +921,22 @@ class MapViewModel @Inject constructor(
             )
         }
         refreshNotices() // any cached notices, shown immediately
+        // Notices pushed while Vela is open (SPEC 11, `notices`): while it is on screen the settings
+        // file is asked again every `noticeCheckMin` minutes, and at once on coming back when that
+        // long has passed. Only the notices are taken from it before the next launch.
+        viewModelScope.launch {
+            app.vela.ui.AppVisibility.foreground.collectLatest { front ->
+                while (front) {
+                    val every = noticeCheckMs()
+                    if (every <= 0L) break
+                    kotlinx.coroutines.delay((noticesCheckedAt + every - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                    noticesCheckedAt = android.os.SystemClock.elapsedRealtime()
+                    val changed = calibration.recheckNotices()
+                    android.util.Log.i("VelaNotice", "settings file asked again for notices: ${if (changed) "changed" else "same"}")
+                    if (changed) refreshNotices()
+                }
+            }
+        }
         // A language change keeps this view model (the activity is re-created around it), so the
         // notices are put in the language the new screen shows.
         viewModelScope.launch {
@@ -1928,6 +1947,11 @@ class MapViewModel @Inject constructor(
             .map { it.inLanguage(tag) }
         _state.update { st -> st.copy(notices = shown) }
     }
+
+    /** Dial `noticeCheckMin`: minutes between two looks at the settings file for new notices while
+     *  Vela is on screen, 0 to 1440; 0 leaves it at the launch fetch. */
+    private fun noticeCheckMs(): Long =
+        (calibration.current().tune("noticeCheckMin", NOTICE_CHECK_MIN).coerceIn(0.0, 1440.0) * 60_000).toLong()
 
     /** The adb `notice` command: show [notice] as if pushed, over the pushed ones. */
     fun previewNotice(notice: Notice) {
@@ -11952,6 +11976,8 @@ class MapViewModel @Inject constructor(
         private const val ROUTING_OFFER_DONE = "routing_offer_done"
         const val TRIP_AUTO_CLEAR = "trip_auto_clear"
         const val KEY_DISMISSED = "dismissed"
+        /** Minutes between two looks at the settings file for notices while Vela is on screen. */
+        const val NOTICE_CHECK_MIN = 15.0
         const val KEY_SAVED_PIN_TIP = "saved_pin_tip_done"
         const val CONTROLS_MIN_ZOOM = 16.0 // draw traffic lights/stop signs only when zoomed in this close
         /** The least time between two offline-basemap source swaps. A swap re-points every basemap

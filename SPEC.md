@@ -10592,8 +10592,11 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   any entry in that language, else English. Keys match without case, with `_` as `-`, and `he`/`iw`
   and `id`/`in` both work. An entry's missing `url` keeps the English one (`Notice.inLanguage`). A
   build from before `text` reads the English fields. Level `urgent` is a modal dialog, any other a
-  dismissable card; both show on the bare map only. Notices are read with the rest of the file,
-  once per launch.
+  dismissable card; both show on the bare map only. Notices are read with the rest of the file at
+  launch, and the file is asked again for its notices alone every `noticeCheckMin` minutes (15)
+  while Vela is on screen, and at once on coming back when that long has passed
+  (`CalibrationStore.recheckNotices`). A newer file found that way is cached for the next launch,
+  which adopts the rest of it; pulling a notice from the file takes it off the screen too.
 - `carApps`: the Android Auto replacements Settings > Android Auto lists and its card names
   (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip",
   "note": "..."}, ...]`, `note` optional. An entry with a blank name, or a `url` that is not https
@@ -10828,6 +10831,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `noMatch` | 0 | switch | adb-only | `VelaApp.kt` | routes without the map matcher (`ValhallaRouter.matchOff`); read at launch |
 | `nominatimGapMs` | 0 | 0 (off), else 1000 to 10000 | remote+adb | `OpenServiceDials.kt` | least time between two Nominatim lookups on a phone; a second caller waits its turn |
 | `nominatimOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no reverse lookup; each caller gets null, as from a failed lookup |
+| `noticeCheckMin` | 15 | 0 (launch only), else 1 to 1440 | remote+adb | `MapViewModel.kt` | minutes between two looks at the settings file for notices while Vela is on screen; only its notices are taken before the next launch (11, `notices`) |
 | `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
 | `offLineRecheckM` | 300 | 100 to 1500 | remote+adb | `RecheckDials.kt` | a route off Google's line still re-checks this near the end while its fast heal lasts |
 | `onewayTwins` | 1 | switch, above 0 | adb-only | `VelaMapView.kt` | one-way roads drawn on a twin layer; 0 for the single layer |
