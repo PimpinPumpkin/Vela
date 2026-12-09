@@ -556,12 +556,18 @@ object Transitous {
      *   field, or a tram stop and the bus stop beside it;
      * - both are stations ([isStation]) with the same [stationKey] within [STATION_MERGE_M]: one
      *   station in several feeds that share no ids (London's national rail and Underground);
-     * - [nameMatch] (dial `stationNameMatch`): both are stations of different feeds ([feedOf])
-     *   within [STATION_MERGE_M] whose names nest ([namesNest]), and no feed has a station stop in
-     *   both groups. Pairs are taken nearest first, so each group takes its nearest such station
-     *   in each other feed and a loose match never puts two stations of one feed in one icon. A
-     *   name that joins two places ([cornerName]: "Flinders Street Station/Swanston St #13", a
-     *   tram stop at the station's corner) takes no such link.
+     * - both are stations of different feeds within [CODE_MERGE_M] that carry one station code
+     *   ([stationCodes]: a UIC number, a DHID). Codes are read before any name test;
+     * - [nameMatch] (dial `stationNameMatch`): both are stations of different feeds within
+     *   [STATION_MERGE_M] whose names nest ([namesNest]), and no feed has a station stop in both
+     *   groups. Pairs are taken nearest first, so each group takes its nearest such station in each
+     *   other feed and a loose match never puts two stations of one feed in one icon. A name that
+     *   joins two places ([cornerName]: "Flinders Street Station/Swanston St #13", a tram stop at the
+     *   station's corner) takes no such link;
+     * - [nameMatch]: a group of intercity stops only ([intercityOnly]) whose names share no word
+     *   with any station of another feed within [ACROSS_FEEDS_M] (Amtrak's "Boston", VIA's
+     *   "Toronto", SNCF's "Munich") joins the station of another feed nearest to it there, unless
+     *   that one has a corner name or is such a group itself.
      * A bus stop never takes the station links, so a bus stop named for a station keeps its own
      * icon. A stop with no modes has nothing calling at it (an entrance or a generic node, should
      * the service list one): it is left out and links nothing, unless no stop in the list has modes.
@@ -594,11 +600,13 @@ object Transitous {
         val mPerLng = 111_320.0 * Math.cos(Math.toRadians(use[0].lat))
         val xs = DoubleArray(n) { use[it].lon * mPerLng }
         val ys = DoubleArray(n) { use[it].lat * 111_320.0 }
-        fun joinWithin(members: List<Int>, meters: Double) {
+        val feeds = Array(n) { feedOf(use[it].stopId) }
+        fun d2(i: Int, j: Int): Double { val dx = xs[i] - xs[j]; val dy = ys[i] - ys[j]; return dx * dx + dy * dy }
+        fun acrossFeeds(i: Int, j: Int) = feeds[i] != null && feeds[j] != null && feeds[i] != feeds[j]
+        fun joinWithin(members: List<Int>, meters: Double, across: Boolean = false) {
             for (a in members.indices) for (b in a + 1 until members.size) {
-                val dx = xs[members[a]] - xs[members[b]]
-                val dy = ys[members[a]] - ys[members[b]]
-                if (dx * dx + dy * dy < meters * meters) join(members[a], members[b])
+                val i = members[a]; val j = members[b]
+                if ((!across || acrossFeeds(i, j)) && d2(i, j) < meters * meters) join(i, j)
             }
         }
         val firstOfParent = HashMap<String, Int>()
@@ -611,26 +619,29 @@ object Transitous {
         // A metro or rail station and a bus stop under one name stay apart (#999); a tram stop
         // still pairs with the bus stop of the same name.
         for ((key, members) in (0 until n).groupBy { stopKey(use[it].name) to railStation(use[it]) }) if (key.first.isNotEmpty()) joinWithin(members, radiusM)
-        for ((key, members) in (0 until n).filter { isStation(use[it]) }.groupBy { stationKey(use[it].name) }) {
-            if (key.isNotEmpty()) joinWithin(members, STATION_MERGE_M)
+        val allStations = (0 until n).filter { isStation(use[it]) }
+        for ((key, members) in allStations.groupBy { stationKey(use[it].name) }) {
+            if (key.isEmpty()) continue
+            joinWithin(members, STATION_MERGE_M)
         }
+        val coded = HashMap<String, MutableList<Int>>()
+        for (i in allStations) if (feeds[i] != null) for (c in stationCodes(use[i])) coded.getOrPut(c) { ArrayList() } += i
+        for (members in coded.values) if (members.size > 1) joinWithin(members, CODE_MERGE_M, across = true)
         if (nameMatch) {
-            val stations = (0 until n).filter { isStation(use[it]) && feedOf(use[it].stopId) != null && !cornerName(use[it].name) }
-            val feed = stations.associateWith { feedOf(use[it].stopId)!! }
-            val words = stations.associateWith { looseWords(use[it].name) }
+            val stations = allStations.filter { feeds[it] != null && !cornerName(use[it].name) }
+            val words = allStations.associateWith { looseWords(use[it].name) }
             // Candidate pairs, nearest first: (squared distance, a, b).
             val pairs = ArrayList<Triple<Double, Int, Int>>()
             for (a in stations.indices) for (b in a + 1 until stations.size) {
                 val i = stations[a]; val j = stations[b]
-                if (feed[i] == feed[j]) continue
-                val dx = xs[i] - xs[j]; val dy = ys[i] - ys[j]
-                val d2 = dx * dx + dy * dy
+                if (feeds[i] == feeds[j]) continue
+                val d2 = d2(i, j)
                 if (d2 < STATION_MERGE_M * STATION_MERGE_M && namesNest(words.getValue(i), words.getValue(j))) pairs += Triple(d2, i, j)
             }
             if (pairs.isNotEmpty()) {
                 // The feeds each group has a station stop from, by root.
                 val feedsOf = HashMap<Int, MutableSet<String>>()
-                for (i in stations) feedsOf.getOrPut(find(i)) { HashSet() } += feed.getValue(i)
+                for (i in stations) feedsOf.getOrPut(find(i)) { HashSet() } += feeds[i]!!
                 for ((_, i, j) in pairs.sortedBy { it.first }) {
                     val ri = find(i); val rj = find(j)
                     if (ri == rj) continue
@@ -640,9 +651,78 @@ object Transitous {
                     feedsOf[find(ri)] = HashSet(fi).apply { addAll(fj) }
                 }
             }
+            // Intercity stops named for their city: each such group joins the nearest station of
+            // another feed, unless a station around it shares a word of its name (King's Cross).
+            val byRoot = allStations.groupBy { find(it) }
+            val cityRoots = byRoot.filterValues { m -> m.all { feeds[it] != null && intercityOnly(use[it]) } }.keys
+            val links = ArrayList<Pair<Int, Int>>()
+            for (root in cityRoots) {
+                val members = byRoot.getValue(root)
+                val mine = members.mapTo(HashSet()) { feeds[it] }
+                val named = members.flatMapTo(HashSet()) { m -> words.getValue(m).filter { telling(it) } }
+                if (named.isEmpty()) continue
+                var best = -1
+                var bestD2 = ACROSS_FEEDS_M * ACROSS_FEEDS_M
+                var clash = false
+                for (j in allStations) {
+                    if (feeds[j] == null || feeds[j] in mine || find(j) == root) continue
+                    val dj = members.minOf { d2(it, j) }
+                    if (dj >= ACROSS_FEEDS_M * ACROSS_FEEDS_M) continue
+                    if (words.getValue(j).any { it in named }) { clash = true; break }
+                    if (cornerName(use[j].name) || find(j) in cityRoots) continue
+                    if (dj < bestD2) { bestD2 = dj; best = j }
+                }
+                if (!clash && best >= 0) links += root to best
+            }
+            for ((a, b) in links) join(a, b)
         }
         return (0 until n).groupBy { find(it) }.values.map { g -> g.map { use[it] } }
     }
+
+    /** A stop where only long-distance, high-speed or night trains call, and perhaps coaches or
+     *  buses: Amtrak, VIA Rail, SNCF's international stops. */
+    internal fun intercityOnly(stop: MapStop): Boolean =
+        stop.modes.any { it in INTERCITY_MODES } && stop.modes.all { it in INTERCITY_MODES || kindOf(it) == Kind.BUS }
+
+    private val INTERCITY_MODES = setOf("LONG_DISTANCE", "HIGHSPEED_RAIL", "NIGHT_RAIL")
+
+    /**
+     * The station codes in a stop's id and its parent's id, after the feed tag. One station code
+     * shared by two feeds is one station, whatever each calls it ([stopIcons]):
+     * - a UIC station number, seven digits (two for the country, five for the station), alone or
+     *   inside a longer id and with any leading zeros: "8101003", "Parent8101003", "S8814001",
+     *   "INTL-8503000", "1:008020347", "000008600626", "007171801". It is "uic:8101003";
+     * - the nine-digit form Trenitalia and Sweden's Trafiklab use, the country, "00", then the
+     *   station: "800020347" is "uic:8020347", "860000626" is "uic:8600626";
+     * - SNCF's eight digits after "OCE", the UIC number and a check digit: "StopArea:OCE87271007"
+     *   is "uic:8727100";
+     * - a DHID stop place, the German and Austrian stop id several feeds copy, with a "P" before a
+     *   parent's: "de:09162:100:5:7" and "Pat:49:1349" are "dhid:de:09162:100" and "dhid:at:49:1349".
+     * Amtrak's three-letter codes, Renfe's and Trenitalia's five-digit station numbers, CZPTT's
+     * "CZ:57076" and Swiss SLOIDs appear in no other feed's ids and are not read. A code never keeps
+     * two stops apart: one station can carry several (München Hbf is 8000261 and 8020347).
+     */
+    internal fun stationCodes(stop: MapStop): Set<String> {
+        val out = HashSet<String>(4)
+        for (id in listOfNotNull(stop.stopId, stop.parentId)) {
+            val local = id.substringAfter('_', "")
+            if (local.isEmpty()) continue
+            DHID.find(local)?.let { out += "dhid:" + it.groupValues[1] }
+            OCE.find(local)?.let { out += "uic:" + it.groupValues[1].take(7) }
+            if (local.length == 9 && local.all { it in '0'..'9' } && local[0] != '0' && local.startsWith("00", 2)) {
+                out += "uic:" + local.take(2) + local.substring(4)
+            }
+            for (m in DIGIT_RUN.findAll(local)) {
+                val run = m.value.trimStart('0')
+                if (run.length == 7) out += "uic:$run"
+            }
+        }
+        return out
+    }
+
+    private val DHID = Regex("^P?([a-z]{2}:\\d+:\\d+)(?=$|[:_])")
+    private val OCE = Regex("OCE\\D*(\\d{8})(?!\\d)")
+    private val DIGIT_RUN = Regex("\\d+")
 
     /** The feed a stop comes from: MOTIS prefixes every stop id with its dataset's tag and an
      *  underscore ("gb-national-rail_9100LIVST1", "gb-dft-bods_9400ZZLULVT1"), and a parent id
@@ -689,20 +769,29 @@ object Transitous {
      *  the Czech "hl. n." for "hlavní nádraží" ("Praha hl.n."). */
     private fun spelledOut(name: String): String = name.replace('臺', '台').replace(HL_N, "hlavní nádraží")
 
-    /** Two station names nest when the shorter one's [looseWords] are all among the other's and
-     *  one of them is not a [GENERIC_WORDS] word: "Liverpool Street" and "London Liverpool Street",
-     *  never "Hauptbahnhof" and "Wien Hauptbahnhof Ost". */
+    /** Two station names nest when the shorter one's [looseWords] are all among the other's, one
+     *  of them is not a [GENERIC_WORDS] word, and the longer one adds a word that is not a street
+     *  type ([STREET_TYPES]): "Liverpool Street" and "London Liverpool Street", never "Hauptbahnhof"
+     *  and "Wien Hauptbahnhof Ost", nor Chicago's "LaSalle" (the CTA's Blue Line) and "LaSalle
+     *  Street" (Metra's terminal), two stations named for one street. */
     internal fun namesNest(a: Set<String>, b: Set<String>): Boolean {
         val (short, long) = if (a.size <= b.size) a to b else b to a
-        return short.isNotEmpty() && short.any { it !in GENERIC_WORDS && !(it.length == 1 && it[0] in 'a'..'z') } && long.containsAll(short)
+        if (short.none { telling(it) } || !long.containsAll(short)) return false
+        val added = long - short
+        return added.isEmpty() || added.any { it !in STREET_TYPES }
     }
+
+    /** A word that tells one station from another: not a [GENERIC_WORDS] word or a single letter. */
+    private fun telling(word: String): Boolean = word !in GENERIC_WORDS && !(word.length == 1 && word[0] in 'a'..'z')
 
     /** One icon for a group: at the members' mean position, with every mode of every member. Its
      *  board ids are the members' parent or own ids, the most used first, so a station with many
      *  platforms leads; the rest are [MapStop.siblingIds]. A station shows the name most of its
      *  station stops carry, the shortest on a tie ("Stratford (London)" over "Stratford
-     *  Underground Station"), without a platform's suffix or direction ([stationLabel]); an
-     *  all-caps name reads in title case ([displayName]). */
+     *  Underground Station"), without a platform's suffix or direction ([stationLabel]). An
+     *  intercity stop ([intercityOnly]) whose name shares no word with the icon's local and
+     *  regional station stops does not count: Amtrak's "Philadelphia" with SEPTA's stop shows "Gray
+     *  30th St Station". An all-caps name reads in title case ([displayName]). */
     private fun iconOf(group: List<MapStop>): MapStop {
         if (group.size == 1) {
             val only = group[0]
@@ -715,7 +804,11 @@ object Transitous {
         }
         val ids = group.groupingBy { it.parentId ?: it.stopId }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         val head = group.first { (it.parentId ?: it.stopId) == ids[0] }
-        val stations = group.filter { isStation(it) }
+        val stations = group.filter { isStation(it) }.let { st ->
+            // An intercity stop named for its city ("Philadelphia") does not name the station.
+            val local = st.filter { !intercityOnly(it) }.map { s -> looseWords(s.name) }
+            st.filter { s -> !intercityOnly(s) || looseWords(s.name).any { w -> telling(w) && local.any { w in it } } }.ifEmpty { st }
+        }
         val names = if (stations.isEmpty()) group.map { it.name }.distinct()
         else stations.groupingBy { stationLabel(it.name) }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length }).map { it.key }
@@ -769,6 +862,8 @@ object Transitous {
         "hauptbahnhof", "bahnhof", "hlavni", "nadrazi", "gare", "stazione", "st", "av", "rd", "blvd", "pl", "dr", "pkwy", "sq",
         "the", "of", "and", "at", "de", "du", "des", "la", "le", "les", "der", "die", "das", "am", "an",
     )
+    /** The street types as [stopKey] abbreviates them. */
+    private val STREET_TYPES = setOf("st", "av", "rd", "blvd", "pl", "dr", "pkwy", "sq")
     /** A platform named after its station: " - Northbound Platform [Towards Finch]" (Toronto's
      *  subway), " Gl.5-10" or " Gleis 3" (German tracks). */
     private val PLATFORM_SUFFIX = Regex("\\s+-\\s+[^-]*\\bplatform\\b.*$|\\s+(?:gl\\.|gleis\\s)\\s*\\d[\\w ,.\\-\u2013]*$", RegexOption.IGNORE_CASE)
@@ -842,6 +937,16 @@ object Transitous {
      *  platforms, 145 m from the national rail stop, and stays under the 168 m between
      *  Hammersmith's two stations, which also differ by line name (London, 2026-12-08). */
     private const val STATION_MERGE_M = 160.0
+    /** An intercity stop named for its city joins the nearest station of another feed this close
+     *  ([stopIcons]): Los Angeles' Metro platform at Union Station is 187 m from Amtrak's stop
+     *  (2026-12-09). Equal names keep [STATION_MERGE_M]: New York's PATH and subway "World Trade
+     *  Center", 182 m apart, are two pins on Google Maps. */
+    private const val ACROSS_FEEDS_M = 200.0
+    /** Two stations of different feeds with one [stationCodes] code this close are one icon. UIC
+     *  numbers shared in 83 boxes around big stations were at most 281 m apart (Prague's main
+     *  station in the Hungarian feed, 2026-12-09). A DHID covers a whole station, up to 476 m at
+     *  Vienna's main station, whose farther stops join through nearer ones. */
+    private const val CODE_MERGE_M = 300.0
     /** The most ids one board asks for, each a request of up to 50 departures. A London
      *  interchange is two or three; Vienna's main station in every feed that lists it is more than
      *  this, and the service already answers each of them with the others' departures. */

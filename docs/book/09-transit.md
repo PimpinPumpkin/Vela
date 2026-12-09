@@ -211,7 +211,22 @@ with no line in it, so "Stratford (London)", "Stratford DLR Station" and "Stratf
 Station" are one badge, and it reads "Hbf" as "Hauptbahnhof" for Vienna. Keys match whole:
 "Shepherd's Bush" and "Shepherd's Bush Market" are two keys. The 160 m reaches Stratford's
 farthest DLR platform (145 m from the national rail stop) and stays under the 168 m between
-Hammersmith's two stations, which also differ by the lines in their names.
+Hammersmith's two stations, which also differ by the lines in their names. New York's subway and
+PATH stations "World Trade Center", 182 m apart, stay two badges, as Google Maps draws them, and
+so do São Paulo's metro and regional railway stops named "Luz", 191 m apart in one feed.
+
+Many stop ids carry a station code that other feeds use too. The UIC number, two digits for the
+country and five for the station, is in the ids of the European railways, each written its own
+way: München Hbf's 8020347 is `1:008020347` in the Hungarian feed, `8020347` in the Swiss one and
+`800020347` in Trenitalia's. German and Austrian feeds share DHIDs (`de:09162:100`), and SNCF's
+regional feed writes the UIC number with a check digit after "OCE". `stationCodes` reads them all
+the same way, and two stations of different feeds within 300 m that carry one code are one badge
+(`CODE_MERGE_M`), whatever their names. Codes are read before any name test. So Sweden's
+"Köpenhamn H" joins the Danish feed's "København H", and the Hungarian feed's "Praha hl. n.",
+184 m from the other feeds' stops, joins Prague's main station. A code never keeps two stops
+apart: one station can carry several (München Hbf is also 8000261, its wing 8069685), and DELFI
+numbers foreign stations its own way. Amtrak's three-letter codes and Renfe's station numbers
+appear in no other feed's ids, so they join nothing.
 
 Some feeds list a station's platforms as stops named for their direction, with no parent.
 Toronto's subway has "King Station - Northbound Platform" and "King Station - Southbound
@@ -229,7 +244,9 @@ Underground stations under them "Liverpool Street Underground Station" and so on
 national rail writes "Bond Street (Elizabeth line)". So stations of two different feeds within
 160 m also join when their names nest: the station words and a parenthesis or bracket at the end
 go, and the shorter name's words must all be in the longer one, with at least one of them more
-than a generic word like "Central", "Hauptbahnhof" or "St". Each stop id starts with its feed's
+than a generic word like "Central", "Hauptbahnhof" or "St". A longer name that adds only a street
+type does not nest: Chicago's Metra terminal "LaSalle Street" and the CTA's Blue Line station
+"LaSalle", 100 m apart, are two stations named for one street. Each stop id starts with its feed's
 tag ("gb-national-rail_", "gb-dft-bods_"), which is how the feeds are told apart. Pairs are taken
 nearest first, and two groups never join when both already hold a station of the same feed. So
 the test brings a group at most one station of each other feed, and a third feed's "Hammersmith"
@@ -246,6 +263,18 @@ it is a street stop at a corner. Melbourne's tram stops are named that way ("Fli
 Station/Swanston St #13"), and without the rule the nearest of the four took the railway
 station's badge and its trams went onto the station's board.
 
+Amtrak and VIA Rail name a stop for its city: "Boston" at South Station, "Philadelphia" at 30th
+Street, "Los Angeles" and "Toronto" at the two Union Stations. SNCF calls München Hbf "Munich".
+No name test can join these, since the names share nothing. A group of stops where only long
+distance, high speed or night trains call (`intercityOnly`) therefore joins the nearest station of
+another feed within 200 m, as long as no station of another feed there shares a word of its name.
+The word test keeps "London Kings Cross" off the Underground's "King's Cross St. Pancras" 27 m
+away, two stations whose names share "Kings Cross". The nearest stations were 12 m away at South
+Station, 29 m at Toronto, 101 m at North Station, 129 m at 30th Street and 187 m at Los Angeles.
+The joined badge is named for the station, since a name like "Philadelphia" that shares nothing
+with the local stops' names does not count. The dial `stationNameMatch` turns this link off with
+the nesting test.
+
 Inside one feed only equal keys join, because a feed's parent stations do not always mark its
 stations apart: the MTA lists each line group of a complex (Canal St's 6, J/Z, N/Q and R/W) as
 its own parent under one name, and those must stay one badge. Around 34 big stations in seven
@@ -260,11 +289,12 @@ beside the station.
 
 The same check around 49 stations in 32 cities (December 2026) found every stop id tagged, no stop
 without modes, and no station stop named for an exit: the stops named for one ("Admiralty - MTR
-Exit B") are bus stops with icons of their own. With the dial on, 558 station icons became 547.
-What still shows one station twice is listed in SPEC 8 (Stops and boards) with the reason: a stop
-Amtrak or VIA names for its city ("Boston" at South Station), a station wider than 160 m (São
-Paulo's Luz), a metro station a city feed calls only "Hauptbahnhof", and names in another language
-("Munich").
+Exit B") are bus stops with icons of their own. Over both checks (83 boxes, December 2026), the
+codes, the city link and the street-type test joined the stations Google Maps draws as one pin
+(South Station, 30th Street, Toronto's Union Station) and split only LaSalle. What still shows one station twice is listed in SPEC
+8 (Stops and boards) with the reason: a station wider than the links reach (São Paulo's Luz, MARC
+at the District of Columbia's Union Station), a key that keeps the local word for station (Seoul's
+"서울역", Taipei's "台北車站"), and a metro station a city feed calls only "Hauptbahnhof".
 
 Bus stops never take the station links, and the same-name link never joins a bus stop to a metro
 or rail stop, so a bus stop named for a station keeps its own icon, and

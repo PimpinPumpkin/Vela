@@ -832,9 +832,10 @@ class TransitousTest {
     }
 
     // München Hbf: the Hungarian feed lists the wing for tracks 5 to 10 as "München Hbf Gl.5-10",
-    // 69 m from those platforms in the German feed, and Trenitalia writes "MUENCHEN HBF". One badge.
-    // The city's U-Bahn and tram station "Hauptbahnhof", a stop place of its own in the German
-    // feed, keeps its badge, and so does SNCF's French "Munich".
+    // 69 m from those platforms in the German feed, and Trenitalia writes "MUENCHEN HBF". One badge,
+    // which SNCF's French "Munich", an intercity stop named for the city, joins too. The city's
+    // U-Bahn and tram station "Hauptbahnhof", a stop place of its own in the German feed, keeps
+    // its badge.
     @Test fun `munchen hbf is one badge across spellings and its u-bahn station stays apart`() {
         assertEquals("munchen hauptbahnhof", Transitous.stationKey("München Hbf Gl.5-10"))
         assertEquals(Transitous.looseWords("München Hbf"), Transitous.looseWords("MUENCHEN HBF"))
@@ -849,12 +850,16 @@ class TransitousTest {
             ms("de-DELFI_de:09162:6:2:2", "de-DELFI_de:09162:6", 48.139774, 11.560958, "TRAM", "Hauptbahnhof (U, Tram)"),
             ms("fr-horaires-sncf_FR::LMO:719d92c0-3a69-11e9-8417-bb1d8a705241:", null, 48.140100, 11.558700, "HIGHSPEED_RAIL", "Munich"),
         ), nameMatch = true)
-        assertEquals(3, icons.size)
+        assertEquals(2, icons.size)
         val hbf = icons.single { "de-DELFI_de:09162:100" in Transitous.boardIds(it) }
         assertEquals(
-            setOf("de-DELFI_de:09162:100", "hu-mav_1:008020347", "hu-mav_1:008069685", "it-trenitalia_800020347"),
+            setOf(
+                "de-DELFI_de:09162:100", "hu-mav_1:008020347", "hu-mav_1:008069685", "it-trenitalia_800020347",
+                "fr-horaires-sncf_FR::LMO:719d92c0-3a69-11e9-8417-bb1d8a705241:",
+            ),
             Transitous.boardIds(hbf).toSet(),
         )
+        assertEquals("München Hbf", hbf.name)
         assertEquals(listOf("de-DELFI_de:09162:6"), Transitous.boardIds(icons.single { "de-DELFI_de:09162:6" in Transitous.boardIds(it) }))
     }
 
@@ -918,5 +923,165 @@ class TransitousTest {
             setOf("tw-taiwan-tdx_TRA_1000", "tw-taiwan-tdx_THSR_1000"),
             Transitous.boardIds(icons.single { "tw-taiwan-tdx_TRA_1000" in Transitous.boardIds(it) }).toSet(),
         )
+    }
+
+    // --- #1114: station codes, keys across feeds, city names, street names (2026-12-09). -------
+
+    // One UIC number in the ids of many feeds, each written its own way: München Hbf's 8020347 in
+    // the Hungarian, Swiss and Italian feeds, København H's 8600626 in the Swedish and Danish ones.
+    // A DHID is the stop place before the area and the quay. Ids with no code read none.
+    @Test fun `station codes read alike from every feed's ids`() {
+        fun codes(id: String, parent: String? = null) = Transitous.stationCodes(ms(id, parent, 0.0, 0.0, "LONG_DISTANCE", "x"))
+        assertEquals(setOf("uic:8020347"), codes("hu-mav_1:008020347_0", "hu-mav_1:008020347"))
+        assertEquals(setOf("uic:8020347"), codes("ch-opentransportdataswiss27_8020347", "ch-opentransportdataswiss27_Parent8020347"))
+        assertEquals(setOf("uic:8020347"), codes("it-trenitalia_800020347"))
+        assertEquals(setOf("uic:8600626"), codes("se-Trafiklab_860000626"))
+        assertEquals(setOf("uic:8600626"), codes("dk-rejseplanen_000008600626"))
+        assertEquals(setOf("uic:8503000"), codes("si-nap_INTL-8503000"))
+        assertEquals(setOf("uic:8814001"), codes("be-sncb_8814001", "be-sncb_S8814001"))
+        assertEquals(setOf("uic:7171801"), codes("es-Ouigo_007171801"))
+        val ter = "fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport"
+        assertEquals(setOf("uic:8727100"), codes("${ter}_StopPoint:OCETrain TER-87271007", "${ter}_StopArea:OCE87271007"))
+        assertEquals(setOf("dhid:de:09162:100"), codes("de-DELFI_de:09162:100_G"))
+        assertEquals(setOf("dhid:at:49:1349"), codes("at-PTA-Eastern-Region-Flex-2026_at:49:1349:0:2", "at-PTA-Eastern-Region-Flex-2026_Pat:49:1349"))
+        // A nine-digit place number inside a DHID is no UIC number.
+        assertEquals(setOf("dhid:de:11000:900003254"), codes("de-VBB_de:11000:900003254::5", "de-VBB_de:11000:900003254"))
+        assertEquals(emptySet<String>(), codes("us-Amtrak_BOS"))
+        assertEquals(emptySet<String>(), codes("fr-horaires-sncf_FR::LMO:719d92c0-3a69-11e9-8417-bb1d8a705241:"))
+        assertEquals(emptySet<String>(), codes("ch-opentransportdataswiss27_ch:1:sloid:91287::1", "ch-opentransportdataswiss27_Parentch:1:sloid:91287"))
+    }
+
+    // Sweden's feed calls Copenhagen's stations "Köpenhamn H" and "Köpenhamn Nörreport", 65 m and
+    // 123 m from the Danish feed's "København H" and "Nørreport St.": the names share no word, the
+    // codes are the same. Paris Nord's UIC number is in the Belgian, the night train's and SNCF's
+    // regional ids. Each is one badge with the dial off.
+    @Test fun `stations that share a code are one badge without the name test`() {
+        val cph = Transitous.stopIcons(listOf(
+            ms("dk-rejseplanen_000008600626", null, 55.672910, 12.565471, "HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL,REGIONAL_RAIL,SUBURBAN", "København H"),
+            ms("se-Trafiklab_860000626", null, 55.673058, 12.564473, "HIGHSPEED_RAIL,LONG_DISTANCE,BUS", "Köpenhamn H"),
+            ms("dk-rejseplanen_000008600646", null, 55.683050, 12.571348, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL,SUBURBAN", "Nørreport St."),
+            ms("se-Trafiklab_860000646", null, 55.683517, 12.569572, "LONG_DISTANCE", "Köpenhamn Nörreport"),
+        ), nameMatch = false)
+        assertEquals(2, cph.size)
+        assertEquals(setOf("dk-rejseplanen_000008600626", "se-Trafiklab_860000626"), Transitous.boardIds(cph.single { it.name == "København H" }).toSet())
+        assertEquals(setOf("dk-rejseplanen_000008600646", "se-Trafiklab_860000646"), Transitous.boardIds(cph.single { it.name == "Nørreport St." }).toSet())
+        val ter = "fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport"
+        val nord = Transitous.stopIcons(listOf(
+            ms("${ter}_StopPoint:OCETrain TER-87271007", "${ter}_StopArea:OCE87271007", 48.880135, 2.354851, "REGIONAL_RAIL", "Paris Gare du Nord"),
+            ms("eu-european-sleeper_8727100", null, 48.880400, 2.354973, "NIGHT_RAIL", "Paris Gare du Nord"),
+            ms("be-sncb_8727100", null, 48.880108, 2.354577, "REGIONAL_RAIL", "Paris Nord (FR)"),
+        ), nameMatch = false)
+        assertEquals(1, nord.size)
+        // One code in one feed is no link: two stations of a feed stay two.
+        assertEquals(2, Transitous.stopIcons(listOf(
+            ms("x-rail_8000001", null, 48.0, 11.0, "REGIONAL_RAIL", "A"),
+            ms("x-rail_P8000001", null, 48.001, 11.0, "REGIONAL_RAIL", "B"),
+        ), nameMatch = false).size)
+    }
+
+    // Equal station keys join within 160 m, across feeds too: the subway's and PATH's World Trade
+    // Center stations in New York, 182 m apart, are two icons, as they are two pins on Google Maps.
+    // São Paulo's "Luz" is two stops of the metro 20 m apart, one icon, and the regional railway's
+    // stop of the same feed 191 m away, another.
+    @Test fun `equal station keys join within 160 m and world trade center stays two`() {
+        val wtc = Transitous.stopIcons(listOf(
+            ms("us-ny-MTA-NYCSubway_E01N", "us-ny-MTA-NYCSubway_E01", 40.712580, -74.009780, "SUBWAY", "World Trade Center"),
+            ms("us-ny-MTA-NYCSubway_E01S", "us-ny-MTA-NYCSubway_E01", 40.712580, -74.009780, "SUBWAY", "World Trade Center"),
+            ms("us-ny-PATH_781747", null, 40.712710, -74.011930, "SUBWAY", "World Trade Center"),
+            ms("us-ny-PATH_781750", null, 40.712710, -74.011930, "SUBWAY", "World Trade Center"),
+        ), nameMatch = true)
+        assertEquals(2, wtc.size)
+        val luz = Transitous.stopIcons(listOf(
+            ms("br-sao-paulo_18940", null, -23.535103, -46.635437, "REGIONAL_RAIL", "Luz"),
+            ms("br-sao-paulo_8010123", null, -23.536598, -46.634502, "SUBWAY", "Luz"),
+            ms("br-sao-paulo_18872", null, -23.536600, -46.634300, "SUBWAY", "Luz"),
+        ), nameMatch = true)
+        assertEquals(2, luz.size)
+        assertEquals(listOf("br-sao-paulo_18940"), Transitous.boardIds(luz.single { it.modes == listOf("REGIONAL_RAIL") }))
+    }
+
+    // Chicago: Metra's terminal "LaSalle Street" and the CTA's Blue Line station "LaSalle" are 100 m
+    // apart and two stations, as the Loop's "LaSalle/Van Buren" is a third. A name and the street
+    // it is named for do not nest; a name that adds a place does ("London Liverpool Street").
+    @Test fun `lasalle and lasalle street are two stations`() {
+        fun nest(a: String, b: String) = Transitous.namesNest(Transitous.looseWords(a), Transitous.looseWords(b))
+        assertTrue(!nest("LaSalle", "LaSalle Street"))
+        assertTrue(!nest("Union", "Union Square"))
+        assertTrue(nest("Liverpool Street Underground Station", "London Liverpool Street"))
+        assertTrue(nest("Bond Street (Elizabeth line)", "Bond Street Underground Station"))
+        val icons = Transitous.stopIcons(listOf(
+            ms("us-il-Metra_LSS", null, 41.876390, -87.632225, "REGIONAL_RAIL", "LaSalle Street"),
+            ms("us-il-CTA_30031", "us-il-CTA_40160", 41.876800, -87.631740, "SUBWAY", "LaSalle/Van Buren"),
+            ms("us-il-CTA_30030", "us-il-CTA_40160", 41.876800, -87.631740, "SUBWAY", "LaSalle/Van Buren"),
+            ms("us-il-CTA_30262", "us-il-CTA_41340", 41.875570, -87.631720, "SUBWAY", "LaSalle"),
+            ms("us-il-CTA_30261", "us-il-CTA_41340", 41.875570, -87.631720, "SUBWAY", "LaSalle"),
+        ), nameMatch = true)
+        assertEquals(3, icons.size)
+        assertEquals(listOf("us-il-Metra_LSS"), Transitous.boardIds(icons.single { it.name == "LaSalle Street" }))
+    }
+
+    // Amtrak and VIA Rail name a stop for its city. One whose name shares no word with any station
+    // of another feed within 200 m joins the nearest of them: Amtrak's two "Boston" stops their own
+    // South Station (12 m) and North Station (101 m), "Philadelphia" SEPTA's 30th Street station
+    // (129 m; New Jersey Transit's stop and the trolley's Drexel station stay apart), "Los Angeles"
+    // Union Station's Metro platform (187 m), and Amtrak's and VIA's "Toronto" Union Station's GO
+    // stop (29 m). The icon is named for the station.
+    @Test fun `an intercity stop named for its city joins the station it stands in`() {
+        val boston = listOf(
+            ms("us-ma-MBTA_NEC-2287", "us-ma-MBTA_place-sstat", 42.351498, -71.055060, "REGIONAL_RAIL", "South Station"),
+            ms("us-ma-MBTA_70079", "us-ma-MBTA_place-sstat", 42.352547, -71.055170, "SUBWAY", "South Station"),
+            ms("us-ma-MBTA_70080", "us-ma-MBTA_place-sstat", 42.352646, -71.055090, "SUBWAY", "South Station"),
+            ms("us-Amtrak_BOS", null, 42.352310, -71.055305, "HIGHSPEED_RAIL,LONG_DISTANCE", "Boston"),
+            ms("us-ma-MBTA_70206", "us-ma-MBTA_place-north", 42.365280, -71.060200, "TRAM", "North Station"),
+            ms("us-ma-MBTA_70027", "us-ma-MBTA_place-north", 42.365280, -71.060200, "SUBWAY", "North Station"),
+            ms("us-ma-MBTA_BNT-0000", "us-ma-MBTA_place-north", 42.366417, -71.062325, "REGIONAL_RAIL", "North Station"),
+            ms("us-Amtrak_BON", null, 42.366234, -71.061120, "LONG_DISTANCE", "Boston"),
+        )
+        val icons = Transitous.stopIcons(boston, nameMatch = true)
+        assertEquals(2, icons.size)
+        assertEquals(setOf("us-ma-MBTA_place-sstat", "us-Amtrak_BOS"), Transitous.boardIds(icons.single { it.name == "South Station" }).toSet())
+        assertEquals(setOf("us-ma-MBTA_place-north", "us-Amtrak_BON"), Transitous.boardIds(icons.single { it.name == "North Station" }).toSet())
+        // The dial turns it off.
+        assertEquals(4, Transitous.stopIcons(boston, nameMatch = false).size)
+        val philly = Transitous.stopIcons(listOf(
+            ms("us-pa-SEPTA-Rail_90004", null, 39.956670, -75.181660, "REGIONAL_RAIL", "Gray 30th St Station"),
+            ms("us-pa-SEPTA-Bus_32176", "us-pa-SEPTA-Bus_33035", 39.954887, -75.183250, "SUBWAY", "Drexel Station at 30th St"),
+            ms("us-pa-SEPTA-Bus_20662", "us-pa-SEPTA-Bus_33035", 39.954895, -75.183170, "TRAM", "Drexel Station at 30th St"),
+            ms("us-Amtrak_PHL", null, 39.955616, -75.181040, "HIGHSPEED_RAIL,LONG_DISTANCE", "Philadelphia"),
+            ms("us-nj-NJ-Transit-Rail_1", null, 39.956566, -75.182330, "REGIONAL_RAIL", "30TH ST. PHL."),
+        ), nameMatch = true)
+        assertEquals(3, philly.size)
+        assertEquals(setOf("us-pa-SEPTA-Rail_90004", "us-Amtrak_PHL"), Transitous.boardIds(philly.single { it.name == "Gray 30th St Station" }).toSet())
+        val la = Transitous.stopIcons(listOf(
+            ms("us-ca-Metro-LosAngeles-Rail_80409", "us-ca-Metro-LosAngeles-Rail_80214S", 34.056060, -118.234760, "TRAM", "Union Station"),
+            ms("us-ca-Metro-LosAngeles-Rail_80214", "us-ca-Metro-LosAngeles-Rail_80214S", 34.056200, -118.234245, "SUBWAY", "Union Station"),
+            ms("us-ca-Metrolink_107", null, 34.055730, -118.233510, "REGIONAL_RAIL", "L.A. Union Station"),
+            ms("us-Amtrak_LAX", null, 34.056175, -118.236780, "LONG_DISTANCE,BUS", "Los Angeles"),
+        ), nameMatch = true)
+        assertEquals(1, la.size)
+        assertEquals("Union Station", la.single().name)
+        val toronto = Transitous.stopIcons(listOf(
+            ms("us-Amtrak_TWO", null, 43.645428, -79.380760, "LONG_DISTANCE", "Toronto"),
+            ms("ca-Viarail_119", null, 43.644810, -79.380320, "LONG_DISTANCE", "Toronto"),
+            ms("ca-on-Metrolinx-gotransit_UN", null, 43.645195, -79.380600, "REGIONAL_RAIL", "Union Station GO"),
+            ms("ca-on-TTC_13816", null, 43.645847, -79.379684, "SUBWAY", "Union Station - Northbound Platform Towards Finch"),
+        ), nameMatch = true)
+        assertEquals(1, toronto.size)
+        assertEquals("Union Station", toronto.single().name)
+    }
+
+    // King's Cross: national rail's long-distance platforms and the Underground's "King's Cross St.
+    // Pancras" are 27 m apart and two stations. The names share "Kings Cross" without nesting, so
+    // the city link leaves them apart.
+    @Test fun `an intercity stop that shares a word with a station nearby takes no city link`() {
+        val icons = Transitous.stopIcons(listOf(
+            ms("gb-national-rail_9100KNGX2R", "gb-national-rail_910GKNGX", 51.530884, -0.122926, "LONG_DISTANCE", "London Kings Cross"),
+            ms("gb-national-rail_9100KNGX0R", "gb-national-rail_910GKNGX", 51.530884, -0.122926, "LONG_DISTANCE", "London Kings Cross"),
+            ms("gb-dft-bods_9400ZZLUKSX1", "gb-dft-bods_940GZZLUKSX", 51.530434, -0.122310, "SUBWAY", "King's Cross St. Pancras Underground Station"),
+            ms("gb-dft-bods_9400ZZLUKSX4", "gb-dft-bods_940GZZLUKSX", 51.530834, -0.121991, "SUBWAY", "King's Cross St. Pancras Underground Station"),
+        ), nameMatch = true)
+        assertEquals(2, icons.size)
+        assertTrue(Transitous.intercityOnly(ms("us-Amtrak_LAX", null, 0.0, 0.0, "LONG_DISTANCE,BUS", "Los Angeles")))
+        assertTrue(!Transitous.intercityOnly(ms("gb-national-rail_9100KNGX2", null, 0.0, 0.0, "LONG_DISTANCE,REGIONAL_RAIL,SUBURBAN", "London Kings Cross")))
     }
 }

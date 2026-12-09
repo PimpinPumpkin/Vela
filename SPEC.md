@@ -8348,10 +8348,16 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
     link;
   - both are stations (a metro or train mode, `Transitous.isStation`) and share a
     `Transitous.stationKey` within `STATION_MERGE_M` (160 m): one station in feeds that share no
-    ids. London's national rail feed has Highbury & Islington (Overground, Great Northern) and the
-    bus open data feed (BODS) has its Underground station (Victoria line) 77 m away; Stratford is
-    national rail, DLR and Underground stops, the farthest DLR platform 145 m from the national
-    rail stop. 160 m stays under the 168 m between Hammersmith's two stations (2026-12-08);
+    ids. London's national
+    rail feed has Highbury & Islington (Overground, Great Northern) and the bus open data feed
+    (BODS) has its Underground station (Victoria line) 77 m away; Stratford is national rail, DLR
+    and Underground stops, the farthest DLR platform 145 m from the national rail stop. 160 m
+    stays under the 168 m between Hammersmith's two stations, both in one feed (2026-12-08). New
+    York's subway and PATH stations "World Trade Center", 182 m apart, stay two icons, as they are
+    two pins on Google Maps; São Paulo's "Luz", the metro and the regional railway stop 191 m away
+    in one feed, are two;
+  - both are stations of different feeds within `CODE_MERGE_M` (300 m) that carry one station
+    code (`Transitous.stationCodes`, below). Codes are read before any name test;
   - both are stations of different feeds within `STATION_MERGE_M` whose names nest
     (`Transitous.namesNest`), and no feed has a station stop in both groups (dial
     `stationNameMatch`, on). Pairs are taken nearest first, so a group takes its nearest such
@@ -8359,59 +8365,103 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
     name that joins two places with "/", "&", "@" or "at" outside a parenthesis
     (`Transitous.cornerName`) takes no such link: it names a street stop at a corner, such as
     Melbourne's tram stop "Flinders Street Station/Swanston St #13" 26 m from the station, or
-    Zurich's "Zürich, Bahnhofplatz/HB".
+    Zurich's "Zürich, Bahnhofplatz/HB";
+  - a group whose station stops are all intercity stops (`Transitous.intercityOnly`: long
+    distance, high speed or night trains, perhaps with coaches or buses) joins the station of
+    another feed nearest to it within `ACROSS_FEEDS_M`, when no station of another feed there
+    shares a word of its names (dial `stationNameMatch`). The station it joins has no corner name
+    and is not such a group itself. This is the stop that Amtrak, VIA Rail or SNCF names for its
+    city or in its own language.
 - A stop's feed (`Transitous.feedOf`) is the dataset tag MOTIS puts before the first underscore
   of every stop id: `gb-national-rail_9100LIVST1`, `gb-dft-bods_9400ZZLULVT1`. In 34 boxes around
   big stations in London, New York, San Francisco, Paris, Berlin, Vienna and Tokyo (2026-12-09,
   5,408 stops), and in 49 more in 32 cities on four continents (2026-12-09, 6,484 stops), every id
-  had one and every parent id carried its stop's tag. An id with no tag takes no nesting link.
+  had one and every parent id carried its stop's tag. An id with no tag takes no code, nesting or
+  city link.
 - Inside one feed only an equal key joins two stations. The MTA lists each line group of a
   complex as its own parent under one name (Canal St and Times Sq-42 St four each, 14 St-Union Sq
   three), so a feed's parents do not mark its stations apart; the key also makes Rector St's two
   stations, 50 m apart with no transfer between them, one icon, as it does Chicago's "Monroe
   (Red)" and "Monroe (Blue)", 140 m apart.
-- Names nest when the shorter name's words are all among the other's, and one of them is not a
+- `Transitous.stationCodes` reads the codes in a stop's id and its parent's id, after the feed
+  tag:
+  - a UIC station number, seven digits (two for the country, five for the station), alone or
+    inside a longer id, leading zeros dropped: `8101003`, `Parent8101003`, `S8814001`,
+    `INTL-8503000`, `1:008020347` (MÁV), `000008600626` (Rejseplanen, DELFI), `007171801` (Ouigo);
+  - the nine digits Trenitalia and Trafiklab write, the country, "00", then the station:
+    `800020347` is 8020347, `860000626` is 8600626;
+  - SNCF's eight digits after "OCE", the UIC number and a check digit (`StopArea:OCE87271007`);
+  - a DHID stop place, the German and Austrian stop id that DELFI, VBB and the Austrian feeds
+    share, with a "P" before a parent's: `de:09162:100:5:7` and `Pat:49:1349`. The nine-digit
+    place number inside `de:11000:900003200` is no UIC number.
+
+  Codes that no other feed's ids carry are not read: Amtrak's three letters (`BOS`, `PHL`), VIA
+  Rail's numbers, Renfe's and Trenitalia's five digits (`71801`, `01700`), CZPTT's `CZ:57076`,
+  Swiss SLOIDs. Feeds whose own stop ids are seven digits (OpenOV, Transport for NSW, TMB's
+  parents) read as codes too, and two feeds share such an id only for one stop. A code never
+  keeps two stops apart, since one station carries several: München Hbf is 8000261, 8020347 and
+  its wing's 8069685, and DELFI numbers foreign stations its own way (Paris Nord is 8700014
+  there, 8727100 elsewhere). In the 83 boxes, 73 pairs of station stops of different feeds shared
+  a UIC number, at most 281 m apart (Prague's main station in MÁV's feed, 184 m to 281 m from the
+  others); stops of one DHID are up to 476 m apart at Vienna's main station, which shorter links
+  chain. The code link joins Sweden's "Köpenhamn H" and "Köpenhamn Nörreport" to the Danish
+  feed's "København H" (65 m) and "Nørreport St." (123 m). With the dial off it also holds Paris
+  Nord's Belgian stop, the night train's "Bruxelles-Midi - Brussel-Zuid", Trenitalia's "MUENCHEN
+  HBF" and Rejseplanen's "Stockholm C" in their stations, which the names join with the dial on.
+- Names nest when the shorter name's words are all among the other's, one of them is not a
   generic word (`GENERIC_WORDS`: central, main, airport, hauptbahnhof, gare, hlavní, nádraží, the
-  street types, articles, a single letter). `Transitous.looseWords` folds a name as `stopKey`
-  does, drops apostrophes, a platform suffix, a leading "Gare du", "Gare de" or "Gare d'" (French
-  for the station of a place), the station and direction words and "estació", "estación" and
-  "estação", then any parenthesis or bracket that ends the name. It reads "Hbf", "Int", "Intl",
-  "nádr." and "Centralstation", a last "C" after another word as "central" ("Stockholm C"), "ae",
-  "oe" and "ue" as the bare vowel and "ø" and "æ" as "o" and "a" ("MUENCHEN" and "München",
-  "Koebenhavn" and "København"). The national rail feed's "London Liverpool Street", "London
-  Paddington", "London Euston", "London Victoria" and the like join the Underground's stations
-  50 m, 59 m, 22 m and 135 m away; "Shepherds Bush" joins "Shepherd's Bush (Central) Underground
-  Station" 87 m away; "Bond Street (Elizabeth line)" joins the Underground's Bond Street 54 m
-  away; Muni's "Metro Embarcadero Station" joins "Embarcadero BART" 12 m away; Paris's Gare du
-  Nord, five spellings in eight feeds, is one icon, the regional feed's stop area 156 m from the
-  national rail stop. Stations that stay apart: "King's Cross St. Pancras" and "London Kings
-  Cross" (27 m), whose names do not nest; Paddington's Hammersmith & City platforms, 290 m away;
-  Shepherd's Bush Market, 608 m away; San Francisco's cable car stop "Powell St & Market St",
-  28 m from Powell, which both feeds already list beside Powell; Hammersmith's and Edgware Road's
-  two stations each, one feed's. Over the 34 boxes the link made 59 icons into 28, each one
-  station, and split none; with the dial off the groups are those of the other links alone.
-- Around 49 stations in 32 cities (2026-12-09) the link joins: Barcelona's metro "Sants Estació"
-  and Renfe's "Barcelona-Sants" (53 m), which then takes SNCF's "Barcelone-Sants"; Brussels' metro
-  and tram "Gare du Midi" and the railway's "Bruxelles-Midi" (130 m), whose Dutch "Brussel-Zuid"
-  joins through the night train's "Bruxelles-Midi - Brussel-Zuid"; Paris's "Gare de l'Est" and
-  "Paris Est" (61 m); Trenitalia's "MUENCHEN HBF" and München Hbf (21 m); "Stockholm C", "Stockholm
-  Central" and "Stockholm Centralstation" (within 51 m); Toronto's GO "Union Station GO" and the
-  TTC's Union (82 m); Union Station in the District of Columbia (Amtrak, Metro, VRE) and in Los
-  Angeles (Metro, Metrolink); Roma Termini; Milano Repubblica; Barcelona's Catalunya and Passeig de
-  Gràcia; Japan's national rail feed and the Tokyo rail feed's romanized names. With the dial on,
-  558 station icons became 547. Stations that stay two or more icons, and why: a stop that Amtrak
-  or VIA names for its city ("Toronto" 29 m from Union's GO stop, "Boston" 29 m from South
-  Station's Red Line, "Philadelphia" at 30th Street, whose three railways are three names, "Los
-  Angeles" 187 m from Union Station's Metro); a station wider than 160 m (São Paulo's Luz, its CPTM
-  stop 192 m from the metro; MARC at the District of Columbia's Union Station, 182 m from the rest;
-  Taipei's metro 163 m from the railway; Seoul Station's five lines and Korail); a metro station
-  that a city feed lists beside its railway stop under the generic name alone ("Hauptbahnhof (U,
-  Tram)" in Munich, "Hlavní nádraží" in Prague); a feed that lists a station twice under two names
-  (Renfe's "Madrid-Atocha Cercanías" and "Madrid-Puerta de Atocha", 121 m apart, so neither joins
-  the other's group); a name in another language ("Munich", "Köpenhamn H"). Chicago's Metra
-  "LaSalle Street" joins the CTA's Blue Line "LaSalle" 100 m away, a separate station with a street
-  transfer. Japan's national rail feed puts Hankyu's and Hanshin's "大阪梅田" at one point, so the 3 m
-  link makes the two stations one icon.
+  street types, articles, a single letter), and the longer name adds no word or one that is not a
+  street type (`STREET_TYPES`). Chicago's Metra terminal "LaSalle Street" and the CTA's Blue Line
+  station "LaSalle", 100 m apart, are two stations named for one street, and Google shows two.
+  `Transitous.looseWords` folds a name as `stopKey` does, drops apostrophes, a platform suffix, a
+  leading "Gare du", "Gare de" or "Gare d'" (French for the station of a place), the station and
+  direction words and "estació", "estación" and "estação", then any parenthesis or bracket that
+  ends the name. It reads "Hbf", "Int", "Intl", "nádr." and "Centralstation", a last "C" after
+  another word as "central" ("Stockholm C"), "ae", "oe" and "ue" as the bare vowel and "ø" and
+  "æ" as "o" and "a" ("MUENCHEN" and "München", "Koebenhavn" and "København"). The national rail
+  feed's "London Liverpool Street", "London Paddington", "London Euston", "London Victoria" and
+  the like join the Underground's stations 50 m, 59 m, 22 m and 135 m away; "Shepherds Bush"
+  joins "Shepherd's Bush (Central) Underground Station" 87 m away; "Bond Street (Elizabeth line)"
+  joins the Underground's Bond Street 54 m away; Muni's "Metro Embarcadero Station" joins
+  "Embarcadero BART" 12 m away; Paris's Gare du Nord, five spellings in eight feeds, is one icon,
+  the regional feed's stop area 156 m from the national rail stop. Stations that stay apart:
+  "King's Cross St. Pancras" and "London Kings Cross" (27 m), whose names do not nest;
+  Paddington's Hammersmith & City platforms, 290 m away; Shepherd's Bush Market, 608 m away; San
+  Francisco's cable car stop "Powell St & Market St", 28 m from Powell, which both feeds already
+  list beside Powell; Hammersmith's and Edgware Road's two stations each, one feed's.
+- Around 49 stations in 32 cities (2026-12-09) the nesting link joins: Barcelona's metro "Sants
+  Estació" and Renfe's "Barcelona-Sants" (53 m), which then takes SNCF's "Barcelone-Sants";
+  Brussels' metro and tram "Gare du Midi" and the railway's "Bruxelles-Midi" (130 m), and the
+  Dutch "Brussel-Zuid" through the night train's "Bruxelles-Midi - Brussel-Zuid"; Paris's "Gare de
+  l'Est" and "Paris Est" (61 m); "Stockholm Central" and "Stockholm Centralstation" (within 51 m);
+  Toronto's GO "Union Station GO" and the TTC's Union (82 m); Union Station in the District of
+  Columbia (Amtrak, Metro, VRE) and in Los Angeles (Metro, Metrolink); Roma Termini; Milano
+  Repubblica; Barcelona's Catalunya and Passeig de Gràcia; Japan's national rail feed and the
+  Tokyo rail feed's romanized names.
+- The city link joins Amtrak's "Boston" to South Station (12 m) and its other "Boston" to North
+  Station (101 m), Amtrak's "Philadelphia" to SEPTA's "Gray 30th St Station" (129 m), Amtrak's "Los
+  Angeles" to Union Station's Metro platform (187 m), Amtrak's and VIA's "Toronto" to Union
+  Station's GO stop (29 m), and SNCF's "Munich" to München Hbf (23 m). Google shows South Station,
+  30th Street (Amtrak and SEPTA) and Toronto's Union as one pin each. "London Kings Cross", even
+  listed with its long-distance platforms alone, stays apart from the Underground's "King's Cross
+  St. Pancras" 27 m away, whose name shares "Kings Cross".
+- Over the 83 boxes (2026-12-09), the code and city links and the street-type test join
+  Toronto, Boston's two stations, Philadelphia, Los Angeles, Munich and the two in Copenhagen,
+  and split LaSalle. Google Maps draws South Station, 30th Street and Union Station in Toronto
+  as one pin each, and LaSalle Street and LaSalle as two.
+  Stations that stay two or more icons, and why: a station wider than the links reach (São
+  Paulo's Luz in one feed, 191 m; MARC at the District of Columbia's Union Station, whose name
+  nests in the others' 182 m away; Toronto's UP Express, 221 m from the nearest platform); a name
+  with the local word for station, which the key keeps ("서울역" against Korail's "서울" at Seoul
+  Station, 171 m to 278 m; Taipei's metro "台北車站" in the same feed as the railway's "台北",
+  158 m); a metro station that a city feed lists beside its railway stop under the generic name
+  alone ("Hauptbahnhof (U, Tram)" in Munich, "Hlavní nádraží" in Prague); a feed that lists a
+  station twice under two names (Renfe's "Madrid-Atocha Cercanías" and "Madrid-Puerta de Atocha",
+  121 m apart, so neither joins the other's group); two railways whose names do not nest (New
+  Jersey Transit's "30TH ST. PHL.", 153 m from Amtrak's stop at Philadelphia's 30th Street).
+  Google draws the TTC's subway and streetcar stops at Toronto's Union as pins of their own;
+  Vela has them in the station's icon. Japan's national rail feed puts Hankyu's and Hanshin's
+  "大阪梅田" at one point, so the 3 m link makes the two stations one icon.
 - A bus stop never takes the station links or the same-name link to a station, so one named for
   a station ("Highbury & Islington Station", or Shepherd's Bush's "Shepherd's Bush (Central Line)",
   the name of one of the station's own platforms) keeps its own icon (issue #999).
@@ -8430,7 +8480,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   `BOARD_MAX_IDS` (8), fetched in parallel; the `(route, headsign)` rows keep the directions apart.
   A station shows the name most of its station stops carry, the shortest on a tie, without a
   platform suffix or a direction (`Transitous.stationLabel`: "King Station - Northbound Platform"
-  shows "King Station"). An all-caps merged name shows in title case (`Transitous.displayName`).
+  shows "King Station"). An intercity stop whose name shares no word with the icon's local and
+  regional station stops does not count, so Amtrak's "Philadelphia" with SEPTA's stop shows "Gray
+  30th St Station". An all-caps merged name shows in title case (`Transitous.displayName`).
 - `Transitous.stopKey`: case, ordinals, "&" / "/" / "at", street-type and compass abbreviations and
   cross-street order do not count. `Transitous.stationKey` also drops the station words ("station",
   "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train", "dlr", "line"), the
@@ -10926,7 +10978,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
-| `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest (8, Stops and boards); 0 joins stations on an equal station key only |
+| `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
