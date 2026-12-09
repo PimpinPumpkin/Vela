@@ -9356,7 +9356,11 @@ class MapViewModel @Inject constructor(
      *  the search-distance bias, the directions origin, recenter) reads this point, so the app can
      *  be shown from anywhere without leaking where you actually are. Sibling of demo-drive. */
     fun simulateLocationHere() {
-        val here = mapCenter ?: _state.value.myLocation ?: return
+        simulateLocationAt(mapCenter ?: _state.value.myLocation ?: return)
+    }
+
+    /** [simulateLocationHere] at [here], with the map moved to it (the adb `sim` command). */
+    fun simulateLocationAt(here: LatLng) {
         app.vela.ui.SimLocation.set(appContext, here)
         locationJob?.cancel(); locationJob = null // sim owns the puck — no live fixes
         // The timer armed by the collector's LAST fix keeps ticking after the cancel and would

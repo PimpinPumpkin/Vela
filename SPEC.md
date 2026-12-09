@@ -5292,7 +5292,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   noted at the start and at each change: `screen: on` and `screen: off` (the screen's own on and
   off), `app: on screen` and `app: off screen` (the app in front or not), `view: map`,
   `view: Settings over the map`, `view: turn glance` (the turn wake's glance screen) and
-  `view: picture in picture`, and `car: screen up` and `car: screen gone`. No note holds a
+  `view: picture in picture`, and `car: screen up` and `car: screen gone`. A line said over adb
+  is noted as `dev: a developer line, N letters` (14.2, Developer commands). No note holds a
   coordinate, a name or spoken text.
 - A trip replay runs at 1x, 3x (default) or 10x, pauses, and seeks. A seek restarts it and runs
   silently to the chosen moment, then sets the voice from the mode the speaker button shows
@@ -10487,6 +10488,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
 | `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
 | `detailsCacheSec` | 900 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's details (popular times) are reused |
+| `devCommands` | 0 | switch | adb-only | `DevCommands.kt` | lets the adb developer commands answer and act (14.2, Developer commands) |
 | `directionsRerouteTries` | 1 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a reroute (urgent fetch) |
 | `directionsRetryMs` | 300 | 200 to 5000 | remote+adb | `DirectionsDials.kt` | backoff step: the wait before retry n is this times n, jittered by half |
 | `directionsTries` | 3 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a planning fetch |
@@ -10845,6 +10847,43 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   along-route meters, speed and age), also goes to logcat as `VelaNavTrace` on the
   `elapsedRealtime` clock, which `scripts/mockdrive/lagcheck.py` lines up with MockDrive's send
   times. A trip's trace can turn the arrow on a mock drive of that trip (gyro playback, 4.10).
+
+#### Developer commands
+
+A maintainer, a script or another agent can drive Vela and make it speak during a drive test,
+over USB or wireless debugging alike (`diag/DevCommands.kt`):
+
+```
+adb shell setprop debug.vela.tune.devCommands 1
+adb shell am broadcast -a app.vela.DEV -p app.vela --es cmd state
+adb shell "am broadcast -a app.vela.DEV -p app.vela --es cmd say --es arg 'developer alert, test'"
+scripts/dev-command.sh say "developer alert, the light's late"
+```
+
+`-p app.vela.dev` reaches the side-by-side build. The answer is the `data=` part of the line `am`
+prints. Text with spaces goes in single quotes inside the one string passed to `adb shell`, or the
+phone's shell splits it. `scripts/dev-command.sh [-p package] <command> [text]` does the quoting
+and prints the answer.
+
+The gate: `DevCommandReceiver` is exported with `android:permission="android.permission.DUMP"`,
+which the adb shell holds and an installed app gets only from adb or the system image. It also
+answers nothing and acts on nothing unless `devCommands` is 1 (11.5), a property only adb can
+set; a broadcast without it prints no `data=`. The answer is never logged. Every command but
+`help` acts on the map's view model and answers `error: the map is not open` without one.
+
+| Command | What it does |
+| --- | --- |
+| `help` | lists the commands |
+| `say <text>` | says the text in the voice guidance uses (Piper or the system engine), with guidance's audio focus and ducking, with or without a drive. It waits behind a line that is playing and never cuts one; a guidance line that interrupts (the turn itself) cuts it, as it cuts any waiting line. It is heard with the voice muted, as the voice test is. It is not a trip `S` line: the trip gets a `dev:` note with its length, and `VelaSpeak` logs `interject: N letters`, never the text |
+| `state` | one line of `key=value`: `mode` (browse, preview, drive, sim-drive, replay, arrived), `travel`, `nav`, `paused`, `step` (index/count), `kind` (that step's maneuver), `next_m` (meters to it), `source` (the route's `RouteSource`), `last_line` (seconds since guidance last spoke), `sim` (Simulate my location), `sim_drive` (Simulate driving), `voice` (on, alerts, muted), `app` (front, back). No place, name, coordinate or spoken text |
+| `route <to>` | opens directions to `<to>`, a `lat,lng`, a name or address, or a maps link, the way a maps link from another app opens (`MapLinkParser.parse`, `openDeepLink`); a coordinate or a name becomes the destination of a Maps URLs `dir/?api=1` link. Refused during a drive |
+| `start` | Start on the route preview; with Simulate driving on, a simulated drive. Refused on a real drive without precise location, whose prompt needs a hand |
+| `end` | ends the drive, the simulated drive or the arrival card, with no confirm |
+| `sim <lat,lng>`, `sim off` | Simulate my location at that point, the map moved there, or off |
+
+`route` and `start` act on the map whether or not it is on screen. No command brings the app to
+the front; `state` says where it is (`app=`). A new command is one entry in
+`DevCommands.COMMANDS`.
 
 ### 14.3 Sharing a trip
 

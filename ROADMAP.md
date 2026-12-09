@@ -684,6 +684,8 @@ Each says what a check would look at. Take one off the list when it has been see
   its turns on the route's corners.
 - Saved drives deleted after 30 days (`trip_auto_clear`).
 - The debug export's `input` line (#744).
+- The adb developer commands (SPEC 14.2, `devCommands`), seen on an emulator: `say` on a real
+  drive over wireless debugging, with music playing and with a system speech engine.
 
 #### Voice engines and languages
 

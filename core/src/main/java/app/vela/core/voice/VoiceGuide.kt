@@ -475,12 +475,18 @@ class VoiceGuide @Inject constructor(
     @Volatile private var linesSpoken = 0
     private val OPENER_MAX_WAIT_MS = 2500L // cap the nav-start opener's wait for its romanized road name
 
+    /** When the last line was asked of [speak] past the mute gate (`elapsedRealtime`), 0 before
+     *  the first. A developer's [interject] does not count. */
+    @Volatile var lastLineAt = 0L
+        private set
+
     fun speak(text: String, interrupt: Boolean = false, ignoreMute: Boolean = false) {
         if (muted && !ignoreMute) {
             runCatching { onMuted?.invoke(text) }
             return
         }
         linesSpoken++
+        lastLineAt = SystemClock.elapsedRealtime()
         // The line itself, only when a developer asks (adb shell setprop log.tag.VelaSpeak DEBUG):
         // it names stops and streets, which no log carries otherwise.
         runCatching { if (android.util.Log.isLoggable("VelaSpeak", android.util.Log.DEBUG)) android.util.Log.d("VelaSpeak", text) }
@@ -491,6 +497,22 @@ class VoiceGuide @Inject constructor(
             return
         }
         speakNow(text, interrupt)
+    }
+
+    /** Says [text] for a developer (the adb `say` command, SPEC 14.2): the guidance voice, its
+     *  audio focus and its ducking, queued behind a line already playing and never cutting one off.
+     *  A guidance line that interrupts (the turn itself) cuts it as it cuts any queued line. Heard
+     *  with the voice muted, as [test] is. Not handed to [onSpoken] or [onPromptAlert], so a
+     *  trip's spoken lines stay guidance only, and logged by its length, never its text. False when
+     *  no voice is ready yet: the line then waits as a guidance line would. */
+    fun interject(text: String): Boolean {
+        runCatching { android.util.Log.i("VelaSpeak", "interject: ${text.length} letters") }
+        if (!ready) {
+            pending.addLast(text to false)
+            return false
+        }
+        speakNow(text, interrupt = false)
+        return true
     }
 
     /** Get [text] ready to speak ahead of time (the drive's opener, prepared while the route preview

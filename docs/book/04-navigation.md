@@ -1076,6 +1076,15 @@ Two switches in Settings > Diagnostics make every nav screen testable at a desk:
 A simulated drive and a replayed trip never reroute or recheck (`NavSession.replayMode`). Both
 switches reach the car screens too. Turn both off before a real drive.
 
+A drive test can also be run from a computer over adb, by USB or wireless debugging. With
+`adb shell setprop debug.vela.tune.devCommands 1`, Vela takes a handful of commands
+(`scripts/dev-command.sh`): open directions, start or end the drive, set the simulated location,
+read the drive's state in one line, and say a line in the guidance voice. A spoken line waits for
+the guidance line that is playing and gives way to a turn, so a maintainer or another program
+watching the drive can interject without cutting a direction. Only the adb shell can send them.
+The commands and their rules are in
+[SPEC 14.2, Developer commands](../../SPEC.md#developer-commands).
+
 A recorded trip keeps what the nav engine was handed on every fix, and every route the routers
 answered during the drive. Its replay feeds the engine those same inputs, so it goes off route
 and speaks where the drive did, in the drive's units, and swaps routes where the drive did. To

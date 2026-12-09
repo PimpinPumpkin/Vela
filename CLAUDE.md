@@ -589,6 +589,7 @@ signed file the app fetches at launch (SPEC 11).
 - A fixed time of day for transit and opening hours: `setprop debug.vela.tune.demoClock 720`
   (minutes after midnight). Clear it afterward.
 - Any tuning dial (SPEC 11.5 lists them): `setprop debug.vela.tune.<key> <n>`.
+- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward.
 - A route without the map matcher (tile names, the nudged line): `setprop debug.vela.tune.noMatch 1`,
   then restart the app. `VelaDirections` logs how each stretch was named and the meters nudged.
 - Low-memory path: `setprop debug.vela.lowram true`.
