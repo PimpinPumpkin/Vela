@@ -6212,6 +6212,12 @@ when the feature ids match. Two requests at most.
   rows, with no card.
 - A refused "More results" pull keeps the row, adds nothing and says Google is not answering
   (`mapvm_google_refused`).
+- On the car (10.6) a nearby category, a typed search or a contact's address whose Google search
+  is refused or fails, with no signal too, is answered the same way (`CarOpenSearch`): Vela's own
+  places (the place packs with the places archive, streamed for a submitted search where none is
+  downloaded and read from the files while typing, and the downloaded addresses for an address),
+  alone for a kind of place or for a name within `NEAR_M` (3 km) of the car, else followed by
+  the open search's rows that are not one of them (the same name within `SAME_PLACE_M`, 120 m).
 - `searchRefusalSim` (adb only) answers Google's search and autocomplete on the phone with a
   refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall
   (`app/net/SearchRefusalSim`, in front of the Google transport).
@@ -10129,6 +10135,11 @@ car does not gray Vela out while in gear.
   numbered pin (`CarMapRenderer.pinBitmap`), and `showResults` draws the same pins on the map
   and frames them with the car until the screen is left. A category row's marker is a
   `Row.IMAGE_TYPE_SMALL` image, because the host tints an icon to one color.
+- A nearby or typed search that Google refuses or that fails takes the phone's answer without
+  Google (`CarOpenSearch`, 5.6, When Google refuses a search). Rows found that way follow a plain
+  row "Results from open map data" (`car_open_data`), which counts in the six. With none, the
+  list says "Search isn't working right now" (`car_search_down`), while an empty answer from
+  Google still says "Nothing found nearby", or for typed search the hint.
 - Location permission can be missing when a car connects before onboarding ran. The session's
   feed and the renderer wait on `CarLocationAccess.granted`, the landing list leads with an
   "Allow location" row that calls `CarContext.requestPermissions`, and the renderer draws a world

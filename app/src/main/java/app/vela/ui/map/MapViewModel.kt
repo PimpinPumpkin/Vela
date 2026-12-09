@@ -3318,19 +3318,7 @@ class MapViewModel @Inject constructor(
      *  "restaurants" found only the OSM pack's rows, far off, while closer places were on the map). */
     private suspend fun archivePlaces(q: String, near: LatLng?, stream: Boolean = false): List<Place> {
         val at = near ?: return emptyList()
-        val files = placesStore.archivesAt(at)
-        if (files.isNotEmpty() || !stream) {
-            return runCatching { app.vela.offline.PlacesArchiveSearch.search(files, at, q) }.getOrDefault(emptyList())
-        }
-        // Online with no download here: read the same archive the map streams, over HTTP range
-        // requests (one index fetch, cached, then a few ranges of neighboring tiles).
-        val url = runCatching { placesStore.sourcesFor(at, app.vela.core.config.VelaLinks.placesManifest()).uris }.getOrDefault(emptyList())
-            .firstOrNull()?.removePrefix("pmtiles://")?.takeIf { it.startsWith("https://") } ?: return emptyList()
-        return runCatching {
-            app.vela.offline.PmtilesReader.Archive.http(archiveHttp, url).use {
-                app.vela.offline.PlacesArchiveSearch.search(it, at, q, maxRings = app.vela.offline.PlacesArchiveSearch.MAX_RINGS_STREAMED)
-            }
-        }.getOrDefault(emptyList())
+        return app.vela.offline.PlacesArchiveSearch.around(placesStore, archiveHttp, q, at, stream)
     }
 
     /** For streamed archive reads: bounded, so a stalled range never holds a search up for long. */

@@ -262,7 +262,8 @@ ask again. The open search answers, as with Google off, then the on-device searc
 says Google is not answering searches right now. For the next `searchRefusalHoldS` (60 s) every
 search, suggestion and next page goes straight there without asking Google, so typing does not
 add to the count that got the phone refused. An empty answer from Google is not a refusal and
-still reads "No results". The rules are in
+still reads "No results". The car's search answers a refused or failed search the same way
+([chapter 10](10-android-auto.md)). The rules are in
 [SPEC 5.6](../../SPEC.md#when-google-refuses-a-search).
 
 "Search this area" (`searchThisArea`) reruns the query over the new viewport and keeps the

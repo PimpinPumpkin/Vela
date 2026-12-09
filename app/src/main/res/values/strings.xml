@@ -1036,6 +1036,8 @@
     <string name="car_paused">Paused</string>
     <string name="car_along_route">Search along route</string>
     <string name="car_along_none">Nothing found nearby</string>
+    <string name="car_open_data">Results from open map data</string>
+    <string name="car_search_down">Search isn\'t working right now</string>
     <string name="car_stop_added">Added %1$s as the next stop</string>
     <string name="car_nearby">Nearby</string>
     <string name="car_more_nearby">More nearby</string>

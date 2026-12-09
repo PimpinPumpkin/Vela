@@ -493,6 +493,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Search from the car, preview up to three routes, and start the drive. "Navigate to Starbucks"
   from the car's assistant opens the search on it. Gas stations in car
   results show their fuel price.
+- When Google refuses or fails a search on the car, the car answers from open map data and says
+  so, or says search is not working right now.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
   limit; your speed too if you switch it on, since the car has its own speedometer. The map turns

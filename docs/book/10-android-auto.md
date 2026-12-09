@@ -419,7 +419,13 @@ While you type in search, the autocomplete answers with one small request, 300 m
 key, for a 20 km window around the car (`SUGGEST_SPAN_M`). The full search runs when you submit or
 pick a bare query row such as "Starbucks". A full search per keystroke queues requests behind
 OkHttp's per-host limit, because canceling a coroutine does not abort a call already on the wire.
-With no signal, or an empty answer, typed search reads the downloaded place packs and addresses.
+An empty answer from Google sends typed search to the downloaded place packs and addresses.
+
+When Google refuses a search or the reply fails, with no signal too, nearby and typed search
+answer as the phone does without Google ([chapter 6](06-search.md)): Vela's own places from the
+packs and the places archive, then for a name or an address the open search. The rows follow a
+line that says they are from open map data. With nothing found the list says search is not
+working right now, because "Nothing found nearby" would say the places are not there.
 
 The route preview passes the avoid settings to the directions call and waits up to 15 s for a
 first fix. A search or nearby result that is a Google place is asked for as the place, so the
@@ -660,7 +666,8 @@ phone. It says nothing about the gate either.
   car's, and the car's map loses about a third of its frames on a Pixel 4a. The switch is on the
   Android Auto settings page, which is offered only with the readiness check turned on
   (`carReadiness`).
-- Only typed search has an offline fallback. Nearby needs a connection.
+- With no signal, nearby and typed search find only what is downloaded: the place packs, the
+  places archives and the addresses.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
   it gets no lights, signs or speed camera dots, no closing-soon, bridge or limit drop alert, it
@@ -688,5 +695,5 @@ phone. It says nothing about the gate either.
 
 Not yet seen on a real head unit: the icon-only buttons, the badge and credit in the stable area,
 the live map (its frame rate, the surface probe, a resize, the fallback to snapshots), the
-snapshot path's palette applied from the first snapshot, category markers on list rows, the place icons on the map, autocomplete search, finger pan, pinch and fling, the "Allow location" row,
+snapshot path's palette applied from the first snapshot, category markers on list rows, the place icons on the map, a search answered from open map data, autocomplete search, finger pan, pinch and fling, the "Allow location" row,
 the Nearby, Saved and Settings screens, and the cluster session.

@@ -31,7 +31,13 @@ data class CarDeps(
     val basemapStore: app.vela.offline.BasemapTileStore,
     // The Vela voice, for a process the car started (GuidanceVoiceSetup).
     val piperSynth: app.vela.voice.PiperSynth,
+    // The places archives (downloaded or streamed), which a search Google refused reads (CarOpenSearch).
+    val placesStore: app.vela.offline.PlacesTileStore,
 ) {
+    /** For a streamed places archive: bounded, as the phone's, so a stalled range never holds a
+     *  search up for long. */
+    val archiveHttp: okhttp3.OkHttpClient by lazy { http.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build() }
+
     // ONE shared map renderer for the whole car session. Per-screen renderer instances DON'T work:
     // swapping the surface callback to a new instance doesn't re-deliver onSurfaceAvailable, so the
     // new renderer never gets the surface and the map freezes. All screens use this same instance
