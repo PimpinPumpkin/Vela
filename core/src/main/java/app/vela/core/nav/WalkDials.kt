@@ -50,6 +50,11 @@ object WalkDials {
      *  line rerouted every few seconds to the same line. */
     fun distanceOnly(c: Calibration = CalibrationStore.latest): Boolean = c.tune("walkDistanceOnly", 1.0) >= 0.5
 
+    /** Switch `walkShortBands`: a walk's approach lines and "then" take a GPX ride's distances
+     *  ([NavEngine.TRACK_FAR_MIN_M], [NavEngine.TRACK_NEAR_MIN_M], [NavEngine.TRACK_CHAIN_M]) and a
+     *  turn further on is never said early as "then" for being due at once. */
+    fun shortBands(c: Calibration = CalibrationStore.latest): Boolean = c.tune("walkShortBands", 1.0) >= 0.5
+
     const val OPEN_NAME_MS = 3_000.0
     const val OPEN_NAME_URGENT_MS = 1_500.0
     /** Wider than a GPX ride's 15 m: a crossing of a four-lane street between its sidewalks. */

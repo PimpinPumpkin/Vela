@@ -2276,8 +2276,8 @@ REJOIN_FIXES           2   fixes in a row on the line before a left route is fol
   (50 m) in place of 400 m and 150 m, and turns are said together within `TRACK_CHAIN_M` (60 m)
   in place of `CHAIN_M` (130 m), and a turn further on is never said early as "then" for being
   due at once (`dueNext`): it is said on its own line with its distance. With a car's floors at riding speed, nearly every turn's first
-  line was due the moment the turn before it was made, so it was said as "then". Other bike
-  routes keep a car's distances.
+  line was due the moment the turn before it was made, so it was said as "then". A walk takes
+  the same distances (4.6, Guidance). Other bike routes keep a car's.
 - After the pieces are joined, `withoutJogs` takes each turn followed within `JOG_M` by another
   as one movement, by the heading `JOG_SIDE_M` before the first and after the second. Within
   `JOG_STRAIGHT_DEG` of straight on both steps are dropped (a sidewalk jog across a road); else
@@ -2844,6 +2844,12 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
 - Prompt distances scale with speed v: far `max(400 m, v × 35 s)`, near `max(150 m, v × 10 s)`,
   each rounded to 50 m, and turn-now `v × 2.5 s` clamped to 25 to 90 m. `spoken` stores band
   slots, so each prompt speaks the true distance.
+- A walk takes a GPX ride's distances (`NavSession.shortBands`, switch `walkShortBands`): far and
+  near floors of `TRACK_FAR_MIN_M` (150 m) and `TRACK_NEAR_MIN_M` (50 m), turns said together
+  within `TRACK_CHAIN_M` (60 m), and no step further on said early as "then" for being due at once
+  (`dueNext`). At walking pace a car's 400 m far floor made a turn 330 m past the one in hand,
+  four minutes on foot, due at once, and it was said as that turn's "then" (a Davis fixture
+  walk, `WalkBandsTest`).
 - On a drive (`cornerQuiet`, not a track ride) the far band of an exit, ramp, fork or keep
   (`SpokenDetail.exitLike`, not a U-turn) holds: it is the
   largest far band of any fix within `NavEngine.FAR_HOLD_M` (2 km) of the step and past the step
@@ -10626,6 +10632,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `walkOpenNamed` | 1 | switch | remote+adb | `WalkDials.kt` | names the open foot router's walk from the map tiles when that names more of its turns (4.3, Walking); 0 keeps the router's names |
 | `walkOpenNameMs` | 3000 | 300 to 8000 | remote+adb | `WalkDials.kt` | how long a planned walk waits for the tiles that name it, ms |
 | `walkOpenNameUrgentMs` | 1500 | 300 to 8000 | remote+adb | `WalkDials.kt` | the same on a reroute, ms |
+| `walkShortBands` | 1 | switch | remote+adb | `WalkDials.kt` | a walk's approach lines and "then" take a GPX ride's distances, 150 m and 50 m floors and 60 m, and no early "then" (4.6, Guidance); 0 gives a walk a car's |
 | `walkStartPass` | 1 | switch | remote+adb | `WalkDials.kt` | a walk's first fix passes, without a word, the turns the walker already stands past (4.3, Walking); 0 says the line at the turn for them |
 | `walkStartPassM` | 100 | 20 to 300 | remote+adb | `WalkDials.kt` | how far along the walk its first fix is looked for, meters |
 | `walkStartPassMinM` | 5 | 0 to 30 | remote+adb | `WalkDials.kt` | a turn counts as passed only this far behind the first fix, meters |

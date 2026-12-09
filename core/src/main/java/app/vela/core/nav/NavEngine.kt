@@ -383,8 +383,9 @@ object NavEngine {
         // The speed the heading term needs, MODE-AWARE (NavSession passes it): [HEADING_MIN_MPS]
         // driving; a walker or cyclist keeps the moving floor.
         headingMinMps: Double = HEADING_MIN_MPS,
-        // A GPX track ride (TrackRide): the approach bands and the "then" distance are a
-        // cyclist's ([farBand], [nearBand], [TRACK_CHAIN_M]). False keeps every other drive as is.
+        // A GPX track ride (TrackRide), or a walk (NavSession, switch `walkShortBands`): the
+        // approach bands and the "then" distance are a cyclist's ([farBand], [nearBand],
+        // [TRACK_CHAIN_M]), with no early "then" ([dueNext]). False keeps every other drive as is.
         trackRide: Boolean = false,
         // A drive (NavSession, DRIVE): Google's rhythm. A turn, exit or fork says a far and a near
         // line and nothing at it ([driveQuiet]); its near line carries a step close after it, and

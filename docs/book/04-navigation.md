@@ -307,7 +307,9 @@ Vela's voice: +4.1 dB and +6.8 dB, and no further ([SPEC 9.1](../../SPEC.md#91-s
 
 Two turns within 130 m of each other are said on one line: "Turn right onto Elm Street, then
 turn left onto Oak Avenue", when the first is announced and again at the first turn (on a drive,
-on its near line instead). Walking or cycling, the second turn is then said only at the turn
+on its near line instead). A walk, like a GPX ride, joins them within 60 m and has the ride's
+approach lines, from 150 m and 50 m out: with a car's 400 m and its early "then", a turn four
+minutes on foot past the next one was said as its "then" (switch `walkShortBands`). Walking or cycling, the second turn is then said only at the turn
 itself; on a drive, which says nothing at a town corner, its own near line comes once the first
 corner is behind. Said apart, its approach line would land on top of the first turn's line.
 When the joined line at the first turn would not end before the second turn's own line, the

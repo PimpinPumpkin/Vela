@@ -501,6 +501,9 @@ Each says what a check would look at. Take one off the list when it has been see
   tests. Check the first lines of a walk started away from where it was planned.
 - A walk leaves its route by distance only (`walkDistanceOnly`, SPEC 4.6): unit tests. Check a
   walk turned round on its line (no "Rerouting") and a wrong path taken (it reroutes).
+- A walk's approach lines from 150 m and 50 m out, turns joined within 60 m and no early "then"
+  (`walkShortBands`, SPEC 4.6, Guidance): unit tests. Listen to a walk's lines before and at its
+  turns.
 
 #### Reroutes and re-checks
 
