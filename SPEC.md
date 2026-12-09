@@ -142,6 +142,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     MapDataSource, MockMapDataSource
     google/
       GoogleSession, GoogleMapsDataSource
+      GoogleRefusal, SearchRefusal   Google refusing a client; search's hold after one (5.6)
       PbBuilder, SearchPb, DirectionsPb, RevealPb   request protobuf grammar
       GoogleResponse        XSSI strip and positional-array navigator
       PolylineCodec, StreetViewParser
@@ -197,7 +198,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
                   WebStopDeparturesFetcher), ReviewsPanel, WebViewIdentity,
                   WebViewCookieJar, WebProxy, SessionRotation, GoogleStanding,
                   GoogleTelemetry
-  net/            CronetTransport
+  net/            CronetTransport, SearchRefusalSim
   offline/        ObfStore, RegionCatalog, RegionPolys, PoiPackStore, PlacesTileStore
                   (PmtilesRegionStore, BasemapTileStore), PlacesArchiveSearch,
                   PmtilesReader, PmtilesPatch, PmtilesCompact, OverlayTileStore,
@@ -1101,7 +1102,8 @@ Google's tries are dials (`DirectionsDials`, SPEC 11): `directionsTries` (3, pla
 the wait before retry n is that times n, jittered by half. An empty or failed reply is retried.
 A refusal is not, since the next try gets the same answer and adds to the count that caused it:
 HTTP 429, or a reply that landed on Google's sorry page (path `/sorry/`) or consent wall (host
-`consent.google.*`) (`GoogleRefusal`, the rule the health probe reports as BLOCKED).
+`consent.google.*`) (`GoogleRefusal`, the rule the health probe reports as BLOCKED). Search
+stops at one too and holds its requests for a while (5.6, When Google refuses a search).
 
 | Situation | Line | Steps | `RouteSource` |
 | --- | --- | --- | --- |
@@ -6149,6 +6151,32 @@ when the feature ids match. Two requests at most.
 - Photon is asked in English when it does not speak the UI language. A Photon hit with a name
   and a kind (not a bare house or street) takes that name, its kind the category.
 
+#### When Google refuses a search
+
+- A search request (a results page through `searchPage`, the autocomplete through `suggest`)
+  that Google refuses (`GoogleRefusal`, 4.1: HTTP 429, or a reply that landed on the sorry page or
+  the consent wall) throws `GoogleRefusedException` and is not asked again: no retry, no later
+  page, no "near <place>" search after its lookup. Switch `searchRefusals` (on); off, a refusal is
+  a failed reply and HTTP 429 reads as drift.
+- A refusal holds Google's search for `searchRefusalHoldS` (`SearchRefusal.HOLD_S`, 60 s, 0 to
+  600): `search`, `searchOnce`, `searchMore`, `searchBranches` and `suggest` send nothing and throw
+  the same exception at once. The nearby-places fan-out and place details are not held.
+- `runSearch` answers a refused or held search from the open search, as with Google off
+  (`openSearch`: Vela's own places data, and Photon through `MapDataSource.searchOpen`), then from
+  the on-device index. A card says Google is not answering searches and that the results are from
+  open map data (`mapvm_google_refused_open`), or that open map data has nothing
+  (`mapvm_google_refused_none`). An empty answer from Google is no refusal and still reads "No
+  results". The list gets no "More results" row, and there is no far-view name lookup and no
+  address geocode through the autocomplete. An Open now wording is searched in its plain words
+  with the chip off. While the hold lasts, neither the Open now default nor the chip asks Google.
+- Suggestions: a refused autocomplete, or a refused search behind it, gives the open search's
+  rows, with no card.
+- A refused "More results" pull keeps the row, adds nothing and says Google is not answering
+  (`mapvm_google_refused`).
+- `searchRefusalSim` (adb only) answers Google's search and autocomplete on the phone with a
+  refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall
+  (`app/net/SearchRefusalSim`, in front of the Google transport).
+
 #### Saved rows and links
 
 - A saved place opens the same way from the Saved list and from its pin on the map
@@ -10687,6 +10715,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
+| `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |
+| `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest (8, Stops and boards); 0 joins stations on an equal station key only |

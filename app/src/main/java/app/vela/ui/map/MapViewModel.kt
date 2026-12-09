@@ -1577,7 +1577,8 @@ class MapViewModel @Inject constructor(
             // house number) and the Photon + search-endpoint race below is skipped; when it
             // fails or is off (offline, Google off), the old pipeline runs unchanged.
             val suggestSpan = if (app.vela.core.util.AddressQuery.parse(term) != null) maxOf(spanM0 ?: 0.0, ADDRESS_SEARCH_SPAN_M) else spanM0
-            val auto = runCatching { dataSource.suggest(term, near, suggestSpan) }.getOrNull()
+            val autoAsked = runCatching { dataSource.suggest(term, near, suggestSpan) }
+            val auto = autoAsked.getOrNull()
             if (auto != null && (auto.places.isNotEmpty() || auto.queries.isNotEmpty())) {
                 val localAddrs = localDeferred?.await().orEmpty()
                 photonDeferred?.cancel()
@@ -1632,7 +1633,16 @@ class MapViewModel @Inject constructor(
                 }
                 return@launch
             }
-            val res = runCatching { dataSource.search(term, near, spanM0, rankFrom = rankBias(near)).places }.getOrDefault(emptyList())
+            // Google refusing search (`SearchRefusal`): the open search answers, as with Google off.
+            suspend fun open() = dataSource.searchOpen(term, near, rankBias(near)).places
+            val res = runCatching {
+                if (autoAsked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException) open()
+                else try {
+                    dataSource.search(term, near, spanM0, rankFrom = rankBias(near)).places
+                } catch (e: app.vela.core.data.google.GoogleRefusedException) {
+                    open()
+                }
+            }.getOrDefault(emptyList())
             val photon = photonDeferred?.await().orEmpty()
             val localAddrs = localDeferred?.await().orEmpty()
             if (_state.value.query.trim() == term) { // ignore if the query changed meanwhile
@@ -2467,7 +2477,7 @@ class MapViewModel @Inject constructor(
         if (!on && _state.value.openNowAuto != null) _state.update { it.copy(openNowAuto = null) }
         val s = _state.value
         val base = openNowBase ?: s.query.trim()
-        if (base.isEmpty() || googleOff() || s.openListId != null || s.pendingImport != null || s.navigating || s.results.isEmpty()) return
+        if (base.isEmpty() || googleOff() || app.vela.core.data.google.SearchRefusal.held() || s.openListId != null || s.pendingImport != null || s.navigating || s.results.isEmpty()) return
         if (MapLinkParser.parseBareCoordinate(base) != null || MapLinkParser.isMapsUrl(base) || MapLinkParser.isShareLink(base)) return
         // The same spot the search it narrows was made around (#916). The map center moved when
         // the results were framed, and searching there again lost the nearest places. "Search this
@@ -2497,7 +2507,7 @@ class MapViewModel @Inject constructor(
      * whose top hit opens directions.
      */
     private fun startsOpenNow(q: String): Boolean =
-        app.vela.ui.OpenNowDefault.on.value && !googleOff() && isOnline() && !_state.value.navigating &&
+        app.vela.ui.OpenNowDefault.on.value && !googleOff() && !app.vela.core.data.google.SearchRefusal.held() && isOnline() && !_state.value.navigating &&
             !openDirectionsOnResult && app.vela.core.search.SearchKind.isKindQuery(q)
 
     fun searchThisArea() {
@@ -2561,16 +2571,20 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(resultsLoadingMore = true) }
         moreJob?.cancel()
         moreJob = viewModelScope.launch {
-            val got = runCatching { dataSource.searchMore(q, near, spanM, rankBias(near), moreFromPage) }.getOrDefault(emptyList())
+            val asked = runCatching { dataSource.searchMore(q, near, spanM, rankBias(near), moreFromPage) }
+            // Google refusing search: the row stays for a later try and a card says why.
+            val refused = asked.exceptionOrNull() is app.vela.core.data.google.GoogleRefusedException
+            val got = asked.getOrDefault(emptyList())
             val have = _state.value.results
             val key = { p: Place -> p.featureId ?: "${p.name.lowercase()}|${(p.location.lat * 2000).toInt()}|${(p.location.lng * 2000).toInt()}" }
             val seen = have.map(key).toHashSet()
             val fresh = got.filter { seen.add(key(it)) }
-            moreFromPage += 3
+            if (!refused) moreFromPage += 3
             _state.update {
                 if (it.query != q) it.copy(resultsLoadingMore = false)
-                else it.copy(results = it.results + shownFromYou(it, fresh), resultsLoadingMore = false, resultsMoreQuery = if (fresh.size >= 5) q else null)
+                else it.copy(results = it.results + shownFromYou(it, fresh), resultsLoadingMore = false, resultsMoreQuery = if (fresh.size >= 5 || refused) q else null)
             }
+            if (refused && _state.value.query == q) showStatus(appContext.getString(R.string.mapvm_google_refused))
         }
     }
 
@@ -3077,51 +3091,21 @@ class MapViewModel @Inject constructor(
                 // miles off then lost to one of the same name in another state (issue #638).
                 val isAddress = app.vela.core.util.AddressQuery.parse(q) != null
                 val spanM = if (isAddress) maxOf(viewSpanM ?: 0.0, ADDRESS_SEARCH_SPAN_M) else viewSpanM
-                // Without Google the online answer is Photon (OSM names and addresses, no
-                // categories), so the downloaded places the map draws (Overture, AllThePlaces,
-                // OSM) and the place packs are searched too and lead: "Restaurants" with Google
-                // off used to return whatever Photon matched by name (issue #626).
-                // A CATEGORY search without Google is answered by Vela's data alone when it has
-                // anything; Photon is asked only for names and addresses, or when Vela has nothing.
-                // Without Google, over a wide view, a top hit NAMED exactly what was typed opens on
-                // its own, as Google's does ("eiffel tower" from the whole world goes to Paris,
-                // issue #652) instead of framing pins on three continents.
                 var landmarkTop: Place? = null
-                val res = if (!app.vela.ui.GoogleFree.on.value) dataSource.search(q, near, spanM, rankFrom = rankBias(near))
-                else {
-                    val t0 = System.currentTimeMillis()
-                    val local = googleFreeLocal(q, near)
-                    val localMs = System.currentTimeMillis() - t0
-                    // A NAME that Vela's own data finds near the view is answered from it alone
-                    // (issue #647): the open geocoder is two requests to a public server, took
-                    // most of ten seconds, and its hits for the same name in other towns made
-                    // the map fly out from the one on screen. It is still asked when nothing
-                    // near matches, and for addresses, which it knows better.
-                    // "Near" is capped at a city (issue #652): from a whole-world view every hit was
-                    // "inside the view", so any business named for the Eiffel Tower answered alone
-                    // and the open geocoder, which knows the real one, was never asked.
-                    val nearM = maxOf(viewSpanM ?: 0.0, GOOGLE_FREE_NEAR_M).coerceAtMost(GOOGLE_FREE_NEAR_CAP_M)
-                    val wideView = (viewSpanM ?: 0.0) > GOOGLE_FREE_WIDE_M
-                    val localNear = if (near == null) 0 else local.count { it.location.distanceTo(near) <= nearM }
-                    val category = app.vela.core.data.OfflineRank.isCategoryQuery(q)
-                    val alone = local.isNotEmpty() && (category || (!isAddress && localNear > 0))
-                    android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${if (alone) "not asked" else "asked"}")
-                    if (alone) app.vela.core.model.SearchResult(q, local)
-                    else dataSource.search(q, near, spanM, rankFrom = rankBias(near)).let { r ->
-                        val open = r.places.filterNot { p ->
-                            local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 }
-                        }
-                        // Zoomed out, the geocoder's ranking (fame, importance) leads: a landmark is
-                        // what a name typed over a continent means. Close in, Vela's own places lead.
-                        // Over a wide view Vela's own hits are matches near the PHONE, not the place
-                        // meant; only those carrying every typed word stay, five at most.
-                        val words = q.lowercase().split(Regex("\\W+")).filter { it.length > 1 }
-                        val localWide = local.filter { l -> words.all { w -> l.name.lowercase().contains(w) } }.take(5)
-                        fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-                        if (wideView && !category) open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let { landmarkTop = it }
-                        r.copy(places = if (wideView && !category) open + localWide else local + open)
-                    }
+                // Google refusing search (`SearchRefusal`: HTTP 429, its sorry page, its consent
+                // wall), now or a moment ago: the open search answers, as with Google off, and a
+                // card says why. The Open now wording means nothing to it: it gets the plain words.
+                var refused = false
+                val google = if (app.vela.ui.GoogleFree.on.value) null else try {
+                    dataSource.search(q, near, spanM, rankFrom = rankBias(near))
+                } catch (e: app.vela.core.data.google.GoogleRefusedException) {
+                    refused = true
+                    null
                 }
+                val plain = if (refused) openNowBase?.takeIf { it != q } else null
+                if (plain != null) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
+                if (refused) android.util.Log.i("VelaSearch", "google refused: the open search answers")
+                val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress) { landmarkTop = it }
                 // A typed house address whose results carry no such house number: the search
                 // endpoint ranks by prominence over the window and answered "459 Ralston" typed
                 // from another state with businesses named Ralston. Google's autocomplete
@@ -3133,7 +3117,7 @@ class MapViewModel @Inject constructor(
                 lastAddressQuery = q
                 // Asked whenever no result is the address NEAR the view: a match in another state
                 // does not count, or the nearby one would never be looked up.
-                val geocoded = if (isAddress && res.places.none { carries(it) && (near == null || it.location.distanceTo(near) < ADDRESS_SEARCH_SPAN_M) }) {
+                val geocoded = if (!refused && isAddress && res.places.none { carries(it) && (near == null || it.location.distanceTo(near) < ADDRESS_SEARCH_SPAN_M) }) {
                     runCatching { dataSource.suggest(q, near, spanM).places.filter(::carries).take(3) }.getOrDefault(emptyList())
                 } else emptyList()
                 if (isAddress) android.util.Log.i("VelaSearch", "address query: ${res.places.count(::carries)} of ${res.places.size} result(s) are it, geocoder added ${geocoded.size}")
@@ -3142,7 +3126,7 @@ class MapViewModel @Inject constructor(
                 // the view is more than RANK_NEAR_M from you and nothing in it carries the typed
                 // name, ask once around YOU; a close name match there replaces the far results.
                 // Category words never trigger it ("coffee" over Tokyo means Tokyo's coffee).
-                val homeHits = homeNameHits(q, near, res.places)
+                val homeHits = if (refused) emptyList() else homeNameHits(q, near, res.places)
                 if (homeHits.isNotEmpty()) {
                     android.util.Log.i("VelaSearch", "far view: ${homeHits.size} name match(es) near you replace ${res.places.size} far result(s)")
                     _state.update {
@@ -3211,10 +3195,11 @@ class MapViewModel @Inject constructor(
                             // Rows that ARE the typed address come nearest-first, ahead of everything else.
                             results = shownFromYou(it, localAddrs + addressFirst(geocoded, shownPlaces, near, ::carries) + shownExtra), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false,
                             // Three full pages back = the window holds more; offer the next three.
-                            resultsMoreQuery = if (res.places.size >= 40 || res.focus != null) q else null, resultsLoadingMore = false,
+                            resultsMoreQuery = if (!refused && (res.places.size >= 40 || res.focus != null)) q else null, resultsLoadingMore = false,
                             resultsBranches = res.focus != null, resultsBranchesLoaded = false,
                         )
                     }
+                    if (refused) showStatus(appContext.getString(R.string.mapvm_google_refused_open))
                     moreSearch = Triple(q, near, spanM); moreFromPage = 3; branchFocus = res.focus; branchStripped = res.strippedFocus
                     // "Navigate to X": the top hit is the destination, straight into the chooser.
                     if (openDirectionsOnResult) {
@@ -3228,7 +3213,7 @@ class MapViewModel @Inject constructor(
                     // The Open now default found nothing open (#1027): the plain search instead, with
                     // the chip off, so the list is not empty with no chip to turn off.
                     val auto = _state.value.openNowAuto
-                    if (auto != null && openNowBase == auto && q == openNowAsked(auto)) {
+                    if (!refused && auto != null && openNowBase == auto && q == openNowAsked(auto)) {
                         openNowBase = null
                         _state.update { it.copy(openNowAuto = null) }
                         android.widget.Toast.makeText(appContext, R.string.search_open_now_none, android.widget.Toast.LENGTH_LONG).show()
@@ -3240,13 +3225,17 @@ class MapViewModel @Inject constructor(
                     // Online SUCCEEDED but found nothing. Don't leave a blank screen (the "POI list just
                     // isn't showing up" report): try the on-device OSM index (it may hold a small local
                     // place Google misses), and if that's empty too, say "No results" plainly.
-                    val offline = offlineSearch(q, near)
+                    val offline = offlineSearch(plain ?: q, near)
                     _state.update {
                         if (offline.isNotEmpty())
                             it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false)
                         else
-                            it.copy(results = emptyList(), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = appContext.getString(R.string.mapvm_no_results, q), searching = false, offline = false)
+                            it.copy(
+                                results = emptyList(), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, searching = false, offline = false,
+                                status = appContext.getString(if (refused) R.string.mapvm_google_refused_none else R.string.mapvm_no_results, plain ?: q),
+                            )
                     }
+                    if (refused && offline.isNotEmpty()) showStatus(appContext.getString(R.string.mapvm_google_refused_open))
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer search — don't run the fallback/error update on a dead job
@@ -3298,6 +3287,53 @@ class MapViewModel @Inject constructor(
 
     /** For streamed archive reads: bounded, so a stalled range never holds a search up for long. */
     private val archiveHttp by lazy { http.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build() }
+
+    /** The open search ([MapDataSource.searchOpen], Photon) beside Vela's own places data: a search
+     *  with Google off, and one Google refuses (SPEC 5.6). [onLandmark] gets a top hit named exactly
+     *  as typed over a wide view, which opens on its own. */
+    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult {
+        // Without Google the online answer is Photon (OSM names and addresses, no
+        // categories), so the downloaded places the map draws (Overture, AllThePlaces,
+        // OSM) and the place packs are searched too and lead: "Restaurants" with Google
+        // off used to return whatever Photon matched by name (issue #626).
+        // A CATEGORY search without Google is answered by Vela's data alone when it has
+        // anything; Photon is asked only for names and addresses, or when Vela has nothing.
+        // Without Google, over a wide view, a top hit NAMED exactly what was typed opens on
+        // its own, as Google's does ("eiffel tower" from the whole world goes to Paris,
+        // issue #652) instead of framing pins on three continents.
+        val t0 = System.currentTimeMillis()
+        val local = googleFreeLocal(q, near)
+        val localMs = System.currentTimeMillis() - t0
+        // A NAME that Vela's own data finds near the view is answered from it alone
+        // (issue #647): the open geocoder is two requests to a public server, took
+        // most of ten seconds, and its hits for the same name in other towns made
+        // the map fly out from the one on screen. It is still asked when nothing
+        // near matches, and for addresses, which it knows better.
+        // "Near" is capped at a city (issue #652): from a whole-world view every hit was
+        // "inside the view", so any business named for the Eiffel Tower answered alone
+        // and the open geocoder, which knows the real one, was never asked.
+        val nearM = maxOf(viewSpanM ?: 0.0, GOOGLE_FREE_NEAR_M).coerceAtMost(GOOGLE_FREE_NEAR_CAP_M)
+        val wideView = (viewSpanM ?: 0.0) > GOOGLE_FREE_WIDE_M
+        val localNear = if (near == null) 0 else local.count { it.location.distanceTo(near) <= nearM }
+        val category = app.vela.core.data.OfflineRank.isCategoryQuery(q)
+        val alone = local.isNotEmpty() && (category || (!isAddress && localNear > 0))
+        android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${if (alone) "not asked" else "asked"}")
+        if (alone) return app.vela.core.model.SearchResult(q, local)
+        return dataSource.searchOpen(q, near, rankFrom = rankBias(near)).let { r ->
+            val open = r.places.filterNot { p ->
+                local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 }
+            }
+            // Zoomed out, the geocoder's ranking (fame, importance) leads: a landmark is
+            // what a name typed over a continent means. Close in, Vela's own places lead.
+            // Over a wide view Vela's own hits are matches near the PHONE, not the place
+            // meant; only those carrying every typed word stay, five at most.
+            val words = q.lowercase().split(Regex("\\W+")).filter { it.length > 1 }
+            val localWide = local.filter { l -> words.all { w -> l.name.lowercase().contains(w) } }.take(5)
+            fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            if (wideView && !category) open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
+            r.copy(places = if (wideView && !category) open + localWide else local + open)
+        }
+    }
 
     /** Search without Google: Vela's own places (downloaded, or streamed where nothing is) and the
      *  place packs, ranked together. */

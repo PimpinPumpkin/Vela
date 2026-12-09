@@ -87,7 +87,9 @@ Google refuses a client it takes for a bot with HTTP 429, often after a redirect
 page, and an EU session without the consent cookies lands on `consent.google.com`.
 `GoogleRefusal` reads both from the reply's status and its last URL (`CronetTransport` reports
 the end of a redirect as OkHttp does). Directions retry an empty or failed reply but never a
-refused one: the next try gets the same answer and adds to the count that caused it.
+refused one: the next try gets the same answer and adds to the count that caused it. Search does
+not ask again either, and leaves Google's search alone for a minute after
+([chapter 6](06-search.md)).
 
 ### The first answers of a new session
 

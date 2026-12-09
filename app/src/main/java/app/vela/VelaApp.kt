@@ -116,7 +116,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.AppTune.local("turnBanSpliceMaxM")?.let { app.vela.core.data.naming.TurnBans.spliceMaxM = it }
         app.vela.web.SessionRotation.appJar = http.cookieJar as? app.vela.core.di.ResettableCookieJar
         app.vela.net.CronetHolder.init(this)
-        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())
+        app.vela.core.net.GoogleTransport.interceptor =
+            app.vela.net.SearchRefusalSim(app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar()))
         // Push the device class down to :core, which cannot read an :app holder (same seam as
         // CategoryFilter.enabled). Gates the ambient POI fan-out in GoogleMapsDataSource.
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam

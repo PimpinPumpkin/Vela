@@ -134,6 +134,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Map links from other apps open in Vela. "Links from other apps" picks the place, directions or
   navigation. A Street View link opens straight into Street View.
 - Offline, search covers downloaded regions. With Google off, it uses open data.
+- When Google refuses searches for a while, search says so and answers from open data.
 
 ## Routes
 

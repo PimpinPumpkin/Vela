@@ -210,7 +210,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  page it yields an empty list, because a later page drifting must never kill page 0. */
     private suspend fun searchPage(query: String, viewport: LatLng, spanMeters: Double?, rankFrom: LatLng?, offset: Int, cal: app.vela.core.config.Calibration, lang: String? = null, rank: Boolean = true, onMeta: ((SearchResult) -> Unit)? = null): List<Place> {
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, viewport, cal.searchPb, spanMeters, offset).enc()}".localized(lang)
-        val raw = get(url)
+        val raw = searchGet(url)
         // A remote transforms.js can fully re-parse a reshaped response (searchOverride);
         // otherwise the compiled parser runs. Either way, an optional transformPlaces
         // hook gets the last word. No hook / any error → pure compiled path.
@@ -232,31 +232,32 @@ class GoogleMapsDataSource @Inject constructor(
     private fun placeKey(p: Place) =
         p.featureId ?: "${p.name.lowercase()}|${(p.location.lat * 2000).toInt()}|${(p.location.lng * 2000).toInt()}"
 
-    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult = io {
-        // Without Google (NoGoogle): the OpenStreetMap geocoder answers, biased around the user.
-        // It knows names and addresses, not categories; the downloaded place packs cover those
-        // where a region is installed (the view model runs them only when offline, or when this
-        // search throws or comes back empty).
-        if (app.vela.core.data.NoGoogle.enabled) {
-            val bias = rankFrom ?: near
-            val lang = java.util.Locale.getDefault().language
-            // Photon's own ranking (importance, softly biased to the user) leads, so a city or a
-            // landmark across the state is found; the suggest path's hard metro box is appended
-            // for the partial-address case. Checked on a device the other way round: the box
-            // led with fuzzy address rows two states away and the city itself never showed.
-            // The two run side by side (one after the other was most of the wait, issue #647).
-            val (ranked, nearby) = coroutineScope {
-                // Ranked in English when Photon does not speak the UI language (issue #652): with no
-                // language it matched only local names, and "eiffel tower" found a peak in Alberta
-                // before the Tour Eiffel, whose English name is the one people type.
-                val rankLang = if (lang in app.vela.core.data.PhotonGeocoder.LANGS) lang else "en"
-                val r = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, rankLang, limit = 20, hardBox = false) }
-                val n = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, lang, limit = 10) }
-                r.await() to n.await()
-            }
-            val places = (ranked + nearby).distinctBy { it.id }
-            return@io SearchResult(query, places)
+    /** Without Google (NoGoogle) and while Google refuses search: the OpenStreetMap geocoder,
+     *  biased around the user. It knows names and addresses, not categories; the view model adds
+     *  Vela's own places data for those. */
+    override suspend fun searchOpen(query: String, near: LatLng?, rankFrom: LatLng?): SearchResult = io {
+        val bias = rankFrom ?: near
+        val lang = java.util.Locale.getDefault().language
+        // Photon's own ranking (importance, softly biased to the user) leads, so a city or a
+        // landmark across the state is found; the suggest path's hard metro box is appended
+        // for the partial-address case. Checked on a device the other way round: the box
+        // led with fuzzy address rows two states away and the city itself never showed.
+        // The two run side by side (one after the other was most of the wait, issue #647).
+        val (ranked, nearby) = coroutineScope {
+            // Ranked in English when Photon does not speak the UI language (issue #652): with no
+            // language it matched only local names, and "eiffel tower" found a peak in Alberta
+            // before the Tour Eiffel, whose English name is the one people type.
+            val rankLang = if (lang in app.vela.core.data.PhotonGeocoder.LANGS) lang else "en"
+            val r = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, rankLang, limit = 20, hardBox = false) }
+            val n = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, lang, limit = 10) }
+            r.await() to n.await()
         }
+        SearchResult(query, (ranked + nearby).distinctBy { it.id })
+    }
+
+    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult = io {
+        if (app.vela.core.data.NoGoogle.enabled) return@io searchOpen(query, near, rankFrom)
+        SearchRefusal.check()
         session.ensure()
         // Results are viewport-driven, so a location is required; callers
         // normally pass the user's location, with a fallback for the rare null.
@@ -266,8 +267,9 @@ class GoogleMapsDataSource @Inject constructor(
         // pizza from a view over Davis. Only a town, a postal code or an address counts, so a name
         // that holds the words ("Jack in the Box") searches as before.
         val there = app.vela.core.search.SearchKind.otherPlace(query)?.let { (_, place) ->
-            runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }.getOrNull()
-                ?.firstOrNull()?.takeIf { it.isAreaOrAddress() }?.location
+            runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }
+                .onFailure { if (it is GoogleRefusedException) throw it } // refused: the search would be too
+                .getOrNull()?.firstOrNull()?.takeIf { it.isAreaOrAddress() }?.location
         }
         val viewport = there ?: near ?: DEFAULT_VIEWPORT
         val span = if (there != null) maxOf(spanMeters ?: 0.0, OTHER_PLACE_SPAN_M) else spanMeters
@@ -404,6 +406,7 @@ class GoogleMapsDataSource @Inject constructor(
 
     override suspend fun searchBranches(query: String, focus: Place, current: List<Place>, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, stripped: Boolean): List<Place> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io current
+        SearchRefusal.check()
         session.ensure()
         CategoryFilter.applyIfEnabled(branchesOf(query, focus, current, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, calibration.current(), lang, stripped))
     }
@@ -414,6 +417,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  4.7 s tap). Without Google, the OSM geocoder answers as [search] does. */
     override suspend fun searchOnce(query: String, near: LatLng, lang: String?): List<Place> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io search(query, near, null, null, lang).places
+        SearchRefusal.check()
         session.ensure()
         val cal = calibration.current()
         val places = searchPage(query, near, null, null, 0, cal, lang)
@@ -436,6 +440,7 @@ class GoogleMapsDataSource @Inject constructor(
      */
     override suspend fun suggest(query: String, near: LatLng?, spanMeters: Double?, lang: String?): SuggestResult = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io SuggestResult(emptyList(), emptyList())
+        SearchRefusal.check()
         session.ensure()
         val at = near ?: DEFAULT_VIEWPORT
         val span = RequestShape.span((spanMeters ?: SUGGEST_SPAN_M).coerceIn(2_000.0, 500_000.0))
@@ -443,7 +448,7 @@ class GoogleMapsDataSource @Inject constructor(
         val pb = cal.suggestPb.replace("{SPAN}", span.toString()).replace("{LNG}", at.lng.toString()).replace("{LAT}", at.lat.toString())
             .replace("{W}", BrowserViewport.width.toString()).replace("{H}", BrowserViewport.height.toString())
         val url = "${cal.suggestEndpoint}&pb=${pb.enc()}&q=${query.enc()}&tch=1&ech=${RequestShape.nextEch()}".localized(lang)
-        val raw = try { get(url) } catch (e: Exception) {
+        val raw = try { searchGet(url) } catch (e: Exception) {
             android.util.Log.w("VelaSuggest", "${query.length} chars: ${e.javaClass.simpleName} ${e.message}")
             throw e
         }
@@ -462,15 +467,19 @@ class GoogleMapsDataSource @Inject constructor(
      *  failing one is just missing. Dedupe against what is already shown is the caller's. */
     override suspend fun searchMore(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, fromPage: Int, pages: Int): List<Place> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
+        SearchRefusal.check()
         session.ensure()
         val viewport = near ?: DEFAULT_VIEWPORT
         val cal = calibration.current()
         val pageSize = SearchPb.pageSize(cal.searchPb) ?: return@io emptyList()
-        val got = kotlinx.coroutines.coroutineScope {
+        val asked = kotlinx.coroutines.coroutineScope {
             (fromPage until fromPage + pages).map { pg ->
-                async { runCatching { searchPage(query, viewport, spanMeters, rankFrom, pg * pageSize, cal) }.getOrDefault(emptyList()) }
+                async { runCatching { searchPage(query, viewport, spanMeters, rankFrom, pg * pageSize, cal) } }
             }.map { it.await() }
-        }.flatten().distinctBy(::placeKey)
+        }
+        val got = asked.flatMap { it.getOrDefault(emptyList()) }.distinctBy(::placeKey)
+        // Refused with nothing to show: the caller says so instead of ending the list quietly.
+        asked.firstNotNullOfOrNull { it.exceptionOrNull() as? GoogleRefusedException }?.takeIf { got.isEmpty() }?.let { throw it }
         diag.record("search", "\"$query\" pages $fromPage..${fromPage + pages - 1} → ${got.size} more results")
         got
     }
@@ -2751,6 +2760,20 @@ class GoogleMapsDataSource @Inject constructor(
      *  Google session when calibration `agedSession` is on (default 1), see [AgedSession]. */
     private fun agedTag(b: Request.Builder, aged: Boolean): Request.Builder =
         if (aged && calibration.current().tune("agedSession", 1.0) >= 0.5) b.tag(app.vela.core.net.AgedSession::class.java, app.vela.core.net.AgedSession) else b
+
+    /** A search request (a results page, the autocomplete): nothing is sent while
+     *  [SearchRefusal.held], and a refused reply starts the hold (switch `searchRefusals`). */
+    private fun searchGet(url: String): String {
+        SearchRefusal.check()
+        return try {
+            get(url, refusals = SearchRefusal.on())
+        } catch (e: GoogleRefusedException) {
+            SearchRefusal.refused()
+            android.util.Log.i("VelaSearch", "Google refused search (${e.message}); open search for ${SearchRefusal.holdMs() / 1000} s")
+            diag.record("search", "refused: ${e.message}")
+            throw e
+        }
+    }
 
     /** [refusals]: throw [GoogleRefusedException] when Google refused the request
      *  ([GoogleRefusal]), so the caller can stop retrying. Off, a refusal is drift like any other

@@ -45,7 +45,7 @@ saved, each row with a pin toggle.
 | A dropped pin's address | The phone's earlier answers; Google's dropped-pin lookup (`/maps/preview/reveal`); the downloaded address packs; OpenStreetMap's Nominatim |
 | Address help | Photon (photon.komoot.io, komoot's keyless OpenStreetMap geocoder), and the on-device address index built from OpenStreetMap house numbers and street centerlines in the region packs |
 | Offline results | The downloaded place packs, places archives and address index ([chapter 8](08-offline.md)) |
-| Results without Google | Photon, plus Vela's own places data, downloaded or streamed |
+| Results without Google, or while Google refuses search | Photon, plus Vela's own places data, downloaded or streamed |
 | Your own rows | Recent searches and places, saved places, list members and contacts, matched on the phone |
 
 While you type, the text goes to Google's autocomplete on each pause, to Photon when it starts
@@ -105,7 +105,8 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md#56-search-and
    address window. Up to three of its rows that are the address near the view come next after
    the on-device hits, the best match of the whole street first (`AddressSuggest`).
 6. If the autocomplete fails or returns nothing (offline, Google off, a block), the fallback
-   runs: the search endpoint, Photon and the on-device geocoder, merged.
+   runs: the search endpoint, Photon and the on-device geocoder, merged. When Google refused
+   the autocomplete or the search, the open search takes the search endpoint's place.
 
 A reply that lands after the text changed is dropped.
 
@@ -254,6 +255,15 @@ fewer than five.
 If Google answers with nothing, the on-device search runs before "No results" shows. If the
 request fails, the same on-device search runs, and only when that is empty too does the message
 say offline or failed.
+
+Google sometimes refuses a client it takes for a bot: HTTP 429, or a reply that lands on its
+"unusual traffic" page or its consent page ([chapter 7](07-talking-to-google.md)). Vela does not
+ask again. The open search answers, as with Google off, then the on-device search, and a card
+says Google is not answering searches right now. For the next `searchRefusalHoldS` (60 s) every
+search, suggestion and next page goes straight there without asking Google, so typing does not
+add to the count that got the phone refused. An empty answer from Google is not a refusal and
+still reads "No results". The rules are in
+[SPEC 5.6](../../SPEC.md#when-google-refuses-a-search).
 
 "Search this area" (`searchThisArea`) reruns the query over the new viewport and keeps the
 results inside the view plus 10% (`AreaNarrow`). When none are inside, the whole answer shows.

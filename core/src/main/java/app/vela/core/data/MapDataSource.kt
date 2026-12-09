@@ -41,6 +41,10 @@ interface MapDataSource {
      *  the tap resolve uses it for a label written in another script. Null = the app's. */
     suspend fun search(query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null): SearchResult
 
+    /** The open search: what [search] answers with Google off, and what the app asks while Google
+     *  refuses search ([app.vela.core.data.google.SearchRefusal]). Empty when the source has none. */
+    suspend fun searchOpen(query: String, near: LatLng? = null, rankFrom: LatLng? = null): SearchResult = SearchResult(query, emptyList())
+
     /** The NEXT [pages] result pages of the same query, starting at page [fromPage] (zero-based;
      *  [search] itself covers pages 0..2). Empty when the source cannot page. */
     /** The other branches of the business a name search focused ([SearchResult.focus]), merged
