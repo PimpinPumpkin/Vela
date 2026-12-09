@@ -10407,6 +10407,14 @@ The map:
   path applies the palette from the first snapshot callback, because the style observer never
   fires for a style handed over as JSON, and that first frame is discarded. Both paths apply it
   again when the car's day/night changes.
+- The palette points the basemap's place layers at Vela's category markers (`vela-poi-<group>`,
+  `PoiIcons.applyToLiberty`), so the car adds them to its style as the phone's `PoiIcons.addTo`
+  does: the live map in `CarLiveLayers.install`, the snapshot path with `MapSnapshotter.addImage`
+  once the snapshotter is built (a JSON style has loaded by then) and again when a style from a
+  URL finishes loading. `PoiIcons.mapMarkers` draws them at the car's density (`mapDpi`, the
+  host's surface dpi) at the size the phone's map gives them in dp: the phone's marker is 100 by
+  92 px at the phone's own density, so beside a 420 dpi phone a 160 dpi head unit gets 39 by 36
+  px, shown at the layers' `icon-size` 0.8. They are gray backed, never the satellite white.
 - The snapshotter cannot add a layer or a source, so the layers the phone's `ensureLayers` adds
   to Liberty at runtime are written into the patched style's JSON before it loads (`CarStyle.inject`):
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
@@ -10443,8 +10451,10 @@ The map:
 - `applyOverlays` runs before each themed render: the traffic layer is visible with no route when
   the phone's Traffic layer is on and "Use Vela without Google" is off, as on the phone, and
   never while the map is drawn from the downloaded files. The basemap place icon tiers take the
-  phone's `applyPoiTierFilters` (vegetation out; fuel only during a drive). Each is set again only
-  when its state changes.
+  phone's `applyPoiTierFilters` (vegetation out; fuel only during a drive) with `namedOnly`: a
+  place with no name is left out, as the palette's `hideNameless` leaves a freshly loaded phone
+  style, since the tiers are the car's only place icons. Each is set again only when its state
+  changes.
 - Each snapshot's time, zoom, tilt, traffic state and speed are logged under `VelaCar` at debug
   level (`setprop log.tag.VelaCar DEBUG` on the phone), the measure of what a raster or a tilt
   costs per frame.

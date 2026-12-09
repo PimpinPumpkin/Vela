@@ -7508,16 +7508,19 @@ private const val NAV_XLABEL_MIN_CLEAR_M = 26.0 // below this the bubble would s
 private fun applyPoiTierFilters(style: Style, fuelOnly: Boolean) = applyPoiTierFilters(StyleHost(style), fuelOnly)
 
 /** The basemap's place icon tiers: vegetation left out, and only fuel during a drive. Takes the
- *  style through [StyleLayers] so the car map runs the same filters. */
-internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean) {
+ *  style through [StyleLayers] so the car map runs the same filters. [namedOnly] keeps places
+ *  with no name out, as the palette's pass leaves a freshly loaded phone style: the car, whose
+ *  tiers are its only place icons, would draw a bare icon for each. */
+internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean, namedOnly: Boolean = false) {
     val isPoint = Expression.match(
         Expression.geometryType(), Expression.literal(false),
         Expression.stop("Point", true), Expression.stop("MultiPoint", true),
     )
+    val named = Expression.has("name")
     if (fuelOnly) {
         val fuel = Expression.eq(Expression.get("class"), Expression.literal("fuel"))
         listOf("poi_r1", "poi_r7", "poi_r20").forEach { id ->
-            (style.getLayer(id) as? SymbolLayer)?.setFilter(Expression.all(isPoint, fuel))
+            (style.getLayer(id) as? SymbolLayer)?.setFilter(if (namedOnly) Expression.all(isPoint, fuel, named) else Expression.all(isPoint, fuel))
         }
         return
     }
@@ -7539,6 +7542,7 @@ internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean) {
         if (hi != null) parts += Expression.lt(Expression.get("rank"), Expression.literal(hi))
         if (osmHideBusiness) parts += Expression.not(Expression.`in`(Expression.get("class"), Expression.literal(OSM_BUSINESS_CLASSES)))
         if (osmPoiExclude.isNotEmpty()) parts += Expression.not(Expression.`in`(Expression.get("name"), Expression.literal(osmPoiExclude.toTypedArray<Any>())))
+        if (namedOnly) parts += named
         (style.getLayer(id) as? SymbolLayer)?.setFilter(Expression.all(*parts.toTypedArray()))
     }
     tier("poi_r1", 1, 7)

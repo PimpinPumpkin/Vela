@@ -506,8 +506,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - While the car shows Vela, the phone shows the next turn in place of its map, so the car's map runs
   smoother. "Show map here" brings the phone's map back until the car disconnects, and Settings >
   Android Auto "Show the map on the phone too" keeps it.
-- The car map has the phone's parking lot, plaza, field and trail fills, and shows the traffic
-  layer when it is on.
+- The car map has the phone's place icons and its parking lot, plaza, field and trail fills, and
+  shows the traffic layer when it is on.
 - With no internet, the car map draws a downloaded region, as the phone's map does.
 - On the car map the line ends at the arrow and the rest of the road keeps its traffic color. The
   road already driven disappears, or stays gray with "Road behind you" on, as on the phone.

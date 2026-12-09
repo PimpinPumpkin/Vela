@@ -789,6 +789,7 @@ class CarMapRenderer(
         lockFailed = false
         width = container.width
         height = container.height
+        surfaceDpi = container.dpi
         // Clear any in-flight-render state: a surface swap (screen transition) cancels the previous
         // snapshot before its callback fires, so `rendering` would otherwise stay stuck true forever
         // and every future requestRender would no-op — the map freezes after a screen change.
@@ -987,11 +988,16 @@ class CarMapRenderer(
         snapshotter = runCatching { QuietSnapshotter(carContext, opts) }
             .onFailure { android.util.Log.w("VelaCar", "snapshotter failed: ${it.javaClass.simpleName}") }
             .getOrNull()?.also { s2 ->
+                // The place markers the palette points the place layers at. A JSON style has
+                // loaded by now; a style from a URL loads later and drops them, and takes them again
+                // in the observer.
+                addPoiMarkers(s2)
                 // Vela's own palette on the car map (the same applyMapTheme the phone runs). This
                 // observer is a backstop: for a JSON style it never fires (the style parses before
                 // setObserver runs), so the palette goes on from the first snapshot in requestRender.
                 s2.setObserver(object : MapSnapshotter.Observer {
                     override fun onDidFinishLoadingStyle() {
+                        addPoiMarkers(s2)
                         applyTheme(s2)
                         requestRender()
                     }
@@ -1000,6 +1006,24 @@ class CarMapRenderer(
             }
         snapWidth = w; snapHeight = h
         requestRender()
+    }
+
+    /** The density the car map is drawn at: the host's surface's, else the car context's. */
+    internal fun mapDpi(): Int = surfaceDpi.takeIf { it > 0 } ?: carContext.resources.displayMetrics.densityDpi
+
+    // The place markers drawn for [mapDpi], kept while it holds.
+    private var poiMarkers: Pair<Int, Map<String, android.graphics.Bitmap>>? = null
+
+    /** The basemap's place markers (`vela-poi-<group>`, [app.vela.ui.map.PoiIcons.mapMarkers]),
+     *  as large as on the phone's map and drawn at the car's density. */
+    internal fun poiMarkers(): Map<String, android.graphics.Bitmap> {
+        val dpi = mapDpi()
+        poiMarkers?.takeIf { it.first == dpi }?.let { return it.second }
+        return app.vela.ui.map.PoiIcons.mapMarkers(carContext, dpi).also { poiMarkers = dpi to it }
+    }
+
+    private fun addPoiMarkers(s: MapSnapshotter) {
+        poiMarkers().forEach { (id, b) -> runCatching { s.addImage(id, b, false) } }
     }
 
     /**
@@ -1386,7 +1410,7 @@ class CarMapRenderer(
         }
         if (nav != fuelOnlyShown) {
             fuelOnlyShown = nav
-            runCatching { app.vela.ui.map.applyPoiTierFilters(host, fuelOnly = nav) }
+            runCatching { app.vela.ui.map.applyPoiTierFilters(host, fuelOnly = nav, namedOnly = true) }
         }
     }
 

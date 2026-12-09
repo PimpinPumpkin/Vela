@@ -731,6 +731,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         style.addImage(IMG_HEAD_EDGE, headBitmap(edge = true))
         style.addImage(IMG_LIGHT, atOneX(r.lightBitmap()))
         style.addImage(IMG_STOP, atOneX(r.stopBitmap()))
+        // The basemap's place markers, which the palette points the place layers at
+        // (PoiIcons.applyToLiberty): without them the places are names alone.
+        r.poiMarkers().forEach { (id, b) -> style.addImage(id, b) }
 
         fun hidden(l: Layer) = l.apply { setProperties(PropertyFactory.visibility(Property.NONE)) }
         val dotR = (shortSide / 90f).coerceIn(4f, 9f)

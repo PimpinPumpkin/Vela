@@ -242,8 +242,14 @@ sports fields, commercial blocks, park trails and bike paths, the style light, a
 traffic raster, hidden until wanted. They carry the phone's layer ids, so the palette colors them
 the same way. The traffic raster is shown with no route when the phone's Traffic layer is on, as
 on the phone, and the place icon tiers take the phone's filters (no vegetation icons; fuel only
-during a drive). Until the patched style exists on a fresh install, the plain style URL loads
-without any of this.
+during a drive) and leave out places with no name, as a freshly loaded phone style does. Until
+the patched style exists on a fresh install, the plain style URL loads without any of this.
+
+The palette points the basemap's place layers at Vela's category markers, the colored dots on a
+gray pin, which the phone draws at runtime. The car draws them too and adds them to its style,
+on the live map with its own images and on the snapshotter once it is built. They are drawn at
+the car's density, as large as the phone's map shows them in dp, so a place reads as an icon and
+its name, as on the phone, and a phone-sized bitmap is not shrunk on the car.
 
 ### The map with no internet
 
@@ -676,5 +682,5 @@ phone. It says nothing about the gate either.
 
 Not yet seen on a real head unit: the icon-only buttons, the badge and credit in the stable area,
 the live map (its frame rate, the surface probe, a resize, the fallback to snapshots), the
-snapshot path's palette applied from the first snapshot, category markers on list rows, autocomplete search, finger pan, pinch and fling, the "Allow location" row,
+snapshot path's palette applied from the first snapshot, category markers on list rows, the place icons on the map, autocomplete search, finger pan, pinch and fling, the "Allow location" row,
 the Nearby, Saved and Settings screens, and the cluster session.
