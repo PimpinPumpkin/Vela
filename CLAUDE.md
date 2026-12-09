@@ -356,6 +356,9 @@ signed file the app fetches at launch (SPEC 11).
   names, spans and viewports per session (`RequestShape`, `BrowserViewport`).
 - Timed Google requests are spread with `core/util/Jitter`.
 - Never probe Google's review feed from the maintainer's own connection.
+- A desk-side tool that asks Google more than a handful of times (line captures, probes, studies)
+  waits at least 5 s between requests, or runs from a CI runner. Google throttles the whole public
+  address, and a phone on the same network then gets empty searches.
 - Any new Overpass query goes through `OverpassEndpoints.run`. Nominatim's maintainer asked
   Vela off public Overpass for bulk work; baked files are the first source.
 - A long download runs through `MapViewModel.downloadLaunch`, which outlives the screen and
