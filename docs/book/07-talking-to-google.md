@@ -47,7 +47,7 @@ Request shapes, response paths, headers and constants are in
 
 No build has an API key and no token is taken from a page. Search and directions need only
 ordinary cookies. `GoogleSession.ensure()` makes one GET of `sessionWarmUrl`
-(`https://www.google.com/maps?hl=en&gl=us`) per process, sent as a first navigation, and the
+(`https://www.google.com/maps?hl=en&gl=us`) per session, sent as a first navigation, and the
 cookies it collects go on later requests. That jar is in memory, so every launch is a new Google
 session. The per-place requests use a second, saved session
 (see [Google sessions](#google-sessions-and-the-limited-view)).
@@ -224,6 +224,7 @@ the file that reads it. The ones on the Google path:
 | --- | --- | --- |
 | `useCronet` | 1 | 0 sends Google requests over OkHttp |
 | `agedSession` | 1 | 0 sends per-place requests on the app's own session |
+| `sessionHeal400`, `sessionHealGapMin` | 1, 10 | a session request answered HTTP 400 starts a new session and is asked once more, at most once per this many minutes (1 to 1440) |
 | `webProxy` | 0 | 1 sends a Google page's requests from the app |
 | `nativePlacePhotos` | 1 | 0 reads a place's first photos from the page |
 | `nativeDetails` | 1 | 0 reads a place's details from the page |
@@ -356,7 +357,8 @@ The check runs once per process start, before the Cronet engine opens. A rotatio
 WebView's cookies and site storage, Cronet's disk cache, and the WebView's HTTP cache when the
 next Google WebView is built. "Start a new session now" clears the same things except Cronet's
 cache, which is only safe to delete before the engine opens it, and also empties the app's
-in-memory jar. No other site is loaded in a WebView, so nothing else is lost.
+in-memory jar, so the next Google request opens the start page first. No other site is loaded in
+a WebView, so nothing else is lost.
 
 In the limited view a place sheet gets thinner, which reads as a broken app, so
 `web/GoogleStanding` watches for it. A first photo page of 20 or fewer with another page waiting
@@ -369,6 +371,32 @@ same. The mark belongs to the session and a rotation clears it.
 The sheet holds space for the chart while details load, except while the session is marked and
 after three details answers in a row came back with no chart (`PopularTimesHint.MISSES_OFF`).
 The next chart turns the placeholder back on.
+
+### A session Google stops answering
+
+Only the start page sets the app session's cookies: `SEARCH_SAMESITE` and `__Secure-ENID`. With
+the two consent cookies that is 4 cookies and 417 bytes, and searches, place taps and directions
+add none (measured on an emulator over Davis with the `cookieLog` dial). The jar keeps one cookie
+per name and drops a cookie once its expiry passes, as a browser does.
+
+What can go wrong is the cookie Google reads. Google answers a data request whose `__Secure-ENID`
+it cannot read with HTTP 400, every time, while the start page with the same cookie answers 200
+and hands out a new one. A browser fixes itself at its next page load. Vela opens the start page
+once per session, so without help such a session fails every search ("Search needs
+recalibration") and every directions request, and drives fall back to the open router until the
+app is restarted or the session is replaced by hand.
+
+`SessionHeal` replaces it instead. When a search, a suggestion, a nearby-places search, place
+details, a dropped-pin lookup or directions gets HTTP 400, the request starts a new session exactly
+as "Start a new session now" does, the start page is opened again, and the request is asked once
+more. It does this at most once every `sessionHealGapMin` minutes (10), and a 400 on the second
+ask still reads as a changed response shape, so a real change on Google's side costs one new
+session per gap and is reported as before. Photos and the review feed never start one, because a
+400 from batchexecute usually means its request shape changed. Each new session is noted in
+diagnostics with the kind of request and the old session's cookie count and size, and in a
+recorded trip as `google: new session after HTTP 400`. `session400Sim` answers typed searches
+with a 400 on the phone, to watch it happen. [SPEC 3.6](../../SPEC.md#36-browser-identity) has
+the rules.
 
 ### A place tap: photos, reviews and details
 

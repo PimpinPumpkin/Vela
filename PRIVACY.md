@@ -93,9 +93,9 @@ alone until you tap Show traffic on the route list. Until then Google is not ask
 Google sees the most. Per request it receives your IP address, the search text or the
 coordinates, the map area, a browser's User-Agent, the consent cookies (`SOCS` / `CONSENT`,
 seeded so the EU consent wall does not block you; they carry no identity) and Google's own
-logged-out session cookie. Before the first of them each time Vela starts, it opens the Google
-Maps start page once, as a browser would, to be handed that cookie. Vela sends these requests
-over Cronet, Chrome's network stack.
+logged-out session cookie. Before the first of them in each session (each time Vela starts, and
+after a new session starts), it opens the Google Maps start page once, as a browser would, to be
+handed that cookie. Vela sends these requests over Cronet, Chrome's network stack.
 
 What Google does not get from Vela:
 
@@ -114,6 +114,8 @@ What Google does not get from Vela:
     history with no name attached. **Settings > Privacy > Google session** starts a new one
     every week by default, every day, or every time Vela opens, and has a button to start one
     now.
+  - When Google answers a search, directions or place request with HTTP 400, Vela starts a new
+    session for both cookies, as the button does, at most once every 10 minutes.
 
 **The limited view.** Google gives some signed-out sessions, new ones especially, a trimmed
 answer: fewer photos per page, popular times missing, and a "More reviews" button that loads

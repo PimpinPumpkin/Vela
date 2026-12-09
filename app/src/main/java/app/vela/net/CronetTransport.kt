@@ -160,10 +160,14 @@ class CronetTransport(
         }
         error?.let { throw IOException("cronet: ${it.message}", it) }
         val i = info ?: throw IOException("cronet: no response")
+        if (AppTune.localOn("cookieLog")) cookieLog(if (aged) "aged" else "app", req, jar, i.httpStatusCode)
         val headers = okhttp3.Headers.Builder().apply {
             i.allHeadersAsList.forEach { (k, v) -> if (!k.equals("content-encoding", true) && !k.equals("content-length", true)) add(k, v) }
         }.build()
-        okhttp3.Cookie.parseAll(req.url, headers).takeIf { it.isNotEmpty() }?.let { cookies.saveFromResponse(req.url, it) }
+        okhttp3.Cookie.parseAll(req.url, headers).takeIf { it.isNotEmpty() }?.let { set ->
+            if (AppTune.localOn("cookieLog")) Log.i("VelaCookies", "  set ${set.size}: " + set.joinToString(" ") { "${it.name}(${it.value.length})" })
+            cookies.saveFromResponse(req.url, set)
+        }
         if ((if (aged) agedLogged else logged).getAndIncrement() < 5) Log.i("VelaCronet", "google over cronet: ${req.url.encodedPath.take(40)} ${i.negotiatedProtocol} ${i.httpStatusCode}${if (aged) " (aged session)" else ""}")
         val proto = when {
             i.negotiatedProtocol.startsWith("h3") || i.negotiatedProtocol.contains("quic") -> Protocol.QUIC
@@ -177,5 +181,15 @@ class CronetTransport(
             .headers(headers)
             .body(out.toByteArray().toResponseBody(headers["Content-Type"]?.toMediaTypeOrNull()))
             .build()
+    }
+
+    /** adb only (`setprop debug.vela.tune.cookieLog 1`): the Cookie header a Google request carried,
+     *  by count and bytes, each cookie's name and value length, and the reply's status; then the
+     *  cookies the reply set, by name and value length. Never a value. */
+    private fun cookieLog(which: String, req: okhttp3.Request, jar: List<okhttp3.Cookie>, status: Int) {
+        val now = System.currentTimeMillis()
+        val bytes = jar.sumOf { it.name.length + it.value.length + 1 } + 2 * (jar.size - 1).coerceAtLeast(0)
+        Log.i("VelaCookies", "$which ${req.url.host}${req.url.encodedPath.take(32)} $status: ${jar.size} cookies, $bytes bytes, " +
+            "${jar.count { it.expiresAt < now }} expired; " + jar.joinToString(" ") { "${it.name}(${it.value.length})" })
     }
 }

@@ -616,6 +616,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - "Open now" on by default for a search for a kind of place (#1027, SPEC 5.6).
 - Search when Google refuses it (SPEC 5.6, `SearchRefusal`): seen with `searchRefusalSim` on an
   emulator. A real refusal on a phone, and the open search's suggestion rows while refused.
+- A new Google session after HTTP 400 (SPEC 3.6, Sessions, `SessionHeal`): seen with
+  `session400Sim` on an emulator. A real 400 session on a phone, and directions and place details
+  healing.
 - A rental's "Sleeps 6" no longer read as a fuel price (SPEC 3.2, `fuelPriceOf`).
 - A saved address that a shop has moved into lists it under "Also at this location".
 - Place names More and Most (#852, `MapPoiPrefs.namesSooner`): names a zoom or two sooner, and

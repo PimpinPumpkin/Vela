@@ -271,7 +271,7 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 
 | Purpose | Request |
 | --- | --- |
-| Session cookies | `GET /maps?hl=en&gl=us` (`sessionWarmUrl`), once per process before the first data call (`GoogleSession.ensure`) |
+| Session cookies | `GET /maps?hl=en&gl=us` (`sessionWarmUrl`), once per session before the first data call: at launch and after a new session (`GoogleSession.ensure`) |
 | Search | `GET /search?tbm=map&authuser=0&hl=en&gl=us&q=<q>&pb=<SearchPb>` |
 | Ambient places | the search endpoint, one request per category term (5.4) |
 | Autocomplete | `GET /s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us&pb=<suggestPb>&q=<q>&tch=1&ech=<n>` (`suggest`, `SuggestParser`) |
@@ -757,6 +757,13 @@ the review retry. OSRM's retry backoff uses it too.
 
 - There are two cookie jars: the app's in-memory jar, new at every launch, and the WebView's,
   kept on disk. One phone is two sessions from one IP.
+- The app's jar (`InMemoryCookieJar` in `CoreModule`) keeps one cookie per name and host. A
+  cookie past its expiry is not sent, and a `Set-Cookie` that has already expired removes the
+  cookie of that name. `GoogleSession.ensure` opens the start page (`sessionWarmUrl`) once per
+  session: before the first Google request after launch, and again after a new session starts
+  (`SessionHeal.epoch`). Only the start page sets the app session's cookies: `SEARCH_SAMESITE` and
+  `__Secure-ENID`, 4 cookies and 417 bytes with the consent pair, the same after searches, place
+  taps and directions (dev build on an emulator over Davis, 2026-12-09). Data calls set none.
 - Per-place requests (details, photo pages, the review feed) carry the `AgedSession` tag, and
   `CronetTransport` sends them with the WebView's cookies (`WebViewCookieJar`; dial
   `agedSession`, default 1). Google gives a new session a limited view: five reviews, and
@@ -766,7 +773,32 @@ the review retry. OSRM's retry backoff uses it too.
   session now". A rotation clears the WebView's cookies and site storage, Cronet's disk cache
   when the engine has not opened it yet, and the WebView HTTP cache when the next Google
   WebView is built (`consumeCacheClear`). The button also empties the app's jar
-  (`ResettableCookieJar`). Log tag `VelaSession`.
+  (`ResettableCookieJar`) and starts a new `SessionHeal.epoch`. Log tag `VelaSession`.
+- Google answers a data call whose `__Secure-ENID` it cannot read with HTTP 400, while the start
+  page with the same cookie answers 200 and sets a new one, so a browser heals at its next page
+  load. The app's jar takes cookies from the start page alone, so without `SessionHeal` such a
+  session fails every search and directions request for the life of the process. Measured
+  2026-12-09 with the value reversed, over Cronet and from curl: `/search` 400, the start page 200
+  with a new `__Secure-ENID`. The value cut in half, an empty `SEARCH_SAMESITE`, every cookie sent
+  twice and a 20 KB Cookie header were each answered 200.
+- `SessionHeal`: a search results page (other branches included), a suggestion request, a
+  nearby-places search, place details, the dropped-pin lookup or directions that gets HTTP 400
+  starts a new session the way "Start a new session now" does (`SessionRotation.startNewNow`,
+  through `SessionHeal.startNew`; the WebView's cookies are removed before the request is asked
+  again), opens the start page, and asks once more. Switch `sessionHeal400` (on); at most one new
+  session per `sessionHealGapMin` (10 minutes, 1 to 1440). A 400 on the second ask, or within the
+  gap, is drift as before. A request that got its 400 on the old session after another one started
+  the new session asks once more without starting another. The batchexecute posts (photos, the
+  review feed) never start one: their 400 is more often a changed request shape, and a WebView
+  session Google stops answering gets its 400 on the same tap's place details. Each new session
+  is a `session` diagnostics event naming the request's kind, the count this run and the old
+  session's cookies by count and bytes, and a trip `K` note
+  `google: new session after HTTP 400 (<kind>)`. Neither carries a URL, a query or a cookie value.
+- `session400Sim` (adb only) answers the next 1 to 5 searches typed after it is set with HTTP 400
+  on the phone and sends nothing: 1 is a session a new one heals, 2 one that stays drift. Set it to
+  0, then the count again, to arm it again. `cookieLog` (adb only) logs each Google request's
+  Cookie header by count and bytes, each cookie's name and value length, the reply's status, and
+  the cookies the reply set (`VelaCookies`), never a value.
 - `web/GoogleStanding` marks the session limited when the first `hspqX` page returns at most 20
   photos (`LIMITED_PHOTO_PAGE_MAX`) with a next page waiting, or when "More reviews" on the
   all-reviews page loads nothing. A first page of 40 or more (`FULL_PHOTO_PAGE_MIN`) clears it.
@@ -5333,8 +5365,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   off), `app: on screen` and `app: off screen` (the app in front or not), `view: map`,
   `view: Settings over the map`, `view: turn glance` (the turn wake's glance screen) and
   `view: picture in picture`, and `car: screen up` and `car: screen gone`. A line said over adb
-  is noted as `dev: a developer line, N letters` (14.2, Developer commands). No note holds a
-  coordinate, a name or spoken text.
+  is noted as `dev: a developer line, N letters` (14.2, Developer commands). A new Google session
+  after HTTP 400 is `google: new session after HTTP 400 (<kind>)` (3.6, Sessions). No note holds
+  a coordinate, a name or spoken text.
 - A trip replay runs at 1x, 3x (default) or 10x, pauses, and seeks. A seek restarts it and runs
   silently to the chosen moment, then sets the voice from the mode the speaker button shows
   (`MapUiState.voiceMuted`), so a mode picked during the run-up holds. Only the newest replay
@@ -10859,6 +10892,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
 | `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |
+| `cookieLog` | 0 | switch | adb-only | `CronetTransport.kt` | logs (`VelaCookies`) each Google request's Cookie header by count and bytes, each cookie's name and value length, the reply's status and the cookies it set; never a value (3.6, Sessions) |
 | `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |
 | `crawlMinPaceMps` | 12 (`CRAWL_MIN_PACE_MPS`) | 5 to 30 | remote+adb | `RecheckDials.kt` | a step timed slower than this, in m/s, never counts as a crawl |
 | `crawlRecheckSec` | 45 (`CRAWL_RECHECK_INTERVAL_MS`) | 20 to 120, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while the car crawls |
@@ -10976,6 +11010,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |
 | `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
+| `session400Sim` | 0 | 0 to 5 | adb-only | `Session400Sim.kt` | answers the next n searches typed after it is set with HTTP 400 on the phone and sends nothing; 0, then n again, arms it again (3.6, Sessions) |
+| `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
+| `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |

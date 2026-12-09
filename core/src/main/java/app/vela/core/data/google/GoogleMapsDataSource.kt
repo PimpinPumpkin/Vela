@@ -448,7 +448,7 @@ class GoogleMapsDataSource @Inject constructor(
         val pb = cal.suggestPb.replace("{SPAN}", span.toString()).replace("{LNG}", at.lng.toString()).replace("{LAT}", at.lat.toString())
             .replace("{W}", BrowserViewport.width.toString()).replace("{H}", BrowserViewport.height.toString())
         val url = "${cal.suggestEndpoint}&pb=${pb.enc()}&q=${query.enc()}&tch=1&ech=${RequestShape.nextEch()}".localized(lang)
-        val raw = try { searchGet(url) } catch (e: Exception) {
+        val raw = try { searchGet(url, heal = "suggestions") } catch (e: Exception) {
             android.util.Log.w("VelaSuggest", "${query.length} chars: ${e.javaClass.simpleName} ${e.message}")
             throw e
         }
@@ -545,7 +545,7 @@ class GoogleMapsDataSource @Inject constructor(
                         if (LowRamMode.enabled || LowDataMode.enabled) "!7i30" else "!7i60",
                     )
                 val url = "${cal.searchEndpoint}&q=${term.enc()}&pb=${pb.enc()}".localized()
-                SearchParser.parse(term, GoogleResponse.parse(get(url, kind = "nearby places")), center, cal.paths).places
+                SearchParser.parse(term, GoogleResponse.parse(get(url, kind = "nearby places", heal = "nearby places")), center, cal.paths).places
             }.getOrDefault(emptyList())
         }
         // Dedup by feature id (same place returned under several terms); fall back to name+coords,
@@ -713,7 +713,7 @@ class GoogleMapsDataSource @Inject constructor(
             session.ensure()
             val cal = calibration.current()
             val url = "${cal.revealEndpoint}&pb=${RevealPb.build(cal.revealPb, location).enc()}".localized()
-            RevealParser.parse(get(url), location, ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M, cal.revealPaths)
+            RevealParser.parse(get(url, heal = "dropped pin"), location, ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M, cal.revealPaths)
                 ?: run { diag.record("reverse", "Google named nothing"); null }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -800,7 +800,7 @@ class GoogleMapsDataSource @Inject constructor(
         val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
         val query = if (addr.isNullOrBlank()) place.name else "${place.name} $addr"
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, place.location, cal.searchPb).enc()}".localized()
-        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details"), place.featureId, cal.paths) }.getOrNull()
+        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details", heal = "place details"), place.featureId, cal.paths) }.getOrNull()
     }
 
     override suspend fun placePhotoPage(featureId: String, pageToken: String): app.vela.core.data.google.parse.PhotoPage? = io {
@@ -2680,7 +2680,7 @@ class GoogleMapsDataSource @Inject constructor(
         )
         val url = "${cal.directionsEndpoint}&pb=${pb.enc()}"
         val routes = try {
-            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true)), cal.directionsPaths)
+            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true, heal = "directions")), cal.directionsPaths)
         } catch (e: CalibrationNeededException) {
             diag.record("drift", "directions parse drift: ${e.message}", url)
             throw e
@@ -2763,10 +2763,10 @@ class GoogleMapsDataSource @Inject constructor(
 
     /** A search request (a results page, the autocomplete): nothing is sent while
      *  [SearchRefusal.held], and a refused reply starts the hold (switch `searchRefusals`). */
-    private fun searchGet(url: String): String {
+    private fun searchGet(url: String, heal: String = "search"): String {
         SearchRefusal.check()
         return try {
-            get(url, refusals = SearchRefusal.on())
+            get(url, refusals = SearchRefusal.on(), heal = heal)
         } catch (e: GoogleRefusedException) {
             SearchRefusal.refused()
             android.util.Log.i("VelaSearch", "Google refused search (${e.message}); open search for ${SearchRefusal.holdMs() / 1000} s")
@@ -2777,8 +2777,9 @@ class GoogleMapsDataSource @Inject constructor(
 
     /** [refusals]: throw [GoogleRefusedException] when Google refused the request
      *  ([GoogleRefusal]), so the caller can stop retrying. Off, a refusal is drift like any other
-     *  failed reply. */
-    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http, refusals: Boolean = false): String {
+     *  failed reply. [heal]: a request the session serves, named for the notes; HTTP 400 starts a
+     *  new session and asks once more ([SessionHeal]). */
+    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http, refusals: Boolean = false, heal: String? = null): String {
         val cal = calibration.current()
         val req = Request.Builder()
             .url(url)
@@ -2786,16 +2787,45 @@ class GoogleMapsDataSource @Inject constructor(
             .browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER)
             .let { agedTag(it, aged) }
             .build()
+        val sentOn = SessionHeal.epoch()
         client.newCall(req).execute().use { resp ->
             if (refusals && GoogleRefusal.refused(resp.code, resp.request.url)) {
                 throw GoogleRefusedException("HTTP ${resp.code} from ${req.url.encodedPath}")
             }
-            if (!resp.isSuccessful) {
-                throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+            val again = resp.code == 400 && heal != null && healed(heal, sentOn, req, client)
+            if (!again) {
+                if (!resp.isSuccessful) throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+                return resp.body?.string().orEmpty()
             }
-            return resp.body?.string().orEmpty()
         }
+        // Once more, on the new session, with the 400 closed. A 400 now is a failed reply.
+        session.warm()
+        return get(url, aged, kind, client, refusals, heal = null)
     }
+
+    /** A request the session serves ([heal] names it) got HTTP 400: whether to ask once more,
+     *  because a new session began after it was sent or this 400 started one ([SessionHeal]).
+     *  The notes name the request's kind and the old session's cookies by count and bytes, never
+     *  the URL, the query or a cookie's value. */
+    private fun healed(heal: String, sentOn: Int, req: Request, client: OkHttpClient): Boolean {
+        // What the refused request carried, read before a new session empties the jar. An aged
+        // request carried the WebView's cookies, which `:core` cannot read.
+        val carried = if (req.tag(app.vela.core.net.AgedSession::class.java) != null) null
+        else runCatching { client.cookieJar.loadForRequest(req.url) }.getOrNull()
+        val step = SessionHeal.after400(sentOn, renew = { session.emptyJar() })
+        if (step == SessionHeal.Step.RENEWED) {
+            val sent = carried?.let { c -> "${c.size} cookies, ${cookieBytes(c)} bytes" } ?: "the WebView's cookies"
+            val n = SessionHeal.count.get()
+            android.util.Log.i("VelaSession", "new Google session after HTTP 400 on $heal ($n this run; the old one sent $sent)")
+            diag.record("session", "new Google session after HTTP 400 on $heal, $n this run; the old one sent $sent")
+            app.vela.core.diag.TripLines.add("K", "google: new session after HTTP 400 ($heal)")
+        }
+        return step != SessionHeal.Step.NONE
+    }
+
+    /** The length of the Cookie header [c] makes. */
+    private fun cookieBytes(c: List<okhttp3.Cookie>): Int =
+        c.sumOf { it.name.length + it.value.length + 1 } + 2 * (c.size - 1).coerceAtLeast(0)
 
     private fun post(url: String, body: String, aged: Boolean = false): String {
         val cal = calibration.current()

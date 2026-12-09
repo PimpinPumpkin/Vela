@@ -611,6 +611,8 @@ signed file the app fetches at launch (SPEC 11).
   included, so only on a test phone), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
   `VelaUpdate`, `VelaWeb`, `VelaSession`,
   `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
+  `VelaCookies` (`setprop debug.vela.tune.cookieLog 1`: each Google request's cookies by count,
+  bytes and name, never a value),
   `VelaNavTrace` (`setprop debug.vela.tune.navTraceLog 1`: the arrow's progress and headings per
   frame, for `scripts/mockdrive/lagcheck.py`).
 - The Android Auto desktop head unit shows Vela's car screens but skips the car's install

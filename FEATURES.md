@@ -454,6 +454,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   data.
 - "Look up tapped places on Google" off keeps taps to Vela's own data.
 - "Google session" starts a new anonymous session weekly, daily or at every launch.
+- A Google session that Google answers with HTTP 400 is replaced by a new one and the request is
+  asked again, at most once every 10 minutes.
 - Google's pages never send their logging pings or ad requests. "Block Google's page telemetry"
   also stops the account bar's background calls.
 - "Requests to Google" counts what the phone sent today and this week, by purpose.
