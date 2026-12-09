@@ -864,8 +864,6 @@
     <string name="settings_trip_share_summary">מסיר %1$d מהנקודות המוקלטות ומשאיר %2$d. זה %3$d מ׳ מההתחלה ו-%4$d מ׳ מהסוף.</string>
     <string name="settings_trip_share_also">גם היעד, שם הנסיעה, ההוראות המדוברות בשני הקצוות ותחילת קו המסלול נמחקים. הזמנים מאופסים מחדש כך שהקובץ לא מסגיר מתי נסעת.</string>
     <string name="settings_trip_share_first">הנקודה הראשונה שנשארה: %1$s, %2$s. ודא שזה לא מקום שמזהה אותך.</string>
-    <string name="settings_trip_share_trimmed">שתף גזום</string>
-    <string name="settings_trip_share_full">שתף מסלול מלא</string>
     <string name="settings_trip_scrub_short">הנסיעה הזו קצרה ממרחק הגזימה, ולכן לא נשאר אמצע לשיתוף. נסה מרחק קטן יותר.</string>
     <string name="settings_trip_rename">שנה שם</string>
     <string name="settings_trip_rename_title">תן שם לנסיעה הזו</string>

@@ -321,8 +321,6 @@
     <string name="settings_trip_share_title">Deli to vožnjo</string>
     <string name="settings_trip_share_radius">Razdalja obrezovanja</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
-    <string name="settings_trip_share_trimmed">Deli obrezano sled</string>
-    <string name="settings_trip_share_full">Deli celotno sled</string>
     <string name="settings_trip_delete">Izbriši vožnjo</string>
     <string name="settings_trip_delete_selected">Izbriši (%1$d)</string>
     <string name="settings_trip_delete_selected_body">Izbrane zabeležene vožnje bodo izbrisane iz telefona. Tega ni mogoče razveljaviti.</string>
@@ -1036,7 +1034,6 @@
     <string name="settings_place_names_hint">Možnosti »Več« in »Največ« pri manjšem merilu prikažeta imena in ikone trgovin, šol ter drugih mest. Na gosto poseljenih območjih je lahko zemljevid prenatrpan in manj tekoč.</string>
     <string name="settings_trip_save_phone">Shrani v telefon</string>
     <string name="settings_trip_saved">Celotna sled je shranjena</string>
-    <string name="settings_trip_batch_share_full">Deli celotne sledi</string>
     <string name="settings_trip_batch_saved">Celotne sledi so shranjene</string>
     <string name="welcome_trips_title">Vaše vožnje</string>
     <string name="welcome_trips_intro">Vožnje so shranjene v tem telefonu, da jih lahko znova predvajate ali priložite poročilu o napaki. Podatki ne zapustijo telefona, razen če jih delite.</string>

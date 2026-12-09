@@ -883,8 +883,6 @@
     <string name="settings_trip_share_summary">Remove %1$d dos pontos gravados e mantém %2$d. São %3$d m no início e %4$d m no fim.</string>
     <string name="settings_trip_share_also">O destino, o nome da viagem, as instruções faladas nas duas pontas e o início da linha da rota também desaparecem. Os tempos são reajustados para que o arquivo não diga quando você dirigiu.</string>
     <string name="settings_trip_share_first">Primeiro ponto restante: %1$s, %2$s. Confirme que não é um lugar que identifique você.</string>
-    <string name="settings_trip_share_trimmed">Compartilhar cortada</string>
-    <string name="settings_trip_share_full">Compartilhar traço completo</string>
     <string name="settings_trip_scrub_short">Este trajeto é mais curto do que a distância de corte, por isso não sobra meio nenhum para compartilhar. Experimente uma distância menor.</string>
     <string name="settings_trip_rename">Renomear</string>
     <string name="settings_trip_rename_title">Dar um nome a esta viagem</string>

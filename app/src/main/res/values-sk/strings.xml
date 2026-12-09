@@ -423,8 +423,6 @@
     <string name="settings_trip_share_summary">Odstráni %1$d zaznamenaných bodov a ponechá %2$d. To je %3$d m od začiatku a %4$d m od konca.</string>
     <string name="settings_trip_share_also">Odstráni sa aj cieľ, názov jazdy, hlasové pokyny na oboch koncoch a začiatok čiary trasy. Časy sa posunú, aby zo súboru nebolo vidieť, kedy ste jazdili.</string>
     <string name="settings_trip_share_first">Prvý zostávajúci bod: %1$s, %2$s. Skontrolujte, či nejde o miesto, podľa ktorého sa dá zistiť, kto ste.</string>
-    <string name="settings_trip_share_trimmed">Zdieľať orezanú</string>
-    <string name="settings_trip_share_full">Zdieľať celú stopu</string>
     <string name="settings_trip_save_phone">Uložiť do telefónu</string>
     <string name="settings_trip_saved">Celá stopa bola uložená</string>
     <string name="settings_trip_scrub_short">Táto jazda je kratšia ako vzdialenosť orezania, takže z nej nezostane nič na zdieľanie. Skúste menšiu vzdialenosť.</string>

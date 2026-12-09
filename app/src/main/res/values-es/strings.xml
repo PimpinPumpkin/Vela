@@ -789,8 +789,6 @@
     <string name="settings_trip_share_summary">Elimina %1$d de los puntos grabados y conserva %2$d. Son %3$d m recortados del inicio y %4$d m del final.</string>
     <string name="settings_trip_share_also">También se quitan el destino, el nombre del trayecto, las indicaciones habladas de ambos extremos y el comienzo de la línea de la ruta. Las horas se reajustan para que el archivo no revele cuándo condujiste.</string>
     <string name="settings_trip_share_first">Primer punto que queda: %1$s, %2$s. Comprueba que no sea un sitio que te identifique.</string>
-    <string name="settings_trip_share_trimmed">Compartir recortado</string>
-    <string name="settings_trip_share_full">Compartir el rastro completo</string>
     <string name="settings_trip_scrub_short">Este trayecto es más corto que la distancia de recorte, así que no queda parte central que compartir. Prueba con una distancia menor.</string>
     <string name="settings_trip_rename">Renombrar</string>
     <string name="settings_trip_rename_title">Ponle nombre a este trayecto</string>

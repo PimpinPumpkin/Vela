@@ -792,8 +792,6 @@
     <string name="settings_trip_share_summary">Удалит %1$d записанных точек, оставит %2$d. Это %3$d м от начала и %4$d м от конца.</string>
     <string name="settings_trip_share_also">Пункт назначения, название поездки, голосовые подсказки в начале и в конце и начало линии маршрута тоже удаляются. Время пересчитывается, чтобы из файла нельзя было узнать, когда вы ехали.</string>
     <string name="settings_trip_share_first">Первая оставшаяся точка: %1$s, %2$s. Убедитесь, что это не место, по которому вас можно узнать.</string>
-    <string name="settings_trip_share_trimmed">Поделиться обрезанной</string>
-    <string name="settings_trip_share_full">Поделиться полным треком</string>
     <string name="settings_trip_scrub_short">Эта поездка короче радиуса обрезки, поэтому середины, которой можно поделиться, не остаётся. Попробуйте радиус поменьше.</string>
     <string name="settings_trip_rename">Переименовать</string>
     <string name="settings_trip_rename_title">Назовите эту поездку</string>

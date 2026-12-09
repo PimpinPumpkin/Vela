@@ -66,6 +66,11 @@ class TripShareBatchTest {
         assertTrue(TripScrub.DEFAULT_RADIUS_M in TripScrub.RADIUS_OPTIONS_M)
     }
 
+    @Test fun `no dialog opens untrimmed`() {
+        assertTrue(TripScrub.NO_TRIM_M !in TripScrub.RADIUS_OPTIONS_M)
+        for (redact in listOf(false, true)) assertTrue(TripScrub.defaultRadius(redact) > TripScrub.NO_TRIM_M)
+    }
+
     @Test fun `list stats add up distance and duration from the fixes only`() {
         val lines = trip(101).lineSequence() + sequenceOf("S,1756700050000,Turn left", "K,1756700060000,kept")
         val s = TripLog.stats(lines)

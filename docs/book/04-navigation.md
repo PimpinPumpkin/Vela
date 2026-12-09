@@ -410,7 +410,7 @@ does not pull the dot. After a gap, the app away or the screen off, the dot stay
 when the first fix back agrees with it, and its circle widens until the GPS is back. Steps count
 from the third in a steady rhythm. Settings > Diagnostics > "Record a location test" records
 every fix, step and dot position for 1, 5 or 15 minutes into a new trip, with how strong the
-satellite signals behind each GPS fix were. Share trimmed cuts the ends as it does for a drive
+satellite signals behind each GPS fix were. A trimmed share cuts the ends as it does for a drive
 and keeps the steps and dot positions in the middle. Starting a drive stops the test, so the
 drive records into a trip of its own.
 
@@ -1067,7 +1067,10 @@ answered during the drive. Its replay feeds the engine those same inputs, so it 
 and speaks where the drive did, in the drive's units, and swaps routes where the drive did. To
 try a change to rerouting on a recorded wrong turn, replay the trip with
 `adb shell setprop debug.vela.tune.replayLive 1`: it runs at the drive's pace and reroutes live
-with today's code instead of playing the recorded swaps.
+with today's code instead of playing the recorded swaps. A trip shared at 0 m, the first trim
+distance in the share dialog, carries all of it, both ends included. Any other distance drops the
+routers' answers, and the engine's inputs inside the trimmed ends
+([SPEC 14.3](../../SPEC.md#143-sharing-a-trip)).
 
 A trip also keeps what the driver saw. Each step carries its lanes, the traffic lights and stop
 signs before it and the arrival's side, and lights marked after the route landed are written as

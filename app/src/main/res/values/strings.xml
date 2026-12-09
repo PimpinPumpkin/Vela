@@ -446,7 +446,7 @@
     <string name="settings_trip_read_error">Couldn\'t read that trip</string>
     <string name="settings_trip_share">Share</string>
     <string name="settings_trip_share_title">Share this trip</string>
-    <string name="settings_trip_share_explain">A recorded drive starts and ends where you do. Trimming deletes every fix near the start, the end, the destination and your Home and Work, keeping the middle at full precision.</string>
+    <string name="settings_trip_share_explain">Trimming deletes every point near the start, the end, the destination and your Home and Work, and keeps the middle at full precision. 0 m shares the whole trace.</string>
     <string name="settings_trip_share_radius">Trim distance</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <!-- 1: fixes removed, 2: fixes kept, 3: meters off the start, 4: meters off the end -->
@@ -454,8 +454,7 @@
     <string name="settings_trip_share_also">The destination, trip name, spoken directions at either end and the start of the route line go too. Times are rebased so the file does not say when you drove.</string>
     <!-- 1: latitude, 2: longitude -->
     <string name="settings_trip_share_first">First remaining point: %1$s, %2$s. Check it is not somewhere that identifies you.</string>
-    <string name="settings_trip_share_trimmed">Share trimmed</string>
-    <string name="settings_trip_share_full">Share full trace</string>
+    <string name="settings_trip_share_whole">Nothing is trimmed, so the file shows exactly where each trip starts and ends.</string>
     <string name="settings_trip_save_phone">Save to phone</string>
     <string name="settings_trip_saved">Saved the full trace</string>
     <string name="settings_trip_scrub_short">This drive is shorter than the trim distance, so there is no middle left to share. Try a smaller one.</string>
@@ -472,12 +471,11 @@
     <string name="settings_trip_select_all">Select all</string>
     <string name="settings_trip_more">More for this trip</string>
     <string name="settings_trip_batch_title">Share selected trips</string>
-    <string name="settings_trip_batch_explain">The trips go out together as one zip file. Each one is trimmed at the same distance: every point near its start, its end, its destination and your Home and Work is deleted, and the middle is kept at full precision.</string>
+    <string name="settings_trip_batch_explain">The trips go out together as one zip file, each trimmed the same way: every point near its start, its end, its destination and your Home and Work is deleted. 0 m shares them whole.</string>
     <string name="settings_trip_batch_summary">Trips in the zip: %1$d of %2$d. Points removed: %3$d. Points kept: %4$d.</string> <!-- format -->
     <string name="settings_trip_batch_left_out">Left out because they are shorter than the trim distance: %1$d. A smaller distance may keep them.</string> <!-- format -->
     <string name="settings_trip_batch_none">Every selected trip is shorter than the trim distance, so there is nothing left to share. Try a smaller one.</string>
     <string name="settings_trip_batch_confirm">Share zip</string>
-    <string name="settings_trip_batch_share_full">Share full traces</string>
     <string name="settings_trip_batch_saved">Saved the full traces</string>
     <string name="settings_name_trips">Name each trip when it is saved</string>
     <string name="settings_location_test">Record a location test</string>

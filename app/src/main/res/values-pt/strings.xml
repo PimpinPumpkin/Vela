@@ -886,8 +886,6 @@
     <string name="settings_trip_share_summary">Remove %1$d dos pontos gravados e mantém %2$d. São %3$d m no início e %4$d m no fim.</string>
     <string name="settings_trip_share_also">O destino, o nome da viagem, as indicações faladas nas duas pontas e o início da linha da rota também desaparecem. Os tempos são reajustados para o ficheiro não dizer quando conduziu.</string>
     <string name="settings_trip_share_first">Primeiro ponto restante: %1$s, %2$s. Confirme que não é um sítio que o identifique.</string>
-    <string name="settings_trip_share_trimmed">Partilhar cortada</string>
-    <string name="settings_trip_share_full">Partilhar traço completo</string>
     <string name="settings_trip_scrub_short">Este trajeto é mais curto do que a distância a cortar, por isso não sobra meio nenhum para partilhar. Experimente uma distância menor.</string>
     <string name="settings_trip_rename">Mudar o nome</string>
     <string name="settings_trip_rename_title">Dar um nome a esta viagem</string>
@@ -1541,7 +1539,6 @@
     <string name="settings_road_numbers">Números de estrada primeiro</string>
     <string name="settings_road_numbers_hint">Uma estrada com número de rota é identificada pelo número, não por um nome como Pearl Harbor Memorial Expressway. Por baixo da seta, no ecrã do carro e nas direções do próximo percurso.</string>
     <string name="settings_lists_import_is_places">Esse ficheiro contém locais guardados, não listas. Importe-o em Definições &gt; Locais guardados &gt; Importar.</string>
-    <string name="settings_trip_batch_share_full">Partilhar registos completos</string>
     <string name="settings_trip_batch_saved">Guardou os registos completos</string>
     <string name="welcome_trips_title">As suas conduções</string>
     <string name="welcome_trips_intro">Guardadas neste telemóvel para poder rever uma condução ou anexá-la a um relatório de erro. Nada sai do telemóvel, a menos que partilhe.</string>

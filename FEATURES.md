@@ -549,14 +549,14 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   first screens, with "Delete drives after 30 days" on too; older installs keep their setting.
   Replay, rename or delete them. "Select trips", or a long press on one, picks several to share
   or delete together.
-- Sharing a trip first trims the points near its start, its end, Home and Work. The notes on what
-  the drive decided and ran on are kept for the whole drive; they hold no place.
+- Sharing a trip, or several as one zip, trims the points near its start, its end, Home and Work
+  at 200, 400 or 800 m, or at 0 m sends the whole trace. The notes on what the drive decided and
+  ran on are kept for the whole drive; they hold no place.
 - A recorded trip keeps what the turn cards showed on the phone and on the car, each step's
   lanes, traffic lights and stop signs, and when the screen went off or something covered the map.
 - Diagnostics, off by default, keeps a local log that "Export debug session" shares where you
   choose.
-- A recorded trip can be saved to the phone as its full trace, in a folder you pick, besides
-  shared trimmed or whole.
+- A recorded trip can be saved to the phone as its full trace, in a folder you pick.
 - "Redact places in exports" hides searches, destinations and place names.
 - After a crash, "Export crash report" shares the saved report.
 - "Simulate driving (demo)" and "Simulate my location (demo)" run the app without real GPS, on the

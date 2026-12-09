@@ -841,8 +841,6 @@
     <string name="settings_trip_share_summary">記録した地点のうち %1$d 点を削除し、%2$d 点を残します。出発側 %3$d m、到着側 %4$d m を削除します。</string>
     <string name="settings_trip_share_also">目的地、移動の名前、両端の音声案内、ルート線の始まりも削除されます。時刻は基準を振り直すため、いつ走行したかはファイルに残りません。</string>
     <string name="settings_trip_share_first">残る最初の地点：%1$s, %2$s。個人が特定される場所でないか確認してください。</string>
-    <string name="settings_trip_share_trimmed">トリミングして共有</string>
-    <string name="settings_trip_share_full">全区間を共有</string>
     <string name="settings_trip_scrub_short">この走行はトリミングする距離より短いため、共有できる中間部分が残りません。もっと短い距離をお試しください。</string>
     <string name="settings_trip_rename">名前を変更</string>
     <string name="settings_trip_rename_title">この移動に名前を付ける</string>

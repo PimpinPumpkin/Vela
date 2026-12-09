@@ -884,8 +884,6 @@
     <string name="settings_trip_share_summary">Verwijdert %1$d van de opgenomen punten en houdt er %2$d. Dat is %3$d m van het begin en %4$d m van het einde.</string>
     <string name="settings_trip_share_also">De bestemming, de ritnaam, de gesproken aanwijzingen aan beide uiteinden en het begin van de routelijn gaan er ook af. Tijden worden verschoven zodat het bestand niet verklapt wanneer je reed.</string>
     <string name="settings_trip_share_first">Eerste resterende punt: %1$s, %2$s. Controleer of dat geen plek is die jou identificeert.</string>
-    <string name="settings_trip_share_trimmed">Ingekort delen</string>
-    <string name="settings_trip_share_full">Volledig spoor delen</string>
     <string name="settings_trip_scrub_short">Deze rit is korter dan de inkortafstand, dus er blijft geen middenstuk over om te delen. Probeer een kleinere.</string>
     <string name="settings_trip_rename">Hernoemen</string>
     <string name="settings_trip_rename_title">Deze rit een naam geven</string>
@@ -1363,7 +1361,6 @@
     <string name="nav_stops_whole_trip">Hele reis: %1$s · %2$s · aankomst %3$s</string>
     <string name="settings_trip_save_phone">Opslaan op telefoon</string>
     <string name="settings_trip_saved">Gehele route opgeslagen</string>
-    <string name="settings_trip_batch_share_full">Complete routes delen</string>
     <string name="settings_trip_batch_saved">Complete routes gedeeld</string>
     <string name="settings_voice_row_other_language">Aanwijzingen worden gesproken in %1$s. Stel de taal in op %2$s om deze stem te horen.</string>
     <string name="mapscreen_location_tip_body">GPS alleen kan binnen vaak exacte locatie verkrijgen. Schakel op GrapheneOS de Netwerklocatie in via Instellingen &gt; Locatie &gt; Locatiediensten in.</string>

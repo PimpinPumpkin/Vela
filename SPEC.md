@@ -2714,7 +2714,7 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
     5 is dropped. The end is checked against the wall clock each second, since a delay counts
     uptime and stalls while the phone sleeps.
     The bearing field of those `N` lines is the compass, and each GPS fix carries the satellites'
-    signal (4.10). Share trimmed keeps the steps and dot positions beside the fixes it keeps (14.3).
+    signal (4.10). A trimmed share keeps the steps and dot positions beside the fixes it keeps (14.3).
 - Time between fixes comes from `elapsedRealtimeNanos`. `loc.time` mixes GNSS UTC with the
   system clock.
 - A fix wider than `Stillness.ACC_TRUST_M` (30 m) under `Stillness.SLOW_MPS` (3 m/s) says
@@ -10786,13 +10786,13 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
 ### 14.3 Sharing a trip
 
 `TripScrub` trims a shared trip. Every fix within the chosen radius (200, 400 or 800 m,
-`DEFAULT_RADIUS_M` 400) of the start, the end, the destination, each route block's arrival step
-and the user's Home and Work is deleted, and the middle keeps full precision. The arrival step
-covers a trip whose header has no destination and a drive ended far short of it. The start and
-end are both the first and last fix line and the first and last GPS fix of `GOOD_FIX_M` (50 m) or
-better, since a first or last line can be a Wi-Fi or cell fix far from where the trip began (a
-location test records every fix as it came; a drive can start in a garage). Rounding would
-protect the ends weakly and destroy the geometry.
+`RADIUS_OPTIONS_M`, `DEFAULT_RADIUS_M` 400) of the start, the end, the destination, each route
+block's arrival step and the user's Home and Work is deleted, and the middle keeps full
+precision. The arrival step covers a trip whose header has no destination and a drive ended far
+short of it. The start and end are both the first and last fix line and the first and last GPS
+fix of `GOOD_FIX_M` (50 m) or better, since a first or last line can be a Wi-Fi or cell fix far
+from where the trip began (a location test records every fix as it came; a drive can start in a
+garage). Rounding would protect the ends weakly and destroy the geometry.
 
 - An endpoint appears in seven places and all are handled: the fixes, the `META` destination, the
   `META` label, the maneuvers, the route polyline's start, the spoken lines and the card lines.
@@ -10813,8 +10813,8 @@ protect the ends weakly and destroy the geometry.
   step). An `MU` line is kept with the step it updates and its own position outside every zone.
   Both name a step by its index in its block, which is rewritten to count the kept steps only, so
   it names the same step in the shared copy.
-- A batch share puts each trip's nav trace beside it (`<entry>-navtrace.csv`). The full share
-  sends it whole. The trimmed share keeps a row only between the first and last kept fix and
+- A batch share puts each trip's nav trace beside it (`<entry>-navtrace.csv`). At 0 m it goes
+  whole. The trimmed share keeps a row only between the first and last kept fix and
   within `EVENT_NEAR_MS` of one, rebases its time with the trip's, and counts each route's
   `progress_m` and `hold_m` from that route's first kept row (a drop of 20 m, a jump of 200 m or
   a 2 s gap starts a new route): a bearing and a speed every frame retrace a drive, and meters
@@ -10825,15 +10825,24 @@ protect the ends weakly and destroy the geometry.
   drive spent inside a trimmed end, not where.
 - A route block whose polyline trims to nothing drops its `RD` and `M` lines.
 - A trip that trims to nothing is never sent raw. A batch share leaves it out and counts it.
+- The one-trip dialog ("Share this trip") and the batch dialog ("Share selected trips", one zip)
+  offer the same trim distances as pills: 0 m (`TripScrub.NO_TRIM_M`), then `RADIUS_OPTIONS_M`.
+  Each opens on `TripScrub.defaultRadius`: 400 m, or 800 m, the largest, with "Redact places in
+  exports" on. Neither opens on 0 m, and neither remembers the last choice. A pill's fill follows
+  the pick on the same node, so a choice made with OK keeps the focus.
+- 0 m trims nothing. The one-trip Share sends the trip's file as recorded, `N` and `RC` lines and
+  both ends included (`MapViewModel.exportTripIntent`, `vela-trip-<stamp>-full.csv`,
+  `tripFullFileName`). The batch zip holds each picked trip's full file under that name with its
+  nav trace whole beside it (`shareFullTripsZipIntent`). Nothing is left out for being short. The
+  dialog then says the file shows where each trip starts and ends.
+- At a trim, the one-trip dialog drops the last distance's result before it trims again, and
+  Share does nothing until the new one is in, so it never sends a trim other than the one shown.
 - "Save to phone" in the one-trip dialog writes the full trace, untrimmed, into a file the user
   picks with the system's save dialog (`CreateDocument("text/csv")`, `MapViewModel.saveTripTo`,
-  named as the full share is, `tripFullFileName`). The file stays on the phone, so nothing is
+  named as the 0 m share is, `tripFullFileName`). The file stays on the phone, so nothing is
   trimmed; it is how a trip reaches a computer over USB (`adb pull` from Downloads) without
-  passing through another app.
-- The batch dialog has the same two: "Save to phone" writes the picked trips' full traces as one
-  zip (`MapViewModel.saveTripsTo`, `CreateDocument("application/zip")`), and "Share full traces"
-  sends that zip (`shareFullTripsZipIntent`). Each entry is named as a single full trace is
-  (`vela-trip-<stamp>-full.csv`).
+  passing through another app. The batch dialog's "Save to phone" writes the 0 m zip
+  (`MapViewModel.saveTripsTo`, `CreateDocument("application/zip")`).
 
 ### 14.4 Location hygiene
 

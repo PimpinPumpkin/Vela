@@ -784,8 +784,6 @@
     <string name="settings_trip_share_summary">Entfernt %1$d der aufgezeichneten Punkte, %2$d bleiben. Das sind %3$d m am Anfang und %4$d m am Ende.</string>
     <string name="settings_trip_share_also">Das Ziel, der Fahrtname, die Sprachansagen an beiden Enden und der Anfang der Routenlinie gehen ebenfalls. Die Zeiten werden verschoben, damit die Datei nicht verrät, wann Sie gefahren sind.</string>
     <string name="settings_trip_share_first">Erster verbleibender Punkt: %1$s, %2$s. Prüfen Sie, dass er nicht auf Sie zurückführt.</string>
-    <string name="settings_trip_share_trimmed">Gekürzt teilen</string>
-    <string name="settings_trip_share_full">Vollständige Spur teilen</string>
     <string name="settings_trip_scrub_short">Diese Fahrt ist kürzer als der Kürzungsabstand, es bleibt also keine Mitte zum Teilen. Versuchen Sie es mit einem kleineren Abstand.</string>
     <string name="settings_trip_rename">Umbenennen</string>
     <string name="settings_trip_rename_title">Fahrt benennen</string>
@@ -1524,7 +1522,6 @@
         <item quantity="one">%d Haltestellen noch bis zur Ankunft</item>
         <item quantity="other">Noch %d Haltestellen</item>
     </plurals>
-    <string name="settings_trip_batch_share_full">Vollständige Traces teilen</string>
     <string name="settings_trip_batch_saved">Vollstandige Traces abgespeichert</string>
     <string name="settings_lock_screen_nav">Navigation auf dem Sperrbildschirm anzeigen</string>
     <string name="settings_lock_screen_nav_hint">Der Ein-/Aus-Schalter aktiviert das Smartphone direkt mit der Routenanzeige statt mit dem Sperrbildschirm. In den Einstellungen werden Sie jedoch weiterhin aufgefordert, das Gerät zu entsperren.</string>

@@ -894,8 +894,6 @@
     <string name="settings_trip_share_summary">Usuwa %1$d z zapisanych punktów zachowując %2$d. To %3$d m z początku i %4$d m z końca.</string>
     <string name="settings_trip_share_also">Cel, nazwa podróży, wskazówki głosowe na obu końcach i początek linii trasy również znikają. Czasy są przeliczane od nowa dzięki czemu z pliku nie wynika kiedy dokładnie odbyła się podróż.</string>
     <string name="settings_trip_share_first">Pierwszy pozostały punkt: %1$s, %2$s. Sprawdź czy nie jest to miejsce które cię identyfikuje.</string>
-    <string name="settings_trip_share_trimmed">Udostępnij przycięty</string>
-    <string name="settings_trip_share_full">Udostępnij pełny ślad</string>
     <string name="settings_trip_scrub_short">Ten przejazd jest krótszy niż odległość przycięcia, więc nie zostaje żaden środek do udostępnienia. Spróbuj mniejszej.</string>
     <string name="settings_trip_rename">Zmień nazwę</string>
     <string name="settings_trip_rename_title">Nazwij tę podróż</string>
@@ -1569,7 +1567,6 @@
         <item quantity="many">pozostało %d przystanków</item>
         <item quantity="other">pozostało %d przystanków</item>
     </plurals>
-    <string name="settings_trip_batch_share_full">Udostępnij pełne ślady trasy</string>
     <string name="settings_trip_batch_saved">Zapisano pełny ślad trasy</string>
     <string name="welcome_trips_title">Twoje trasy</string>
     <string name="settings_place_names">Nazwy miejsc</string>

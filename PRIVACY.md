@@ -270,17 +270,17 @@ drives are not deleted until they turn the second switch on under Settings > Dia
   every launch and every drive's start.
 - This is your exact movement, the most sensitive thing the app stores. Vela never uploads it.
   A trace leaves the phone only when you tap Share on a trip and choose where to send it.
-- **Share trims the private ends first, and that is the default button.** "Share trimmed"
-  deletes every recorded point within a distance you pick (200, 400 or 800 m) of the start, the
-  end, the recorded destination, and your Home and Work, along with the trip's name, the
-  destination in the file header, the spoken directions at either end, and the start of the
-  saved route line. Timestamps are rebased to zero. The middle of the drive is kept at full
-  precision, because that is where a bug lives. The dialog shows what it removed, and the first
-  remaining coordinate, before anything leaves the phone. The untrimmed file is behind "Share
-  full trace", and the copy on your phone is never modified.
+- **Share trims the private ends first, and the dialog always opens on a trim.** At the distance
+  you pick (200, 400 or 800 m), it deletes every recorded point that close to the start, the end,
+  the recorded destination, and your Home and Work, along with the trip's name, the destination in
+  the file header, the spoken directions at either end, and the start of the saved route line.
+  Timestamps are rebased to zero. The middle of the drive is kept at full precision, because
+  that is where a bug lives. The dialog shows what it removed, and the first remaining
+  coordinate, before anything leaves the phone. The untrimmed file is the "0 m" choice, which you
+  have to pick, and the copy on your phone is never modified.
 - **Several trips at once** (Select trips > Share) go out as one zip, every trip trimmed at one
-  distance. A trip too short to keep anything is left out, never sent untrimmed. "Share full
-  traces" sends them untrimmed.
+  distance. A trip too short to keep anything is left out, never sent untrimmed. At "0 m" every
+  trip goes untrimmed.
 - "Save to phone" writes a trip's full trace to a folder you pick on the phone.
 - Recorded trips have Replay, Share, Save to phone, Rename and Delete in Settings > Diagnostics.
 
