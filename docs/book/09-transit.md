@@ -239,7 +239,8 @@ apart "King's Cross St. Pancras" and "London Kings Cross", 27 m apart, whose nam
 290 m from the rest, and San Francisco's cable car stop at Powell, which both of its feeds list
 beside the station.
 
-Bus stops never take the station links, so a bus stop named for a station keeps its own icon, and
+Bus stops never take the station links, and the same-name link never joins a bus stop to a metro
+or rail stop, so a bus stop named for a station keeps its own icon, and
 its board shows its own buses only. The service links London's "Highbury & Islington Station" bus
 stops to the Underground station, so a reply for either carries both, and the filter keeps the
 Victoria line off the bus stop's board. A station's board keeps everything the service links to

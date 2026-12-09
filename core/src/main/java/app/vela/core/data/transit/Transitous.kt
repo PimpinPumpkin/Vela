@@ -540,6 +540,9 @@ object Transitous {
         return iconOf(groups.first { g -> g.any { it === target } })
     }
 
+    /** A metro, subway or train stop: the kind of station a same-name bus stop stays apart from. */
+    private fun railStation(stop: MapStop): Boolean = stop.modes.any { it == "SUBWAY" || it == "METRO" || kindOf(it) == Kind.TRAIN }
+
     /** Whether a metro or a train calls at [stop]. */
     fun isStation(stop: MapStop): Boolean = stop.modes.any { kindOf(it).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
 
@@ -548,8 +551,9 @@ object Transitous {
      * boards). Two stops are in one group when any of these holds, and groups chain:
      * - they are children of one parent station;
      * - they are within [COLOCATED_M], whatever their names: one corner in several feeds;
-     * - their [stopKey] is the same and they are within [radiusM]: the two curbs of a directional
-     *   pair, which US feeds name alike with no direction field;
+     * - their [stopKey] is the same, both or neither are metro or rail stops, and they are within
+     *   [radiusM]: the two curbs of a directional pair, which US feeds name alike with no direction
+     *   field, or a tram stop and the bus stop beside it;
      * - both are stations ([isStation]) with the same [stationKey] within [STATION_MERGE_M]: one
      *   station in several feeds that share no ids (London's national rail and Underground);
      * - [nameMatch] (dial `stationNameMatch`): both are stations of different feeds ([feedOf])
@@ -602,7 +606,9 @@ object Transitous {
             if (first != i) join(first, i)
         }
         joinWithin((0 until n).toList(), COLOCATED_M)
-        for ((key, members) in (0 until n).groupBy { stopKey(use[it].name) }) if (key.isNotEmpty()) joinWithin(members, radiusM)
+        // A metro or rail station and a bus stop under one name stay apart (#999); a tram stop
+        // still pairs with the bus stop of the same name.
+        for ((key, members) in (0 until n).groupBy { stopKey(use[it].name) to railStation(use[it]) }) if (key.first.isNotEmpty()) joinWithin(members, radiusM)
         for ((key, members) in (0 until n).filter { isStation(use[it]) }.groupBy { stationKey(use[it].name) }) {
             if (key.isNotEmpty()) joinWithin(members, STATION_MERGE_M)
         }

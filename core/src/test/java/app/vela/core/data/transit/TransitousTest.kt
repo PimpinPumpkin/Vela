@@ -395,7 +395,8 @@ class TransitousTest {
     }
 
     // Station keys match whole, never by prefix. Shepherd's Bush's Central line platforms (one
-    // listed with no parent, beside a bus stop under the same name) are one station by key. The
+    // listed with no parent, beside bus stops under the same name) are one station by key, and the
+    // bus stop keeps its own icon with its own buses (#999). The
     // Overground's "Shepherds Bush", 87 m from them in the national rail feed, joins them by the
     // looser name test once the "(Central)" goes. Shepherd's Bush Market, 600 m west, stays apart.
     @Test fun `shepherds bush is one badge across feeds and shepherds bush market stays apart`() {
@@ -418,15 +419,16 @@ class TransitousTest {
             ms("gb-dft-bods_9400ZZLUSBM1", "gb-dft-bods_940GZZLUSBM", 51.505955, -0.226360, "SUBWAY", "Shepherd's Bush Market Underground Station"),
         )
         val icons = Transitous.stopIcons(stops, nameMatch = true)
-        assertEquals(2, icons.size)
+        assertEquals(3, icons.size)
         val bush = icons.single { "gb-dft-bods_940GZZLUSBC" in Transitous.boardIds(it) }
         assertEquals(
-            setOf("gb-national-rail_910GSHPDSB", "gb-dft-bods_940GZZLUSBC", "gb-dft-bods_9400ZZLUSBC2", "gb-dft-bods_490000203A"),
+            setOf("gb-national-rail_910GSHPDSB", "gb-dft-bods_940GZZLUSBC", "gb-dft-bods_9400ZZLUSBC2"),
             Transitous.boardIds(bush).toSet(),
         )
-        assertEquals(listOf("gb-dft-bods_940GZZLUSBM"), Transitous.boardIds(icons.single { it !== bush }))
+        assertEquals(listOf("gb-dft-bods_490000203A"), Transitous.boardIds(icons.single { it.modes == listOf("BUS") }))
+        assertEquals(listOf("gb-dft-bods_940GZZLUSBM"), Transitous.boardIds(icons.single { "gb-dft-bods_940GZZLUSBM" in Transitous.boardIds(it) }))
         // With the dial off, the Overground keeps its own badge.
-        assertEquals(3, Transitous.stopIcons(stops, nameMatch = false).size)
+        assertEquals(4, Transitous.stopIcons(stops, nameMatch = false).size)
     }
 
     // Two stations under one name with different lines in brackets, 168 m and 188 m apart, both in

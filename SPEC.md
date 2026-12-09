@@ -8309,8 +8309,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   - they are children of one parent station (a multi-bay center);
   - they are within `COLOCATED_M` (3 m), whatever their names: one corner in several feeds, or a
     station complex's several parents. Midtown Manhattan: 78 icons become 55;
-  - they share a `Transitous.stopKey` within `PAIR_MERGE_M` (160 m), because US GTFS names both
-    curbs alike and has no direction field. Direction-suffixed names never merge;
+  - they share a `Transitous.stopKey` within `PAIR_MERGE_M` (160 m), and both or neither are
+    metro or rail stops, because US GTFS names both curbs alike and has no direction field. A
+    tram stop pairs with the bus stop of its name. Direction-suffixed names never merge;
   - both are stations (a metro or train mode, `Transitous.isStation`) and share a
     `Transitous.stationKey` within `STATION_MERGE_M` (160 m): one station in feeds that share no
     ids. London's national rail feed has Highbury & Islington (Overground, Great Northern) and the
@@ -8346,8 +8347,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   28 m from Powell, which both feeds already list beside Powell; Hammersmith's and Edgware Road's
   two stations each, one feed's. Over the 34 boxes the link made 59 icons into 28, each one
   station, and split none; with the dial off the groups are those of the other links alone.
-- A bus stop never takes the station links, so one named for a station ("Highbury & Islington
-  Station") keeps its own icon (issue #999).
+- A bus stop never takes the station links or the same-name link to a station, so one named for
+  a station ("Highbury & Islington Station", or Shepherd's Bush's "Shepherd's Bush (Central Line)",
+  the name of one of the station's own platforms) keeps its own icon (issue #999).
 - A stop with no modes has nothing calling at it, such as an entrance or a generic node (GTFS
   location types 2 and 3). It is left out and links nothing, so a station's entrances can neither
   draw icons nor chain two stations. In `map/stops` replies over five London boxes (Highbury,
