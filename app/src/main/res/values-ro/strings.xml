@@ -1723,4 +1723,7 @@
     <string name="toll_warn_avoid">Evită taxele de drum în această călătorie</string>
     <string name="toll_warn_continue">Continuă</string>
     <string name="toll_warn_dont_ask">Nu mai întreba încă o dată</string>
+    <string name="settings_area_confirm_region_outlines">De asemenea, vei primi %1$s pentru indicații de orientare off-line, locații și harta dincolo de această zonă: aproximativ %2$s, plus aproximativ %3$s din contururile clădirilor. Acestea sunt disponibile doar ca regiune întreagă.</string>
+    <string name="navservice_channel_car_name">Conectare la mașină</string>
+    <string name="navservice_car_title">Conectat la mașina ta</string>
 </resources>
