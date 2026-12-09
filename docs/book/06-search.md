@@ -263,8 +263,10 @@ says Google is not answering searches right now. For the next `searchRefusalHold
 search, suggestion and next page goes straight there without asking Google, so typing does not
 add to the count that got the phone refused. An empty answer from Google is not a refusal and
 still reads "No results". The open search gets 6 s there (`openSearchWaitMs`); a slow or dead
-Photon no longer holds the list for the shared client's 12 s. The car's search answers a refused
-or failed search the same way
+Photon no longer holds the list for the shared client's 12 s. Vela's own places count there only
+around the point searched, a name as a kind of place, and so do the open search's hits for a kind
+of place, so a downloaded region or a town across the country does not answer. The car's search
+answers a refused or failed search the same way
 ([chapter 10](10-android-auto.md)). The rules are in
 [SPEC 5.6](../../SPEC.md#when-google-refuses-a-search).
 

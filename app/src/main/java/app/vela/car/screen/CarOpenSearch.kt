@@ -25,6 +25,10 @@ internal object CarOpenSearch {
     /** An open search row this close to one of Vela's own with the same name is that place (the phone's 120 m). */
     const val SAME_PLACE_M = 120.0
 
+    /** Vela's own places count this close to the car, a name as a kind of place: the reach the
+     *  offline search gives a kind of place (`OfflineRank.CATEGORY_MAX_M`). */
+    const val AREA_M = OfflineRank.CATEGORY_MAX_M
+
     /** The answer for [query] around [near]. [stream] reads the places archive over the network
      *  where none is downloaded, as a submitted search does; typing reads the downloaded files only. */
     suspend fun find(deps: CarDeps, query: String, near: LatLng?, stream: Boolean): List<Place> {
@@ -35,17 +39,20 @@ internal object CarOpenSearch {
             android.util.Log.i("VelaSearch", "car open search: own data ${own.size} in ${t1 - t0} ms, open search not asked")
             return own
         }
+        // A kind of place is wanted around the car: the open search's far hits of it are dropped.
         val open = app.vela.data.OpenSearchWait.places(deps.mapDataSource, query, near, near)
+            .let { if (OfflineRank.isCategoryQuery(query)) OfflineRank.within(it, near, AREA_M) else it }
         android.util.Log.i("VelaSearch", "car open search: own data ${own.size} in ${t1 - t0} ms, open search ${open.size} in ${android.os.SystemClock.elapsedRealtime() - t1} ms")
         return merge(own, open)
     }
 
-    /** The place packs with the places archive, and the downloaded addresses for an address. */
+    /** The place packs with the places archive within [AREA_M] of the car, and the downloaded
+     *  addresses for an address. */
     private suspend fun own(deps: CarDeps, query: String, near: LatLng?, stream: Boolean): List<Place> {
         val archive = near?.let {
             runCatching { PlacesArchiveSearch.around(deps.placesStore, deps.archiveHttp, query, it, stream) }.getOrDefault(emptyList())
         }.orEmpty()
-        val pois = runCatching { deps.offlinePois.search(query, near, extra = archive) }.getOrDefault(emptyList())
+        val pois = OfflineRank.within(runCatching { deps.offlinePois.search(query, near, extra = archive) }.getOrDefault(emptyList()), near, AREA_M)
         val addrs = if (OfflineAddressStore.looksLikeAddress(query)) {
             runCatching { deps.offlineAddresses.geocode(query, near, limit = 4) }.getOrDefault(emptyList())
         } else emptyList()

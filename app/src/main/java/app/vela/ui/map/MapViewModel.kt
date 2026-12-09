@@ -3340,7 +3340,7 @@ class MapViewModel @Inject constructor(
         // its own, as Google's does ("eiffel tower" from the whole world goes to Paris,
         // issue #652) instead of framing pins on three continents.
         val t0 = System.currentTimeMillis()
-        val local = googleFreeLocal(q, near)
+        val local = googleFreeLocal(q, near, viewSpanM)
         val localMs = System.currentTimeMillis() - t0
         // A NAME that Vela's own data finds near the view is answered from it alone
         // (issue #647): the open geocoder is two requests to a public server, took
@@ -3360,7 +3360,9 @@ class MapViewModel @Inject constructor(
         val asked = if (bounded) app.vela.core.model.SearchResult(q, app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)))
         else dataSource.searchOpen(q, near, rankFrom = rankBias(near))
         return asked.let { r ->
-            val open = r.places.filterNot { p ->
+            // A kind of place keeps to the area searched, the open search's hits too.
+            val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
+            val open = (if (category) app.vela.core.data.OfflineRank.within(r.places, near, areaM) else r.places).filterNot { p ->
                 local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 }
             }
             // Zoomed out, the geocoder's ranking (fame, importance) leads: a landmark is
@@ -3376,9 +3378,13 @@ class MapViewModel @Inject constructor(
     }
 
     /** Search without Google: Vela's own places (downloaded, or streamed where nothing is) and the
-     *  place packs, ranked together. */
-    private suspend fun googleFreeLocal(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {
-        runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near, stream = true)) }.getOrDefault(emptyList())
+     *  place packs, ranked together, within the area searched: `OfflineRank.CATEGORY_MAX_M` (100 km)
+     *  of the search point, or half the view when that is wider, a name as a kind of place. */
+    private suspend fun googleFreeLocal(q: String, near: LatLng?, viewSpanM: Double? = null): List<Place> = withContext(Dispatchers.IO) {
+        val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
+        app.vela.core.data.OfflineRank.within(
+            runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near, stream = true)) }.getOrDefault(emptyList()), near, areaM,
+        )
     }
 
     private suspend fun offlineSearch(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {

@@ -6219,6 +6219,15 @@ when the feature ids match. Two requests at most.
   downloaded and read from the files while typing, and the downloaded addresses for an address),
   alone for a kind of place or for a name within `NEAR_M` (3 km) of the car, else followed by
   the open search's rows that are not one of them (the same name within `SAME_PLACE_M`, 120 m).
+- Vela's own places answer such a search only around the point searched (`OfflineRank.within`), a
+  name as a kind of place: on the phone within `CATEGORY_MAX_M` (100 km) of the search point, or
+  half the view when that is wider (`googleFreeLocal`, with Google off too), on the car within
+  `CarOpenSearch.AREA_M` (the same 100 km) of the car, also when Google answers nothing and the
+  packs are read. The open search's hits for a kind of place keep to the same area; a far name
+  still comes from it. Without the area, a downloaded region on the far side of the country
+  answered a name typed on the car, and the car's EV chip listed charging stations states away.
+  The EV chip's query is a kind of place as a whole (`ev charging station`), as every chip's must
+  be. The phone's offline search still cuts only a kind of place.
 - The open search answers a refused search, and on the car a failed one, within `openSearchWaitMs`
   (`OpenSearchWait`, 6 s); after that the search answers without it. Through the shared client
   it waited out the client's 12 s call timeout before the list said nothing was found. The request

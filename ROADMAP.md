@@ -721,6 +721,12 @@ Each says what a check would look at. Take one off the list when it has been see
   with the parking button off, a drive started on the phone while the card is up, and a real
   head unit. The host hides the card's buttons a few seconds after the arrival until the screen
   is touched, as it hides the drive's.
+- Search when Google refuses (SPEC 5.6, `openSearchWaitMs`, `OfflineRank.within`): on the Desktop
+  Head Unit at 1280 by 720 in Davis with `searchRefusalSim`, the dial at 1 s ended a car search
+  after 1001 ms with "Search isn't working right now", a typed name no longer listed a downloaded
+  region's places across the country, and the EV chip no longer listed charging stations states
+  away; the phone's Coffee chip answered from Davis. Not seen: the open search's hits for a kind
+  of place cut to the area (Photon was not answering), and the phone's wait ending a search.
 - The car map follows "Road behind you" (`CarPieceSlots`, SPEC 10.6): seen on the Desktop Head
   Unit with both settings on the live map and on snapshots, paused, and with a car connected
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the

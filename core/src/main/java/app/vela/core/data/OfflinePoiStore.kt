@@ -184,6 +184,8 @@ class OfflinePoiStore @Inject constructor(
             "petrol station" to listOf("fuel"),
             "charging" to listOf("charging station"),
             "ev charging" to listOf("charging station"),
+            "ev charging station" to listOf("charging station"),
+            "charging station" to listOf("charging station"),
             "coffee" to listOf("cafe", "coffee"),
             "cafe" to listOf("cafe"),
             "food" to listOf("restaurant", "fast food"),

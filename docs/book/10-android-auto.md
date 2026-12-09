@@ -429,8 +429,10 @@ An empty answer from Google sends typed search to the downloaded place packs and
 When Google refuses a search or the reply fails, with no signal too, nearby and typed search
 answer as the phone does without Google ([chapter 6](06-search.md)): Vela's own places from the
 packs and the places archive, then for a name or an address the open search. The rows follow a
-line that says they are from open map data. With nothing found the list says search is not
-working right now, because "Nothing found nearby" would say the places are not there.
+line that says they are from open map data. Vela's own places count within 100 km of the car,
+names too, and so do the open search's hits for a kind of place, so a downloaded region elsewhere
+never answers. With nothing found the list says search is not working right now, because
+"Nothing found nearby" would say the places are not there.
 
 The route preview passes the avoid settings to the directions call and waits up to 15 s for a
 first fix. A search or nearby result that is a Google place is asked for as the place, so the

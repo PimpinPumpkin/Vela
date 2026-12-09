@@ -11,8 +11,8 @@ class OfflineCategoryKeywordsTest {
     private fun kw(q: String) = OfflinePoiStore.categoryKeywords(q)
 
     @Test fun chipQueriesExpand() {
-        // The chip queries in app/.../ui/QuickCategories.kt. "EV charging station" and the fuel
-        // query expand word by word in search(), so they are checked through their words.
+        // The chip queries in app/.../ui/QuickCategories.kt, each a kind of place as a whole, so a
+        // search that reads the packs keeps it to the area (OfflineRank.CATEGORY_MAX_M).
         mapOf(
             "Restaurants" to "restaurant",
             "Coffee" to "cafe",
@@ -23,6 +23,7 @@ class OfflineCategoryKeywordsTest {
             "Hotels" to "hotel",
             "Bars" to "bar",
             "charging" to "charging station",
+            "EV charging station" to "charging station",
             "Parking" to "parking",
             "Pharmacy" to "pharmacy",
             "ATMs" to "atm",

@@ -20,6 +20,12 @@ object OfflineRank {
 
     fun isCategoryQuery(query: String): Boolean = OfflinePoiStore.categoryKeywords(query.trim()).isNotEmpty()
 
+    /** The [rows] within [areaM] of [near], names included: Vela's own places standing in for a
+     *  search Google did not answer, which is a search around that point. A downloaded pack of
+     *  another region answered a chip there from across the country. All of them with no point. */
+    fun within(rows: List<Place>, near: LatLng?, areaM: Double = CATEGORY_MAX_M): List<Place> =
+        if (near == null) rows else rows.filter { it.location.distanceTo(near) <= areaM }
+
     // The accented Latin letters fold spells plainly: Latin-1, Latin Extended-A and B (European
     // languages, Turkish) and the Vietnamese vowels. glob builds its classes from the same ranges.
     private val ACCENTED_LATIN = Regex("[\u00C0-\u024F\u1EA0-\u1EF9]")

@@ -228,7 +228,10 @@ class SearchCarScreen(
     private fun offlineSearch(text: String, near: app.vela.core.model.LatLng?): List<Place> {
         val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(text))
             runCatching { deps.offlineAddresses.geocode(text, near, limit = 4) }.getOrDefault(emptyList()) else emptyList()
-        val pois = runCatching { deps.offlinePois.search(text, near, limit = 12) }.getOrDefault(emptyList())
+        // Places around the car only, as for a search Google refused (CarOpenSearch.AREA_M).
+        val pois = app.vela.core.data.OfflineRank.within(
+            runCatching { deps.offlinePois.search(text, near, limit = 12) }.getOrDefault(emptyList()), near, CarOpenSearch.AREA_M,
+        )
         return (addrs + pois).distinctBy { it.id }
     }
 
