@@ -7505,12 +7505,13 @@ private const val NAV_XLABEL_MIN_CLEAR_M = 26.0 // below this the bubble would s
  *  stations - the one POI class worth glancing at mid-drive (user 2026-07-17); everything else
  *  is clutter over the route. applyData flips the filter with navMode (identity-gated by
  *  lastPoiFuelOnly); ensureLayers seeds the browse form on every style load. */
-private fun applyPoiTierFilters(style: Style, fuelOnly: Boolean) = applyPoiTierFilters(StyleHost(style), fuelOnly)
+private fun applyPoiTierFilters(style: Style, fuelOnly: Boolean) = applyPoiTierFilters(StyleHost(style), fuelOnly, namedOnly = true)
 
 /** The basemap's place icon tiers: vegetation left out, and only fuel during a drive. Takes the
  *  style through [StyleLayers] so the car map runs the same filters. [namedOnly] keeps places
- *  with no name out, as the palette's pass leaves a freshly loaded phone style: the car, whose
- *  tiers are its only place icons, would draw a bare icon for each. */
+ *  with no name out, as the palette's pass leaves a freshly loaded style; the phone and the car
+ *  both pass it, or every filter change (a drive starting or ending) would draw a bare icon for
+ *  each nameless place until the palette ran again. Nameless car parks have their own layer. */
 internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean, namedOnly: Boolean = false) {
     val isPoint = Expression.match(
         Expression.geometryType(), Expression.literal(false),

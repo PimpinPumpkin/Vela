@@ -5476,7 +5476,9 @@ archive whose `rev` is at least `tuning.placesOneSetRev` (20260923; it carries O
 itself), and, outside navigation, when the ambient pool covers the view or several search
 results are up. Over an older archive they stay, or its parks would vanish, and their
 vegetation exclusion (wood, forest, tree, grass, wetland) must not cover park or garden. In
-drive navigation they show fuel only.
+drive navigation they show fuel only. They draw named places only, on the phone and the car
+alike, whenever their filters are set (`applyPoiTierFilters` with `namedOnly`), as the palette
+leaves a freshly loaded style.
 
 Where they hide for the one-set archive or the ambient pool (browsing, at most one marker),
 `vela-osm-parking` shows the basemap's car parks with no name (class `parking`): the bake drops
