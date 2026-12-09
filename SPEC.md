@@ -7979,41 +7979,23 @@ read. This survives a Geofabrik that redirects `-latest.osm.pbf` in a circle or 
 is not there. A `cut:` row's parent is downloaded the same way and the region cut out of it
 (7.2).
 
-A request with no answer (a refused or reset connection, a timeout, HTTP 408, 429 or 5xx) is
-tried four times, 10, 20 and 40 s apart plus up to 9 s at random, so jobs refused together do
-not retry together. A 404 or a redirect loop fails at once, as the redirect walk needs. curl's
-own `--retry` does not retry a refused connection, and `--retry-all-errors` would retry a 404.
-Every request names the build in its User-Agent (`VelaMapsBake/1` and the repository's address)
-rather than curl's default, so a server can tell it from a browser and reach the project.
+A request with no answer (a reset connection, a timeout, HTTP 408, 429 or 5xx) is tried four
+times, 10, 20 and 40 s apart plus up to 9 s at random, so jobs refused together do not retry
+together. A 404 or a redirect loop fails at once, as the redirect walk needs. curl's own `--retry`
+does not retry a refused connection, and `--retry-all-errors` would retry a 404. Every request
+names the build in its User-Agent (`VelaMapsBake/1` and the repository's address) rather than
+curl's default, so a server can tell it from a browser and reach the project.
 
-Geofabrik refuses GitHub's AWS-hosted runners: of 232 refused build jobs read (road features
-2026-11-21 to 23, the other bakes 12-01 to 03), all ran on AWS and none on Azure, and a full
-shard lost 13 to 17% of its jobs that way. A retry from the same address is unlikely to get
-through, so when Geofabrik still gives no answer the region comes from OpenStreetMap France's
-extracts (`download.openstreetmap.fr/extracts`):
+Geofabrik refuses some of GitHub's runners outright: of 232 refused build jobs read (road features
+2026-11-21 to 23, the other bakes 12-01 to 03), all ran on AWS and none on Azure, and a full shard
+lost 13 to 17% of its jobs that way, each refused within a second. Another try from the same
+address gets the same answer, so a refused connection (curl exit 7) is tried once more after 5 to
+9 s and the job then fails. The conductor retries the failed regions as a fresh run, on other
+runners, up to `maxRetries` times. A job that ended green without its region would let the cycle
+count as clean, which is why the places bake fails a region whose extract will not download.
 
-- Unmodified OpenStreetMap data under the ODbL, cut with OSM France's own polygons and updated
-  daily. The eight files checked on 2026-12-05 were all less than a day old.
-- The path is Geofabrik's with `australia-oceania` as `oceania`, a US state under `us-south`,
-  `us-west`, `us-midwest` or `us-northeast`, and the name as it is or with underscores for
-  hyphens. 262 of the catalog's 458 Geofabrik rows have a path there (2026-12-05). Delaware,
-  Bayern and Geofabrik's parts of a state do not, and a region with no path fails as before.
-- The region's polygon is `polygons/<path>.poly` on the same host. Each edge of its box must be
-  within 0.5 degrees, or a tenth of the region's size, of the box of the region's polygon in
-  `app/src/main/assets/region_polys.json`. Otherwise the file is another area under the same
-  name (the mirror's `asia/indonesia/papua` is one province, 5 degrees short of Geofabrik's on
-  the west) and is not used.
-- The mirror's files carry no box in the header, so the file is cut again with that polygon,
-  `--strategy smart --set-bounds`, and the bakes read the polygon's box. The cut needs disk for
-  two copies of the extract. On Djibouti it kept every object, the mirror's polygon took in 1%
-  more nodes than Geofabrik's, and the road feature filter found the same 117 nodes in both.
-- A dated file (`PBF_DATE`) has no mirror. A `cut:` parent can come from the mirror and is cut
-  with the same polygon.
-- `PBF_GEOFABRIK=<base>` and `PBF_MIRROR=<base>` replace the two hosts, for a test.
-
-When no source answers, the job fails. The conductor retries the region on a fresh runner,
-usually one Geofabrik answers. A green job would let the cycle count as clean without the
-region, which is why the places bake fails a region whose extract will not download.
+A run started by hand is not one the conductor settles, so its failed regions wait for their
+job's next cycle. `PBF_GEOFABRIK=<base>` replaces Geofabrik's host, for a test.
 
 ### 7.4 Download discipline
 

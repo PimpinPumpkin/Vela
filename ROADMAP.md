@@ -710,9 +710,6 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Data, releases and settings
 
-- Region downloads retry and fall back to OpenStreetMap France's extracts when Geofabrik refuses
-  the runner (SPEC 7.3): not yet run on GitHub, and whether `download.openstreetmap.fr` answers
-  those runners is not known.
 - The places bake's one row per business (#742) and single-supplier rule (#914, SPEC 5.2) are in
   the archives baked in December: not looked at on a phone. The corrections list
   (`tools/places-corrections.csv`) is empty.

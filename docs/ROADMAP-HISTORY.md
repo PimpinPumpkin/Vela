@@ -604,6 +604,9 @@ Once listed as dead and since fixed. Do not trust older notes that say otherwise
   apart. The render-time coverage gate also has to stay while the online basemap is
   OpenFreeMap's.
 - Parcels. Per-county scraping, a backend and mixed licenses. Out of scope.
+- OpenStreetMap France's extracts as a second source when Geofabrik refuses a runner. Their
+  robots.txt asks automated clients not to download, so the bakes do not use it. A refused job
+  fails fast and the conductor retries it on another runner (SPEC 7.3).
 - Bulk map features from public Overpass, per viewport. Nominatim's maintainer asked Vela
   off public Overpass for bulk work. Road features are baked per region, and any remaining
   query goes through `OverpassEndpoints.run`.

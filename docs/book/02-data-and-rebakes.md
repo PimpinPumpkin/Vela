@@ -145,10 +145,8 @@ and a last job publishes the manifest. The rules that keep a bake from failing:
   Geofabrik's listings (in the region's own folder, or beside its `-latest` file) when it must,
   and cuts a region out of a bigger extract (below).
 - A request with no answer is tried four times, 10, 20 and 40 s apart plus a random few seconds.
-  Geofabrik refuses GitHub's AWS-hosted runners, so when it still does not answer, the region
-  comes from OpenStreetMap France's extracts, cut again with their polygon to give the file a
-  box. That covers 262 of the catalog's 458 Geofabrik rows. Any other region fails and the
-  conductor retries it on another runner
+  Geofabrik refuses some of GitHub's runners outright, so a refused connection is tried only once
+  more and the job fails. The conductor retries the region on another runner
   ([SPEC 7.3](../../SPEC.md#73-freshness)).
 - The places bake fails a region whose OpenStreetMap extract will not download, so the release
   keeps its last archive and the conductor retries it. A region is never published without
