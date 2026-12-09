@@ -58,7 +58,9 @@ of the destination, so leaving Vela at a light saves nothing. Each of these also
 to have stood still after the drive and a fix under two minutes old within 25 m of where it
 stopped. "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which
 works with Vela closed. It asks for Nearby devices, to tell a car from headphones, and for
-location all the time. The rules are in
+location all the time. A drop while Vela's last fix, under 5 s old, shows the car moving saves
+nothing. After an older one, such as a drive ended before the car parked, a new fix decides.
+The rules are in
 [SPEC 5.7](../../SPEC.md#57-saved-places-lists-parking-and-imports).
 
 ## Where the data comes from

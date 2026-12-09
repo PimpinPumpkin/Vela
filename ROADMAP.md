@@ -712,7 +712,8 @@ Each says what a check would look at. Take one off the list when it has been see
 
 - Save where I park (`AutoParking`, `ParkWatch`): walking off for real, an Android Auto
   disconnect, a car's Bluetooth (which class its unit reports), the spot from the new fix kept and
-  a stop from before Vela went away not saved, and how often a stop that is not parking is saved.
+  a stop from before Vela went away not saved, a Bluetooth drop after a drive ended while the car
+  still moved saving from the new fix, and how often a stop that is not parking is saved.
 
 ### Open from the October 2026 audit
 

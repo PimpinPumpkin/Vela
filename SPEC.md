@@ -6419,8 +6419,11 @@ the shared 12 s timeout cuts it off.
   it on asks for Nearby devices (`BLUETOOTH_CONNECT`, Android 12 and up, needed to read the class;
   refused leaves it off), then location all the time (`ACCESS_BACKGROUND_LOCATION`; refused
   leaves it on, saving only from what Vela saw). `carBluetoothGone`: the drive Vela saw decides
-  first (a spot by the leave rule, nothing if the car was last seen faster than a walk); with no
-  fix of its own, the system's last GPS fix if under `BT_FRESH_S` (30 s) old, else a new one within
+  first (a spot by the leave rule, nothing if its last fix, under `parkBtMovingSec`
+  (`ParkWatch.MOVING_FRESH_S`, 5 s) old, was faster than a walk). An older moving fix is from
+  before Vela stopped getting fixes, such as a drive ended while the car still moved, and is
+  treated as no fix: the car may have parked since. With no fix of its own that decides, the
+  system's last GPS fix if under `BT_FRESH_S` (30 s) old, else a new one within
   `BT_FIX_TIMEOUT_MS` (8 s), falling back to the last fix under `BT_LAST_FIX_MAX_S` (120 s), at
   `BT_MAX_ACC_M` (50 m) or better and slower than a walk. The first answer decides
   (`SaveOnce`): a new fix that comes in time is the only one saved, and one that is moving saves
@@ -10500,6 +10503,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
 | `overpassOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Overpass request; every caller gets null, as when every mirror failed |
 | `paintedRoads` | 0 | 1 or 2, else off | adb-only | `VelaMapView.kt` | the painted-roads test layers: 1 the baked file, 2 built on the phone |
+| `parkBtMovingSec` | 5 (`ParkWatch.MOVING_FRESH_S`) | 1 to 120 | remote+adb | `AutoParking.kt` | a moving fix of Vela's this fresh when the car's Bluetooth drops is a glitch mid-drive and saves nothing; an older one leaves it to a new fix |
 | `parkBtTest` | 0 | switch | adb-only | `CarBluetoothReceiver.kt` | lets a test broadcast run the parking save path |
 | `photoDatesRpc` | 1 | switch | remote+adb | `MapViewModel.kt` | 0 stops the request for a place's photo dates |
 | `photosCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's photos are reused before a reopen asks again |

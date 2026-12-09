@@ -61,10 +61,11 @@ class ParkWatch {
         }
     }
 
-    /** Whether the last fix, under [LEAVE_MAX_AGE_S] old at [tSec], was faster than a walk: a leave
-     *  signal now (a Bluetooth glitch mid-drive) is not parking. */
-    fun movingAt(tSec: Double): Boolean =
-        !lastT.isNaN() && tSec - lastT <= LEAVE_MAX_AGE_S && lastSpeed >= WALK_MAX_MPS
+    /** Whether the last fix, under [freshS] old at [tSec], was faster than a walk: the car is moving
+     *  now, and a leave signal (a Bluetooth glitch mid-drive) is not parking. An older moving fix
+     *  only says where the car was when Vela stopped getting fixes; it may have parked since. */
+    fun movingAt(tSec: Double, freshS: Double = MOVING_FRESH_S): Boolean =
+        !lastT.isNaN() && tSec - lastT <= freshS && lastSpeed >= WALK_MAX_MPS
 
     /** Whether steps are wanted: a drive is on record and the car stands still. */
     val parked: Boolean get() = drove && stillAt != null
@@ -125,6 +126,9 @@ class ParkWatch {
         const val LEAVE_NEAR_M = 25.0
         /** A leave signal more than this after the last fix knows nothing about where the car is. */
         const val LEAVE_MAX_AGE_S = 120.0
+        /** A moving fix this fresh means the car is moving now ([movingAt]). Vela gets a fix a
+         *  second while it gets any. */
+        const val MOVING_FRESH_S = 5.0
         /** A drive this long ago with no stop since is forgotten. */
         const val DROVE_FORGET_S = 1800.0
     }

@@ -87,7 +87,27 @@ class ParkWatchTest {
         val (_, t) = drive(w, 60)
         assertNull(w.onLeave(t + 0.5))
         assertTrue(w.movingAt(t + 0.5))
-        assertFalse(w.movingAt(t + ParkWatch.LEAVE_MAX_AGE_S + 1)) // too old to say
+        assertFalse(w.movingAt(t + ParkWatch.MOVING_FRESH_S + 1)) // too old to say
+    }
+
+    @Test fun `a fresh moving fix blocks the Bluetooth save`() {
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        w.onFix(t + 1, end.destinationPoint(4.6, 90.0), 4.6)
+        assertNull(w.onLeave(t + 3))
+        assertTrue(w.movingAt(t + 3))
+        assertTrue(w.movingAt(t + 61, freshS = 120.0)) // the dial set wide blocks as before
+    }
+
+    @Test fun `a moving fix a minute old does not block the Bluetooth save`() {
+        // The drive was ended with the car still moving and Vela left the screen: no fixes while
+        // the car parks. Its Bluetooth drops a minute later. The last fix says where the car was,
+        // not that it is moving now, so a new fix decides.
+        val w = ParkWatch()
+        val (end, t) = drive(w, 60)
+        w.onFix(t + 1, end.destinationPoint(4.6, 90.0), 4.6)
+        assertNull(w.onLeave(t + 61))
+        assertFalse(w.movingAt(t + 61))
     }
 
     @Test fun `a leave long after the last fix saves nothing`() {
