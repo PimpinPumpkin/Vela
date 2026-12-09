@@ -541,7 +541,7 @@
     <string name="car_along_route">Pesquisar ao longo da rota</string>
     <string name="car_along_none">Nada encontrado por perto</string>
     <string name="car_stop_added">Adicionado como próxima paragem: %1$s</string>
-    <string name="car_no_route">Sem rota, verifique a localização</string>
+    <string name="car_no_route">Sem rota, verifique a localização.</string>
     <string name="map_parking_saved">Estacionamento guardado</string>
     <string name="map_parking_no_fix">A aguardar a localização</string>
     <string name="map_parking_cleared">Estacionamento removido</string>
@@ -642,7 +642,7 @@
     <string name="settings_map_colors">Cores do mapa</string>
     <string name="settings_map_colors_modern">Moderno</string>
     <string name="settings_map_colors_classic">Clássico</string>
-    <string name="settings_map_colors_hint">Moderno segue a paleta atual do Google Maps. Clássico é o visual anterior do Vela: estradas brancas, autoestradas amarelas, verdes fortes.</string>
+    <string name="settings_map_colors_hint">Moderno segue a paleta atual da aplicação Google. Clássico é o visual anterior do Vela: estradas brancas, autoestradas amarelas, verdes fortes. Contraste é um mapa noturno com ruas quentes sobre terreno ardósia, para uma vista rápida; de dia desenha como Moderno.</string>
     <string name="map_parking_find">Encontrar o meu carro</string>
     <string name="map_parking_move_here">Mover estacionamento para aqui</string>
     <string name="map_parking_earlier">Locais anteriores</string>
@@ -666,7 +666,7 @@
     <string name="settings_topography_hint">Sombreia colinas e montanhas no mapa. Desativado por padrão.</string>
     <string name="map_layers">Camadas</string>
     <string name="settings_layers_button">Mostrar botão de camadas</string>
-    <string name="settings_layers_button_hint">O botão do mapa para satélite, trânsito, transporte e terreno.</string>
+    <string name="settings_layers_button_hint">O botão no mapa que escolhe o aspeto do mapa, alterna satélite, trânsito, transportes, partilha de bicicletas, terreno, edifícios 3D e ícones de lugares, e abre o modo de condução.</string>
     <plurals name="topcard_more_stops">
         <item quantity="one">mais %d paragem</item>
         <item quantity="many">mais %d paragens</item>
@@ -681,7 +681,7 @@
     <string name="settings_hub_map_sub">Trânsito, transportes, camadas, edifícios 3D</string>
     <string name="settings_hub_navigation_sub">Orientação, câmaras, verificações ao vivo</string>
     <string name="settings_hub_voice_sub">Instruções faladas e vozes</string>
-    <string name="settings_hub_search_sub">Pesquisa por voz e modelos de fala</string>
+    <string name="settings_hub_search_sub">Pesquisa por voz, modelos de fala e botões de pesquisa rápida</string>
     <string name="settings_hub_offline_sub">Mapas offline, rotas, lugares</string>
     <string name="settings_hub_saved_sub">As suas listas, exportar, histórico de estacionamento</string>
     <string name="settings_hub_privacy_sub">O que a Google recebe, limpar histórico</string>
@@ -690,8 +690,8 @@
     <string name="settings_theme_amoled">Preto AMOLED</string>
     <string name="place_review_more">Mais</string>
     <string name="place_review_less">Menos</string>
-    <string name="settings_traffic_lights">Orientação por semáforos</string>
-    <string name="settings_traffic_lights_hint">Referencias faladas: passe o semaforo e vire. So ingles, desligado por padrao.</string>
+    <string name="settings_traffic_lights">Semáforos e sinais de paragem nas indicações</string>
+    <string name="settings_traffic_lights_hint">Nomeia o semáforo ou o sinal de paragem na hora de virar: \"no semáforo, vire à direita\", \"no sinal de paragem, vire à esquerda\". Não em todos os idiomas.</string>
     <string name="map_asr_downloading">Baixando o micro Vela Voice · %1$d %%</string>
     <string name="map_asr_installing">Instalando o micro Vela Voice…</string>
     <string name="map_asr_waiting">Micro Vela Voice · aguardando a voz Vela</string>
@@ -863,7 +863,7 @@
     <string name="nav_stop_offer_remove">Remover paragem</string>
     <string name="settings_google_session">Sessão da Google</string>
     <string name="settings_block_google_telemetry">Bloquear a telemetria das páginas da Google</string>
-    <string name="settings_block_google_telemetry_hint">As páginas da Google reportam sobre si mesmas: pings de registo e pedidos em segundo plano da barra da conta. Nada do que a Vela mostra precisa deles. São enviados por predefinição porque, para a Google, um navegador que nunca os envia parece-se menos com uma pessoa, e isso conta para decidir se a sua sessão recebe a vista limitada. Ative isto para lhes responder no próprio telemóvel.</string>
+    <string name="settings_block_google_telemetry_hint">A Vela nunca permite que as páginas do Google enviem os seus pings de registo nem pedidos de anúncios. Ative isto para também responder às chamadas em segundo plano da barra de conta no telemóvel.</string>
     <string name="settings_google_session_limited">Neste momento a Google está a dar a este telemóvel uma vista limitada: menos fotos por página, sem horas de maior movimento em alguns locais, e Mais avaliações não carrega nada. Normalmente passa sozinho ao fim de algum tempo. Uma sessão nova também começa limitada, por isso iniciar uma raramente ajuda.</string>
     <string name="place_limited_view">A Google está a mostrar uma vista limitada neste momento, por isso podem faltar aqui as horas de maior movimento e mais avaliações.</string>
     <string name="settings_google_session_hint">A Google reconhece este telemóvel por um cookie, por isso o que a Vela pesquisa enquanto ele dura pode ser ligado entre si, sem nenhum nome nem conta. Iniciar uma nova sessão limita isso. Uma sessão nova recebe da Google uma vista mais curta durante algum tempo (menos avaliações, sem horas de maior movimento em alguns locais).</string>
@@ -966,7 +966,7 @@
     <string name="settings_voice_volume_normal">Normal</string>
     <string name="settings_voice_volume_louder">Mais alto</string>
     <string name="settings_voice_volume_loudest">Máximo</string>
-    <string name="settings_voice_volume_hint">Com que volume as indicações faladas tocam por cima do que está a ouvir. Os níveis mais altos aplicam-se à voz Vela; as vozes do sistema só podem ficar mais baixas.</string>
+    <string name="settings_voice_volume_hint">Com que volume as indicações por voz tocam por cima da multimédia, com a voz do Vela ou uma voz do seu telemóvel.</string>
     <string name="place_avoid_not_honored">Estas rotas podem ainda usar portagens, autoestradas ou ferries: não foi possível contactar a Google para as evitar, e o planeador de rotas aberto não consegue. Numa área transferida a Vela evita-as offline.</string>
     <string name="settings_asr_engines_title">Motor de reconhecimento no dispositivo</string>
     <string name="voice_capture_examples_title">Coisas que pode dizer</string>
@@ -1302,7 +1302,7 @@
     <string name="settings_pip_turn_card_hint">Durante a navegação em picture-in-picture, mostra a próxima curva num cartão no topo e o tempo restante em baixo. Desligado: uma só barra em baixo com a estrada, a distância até à curva e a hora de chegada, como o mini mapa da Google.</string>
     <string name="cat_menu">Categorias</string>
     <string name="settings_category_chips">Atalhos de categorias</string>
-    <string name="settings_category_chips_hint">Os atalhos Restaurantes, Café, Combustível… por baixo da barra de pesquisa. Um botão junta-os num menu.</string>
+    <string name="settings_category_chips_hint">Os atalhos Restaurantes, Café, Combustível… por baixo da barra de pesquisa. Um botão junta-os num menu. Quais aparecem e em que ordem está em Pesquisa.</string>
     <string name="settings_category_chips_row">Fila</string>
     <string name="settings_category_chips_button">Um botão</string>
     <string name="settings_category_chips_hidden">Ocultos</string>
@@ -1420,8 +1420,8 @@
     <string name="settings_map_look_bright">Bright</string>
     <string name="settings_map_look_positron">Positron</string>
     <string name="settings_map_look_fiord">Fiord</string>
-    <string name="settings_map_look_dark">Escuro</string>
-    <string name="settings_map_look_hint">Vela é o estilo Liberty do OpenFreeMap com cores, ícones e larguras de estradas próprias do Vela. Os outros são os estilos Claro, Positron, Fiord e Dark do OpenFreeMap, tal como vêm nas suas versões originais; Fiord e Dark são escuros independentemente do tema.</string>
+    <string name="settings_map_look_dark">Black</string>
+    <string name="settings_map_look_hint">Vela é o estilo Liberty do OpenFreeMap com cores, ícones e larguras de estradas próprias do Vela. Os outros são o Bright, o Positron, o Fiord e o Black (o estilo Dark) do OpenFreeMap, tal como vêm; o Fiord e o Black são escuros qualquer que seja o tema.</string>
     <string name="settings_map_data_fuel_gb">Os preços dos combustíveis no Reino Unido são provenientes do Fuel Finder do governo britânico, republicado por matthewgall/fuelfinder-archive no GitHub. Contém informações do setor público licenciadas sob a Licença de Governo Aberto v3.0.</string>
     <string name="settings_map_data_ogl_button">Licença Open Government</string>
     <string name="place_fuel_updated_today">Atualizado hoje</string>
@@ -1444,7 +1444,7 @@
     <string name="link_trip_start_title">Ponto de partida não encontrado</string>
     <string name="link_trip_pick_start">Escolher um ponto de partida</string>
     <string name="link_trip_start_here">Começar onde me encontro</string>
-    <string name="link_trip_fix">Afixar</string>
+    <string name="link_trip_fix">Corrigir</string>
     <plurals name="link_trip_places_missing">
         <item quantity="one">%1$d local não encontrado</item>
         <item quantity="many">%1$d locais não encontrados</item>
@@ -1537,7 +1537,7 @@
     <string name="settings_trip_save_phone">Guardar no telemóvel</string>
     <string name="settings_trip_saved">Guardou o registo completo</string>
     <string name="settings_road_numbers">Números de estrada primeiro</string>
-    <string name="settings_road_numbers_hint">Uma estrada com número de rota é identificada pelo número, não por um nome como Pearl Harbor Memorial Expressway. Por baixo da seta, no ecrã do carro e nas direções do próximo percurso.</string>
+    <string name="settings_road_numbers_hint">Uma estrada com número de rota é identificada pelo número, não por um nome como Dwight D. Eisenhower Highway. Por baixo da seta, no ecrã do carro e nas direções do próximo percurso.</string>
     <string name="settings_lists_import_is_places">Esse ficheiro contém locais guardados, não listas. Importe-o em Definições &gt; Locais guardados &gt; Importar.</string>
     <string name="settings_trip_batch_saved">Guardou os registos completos</string>
     <string name="welcome_trips_title">As suas conduções</string>
@@ -1640,7 +1640,7 @@
     <string name="place_bike_share_no_rentals">Sem aluguéis agora</string>
     <string name="place_bike_share_no_returns">Sem devoluções agora</string>
     <string name="place_bike_share_closed">Fora de serviço</string>
-    <string name="place_bike_share_ebike">E-bike</string>
+    <string name="place_bike_share_ebike">Bicicleta eléctrica</string>
     <string name="place_bike_share_at">%1$s em %2$s</string>
     <string name="place_bike_share_none">Sem viagem de bicicletas partilhadas para este agora</string>
     <string name="place_bike_share_no_stops">As bicicletas partilhadas ainda não aceitam paragens</string>
@@ -1685,7 +1685,7 @@
     <string name="car_alt_graphene_auto">Gearslip feito para GrapheneOS, sem relatórios de utilização.</string>
     <string name="car_alt_mycar">Gearslip com funcionalidades extra.</string>
     <string name="car_check_listing_title">Listar a Vela no Android Auto</string>
-    <string name="car_check_king_title">King Installer</string>
+    <string name="car_check_king_title">Instalador King Installer</string>
     <string name="car_check_king_body">Pode instalar a Vela de modo que o Android Auto a liste. Isso funciona, mas exige vários passos, e uma atualização pode significar repeti-los.</string>
     <string name="car_check_auto_yes">O Android Auto está instalado</string>
     <string name="car_check_auto_no">O Android Auto não está instalado</string>
@@ -1730,8 +1730,8 @@
     </plurals>
     <plurals name="settings_location_test_minutes">
         <item quantity="one">%d min</item>
-        <item quantity="many">%d min</item>
-        <item quantity="other">%d min</item>
+        <item quantity="many">%d mins</item>
+        <item quantity="other">%d mins</item>
     </plurals>
     <plurals name="place_bike_share_bikes">
         <item quantity="one">%d bicicleta</item>
@@ -1745,8 +1745,8 @@
     </plurals>
     <plurals name="place_bike_share_updated_min">
         <item quantity="one">Atualizado há %d min</item>
-        <item quantity="many">Atualizado há %d min</item>
-        <item quantity="other">Atualizado há %d min</item>
+        <item quantity="many">Atualizado há %d mins</item>
+        <item quantity="other">Atualizado há %d mins</item>
     </plurals>
     <plurals name="settings_backup_confirm_text">
         <item quantity="one">As tuas definições passam a ser as do ficheiro (%1$d definição guardada). Qualquer definição que o ficheiro tenha por predefinição volta à predefinição. Depois, o Vela reinicia.</item>
