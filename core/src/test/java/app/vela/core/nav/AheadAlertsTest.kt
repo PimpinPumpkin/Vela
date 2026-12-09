@@ -45,6 +45,20 @@ class AheadAlertsTest {
         }
     }
 
+    // A simulated fix timed by the wall clock, then real fixes on the boot clock: the real ones
+    // still run (they read as older, and were dropped until the process restarted).
+    @Test fun `fixes on another clock after a wall clock fix still run`() {
+        val r = Rig(plates = listOf(north(900.0)))
+        val wall = fix(0).let { AheadAlerts.Fix(it.at, 1.78e9, it.speedMps, it.bearingDeg, it.limitKmh, it.nowMs) }
+        r.feed(0, wall, AheadAlerts.Mode.FREE, cameras)
+        for (i in 1..40) r.feed(i, fix(i), AheadAlerts.Mode.FREE, cameras)
+        assertTrue("real fixes scan again", r.scans > 0)
+        // A repeat of the same fix from the other feed is still dropped.
+        val before = r.scans
+        r.feed(40, fix(40), AheadAlerts.Mode.FREE, cameras)
+        assertEquals(before, r.scans)
+    }
+
     @Test fun `a plate camera ahead with no route is announced once, inside the lead`() {
         val cam = north(600.0)
         val rig = Rig(plates = listOf(cam))

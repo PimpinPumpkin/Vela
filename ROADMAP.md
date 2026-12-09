@@ -295,11 +295,6 @@ Small items, one pull request each.
   until the style loads again: `applyDark` sets every symbol layer's text and halo colors and
   `applyLight` does not set them back. Seen on the Desktop Head Unit on the live map and on
   snapshots.
-- After Simulate my location is turned off, the speeding and camera alerts from the fixes
-  (`DriveAlerts`) stay silent until the process restarts. A simulated fix carries the wall clock
-  (`time`, no `elapsedRealtimeNanos`), the feeds take that as the fix's time, and `AheadAlerts`
-  drops every later GPS fix, on the boot clock, as older. Seen on the Desktop Head Unit at the
-  Dover fixture; a fresh process gave the alerts.
 - The car map does not follow a map look change while connected; the look loaded with the
   surface stays until the next size change. Offline with a look that was never cached, the
   car gets no style at all, where the phone falls back to the bundled one. A session that

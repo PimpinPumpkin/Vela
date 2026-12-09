@@ -95,7 +95,10 @@ class AheadAlerts {
             lastMode = mode
         }
         if (mode == Mode.OFF) return NOTHING
-        if (fix.tSec <= lastT) return NOTHING
+        // A fix no newer than the last is a repeat from the other feed. One more than a minute
+        // older is another clock (a fix timed by the wall clock, then one by the boot clock): it
+        // starts the timeline over instead of every later fix being dropped as old.
+        if (fix.tSec <= lastT && lastT - fix.tSec < CLOCK_JUMP_S) return NOTHING
         lastT = fix.tSec
         val alerts = ArrayList<Alert>(1)
         if (wants.speeding) {
@@ -190,6 +193,8 @@ class AheadAlerts {
     companion object {
         /** How far the look ahead reaches. */
         const val AHEAD_M = 1200.0
+        /** A fix this much older than the last one is on another clock, not a late repeat. */
+        const val CLOCK_JUMP_S = 60.0
         /** The look ahead's corridor with no route. */
         const val CORRIDOR_M = 60.0
         /** Along a route: the route's own plate camera test ([CameraFacing], 45 m). */

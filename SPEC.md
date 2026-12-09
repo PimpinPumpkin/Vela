@@ -4471,7 +4471,10 @@ one process-wide holder, `DriveAlerts` (`ui/DriveAlerts.kt`; the timing is `:cor
 after `updateSpeedLimit` (`onPhoneFix`) and the car screen's feed each fix it gives the session
 (`VelaCarSession.carFix`, `onCarFix`), so the car gets these alerts with the phone locked and the
 app never opened. Whichever feed comes first binds the shared session and voice. A fix whose time
-is not after the last one taken is dropped, so a fix both feeds hand in runs once.
+is not after the last one taken is dropped, so a fix both feeds hand in runs once. A fix more than
+`CLOCK_JUMP_S` (60 s) older than the last is on another clock and starts the timeline over. A
+simulated location's fixes carry the boot clock (`elapsedRealtimeNanos`) as well as the wall
+clock, as real fixes do.
 
 - Which alerts a fix runs (`AheadAlerts.mode`). With no drive: the look ahead, while driving mode
   is on or a car screen is up (`CarBridge.live`, dial `carNoRouteAlerts`). A drive is the phone's
