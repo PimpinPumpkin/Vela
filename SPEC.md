@@ -10406,7 +10406,16 @@ The map:
   (`applyMapTheme(SnapshotterHost(...), dark, amoled)`; `StyleHost` on the live map). The snapshot
   path applies the palette from the first snapshot callback, because the style observer never
   fires for a style handed over as JSON, and that first frame is discarded. Both paths apply it
-  again when the car's day/night changes.
+  again when the car's day/night changes, on the style already loaded. The palettes do not set
+  the same properties (the night ones color every label and its halo and dim the landuse fills,
+  the day one leaves Liberty's), so before the first palette `PaletteBaseline` reads the style's
+  paint, and before each later one it puts that paint back: text color, halo color and halo
+  width on every symbol layer, color, opacity and outline on fills, color on lines and the
+  background, color and opacity on extrusions, and the filters of the four place layers
+  `PoiIcons.applyToLiberty` narrows. A day palette after a night one then paints as on a style
+  loaded fresh. The overlays set the place tier filters again after each palette. With `setprop
+  log.tag.VelaCar DEBUG` each palette logs a digest of the paint the baseline covers, the same
+  for a day palette on a fresh style and one after night.
 - The palette points the basemap's place layers at Vela's category markers (`vela-poi-<group>`,
   `PoiIcons.applyToLiberty`), so the car adds them to its style as the phone's `PoiIcons.addTo`
   does: the live map in `CarLiveLayers.install`, the snapshot path with `MapSnapshotter.addImage`

@@ -291,10 +291,6 @@ Small items, one pull request each.
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
   them today), asked before the two-house estimate (SPEC 3.1).
-- On the car map a switch from night to day keeps the night labels (a dark halo on every label)
-  until the style loads again: `applyDark` sets every symbol layer's text and halo colors and
-  `applyLight` does not set them back. Seen on the Desktop Head Unit on the live map and on
-  snapshots.
 - The car map does not follow a map look change while connected; the look loaded with the
   surface stays until the next size change. Offline with a look that was never cached, the
   car gets no style at all, where the phone falls back to the bundled one. A session that

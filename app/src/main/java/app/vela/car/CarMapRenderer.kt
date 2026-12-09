@@ -1229,10 +1229,18 @@ class CarMapRenderer(
      *  here is the one explanation the log could not rule out. */
     private fun applyTheme(s: MapSnapshotter) = applyTheme(app.vela.ui.map.SnapshotterHost(s, styleLayerIds))
 
-    /** The same palette on any style: the snapshotter's or the live map's. */
+    // The style's paint before its first palette, read back before each palette after it.
+    private var paletteBase: app.vela.ui.map.PaletteBaseline? = null
+
+    /** The same palette on any style: the snapshotter's or the live map's. A style painted before
+     *  is first put back as it loaded ([app.vela.ui.map.PaletteBaseline]): a day palette over a
+     *  night one kept the night's labels. */
     internal fun applyTheme(host: app.vela.ui.map.StyleLayers) {
         val night = isNight()
         val t0 = android.os.SystemClock.elapsedRealtime()
+        val base = paletteBase?.takeIf { it.of(host) }
+        if (base != null) runCatching { base.restore(host) }.onFailure { android.util.Log.w("VelaCar", "palette restore failed: $it") }
+        else paletteBase = runCatching { app.vela.ui.map.PaletteBaseline.capture(host) }.getOrNull()
         val ok = runCatching {
             // The Vela look takes the palette; another OpenFreeMap look keeps its own, as on the phone.
             // Offline, the Liberty asset standing in for a look with no cache is painted as Vela's.
@@ -1243,9 +1251,17 @@ class CarMapRenderer(
             ) else app.vela.ui.map.applyLookTheme(host, dark = night)
         }
         ok.onFailure { android.util.Log.w("VelaCar", "theme failed (dark=$night, ${styleLayerIds.size} ids): $it") }
-        ok.onSuccess { android.util.Log.i("VelaCar", "theme applied dark=$night layers=${host.layers.size} in ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+        ok.onSuccess { android.util.Log.i("VelaCar", "theme applied dark=$night again=${base != null} layers=${host.layers.size} in ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+        // The digest of the paint the baseline covers: a day palette after a night one reads the
+        // same as one on a fresh style (`setprop log.tag.VelaCar DEBUG`).
+        if (android.util.Log.isLoggable("VelaCar", android.util.Log.DEBUG)) {
+            android.util.Log.d("VelaCar", "palette digest dark=$night again=${base != null}: ${paletteBase?.let { p -> runCatching { p.digest(host) }.getOrNull() }}")
+        }
         themed = true
         themedNight = night
+        // The palette narrows the place tiers' filters; the overlays set them again after it, as
+        // on a style that has just loaded.
+        fuelOnlyShown = null
     }
 
     /** Something changed: the snapshot path takes a snapshot, the live map wakes its frame loop. */

@@ -11,6 +11,11 @@ says so.
 
 ### December 2026
 
+- The car map after a switch from night to day kept the night's labels, white on a dark halo,
+  until the style loaded again: the night palettes color every label and the day palette leaves
+  Liberty's own. The renderer now puts the style's own paint back before each palette
+  (`PaletteBaseline`, SPEC 10.6). Seen on the Desktop Head Unit at 800 by 480, 1280 by 720 and
+  1920 by 1080 on the live map, and on snapshots.
 - Seen on a Pixel 4a on December 7: a chain searched by name framing its branches near the area
   searched and keeping the others in the list, on three searches (#1030, `ResultsFit`, Other
   locations of a business); satellite zoomed from 16.5 to 19.2 where Esri's imagery ends early,

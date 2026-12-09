@@ -392,6 +392,12 @@ light map because the head unit says day. Before each frame the renderer checks 
 applied is still the current one and applies the palette again if it changed, so the map goes
 dark with the car.
 
+The phone loads its style again for a new theme. The car paints the style it has, and the
+palettes do not each set what the other sets: the night palettes color every label and its halo,
+and the day palette leaves Liberty's own. So the renderer reads the style's paint before the
+first palette (`PaletteBaseline`) and puts it back before every later one, and a day map after a
+night one looks as a day map loaded fresh.
+
 ### The screens
 
 | Screen | Template | What it holds |

@@ -21,9 +21,12 @@ interface StyleLayers {
     val layers: List<Layer>
     /** Adds [layer] right above [above]; false where layers cannot be added. */
     fun addLayerAbove(layer: Layer, above: String): Boolean = false
+    /** The style object read, the same for every view of one loaded style ([PaletteBaseline]). */
+    val owner: Any get() = this
 }
 
 class StyleHost(private val style: Style) : StyleLayers {
+    override val owner: Any get() = style
     override fun getLayer(id: String): Layer? = style.getLayer(id)
     override fun getSource(id: String): Source? = style.getSource(id)
     override val layers: List<Layer> get() = style.layers
@@ -33,6 +36,7 @@ class StyleHost(private val style: Style) : StyleLayers {
 /** A snapshotter exposes layers and sources by id only; the loops over the whole list (Vela's own
  *  runtime layers, none of which exist on the car map) see nothing, which is right. */
 class SnapshotterHost(private val snapshotter: MapSnapshotter, private val layerIds: List<String> = emptyList()) : StyleLayers {
+    override val owner: Any get() = snapshotter
     override fun getLayer(id: String): Layer? = runCatching { snapshotter.getLayer(id) }.getOrNull()
     override fun getSource(id: String): Source? = runCatching { snapshotter.getSource(id) }.getOrNull()
     /** The snapshotter has no layer list of its own; the caller hands in the ids parsed out of

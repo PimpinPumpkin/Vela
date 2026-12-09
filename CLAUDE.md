@@ -521,6 +521,9 @@ signed file the app fetches at launch (SPEC 11).
 - `updateTrip()` goes out at most once a second. The host drops faster ones.
 - `MapSnapshot.pixelForLatLng` answers for a point behind a tilted camera with its mirror image.
   Anything drawn on the car map goes through `project` or `pathOf`, which leave such points out.
+- The car paints its loaded style again at each day and night switch. A property a palette sets
+  for one theme only is a property `PaletteBaseline` reads back, or the other theme keeps its
+  value.
 
 ### Data and bakes
 
