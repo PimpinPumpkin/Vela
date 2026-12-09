@@ -975,7 +975,7 @@ class MapViewModel @Inject constructor(
         }
 
         // The streamed speed limit is read through the shared client, counted with the map's own requests.
-        app.vela.data.StreamedSpeedLimit.http = http.newBuilder().addInterceptor(app.vela.diag.NetCount).addInterceptor(app.vela.offline.ReleaseRedirects).build()
+        app.vela.data.StreamedSpeedLimit.useClient(http)
         nav.bind()
         ukFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
@@ -10616,17 +10616,13 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** Whether a downloaded region really holds the roads at [p]. By the region's own boundary,
-     *  never its box: a box reaches over the neighbor (a city across the state line sat inside the
-     *  box of a downloaded region that has no roads there), and skipping the streamed limits on
-     *  the box alone left such places with no speed limit at all. A grid cell is its box. */
+    /** Whether a downloaded region really holds the roads at [p] ([app.vela.data.RoadLimit.holdsRoads],
+     *  the rule the car's sign uses too). */
     private fun limitsOnPhone(p: LatLng): Boolean {
-        // Test dial `debug.vela.tune.streamLimits 1`: read the streamed limits even over a downloaded region.
-        if (app.vela.ui.AppTune.local("streamLimits") == 1.0) return false
         val st = _state.value
-        if (st.cellsInstalled.any { p.lat in it.s..it.n && p.lng in it.w..it.e }) return true
-        if (st.routingRegions.isEmpty()) return runCatching { routeEngine.covers(p, p, TravelMode.DRIVE) }.getOrDefault(false)
-        return st.routingRegions.any { it.id in st.routingInstalledIds && it.covers(p.lat, p.lng) }
+        return app.vela.data.RoadLimit.holdsRoads(p, st.cellsInstalled, st.routingRegions, st.routingInstalledIds) {
+            runCatching { routeEngine.covers(p, p, TravelMode.DRIVE) }.getOrDefault(false)
+        }
     }
 
     /** A blocking posted-limit lookup for points on the route ahead (the speed limit drop warning),

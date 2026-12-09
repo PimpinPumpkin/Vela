@@ -57,7 +57,9 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
   route.
 - The speeding and camera alerts with no route run from the fixes in a holder of their own,
   `DriveAlerts`, which the car screen's location feed hands its fixes to as well as the phone's map.
-- The speed limit is read from a downloaded region's routing file ([chapter 8](08-offline.md)).
+- The speed limit comes from where the phone's badge reads it: a downloaded region's routing file,
+  else the speed-limit tiles Vela streams ([chapter 8](08-offline.md)). The car looks it up
+  itself (`CarRoadLimit`), so the sign shows with Vela never opened on the phone.
 
 ## How it is decided
 
@@ -455,8 +457,7 @@ they do in the phone's driving mode, under the same settings: cameras on a line 
 along the car's course, and the posted limit for speeding. They run in `DriveAlerts`, outside the
 phone's map, so they work with the phone locked and Vela never opened on it, as Google Maps'
 alerts do on Android Auto. Both location feeds hand it their fixes, the car screen's included,
-and a fix both hand in counts once. On a car fix the limit is the one the car's badge shows, from
-a downloaded region. A drive started on the car with Vela never opened on the phone has no
+and a fix both hand in counts once. On a car fix the limit is the one the car's sign shows. A drive started on the car with Vela never opened on the phone has no
 navigation controller, and gets the same alerts along the next 1.2 km of its route. The remote
 settings can turn each of the two off (`carNoRouteAlerts`, `carDriveAlerts`;
 [SPEC 4.7, Alerts from the fixes](../../SPEC.md#alerts-from-the-fixes)).
@@ -675,8 +676,8 @@ phone. It says nothing about the gate either.
   run from the car's fixes, with speed cameras only where the road features are baked. With Vela
   open on the phone, its map or the card that stands in for it while a car is connected, the
   controller records it and keeps it for a resume as a drive started on the phone.
-- The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
-  and the car does not.
+- The streamed speed limit needs a signal. With none, only a downloaded region's routing file
+  answers, on the car as on the phone.
 - The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own
   speed yet.
 - Approximate location counts as granted on the car, but guidance takes only GPS fixes of 50 m or

@@ -12,7 +12,6 @@ import android.graphics.RectF
 import androidx.car.app.CarContext
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
-import app.vela.core.data.RouteEngine
 import app.vela.core.data.tiles.MapStyle
 import app.vela.core.location.LocationProvider
 import app.vela.core.model.LatLng
@@ -68,7 +67,6 @@ class CarMapRenderer(
     private val carContext: CarContext,
     private val locationProvider: LocationProvider,
     private val navSession: NavSession,
-    private val routeEngine: RouteEngine? = null,
     private val basemapStore: app.vela.offline.BasemapTileStore? = null,
 ) : SurfaceCallback {
 
@@ -579,11 +577,11 @@ class CarMapRenderer(
                     zoom = 16.5; zoomTarget = 16.5
                     center = here
                 }
-                // Posted speed limit (offline graph's max_speed) while navigating — null off-graph/online.
-                // The graph LocationIndex snap runs OFF the main thread (this collector is on
-                // Main.immediate; a synchronous mmap snap every fix would jank the render loop).
+                // The posted limit, from the phone badge's sources (CarRoadLimit): the downloaded
+                // region's routing file, else the streamed limit archives. The lookup runs off the
+                // main thread and lands by the next fix; this collector never waits on it.
                 speedLimitKmh = if ((navigating() || driveScreen) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
-                    withContext(Dispatchers.Default) { runCatching { routeEngine?.currentRoadLimit(here.lat, here.lng) }.getOrNull() }
+                    CarRoadLimit.at(here)
                 else null
                 // The arrow's heading (the ticker eases toward this, so it never snap-rotates):
                 //  1. Moving with a TRUSTWORTHY GPS course → the actual travel direction (what the
@@ -1922,7 +1920,9 @@ class CarMapRenderer(
 
     /** Bottom-right current-speed badge (km/h or mph per the user's units), plus the posted limit
      *  to its left when it is known: the US "SPEED LIMIT" sign in miles, the round red-ring sign
-     *  in kilometers, the same choice the phone makes. The number turns red past the limit. */
+     *  in kilometers, the same choice the phone makes. The number turns red past the limit. Drawn
+     *  after the arrow, and kept clear of it: where the corner would touch the arrow (a short or
+     *  narrow map with the arrow low and to the right), it moves up above the arrow. */
     private fun drawSpeed(canvas: Canvas) {
         val imperial = app.vela.ui.Units.imperial.value
         val v = if (imperial) speedMps * 2.236936 else speedMps * 3.6
@@ -1940,37 +1940,41 @@ class CarMapRenderer(
         badgeNum.textSize = 42f * k; badgeUnit.textSize = 18f * k
         limitNum.textSize = 36f * k; limitWord.textSize = 13f * k
         limitRing.strokeWidth = 7f * k; limitEdge.strokeWidth = 3f * k
-        val cx = vis.right - rad - 16f; val cy = vis.bottom - rad - 20f
         // The badge itself is off by default on the car (CarSpeed): the car has a speedometer.
         // Without it the limit sign takes the badge's corner.
         val badge = app.vela.ui.CarSpeed.on.value
+        val limit = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() }?.takeIf { it > 0 }
+        if (!badge && limit == null) return
+        val rectSign = app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)
+        val hw = if (rectSign) 34f * k else 42f * k // the sign's half width and half height
+        val hh = if (rectSign) 44f * k else 42f * k
+        val cx = vis.right - rad - 16f
+        val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 16f - hw
+        val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f)
+        val left = if (limit != null) lx - hw else cx - rad
+        var cy = vis.bottom - rad - 20f
+        val gap = 8f * k
+        if (puckDrawn && left < puckBox.right + gap && vis.right > puckBox.left - gap &&
+            cy + half > puckBox.top - gap && cy - half < puckBox.bottom + gap
+        ) cy = maxOf(vis.top + half + 8f, puckBox.top - gap - half)
         if (badge) {
             canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
             canvas.drawText(unit, cx, cy + 30f * k, badgeUnit)
         }
-
-        speedLimitKmh?.let { kmh ->
-            val limit = (if (imperial) kmh / 1.609344 else kmh).roundToInt()
-            if (limit <= 0) return
-            limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
-            val ly = cy
-            if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
-                val hw = 34f * k; val hh = 44f * k
-                val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 16f - hw
-                val sign = RectF(lx - hw, ly - hh, lx + hw, ly + hh)
-                canvas.drawRoundRect(sign, 9f * k, 9f * k, limitDisc)
-                canvas.drawRoundRect(sign, 9f * k, 9f * k, limitEdge)
-                canvas.drawText("SPEED", lx, ly - 24f * k, limitWord)
-                canvas.drawText("LIMIT", lx, ly - 10f * k, limitWord)
-                canvas.drawText(limit.toString(), lx, ly + 30f * k, limitNum)
-            } else {
-                val lr = 42f * k
-                val lx = if (badge) cx - rad - 14f * k - lr else vis.right - 16f - lr
-                canvas.drawCircle(lx, ly, lr, limitDisc)
-                canvas.drawCircle(lx, ly, lr, limitRing)
-                canvas.drawText(limit.toString(), lx, ly + 14f * k, limitNum)
-            }
+        if (limit == null) return
+        limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
+        if (rectSign) {
+            val sign = RectF(lx - hw, cy - hh, lx + hw, cy + hh)
+            canvas.drawRoundRect(sign, 9f * k, 9f * k, limitDisc)
+            canvas.drawRoundRect(sign, 9f * k, 9f * k, limitEdge)
+            canvas.drawText("SPEED", lx, cy - 24f * k, limitWord)
+            canvas.drawText("LIMIT", lx, cy - 10f * k, limitWord)
+            canvas.drawText(limit.toString(), lx, cy + 30f * k, limitNum)
+        } else {
+            canvas.drawCircle(lx, cy, hw, limitDisc)
+            canvas.drawCircle(lx, cy, hw, limitRing)
+            canvas.drawText(limit.toString(), lx, cy + 14f * k, limitNum)
         }
     }
 

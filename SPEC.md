@@ -4484,8 +4484,7 @@ clock, as real fixes do.
   mode starts over: the scan, the announced cameras and the speeding timing.
 - Speeding: one `SpeedingAlerts` for the process; a drive under the controller ticks the same one
   (`maybeWarnSpeeding`). The limit is the phone badge's for a phone fix. For a car fix it is the
-  car badge's, a downloaded region's routing file, looked up off the main thread once the car has
-  moved 18 m and kept across an untagged stretch for 300 m. Only with "Speeding alert" on.
+  car sign's (`CarRoadLimit`, 10.6). Only with "Speeding alert" on.
 - Cameras: a look ahead `AHEAD_M` (1,200 m). With no route it is a straight line along the fix's
   course, `CORRIDOR_M` (60 m) wide; on a drive it is the next 1,200 m of the route (`routeAhead`),
   `ROUTE_CORRIDOR_M` (45 m) wide, the route's own plate camera test. It is rescanned every
@@ -4698,8 +4697,8 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   optionally after weekdays. The last rule in force wins. Weather, weight, date ranges and a rule
   with a quoted comment are never in force, so the plain `maxspeed` shows. The obf path reads
   OsmAnd's plain limit and does not apply them.
-- Whether a downloaded region answers the limit is decided by its boundary (`limitsOnPhone`),
-  not the engine's box. Dial `debug.vela.tune.streamLimits 1` reads the streamed limits over a
+- Whether a downloaded region answers the limit is decided by its boundary
+  (`RoadLimit.holdsRoads`, the phone's `limitsOnPhone` and the car's sign), not the engine's box. Dial `debug.vela.tune.streamLimits 1` reads the streamed limits over a
   downloaded region too.
 - `offline/ReleaseRedirects`, in the map's HTTP client and the speed-limit reader's, keeps the
   signed address a release file redirects to until a minute before its `se` time, at most 30
@@ -10275,7 +10274,13 @@ car does not gray Vela out while in gear.
   recorded while the card is up (`adoptCarDrive`, above). The phone's map drawing beside the car's costs the car's live map a third or more of its
   frames in a dense city (The map, below).
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
-  badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
+  badge on the phone and the car, and skips the car's limit lookup. The car looks the limit up
+  itself (`CarRoadLimit`), since a car session can run with the phone's map never opened, from the
+  phone badge's sources in their order (4.7, Work beside the map): the routing file where a
+  downloaded region holds the roads (`RoadLimit.holdsRoads`), else the streamed speed-limit
+  archives. One lookup at a time, off the main thread, once the car has moved `STEP_M` (18 m);
+  a limit is kept across an untagged stretch for `FORGET_M` (300 m). The car's speeding alert
+  reads the same value. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
   own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a
   speedometer. The spoken speeding alert is a separate setting. The car's limit sign follows the
@@ -10578,7 +10583,8 @@ The map:
   (`setDriveScreen`), with `SpeedDisplay` on. They scale with the screen (issue #817): the
   badge's radius is a 18th of the shorter side, 22 to 46 px, and the text, the sign and its
   strokes follow by the same factor, so on an 800 by 480 unit they are three fifths of the old
-  fixed size and at 828 px and up the old size.
+  fixed size and at 828 px and up the old size. They sit in the bottom right of the host's stable
+  area, clear of the map buttons, and move up above the arrow where they would touch it.
 
 
 ### 10.7 Street View

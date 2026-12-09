@@ -5,7 +5,6 @@ import app.vela.car.CarMapRenderer
 import app.vela.core.data.MapDataSource
 import app.vela.core.data.PlaceShortcutStore
 import app.vela.core.data.RecentPlaceStore
-import app.vela.core.data.RouteEngine
 import app.vela.core.data.SavedPlaceStore
 import app.vela.core.location.LocationProvider
 import app.vela.core.nav.NavSession
@@ -20,7 +19,6 @@ data class CarDeps(
     val savedPlaces: SavedPlaceStore,
     val shortcuts: PlaceShortcutStore,
     val voiceGuide: VoiceGuide,
-    val routeEngine: RouteEngine, // for the speed-limit badge (offline graphs' max_speed)
     // Offline search on the car: the same on-phone place and address stores the phone's offline
     // search reads, so a car search with no signal still finds what the downloaded packs hold.
     val offlinePois: app.vela.core.data.OfflinePoiStore,
@@ -44,6 +42,6 @@ data class CarDeps(
     // (set as the callback in each onStart) and just switch its mode (browse / preview / nav).
     private var sharedRenderer: CarMapRenderer? = null
     fun mapRenderer(ctx: CarContext): CarMapRenderer =
-        sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, routeEngine, basemapStore).also { sharedRenderer = it }
+        sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, basemapStore).also { sharedRenderer = it }
     fun stopMapRenderer() { sharedRenderer?.stop() }
 }

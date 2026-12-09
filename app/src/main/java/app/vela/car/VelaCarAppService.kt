@@ -46,6 +46,10 @@ class VelaCarAppService : CarAppService() {
     @Inject lateinit var http: okhttp3.OkHttpClient
     @Inject lateinit var basemapStore: app.vela.offline.BasemapTileStore
     @Inject lateinit var placesStore: app.vela.offline.PlacesTileStore
+    @Inject lateinit var cellStore: app.vela.offline.CellStore
+    @Inject lateinit var obfStore: app.vela.offline.ObfStore
+    @Inject lateinit var regionCatalog: app.vela.offline.RegionCatalog
+    @Inject lateinit var maxspeedStore: app.vela.offline.MaxspeedOverlayStore
 
     // Allow ANY Android Auto / AAOS host to connect. Vela is sideloaded (never on Play) and must
     // "just work" on whatever head unit / DHU a user plugs into — the
@@ -75,8 +79,10 @@ class VelaCarAppService : CarAppService() {
         // The downloaded place packs are opened by the phone's view model at start; a car session
         // with the phone UI never opened has to open them itself for offline car search.
         Thread { runCatching { poiPacks.registerPacks() } }.start()
+        // The car's speed limit sign reads the phone badge's sources itself (CarRoadLimit).
+        CarRoadLimit.bind(CarRoadLimit.Sources(routeEngine, cellStore, obfStore, regionCatalog, maxspeedStore), http)
         return VelaCarSession(
-        CarDeps(navSession, locationProvider, mapDataSource, recentPlaces, savedPlaces, shortcuts, voiceGuide, routeEngine, offlinePois, offlineAddresses, http, basemapStore, piperSynth, placesStore),
+        CarDeps(navSession, locationProvider, mapDataSource, recentPlaces, savedPlaces, shortcuts, voiceGuide, offlinePois, offlineAddresses, http, basemapStore, piperSynth, placesStore),
         )
     }
 }

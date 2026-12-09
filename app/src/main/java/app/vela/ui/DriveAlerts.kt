@@ -3,16 +3,13 @@ package app.vela.ui
 import android.content.Context
 import app.vela.R
 import app.vela.car.CarBridge
-import app.vela.core.data.RouteEngine
 import app.vela.core.model.LatLng
-import app.vela.core.model.distanceTo
 import app.vela.core.nav.AheadAlerts
 import app.vela.core.nav.NavSession
 import app.vela.core.nav.RouteProjection
 import app.vela.core.voice.VoiceGuide
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
@@ -30,8 +27,8 @@ import kotlinx.coroutines.launch
  * controller. A drive
  * with no controller is warned about along its route from the car's fixes, the speeding alert
  * and the cameras, with the speed cameras from the baked road features only. The posted limit is
- * the phone badge's for a phone fix; for a car fix it is the car badge's, a downloaded region's
- * routing file, looked up here every [LIMIT_STEP_M].
+ * the phone badge's for a phone fix; for a car fix it is the car's sign's ([app.vela.car.CarRoadLimit]),
+ * from the same sources as the phone's badge.
  *
  * Dials (SPEC 11.5): `carNoRouteAlerts` off stops the car screen's no-route alerts, and
  * `carDriveAlerts` off stops the alerts in a drive with no phone controller.
@@ -55,16 +52,13 @@ object DriveAlerts {
     @Volatile private var appContext: Context? = null
     @Volatile private var navSession: NavSession? = null
     @Volatile private var voice: VoiceGuide? = null
-    @Volatile private var routeEngine: RouteEngine? = null
     private val phones = java.util.concurrent.CopyOnWriteArrayList<PhoneSide>()
 
-    /** The shared session and voice, and the router for the car's limit lookup. Either feed calls
-     *  this before its first fix; later calls change nothing but a router not yet known. */
-    fun bind(context: Context, navSession: NavSession, voice: VoiceGuide, routeEngine: RouteEngine? = null) {
+    /** The shared session and voice. Either feed calls this before its first fix. */
+    fun bind(context: Context, navSession: NavSession, voice: VoiceGuide) {
         appContext = context.applicationContext
         this.navSession = navSession
         this.voice = voice
-        if (routeEngine != null) this.routeEngine = routeEngine
     }
 
     /** The phone's navigation controller is alive ([PhoneSide]); [detachPhone] when it goes. */
@@ -189,33 +183,8 @@ object DriveAlerts {
         if (v.muted) v.alertChime() else v.speak(msg)
     }
 
-    // The car's posted limit: looked up off the main thread once the car has moved LIMIT_STEP_M,
-    // one lookup at a time, and kept across an untagged stretch until LIMIT_FORGET_M past the
-    // last road that had one, as the phone's badge does.
-    @Volatile private var carLimitKmh: Double? = null
-    @Volatile private var carLimitHit: LatLng? = null
-    private var carLimitAsked: LatLng? = null
-    private var carLimitJob: Job? = null
-
-    private fun carLimit(here: LatLng): Double? {
-        val engine = routeEngine ?: return null
-        val asked = carLimitAsked
-        if ((asked == null || asked.distanceTo(here) >= LIMIT_STEP_M) && carLimitJob?.isActive != true) {
-            carLimitAsked = here
-            carLimitJob = scope.launch {
-                val kmh = runCatching { engine.currentRoadLimit(here.lat, here.lng) }.getOrNull()
-                if (kmh != null) {
-                    carLimitKmh = kmh
-                    carLimitHit = here
-                } else if (carLimitHit.let { it == null || it.distanceTo(here) > LIMIT_FORGET_M }) {
-                    carLimitKmh = null
-                }
-            }
-        }
-        return carLimitKmh
-    }
+    /** The car's posted limit, the one its sign shows ([app.vela.car.CarRoadLimit]). */
+    private fun carLimit(here: LatLng): Double? = app.vela.car.CarRoadLimit.at(here)
 
     private const val TAG = "VelaAhead"
-    private const val LIMIT_STEP_M = 18.0
-    private const val LIMIT_FORGET_M = 300.0
 }

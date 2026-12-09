@@ -497,12 +497,13 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   so, or says search is not working right now.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
-  limit; your speed too if you switch it on, since the car has its own speedometer. The map turns
+  limit, from a downloaded region or streamed as on the phone; your speed too if you switch it
+  on, since the car has its own speedometer. The map turns
   with the car, tilts and zooms out with speed. The current road's route number stays whole.
 - On a narrow car map, such as the map beside media in split screen, the turn card shows where
   the turn goes ("Elm St", "Parking lot") in place of a sentence cut off before it.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
-  speed badge, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
+  posted limit, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
   categories, and Search with nothing typed lists them too.
 - The car map is a live map that moves smoothly, up to 60 frames a second.
 - While the car shows Vela, the phone shows the next turn in place of its map, so the car's map runs

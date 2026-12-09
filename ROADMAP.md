@@ -709,6 +709,11 @@ Each says what a check would look at. Take one off the list when it has been see
   cause is not traced.
   Built, not yet seen: the D-pad ring on Show map here, the card's Back during a drive, and the
   light loading cover under a day car map.
+- The car's posted limit from the phone badge's sources (`CarRoadLimit`, SPEC 10.6): seen on the
+  Desktop Head Unit at 800 by 480, 1280 by 720, 1920 by 1080, the wide layout and portrait, in
+  free drive and in a drive on Covell Blvd in Davis, read from the streamed archives. Not seen: a
+  downloaded region answering on the car, the car's speeding alert reading it, the sign moving up
+  over the arrow, and a real head unit.
 - The car map follows "Road behind you" (`CarPieceSlots`, SPEC 10.6): seen on the Desktop Head
   Unit with both settings on the live map and on snapshots, paused, and with a car connected
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the

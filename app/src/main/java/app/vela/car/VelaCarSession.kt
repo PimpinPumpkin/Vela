@@ -78,7 +78,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         app.vela.voice.GuidanceVoiceSetup.ensure(carContext.applicationContext, deps.voiceGuide, deps.piperSynth)
         // The camera and speeding alerts that run from the fixes, which this feed hands in too, so
         // the car gets them with the phone locked and the app never opened (DriveAlerts).
-        app.vela.ui.DriveAlerts.bind(carContext.applicationContext, deps.navSession, deps.voiceGuide, deps.routeEngine)
+        app.vela.ui.DriveAlerts.bind(carContext.applicationContext, deps.navSession, deps.voiceGuide)
         feedJob = scope.launch {
             // Wait for the permission: the landing screen asks for it when the car connected
             // before Vela was set up on the phone.
