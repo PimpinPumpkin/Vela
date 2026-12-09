@@ -4523,6 +4523,7 @@ private fun BoxScope.NavTurnBanner(
 private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: androidx.compose.ui.focus.FocusManager) {
     CoversWholeMap() // docs/dpad.md, map keys
     SearchEntryContent(
+        typedRows = SearchGates.typedRows(state),
         savedRoutes = state.savedRoutes.filter { it.pinned },
         onPickSavedRoute = { focusManager.clearFocus(); vm.openSavedRoute(it) },
         suggestions = state.suggestions,
@@ -4766,6 +4767,8 @@ private fun ChooseOnMapOverlay(
  *  opaque background while the search box is focused (Google-style). */
 @Composable
 private fun SearchEntryContent(
+    /** The box holds text and has rows for it ([SearchGates.typedRows]): they replace the page. */
+    typedRows: Boolean,
     suggestions: List<Place>,
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
@@ -4813,7 +4816,7 @@ private fun SearchEntryContent(
 ) {
     // While typing, live place suggestions take over the page (Google-style). The user's OWN
     // history + list matches (issue #180) lead, instant and offline, then the network results.
-    if (localSuggestions.isNotEmpty() || suggestions.isNotEmpty() || querySuggestions.isNotEmpty()) {
+    if (typedRows) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp),
         ) {

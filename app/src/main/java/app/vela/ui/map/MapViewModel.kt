@@ -2891,6 +2891,10 @@ class MapViewModel @Inject constructor(
      *  start with Open now on ([startsOpenNow]). Links, shares and other callers pass false. */
     private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true, kindOpenNow: Boolean = false) {
         if (q.isEmpty()) return
+        // A search of any shape ends the typing. The autocomplete still out is dropped before the
+        // coordinate and link branches, or it lands after them and fills the suggestions of a
+        // query already answered.
+        suggestJob?.cancel()
         // Pasted coordinates ("37.77, -122.42" or a geo: string) drop a reverse-geocoded pin
         // there instead of going to the search endpoint as text - same handling a bare external
         // geo: link gets. Strict whole-string match, so addresses with numbers still search.
@@ -2921,7 +2925,6 @@ class MapViewModel @Inject constructor(
             offlineLatchJob?.cancel()
             _state.update { if (it.offline) it.copy(offline = false) else it }
         }
-        suggestJob?.cancel()
         if (remember) {
             openNowBase = null // a search of the user's own: the chip's reworded one is over
             recentStore.add(q)

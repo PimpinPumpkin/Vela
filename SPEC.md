@@ -5996,7 +5996,9 @@ when the feature ids match. Two requests at most.
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
   the keyless `/s?tbm=map&suggest=p` call biased to the viewport). It goes out once typing has
   paused for `suggestDebounceMs` (320 ms, 150 to 1,500) and only from `suggestMinChars`
-  characters (2, 2 to 5) (`SuggestDials`). A newer keystroke cancels a pending one. Local
+  characters (2, 2 to 5) (`SuggestDials`). A newer keystroke cancels a pending one, and so does
+  a search of any kind (`runSearch`, a typed coordinate or a Google Maps address included), so a
+  late reply cannot fill the rows of a query already answered. Local
   suggestions start at 2 characters whatever the dial says. A row without a location
   runs as a search, and so does a row of kind 2 (search) or 3 (chain) with no feature id
   (`SuggestParser`, `suggestPaths.kind`): its location is a town's center and its title is the
@@ -6017,6 +6019,12 @@ when the feature ids match. Two requests at most.
   computed synchronously per keystroke and are all that shows offline. Contacts load into
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.
 - Every row except a contact has a fill-in arrow.
+- The search page lists these rows only while the box holds text (`SearchGates.typedRows`).
+  With the box empty it is the entry page: Home and Work, the pinned routes and places, then the
+  recent searches and places, newest first. Picking a start, an end or a stop puts Choose on map
+  above them, and a start also Your location. Starting a drive, picking a stop and opening the
+  parked car empty the box without clearing the lists, and the gate keeps those rows off an
+  empty box.
 - `AddressQuery.parse` reads a house number and the street's first word that is not a
   direction or a street type, in either number-first ("912 Miller Dr") or street-first
   ("Hauptstraße 42", "W Covell Blvd 1451, Davis") form. Street-first needs a street word (a type

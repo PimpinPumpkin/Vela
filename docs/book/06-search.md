@@ -31,8 +31,9 @@ and "what's my ETA" are read as actions first. With no signal the box searches t
 downloaded. With Google turned off it searches open data. While a route is up, the chips and the
 search field search along it.
 
-With nothing typed, the search page shows your recent searches and places, and the saved places
-and routes you pinned. Pins are off by default. The bookmark button's sheet lists everything you
+With nothing typed, the search page shows Home and Work, the routes and places you pinned, then
+your recent searches and places, newest first. Rows for typed text show only while the box holds
+some. Pins are off by default. The bookmark button's sheet lists everything you
 saved, each row with a pin toggle.
 
 ## Where the data comes from
