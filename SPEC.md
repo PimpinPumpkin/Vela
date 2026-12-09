@@ -7798,16 +7798,30 @@ version 2).
 #### Automatic updates
 
 `app.vela.ui.RegionUpdates`, pref `region_update_mode`: `off`, `wifi` (default) or `mobile`.
-`wifi` means an unmetered network as the system reports it.
+`wifi` means an unmetered network as the system reports it (`unmeteredNow`).
 
 `maybeAutoPatch` runs `AUTO_PATCH_DELAY_MS` (1 min) after start, every `AUTO_PATCH_POLL_MS`
 (3 h), and `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears. It works at most
 once per `AUTO_PATCH_EVERY_MS` (20 h; stamp `region_autopatch_at`, written only after a
-manifest was read) and never during a drive. It applies every published patch whose `fromRev`
-matches an installed places archive, basemap archive or pack, and pulls installed grid cells
-with a newer rev again. An archive is never downloaded whole automatically. A pack whose delta
-fails to apply is.
+manifest was read), never during a drive, and not while a region download, update or storage
+move runs. It takes every installed places archive, basemap archive, place pack and routing
+file whose manifest rev is newer than the installed one (a routing file only with a recorded
+rev, as for its row's Update), and pulls installed grid cells with a newer rev again.
+`AutoUpdate.step` decides each file:
 
+- A published patch whose `fromRev` is the installed rev applies on any network the setting
+  allows.
+- With no such patch, or one that does not apply, the whole file downloads through the Update
+  button's own path (`wholeArchive`, `downloadPoiPack`, `replaceRoutingFile`) over the installed
+  copy, on an unmetered network only. On `mobile` over mobile data the file waits: the pass sets
+  `region_autowhole_owed`, and the next pass on an unmetered network skips the 20 h gate.
+- A whole download needs free space of `ROOM_FACTOR` (1.3) times the file's installed size in
+  the storage folder, or it waits for a later pass.
+- After a failed or canceled whole download of one rev, the next automatic try waits 1 day,
+  then 2, then 4, then 7 days at most (`RETRY_FIRST_MS`, `RETRY_MAX_MS`, pref
+  `region_autowhole_tries`). A newer rev starts over. A patch is never held.
+
+Patches run first, then whole files one at a time under the region download card and its Cancel.
 A tapped Update tries the patch first, then downloads the whole file over the installed copy.
 Every attempt is recorded in the diagnostics ring (kind `delta`) and logcat `VelaDelta` with the
 bytes and the reason for any fallback.
@@ -7911,9 +7925,10 @@ region, which is why the places bake fails a region whose extract will not downl
 - Every large download uses a client derived with `callTimeout(0)` and a 60 s read timeout
   (120 s for the Overpass address body). The shared client's 12 s call timeout aborts a large
   body and the error is swallowed. Manifest fetches stay on the shared client.
-- A download lands in a temporary file, is checked (PMTiles magic and more than 127 bytes,
-  `SQLite format 3`, an obf over 1024 bytes) and is renamed over the installed copy, so a failed
-  update keeps the old file.
+- A download lands in a temporary file beside the installed copy, is checked (PMTiles magic and
+  more than 127 bytes, `SQLite format 3`, an obf over 1024 bytes) and only then replaces it, so a
+  failed update keeps the old file. An archive is renamed over the old copy; an obf or a pack
+  moves the old copy aside first and puts it back if the swap fails (`AtomicFiles.replace`).
 - Every download can be canceled. Store functions take `active: () -> Boolean`, polled per
   chunk. The view model holds per-kind cancel flags, reset at each start, and a cancel is not
   reported as a failure. The area tile save cancels by detaching the observer, setting the

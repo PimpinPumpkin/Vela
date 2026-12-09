@@ -317,12 +317,17 @@ format.
 Update downloaded regions sets what happens unasked: Never on its own, On Wi-Fi (the
 default), or On Wi-Fi and mobile data, where "Wi-Fi" means a network the system calls
 unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours
-and when a working network appears, at most once in 20 hours. It applies every published
-patch that fits an installed archive or place pack and pulls newer grid cells. It never
-downloads a region whole and it skips a drive in progress. Under the same heading, "Update
-all" with the count does every region that has an update, one after another, the same as
-each row's own Update button. Each installed region's row ends with the date of its newest
-installed bake.
+and when a working network appears, at most once in 20 hours, and skips a drive in progress.
+It brings every installed places archive, basemap archive, place pack and routing file with a
+newer bake up to date, and pulls newer grid cells. A file takes its patch when one fits.
+Otherwise it downloads whole, the same way Update does, and only on Wi-Fi: on mobile data the
+file waits for the next pass on Wi-Fi. A bake publishes no patch over a third of the archive,
+which a rebake after a change to the bake script usually is. A whole download needs 1.3 times
+the file's size free, shows the download card with its Cancel, and after a failure is tried
+again a day later, then 2, 4 and at most 7 days apart until a newer bake comes out. Under the
+same heading, "Update all" with the count does every region that has an update, one after
+another, the same as each row's own Update button. Each installed region's row ends with the
+date of its newest installed bake.
 
 The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a process that
 lives for days still sees a new revision. The routing catalog is also written to disk on
@@ -354,6 +359,6 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
 - Deleting a region leaves its building overlay and road features. Only Delete all offline
   data removes those.
 - House numbers from the address overlay are streamed only, so they are missing offline.
-- Only patches and grid cells update on their own. A region's places are rebaked about once a
-  week, and an archive with no patch from its installed revision waits for a tap on Update.
+- Automatic updates refresh installed files only. A region download cut short before its map
+  or places arrived waits for a tap on Update.
 - A phone that has never fetched the catalog shows an empty catalog offline.

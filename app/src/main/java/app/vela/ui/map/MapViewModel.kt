@@ -8191,13 +8191,12 @@ class MapViewModel @Inject constructor(
     init { refreshRouteBar(); scheduleAutoRegionPatches() }
 
     /**
-     * "Update downloaded regions" doing what it says (2026-09-22). The setting used to decide only
-     * whether the Update BUTTON could use a patch; nothing ever updated on its own, whatever the
-     * row read. Now, when the setting allows the current connection, a minute after start and at
-     * most once a day, every installed places or basemap archive and place pack whose manifest
-     * publishes a patch FROM the installed revision takes it, quietly. Patches only: a full
-     * re-download is never automatic on any setting (a region is hundreds of megabytes), and the
-     * routing files publish no patches, so they stay on the Update button. Skipped mid-drive.
+     * "Update downloaded regions" doing what it says. When the setting allows the current
+     * connection, a minute after start and at most once a day, every installed places archive,
+     * basemap archive, place pack and routing file with a newer bake is brought up to date: by the
+     * published patch when one starts from the installed revision, else by downloading the whole
+     * file the way the Update button does, which waits for an unmetered network
+     * ([app.vela.ui.AutoUpdate]). Grid cells with a newer bake come whole again. Skipped mid-drive.
      */
     private fun scheduleAutoRegionPatches() {
         viewModelScope.launch {
@@ -8211,57 +8210,161 @@ class MapViewModel @Inject constructor(
 
     private var autoPatchJob: Job? = null
 
-    /** One auto-patch pass: at start, every [AUTO_PATCH_POLL_MS] while the process lives (a head
+    /** A region download, a region update or a storage move is running. */
+    private fun regionWorkBusy(): Boolean = _state.value.let {
+        it.routingDownloadingId != null || it.poiPackDownloadingId != null || it.regionUpdatingId != null || it.storageMovePct != null
+    }
+
+    /** One installed file an automatic pass found behind its manifest row. [patch] applies the
+     *  published patch when one starts from the installed revision. [whole] is the step when there
+     *  is none or it does not apply. [download] is the Update button's own whole download. */
+    private class AutoItem(
+        val key: String,
+        val rev: Int,
+        val needMb: Double,
+        val patch: (suspend () -> Boolean)?,
+        val whole: app.vela.ui.AutoUpdate.Step,
+        val download: suspend () -> Boolean,
+    )
+
+    /** One automatic pass: at start, every [AUTO_PATCH_POLL_MS] while the process lives (a head
      *  unit never restarts the app), and when a validated network appears. The daily gate is
-     *  stamped only after the manifests were actually read, so a pass on a dead link retries. */
+     *  stamped only after the manifests were actually read, so a pass on a dead link retries. A
+     *  pass that left a whole file for Wi-Fi lets the next pass on an unmetered network through. */
     private fun maybeAutoPatch(reason: String) {
         if (autoPatchJob?.isActive == true) return
         autoPatchJob = viewModelScope.launch {
-            if (!app.vela.ui.RegionUpdates.allowedNow(appContext) || !isValidated() || _state.value.navigating) return@launch
+            val updates = app.vela.ui.RegionUpdates
+            val auto = app.vela.ui.AutoUpdate
+            if (!updates.allowedNow(appContext) || !isValidated() || _state.value.navigating || regionWorkBusy()) return@launch
+            val unmetered = updates.unmeteredNow(appContext)
             val now = System.currentTimeMillis()
-            if (now - settingsPrefs.getLong(KEY_AUTO_PATCH_AT, 0L) < AUTO_PATCH_EVERY_MS) return@launch
+            val owed = unmetered && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)
+            if (now - settingsPrefs.getLong(KEY_AUTO_PATCH_AT, 0L) < AUTO_PATCH_EVERY_MS && !owed) return@launch
             val note: (String) -> Unit = { line ->
-                app.vela.ui.RegionUpdates.lastResult.value = line
+                updates.lastResult.value = line
                 diag.record("delta", "auto ($reason): $line")
                 android.util.Log.d("VelaDelta", "auto ($reason): $line")
             }
+            val links = app.vela.core.config.VelaLinks
+            // The step for a file no patch fits: WHOLE, WAIT_FOR_WIFI or HELD.
+            fun whole(key: String, have: Int, rev: Int) = auto.step(have, rev, null, unmetered, updates.tries(appContext, key), now)
+            fun patchFits(have: Int, rev: Int, from: Int?) = auto.step(have, rev, from, unmetered) == app.vela.ui.AutoUpdate.Step.PATCH
             var read = false
-            val due = withContext(Dispatchers.IO) {
-                listOf(placesStore to app.vela.core.config.VelaLinks.placesManifest(), basemapStore to app.vela.core.config.VelaLinks.basemapManifest())
-                    .flatMap { (store, url) ->
-                        runCatching { store.manifest(url).also { if (it.isNotEmpty()) read = true } }
-                            .map { store.updatable(it) }.getOrDefault(emptyList())
-                            .filter { r -> r.delta != null && store.installedRev(r.id) == r.delta.fromRev }
-                            .map { store to it }
+            // The routing catalog also names the region a pack updates through. Its disk copy answers
+            // with no signal, so it does not count as a manifest read.
+            val catalog = runCatching { regionCatalog.manifest(links.obfManifest()) }.getOrDefault(emptyList())
+            if (catalog.isNotEmpty() && _state.value.routingRegions.isEmpty()) _state.update { it.copy(routingRegions = catalog) }
+            val items = withContext(Dispatchers.IO) {
+                val out = ArrayList<AutoItem>()
+                for ((store, url, fileStep) in listOf(Triple(placesStore, links.placesManifest(), 1), Triple(basemapStore, links.basemapManifest(), 2))) {
+                    val rows = runCatching { store.manifest(url) }.getOrDefault(emptyList())
+                    if (rows.isNotEmpty()) read = true
+                    for (r in store.updatable(rows)) {
+                        val key = (if (fileStep == 1) "places:" else "map:") + r.id
+                        val have = store.installedRev(r.id)
+                        out += AutoItem(
+                            key, r.rev, r.sizeMb,
+                            patch = if (!patchFits(have, r.rev, r.delta?.fromRev)) null else suspend {
+                                store.updateWithDelta(r, onProgress = { }, log = note).also { if (it) forgetOpenPlaceLinks("${r.id} patched") }
+                            },
+                            whole = whole(key, have, r.rev),
+                            download = {
+                                _state.update { it.copy(regionUpdatingId = r.id, regionDownloadName = r.name, regionFileStep = fileStep, regionFilePct = 0, updateStage = 0) }
+                                try { wholeArchive(store, r, fileStep, note) } finally {
+                                    _state.update { it.copy(regionUpdatingId = null, regionDownloadName = null, regionFileStep = null, updateStage = 0) }
+                                }
+                            },
+                        )
                     }
-            }
-            val packs = withContext(Dispatchers.IO) {
-                runCatching { poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()).also { if (it.isNotEmpty()) read = true } }
-                    .getOrDefault(emptyList())
-                    .filter { p -> p.id in poiPackStore.installedIds() && p.deltaUrl != null && p.rev > poiPackStore.installedRev(p.id) &&
-                        p.deltaFromRev == poiPackStore.installedRev(p.id) }
+                }
+                val packRows = runCatching { poiPackStore.manifest(links.poiPackManifest()) }.getOrDefault(emptyList())
+                if (packRows.isNotEmpty()) read = true
+                val packIds = poiPackStore.installedIds()
+                val obfIds = obfStore.installedIds()
+                for (p in packRows) {
+                    val have = poiPackStore.installedRev(p.id)
+                    if (p.id !in packIds || p.rev <= have) continue
+                    // A shared parent pack updates through any installed piece it serves.
+                    val region = catalog.firstOrNull { it.id == p.id }
+                        ?: catalog.firstOrNull { r -> r.id in obfIds && app.vela.offline.RegionPacks.packFor(r, listOf(p)) != null }
+                        ?: continue
+                    val key = "pack:${p.id}"
+                    out += AutoItem(
+                        key, p.rev, app.vela.ui.settings.sections.packInstalledMb(p).toDouble(),
+                        patch = if (p.deltaUrl == null || !patchFits(have, p.rev, p.deltaFromRev)) null else suspend {
+                            downloadPoiPack(region, update = true, tryWhole = false)
+                        },
+                        whole = whole(key, have, p.rev),
+                        download = { downloadPoiPack(region, update = true, tryDelta = false) },
+                    )
+                }
+                // A routing file with no recorded rev predates revs; its row offers no Update either.
+                for (r in catalog) {
+                    val have = obfStore.installedRev(r.id)
+                    if (r.id !in obfIds || have <= 0 || r.rev <= have) continue
+                    val key = "routing:${r.id}"
+                    out += AutoItem(
+                        key, r.rev, (if (r.installedMb > 0) r.installedMb else r.sizeMb).toDouble(),
+                        patch = null, // routing files publish no patches
+                        whole = whole(key, have, r.rev),
+                        download = { try { replaceRoutingFile(r) } finally { _state.update { it.copy(regionDownloadName = null) } } },
+                    )
+                }
+                out
             }
             // Grid cells with a newer bake come whole again (a cell is a few MB), under the same setting.
             val cells = withContext(Dispatchers.IO) { runCatching { newerCells() }.getOrDefault(emptyMap()).values.flatten() }
             if (!read) { note("manifests unreachable, will retry"); return@launch }
-            settingsPrefs.edit().putLong(KEY_AUTO_PATCH_AT, now).apply()
-            if (due.isEmpty() && packs.isEmpty() && cells.isEmpty()) { note("nothing to patch"); return@launch }
-            if (cells.isNotEmpty()) { note("${cells.size} cell(s) have a newer bake"); downloadCells(cells) }
+            val waiting = items.count { it.patch == null && it.whole == app.vela.ui.AutoUpdate.Step.WAIT_FOR_WIFI }
+            var owedNow = waiting > 0
+            settingsPrefs.edit().putLong(KEY_AUTO_PATCH_AT, now).putBoolean(KEY_AUTO_WHOLE_OWED, owedNow).apply()
+            if (waiting > 0) note("$waiting file(s) with no patch wait for Wi-Fi")
+            items.filter { it.patch == null && it.whole == app.vela.ui.AutoUpdate.Step.HELD }
+                .forEach { note("${it.key}: whole download failed lately, tried again later") }
+            if (items.none { it.patch != null || it.whole == app.vela.ui.AutoUpdate.Step.WHOLE } && cells.isEmpty()) {
+                if (items.isEmpty()) note("nothing to update")
+                return@launch
+            }
             downloadLaunch(appContext.getString(R.string.settings_region_updates)) {
-                for ((store, r) in due) {
-                    if (_state.value.navigating) break
-                    if (store.updateWithDelta(r, onProgress = { }, log = note)) forgetOpenPlaceLinks("${r.id} patched")
+                regionCancel.set(false)
+                fun stop() = _state.value.navigating || regionCancel.get()
+                try {
+                    // Patches first: they are small, and land before a long download can be cut short.
+                    val left = ArrayList<AutoItem>()
+                    for (item in items) {
+                        if (stop()) break
+                        if (item.patch?.invoke() != true) left += item
+                    }
+                    for (item in left) {
+                        if (stop() || regionWorkBusy()) break
+                        when (item.whole) {
+                            app.vela.ui.AutoUpdate.Step.WAIT_FOR_WIFI -> owedNow = true
+                            app.vela.ui.AutoUpdate.Step.WHOLE -> {
+                                // The phone may have left Wi-Fi while the patches ran.
+                                if (!updates.unmeteredNow(appContext)) { owedNow = true; continue }
+                                val free = app.vela.offline.StorageLocation.root(appContext).usableSpace
+                                if (!auto.hasRoom(free, item.needMb)) {
+                                    note("${item.key}: not enough free space for ${"%.0f".format(item.needMb)} MB")
+                                    continue
+                                }
+                                val ok = item.download()
+                                updates.recordWhole(appContext, item.key, item.rev, ok, System.currentTimeMillis())
+                                note("${item.key}: whole file ${if (ok) "done" else "FAILED"}")
+                            }
+                            else -> Unit
+                        }
+                    }
+                } finally {
+                    settingsPrefs.edit().putBoolean(KEY_AUTO_WHOLE_OWED, owedNow).apply()
+                    refreshPlacesOverlays()
+                    refreshBasemapArchive()
+                    if (_state.value.routingRegions.isNotEmpty()) refreshRegionUpdates()
                 }
-                for (p in packs) {
-                    if (_state.value.navigating) break
-                    // A shared parent pack updates through any installed piece it serves.
-                    (_state.value.routingRegions.firstOrNull { it.id == p.id }
-                        ?: _state.value.routingRegions.firstOrNull { r -> r.id in obfStore.installedIds() && app.vela.offline.RegionPacks.packFor(r, listOf(p)) != null })
-                        ?.let { downloadPoiPack(it, update = true) }
+                if (cells.isNotEmpty() && !stop()) {
+                    note("${cells.size} cell(s) have a newer bake")
+                    downloadCells(cells)
                 }
-                refreshPlacesOverlays()
-                refreshBasemapArchive()
-                if (_state.value.routingRegions.isNotEmpty()) refreshRegionUpdates()
             }
         }
     }
@@ -11254,7 +11357,15 @@ class MapViewModel @Inject constructor(
     }
     private var lastAddressQuery = "" // set by runSearch before addressFirst orders an address query
 
-    private suspend fun downloadPoiPack(region: app.vela.offline.RoutingRegion, update: Boolean = false, chained: Boolean = false): Boolean {
+    // [tryDelta] false skips the delta, [tryWhole] false never falls back to the whole pack: the
+    // automatic pass applies the delta and downloads the whole pack as separate steps.
+    private suspend fun downloadPoiPack(
+        region: app.vela.offline.RoutingRegion,
+        update: Boolean = false,
+        chained: Boolean = false,
+        tryDelta: Boolean = true,
+        tryWhole: Boolean = true,
+    ): Boolean {
         // The region's own pack, or its parent's for a split country or state (RegionPacks). A big
         // shared parent does not ride along with a region download; "Get places" asks for it.
         val pack = app.vela.offline.RegionPacks.packFor(region, poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()), poiPackStore.installedIds())
@@ -11264,18 +11375,18 @@ class MapViewModel @Inject constructor(
             return true // nothing published for this region, or already here: nothing missing
         }
         _state.update { it.copy(poiPackDownloadingId = pack.id, poiPackDownloadPct = 0, updateStage = 0, regionDownloadName = region.name) }
-        val canDelta = installed && pack.deltaUrl != null && poiPackStore.installedRev(pack.id) == pack.deltaFromRev
+        val canDelta = tryDelta && installed && pack.deltaUrl != null && poiPackStore.installedRev(pack.id) == pack.deltaFromRev
         var ok = false
         if (canDelta) {
             val t0 = android.os.SystemClock.elapsedRealtime()
             ok = poiPackStore.applyDelta(
                 pack,
                 onApply = { _state.update { it.copy(updateStage = 1) } },
-                onFail = { why -> diag.record("delta", "place pack ${pack.id}: update not applied ($why), downloading the whole pack") },
+                onFail = { why -> diag.record("delta", "place pack ${pack.id}: update not applied ($why)" + if (tryWhole) ", downloading the whole pack" else "") },
             ) { pct -> _state.update { it.copy(poiPackDownloadPct = pct) } }
             if (ok) diag.record("delta", "place pack ${pack.id}: update applied in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         }
-        if (!ok && !regionCancel.get()) { // no delta path (or it failed) → full download replaces the pack
+        if (!ok && tryWhole && !regionCancel.get()) { // no delta path (or it failed) → full download replaces the pack
             _state.update { it.copy(updateStage = if (canDelta) 2 else 0, poiPackDownloadPct = 0) }
             ok = poiPackStore.download(pack, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(poiPackDownloadPct = pct) } }
         }
@@ -11400,12 +11511,24 @@ class MapViewModel @Inject constructor(
             // The patch did not apply (the note above says why): the whole file, and the card says so.
             _state.update { it.copy(updateStage = 2, regionFilePct = 0) }
         }
-        val size = region.sizeMb
-        // Over the installed copy, never after deleting it: a failed download keeps the region.
+        wholeArchive(store, region, step, note)
+    }
+
+    /** [region]'s archive downloaded whole over the installed copy, never after deleting it: a
+     *  failed or canceled download keeps the region. The Update button's and the automatic pass's
+     *  one path. */
+    private suspend fun wholeArchive(
+        store: app.vela.offline.PmtilesRegionStore,
+        region: app.vela.offline.PmtilesRegionStore.Region,
+        step: Int?,
+        note: (String) -> Unit,
+    ): Boolean {
+        val progress: (Int) -> Unit = { pct -> _state.update { it.copy(regionFileStep = step ?: it.regionFileStep, regionFilePct = pct) } }
         val ok = store.download(region, replace = true, active = { !regionCancel.get() }, onProgress = progress)
         if (ok) forgetOpenPlaceLinks("${region.id} redownloaded")
         _state.update { it.copy(updateStage = 0) }
-        note("${region.id}: full download of ${"%.0f".format(size)} MB ${if (ok) "done" else "FAILED"}")
+        note("${region.id}: full download of ${"%.0f".format(region.sizeMb)} MB ${if (ok) "done" else "FAILED"}")
+        return ok
     }
 
     fun updateRegion(region: app.vela.offline.RoutingRegion) {
@@ -11478,17 +11601,22 @@ class MapViewModel @Inject constructor(
                 }
                 refreshBasemapArchive()
             }
-            if ("routing" in kinds && !regionCancel.get()) {
-                _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
-                val ok = obfStore.download(region, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
-                if (ok) obfStore.writeRev(region.id, region.rev)
-                _state.update { it.copy(routingDownloadingId = null, routingInstalledIds = obfStore.installedIds()) }
-            }
+            if ("routing" in kinds && !regionCancel.get()) replaceRoutingFile(region)
           } finally {
             // In an Update all the next region's id follows at once; the run's own end clears it.
             _state.update { it.copy(regionDownloadName = null, regionFileStep = null, regionUpdatingId = if (updatingAll) it.regionUpdatingId else null, updateStage = 0) }
             refreshRegionUpdates()
           }
+    }
+
+    /** [region]'s routing file downloaded whole over the installed one, which stays until the new
+     *  file is complete, with the row's progress. Routing files have no patches. */
+    private suspend fun replaceRoutingFile(region: app.vela.offline.RoutingRegion): Boolean {
+        _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
+        val ok = obfStore.download(region, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
+        if (ok) obfStore.writeRev(region.id, region.rev)
+        _state.update { it.copy(routingDownloadingId = null, routingInstalledIds = obfStore.installedIds()) }
+        return ok
     }
 
     /** The newest bake installed for [region], its routing file's or its place pack's, as the
@@ -11764,12 +11892,14 @@ class MapViewModel @Inject constructor(
         const val FLOCK_MIN_ZOOM = 11.0
         val CIVIC_GROUPS = setOf("park", "edu", "civic") // the "not really a business" ambient tier
         const val SUGGEST_NEAR_M = 80_000.0 // ~a metro radius: suggestions inside it rank first
-        /** The automatic region patch pass: a minute after start, at most once in 20 hours. */
+        /** The automatic region update pass: a minute after start, at most once in 20 hours. */
         const val AUTO_PATCH_DELAY_MS = 60_000L
         const val AUTO_PATCH_EVERY_MS = 20 * 60 * 60 * 1000L
         const val AUTO_PATCH_POLL_MS = 3 * 60 * 60 * 1000L
         const val AUTO_PATCH_NET_DELAY_MS = 15_000L
         const val KEY_AUTO_PATCH_AT = "region_autopatch_at"
+        /** Set when a pass left a whole file for Wi-Fi: the next pass on Wi-Fi skips the 20 h gate. */
+        const val KEY_AUTO_WHOLE_OWED = "region_autowhole_owed"
         const val TRANSIT_LINES_MIN_ZOOM = 8.0   // colored rail lines: trains from here
         const val TRANSIT_LINES_METRO_ZOOM = 10.5 // and subway, tram and light rail from here
         /** Transit line grid cells, degrees: ~5 km at subway level, ~50 km for rail only. */

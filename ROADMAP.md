@@ -693,6 +693,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - One APK per chip type (`ABI_SPLITS`, #680): a release updated through Obtainium, the F-Droid
   repo and the in-app updater.
 - After a reroute only the newest route's map strip is kept (SPEC 7.1a, `stripsToDelete`).
+- Automatic updates download a whole file when no patch fits (#1105, SPEC 7.3, `AutoUpdate`): a
+  region with an out-of-date basemap and no patch replaced on Wi-Fi, a pass on mobile data with
+  "On Wi-Fi and mobile data" leaving it for Wi-Fi, and Cancel on the card.
 - Toll prices from the toll file (#954, SPEC 4.3), seen on an emulator: a range at rush hour, the
   transponder switch, and the A-25 and A-30 bridges, whose written periods end 2027-01-31 and
   2027-05-31. The price uses the time now, not a Depart at time.
