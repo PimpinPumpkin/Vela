@@ -1423,7 +1423,6 @@
     <string name="google_usage_kind_pins">Direcciones de marcadores colocados</string>
     <string name="settings_trip_save_phone">Guardar en el móvil</string>
     <string name="settings_trip_saved">Rastro completo guardado</string>
-    <string name="settings_trip_batch_share_full">Compartir rastros completos</string>
     <string name="settings_trip_batch_saved">Rastros completos guardados</string>
     <string name="settings_location_test">Grabar una prueba de ubicación</string>
     <string name="settings_location_test_hint">Graba cada posición, cada paso y dónde estaba el punto durante el tiempo que elijas, y luego se detiene. Cada prueba es un trayecto nuevo en la lista de abajo, listo para compartir.</string>
