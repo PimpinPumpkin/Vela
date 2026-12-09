@@ -630,6 +630,10 @@ Each says what a check would look at. Take one off the list when it has been see
   Settings app with a switch per link. Seen on an emulator.
 - Voice search through Whisper base or small (#798): a spoken search, and German dictation.
 - London's Underground, DLR, tram and cable car colors (#1025, `LineColors`) on a phone.
+- One badge for a station whose feeds name it differently (#1114, SPEC 8, dial
+  `stationNameMatch`): Liverpool Street, Paddington, Shepherd's Bush and Bond Street on a phone,
+  each board with both feeds' lines, and Shepherd's Bush Market and Hammersmith's two stations
+  still apart.
 - The transit guidance pane scrolling its legs (#853): a walk leg with its steps open, large
   fonts, landscape and D-pad focus.
 - Ending transit guidance right after starting it, which crashed before.

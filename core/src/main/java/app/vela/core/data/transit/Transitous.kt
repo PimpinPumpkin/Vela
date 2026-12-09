@@ -551,16 +551,27 @@ object Transitous {
      * - their [stopKey] is the same and they are within [radiusM]: the two curbs of a directional
      *   pair, which US feeds name alike with no direction field;
      * - both are stations ([isStation]) with the same [stationKey] within [STATION_MERGE_M]: one
-     *   station in several feeds that share no ids (London's national rail and Underground).
-     * A bus stop never takes the last link, so a bus stop named for a station keeps its own icon.
-     * A stop with no modes has nothing calling at it (an entrance or a generic node, should the
-     * service list one): it is left out and links nothing, unless no stop in the list has modes.
+     *   station in several feeds that share no ids (London's national rail and Underground);
+     * - [nameMatch] (dial `stationNameMatch`): both are stations of different feeds ([feedOf])
+     *   within [STATION_MERGE_M] whose names nest ([namesNest]), and no feed has a station stop in
+     *   both groups. Pairs are taken nearest first, so each group takes its nearest such station
+     *   in each other feed and a loose match never puts two stations of one feed in one icon.
+     * A bus stop never takes the station links, so a bus stop named for a station keeps its own
+     * icon. A stop with no modes has nothing calling at it (an entrance or a generic node, should
+     * the service list one): it is left out and links nothing, unless no stop in the list has modes.
      */
-    fun stopIcons(stops: List<MapStop>, radiusM: Double = PAIR_MERGE_M): List<MapStop> =
-        groupStops(stops, radiusM).map { iconOf(it) }
+    fun stopIcons(
+        stops: List<MapStop>,
+        radiusM: Double = PAIR_MERGE_M,
+        nameMatch: Boolean = app.vela.core.data.OpenServiceDials.stationNameMatch(),
+    ): List<MapStop> = groupStops(stops, radiusM, nameMatch).map { iconOf(it) }
 
     /** The groups behind [stopIcons], each in input order. */
-    internal fun groupStops(stops: List<MapStop>, radiusM: Double = PAIR_MERGE_M): List<List<MapStop>> {
+    internal fun groupStops(
+        stops: List<MapStop>,
+        radiusM: Double = PAIR_MERGE_M,
+        nameMatch: Boolean = app.vela.core.data.OpenServiceDials.stationNameMatch(),
+    ): List<List<MapStop>> {
         val use = if (stops.any { it.modes.isNotEmpty() }) stops.filter { it.modes.isNotEmpty() } else stops
         val n = use.size
         if (n == 0) return emptyList()
@@ -595,7 +606,65 @@ object Transitous {
         for ((key, members) in (0 until n).filter { isStation(use[it]) }.groupBy { stationKey(use[it].name) }) {
             if (key.isNotEmpty()) joinWithin(members, STATION_MERGE_M)
         }
+        if (nameMatch) {
+            val stations = (0 until n).filter { isStation(use[it]) && feedOf(use[it].stopId) != null }
+            val feed = stations.associateWith { feedOf(use[it].stopId)!! }
+            val words = stations.associateWith { looseWords(use[it].name) }
+            // Candidate pairs, nearest first: (squared distance, a, b).
+            val pairs = ArrayList<Triple<Double, Int, Int>>()
+            for (a in stations.indices) for (b in a + 1 until stations.size) {
+                val i = stations[a]; val j = stations[b]
+                if (feed[i] == feed[j]) continue
+                val dx = xs[i] - xs[j]; val dy = ys[i] - ys[j]
+                val d2 = dx * dx + dy * dy
+                if (d2 < STATION_MERGE_M * STATION_MERGE_M && namesNest(words.getValue(i), words.getValue(j))) pairs += Triple(d2, i, j)
+            }
+            if (pairs.isNotEmpty()) {
+                // The feeds each group has a station stop from, by root.
+                val feedsOf = HashMap<Int, MutableSet<String>>()
+                for (i in stations) feedsOf.getOrPut(find(i)) { HashSet() } += feed.getValue(i)
+                for ((_, i, j) in pairs.sortedBy { it.first }) {
+                    val ri = find(i); val rj = find(j)
+                    if (ri == rj) continue
+                    val fi = feedsOf.getValue(ri); val fj = feedsOf.getValue(rj)
+                    if (fi.any { it in fj }) continue
+                    join(ri, rj)
+                    feedsOf[find(ri)] = HashSet(fi).apply { addAll(fj) }
+                }
+            }
+        }
         return (0 until n).groupBy { find(it) }.values.map { g -> g.map { use[it] } }
+    }
+
+    /** The feed a stop comes from: MOTIS prefixes every stop id with its dataset's tag and an
+     *  underscore ("gb-national-rail_9100LIVST1", "gb-dft-bods_9400ZZLULVT1"), and a parent id
+     *  carries its stop's tag. Null for an id with no tag. */
+    internal fun feedOf(stopId: String): String? = stopId.substringBefore('_', "").ifEmpty { null }
+
+    /**
+     * The words the looser station test compares ([namesNest]): [stopKey]'s folding, apostrophes
+     * dropped, the station words dropped, then any parenthesis or bracket that ends the name, then
+     * the street-type and "Hbf" abbreviations. "Liverpool Street Underground Station" is
+     * {liverpool, st}, "Shepherd's Bush (Central) Underground Station" is {shepherds, bush}, "Bond
+     * Street (Elizabeth line)" is {bond, st}.
+     */
+    internal fun looseWords(name: String): Set<String> {
+        val s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
+            .replace(APOSTROPHES, "").replace(ORDINAL, "$1")
+        val tokens = LOOSE_TOKEN.findAll(s).map { it.value }.filter { it !in STATION_WORDS }.toMutableList()
+        while (tokens.isNotEmpty() && tokens.last()[0].let { it == '(' || it == '[' }) tokens.removeAt(tokens.size - 1)
+        return tokens.flatMap { t -> if (t[0] == '(' || t[0] == '[') WORD.findAll(t).map { it.value }.toList() else listOf(t) }
+            .map { STOP_ABBREV[it] ?: LOOSE_ABBREV[it] ?: it }
+            .filter { it !in STATION_WORDS }
+            .toSet()
+    }
+
+    /** Two station names nest when the shorter one's [looseWords] are all among the other's and
+     *  one of them is not a [GENERIC_WORDS] word: "Liverpool Street" and "London Liverpool Street",
+     *  never "Hauptbahnhof" and "Wien Hauptbahnhof Ost". */
+    internal fun namesNest(a: Set<String>, b: Set<String>): Boolean {
+        val (short, long) = if (a.size <= b.size) a to b else b to a
+        return short.isNotEmpty() && short.any { it !in GENERIC_WORDS && !(it.length == 1 && it[0] in 'a'..'z') } && long.containsAll(short)
     }
 
     /** One icon for a group: at the members' mean position, with every mode of every member. Its
@@ -646,9 +715,20 @@ object Transitous {
     /** Words that keep a parenthesis in a station's key: it names a line or a mode. */
     private val LINE_WORDS = STATION_WORDS - setOf("station", "stn") + setOf("lines", "overground", "tram", "tramlink", "bus", "coach", "ferry")
     private val STATION_ABBREV = mapOf("hbf" to "hauptbahnhof", "bhf" to "bahnhof")
+    private val LOOSE_ABBREV = STATION_ABBREV + mapOf("int" to "international", "intl" to "international")
+    /** Words that say what kind of place a name is, not which: a name of only these (and single
+     *  letters) never nests in another ([namesNest]). */
+    private val GENERIC_WORDS = setOf(
+        "central", "centre", "center", "city", "main", "international", "airport", "terminal", "terminus",
+        "hauptbahnhof", "bahnhof", "gare", "stazione", "estacion", "st", "av", "rd", "blvd", "pl", "dr", "pkwy", "sq",
+        "the", "of", "and", "at", "de", "du", "des", "la", "le", "les", "der", "die", "das", "am", "an",
+    )
     private val APOSTROPHES = Regex("['’ʼ`]")
     private val TRAILING_PAREN = Regex("\\(([^()]*)\\)\\s*$")
     private val WORD_SPLIT = Regex("[^\\p{L}\\p{N}]+")
+    private val WORD = Regex("[\\p{L}\\p{N}]+")
+    /** A word, or a whole parenthesis or bracket. */
+    private val LOOSE_TOKEN = Regex("\\([^()]*\\)|\\[[^\\[\\]]*\\]|[\\p{L}\\p{N}]+")
 
     /** The comparison key for a stop name: case, "42nd" / "42", "&" / "/" / "at", street-type and
      *  compass abbreviations, and the ORDER of the two cross streets all stop mattering, so

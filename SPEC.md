@@ -8316,8 +8316,37 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
     ids. London's national rail feed has Highbury & Islington (Overground, Great Northern) and the
     bus open data feed (BODS) has its Underground station (Victoria line) 77 m away; Stratford is
     national rail, DLR and Underground stops, the farthest DLR platform 145 m from the national
-    rail stop. 160 m stays under the 168 m between Hammersmith's two stations (2026-12-08).
-- A bus stop never takes the station link, so one named for a station ("Highbury & Islington
+    rail stop. 160 m stays under the 168 m between Hammersmith's two stations (2026-12-08);
+  - both are stations of different feeds within `STATION_MERGE_M` whose names nest
+    (`Transitous.namesNest`), and no feed has a station stop in both groups (dial
+    `stationNameMatch`, on). Pairs are taken nearest first, so a group takes its nearest such
+    station in each other feed, and this link never puts two stations of one feed in one icon.
+- A stop's feed (`Transitous.feedOf`) is the dataset tag MOTIS puts before the first underscore
+  of every stop id: `gb-national-rail_9100LIVST1`, `gb-dft-bods_9400ZZLULVT1`. In 34 boxes around
+  big stations in London, New York, San Francisco, Paris, Berlin, Vienna and Tokyo (2026-12-09,
+  5,408 stops) every id had one and every parent id carried its stop's tag. An id with no tag
+  takes no nesting link.
+- Inside one feed only an equal key joins two stations. The MTA lists each line group of a
+  complex as its own parent under one name (Canal St and Times Sq-42 St four each, 14 St-Union Sq
+  three), so a feed's parents do not mark its stations apart; the key also makes Rector St's two
+  stations, 50 m apart with no transfer between them, one icon.
+- Names nest when the shorter name's words are all among the other's, and one of them is not a
+  generic word (`GENERIC_WORDS`: central, main, airport, hauptbahnhof, gare, the street types,
+  articles, a single letter). `Transitous.looseWords` folds a name as `stopKey` does, drops
+  apostrophes and the station words, then any parenthesis or bracket that ends the name, and reads
+  "Hbf", "Int" and "Intl". The national rail feed's "London Liverpool Street", "London
+  Paddington", "London Euston", "London Victoria" and the like join the Underground's stations
+  50 m, 59 m, 22 m and 135 m away; "Shepherds Bush" joins "Shepherd's Bush (Central) Underground
+  Station" 87 m away; "Bond Street (Elizabeth line)" joins the Underground's Bond Street 54 m
+  away; Muni's "Metro Embarcadero Station" joins "Embarcadero BART" 12 m away; Paris's Gare du
+  Nord, five spellings in eight feeds, is one icon, the regional feed's stop area 156 m from the
+  national rail stop. Stations that stay apart: "King's Cross St. Pancras" and "London Kings
+  Cross" (27 m), whose names do not nest; Paddington's Hammersmith & City platforms, 290 m away;
+  Shepherd's Bush Market, 608 m away; San Francisco's cable car stop "Powell St & Market St",
+  28 m from Powell, which both feeds already list beside Powell; Hammersmith's and Edgware Road's
+  two stations each, one feed's. Over the 34 boxes the link made 59 icons into 28, each one
+  station, and split none; with the dial off the groups are those of the other links alone.
+- A bus stop never takes the station links, so one named for a station ("Highbury & Islington
   Station") keeps its own icon (issue #999).
 - A stop with no modes has nothing calling at it, such as an entrance or a generic node (GTFS
   location types 2 and 3). It is left out and links nothing, so a station's entrances can neither
@@ -8337,10 +8366,9 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   "dlr", "line") and apostrophes, reads "Hbf" as "Hauptbahnhof", and drops a parenthesis that
   ends the name when no line or mode word is in it. "Stratford (London)", "Stratford DLR Station"
   and "Stratford Underground Station" are "stratford", and "Wien HBF (AT)" is "wien
-  hauptbahnhof". "Bond Street (Elizabeth line)" keeps "elizabeth" and stays apart from the
-  Underground's Bond Street. Keys match whole, never by prefix: Shepherd's Bush and Shepherd's
-  Bush Market are two stations at any distance, and Edgware Road and Hammersmith are two each,
-  apart by the lines in their names.
+  hauptbahnhof". "Bond Street (Elizabeth line)" keeps "elizabeth" in its key, as Edgware Road's
+  and Hammersmith's two stations each keep their lines. Keys match whole, never by prefix:
+  "Shepherd's Bush" and "Shepherd's Bush Market" are two keys.
 - A station's board is everything the service answers for its ids. The service links stops it
   takes for one place, so Highbury & Islington's Underground id also answers with the bus pair
   beside it, and the station's board shows those buses. A stop with no metro or train mode shows
@@ -10430,7 +10458,7 @@ a number is the compiled default.
   follows it. `transitousOff` makes no request, and each call answers as it does when Transitous
   fails (section 8 names each fallback): kept line cells and cached stops still draw. The dials
   are in section 8: `transitLineCells`, `transitLineConcurrency`, `transitStopsMinZoom`,
-  `bikeShareRefreshSec` and `bikeShareGroupsMin`.
+  `stationNameMatch`, `bikeShareRefreshSec` and `bikeShareGroupsMin`.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
   switched off it without an update, and asks for caching. It answers a point's address when
   the phone's earlier answers, Google (unless it is off) and the address packs have no mapped
@@ -10659,6 +10687,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
+| `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest (8, Stops and boards); 0 joins stations on an equal station key only |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |

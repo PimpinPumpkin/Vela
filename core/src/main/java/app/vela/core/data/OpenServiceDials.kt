@@ -76,6 +76,10 @@ object OpenServiceDials {
      *  layer draws from 15, so a lower value would only ask for stops nobody sees. */
     fun transitStopsMinZoom(c: Calibration = source()): Double = c.dial("transitStopsMinZoom", TRANSIT_STOPS_MIN_ZOOM).coerceIn(15.0, 18.0)
 
+    /** `stationNameMatch`: stations from two feeds join on the looser name test as well as on an
+     *  equal station key (SPEC 8, Stops and boards). 0 leaves the equal key only. On by default. */
+    fun stationNameMatch(c: Calibration = source()): Boolean = c.dial("stationNameMatch", 1.0) >= 0.5
+
     /** How often the bike-share stations around the view are asked again. Dial
      *  `bikeShareRefreshSec`, 30 to 600. */
     fun bikeShareRefreshMs(c: Calibration = source()): Long =

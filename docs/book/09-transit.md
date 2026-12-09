@@ -208,13 +208,38 @@ Underground station, with the Victoria line, 77 m away under another name. Two s
 names agree without the station words (`stationKey`) are one badge within 160 m
 (`STATION_MERGE_M`). The key also drops "DLR", "line" and apostrophes, and a closing parenthesis
 with no line in it, so "Stratford (London)", "Stratford DLR Station" and "Stratford Underground
-Station" are one badge, and it reads "Hbf" as "Hauptbahnhof" for Vienna. Names must match whole:
-Shepherd's Bush and Shepherd's Bush Market stay two, and "Bond Street (Elizabeth line)" stays
-apart from the Underground's Bond Street. The 160 m reaches Stratford's farthest DLR platform
-(145 m from the national rail stop) and stays under the 168 m between Hammersmith's two stations,
-which also differ by the lines in their names.
+Station" are one badge, and it reads "Hbf" as "Hauptbahnhof" for Vienna. Keys match whole:
+"Shepherd's Bush" and "Shepherd's Bush Market" are two keys. The 160 m reaches Stratford's
+farthest DLR platform (145 m from the national rail stop) and stays under the 168 m between
+Hammersmith's two stations, which also differ by the lines in their names.
 
-Bus stops never take the station link, so a bus stop named for a station keeps its own icon, and
+Equal keys miss the rest of London's terminals. The national rail feed calls them "London
+Liverpool Street", "London Paddington", "London Victoria"; the bus open data feed calls the
+Underground stations under them "Liverpool Street Underground Station" and so on. BODS writes
+"Shepherd's Bush (Central) Underground Station" where national rail writes "Shepherds Bush", and
+national rail writes "Bond Street (Elizabeth line)". So stations of two different feeds within
+160 m also join when their names nest: the station words and a parenthesis or bracket at the end
+go, and the shorter name's words must all be in the longer one, with at least one of them more
+than a generic word like "Central", "Hauptbahnhof" or "St". Each stop id starts with its feed's
+tag ("gb-national-rail_", "gb-dft-bods_"), which is how the feeds are told apart. Pairs are taken
+nearest first, and two groups never join when both already hold a station of the same feed. So
+the test brings a group at most one station of each other feed, and a third feed's "Hammersmith"
+could join one of Hammersmith's two stations but never both. The dial `stationNameMatch` turns
+the nesting test off.
+
+Inside one feed only equal keys join, because a feed's parent stations do not always mark its
+stations apart: the MTA lists each line group of a complex (Canal St's 6, J/Z, N/Q and R/W) as
+its own parent under one name, and those must stay one badge. Around 34 big stations in seven
+cities (December 2026) the nesting test made 59 icons into 28 and split none. It joined Liverpool
+Street (50 m), Paddington (59 m), Victoria (135 m), Shepherd's Bush (87 m), Bond Street's
+Elizabeth line (54 m), St Pancras in three feeds, Paris Gare du Nord in eight, Embarcadero's BART
+and Muni Metro, and Tokyo stations listed by JR and again with their romanized names. It leaves
+apart "King's Cross St. Pancras" and "London Kings Cross", 27 m apart, whose names do not nest
+(the Underground station serves both terminals), Paddington's Hammersmith & City platforms
+290 m from the rest, and San Francisco's cable car stop at Powell, which both of its feeds list
+beside the station.
+
+Bus stops never take the station links, so a bus stop named for a station keeps its own icon, and
 its board shows its own buses only. The service links London's "Highbury & Islington Station" bus
 stops to the Underground station, so a reply for either carries both, and the filter keeps the
 Victoria line off the bus stop's board. A station's board keeps everything the service links to

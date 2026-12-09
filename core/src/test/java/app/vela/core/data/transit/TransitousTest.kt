@@ -292,7 +292,7 @@ class TransitousTest {
     }
 
     // --- Issue #1114: one station in several feeds. Stops and ids from Transitous `map/stops`,
-    // 2026-12-08. -------------------------------------------------------------------------------
+    // 2026-12-08 and 2026-12-09. ----------------------------------------------------------------
 
     private fun ms(id: String, parent: String?, lat: Double, lng: Double, mode: String, name: String) =
         Transitous.MapStop(name = name, stopId = id, parentId = parent, lat = lat, lon = lng, modes = mode.split(','))
@@ -394,35 +394,47 @@ class TransitousTest {
         assertEquals(4, icons.size) // the two stations, the bus station, the International's bus stop
     }
 
-    // Keys match whole, never by prefix, at any distance. Shepherd's Bush's Central line platforms
-    // (one listed with no parent) are one station; the Overground's "Shepherds Bush" is another,
-    // apart by the "(Central)" BODS puts in its name; Shepherd's Bush Market is a third.
-    @Test fun `shepherds bush and shepherds bush market stay apart at any distance`() {
+    // Station keys match whole, never by prefix. Shepherd's Bush's Central line platforms (one
+    // listed with no parent, beside a bus stop under the same name) are one station by key. The
+    // Overground's "Shepherds Bush", 87 m from them in the national rail feed, joins them by the
+    // looser name test once the "(Central)" goes. Shepherd's Bush Market, 600 m west, stays apart.
+    @Test fun `shepherds bush is one badge across feeds and shepherds bush market stays apart`() {
         assertEquals("shepherds bush", Transitous.stationKey("Shepherds Bush"))
         assertEquals(Transitous.stationKey("Shepherd's Bush"), Transitous.stationKey("Shepherds Bush"))
         assertTrue(Transitous.stationKey("Shepherd's Bush") != Transitous.stationKey("Shepherd's Bush Market Underground Station"))
-        // Side by side, 40 m apart: still two.
+        // Two stations of one feed side by side, 40 m apart: two, since names nest only across feeds.
         val close = Transitous.stopIcons(listOf(
-            ms("a", null, 51.50500, -0.22000, "SUBWAY", "Shepherd's Bush Underground Station"),
-            ms("b", null, 51.50536, -0.22000, "SUBWAY", "Shepherd's Bush Market Underground Station"),
+            ms("gb-dft-bods_a", null, 51.50500, -0.22000, "SUBWAY", "Shepherd's Bush Underground Station"),
+            ms("gb-dft-bods_b", null, 51.50536, -0.22000, "SUBWAY", "Shepherd's Bush Market Underground Station"),
         ))
         assertEquals(2, close.size)
-        val icons = Transitous.stopIcons(listOf(
-            ms("gb-dft-bods_9400ZZLUSBC1", "gb-dft-bods_940GZZLUSBC", 51.504562, -0.218129, "SUBWAY", "Shepherd's Bush (Central) Underground Station"),
-            ms("gb-dft-bods_9400ZZLUSBC2", null, 51.504360, -0.217964, "SUBWAY", "Shepherd's Bush (Central Line)"),
+        val stops = listOf(
             ms("gb-national-rail_9100SHPDSB1", "gb-national-rail_910GSHPDSB", 51.505283, -0.217654, "REGIONAL_RAIL", "Shepherds Bush"),
+            ms("gb-national-rail_9100SHPDSB2", "gb-national-rail_910GSHPDSB", 51.505283, -0.217654, "REGIONAL_RAIL", "Shepherds Bush"),
+            ms("gb-dft-bods_9400ZZLUSBC1", "gb-dft-bods_940GZZLUSBC", 51.504562, -0.218129, "SUBWAY", "Shepherd's Bush (Central) Underground Station"),
+            ms("gb-dft-bods_490000203A", null, 51.504910, -0.218270, "BUS", "Shepherd's Bush (Central Line)"),
+            ms("gb-dft-bods_9400ZZLUSBC2", null, 51.504360, -0.217964, "SUBWAY", "Shepherd's Bush (Central Line)"),
             ms("gb-dft-bods_9400ZZLUSBM2", "gb-dft-bods_940GZZLUSBM", 51.505993, -0.226330, "SUBWAY", "Shepherd's Bush Market Underground Station"),
             ms("gb-dft-bods_9400ZZLUSBM1", "gb-dft-bods_940GZZLUSBM", 51.505955, -0.226360, "SUBWAY", "Shepherd's Bush Market Underground Station"),
-        ))
-        assertEquals(3, icons.size)
-        val central = icons.single { "gb-dft-bods_940GZZLUSBC" in Transitous.boardIds(it) }
-        assertEquals(setOf("gb-dft-bods_940GZZLUSBC", "gb-dft-bods_9400ZZLUSBC2"), Transitous.boardIds(central).toSet())
+        )
+        val icons = Transitous.stopIcons(stops, nameMatch = true)
+        assertEquals(2, icons.size)
+        val bush = icons.single { "gb-dft-bods_940GZZLUSBC" in Transitous.boardIds(it) }
+        assertEquals(
+            setOf("gb-national-rail_910GSHPDSB", "gb-dft-bods_940GZZLUSBC", "gb-dft-bods_9400ZZLUSBC2", "gb-dft-bods_490000203A"),
+            Transitous.boardIds(bush).toSet(),
+        )
+        assertEquals(listOf("gb-dft-bods_940GZZLUSBM"), Transitous.boardIds(icons.single { it !== bush }))
+        // With the dial off, the Overground keeps its own badge.
+        assertEquals(3, Transitous.stopIcons(stops, nameMatch = false).size)
     }
 
-    // Two stations under one name with different lines in brackets, 168 m and 188 m apart: two
-    // badges each. A bracket with a line in it stays in the key.
+    // Two stations under one name with different lines in brackets, 168 m and 188 m apart, both in
+    // the bus open data feed: two badges each. A bracket with a line in it stays in the station key,
+    // and the looser name test never joins two stations of one feed. A "Hammersmith" from another
+    // feed between the two joins the nearer one only, so it cannot chain them.
     @Test fun `edgware road and hammersmith keep their two stations each`() {
-        val icons = Transitous.stopIcons(listOf(
+        val stops = listOf(
             ms("gb-dft-bods_9400ZZLUERB1", "gb-dft-bods_940GZZLUERB", 51.520454, -0.170273, "SUBWAY", "Edgware Road (Bakerloo) Underground Station"),
             ms("gb-dft-bods_9400ZZLUERB2", "gb-dft-bods_940GZZLUERB", 51.520490, -0.170185, "SUBWAY", "Edgware Road (Bakerloo) Underground Station"),
             ms("gb-dft-bods_9400ZZLUERC1", "gb-dft-bods_940GZZLUERC", 51.519802, -0.167748, "SUBWAY", "Edgware Road (Circle Line) Underground Station"),
@@ -430,7 +442,8 @@ class TransitousTest {
             ms("gb-dft-bods_9400ZZLUHSC1", "gb-dft-bods_940GZZLUHSC", 51.493843, -0.225130, "SUBWAY", "Hammersmith (H&C Line) Underground Station"),
             ms("gb-dft-bods_9400ZZLUHSD1", "gb-dft-bods_940GZZLUHSD", 51.492496, -0.224073, "SUBWAY", "Hammersmith (Dist&Picc Line) Underground Station"),
             ms("gb-dft-bods_9400ZZLUHSD2", "gb-dft-bods_940GZZLUHSD", 51.492450, -0.224018, "SUBWAY", "Hammersmith (Dist&Picc Line) Underground Station"),
-        ))
+        )
+        val icons = Transitous.stopIcons(stops, nameMatch = true)
         assertEquals(4, icons.size)
         assertEquals(
             setOf("gb-dft-bods_940GZZLUERB", "gb-dft-bods_940GZZLUERC", "gb-dft-bods_940GZZLUHSC", "gb-dft-bods_940GZZLUHSD"),
@@ -439,20 +452,189 @@ class TransitousTest {
         assertTrue(Transitous.stationKey("Edgware Road (Bakerloo) Underground Station") != Transitous.stationKey("Edgware Road (Circle Line) Underground Station"))
         assertTrue(Transitous.stationKey("Hammersmith (H&C Line) Underground Station") != Transitous.stationKey("Hammersmith (Dist&Picc Line) Underground Station"))
         assertEquals("bond st elizabeth", Transitous.stationKey("Bond Street (Elizabeth line)"))
+        // 67 m from the H&C station, 99 m from the other.
+        val third = Transitous.stopIcons(stops + ms("x-rail_HMS1", "x-rail_HMS", 51.493300, -0.224700, "REGIONAL_RAIL", "Hammersmith"), nameMatch = true)
+        assertEquals(4, third.size)
+        assertEquals(setOf("gb-dft-bods_940GZZLUHSC", "x-rail_HMS"), Transitous.boardIds(third.single { "x-rail_HMS" in Transitous.boardIds(it) }).toSet())
     }
 
-    // Bond Street in the live feeds: the Underground station and a platform listed on its own fold;
-    // the Elizabeth line (named for its line) and the bus stop keep their own icons (issue #999).
-    @Test fun `bond street keeps the elizabeth line and its bus stop apart`() {
-        val icons = Transitous.stopIcons(listOf(
+    // Bond Street in the live feeds: the Underground station and a platform listed on its own fold
+    // by key. The national rail feed's "Bond Street (Elizabeth line)", 54 m away, joins them by the
+    // looser name test: TfL signs it as one station. The bus stop keeps its own icon.
+    @Test fun `bond street's elizabeth line joins the underground and its bus stop stays apart`() {
+        val stops = listOf(
             ms("gb-national-rail_9100BONDSTA", "gb-national-rail_910GBONDST", 51.514000, -0.150000, "REGIONAL_RAIL", "Bond Street (Elizabeth line)"),
+            ms("gb-national-rail_9100BONDSTB", "gb-national-rail_910GBONDST", 51.514000, -0.150000, "REGIONAL_RAIL", "Bond Street (Elizabeth line)"),
             ms("gb-dft-bods_9400ZZLUBND1", "gb-dft-bods_940GZZLUBND", 51.514416, -0.149444, "SUBWAY", "Bond Street Underground Station"),
+            ms("gb-dft-bods_9400ZZLUBND2", "gb-dft-bods_940GZZLUBND", 51.514736, -0.149158, "SUBWAY", "Bond Street Underground Station"),
             ms("gb-dft-bods_9400ZZLUBND4", null, 51.514297, -0.149377, "SUBWAY", "Bond Street Station"),
-            ms("b", null, 51.51460, -0.14900, "BUS", "Bond Street"),
-        ))
+            ms("gb-dft-bods_b", null, 51.51460, -0.14900, "BUS", "Bond Street"),
+        )
+        val icons = Transitous.stopIcons(stops, nameMatch = true)
+        assertEquals(2, icons.size)
+        val station = icons.single { "gb-dft-bods_940GZZLUBND" in Transitous.boardIds(it) }
+        assertEquals(setOf("gb-dft-bods_940GZZLUBND", "gb-dft-bods_9400ZZLUBND4", "gb-national-rail_910GBONDST"), Transitous.boardIds(station).toSet())
+        assertEquals(listOf("BUS"), icons.single { it !== station }.modes)
+        assertEquals(3, Transitous.stopIcons(stops, nameMatch = false).size)
+    }
+
+    // London's terminals in the national rail feed carry "London" in front of the Underground's
+    // name. Liverpool Street's two stations are 50 m apart and Paddington's 59 m: one badge each,
+    // with both feeds on the board. Paddington's Hammersmith & City platforms, 290 m north in a
+    // building of their own, keep their badge. With the dial off, the four are four.
+    @Test fun `liverpool street and paddington are one badge each across feeds`() {
+        val stops = listOf(
+            ms("gb-dft-bods_9400ZZLULVT1", "gb-dft-bods_940GZZLULVT", 51.518112, -0.082127, "SUBWAY", "Liverpool Street Underground Station"),
+            ms("gb-dft-bods_9400ZZLULVT3", "gb-dft-bods_940GZZLULVT", 51.517270, -0.082364, "SUBWAY", "Liverpool Street Underground Station"),
+            ms("gb-national-rail_9100LIVST2", "gb-national-rail_910GLIVST", 51.517990, -0.081426, "REGIONAL_RAIL", "London Liverpool Street"),
+            ms("gb-national-rail_9100LIVST17", "gb-national-rail_910GLIVST", 51.517990, -0.081426, "REGIONAL_RAIL", "London Liverpool Street"),
+            ms("gb-dft-bods_9400ZZLUPAC1", "gb-dft-bods_940GZZLUPAC", 51.516300, -0.175470, "SUBWAY", "Paddington Underground Station"),
+            ms("gb-dft-bods_9400ZZLUPAC3", "gb-dft-bods_940GZZLUPAC", 51.515385, -0.175521, "SUBWAY", "Paddington Underground Station"),
+            ms("gb-dft-bods_9400ZZLUPAH1", "gb-dft-bods_940GZZLUPAH", 51.518200, -0.178623, "SUBWAY", "Paddington (H&C Line)-Underground"),
+            ms("gb-dft-bods_9400ZZLUPAH2", "gb-dft-bods_940GZZLUPAH", 51.518160, -0.178523, "SUBWAY", "Paddington (H&C Line)-Underground"),
+            ms("gb-national-rail_9100PADTON1", "gb-national-rail_910GPADTON", 51.515995, -0.176174, "LONG_DISTANCE,REGIONAL_RAIL", "London Paddington"),
+            ms("gb-national-rail_9100PADTON2", "gb-national-rail_910GPADTON", 51.515995, -0.176174, "LONG_DISTANCE,REGIONAL_RAIL", "London Paddington"),
+        )
+        val icons = Transitous.stopIcons(stops, nameMatch = true)
         assertEquals(3, icons.size)
-        val tube = icons.single { "gb-dft-bods_940GZZLUBND" in Transitous.boardIds(it) }
-        assertEquals(setOf("gb-dft-bods_940GZZLUBND", "gb-dft-bods_9400ZZLUBND4"), Transitous.boardIds(tube).toSet())
+        val lvt = icons.single { "gb-national-rail_910GLIVST" in Transitous.boardIds(it) }
+        assertEquals(setOf("gb-national-rail_910GLIVST", "gb-dft-bods_940GZZLULVT"), Transitous.boardIds(lvt).toSet())
+        assertEquals("London Liverpool Street", lvt.name)
+        val pad = icons.single { "gb-national-rail_910GPADTON" in Transitous.boardIds(it) }
+        assertEquals(setOf("gb-national-rail_910GPADTON", "gb-dft-bods_940GZZLUPAC"), Transitous.boardIds(pad).toSet())
+        assertEquals(listOf("gb-dft-bods_940GZZLUPAH"), Transitous.boardIds(icons.single { it !== lvt && it !== pad }))
+        assertEquals(5, Transitous.stopIcons(stops, nameMatch = false).size)
+        // A place at either station opens the whole station.
+        val fromTube = Transitous.pickStop(stops, 51.518112, -0.082127, station = true)!!
+        assertEquals(Transitous.boardIds(lvt).toSet(), Transitous.boardIds(fromTube).toSet())
+    }
+
+    // St Pancras is three feeds (national rail, Eurostar, the Dutch feed's "London St. Pancras
+    // Int."), the Eurostar stop 120 m from the Dutch one and 130 m from national rail's: one badge.
+    // "King's Cross St. Pancras" (the Underground) and "London Kings Cross" are 27 m apart but
+    // neither name holds the other's words, so they stay two: the Underground serves both terminals.
+    @Test fun `st pancras is one badge across three feeds and kings cross keeps its underground station`() {
+        val icons = Transitous.stopIcons(listOf(
+            ms("fr-eurostar-gtfs-plan-de-transport-et-temps-reel_st_pancras_international", "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_st_pancras_international_station_area", 51.531425, -0.126133, "HIGHSPEED_RAIL", "St-Pancras-International"),
+            ms("nl-OpenOV_2993917", "nl-OpenOV_stoparea:279985", 51.530540, -0.125150, "HIGHSPEED_RAIL", "London St. Pancras Int."),
+            ms("gb-national-rail_9100STPX1", "gb-national-rail_910GSTPX", 51.532390, -0.127189, "LONG_DISTANCE,REGIONAL_RAIL,SUBURBAN", "London St Pancras International"),
+            ms("gb-national-rail_9100KNGX1R", "gb-national-rail_910GKNGX", 51.530884, -0.122926, "LONG_DISTANCE,REGIONAL_RAIL", "London Kings Cross"),
+            ms("gb-dft-bods_9400ZZLUKSX1", "gb-dft-bods_940GZZLUKSX", 51.530733, -0.122623, "SUBWAY", "King's Cross St. Pancras Underground Station"),
+        ), nameMatch = true)
+        assertEquals(3, icons.size)
+        val stp = icons.single { "gb-national-rail_910GSTPX" in Transitous.boardIds(it) }
+        assertEquals(
+            setOf("gb-national-rail_910GSTPX", "nl-OpenOV_stoparea:279985", "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_st_pancras_international_station_area"),
+            Transitous.boardIds(stp).toSet(),
+        )
+        assertTrue(icons.any { Transitous.boardIds(it) == listOf("gb-national-rail_910GKNGX") })
+        assertTrue(icons.any { Transitous.boardIds(it) == listOf("gb-dft-bods_940GZZLUKSX") })
+    }
+
+    // San Francisco: the regional feed lists Embarcadero's BART and Muni Metro platforms under one
+    // parent, and Muni's own feed lists its two platforms 12 m and 47 m off: one badge. At Powell
+    // the regional feed already has Muni's platforms on top of its own, so they were one badge; its
+    // cable car stop "Powell St & Market St", 28 m away, is a stop of its own in both feeds and
+    // keeps its icon.
+    @Test fun `embarcadero's bart and muni metro are one badge and powell's cable car stop keeps its own`() {
+        val emb = Transitous.stopIcons(listOf(
+            ms("us-ca-SF-bayarea_901162", "us-ca-SF-bayarea_mtc:embarcadero-bart", 37.792690, -122.397000, "SUBWAY", "Embarcadero BART"),
+            ms("us-ca-SF-bayarea_16992", "us-ca-SF-bayarea_mtc:embarcadero-bart", 37.792850, -122.396820, "TRAM", "Embarcadero BART"),
+            ms("us-ca-SF-bayarea_17217", "us-ca-SF-bayarea_mtc:embarcadero-bart", 37.792770, -122.397040, "TRAM", "Embarcadero BART"),
+            ms("us-ca-SFMTA_16992", null, 37.793133, -122.396430, "TRAM", "Metro Embarcadero Station"),
+            ms("us-ca-SFMTA_17217", null, 37.792710, -122.397150, "TRAM", "Metro Embarcadero Station"),
+        ), nameMatch = true)
+        assertEquals(1, emb.size)
+        assertEquals(setOf("us-ca-SF-bayarea_mtc:embarcadero-bart", "us-ca-SFMTA_16992", "us-ca-SFMTA_17217"), Transitous.boardIds(emb.single()).toSet())
+        val powell = Transitous.stopIcons(listOf(
+            ms("us-ca-SF-bayarea_901301", "us-ca-SF-bayarea_mtc:powell", 37.784650, -122.407380, "SUBWAY", "Powell"),
+            ms("us-ca-SF-bayarea_15417", "us-ca-SF-bayarea_mtc:powell", 37.784650, -122.407090, "TRAM", "Powell"),
+            ms("us-ca-SF-bayarea_16995", "us-ca-SF-bayarea_mtc:powell", 37.784300, -122.407820, "TRAM", "Powell"),
+            ms("us-ca-SFMTA_15417", null, 37.784653, -122.407090, "TRAM", "Metro Powell Station/Downtown"),
+            ms("us-ca-SFMTA_16995", null, 37.784300, -122.407820, "TRAM", "Metro Powell Station/Outbound"),
+            ms("us-ca-SF-bayarea_16063", null, 37.784700, -122.407680, "FUNICULAR", "Powell St & Market St"),
+            ms("us-ca-SFMTA_16063", null, 37.784700, -122.407684, "FUNICULAR", "Powell St & Market St"),
+        ), nameMatch = true)
+        assertEquals(2, powell.size)
+        val cable = powell.single { it.name == "Powell St & Market St" }
+        assertEquals(setOf("us-ca-SF-bayarea_16063", "us-ca-SFMTA_16063"), Transitous.boardIds(cable).toSet())
+    }
+
+    // Paris Gare du Nord is eight feeds under five spellings ("Paris Gare du Nord", "Paris Nord",
+    // "Paris Nord (FR)", "Paris-Nord", and Île-de-France Mobilités' "Gare du Nord" for the metro
+    // and RER), seven of them here: one badge. Magenta, an RER
+    // station of the same regional feed 160 m away, keeps its own. Tokyo station is one badge in
+    // JR's feed and the Tokyo rail feed, which adds the romanized name.
+    @Test fun `gare du nord and tokyo station are one badge across feeds`() {
+        val idfm = "fr-reseau-urbain-et-interurbain-dile-de-france-mobilites"
+        val gdn = Transitous.stopIcons(listOf(
+            ms("fr-eurostar-gtfs-plan-de-transport-et-temps-reel_paris_nord", "fr-eurostar-gtfs-plan-de-transport-et-temps-reel_paris_nord_station_area", 48.880947, 2.355314, "HIGHSPEED_RAIL", "Paris-Nord"),
+            ms("fr-horaires-sncf_FR::LMU:ab071640-cb0a-11e8-8bfa-f784c1c7c611:", null, 48.880136, 2.354851, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "Paris Gare du Nord"),
+            ms("${idfm}_IDFM:463183", "${idfm}_IDFM:71410", 48.879593, 2.356809, "SUBWAY", "Gare du Nord"),
+            ms("${idfm}_IDFM:22007", "${idfm}_IDFM:71410", 48.879704, 2.357217, "SUBWAY", "Gare du Nord"),
+            ms("${idfm}_IDFM:monomodalStopPlace:462394", "${idfm}_IDFM:71410", 48.882305, 2.356693, "REGIONAL_RAIL", "Gare du Nord"),
+            ms("${idfm}_IDFM:monomodalStopPlace:58572", "${idfm}_IDFM:478733", 48.880810, 2.358696, "REGIONAL_RAIL", "Magenta"),
+            ms("eu-european-sleeper_8727100", null, 48.880400, 2.354973, "NIGHT_RAIL", "Paris Gare du Nord"),
+            ms("nl-OpenOV_2993634", "nl-OpenOV_stoparea:18180", 48.881737, 2.355924, "HIGHSPEED_RAIL,LONG_DISTANCE", "Paris-Nord"),
+            ms("be-sncb_8727100", null, 48.880108, 2.354577, "REGIONAL_RAIL", "Paris Nord (FR)"),
+            ms("de-DELFI_000008700014", null, 48.880890, 2.354931, "REGIONAL_RAIL", "Paris Nord"),
+        ), nameMatch = true)
+        assertEquals(2, gdn.size)
+        assertEquals(listOf("${idfm}_IDFM:478733"), Transitous.boardIds(gdn.single { it.name == "Magenta" }))
+        assertEquals(7, Transitous.boardIds(gdn.single { it.name != "Magenta" }).size)
+        val tokyo = Transitous.stopIcons(listOf(
+            ms("jp-japan-rail_1748", null, 35.680960, 139.767990, "HIGHSPEED_RAIL,NIGHT_RAIL,REGIONAL_RAIL", "東京"),
+            ms("jp-tokyo-rail_JR-East.Yamanote.Tokyo", "jp-tokyo-rail_Tokyo", 35.681445, 139.766484, "REGIONAL_RAIL,SUBWAY", "東京 Tōkyō"),
+        ), nameMatch = true)
+        assertEquals(1, tokyo.size)
+    }
+
+    // The MTA lists each line group of one complex as its own station under one name: Canal St's
+    // 6, J/Z, N/Q and R/W stations are four parents within 160 m of each other, one badge by the
+    // station key as before. Its A/C/E station, 325 m west, stays apart. The looser test never
+    // looks inside one feed, so it changes neither.
+    @Test fun `canal st keeps the MTA's complex as one badge and its A C E station apart`() {
+        val stops = listOf(
+            ms("us-ny-MTA-NYCSubway_R23S", "us-ny-MTA-NYCSubway_R23", 40.719530, -74.001780, "SUBWAY", "Canal St"),
+            ms("us-ny-MTA-NYCSubway_Q01S", "us-ny-MTA-NYCSubway_Q01", 40.718384, -74.000460, "SUBWAY", "Canal St"),
+            ms("us-ny-MTA-NYCSubway_M20S", "us-ny-MTA-NYCSubway_M20", 40.718094, -73.999890, "SUBWAY", "Canal St"),
+            ms("us-ny-MTA-NYCSubway_639S", "us-ny-MTA-NYCSubway_639", 40.718803, -74.000190, "SUBWAY", "Canal St"),
+            ms("us-ny-MTA-NYCSubway_A34S", "us-ny-MTA-NYCSubway_A34", 40.720825, -74.005226, "SUBWAY", "Canal St"),
+        )
+        for (on in listOf(true, false)) {
+            val icons = Transitous.stopIcons(stops, nameMatch = on)
+            assertEquals(2, icons.size)
+            assertEquals(
+                setOf("us-ny-MTA-NYCSubway_R23", "us-ny-MTA-NYCSubway_Q01", "us-ny-MTA-NYCSubway_M20", "us-ny-MTA-NYCSubway_639"),
+                Transitous.boardIds(icons.single { "us-ny-MTA-NYCSubway_A34" !in Transitous.boardIds(it) }).toSet(),
+            )
+        }
+    }
+
+    @Test fun `loose station words and the nesting test`() {
+        assertEquals(setOf("liverpool", "st"), Transitous.looseWords("Liverpool Street Underground Station"))
+        assertEquals(setOf("shepherds", "bush"), Transitous.looseWords("Shepherd's Bush (Central) Underground Station"))
+        assertEquals(setOf("shepherds", "bush"), Transitous.looseWords("Shepherd's Bush (Central Line)"))
+        assertEquals(setOf("bond", "st"), Transitous.looseWords("Bond Street (Elizabeth line)"))
+        assertEquals(setOf("paddington"), Transitous.looseWords("Paddington (H&C Line)-Underground"))
+        assertEquals(setOf("u", "alexanderplatz"), Transitous.looseWords("U Alexanderplatz (Berlin) [Tram]"))
+        assertEquals(setOf("london", "st", "pancras", "international"), Transitous.looseWords("London St. Pancras Int."))
+        assertEquals(setOf("wien", "hauptbahnhof"), Transitous.looseWords("Wien HBF (AT)"))
+        assertEquals(setOf("東京", "tokyo"), Transitous.looseWords("東京 Tōkyō"))
+        fun nest(a: String, b: String) = Transitous.namesNest(Transitous.looseWords(a), Transitous.looseWords(b))
+        assertTrue(nest("Liverpool Street Underground Station", "London Liverpool Street"))
+        assertTrue(nest("London Paddington", "Paddington Underground Station"))
+        assertTrue(nest("Gare du Nord", "Paris Gare du Nord"))
+        assertTrue(nest("Shepherd's Bush", "Shepherd's Bush Market"))  // kept apart by distance and feed
+        assertTrue(!nest("King's Cross St. Pancras Underground Station", "London Kings Cross"))
+        assertTrue(!nest("Euston Square Underground Station", "London Euston"))
+        // A name of generic words only never nests.
+        assertTrue(!nest("Hauptbahnhof", "Wien Hauptbahnhof Ost"))
+        assertTrue(!nest("Central Station", "Central Park"))
+        assertTrue(!nest("S+U", "S+U Alexanderplatz"))
+        assertEquals("gb-national-rail", Transitous.feedOf("gb-national-rail_9100LIVST1"))
+        assertEquals("at-Railway-Current-Reference-Data-2026", Transitous.feedOf("at-Railway-Current-Reference-Data-2026_at:49:1349:0:31"))
+        assertEquals(null, Transitous.feedOf("x"))
     }
 
     // Vienna's main station in every feed that lists it ("Wien Hbf", "Wien HBF (AT)", "Wien
