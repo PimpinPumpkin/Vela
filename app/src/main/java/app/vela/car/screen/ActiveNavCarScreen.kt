@@ -22,7 +22,13 @@ import kotlinx.coroutines.launch
  *  (route map surface + next-maneuver card + destination ETA). Voice already speaks from NavSession.
  *  The action strip is icon-only: the voice button, which steps on, alerts only and off (its slot
  *  goes to a titled "Faster -N min" offer when one is pending), and a red end button that stops
- *  the session. */
+ *  the session.
+ *
+ *  When the drive arrives, at the moment the phone's arrival card shows (the session's arrival,
+ *  SPEC 4.6), the screen stays as the arrival card: "You've arrived" with the destination's name
+ *  and address in the card's place, a Save parking button that saves the car's position as the
+ *  phone's arrival card does, and Done, which ends the arrival on the phone too. Done on the phone
+ *  ends it here. */
 class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     Screen(carContext), DefaultLifecycleObserver {
 
@@ -40,23 +46,47 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     private var callbackSet = false
     // The last width rule the turn card took, logged when it changes.
     private var lastNarrow: Boolean? = null
+    // The drive arrived: the arrival card, until Done here or on the phone, or a new drive.
+    private var arrival: Arrival? = null
+
+    /** What the arrival card shows: the destination, and whether Save parking was tapped. */
+    private class Arrival(val name: String, val address: String) {
+        var parked = false
+    }
 
     init {
         lifecycle.addObserver(this)
-        // Re-render on each nav-state change (state emits ~1 Hz during guidance); pop when the trip
-        // ends. Voice already announces the arrival, so returning to the landing screen is enough.
+        // Re-render on each nav-state change (state emits ~1 Hz during guidance). An arrival turns
+        // the screen into the arrival card; the end of the drive or of the arrival pops it.
         lifecycleScope.launch {
             deps.navSession.state.collect { s ->
                 // The host can be gone a moment before this screen is (a car disconnecting). Its
                 // calls then throw, and a throw here ended the app on the phone.
                 try {
-                    if (!left && (s.arrived || !s.navigating)) {
-                        left = true
-                        endNavDeclaration()
-                        screenManager.pop()
-                    } else {
-                        declareNavStartedIfNeeded()
-                        invalidate()
+                    when {
+                        left -> Unit
+                        s.arrived -> if (arrival == null) {
+                            arrival = Arrival(s.destinationLabel, s.destinationAddress)
+                            endNavDeclaration()
+                            // The map follows the car as on the landing, with the limit sign.
+                            deps.mapRenderer(carContext).setDriveScreen(true)
+                            android.util.Log.i("VelaCar", "arrived: the arrival card")
+                            invalidate()
+                        }
+                        !s.navigating -> {
+                            left = true
+                            endNavDeclaration()
+                            screenManager.pop()
+                        }
+                        else -> {
+                            // A new drive while the arrival card was up: back to guidance.
+                            if (arrival != null) {
+                                arrival = null
+                                deps.mapRenderer(carContext).setDriveScreen(false)
+                            }
+                            declareNavStartedIfNeeded()
+                            invalidate()
+                        }
                     }
                 } catch (e: androidx.car.app.HostException) {
                     android.util.Log.i("VelaCar", "car host call failed: ${e.message}")
@@ -105,6 +135,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // here would race the next screen's start); VelaCarSession stops it on destroy.
         val renderer = deps.mapRenderer(carContext)
         renderer.follow() // nav mode: draws from NavSession.navigating
+        if (arrival != null) renderer.setDriveScreen(true)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         // Declare navigation to the host now (nav is active by the time this screen shows) so the
@@ -121,6 +152,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     }
 
     override fun onGetTemplate(): Template {
+        arrival?.let { return arrivalTemplate(it) }
         val s = deps.navSession.state.value
         val imperial = app.vela.ui.Units.imperial.value
         val mans = s.route?.maneuvers
@@ -279,6 +311,71 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .build()
     }
 
+    /**
+     * The arrival card: the phone card's "You've arrived" with the destination's name and its
+     * address when that adds anything, the flag the turn card showed for the arrival, Save
+     * parking (only after a drive, with the phone's parking button on, as the phone offers it)
+     * and Done. The host draws a titled action as a text pill; Done is the primary one. The map's
+     * strip is the landing's: recenter and zoom.
+     */
+    private fun arrivalTemplate(a: Arrival): Template {
+        val lines = arrivalLines(a.name, a.address)
+        val info = androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.nav_arrived))
+            .apply { if (lines.isNotEmpty()) setText(lines.joinToString("\n")) }
+            .apply { ManeuverMapper.arrivalIcon()?.let { setImage(it) } }
+            .build()
+        val strip = ActionStrip.Builder()
+        if (app.vela.ui.ParkingButton.on.value && deps.navSession.travelMode == app.vela.core.model.TravelMode.DRIVE) {
+            strip.addAction(
+                Action.Builder()
+                    .setTitle(carContext.getString(if (a.parked) app.vela.R.string.car_parking_saved else app.vela.R.string.car_save_parking))
+                    .setOnClickListener { saveParking(a) }
+                    .build(),
+            )
+        }
+        strip.addAction(
+            Action.Builder()
+                .setTitle(carContext.getString(app.vela.R.string.nav_done))
+                .setFlags(Action.FLAG_PRIMARY)
+                .setOnClickListener { finishArrival() }
+                .build(),
+        )
+        val renderer = deps.mapRenderer(carContext)
+        val mapStrip = ActionStrip.Builder()
+            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { renderer.follow() })
+            .addAction(carAction(app.vela.R.drawable.ic_car_zoom_in) { renderer.zoomBy(1.0) })
+            .addAction(carAction(app.vela.R.drawable.ic_car_zoom_out) { renderer.zoomBy(-1.0) })
+            .build()
+        return NavigationTemplate.Builder()
+            .setNavigationInfo(info)
+            .setBackgroundColor(ManeuverMapper.TURN_CARD)
+            .setActionStrip(strip.build())
+            .setMapActionStrip(mapStrip)
+            .build()
+    }
+
+    /** Save parking: the car's own position as the parking spot, the phone's arrival card's save
+     *  ([app.vela.car.CarParking]). Once saved, the button says so and does nothing more. */
+    private fun saveParking(a: Arrival) {
+        if (a.parked) return
+        val at = deps.mapRenderer(carContext).lastFix() ?: deps.locationProvider.startFix()?.at
+        if (at == null) {
+            runCatching { androidx.car.app.CarToast.makeText(carContext, app.vela.R.string.map_parking_no_fix, androidx.car.app.CarToast.LENGTH_SHORT).show() }
+            return
+        }
+        app.vela.car.CarParking.save(carContext.applicationContext, at)
+        a.parked = true
+        runCatching { androidx.car.app.CarToast.makeText(carContext, app.vela.R.string.map_parking_saved, androidx.car.app.CarToast.LENGTH_SHORT).show() }
+        invalidate()
+    }
+
+    /** Done: the arrival ends, here and on the phone, as the phone card's Done ends it. The
+     *  session's state then pops this screen. */
+    private fun finishArrival() {
+        deps.navSession.stop()
+        runCatching { NavigationService.stop(carContext.applicationContext) }
+    }
+
     /** The card off the route: the phone card's "Rerouting" or "No signal", the latter with where
      *  the route is. */
     private fun offLineInfo(off: app.vela.core.nav.CardSteps.OffLine, back: app.vela.core.nav.BackToRoute?): androidx.car.app.navigation.model.MessageInfo {
@@ -304,8 +401,15 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         runCatching { NavigationService.stop(carContext.applicationContext) }
     }
 
-    private companion object {
+    internal companion object {
         /** The least time between two trip updates. Android Auto drops them faster than this. */
         const val TRIP_MIN_GAP_MS = 1_000L
+
+        /** The arrival card's lines under "You've arrived": the destination's name, and its address
+         *  when that is not the name again, as the phone's arrival card shows them. */
+        fun arrivalLines(name: String, address: String): List<String> = listOfNotNull(
+            name.takeIf { it.isNotBlank() },
+            address.takeIf { it.isNotBlank() && !it.equals(name, ignoreCase = true) },
+        )
     }
 }

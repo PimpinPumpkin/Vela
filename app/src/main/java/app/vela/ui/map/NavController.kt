@@ -185,6 +185,10 @@ internal class NavController(
                 // goes and the route leaves the map.
                 val endedElsewhere = !ns.navigating && _state.value.navigating && !ns.arrived &&
                     !endingNav && !replayOwnsNav && !_state.value.replaying
+                // An arrival ended elsewhere (Done on the car's arrival card, the notification's End):
+                // the phone's arrival card goes too, as with its own Done.
+                val arrivalEndedElsewhere = !ns.navigating && !ns.arrived && _state.value.arrived &&
+                    !endingNav && !replayOwnsNav && !_state.value.replaying
                 // A drive begun elsewhere (the car screen, a replay) ends a location test first, so
                 // the drive records its own trip. A drive started on the car screen, which starts the
                 // session itself, is then recorded and kept for a resume as a phone start is, before
@@ -342,7 +346,7 @@ internal class NavController(
                         ),
                     )
                 }
-                if (endedElsewhere) stopNav()
+                if (endedElsewhere) stopNav() else if (arrivalEndedElsewhere) finishNav()
             }
         }
         // Flipping "Warn me out loud" on MID-DRIVE fetches the current route's cameras right away;

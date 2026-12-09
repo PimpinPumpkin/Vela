@@ -9,7 +9,10 @@ their times, and start the drive.
 
 The drive screen is the map with your arrow and the route, a turn card with lane arrows, the
 arrival estimate, and two round buttons, mute and end; pausing and the search along the route are
-done on the phone. A second row on the map recenters and shows the rest of the route. The posted limit sits in
+done on the phone. At the destination, when the phone shows its arrival card, the car's turn card
+becomes "You've arrived" with the place's name and address, and the buttons become Save parking,
+which saves where the car is as the phone's parking button does, and Done, which ends the arrival
+on the phone too. A second row on the map recenters and shows the rest of the route. The posted limit sits in
 the bottom corner when Vela knows it; your speed sits beside it only if "Your speed on the car
 screen" is on under Settings > Navigation, since the car has a speedometer of its own. "Lane
 guidance on the car screen", there and in the car's settings, turns the lane arrows off. The turn
@@ -410,7 +413,7 @@ night one looks as a day map loaded fresh.
 | `CarSettingsScreen` | `ListTemplate` | Spoken directions, lane guidance, the three avoids and the Traffic layer, written to the preferences the phone uses. Six rows, the car library's default list limit. |
 | `SearchCarScreen` | `SearchTemplate` | Up to six rows. Contacts lead with up to two when contact search is on. |
 | `RoutePreviewCarScreen` | `RoutePreviewNavigationTemplate` | Up to three driving routes with live-traffic times, and Go. |
-| `ActiveNavCarScreen` | `NavigationTemplate` | The drive. |
+| `ActiveNavCarScreen` | `NavigationTemplate` | The drive, then the arrival card: "You've arrived", the destination, Save parking and Done. |
 | `MapReloadCarScreen` | `ListTemplate` | "Loading the map" for a moment, when the map surface is stuck. |
 
 The place list template throws past six rows (`MAX_ROWS`), so the landing list is cut before it is

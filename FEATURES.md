@@ -500,6 +500,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   limit, from a downloaded region or streamed as on the phone; your speed too if you switch it
   on, since the car has its own speedometer. The map turns
   with the car, tilts and zooms out with speed. The current road's route number stays whole.
+- At the destination the car says "You've arrived" with the place's name and address, offers Save
+  parking and Done, and Done ends the arrival on the phone too.
 - On a narrow car map, such as the map beside media in split screen, the turn card shows where
   the turn goes ("Elm St", "Parking lot") in place of a sentence cut off before it.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the

@@ -6559,6 +6559,7 @@ the shared 12 s timeout cuts it off.
   (`ParkingButton`, default on) hides the button while no spot is saved. With it on, the
   arrival card of a drive has "Save parking spot" (`ParkingActions.saveHere`), which saves the
   current position as the button does. A walk, a ride or a transit trip does not offer it.
+  The car's arrival card has the same save, "Save parking", with the car's own fix (10.6).
   "Find my car" opens the spot as a sheet whose facts line gives the distance from you and how
   long ago it was saved (`ParkingActions.parkedAt`). On a key-first device the arrival card opens
   with focus on Done, and each of its buttons draws the focus ring.
@@ -10104,6 +10105,24 @@ car does not gray Vela out while in gear.
   `NavSession.state` and, when a drive starts on the car or on the phone, pops to the landing
   screen and pushes the drive screen. `onCreateScreen` returns the drive screen over the landing
   screen when the car connects during a drive.
+- The drive's arrival is the phone's (`NavSession`'s arrival, 4.6): at that moment the drive
+  screen becomes the arrival card and stays until Done, on the car or the phone, or a new drive.
+  The card is a `MessageInfo` in the turn card's place: "You've arrived" (`nav_arrived`), the
+  destination's name and, when it adds anything, its address (`destinationLabel`,
+  `destinationAddress`, as the phone's card shows them), and the arrival's flag glyph. The action
+  strip holds "Save parking" (`car_save_parking`), after a drive with the phone's `ParkingButton`
+  on, as the phone's card offers it, and "Done" (`nav_done`), the primary action. The map strip is
+  the landing's (recenter, zoom) and the map follows the car as on the landing
+  (`setDriveScreen`), with the limit sign. `navigationEnded()` goes out at the arrival, so the
+  host and the cluster drop the turn card and no trip is sent.
+- Save parking saves the car's last fix (`CarMapRenderer.lastFix`, else the system's fresh fix,
+  `startFix`) as the parking spot, into the store and history the phone's parking button uses
+  (`CarParking`; through `ParkingActions.saveAt` while the map's view model lives, so the phone's
+  map shows it at once). The button then reads "Parking saved" (`car_parking_saved`) and a toast
+  says so; with no fix a toast says it is waiting for one. Done stops the session
+  (`NavSession.stop`). The phone's `NavController` takes an arrival that ends while its card is up
+  (`arrivalEndedElsewhere`) as its own Done (`finishNav`), and the phone's Done ends the car's
+  card through the session.
 - A map surface whose locks (snapshots) or probes (the live map) fail for
   `CarMapRenderer.STUCK_SURFACE_MS` (2 s) is stuck on a dead Vela process's connection. The session pushes `MapReloadCarScreen`, a loading `ListTemplate`,
   which pops 300 ms after the host destroys the surface (3 s at most), and the host gives the map

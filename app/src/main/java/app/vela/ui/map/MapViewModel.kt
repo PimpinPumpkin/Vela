@@ -6204,11 +6204,16 @@ class MapViewModel @Inject constructor(
      *  Every save also lands in the HISTORY (newest first, capped), so an accidental
      *  overwrite is recoverable from the P button's long-press or Settings. */
     fun saveParkingSpot(): Boolean {
-        val here = _state.value.myLocation ?: return false
+        saveParkingAt(_state.value.myLocation ?: return false)
+        return true
+    }
+
+    /** Saves [here] as the parking spot, into the history too: [saveParkingSpot], and the car's
+     *  arrival card with the car's own fix ([app.vela.car.CarParking]). */
+    private fun saveParkingAt(here: LatLng) {
         val now = System.currentTimeMillis()
         val history = parkingStore.save(app.vela.core.model.ParkedSpot(here.lat, here.lng, now))
         _state.update { it.copy(parkingSpot = here, parkedAtMillis = now, parkingHistory = history) }
-        return true
     }
 
     fun clearParkingSpot() {
@@ -6488,6 +6493,7 @@ class MapViewModel @Inject constructor(
 
     init {
         app.vela.ui.ParkingActions.saveHere = ::saveParkingSpot
+        app.vela.ui.ParkingActions.saveAt = ::saveParkingAt
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }

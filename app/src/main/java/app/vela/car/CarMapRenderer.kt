@@ -317,6 +317,10 @@ class CarMapRenderer(
      *  gate scales with it (`TurnCard.laneShowM`), as the phone's does. */
     fun shownSpeedMps(): Double = speedMps
 
+    /** The last fix the map took, unsmoothed, or null before the first: where the car is for the
+     *  arrival card's Save parking. */
+    fun lastFix(): LatLng? = targetPuck
+
     /** The width in dp of the part of the map the host leaves visible, which split screen narrows
      *  while the surface stays full width; the surface's width before the host reports it. */
     fun visibleWidthDp(): Int {

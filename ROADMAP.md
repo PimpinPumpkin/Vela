@@ -714,6 +714,13 @@ Each says what a check would look at. Take one off the list when it has been see
   free drive and in a drive on Covell Blvd in Davis, read from the streamed archives. Not seen: a
   downloaded region answering on the car, the car's speeding alert reading it, the sign moving up
   over the arrow, and a real head unit.
+- The car's arrival card (SPEC 10.6): seen on the Desktop Head Unit at 800 by 480, 1280 by 720,
+  1920 by 1080, the wide layout and portrait, at the arrival of a drive on Covell Blvd in Davis.
+  Save parking and Done were tapped at 1280 by 720, and the phone's end closed the car's card at
+  800 by 480. Not seen: a process the car started saving parking straight to the store, the card
+  with the parking button off, a drive started on the phone while the card is up, and a real
+  head unit. The host hides the card's buttons a few seconds after the arrival until the screen
+  is touched, as it hides the drive's.
 - The car map follows "Road behind you" (`CarPieceSlots`, SPEC 10.6): seen on the Desktop Head
   Unit with both settings on the live map and on snapshots, paused, and with a car connected
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the

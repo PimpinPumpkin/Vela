@@ -239,6 +239,8 @@ object RouteActions {
 object ParkingActions {
     /** Saves the current position as the parking spot. False with no fix. */
     @Volatile var saveHere: (() -> Boolean)? = null
+    /** Saves a given point as the parking spot: the car's arrival card, with the car's own fix. */
+    @Volatile var saveAt: ((app.vela.core.model.LatLng) -> Unit)? = null
     /** Was the trip that just ended a drive? Walking to a place parks nothing. */
     @Volatile var arrivedByCar: (() -> Boolean)? = null
     /** When the current spot was saved, in epoch milliseconds. 0 with none. */

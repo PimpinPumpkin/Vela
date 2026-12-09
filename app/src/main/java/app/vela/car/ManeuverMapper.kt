@@ -73,6 +73,9 @@ object ManeuverMapper {
         androidx.car.app.model.CarIcon.Builder(androidx.core.graphics.drawable.IconCompat.createWithBitmap(bmp)).build()
     }.getOrNull()
 
+    /** The arrival's glyph, the flag the turn card showed for it, for the car's arrival card. */
+    fun arrivalIcon(): androidx.car.app.model.CarIcon? = glyph(ManeuverType.ARRIVE)
+
     private const val GLYPH_PX = 128
 
     /** "may not be allowed", in the car's language; set when the car session starts. */
