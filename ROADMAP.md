@@ -485,6 +485,14 @@ Each says what a check would look at. Take one off the list when it has been see
   (SPEC 9.1, `SpeechText.spokenRouteNumbers`): Whisper transcripts on a desktop only. Listen on a
   phone, and through a phone's own speech engine.
 
+#### Walking
+
+- A departure that names no road says its compass direction, "Head west" (SPEC 4.6, the start),
+  on a walk and a drive: unit tests. Not yet heard at the start of a walk or seen on the card.
+- A walk asks for its route again only when the connection comes back, never on a signal tick of
+  a network that stayed up (`ValidatedEdge`, SPEC 4.6): unit tests. Check a walk's trip for no
+  "network back" notes while the phone stayed online.
+
 #### Reroutes and re-checks
 
 - A reroute asked again past a first step the car cannot make: a ramp, exit or fork out of reach

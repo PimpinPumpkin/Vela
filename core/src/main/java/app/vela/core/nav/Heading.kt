@@ -1,6 +1,9 @@
 package app.vela.core.nav
 
+import app.vela.core.i18n.NavStringsRegistry
 import app.vela.core.model.LatLng
+import app.vela.core.model.ManeuverType
+import app.vela.core.model.Route
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -35,6 +38,9 @@ object Heading {
     fun withCardinal(instruction: String, polyline: List<LatLng>): String {
         if (instruction.isBlank() || HAS_CARDINAL.containsMatchIn(instruction)) return instruction
         val card = initialCardinal(polyline) ?: return instruction
+        // A departure that names no road (or whose road the spoken-names switch leaves out).
+        val words = NavStringsRegistry.current()
+        if (instruction == words.phrase("depart", null, null, null, null, null)) return words.headCardinal(card) ?: instruction
         return when {
             // OSRM-primary routing phrases DEPART as "Head out on <road>" (osrmPhrase) — swap the whole
             // "out on" for the cardinal. Without this branch it fell to the bare-"Head" rewrite below,
@@ -52,5 +58,23 @@ object Heading {
                 instruction.replaceFirst(Regex("^Head", RegexOption.IGNORE_CASE), "Head $card on")
             else -> instruction
         }
+    }
+
+    /**
+     * [route] with a first step that is a departure naming no road worded by its compass direction
+     * ("Head west"), in a language that has that form ([app.vela.core.i18n.NavStrings.headCardinal]);
+     * the card, the step list and the voice then all say which way to set off. "Start your route"
+     * said nothing of it, and on foot, where the walker can face any way, set walkers off the
+     * wrong way. Any other route comes back as it is.
+     */
+    fun bareDeparture(route: Route): Route {
+        val leg = route.legs.firstOrNull() ?: return route
+        val d = leg.maneuvers.firstOrNull() ?: return route
+        if (d.type != ManeuverType.DEPART || d.road != null || d.ref != null) return route
+        val words = NavStringsRegistry.current()
+        if (d.instruction != words.phrase("depart", null, null, null, null, null)) return route
+        val head = initialCardinal(route.polyline)?.let { words.headCardinal(it) } ?: return route
+        val steps = listOf(d.copy(instruction = head, instructionNoRoad = head)) + leg.maneuvers.drop(1)
+        return route.copy(legs = listOf(leg.copy(maneuvers = steps)) + route.legs.drop(1))
     }
 }

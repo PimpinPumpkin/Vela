@@ -388,7 +388,7 @@ class NavSession @Inject constructor(
         // network failed while the route was fetched, as on leaving home Wi-Fi) asks again on its
         // first fix: the network is usually back by the time Start is tapped, and the fast-heal
         // wait kept Google's route away for 20 s (a real drive, 2026-11-20).
-        lastRecheckMs = if (RouteHeal.degraded(route)) 0L else SystemClock.elapsedRealtime()
+        lastRecheckMs = if (RouteHeal.degraded(route, mode)) 0L else SystemClock.elapsedRealtime()
         standInRetryAtMs = 0L
         tripStartMs = SystemClock.elapsedRealtime()
         synchronized(walkAway) { walkAway.reset() }
@@ -1290,7 +1290,7 @@ class NavSession @Inject constructor(
      */
     fun onNetworkBack(staleTraffic: Boolean = false) {
         val route = _state.value.route ?: return
-        if (!_state.value.navigating || (!RouteHeal.degraded(route) && !staleTraffic)) return
+        if (!_state.value.navigating || (!RouteHeal.degraded(route, mode) && !staleTraffic)) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastNetworkBackMs < NETWORK_BACK_MIN_GAP_MS) return
         lastNetworkBackMs = now
@@ -1453,7 +1453,7 @@ class NavSession @Inject constructor(
         // so the fast cadence asks for it, and asks down to [OFF_LINE_MIN_RECHECK_M] (dial) from
         // the end: the open router's way into the destination is where it goes wrong.
         val offLine = currentRoute != null && mode == TravelMode.DRIVE && RouteHeal.offGoogleLine(currentRoute)
-        val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute) || offLine)
+        val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute, mode) || offLine)
         val fastHeal = degraded && degradedFastRechecks < RecheckDials.degradedTries()
         // A car crawling where the route expected it to move is in traffic the route does not
         // show yet: it asks again sooner, a few times per crawl, until the jam shows or the car
@@ -1743,6 +1743,13 @@ class NavSession @Inject constructor(
 
     /** The speed the engine's heading term needs in this mode: [NavEngine.HEADING_MIN_MPS] driving,
      *  the moving floor walking or cycling. */
+    /** Who a note says is moving: the trip notes are read for walks and rides too. */
+    private fun traveler(): String = when (mode) {
+        TravelMode.WALK -> "the walker"
+        TravelMode.BICYCLE -> "the rider"
+        else -> "the car"
+    }
+
     private fun headingMinMps(): Double = when (mode) {
         TravelMode.WALK -> 0.6
         TravelMode.BICYCLE -> 1.0
@@ -1868,7 +1875,7 @@ class NavSession @Inject constructor(
         // back the way it came, and it pulled away the other way).
         val course = headingDeg ?: heldCourse(loc)?.also { note("reroute: at a stop, keeping the course ${it.toInt()}") }
         val quick = cooldownMs < REROUTE_COOLDOWN_MS && now - lastRerouteAdoptMs < REROUTE_COOLDOWN_MS
-        if (quick) note("reroute: the car never joined the last route, not waiting out the cooldown")
+        if (quick) note("reroute: ${traveler()} never joined the last route, not waiting out the cooldown")
         // The route we were following when we went off-route. If the driver returns to THIS line while
         // we're fetching (see the back-on-course check below), we abandon the reroute rather than swap.
         val fromRoute = _state.value.route

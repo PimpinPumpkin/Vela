@@ -145,6 +145,11 @@ interface NavStrings {
      *  northeast on Covell Boulevard"); the other languages lead with their "starting navigation". */
     fun startNav(firstInstruction: String): String
 
+    /** A departure that names no road, worded by its compass direction ([cardinal]: "north",
+     *  "northeast", ...): EN "Head west", as Google's. Null in a language without that form, which
+     *  keeps its own bare departure phrase. */
+    fun headCardinal(cardinal: String): String? = null
+
     /** The opener of a drive whose first spoken step comes within `NavEngine.CONTINUE_MIN_M`:
      *  EN none, as Google's (its first words are that step's own line); the others [startNav]. */
     fun openerNearStep(firstInstruction: String): String? = startNav(firstInstruction)
@@ -355,6 +360,7 @@ object EnNavStrings : NavStrings {
     override fun destinationWillBe(left: Boolean?): String = left?.let { if (it) "Your destination will be on the left" else "Your destination will be on the right" } ?: destinationAhead()
 
     override fun startNav(firstInstruction: String): String = firstInstruction.ifBlank { "Starting navigation" }
+    override fun headCardinal(cardinal: String): String = "Head $cardinal"
     override fun openerNearStep(firstInstruction: String): String? = null
     override fun continueOn(road: String) = "Continue on $road"
 

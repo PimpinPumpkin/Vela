@@ -611,7 +611,7 @@ walking steps are shortened. `walkRoutes` also asks Google for its walk when pla
 it first in the list only when it is at least 15% shorter (`WALK_GOOGLE_SHORTER`), which happens
 where OpenStreetMap lacks a path or a crossing, or when the open router gave nothing. On Davis
 and Sacramento trips the open walk matched or beat Google's. On a Dhaka trip Google's was 4.6 km
-against 5.6 km.
+against 5.6 km. Both lengths go on the trip record as a `walk:` note.
 
 Google's walk keeps its own line, and `LineNamer` names its turns from the tiles. At least half
 the line must be named or the route is dropped, and a road bridge's name never labels the

@@ -3,6 +3,7 @@ package app.vela.core.nav
 import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.RouteSource
+import app.vela.core.model.TravelMode
 
 /**
  * When a drive's route is short of something a later answer can supply, and when a re-checked
@@ -16,8 +17,11 @@ object RouteHeal {
     /** Switch `lanesHeal`, on: a route short of lanes is re-checked and healed as one short of names is. */
     fun lanesHeal(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("lanesHeal", 1.0) >= 0.5
 
-    /** [r] is short of steps, names, lanes or traffic: the drive re-checks it on the fast interval. */
-    fun degraded(r: Route): Boolean = !r.hasRealSteps || !r.hasLiveTraffic || r.namesShort || (r.lanesShort && lanesHeal())
+    /** [r] is short of steps, names, lanes or traffic: the drive re-checks it on the fast interval.
+     *  Traffic counts on a drive only: a walk or a ride never carries it, so missing it is nothing a
+     *  re-check can bring, and every walk read as degraded and asked again on each network tick. */
+    fun degraded(r: Route, mode: TravelMode = TravelMode.DRIVE): Boolean =
+        !r.hasRealSteps || (mode == TravelMode.DRIVE && !r.hasLiveTraffic) || r.namesShort || (r.lanesShort && lanesHeal())
 
     /** [r] is not Google's line: the open router's own route, one snapped through points of
      *  Google's line (which goes its own way between them), the other open service's car route

@@ -2167,7 +2167,8 @@ waited for `WALK_GOOGLE_WAIT_MS` (6 s). Its walk is offered, first, when it is a
 `WALK_GOOGLE_SHORTER` (15%) shorter than the open walk or the open router gave nothing, and
 `LineNamer` can name it within `WALK_NAME_WAIT_MS` (8 s). It is never snapped: a foot route
 forced through points on Google's line doubles back at each one (20 to 120% longer on Davis and
-Sacramento walks). There is no traffic row for walking. Logcat `VelaWalk` gives both lengths.
+Sacramento walks). There is no traffic row for walking. The `walk:` line gives both lengths and
+whether Google's walk was named, in logcat `VelaWalk` and as a `K` note on the trip.
 
 #### Cycling
 
@@ -3404,6 +3405,13 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   within `NavEngine.OPEN_DUE_S` (8 s): its far band, or a merge's near band
   (`NavEngine.openingStepLine`). The line counts as the step's far line. A rolling start on an
   on-ramp said nothing for 27 s, until the merge's line.
+- A departure that names no road says which way to set off, in a language with that form
+  (`NavStrings.headCardinal`; English "Head west", as Google's): `Heading.bareDeparture` words the
+  first step of every route the data source returns by its first leg's compass direction, so the
+  card, the step list and the voice say it, and `Heading.withCardinal` does the same for the
+  opener of a named departure spoken without its street name. Other languages keep their bare
+  departure phrase ("Démarrez votre itinéraire"). "Start your route" said nothing of the way to
+  go, and on foot a walker can face any way.
 - Start at a standstill: the English opener is the first instruction alone, as Google's ("Head
   northeast on Covell Boulevard"); the other languages lead with their "starting navigation".
   When the first spoken step comes within `CONTINUE_MIN_M` (1.2 km) of the start
@@ -3646,8 +3654,11 @@ shows heavy traffic and the normal interval resumes. The trip notes each early a
 counted too (`crawling(whereShown = true)`) is kept from each fix as `slowNow`, the car's own
 evidence for the hold (below).
 
-A validated default network (the view model's network callback) calls `onNetworkBack`: on a
-degraded route it clears the recheck clock, so the next fix rechecks. A drive that starts on a
+A default network that becomes validated (the view model's network callback, `ValidatedEdge`:
+from none, lost, not validated, or blocked for the app) calls `onNetworkBack`: on a degraded route
+it clears the recheck clock, so the next fix rechecks. A validated network's signal and bandwidth
+changes call nothing: each one is an `onCapabilitiesChanged` with the network still validated, and
+a phone online the whole time asked again every 10 s. A drive that starts on a
 degraded route starts with the clock clear too. A recheck fetches from the
 current position through the remaining stops. It does not run off
 route, in a replay, with an offer on screen, or with "Live traffic re-checks" off (pref
@@ -3659,7 +3670,8 @@ brings back is dropped unless the last such fix, at most `TRUSTED_FIX_MAX_AGE_MS
 within `CAR_ON_CANDIDATE_M` (50 m) of the candidate's first km (`startsAtCar`), so a recheck
 from a point dead reckoning carried down a line the car did not take cannot swap in a route
 behind the car. A degraded route (`RouteHeal.degraded`) is one
-with abbreviated steps, no live traffic, street names that fell short (`Route.namesShort`), or a
+with abbreviated steps, no live traffic on a drive (a walk or a ride never carries traffic, so
+none counts against it), street names that fell short (`Route.namesShort`), or a
 reroute's matched stretches built without their lane detail (`Route.lanesShort`, dial
 `lanesHeal`).
 

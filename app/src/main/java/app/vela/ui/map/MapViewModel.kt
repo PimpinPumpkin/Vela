@@ -2754,6 +2754,8 @@ class MapViewModel @Inject constructor(
         // up and whether it VALIDATED (reached the internet). Recorded only when the summary
         // changes, so a moving car logs handoffs and dropouts, not signal-strength ticks.
         var lastNet = ""
+        // Signal and bandwidth ticks keep the network validated: only a connection coming back asks.
+        val backEdge = app.vela.core.net.ValidatedEdge()
         fun note(event: String, caps: android.net.NetworkCapabilities?) {
             val summary = if (caps == null) "none" else buildString {
                 if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) append("wifi ")
@@ -2766,9 +2768,9 @@ class MapViewModel @Inject constructor(
             val line = "$event: $summary"
             if (line != lastNet) { lastNet = line; diag.record("net", line); app.vela.diag.TripNote.add("net: $line") }
             // A working connection again: a drive on a route planned without one asks now.
-            if (caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) && event != "blocked") {
-                viewModelScope.launch { navSession.onNetworkBack() }
-            }
+            val validated = caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val blocked = when (event) { "blocked" -> true; "unblocked" -> false; else -> null }
+            if (backEdge.back(validated, blocked)) viewModelScope.launch { navSession.onNetworkBack() }
         }
         runCatching {
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {

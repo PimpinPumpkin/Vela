@@ -248,7 +248,10 @@ out at a crawl.
   straight and curves into the street is one turn said where the street begins: Russell
   Boulevard into B Street in Davis is one "Turn right onto B Street", as Google says it.
 - The first instruction is spoken once by the drive's opener, in English as Google says it:
-  "Head northeast on Covell Boulevard". The engine skips it. When the first turn is under 1.2 km
+  "Head northeast on Covell Boulevard". The engine skips it. A departure that names no road
+  (a walk setting off on a sidewalk, a parking lot) says its compass direction, "Head west", on
+  the card and in the opener (`Heading.bareDeparture`); languages without that form keep their
+  bare departure phrase. When the first turn is under 1.2 km
   away, English says no opener, as Google: the first words are that turn's own line. Once the
   car is 100 to 300 m along, a first road that runs on at least 1.2 km gets Google's second line,
   "Continue on Covell Boulevard for three quarters of a mile", the arrival counting as the next
@@ -583,9 +586,11 @@ release.
 While driving, the session asks for the route again from where you are. It skips the recheck
 while off route and while an offer is on screen. A drive on a degraded route, most often one
 planned on the phone's own router because the network dropped as it started, asks again on the
-first fix after the network comes back (`onNetworkBack`), instead of up to 20 s later. A drive
+first fix after the network comes back (`onNetworkBack`), instead of up to 20 s later. Coming
+back means going from no usable network to a validated one (`ValidatedEdge`): the system's
+signal and bandwidth updates on a network that never left do not count. A drive
 that starts on a degraded route asks on its first fix, since the network is usually back by
-Start. What happens next depends on the candidate:
+Start. A walk or a ride is never degraded for want of traffic, since it never has any. What happens next depends on the candidate:
 
 - Same course, with live traffic: its arrival time corrects yours. The session keeps a
   multiplier on the remaining time (`etaScale`, clamped 0.5 to 2.5, reset on every route swap).
