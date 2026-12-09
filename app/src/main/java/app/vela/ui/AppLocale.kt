@@ -22,6 +22,11 @@ object AppLocale {
     /** "" = follow the system; otherwise a language code ("en", "fr", "de", …). */
     val language = mutableStateOf("")
 
+    /** The locale the screen's own strings are in, set by MainActivity each time it is created. A
+     *  language picked for Vela in the system settings changes it and not [effective]. Null before
+     *  the first screen. */
+    val shown = mutableStateOf<Locale?>(null)
+
     /** The directions language: "" = the same as the app; otherwise a code from [SUPPORTED].
      *  It drives the generated nav text and the voice, so the menus can stay in one language
      *  while turns are shown and spoken in another (issue 701). */

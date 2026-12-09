@@ -556,6 +556,9 @@ class MapViewModel @Inject constructor(
                                                           // "forget a stale limit after driving far off it" clear
     private var limitJob: Job? = null // single-flight the off-thread maxspeed snap
     private val noticePrefs = appContext.getSharedPreferences("vela_notices", Context.MODE_PRIVATE)
+    // Notices shown by the adb `notice` command (DevCommands), to see one before it is pushed. Never
+    // persisted; dismissing one does not record its id. Above init: refreshNotices runs there.
+    private var previewNotices: List<Notice> = emptyList()
 
     // The nav side (start/stop/demo/replay, the nav-state observer, dead reckoning, the corridor
     // fetches, the route bar, resume) lives in NavController; the view model keeps the shared
@@ -915,6 +918,11 @@ class MapViewModel @Inject constructor(
             )
         }
         refreshNotices() // any cached notices, shown immediately
+        // A language change keeps this view model (the activity is re-created around it), so the
+        // notices are put in the language the new screen shows.
+        viewModelScope.launch {
+            androidx.compose.runtime.snapshotFlow { app.vela.ui.AppLocale.shown.value }.drop(1).collect { refreshNotices() }
+        }
         // Fleet default map color set (a user's own Settings pick always wins - see MapColors).
         app.vela.ui.MapColors.remoteDefault.value = calibration.current().defaultMapPalette
         app.vela.ui.MapPoiPrefs.setRemoteDefault(calibration.current().defaultPlacesSource)
@@ -1911,10 +1919,26 @@ class MapViewModel @Inject constructor(
         tripStore.list().forEach { runCatching { tripStore.delete(it.id) } }
     }
 
-    /** Show notices pushed via the signed calibration channel, minus dismissed ones. */
+    /** Show notices pushed via the signed calibration channel, minus dismissed ones, in the app's
+     *  language when the notice has it (`Notice.inLanguage`), else in English. */
     private fun refreshNotices() {
         val dismissed = noticePrefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty()
-        _state.update { st -> st.copy(notices = calibration.current().notices.filterNot { it.id in dismissed }) }
+        val tag = app.vela.core.i18n.NavStringsRegistry.tagOf(app.vela.ui.AppLocale.shown.value ?: app.vela.ui.AppLocale.effective())
+        val shown = (calibration.current().notices.filterNot { it.id in dismissed } + previewNotices)
+            .map { it.inLanguage(tag) }
+        _state.update { st -> st.copy(notices = shown) }
+    }
+
+    /** The adb `notice` command: show [notice] as if pushed, over the pushed ones. */
+    fun previewNotice(notice: Notice) {
+        previewNotices = previewNotices.filterNot { it.id == notice.id } + notice
+        refreshNotices()
+    }
+
+    /** The adb `notice clear` command. */
+    fun clearPreviewNotices() {
+        previewNotices = emptyList()
+        refreshNotices()
     }
 
     /** The search page's one-time note on where saved places went (SavedPinTip), dismissed. */
@@ -1925,8 +1949,8 @@ class MapViewModel @Inject constructor(
     }
 
     fun dismissNotice(id: String) {
-        val dismissed = noticePrefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty() + id
-        noticePrefs.edit().putStringSet(KEY_DISMISSED, dismissed).apply()
+        if (previewNotices.any { it.id == id }) previewNotices = previewNotices.filterNot { it.id == id }
+        else noticePrefs.edit().putStringSet(KEY_DISMISSED, noticePrefs.getStringSet(KEY_DISMISSED, emptySet()).orEmpty() + id).apply()
         _state.update { st -> st.copy(notices = st.notices.filterNot { it.id == id }) }
     }
 

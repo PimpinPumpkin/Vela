@@ -59,6 +59,16 @@ object DevCommands {
             if (!ns.navigating && !ns.arrived && !m.vm.state.value.replaying) "error: no drive to end"
             else { m.vm.stopNav(); "ok: ended" }
         },
+        Command("notice", "notice <json | clear>", "show a notice as remote settings would push it, in the app's language; clear removes them") { m, a ->
+            if (a.equals("clear", ignoreCase = true)) {
+                m.vm.clearPreviewNotices()
+                return@Command "ok: preview notices cleared"
+            }
+            val n = app.vela.core.config.Notice.parse(a)
+                ?: return@Command "error: not a notice: a JSON object with an id and a title"
+            m.vm.previewNotice(n)
+            "ok: showing the ${n.level} notice ${n.id}, ${n.text.size} other language(s)"
+        },
         Command("sim", "sim <lat,lng | off>", "Settings > Diagnostics > Simulate my location") { m, a ->
             if (a.equals("off", ignoreCase = true)) {
                 m.vm.stopSimulateLocation()

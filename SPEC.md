@@ -10432,8 +10432,14 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 - Fleet defaults: `defaultVoiceId`, `defaultVoiceSpeaker`, `defaultVoiceSpeed`,
   `defaultMapPalette`, `defaultPlacesSource`, `classicRoutePicker`.
 - `tuning`: name-to-number dials, listed in 11.5 with how each is read.
-- `notices`: `id`, `level`, `title`, `body`, `url`. Level `urgent` is a modal dialog, any other
-  a dismissable card on the map.
+- `notices`: `id`, `level`, `title`, `body`, `url`, and `text`, the other languages:
+  `{"de": {"title": "...", "body": "...", "url": "..."}, "pt-BR": {...}}`. `title`, `body` and `url`
+  are English. The app shows the entry for its language (`NavStringsRegistry.tagOf`): the whole
+  tag, else its language, else any entry in that language, else English; keys match without
+  case, with `_` as `-`, and `he`/`iw` and `id`/`in` both work. An entry's missing `url` keeps the
+  English one (`Notice.inLanguage`). A build from before `text` reads the English fields. Level
+  `urgent` is a modal dialog, any other a dismissable card on the map. Notices are read with the
+  rest of the file, once per launch.
 - `carApps`: the Android Auto replacements Settings > Android Auto lists and its card names
   (10.6), in order: `[{"name": "Gearslip", "url": "https://github.com/twinksoftware/Gearslip",
   "note": "..."}, ...]`, `note` optional. An entry with a blank name, or a `url` that is not https
@@ -11007,6 +11013,7 @@ set; a broadcast without it prints no `data=`. The answer is never logged. Every
 | `route <to>` | opens directions to `<to>`, a `lat,lng`, a name or address, or a maps link, the way a maps link from another app opens (`MapLinkParser.parse`, `openDeepLink`); a coordinate or a name becomes the destination of a Maps URLs `dir/?api=1` link. Refused during a drive |
 | `start` | Start on the route preview; with Simulate driving on, a simulated drive. Refused on a real drive without precise location, whose prompt needs a hand |
 | `end` | ends the drive, the simulated drive or the arrival card, with no confirm |
+| `notice <json>`, `notice clear` | shows a notice as `notices` in calibration would push it (11), in the app's language, over the pushed ones; `clear` removes them. Nothing is saved, and dismissing one records nothing. `scripts/dev-command.sh notice @file.json` sends a file |
 | `sim <lat,lng>`, `sim off` | Simulate my location at that point, the map moved there, or off |
 
 `route` and `start` act on the map whether or not it is on screen. No command brings the app to

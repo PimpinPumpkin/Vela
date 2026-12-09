@@ -4,6 +4,7 @@
 #
 #   scripts/dev-command.sh [-p app.vela.dev] <command> [argument...]
 #   scripts/dev-command.sh say "developer alert, the light's late"
+#   scripts/dev-command.sh notice @notice.json      # an argument @<file> sends the file's text
 #
 # Needs `adb shell setprop debug.vela.tune.devCommands 1` once per boot. ANDROID_SERIAL picks the
 # phone; wireless debugging works the same once `adb connect` has it.
@@ -13,6 +14,7 @@ if [ "${1:-}" = "-p" ]; then pkg="$2"; shift 2; fi
 cmd="${1:-help}"
 shift || true
 arg="$*"
+case "$arg" in @*) [ -f "${arg#@}" ] && arg="$(tr '\n' ' ' < "${arg#@}")" ;; esac
 # Single quotes for the phone's shell, with each ' inside written as '\''.
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 line="am broadcast -a app.vela.DEV -p $(q "$pkg") --es cmd $(q "$cmd")"

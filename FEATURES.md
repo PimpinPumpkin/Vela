@@ -547,7 +547,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The update card lists each skipped release's changes. "Show what's new after updates" shows them
   afterward.
 - About shows the version and which app installed Vela.
-- Project notices, such as "search is down", reach the map without an app update.
+- Project notices, such as "search is down", reach the map without an app update, in the app's language when the notice has it.
 - "Support Vela" opens the donation page. The app asks once, after a week.
 
 ## Recorded trips and diagnostics

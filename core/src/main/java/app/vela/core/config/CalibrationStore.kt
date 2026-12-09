@@ -166,19 +166,7 @@ class CalibrationStore @Inject constructor(
                 (o[k] as? JsonObject)?.mapNotNull { (key, v) ->
                     (v as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { key to it }
                 }?.toMap()?.takeIf { it.isNotEmpty() }
-            val notices = (o["notices"] as? JsonArray)?.mapNotNull { el ->
-                val n = el as? JsonObject ?: return@mapNotNull null
-                fun s(k: String): String? = (n[k] as? JsonPrimitive)?.content
-                val id = s("id") ?: return@mapNotNull null
-                val title = s("title") ?: return@mapNotNull null
-                Notice(
-                    id = id,
-                    level = s("level") ?: Notice.LEVEL_INFO,
-                    title = title,
-                    body = s("body") ?: "",
-                    url = s("url"),
-                )
-            }.orEmpty()
+            val notices = (o["notices"] as? JsonArray)?.mapNotNull { el -> (el as? JsonObject)?.let { Notice.fromJson(it) } }.orEmpty()
             val transformsJs = (o["transformsJs"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
             // Word-table overrides, lenient like tuning: bad entries are skipped, an empty result
             // reads as absent (null = compiled tables) so a malformed block can't blank a language.
