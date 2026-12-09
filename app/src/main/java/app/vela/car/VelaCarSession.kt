@@ -73,6 +73,12 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             carContext.getCarService(ScreenManager::class.java).push(MapReloadCarScreen(carContext, renderer))
         }
         CarLocationAccess.check(carContext)
+        // The guidance voice, as the phone's map starts it: a process the car started has no map,
+        // and a voice never started holds every line (GuidanceVoiceSetup).
+        app.vela.voice.GuidanceVoiceSetup.ensure(carContext.applicationContext, deps.voiceGuide, deps.piperSynth)
+        // The camera and speeding alerts that run from the fixes, which this feed hands in too, so
+        // the car gets them with the phone locked and the app never opened (DriveAlerts).
+        app.vela.ui.DriveAlerts.bind(carContext.applicationContext, deps.navSession, deps.voiceGuide, deps.routeEngine)
         feedJob = scope.launch {
             // Wait for the permission: the landing screen asks for it when the car connected
             // before Vela was set up on the phone.
@@ -95,7 +101,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
      * position filter ([app.vela.core.location.GuidanceFix]) with the fix's accuracy, a course
      * only while moving, and a crawl read as 0 on a wide fix or with the phone at rest. While the
      * phone's feed runs it is the drive's, and this one stands down, so each fix reaches the
-     * engine once.
+     * engine once. The fix then goes to the look-ahead alerts ([app.vela.ui.DriveAlerts]).
      */
     private fun carFix(loc: android.location.Location) {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -124,6 +130,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             take.out.position, app.vela.ui.Units.imperial.value, speed,
             accuracyM = acc, bearingDeg = course, fromFix = take.out.accepted,
         )
+        app.vela.ui.DriveAlerts.onCarFix(take.out.position, tSec, speed, course)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {

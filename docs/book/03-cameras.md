@@ -132,8 +132,8 @@ Plate cameras are projected onto each driven route once, from memory, and heads 
 along it become one alert in the plural. The projection is keyed on the route's ends and length,
 so a traffic refresh of the same course does not repeat an alert. A drive started right after
 launch waits up to 60 s for the dataset. The card shows for 6 s. Both switches work with the map
-layer off. In Driving mode, with no route, both warnings read a straight line ahead of the car
-instead ([chapter 11](11-drive-chrome.md)).
+layer off. In Driving mode, and on the car screen with no route, both warnings read a straight
+line ahead of the car instead ([chapter 11](11-drive-chrome.md), [chapter 10](10-android-auto.md)).
 
 The speed camera warning needs the Speed cameras layer on and shows the same card. Its cameras
 come from a 150 m corridor of the road-features file and must project onto the route within

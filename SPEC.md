@@ -167,7 +167,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
                   AlongRouteFilter, DemoTrace
   nav/            NavEngine (pure), NavSession, NavReplay, RouteProjection, RouteBar,
                   CameraAlerts, CameraFacing, CameraDetour, DetourEstimate, SpeedingAlerts,
-                  LimitDrops, ExitLabel
+                  AheadAlerts, LimitDrops, ExitLabel
   voice/          VoiceGuide, NeuralSynth, SpokenScript, SpeechText
   feedback/       Haptics
   config/         Calibration, CalibrationStore, BundleSignature, JsSandbox, JsTransforms
@@ -238,7 +238,8 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
-- `MemoryPressure`, `PipMode` and `ConstrainedNetwork` hold runtime state, not a pref.
+- `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
+  pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
   through `NavController.Host`. Nav code never reaches into the view model. Anything an
   init-time collector touches is declared above `init`: `viewModelScope` is `Main.immediate`,
@@ -4416,24 +4417,58 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
   chrome, which the clock recomposes once a minute.
 - "Day and night while navigating" counts the mode as navigating (`isAppInDarkTheme`,
   `isMapDark`).
-- Alerts: the speeding alert runs from each guidance-quality fix (`NavController.drivingModeFix`,
-  after `updateSpeedLimit`), with `SpeedingAlerts` reset when the mode is left. The speed camera
-  and plate camera alerts, which a drive projects onto its route, run here against a look ahead:
-  a straight line `DRIVE_AHEAD_M` (1,200 m) along the fix's course, rescanned every
-  `DRIVE_SCAN_MS` (4 s) or `DRIVE_SCAN_M` (150 m) driven (`scanAhead`), with the cameras within
-  `DRIVE_CORRIDOR_M` (60 m) of it as (key, meters ahead). Speed cameras come from the baked road
-  features only (no corridor fetch per scan); plate cameras from the bundled set, grouped within
-  40 m as on a route. `CameraAlerts.dueKeyed` applies the drive's timing with the meters driven
-  since the scan and a set of announced keys, so a camera is announced once however the list is
-  rebuilt. A camera past a bend ahead sits outside the corridor and is not seen; the same
-  settings gate the alerts as in a drive. Leaving the mode clears the scan and the announced sets.
+- Alerts: the speeding, speed camera and plate camera alerts run from the fixes (Alerts from the
+  fixes, below). Leaving the mode clears the look ahead, unless a car screen keeps it running.
 - Settings > Map > "Where the map opens" > "Driving mode" (`StartView.DRIVE`): `startFor`
   decides the camera as "Where I am" does and sets `Start.drive`, which `openStartView` turns
   into the mode before the map is composed. A launch from a link keeps its place in every mode.
   The layers panel's "Driving mode" row (`enterDrivingMode`) is the way in from the map, and
   closes an open place, whose sheet would hide the chrome; with
   the layers button hidden, the setting is the way in.
-- Android Auto is untouched: the car's own drive screen (10.1) is the same idea on the car.
+- On Android Auto the car's map-only landing (10.6) is the same idea, and the same alerts run
+  there while the car screen is up.
+
+#### Alerts from the fixes
+
+The speeding, speed camera and plate camera alerts of driving mode, of the car screen with no
+route and of a drive on the car screen with no phone controller run from the location fixes in
+one process-wide holder, `DriveAlerts` (`ui/DriveAlerts.kt`; the timing is `:core`
+`AheadAlerts`), not in the map's view model. The map's feed hands it each guidance-quality fix
+after `updateSpeedLimit` (`onPhoneFix`) and the car screen's feed each fix it gives the session
+(`VelaCarSession.carFix`, `onCarFix`), so the car gets these alerts with the phone locked and the
+app never opened. Whichever feed comes first binds the shared session and voice. A fix whose time
+is not after the last one taken is dropped, so a fix both feeds hand in runs once.
+
+- Which alerts a fix runs (`AheadAlerts.mode`). With no drive: the look ahead, while driving mode
+  is on or a car screen is up (`CarBridge.live`, dial `carNoRouteAlerts`). A drive is the phone's
+  `NavController`'s to warn about while one is alive: `bind` attaches a `DriveAlerts.PhoneSide`
+  and the view model's scope detaches it. A drive with no controller and a car screen up runs the
+  look ahead along its route (dial `carDriveAlerts`), held while paused or arrived. A change of
+  mode starts over: the scan, the announced cameras and the speeding timing.
+- Speeding: one `SpeedingAlerts` for the process; a drive under the controller ticks the same one
+  (`maybeWarnSpeeding`). The limit is the phone badge's for a phone fix. For a car fix it is the
+  car badge's, a downloaded region's routing file, looked up off the main thread once the car has
+  moved 18 m and kept across an untagged stretch for 300 m. Only with "Speeding alert" on.
+- Cameras: a look ahead `AHEAD_M` (1,200 m). With no route it is a straight line along the fix's
+  course, `CORRIDOR_M` (60 m) wide; on a drive it is the next 1,200 m of the route (`routeAhead`),
+  `ROUTE_CORRIDOR_M` (45 m) wide, the route's own plate camera test. It is rescanned every
+  `SCAN_MS` (4 s) or `SCAN_M` (150 m) driven, one scan at a time, off the main thread, with the
+  cameras within the corridor as (key, meters ahead). Speed cameras come from the baked road
+  features only (no corridor fetch per scan); plate cameras from the bundled set, grouped within
+  `GROUP_M` (40 m) of a group's first. `CameraAlerts.dueKeyed` applies the drive's timing with
+  the meters driven since the scan (the straight-line distance from the scan's fix, or the
+  progress along the route) and a set of announced keys, so a camera is announced once however
+  the list is rebuilt. A reroute's line is scanned at once and keeps the set. A camera past a bend
+  ahead of the straight line is outside its corridor and not seen. Nothing is scanned under
+  `CameraAlerts.MOVING_FLOOR_MPS`, or with no route and no course.
+- An alert does what a drive's does. The speeding line is spoken (a chime in "Alerts only") and
+  goes to the car as a toast (`CarBridge.toast`), with a `K` note in a recording trip while the
+  controller is alive. A speed camera shows the phone's card in driving mode, is spoken and goes
+  to the car. A plate camera shows the card in driving mode under "Plate camera heads-up", is
+  spoken under "Say when a plate camera is ahead", and goes to the car either way. With only the
+  car screen in use the phone shows no card. The settings that gate a drive's alerts gate these.
+- `VelaAhead` logs the mode when it changes, with the feed the fix came from, each scan that found
+  cameras (counts only) and each alert. Never a position.
 
 #### Compatibility rendering
 
@@ -8659,6 +8694,10 @@ Speech defaults to an in-process neural voice: the bundled sherpa-onnx runtime w
 Piper model (`PiperSynth` behind the `:core` `NeuralSynth` seam). About 40 catalog voices install
 to `filesDir/piper/<id>/`; the installed set is derived from the filesystem, so a partial
 download self-heals. The selection is `voice_model`, the speaker per voice `voice_speaker_<id>`.
+The engine is `voice_engine` (nothing saved, or a removed `vela.*` voice, is Piper when one is
+installed, else the system default). `GuidanceVoiceSetup.ensure` starts it with its synth,
+`VoiceGuide.init`, speed and volume, for the phone's map and for a car session, which can start
+the process alone; an engine already started is left alone (`VoiceGuide.initedFor`).
 
 - R8 must keep `com.k2fsa.sherpa.onnx.**`: JNI resolves classes by original name.
 - `app/voice/PlaceDictionary` swaps the `en_dict` in an English voice's `espeak-ng-data` for the
@@ -9842,9 +9881,9 @@ car does not gray Vela out while in gear.
   pending (`startedOnCar`) and runs what `launchNav` runs (`adoptCarDrive`). With the phone's map
   never opened there is no controller, and such a drive records no trip and offers no resume. It handles
   `androidx.car.app.action.NAVIGATE` geo intents: coordinates open the route preview, and a
-  free-text `q=` opens `SearchCarScreen` on that query, submitted, over the landing list. A drive started
-  from the car speaks with the Piper voice when it is installed and chosen (the service attaches
-  the synth).
+  free-text `q=` opens `SearchCarScreen` on that query, submitted, over the landing list. The session starts
+  the guidance voice as the phone's map does (`GuidanceVoiceSetup.ensure`, 9.1), so a process the
+  car started speaks, with the Piper voice when it is installed and chosen.
 - While a car session is up, `NavigationService` runs as the `location` foreground service with
   the car card: "Connected to your car", channel `vela_car` ("Car connection", LOW, silent). Its
   accent is the drive card's: the system accent with Material You on, Vela's teal otherwise.
@@ -10019,9 +10058,14 @@ car does not gray Vela out while in gear.
   its full segment's traffic grade (first span containing the midpoint, end exclusive), or
   lavender while paused. Off route, without a puck or without a match within `SNAP_MAX_M`
   (40 m), the cut stays at guidance progress and does not pull the arrow onto the route.
-- `CarBridge` carries the phone controller's spoken alerts (cameras, speeding, closing soon) to a
-  `CarToast`, and the route's lights, stop signs and speed cameras to the renderer. A drive
-  started with the phone UI closed has no controller and gets neither.
+- `CarBridge` carries spoken alerts to a `CarToast`, the phone controller's (cameras, speeding,
+  closing soon, bridges, limit drops) and those of `DriveAlerts` (4.7, Alerts from the fixes),
+  and the route's lights, stop signs and speed cameras to the renderer. With the car screen up
+  and no route, the speeding, speed camera and plate camera alerts run from the car's own fixes
+  as in driving mode (dial `carNoRouteAlerts`), with the phone locked and the app never opened. A
+  drive started with the phone UI closed has no controller: it gets no corridor glyphs and no
+  closing-soon, bridge or limit drop alert, and its speeding and camera alerts come from
+  `DriveAlerts` along its route (dial `carDriveAlerts`).
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
   badge on the phone and the car, and skips the car's limit lookup. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
@@ -10165,9 +10209,14 @@ The map:
   pinch keeps the point under the fingers in place. A fling decays exponentially (`FLING_TAU_S`
   0.35 s, stops under `FLING_STOP_PX_S` 40 px/s), stepped by the render ticker and stopped by
   recenter, zoom, overview and route preview. The map recenters `RECENTER_MS` (6 s) after a pan.
-- From z13.5 the renderer draws the `CarBridge` lights and stop signs as the phone's glyphs
-  (`trafficLightBitmap`, `stopSignBitmap`; issue #844), and rail crossings, speed humps, speed
-  cameras and the plate cameras along the route from the bundled set as dots. A stop sign is
+- From z13.5 (`CORRIDOR_MIN_ZOOM`) the renderer draws the `CarBridge` lights and stop signs as
+  the phone's glyphs (`trafficLightBitmap`, `stopSignBitmap`; issue #844), and rail crossings,
+  speed humps, speed cameras and the plate cameras along the route from the bundled set as dots;
+  a new route drops the last one's plate cameras at once. With no route and no preview it draws
+  the plate cameras in view instead, with "Surveillance cameras" (`Flock`) on, as the phone's
+  map does: read off the main thread from the bundled set for the view grown by half its size on
+  every side (`CarViewBox.padded`), and read again once the view leaves that box or its center
+  leaves the box's middle half (`serves`). A stop sign is
   `controlGlyphPx`: a twentieth of the screen's short side, scaled with zoom as the phone
   scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 16 and 56 px; a light is
   `LIGHT_TALL` (1.4) times that tall.
@@ -10509,6 +10558,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `camLeadS` | 0.4 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow the drive camera aims; 0 aims at the arrow. Read every 2 s |
 | `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
+| `carDriveAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | a drive on the car screen with no phone navigation controller gets the speeding and camera alerts along its route from the car's fixes (4.7, Alerts from the fixes); 0 leaves it with none |
+| `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
 | `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |
 | `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |

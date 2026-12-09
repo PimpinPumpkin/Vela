@@ -47,7 +47,10 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
   places come from the phone's search ([chapter 6](06-search.md)).
 - Lights, stop signs, level crossings, speed humps and speed cameras along the route come from the
   phone's navigation controller through `CarBridge`. Plate cameras come from the bundled camera
-  set ([chapter 3](03-cameras.md)).
+  set ([chapter 3](03-cameras.md)): along the route during a drive, and those in view with no
+  route.
+- The speeding and camera alerts with no route run from the fixes in a holder of their own,
+  `DriveAlerts`, which the car screen's location feed hands its fixes to as well as the phone's map.
 - The speed limit is read from a downloaded region's routing file ([chapter 8](08-offline.md)).
 
 ## How it is decided
@@ -86,8 +89,10 @@ the feed under Android Auto, Android Automotive, Gearslip and myCar alike. With
 "Simulate my location" on, the pinned point counts as the fix, and a demo drive started on the
 phone moves the car's arrow too. Guidance
 therefore runs with the phone's screen off and the app never opened. In that case the service
-does what the phone's view model would have done: it attaches the Vela voice, applies the "Spoken
-directions" setting, and opens the downloaded place packs.
+does what the phone's view model would have done: it starts the voice the phone would (the saved
+engine with the Vela voice attached, its speed and volume, through `GuidanceVoiceSetup`), applies
+the "Spoken directions" setting, and opens the downloaded place packs. Without the voice started,
+every line would wait for it and the car would stay silent.
 
 A car can connect before Vela was ever opened on the phone, so location was never asked for. Both
 location collectors, the session's and the map's, wait on `CarLocationAccess.granted`. The landing
@@ -131,7 +136,9 @@ its own layers on top:
   points. On a road driven twice, the color follows the pass you are driving
   ([SPEC 10.6](../../SPEC.md#106-android-auto)).
 - From zoom 13.5, lights and stop signs as the phone's glyphs, sized to the screen and the zoom,
-  and dots for level crossings, speed humps and cameras.
+  and dots for level crossings, speed humps and cameras. With no route, the plate cameras in view
+  when "Surveillance cameras" is on, read for an area larger than the view and read again as the
+  view leaves it, as the phone's map does.
 - During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of
@@ -333,6 +340,17 @@ redraws with the prices, unless a newer search has replaced it.
 The alerts the phone speaks (a camera ahead, speeding, a destination that closes before you
 arrive) also show as a car toast, so a muted car still gets them.
 
+With the car screen up and no route, the speeding, speed camera and plate camera alerts run as
+they do in the phone's driving mode, under the same settings: cameras on a line 1.2 km ahead
+along the car's course, and the posted limit for speeding. They run in `DriveAlerts`, outside the
+phone's map, so they work with the phone locked and Vela never opened on it, as Google Maps'
+alerts do on Android Auto. Both location feeds hand it their fixes, the car screen's included,
+and a fix both hand in counts once. On a car fix the limit is the one the car's badge shows, from
+a downloaded region. A drive started on the car with Vela never opened on the phone has no
+navigation controller, and gets the same alerts along the next 1.2 km of its route. The remote
+settings can turn each of the two off (`carNoRouteAlerts`, `carDriveAlerts`;
+[SPEC 4.7, Alerts from the fixes](../../SPEC.md#alerts-from-the-fixes)).
+
 ### The turn card and the cluster
 
 The host draws the turn card, and needs three things first:
@@ -531,9 +549,11 @@ phone. It says nothing about the gate either.
 - Only typed search has an offline fallback. Nearby needs a connection.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
-  it gets no corridor dots and no alert toasts, it records no trip and it cannot be resumed after
-  the app is killed. With the phone's map open, the controller records it and keeps it for a
-  resume as a drive started on the phone.
+  it gets no lights, signs or speed camera dots, no closing-soon, bridge or limit drop alert, it
+  records no trip and it cannot be resumed after the app is killed. Its speeding and camera alerts
+  run from the car's fixes, with speed cameras only where the road features are baked. With the
+  phone's map open, the controller records it and keeps it for a resume as a drive started on
+  the phone.
 - The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
   and the car does not.
 - The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own

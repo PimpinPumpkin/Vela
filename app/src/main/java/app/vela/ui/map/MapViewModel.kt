@@ -844,19 +844,6 @@ class MapViewModel @Inject constructor(
                 java.io.File(appContext.filesDir, "matcha").deleteRecursively()
             }
         }
-        // Relocate any pre-browser flat Piper install (filesDir/piper/*.onnx) into the per-voice subdir
-        // layout the voice browser expects — synchronous, rename-only (no re-download), crash-safe.
-        VelaPiper.migrateFlatLayoutIfNeeded(appContext)
-        // Restore the saved voice; default to the downloaded Piper voice.
-        val savedRaw = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-            .getString("voice_engine", null)
-        val savedEngine = when {
-            // A stale neural id from a removed voice (vela.kokoro / vela.matcha) → our Piper voice.
-            savedRaw == null || savedRaw.startsWith("vela.") ->
-                if (VelaPiper.isReady(appContext)) VelaPiper.ENGINE_ID else null
-            else -> savedRaw // a system TTS engine the user picked
-        }
-        neuralSynthFor(savedEngine)?.let { voice.neural = it }
         // When guidance can't speak the app/system language (the neural voice is a different
         // language AND no system TTS voice exists for it) — e.g. the user set the app language to
         // Russian but only has the English voice — VoiceGuide stays silent (never mangles it) and
@@ -888,7 +875,9 @@ class MapViewModel @Inject constructor(
                 }
             }
         }
-        voice.init(savedEngine) // null → default system TTS; also warms the engine list for Settings
+        // The saved voice, its synth, init, speed and volume: shared with the car screen, which can
+        // start the process without this view model (GuidanceVoiceSetup). Null is the system TTS.
+        val savedEngine = app.vela.voice.GuidanceVoiceSetup.ensure(appContext, voice, piperSynth)
         if (savedEngine != null) {
             val label = velaLabel(savedEngine)
                 ?: voice.availableEngines().firstOrNull { it.packageName == savedEngine }?.label ?: savedEngine
@@ -899,8 +888,6 @@ class MapViewModel @Inject constructor(
         // seconds before the first spoken prompt.
         val voicePrefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
         val savedSpeed = voicePrefs.getFloat("voice_speed", calibration.current().defaultVoiceSpeed).coerceIn(0.5f, 2.0f) // PiperSynth.speed's range
-        voice.setRate(savedSpeed) // relay the saved rate to the AOSP TTS engine at startup
-        voice.setVolume(voicePrefs.getFloat("voice_volume", 1.0f)) // + the guidance volume (issue #245)
         // Spoken directions on/off is PERSISTENT: the Settings toggle and the in-nav mute
         // button share the one pref, so a muted choice survives restarts.
         if (!voicePrefs.getBoolean("spoken_directions", true)) {
@@ -1350,8 +1337,12 @@ class MapViewModel @Inject constructor(
                     nav.lastNavFedMs = nowMs
                     nav.recordDriveFix(steerAt)
                     updateSpeedLimit(here) // posted-limit badge for the road under the puck (off-thread)
-                    // Driving mode with no route: the speeding and camera alerts run from the fixes (issue #727).
-                    if (app.vela.ui.DrivingMode.on.value && !_state.value.navigating) nav.drivingModeFix(here, fixBearing?.toDouble())
+                    // The alerts that run from the fixes (driving mode, the car screen with no route,
+                    // issues #727 and #1096): the holder decides whether this fix runs them.
+                    app.vela.ui.DriveAlerts.onPhoneFix(
+                        here, fixRtNanos / 1e9, speed?.toDouble(), fixBearing?.toDouble(),
+                        _state.value.let { it.speedLimitKmh ?: it.speedLimitOverlayKmh },
+                    )
                     if (_state.value.navStarved) _state.update { it.copy(navStarved = false) }
                 } else if (_state.value.navigating && nowMs - nav.lastNavFedMs > NAV_STARVED_MS && !_state.value.navStarved) {
                     _state.update { it.copy(navStarved = true) }
@@ -9371,7 +9362,7 @@ class MapViewModel @Inject constructor(
     /** The mode's X: back to the plain map. The next drive or mode starts with a fresh speeding hold. */
     fun leaveDrivingMode() {
         app.vela.ui.DrivingMode.on.value = false
-        nav.drivingModeLeft()
+        app.vela.ui.DriveAlerts.drivingModeLeft()
     }
 
     /** Demo-drive simulates the route with no GPS, so the precise-location nav gate skips it. */

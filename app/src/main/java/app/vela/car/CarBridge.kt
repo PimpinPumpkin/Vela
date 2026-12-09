@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
  * What the phone-side nav controller knows and the car screens should show, without the car
  * reaching into the view model: spoken alerts as one-line toasts, and the corridor furniture
  * (lights, stop signs, speed cameras) the nav map already draws. A drive started from the car
- * with the phone UI closed has no controller and gets none of this, which is the same as before.
+ * with the phone UI closed has no controller and gets no furniture; its camera and speeding
+ * alerts come from [app.vela.ui.DriveAlerts], which toasts here too.
  */
 object CarBridge {
     private val liveFlow = MutableStateFlow(false)
@@ -24,7 +25,7 @@ object CarBridge {
     val liveState: StateFlow<Boolean> get() = liveFlow
 
     /** One-line messages for a [androidx.car.app.CarToast]: the camera, speeding and closing-soon
-     *  alerts, which were spoken only (a muted car heard nothing). */
+     *  alerts, from the phone's controller and from [app.vela.ui.DriveAlerts]. */
     val toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
     fun toast(message: String) { toasts.tryEmit(message) }
 

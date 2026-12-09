@@ -645,6 +645,8 @@ opens" > "Driving mode" starts Vela in it ([chapter 13](13-settings.md)).
   drive reads off its route, read a straight line 1.2 km ahead of the car along its course
   instead, rescanned every 4 seconds or 150 m, so a camera on the road you are on is announced
   with the same lead as in a drive. One past a bend is not seen until the bend is behind you.
+  These alerts live in `DriveAlerts`, outside the map's view model, and also run with an Android
+  Auto screen up and no route ([chapter 10](10-android-auto.md)).
 
 `DrivingChrome` (`ui/nav/DrivingChrome.kt`) is composed from `MapFloaters`; `SearchGates`
 decides when it draws and puts the browse buttons away while it does.

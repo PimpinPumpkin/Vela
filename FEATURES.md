@@ -509,6 +509,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   landing and the route preview. A zoom stays where you put it.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
 - Camera, speeding and closing-soon alerts appear as car toasts.
+- With no route, the car map shows the plate cameras in view, and the speeding, speed camera and
+  plate camera alerts run as in driving mode, with the phone locked and Vela never opened on it.
+  A drive started on the car with Vela never opened on the phone gets them along its route.
 - The time left on the car is green, yellow or red by traffic, as on the phone's bar.
 - Distances on the car show feet or meters near a turn, then miles or kilometers to a tenth.
 - The car's settings cover spoken directions, lane guidance, avoiding tolls, highways and ferries,

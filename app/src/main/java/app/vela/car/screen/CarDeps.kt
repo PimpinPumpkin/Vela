@@ -29,6 +29,8 @@ data class CarDeps(
     val http: okhttp3.OkHttpClient,
     // The downloaded basemaps, which the car map draws from with no internet.
     val basemapStore: app.vela.offline.BasemapTileStore,
+    // The Vela voice, for a process the car started (GuidanceVoiceSetup).
+    val piperSynth: app.vela.voice.PiperSynth,
 ) {
     // ONE shared map renderer for the whole car session. Per-screen renderer instances DON'T work:
     // swapping the surface callback to a new instance doesn't re-deliver onSurfaceAvailable, so the

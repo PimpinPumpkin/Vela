@@ -216,6 +216,10 @@ class CarMapRenderer(
             return (shortSidePx / 20f * k.toFloat()).coerceIn(16f, 56f)
         }
         const val STOPPED_MPS = 1.0   // below this, treat as parked: don't trust GPS-course noise
+        /** Lights, signs and camera dots draw from this zoom in. */
+        const val CORRIDOR_MIN_ZOOM = 13.5
+        /** A plate camera's dot, the phone's plate camera purple. */
+        val PLATE_DOT = Color.parseColor("#8E24AA")
         /** The map buttons' column down the right side (a 64 dp button and its margin). */
         const val MAP_STRIP_DP = 76
         /** Turn arrows drawn on the car map, from the step in hand on. */
@@ -1286,6 +1290,8 @@ class CarMapRenderer(
                 runCatching { drawDestination(canvas, snap, preview.polyline.last(), sx, sy) }
                 for (b in previewBubbles) runCatching { drawTimeBubble(canvas, snap, b, sx, sy) }
             }
+            // With no route, the plate cameras in view, as the phone's map shows them with no route.
+            if (!state.navigating && preview == null) runCatching { drawPlatesInView(canvas, snap, sx, sy) }
             if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, snap, at, i + 1, sx, sy) } }
             runCatching { drawPuck(canvas, snap, sx, sy, camUsed, here) }
             // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
@@ -1642,17 +1648,53 @@ class CarMapRenderer(
     private val glyphRect = android.graphics.RectF()
     private var flockRouteKey: Int = 0
     private var flockAlong: List<LatLng> = emptyList()
-    private fun drawCorridor(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
-        if (zoom < 13.5) return
-        val r = (minOf(width, height) / 90f).coerceIn(4f, 9f)
+
+    /** A corridor dot at [at], skipped when it is off the snapshot. */
+    private fun corridorDot(canvas: Canvas, snap: MapSnapshot, at: LatLng, color: Int, sx: Float, sy: Float) {
         val box = viewBox
-        fun dot(at: LatLng, color: Int) {
-            if (box != null && !box.contains(at)) return
-            val pt = project(snap, at, sx, sy) ?: return
-            glyphFill.color = color
-            canvas.drawCircle(pt.x, pt.y, r, glyphFill)
-            canvas.drawCircle(pt.x, pt.y, r, glyphRing)
+        if (box != null && !box.contains(at)) return
+        val pt = project(snap, at, sx, sy) ?: return
+        val r = (minOf(width, height) / 90f).coerceIn(4f, 9f)
+        glyphFill.color = color
+        canvas.drawCircle(pt.x, pt.y, r, glyphFill)
+        canvas.drawCircle(pt.x, pt.y, r, glyphRing)
+    }
+
+    // With no route, the plate cameras in view: read from the bundled set for the view grown by
+    // half its size on every side, and read again once the view no longer sits in the middle of
+    // that box (CarViewBox.serves), as the phone's map reads them with no route.
+    @Volatile private var platesInView: List<LatLng> = emptyList()
+    private var platesBox: CarViewBox? = null
+    private var platesJob: Job? = null
+
+    private fun drawPlatesInView(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
+        if (!app.vela.ui.Flock.on.value || zoom < CORRIDOR_MIN_ZOOM || !app.vela.data.FlockCameras.isLoaded) return
+        val view = viewBox ?: center?.let { c ->
+            // No ground at a corner (a tilted view's horizon): a box around the center as wide as
+            // the screen's longer side, either way.
+            val m = maxOf(width, height) * metersPerPixel(c.lat)
+            val dLat = m / 111_320.0
+            val dLng = m / (111_320.0 * cos(Math.toRadians(c.lat)).coerceAtLeast(0.01))
+            CarViewBox(c.lat - dLat, c.lng - dLng, c.lat + dLat, c.lng + dLng)
+        } ?: return
+        if (platesBox?.serves(view) != true && platesJob?.isActive != true) {
+            val box = view.padded()
+            platesJob = scope.launch {
+                val found = withContext(Dispatchers.Default) {
+                    runCatching { app.vela.data.FlockCameras.inBox(box.south, box.west, box.north, box.east).map { it.loc } }.getOrDefault(emptyList())
+                }
+                platesInView = found
+                platesBox = box
+                requestRender()
+            }
         }
+        for (p in platesInView) corridorDot(canvas, snap, p, PLATE_DOT, sx, sy)
+    }
+
+    private fun drawCorridor(canvas: Canvas, snap: MapSnapshot, sx: Float, sy: Float) {
+        if (zoom < CORRIDOR_MIN_ZOOM) return
+        fun dot(at: LatLng, color: Int) = corridorDot(canvas, snap, at, color, sx, sy)
+        val box = viewBox
         val signPx = controlGlyphPx(minOf(width, height), zoom)
         fun glyph(at: LatLng, bmp: android.graphics.Bitmap, h: Float) {
             if (box != null && !box.contains(at)) return
@@ -1673,11 +1715,15 @@ class CarMapRenderer(
         if (app.vela.ui.Flock.on.value) {
             val route = navSession.state.value.route
             val key = System.identityHashCode(route)
-            if (route != null && key != flockRouteKey && app.vela.data.FlockCameras.isLoaded) {
-                flockRouteKey = key
-                flockAlong = runCatching { app.vela.data.FlockCameras.along(route.polyline).map { it.loc } }.getOrDefault(emptyList())
+            if (key != flockRouteKey) {
+                // Another route: none of the last one's cameras while this one's are read.
+                flockAlong = emptyList()
+                if (route != null && app.vela.data.FlockCameras.isLoaded) {
+                    flockRouteKey = key
+                    flockAlong = runCatching { app.vela.data.FlockCameras.along(route.polyline).map { it.loc } }.getOrDefault(emptyList())
+                }
             }
-            flockAlong.forEach { dot(it, Color.parseColor("#8E24AA")) }
+            flockAlong.forEach { dot(it, PLATE_DOT) }
         }
     }
 

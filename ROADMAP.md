@@ -654,6 +654,12 @@ Each says what a check would look at. Take one off the list when it has been see
   what lands on its snapshot (`CarViewBox`); miles and kilometers with the tenth (#1091); lanes
   and the "then" step from the phone's speed-scaled distance (`TurnCard.laneShowM`); and the
   distance to a GPX track off it (`Lead.ToTrack`).
+- The car screen with no route (#1096, `DriveAlerts`): the plate cameras in view, and the
+  speeding, speed camera and plate camera alerts from the car's own fixes with the phone locked
+  and Vela never opened on it. Also a drive started on the car with no phone controller, warned
+  along its route, and the voice a process the car started now starts itself
+  (`GuidanceVoiceSetup`). The dots, the scans and the alert lines were seen on the Desktop Head
+  Unit with the phone locked; the spoken lines and a car-only drive were not.
 - Seen on the Desktop Head Unit only, still to see on a real head unit: the heading-up tilted
   follow, zoom by speed and traffic raster (#749); the drive screen's buttons and route width;
   the speed badge off by default and the badge and sign sized with the screen (#817); the speaker

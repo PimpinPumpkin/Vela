@@ -291,6 +291,12 @@ class VoiceGuide @Inject constructor(
         }
     }
 
+    /** Whether [init] has already run for [enginePackage]: calling it again would change nothing,
+     *  and on the system path it would still stop the neural voice first. */
+    fun initedFor(enginePackage: String?): Boolean =
+        if (enginePackage != null && enginePackage.startsWith("vela.")) useNeural && currentEngine == enginePackage
+        else !useNeural && tts != null && currentEngine == enginePackage
+
     /** Initialize, or **re-initialize** if [enginePackage] differs from the engine
      *  currently loaded — so picking a different engine in Settings actually takes
      *  effect (the old idempotent guard ignored later picks). */
