@@ -291,6 +291,15 @@ Small items, one pull request each.
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
   them today), asked before the two-house estimate (SPEC 3.1).
+- On the car map a switch from night to day keeps the night labels (a dark halo on every label)
+  until the style loads again: `applyDark` sets every symbol layer's text and halo colors and
+  `applyLight` does not set them back. Seen on the Desktop Head Unit on the live map and on
+  snapshots.
+- After Simulate my location is turned off, the speeding and camera alerts from the fixes
+  (`DriveAlerts`) stay silent until the process restarts. A simulated fix carries the wall clock
+  (`time`, no `elapsedRealtimeNanos`), the feeds take that as the fix's time, and `AheadAlerts`
+  drops every later GPS fix, on the boot clock, as older. Seen on the Desktop Head Unit at the
+  Dover fixture; a fresh process gave the alerts.
 - The car map does not follow a map look change while connected; the look loaded with the
   surface stays until the next size change. Offline with a look that was never cached, the
   car gets no style at all, where the phone falls back to the bundled one. A session that
@@ -663,7 +672,9 @@ Each says what a check would look at. Take one off the list when it has been see
   and Vela never opened on it. Also a drive started on the car with no phone controller, warned
   along its route, and the voice a process the car started now starts itself
   (`GuidanceVoiceSetup`). The dots, the scans and the alert lines were seen on the Desktop Head
-  Unit with the phone locked; the spoken lines and a car-only drive were not.
+  Unit with the phone locked, on snapshots; on the live map, the dots, the scans, the speeding and
+  plate camera alerts and the plate camera toast were seen at the Dover fixture in a process the
+  car started, online and offline. The spoken lines and a car-only drive were not.
 - Seen on the Desktop Head Unit only, still to see on a real head unit: the heading-up tilted
   follow, zoom by speed and traffic raster (#749); the drive screen's buttons and route width;
   the speed badge off by default and the badge and sign sized with the screen (#817); the speaker
@@ -677,16 +688,27 @@ Each says what a check would look at. Take one off the list when it has been see
 - Android Automotive 10 and 11 keep Vela in the home screen's map pane (#879): seen on the
   Automotive 14 emulator only.
 - The car map drawn from the downloaded files with no internet (#1110, SPEC 7.5 rules 5 and 6).
-  Seen on the Desktop Head Unit with Delaware downloaded and Wi-Fi and data off: the car moved to
-  the files in about 35 s, drew labeled streets from zoom 15 to 19 with the phone's own map open
-  beside it, and went back to streaming 15 s after Wi-Fi returned. Not yet seen on a real head
-  unit, with the world view and no fix, with Traffic on, or on a car Wi-Fi with no internet.
+  Seen on the Desktop Head Unit with Delaware downloaded and Wi-Fi and data off. On snapshots the
+  car moved to the files in about 35 s, drew labeled streets from zoom 15 to 19 with the phone's
+  own map open beside it, and went back to streaming 15 s after Wi-Fi returned. On the live map,
+  mid-drive at the Dover fixture, it moved to the files 3 s after Wi-Fi went off, drew labels,
+  route shields and the plate cameras in view, and streamed again 7 s after Wi-Fi came back. Not
+  yet seen on a real head unit, with the world view and no fix, with Traffic on, on a car Wi-Fi
+  with no internet, or on the live map across a surface change while offline.
 - The live car map and the phone's card while a car is connected (`CarLiveMap`, `CarPhoneMap`,
   SPEC 10.6): seen on the Desktop Head Unit and AARE's emulator preview (roadmap history,
   December 2026). Not seen: a real head unit or a car, Gearslip, a surface that changes size
   within a session, the stuck-surface probe, the fallback firing on its own, and heat past twenty
   minutes (a 22 minute demo drive reached thermal status 2). The phone's card off the route or
-  away from a GPX track has unit tests only.
+  away from a GPX track has unit tests only. Run again on the Pixel 4a through the Desktop Head
+  Unit after canary's offline map (#1110) and no-route plate cameras (#1096) came in: four 240 s
+  arms of the Davis to Sacramento demo drive, live, snapshots, snapshots, live, drew a median 58
+  frames a second (10th percentile 52 and 53) against 14 snapshots a second (13.4 on average,
+  43 ms median each); through the turns the live map held a median 56 to 57 and moved its camera
+  every frame. Pan and pinch on Android Auto's display, day and night, the routed drive and the
+  dial at 0 were seen again. Open: each live arm had 14 frame gaps of 110 to 210 ms at the same
+  points of the drive, all in its first 105 s through town and mostly in pairs 5 s apart; the
+  cause is not traced.
   Built, not yet seen: the D-pad ring on Show map here, the card's Back during a drive, and the
   light loading cover under a day car map.
 - The car map follows "Road behind you" (`CarPieceSlots`, SPEC 10.6): seen on the Desktop Head

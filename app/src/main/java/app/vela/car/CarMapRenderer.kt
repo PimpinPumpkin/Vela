@@ -273,7 +273,8 @@ class CarMapRenderer(
         const val STREAM_KEY = "stream"
         /** How often the car checks the network and which downloaded file the view is in. */
         const val BASEMAP_CHECK_MS = 4_000L
-        /** The least time between two rebuilds of the snapshotter for a new map source. */
+        /** The least time between two builds of the style (a new snapshotter, or a new style on
+         *  the live map) for a new map source. */
         const val BASEMAP_SWAP_MS = 10_000L
         /** A repeated snapshot failure is logged again after this long. */
         const val FAIL_LOG_MS = 60_000L
