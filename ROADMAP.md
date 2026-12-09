@@ -642,7 +642,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - One badge for a station whose feeds name it differently (#1114, SPEC 8, dial
   `stationNameMatch`): Liverpool Street, Paddington, Shepherd's Bush and Bond Street on a phone,
   each board with both feeds' lines, and Shepherd's Bush Market and Hammersmith's two stations
-  still apart.
+  still apart. Then Toronto's King and Union (one badge each, named without the platform),
+  Barcelona Sants with its metro, Brussels-Midi with the metro's "Gare du Midi", and Melbourne's
+  Flinders Street with its tram stops apart.
 - The transit guidance pane scrolling its legs (#853): a walk leg with its steps open, large
   fonts, landscape and D-pad focus.
 - Ending transit guidance right after starting it, which crashed before.
@@ -851,6 +853,15 @@ Found reading everything since 0.4.1912 and not fixed yet.
 - A download of just the route's corridor (#732): map tiles, places and routing data within a
   few kilometers of a planned route instead of a whole region. Not started. The region packs
   are baked per region, so a corridor would be cut from them on the phone or baked on request.
+- Stations the map still shows as two badges (#1114, SPEC 8, Stops and boards): a stop Amtrak or
+  VIA names for its city ("Boston", "Toronto", "Philadelphia", "Los Angeles"), a station wider
+  than 160 m (São Paulo's Luz, MARC at the District of Columbia's Union Station, Taipei's metro),
+  a metro station its city feed lists beside the railway under the generic name alone (Munich's
+  "Hauptbahnhof", Prague's "Hlavní nádraží"), Renfe's two Atocha names, and names in another
+  language ("Munich", "Köpenhamn H"). Each needs a rule that could join two real stations
+  elsewhere (King's Cross and St Pancras are 27 m apart), so none is built. Transitous's Korean
+  feed gives Seoul's bus stops the mode TRAM, so they draw and group as tram stops; that is for
+  the feed to fix.
 - Live vehicle positions on the map (#757): Transitous serves GTFS-Realtime positions where an
   agency publishes them, a minority; drawn with an age label where they exist and nothing
   elsewhere. Not started.

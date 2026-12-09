@@ -692,4 +692,231 @@ class TransitousTest {
         // A reply with no modes at all (an older reply shape) keeps every stop.
         assertEquals(1, Transitous.stopIcons(listOf(Transitous.MapStop(name = "X", stopId = "x", lat = 1.0, lon = 1.0))).size)
     }
+
+    // --- #1114 across 49 boxes in 32 cities (Transitous `map/stops`, 2026-12-09). ----------------
+
+    // Toronto's subway lists each platform as a stop of its own, named for its station and its
+    // direction, with no parent: King's two are 137 m apart. One badge per station, named without
+    // the platform. At Union the two subway platforms, the streetcar loop and GO are one badge; the
+    // streetcar stop "King St West at Yonge St West Side - King Station" keeps its own icon.
+    @Test fun `toronto's subway platforms are one badge per station`() {
+        assertEquals("king", Transitous.stationKey("King Station - Northbound Platform"))
+        assertEquals("union", Transitous.stationKey("Union Station - Northbound Platform Towards Vaughan Metropolitan Centre"))
+        val stops = listOf(
+            ms("ca-on-TTC_15637", null, 43.649060, -79.378560, "TRAM", "King St West at Yonge St West Side - King Station"),
+            ms("ca-on-TTC_13813", null, 43.649650, -79.378090, "SUBWAY", "King Station - Northbound Platform"),
+            ms("ca-on-TTC_13814", null, 43.648450, -79.377686, "SUBWAY", "King Station - Southbound Platform"),
+            ms("ca-on-Metrolinx-gotransit_UN", null, 43.645195, -79.380600, "REGIONAL_RAIL", "Union Station GO"),
+            ms("ca-on-TTC_10935", null, 43.645653, -79.379210, "TRAM", "Union Station"),
+            ms("ca-on-TTC_13816", null, 43.645847, -79.379684, "SUBWAY", "Union Station - Northbound Platform Towards Finch"),
+            ms("ca-on-TTC_13815", null, 43.645550, -79.381485, "SUBWAY", "Union Station - Northbound Platform Towards Vaughan Metropolitan Centre"),
+        )
+        val icons = Transitous.stopIcons(stops, nameMatch = true)
+        assertEquals(3, icons.size)
+        val king = icons.single { "ca-on-TTC_13813" in Transitous.boardIds(it) }
+        assertEquals(setOf("ca-on-TTC_13813", "ca-on-TTC_13814"), Transitous.boardIds(king).toSet())
+        assertEquals("King Station", king.name)
+        val union = icons.single { "ca-on-Metrolinx-gotransit_UN" in Transitous.boardIds(it) }
+        assertEquals(
+            setOf("ca-on-Metrolinx-gotransit_UN", "ca-on-TTC_10935", "ca-on-TTC_13815", "ca-on-TTC_13816"),
+            Transitous.boardIds(union).toSet(),
+        )
+        assertEquals("Union Station", union.name)
+        assertEquals(listOf("ca-on-TTC_15637"), Transitous.boardIds(icons.single { it !== king && it !== union }))
+        // With the dial off, GO keeps its own badge.
+        assertEquals(4, Transitous.stopIcons(stops, nameMatch = false).size)
+        // A platform shown alone is named for its station.
+        assertEquals("King Station", Transitous.stopIcons(stops.filter { it.stopId == "ca-on-TTC_13813" }).single().name)
+    }
+
+    // San Francisco's Central Subway names each platform by its direction, in both Bay Area feeds:
+    // Union Square/Market St's two are 4 m apart. One badge.
+    @Test fun `union square's two direction platforms are one badge`() {
+        val icons = Transitous.stopIcons(listOf(
+            ms("us-ca-SF-bayarea_17877", null, 37.787150, -122.406480, "TRAM", "Union Square/Market St Station Northbound"),
+            ms("us-ca-SF-bayarea_17874", null, 37.787130, -122.406520, "TRAM", "Union Square/Market St Station Southbound"),
+            ms("us-ca-SFMTA_17877", null, 37.787150, -122.406480, "TRAM", "Union Square/Market St Station Northbound"),
+            ms("us-ca-SFMTA_17874", null, 37.787132, -122.406525, "TRAM", "Union Square/Market St Station Southbound"),
+        ), nameMatch = true)
+        assertEquals(1, icons.size)
+        assertEquals(4, Transitous.boardIds(icons.single()).size)
+        assertEquals("Union Square/Market St Station", icons.single().name)
+    }
+
+    // Melbourne's tram stops are named for the place at their corner: "Flinders Street
+    // Station/Swanston St #13" is a tram stop in the street, 26 m from the station's platforms.
+    // The looser name test leaves corner names alone, so each tram stop keeps its own icon. It had
+    // joined the nearest of the four to the station, and the Town Hall station to the tram stop
+    // named for the town hall, 75 m away.
+    @Test fun `melbourne's tram stops named for a station keep their own icons`() {
+        assertTrue(Transitous.cornerName("Flinders Street Station/Swanston St #13"))
+        assertTrue(Transitous.cornerName("Powell St & Market St"))
+        assertTrue(Transitous.cornerName("Richmond St West at Yonge St - Queen Station"))
+        assertTrue(!Transitous.cornerName("Hammersmith (H&C Line) Underground Station"))
+        assertTrue(!Transitous.cornerName("S+U Brandenburger Tor (Berlin)"))
+        assertTrue(!Transitous.cornerName("Bruxelles-Midi - Brussel-Zuid"))
+        val vic = "au-vic-Transport-Victoria"
+        val icons = Transitous.stopIcons(listOf(
+            ms("$vic-regional-trains_22238", "$vic-regional-trains_vic:rail:FSS", -37.818306, 144.966960, "REGIONAL_RAIL", "Flinders Street Railway Station"),
+            ms("$vic-metro-trains_12205", "$vic-metro-trains_vic:rail:FSS", -37.818580, 144.966720, "SUBWAY", "Flinders Street Railway Station"),
+            ms("$vic-metro-trains_12202", "$vic-metro-trains_vic:rail:FSS", -37.818523, 144.967670, "SUBWAY", "Flinders Street Railway Station"),
+            ms("$vic-metro-trains_11212", "$vic-metro-trains_vic:rail:FSS", -37.818096, 144.966260, "SUBWAY", "Flinders Street Railway Station"),
+            ms("$vic-metro-trams_19499", null, -37.818474, 144.967960, "TRAM", "Flinders Street Station/Swanston St #13"),
+            ms("$vic-metro-trams_19685", null, -37.818120, 144.967700, "TRAM", "Flinders Street Station/Swanston St #13"),
+            ms("$vic-metro-trams_18090", null, -37.817560, 144.967130, "TRAM", "Flinders Street Station/Flinders St #5"),
+            ms("$vic-metro-trams_18175", null, -37.817757, 144.966480, "TRAM", "Flinders Street Station/Flinders St #5"),
+            ms("$vic-metro-trains_26554", "$vic-metro-trains_vic:rail:THL", -37.816086, 144.966740, "SUBWAY", "Town Hall Railway Station"),
+            ms("$vic-metro-trains_26555", "$vic-metro-trains_vic:rail:THL", -37.816040, 144.966890, "SUBWAY", "Town Hall Railway Station"),
+            ms("$vic-metro-trams_17911", null, -37.815517, 144.966280, "TRAM", "Melbourne Town Hall/Collins St #6"),
+            ms("$vic-metro-trams_17901", null, -37.815680, 144.965960, "TRAM", "Melbourne Town Hall/Collins St #6"),
+        ), nameMatch = true)
+        assertEquals(5, icons.size)
+        val fss = icons.single { "$vic-metro-trains_vic:rail:FSS" in Transitous.boardIds(it) }
+        assertEquals(setOf("$vic-metro-trains_vic:rail:FSS", "$vic-regional-trains_vic:rail:FSS"), Transitous.boardIds(fss).toSet())
+        assertEquals(listOf("$vic-metro-trains_vic:rail:THL"), Transitous.boardIds(icons.single { "$vic-metro-trains_vic:rail:THL" in Transitous.boardIds(it) }))
+    }
+
+    // Barcelona Sants: Renfe's "Barcelona-Sants" in four feeds, SNCF's French "Barcelone-Sants",
+    // and the metro's "Sants Estació" (Catalan for Sants Station), 53 m from Renfe's stop and
+    // 120 m from SNCF's: one badge. Plaça de Sants, a metro station 640 m west, stays apart.
+    @Test fun `barcelona sants is one badge with its metro station`() {
+        assertEquals(setOf("sants"), Transitous.looseWords("Sants Estació"))
+        val tmb = "es-Transporte-metropolitano-de-Barcelona-(Bus-y-Metro)"
+        val icons = Transitous.stopIcons(listOf(
+            ms("fr-horaires-ave-espagne-france_71801", null, 41.379864, 2.141017, "REGIONAL_RAIL", "Estación de tren Barcelona-Sants"),
+            ms("fr-horaires-sncf_FR::LMO:c249c6f0-fa0b-11e9-b755-b1228bd14244:", null, 41.378961, 2.139834, "HIGHSPEED_RAIL", "Barcelone-Sants"),
+            ms("es-RENFE-Larga-Distancia-y-AVE_71801", null, 41.379864, 2.141017, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "Barcelona-Sants"),
+            ms("es-Cercanías-Renfe_71801", null, 41.379864, 2.141017, "REGIONAL_RAIL", "Barcelona-Sants"),
+            ms("es-Ouigo_007171801", null, 41.379444, 2.140555, "HIGHSPEED_RAIL", "BARCELONA-SANTS"),
+            ms("${tmb}_1.517", "${tmb}_P.6660120", 41.375730, 2.135159, "SUBWAY", "Plaça de Sants"),
+            ms("${tmb}_1.319", "${tmb}_P.6660319", 41.381600, 2.140992, "SUBWAY", "Sants Estació"),
+            ms("${tmb}_1.518", "${tmb}_P.6660319", 41.379955, 2.140398, "SUBWAY", "Sants Estació"),
+            ms("${tmb}_1.120", "${tmb}_P.6660120", 41.375355, 2.138154, "SUBWAY", "Plaça de Sants"),
+        ), nameMatch = true)
+        assertEquals(2, icons.size)
+        val sants = icons.single { "${tmb}_P.6660319" in Transitous.boardIds(it) }
+        assertEquals(6, Transitous.boardIds(sants).size)
+        assertEquals(listOf("${tmb}_P.6660120"), Transitous.boardIds(icons.single { it !== sants }))
+    }
+
+    // French names a station "Gare du Midi" or "Gare de l'Est", the station of a place. Brussels'
+    // metro and tram station "Gare du Midi" is 130 m from the national railway's "Bruxelles-Midi",
+    // which the Dutch feed calls "Brussel-Zuid": one badge, joined through the night train's
+    // two-language name. Suède, a tram stop 100 m south, stays apart. In Paris, the metro and RER
+    // "Gare de l'Est" join SNCF's "Paris Est" 61 m away.
+    @Test fun `brussels midi and paris est are one badge with the city's own station`() {
+        assertEquals(setOf("midi"), Transitous.looseWords("Gare du Midi"))
+        assertEquals(setOf("est"), Transitous.looseWords("Gare de l'Est"))
+        val brussels = Transitous.stopIcons(listOf(
+            ms("be-sncb_8814001", "be-sncb_S8814001", 50.835710, 4.336530, "HIGHSPEED_RAIL,REGIONAL_RAIL,SUBURBAN,BUS", "Bruxelles-Midi"),
+            ms("de-DELFI_000008800004", null, 50.835377, 4.335694, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "Bruxelles Midi"),
+            ms("nl-OpenOV_2992416", "nl-OpenOV_stoparea:482359", 50.835217, 4.335480, "HIGHSPEED_RAIL,LONG_DISTANCE", "Brussel-Zuid"),
+            ms("eu-european-sleeper_8814001", null, 50.835777, 4.336054, "NIGHT_RAIL", "Bruxelles-Midi - Brussel-Zuid"),
+            ms("be-stib_8352", "be-stib_49", 50.836258, 4.338470, "SUBWAY", "Gare du Midi"),
+            ms("be-stib_8351", "be-stib_49", 50.836270, 4.338166, "SUBWAY", "Gare du Midi"),
+            ms("be-stib_0631", null, 50.836500, 4.337946, "TRAM", "Gare du Midi"),
+            ms("be-stib_2539F", null, 50.834070, 4.335790, "TRAM", "Suède"),
+        ), nameMatch = true)
+        assertEquals(2, brussels.size)
+        val midi = brussels.single { "be-sncb_S8814001" in Transitous.boardIds(it) }
+        assertTrue("be-stib_49" in Transitous.boardIds(midi) && "nl-OpenOV_stoparea:482359" in Transitous.boardIds(midi))
+        assertEquals(listOf("be-stib_2539F"), Transitous.boardIds(brussels.single { it !== midi }))
+        val idfm = "fr-reseau-urbain-et-interurbain-dile-de-france-mobilites"
+        val est = Transitous.stopIcons(listOf(
+            ms("${idfm}_IDFM:463022", "${idfm}_IDFM:71359", 48.876290, 2.357981, "SUBWAY", "Gare de l'Est"),
+            ms("${idfm}_IDFM:471604", "${idfm}_IDFM:71359", 48.878800, 2.359682, "REGIONAL_RAIL", "Gare de l'Est"),
+            ms("fr-horaires-sncf_FR::LMU:6cbbab30-cb0a-11e8-8bfa-f784c1c7c611:", null, 48.876742, 2.358424, "HIGHSPEED_RAIL,REGIONAL_RAIL,BUS", "Paris Est"),
+            ms("de-DELFI_000008700011", null, 48.876976, 2.359120, "HIGHSPEED_RAIL", "Paris Est"),
+        ), nameMatch = true)
+        assertEquals(1, est.size)
+    }
+
+    // München Hbf: the Hungarian feed lists the wing for tracks 5 to 10 as "München Hbf Gl.5-10",
+    // 69 m from those platforms in the German feed, and Trenitalia writes "MUENCHEN HBF". One badge.
+    // The city's U-Bahn and tram station "Hauptbahnhof", a stop place of its own in the German
+    // feed, keeps its badge, and so does SNCF's French "Munich".
+    @Test fun `munchen hbf is one badge across spellings and its u-bahn station stays apart`() {
+        assertEquals("munchen hauptbahnhof", Transitous.stationKey("München Hbf Gl.5-10"))
+        assertEquals(Transitous.looseWords("München Hbf"), Transitous.looseWords("MUENCHEN HBF"))
+        assertEquals(Transitous.looseWords("København H"), Transitous.looseWords("Koebenhavn H"))
+        val icons = Transitous.stopIcons(listOf(
+            ms("de-DELFI_de:09162:100:5:7", "de-DELFI_de:09162:100", 48.139954, 11.553799, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "München Hbf"),
+            ms("de-DELFI_de:09162:100:11:11", "de-DELFI_de:09162:100", 48.139880, 11.557491, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "München Hbf"),
+            ms("hu-mav_1:008020347_0", "hu-mav_1:008020347", 48.140278, 11.558333, "LONG_DISTANCE", "München Hbf"),
+            ms("hu-mav_1:008069685_0", "hu-mav_1:008069685", 48.140000, 11.554722, "LONG_DISTANCE", "München Hbf Gl.5-10"),
+            ms("it-trenitalia_800020347", null, 48.140000, 11.558333, "NIGHT_RAIL", "MUENCHEN HBF"),
+            ms("de-DELFI_de:09162:6:55:56", "de-DELFI_de:09162:6", 48.139260, 11.559979, "SUBWAY", "Hauptbahnhof (U, Tram)"),
+            ms("de-DELFI_de:09162:6:2:2", "de-DELFI_de:09162:6", 48.139774, 11.560958, "TRAM", "Hauptbahnhof (U, Tram)"),
+            ms("fr-horaires-sncf_FR::LMO:719d92c0-3a69-11e9-8417-bb1d8a705241:", null, 48.140100, 11.558700, "HIGHSPEED_RAIL", "Munich"),
+        ), nameMatch = true)
+        assertEquals(3, icons.size)
+        val hbf = icons.single { "de-DELFI_de:09162:100" in Transitous.boardIds(it) }
+        assertEquals(
+            setOf("de-DELFI_de:09162:100", "hu-mav_1:008020347", "hu-mav_1:008069685", "it-trenitalia_800020347"),
+            Transitous.boardIds(hbf).toSet(),
+        )
+        assertEquals(listOf("de-DELFI_de:09162:6"), Transitous.boardIds(icons.single { "de-DELFI_de:09162:6" in Transitous.boardIds(it) }))
+    }
+
+    // Prague: "Praha hl.n." in seven feeds and "Praha hlavní nádraží" in three were two badges 5 m
+    // apart, and the city feed's "Praha Masarykovo nádr." was a badge 76 m from the railway's
+    // "Praha Masarykovo nádraží". One badge each. The metro station "Hlavní nádraží", listed by the
+    // same city feed as its railway stop, and the tram stop "Masarykovo nádraží" keep their own.
+    @Test fun `praha hlavni nadrazi and masarykovo are one badge each across abbreviations`() {
+        assertEquals(Transitous.stationKey("Praha hlavní nádraží"), Transitous.stationKey("Praha hl.n."))
+        assertEquals(Transitous.stationKey("Praha hlavní nádraží"), Transitous.stationKey("Praha hl. n."))
+        assertEquals(Transitous.stationKey("Praha Masarykovo nádraží"), Transitous.stationKey("Praha Masarykovo nádr."))
+        val icons = Transitous.stopIcons(listOf(
+            ms("de-DELFI_000005400014", null, 50.083060, 14.436039, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "Praha hl.n."),
+            ms("cz-IDZK_58029", null, 50.083076, 14.435898, "REGIONAL_RAIL", "Praha hl.n."),
+            ms("ch-opentransportdataswiss27_5457076", "ch-opentransportdataswiss27_Parent5457076", 50.083060, 14.436044, "LONG_DISTANCE", "Praha hl. n."),
+            ms("cz-CZPTT_czptt:stop:CZ:57076:platform:1", "cz-CZPTT_czptt:stop:CZ:57076", 50.083090, 14.435978, "LONG_DISTANCE,REGIONAL_RAIL", "Praha hlavní nádraží"),
+            ms("cz-PID_U142Z301", "cz-PID_U142S2", 50.083096, 14.436194, "REGIONAL_RAIL", "Praha hlavní nádraží"),
+            ms("cz-PID_U142Z101P", "cz-PID_U142S1", 50.083496, 14.434156, "SUBWAY", "Hlavní nádraží"),
+            ms("cz-CZPTT_czptt:stop:CZ:57236:platform:3", "cz-CZPTT_czptt:stop:CZ:57236", 50.087650, 14.434708, "REGIONAL_RAIL", "Praha Masarykovo nádraží"),
+            ms("cz-PID_U480Z301", "cz-PID_U480S2", 50.087936, 14.433740, "REGIONAL_RAIL", "Praha Masarykovo nádr."),
+            ms("cz-PID_U480Z3P", null, 50.087685, 14.432513, "TRAM,BUS", "Masarykovo nádraží"),
+        ), nameMatch = true)
+        assertEquals(4, icons.size)
+        val hln = icons.single { "cz-CZPTT_czptt:stop:CZ:57076" in Transitous.boardIds(it) }
+        assertEquals(5, Transitous.boardIds(hln).size)
+        val mas = icons.single { "cz-CZPTT_czptt:stop:CZ:57236" in Transitous.boardIds(it) }
+        assertEquals(setOf("cz-CZPTT_czptt:stop:CZ:57236", "cz-PID_U480S2"), Transitous.boardIds(mas).toSet())
+    }
+
+    // Stockholm's main station is "Stockholm Centralstation" in the Swedish and Norwegian feeds,
+    // "Stockholm Central" in the German one and "Stockholm C" in the Danish one, within 51 m: one
+    // badge. T-Centralen (the metro) and Stockholm City (the commuter rail tunnel) are stations of
+    // their own names and stay apart.
+    @Test fun `stockholm central is one badge under three spellings`() {
+        assertEquals(setOf("stockholm", "central"), Transitous.looseWords("Stockholm C"))
+        assertEquals(setOf("stockholm", "central"), Transitous.looseWords("Stockholm Centralstation"))
+        val icons = Transitous.stopIcons(listOf(
+            ms("dk-rejseplanen_000007400001", null, 59.329723, 18.057777, "NIGHT_RAIL", "Stockholm C"),
+            ms("de-DELFI_000007400002", null, 59.330013, 18.057630, "LONG_DISTANCE", "Stockholm Central"),
+            ms("se-Trafiklab_740001617", null, 59.331142, 18.059433, "REGIONAL_RAIL", "Stockholm City station"),
+            ms("se-Trafiklab_740000001", null, 59.330140, 18.058153, "HIGHSPEED_RAIL,LONG_DISTANCE,REGIONAL_RAIL", "Stockholm Centralstation"),
+            ms("no-Entur_NSR:Quay:100390", "no-Entur_NSR:StopPlace:58635", 59.329983, 18.057713, "LONG_DISTANCE,NIGHT_RAIL,REGIONAL_RAIL", "Stockholm Centralstation"),
+            ms("se-Trafiklab_740020749", null, 59.331660, 18.061693, "SUBWAY", "T-Centralen T-bana"),
+        ), nameMatch = true)
+        assertEquals(3, icons.size)
+        assertEquals(4, Transitous.boardIds(icons.single { "se-Trafiklab_740000001" in Transitous.boardIds(it) }).size)
+    }
+
+    // Taipei Main Station: the railway writes 臺北 and the high speed rail 台北, two forms of one
+    // name, 16 m apart in Taiwan's one feed: one badge. The metro's 台北車站, 163 m away, stays apart.
+    @Test fun `taipei main station is one badge for the railway and the high speed rail`() {
+        assertEquals(Transitous.stationKey("台北"), Transitous.stationKey("臺北"))
+        val icons = Transitous.stopIcons(listOf(
+            ms("tw-taiwan-tdx_TRA_1000", null, 25.047750, 121.517110, "REGIONAL_RAIL", "臺北"),
+            ms("tw-taiwan-tdx_THSR_1000", null, 25.047670, 121.516980, "REGIONAL_RAIL", "台北"),
+            ms("tw-taiwan-tdx_TRTC_BL12", null, 25.046310, 121.517420, "SUBWAY", "台北車站"),
+            ms("tw-taiwan-tdx_TRTC_R10", null, 25.046310, 121.517420, "SUBWAY", "台北車站"),
+        ), nameMatch = true)
+        assertEquals(2, icons.size)
+        assertEquals(
+            setOf("tw-taiwan-tdx_TRA_1000", "tw-taiwan-tdx_THSR_1000"),
+            Transitous.boardIds(icons.single { "tw-taiwan-tdx_TRA_1000" in Transitous.boardIds(it) }).toSet(),
+        )
+    }
 }

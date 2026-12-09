@@ -8344,7 +8344,8 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
     station complex's several parents. Midtown Manhattan: 78 icons become 55;
   - they share a `Transitous.stopKey` within `PAIR_MERGE_M` (160 m), and both or neither are
     metro or rail stops, because US GTFS names both curbs alike and has no direction field. A
-    tram stop pairs with the bus stop of its name. Direction-suffixed names never merge;
+    tram stop pairs with the bus stop of its name. Direction-suffixed names never merge by this
+    link;
   - both are stations (a metro or train mode, `Transitous.isStation`) and share a
     `Transitous.stationKey` within `STATION_MERGE_M` (160 m): one station in feeds that share no
     ids. London's national rail feed has Highbury & Islington (Overground, Great Northern) and the
@@ -8354,21 +8355,30 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   - both are stations of different feeds within `STATION_MERGE_M` whose names nest
     (`Transitous.namesNest`), and no feed has a station stop in both groups (dial
     `stationNameMatch`, on). Pairs are taken nearest first, so a group takes its nearest such
-    station in each other feed, and this link never puts two stations of one feed in one icon.
+    station in each other feed, and this link never puts two stations of one feed in one icon. A
+    name that joins two places with "/", "&", "@" or "at" outside a parenthesis
+    (`Transitous.cornerName`) takes no such link: it names a street stop at a corner, such as
+    Melbourne's tram stop "Flinders Street Station/Swanston St #13" 26 m from the station, or
+    Zurich's "Zürich, Bahnhofplatz/HB".
 - A stop's feed (`Transitous.feedOf`) is the dataset tag MOTIS puts before the first underscore
   of every stop id: `gb-national-rail_9100LIVST1`, `gb-dft-bods_9400ZZLULVT1`. In 34 boxes around
   big stations in London, New York, San Francisco, Paris, Berlin, Vienna and Tokyo (2026-12-09,
-  5,408 stops) every id had one and every parent id carried its stop's tag. An id with no tag
-  takes no nesting link.
+  5,408 stops), and in 49 more in 32 cities on four continents (2026-12-09, 6,484 stops), every id
+  had one and every parent id carried its stop's tag. An id with no tag takes no nesting link.
 - Inside one feed only an equal key joins two stations. The MTA lists each line group of a
   complex as its own parent under one name (Canal St and Times Sq-42 St four each, 14 St-Union Sq
   three), so a feed's parents do not mark its stations apart; the key also makes Rector St's two
-  stations, 50 m apart with no transfer between them, one icon.
+  stations, 50 m apart with no transfer between them, one icon, as it does Chicago's "Monroe
+  (Red)" and "Monroe (Blue)", 140 m apart.
 - Names nest when the shorter name's words are all among the other's, and one of them is not a
-  generic word (`GENERIC_WORDS`: central, main, airport, hauptbahnhof, gare, the street types,
-  articles, a single letter). `Transitous.looseWords` folds a name as `stopKey` does, drops
-  apostrophes and the station words, then any parenthesis or bracket that ends the name, and reads
-  "Hbf", "Int" and "Intl". The national rail feed's "London Liverpool Street", "London
+  generic word (`GENERIC_WORDS`: central, main, airport, hauptbahnhof, gare, hlavní, nádraží, the
+  street types, articles, a single letter). `Transitous.looseWords` folds a name as `stopKey`
+  does, drops apostrophes, a platform suffix, a leading "Gare du", "Gare de" or "Gare d'" (French
+  for the station of a place), the station and direction words and "estació", "estación" and
+  "estação", then any parenthesis or bracket that ends the name. It reads "Hbf", "Int", "Intl",
+  "nádr." and "Centralstation", a last "C" after another word as "central" ("Stockholm C"), "ae",
+  "oe" and "ue" as the bare vowel and "ø" and "æ" as "o" and "a" ("MUENCHEN" and "München",
+  "Koebenhavn" and "København"). The national rail feed's "London Liverpool Street", "London
   Paddington", "London Euston", "London Victoria" and the like join the Underground's stations
   50 m, 59 m, 22 m and 135 m away; "Shepherds Bush" joins "Shepherd's Bush (Central) Underground
   Station" 87 m away; "Bond Street (Elizabeth line)" joins the Underground's Bond Street 54 m
@@ -8380,6 +8390,28 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   28 m from Powell, which both feeds already list beside Powell; Hammersmith's and Edgware Road's
   two stations each, one feed's. Over the 34 boxes the link made 59 icons into 28, each one
   station, and split none; with the dial off the groups are those of the other links alone.
+- Around 49 stations in 32 cities (2026-12-09) the link joins: Barcelona's metro "Sants Estació"
+  and Renfe's "Barcelona-Sants" (53 m), which then takes SNCF's "Barcelone-Sants"; Brussels' metro
+  and tram "Gare du Midi" and the railway's "Bruxelles-Midi" (130 m), whose Dutch "Brussel-Zuid"
+  joins through the night train's "Bruxelles-Midi - Brussel-Zuid"; Paris's "Gare de l'Est" and
+  "Paris Est" (61 m); Trenitalia's "MUENCHEN HBF" and München Hbf (21 m); "Stockholm C", "Stockholm
+  Central" and "Stockholm Centralstation" (within 51 m); Toronto's GO "Union Station GO" and the
+  TTC's Union (82 m); Union Station in the District of Columbia (Amtrak, Metro, VRE) and in Los
+  Angeles (Metro, Metrolink); Roma Termini; Milano Repubblica; Barcelona's Catalunya and Passeig de
+  Gràcia; Japan's national rail feed and the Tokyo rail feed's romanized names. With the dial on,
+  558 station icons became 547. Stations that stay two or more icons, and why: a stop that Amtrak
+  or VIA names for its city ("Toronto" 29 m from Union's GO stop, "Boston" 29 m from South
+  Station's Red Line, "Philadelphia" at 30th Street, whose three railways are three names, "Los
+  Angeles" 187 m from Union Station's Metro); a station wider than 160 m (São Paulo's Luz, its CPTM
+  stop 192 m from the metro; MARC at the District of Columbia's Union Station, 182 m from the rest;
+  Taipei's metro 163 m from the railway; Seoul Station's five lines and Korail); a metro station
+  that a city feed lists beside its railway stop under the generic name alone ("Hauptbahnhof (U,
+  Tram)" in Munich, "Hlavní nádraží" in Prague); a feed that lists a station twice under two names
+  (Renfe's "Madrid-Atocha Cercanías" and "Madrid-Puerta de Atocha", 121 m apart, so neither joins
+  the other's group); a name in another language ("Munich", "Köpenhamn H"). Chicago's Metra
+  "LaSalle Street" joins the CTA's Blue Line "LaSalle" 100 m away, a separate station with a street
+  transfer. Japan's national rail feed puts Hankyu's and Hanshin's "大阪梅田" at one point, so the 3 m
+  link makes the two stations one icon.
 - A bus stop never takes the station links or the same-name link to a station, so one named for
   a station ("Highbury & Islington Station", or Shepherd's Bush's "Shepherd's Bush (Central Line)",
   the name of one of the station's own platforms) keeps its own icon (issue #999).
@@ -8388,22 +8420,31 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   draw icons nor chain two stations. In `map/stops` replies over five London boxes (Highbury,
   Stratford, Stratford International, Shepherd's Bush to Hammersmith, Edgware Road to Bond
   Street) and Vienna's main station (2026-12-08, 331 stops) every stop had modes and the vertex
-  type `TRANSIT`, and no parent station was listed as a stop. A reply with no modes at all keeps
-  every stop.
+  type `TRANSIT`, and no parent station was listed as a stop. Over 49 boxes in 32 cities
+  (2026-12-09, 6,484 stops) no stop lacked modes and no station stop was named for an exit or an
+  entrance. Stops named for one are bus stops ("Admiralty - MTR Exit B", "Dhoby Ghaut Stn Exit
+  B", Tokyo's "新宿駅西口"), and each keeps its own icon. A reply with no modes at all keeps every
+  stop.
 - An icon sits at its stops' mean position and carries every mode of every stop in it. Its board
   asks for each stop's parent id, or its own id without one, the most used first, at most
   `BOARD_MAX_IDS` (8), fetched in parallel; the `(route, headsign)` rows keep the directions apart.
-  A station shows the name most of its station stops carry, the shortest on a tie. An all-caps
-  merged name shows in title case (`Transitous.displayName`).
-- `Transitous.stopKey`: case, ordinals, "&" / "/" / "at", street-type and compass abbreviations
-  and cross-street order do not count. `Transitous.stationKey` also drops the station words
-  ("station", "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train",
-  "dlr", "line") and apostrophes, reads "Hbf" as "Hauptbahnhof", and drops a parenthesis that
-  ends the name when no line or mode word is in it. "Stratford (London)", "Stratford DLR Station"
-  and "Stratford Underground Station" are "stratford", and "Wien HBF (AT)" is "wien
-  hauptbahnhof". "Bond Street (Elizabeth line)" keeps "elizabeth" in its key, as Edgware Road's
-  and Hammersmith's two stations each keep their lines. Keys match whole, never by prefix:
-  "Shepherd's Bush" and "Shepherd's Bush Market" are two keys.
+  A station shows the name most of its station stops carry, the shortest on a tie, without a
+  platform suffix or a direction (`Transitous.stationLabel`: "King Station - Northbound Platform"
+  shows "King Station"). An all-caps merged name shows in title case (`Transitous.displayName`).
+- `Transitous.stopKey`: case, ordinals, "&" / "/" / "at", street-type and compass abbreviations and
+  cross-street order do not count. `Transitous.stationKey` also drops the station words ("station",
+  "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train", "dlr", "line"), the
+  direction words ("northbound" to "westbound", "inbound", "outbound") and apostrophes, reads "Hbf"
+  as "Hauptbahnhof", "nádr." as "nádraží" and "hl. n." as "hlavní nádraží", reads 臺 as 台, drops a
+  platform suffix (`PLATFORM_SUFFIX`: " - Northbound Platform Towards Finch", " Gl.5-10"), and
+  drops a parenthesis that ends the name when no line or mode word is in it. "Stratford (London)",
+  "Stratford DLR Station" and "Stratford Underground Station" are "stratford", "Wien HBF (AT)" is
+  "wien hauptbahnhof", Toronto's "King Station - Northbound Platform" and "King Station -
+  Southbound Platform", 137 m apart with no parent, are "king", San Francisco's "Union
+  Square/Market St Station Northbound" and "...Southbound" are one key, and so are "Praha hl.n."
+  and "Praha hlavní nádraží". "Bond Street (Elizabeth line)" keeps "elizabeth" in its key, as
+  Edgware Road's and Hammersmith's two stations each keep their lines. Keys match whole, never by
+  prefix: "Shepherd's Bush" and "Shepherd's Bush Market" are two keys.
 - A station's board is everything the service answers for its ids. The service links stops it
   takes for one place, so Highbury & Islington's Underground id also answers with the bus pair
   beside it, and the station's board shows those buses. A stop with no metro or train mode shows

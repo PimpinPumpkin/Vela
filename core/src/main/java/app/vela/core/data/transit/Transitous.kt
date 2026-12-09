@@ -559,7 +559,9 @@ object Transitous {
      * - [nameMatch] (dial `stationNameMatch`): both are stations of different feeds ([feedOf])
      *   within [STATION_MERGE_M] whose names nest ([namesNest]), and no feed has a station stop in
      *   both groups. Pairs are taken nearest first, so each group takes its nearest such station
-     *   in each other feed and a loose match never puts two stations of one feed in one icon.
+     *   in each other feed and a loose match never puts two stations of one feed in one icon. A
+     *   name that joins two places ([cornerName]: "Flinders Street Station/Swanston St #13", a
+     *   tram stop at the station's corner) takes no such link.
      * A bus stop never takes the station links, so a bus stop named for a station keeps its own
      * icon. A stop with no modes has nothing calling at it (an entrance or a generic node, should
      * the service list one): it is left out and links nothing, unless no stop in the list has modes.
@@ -613,7 +615,7 @@ object Transitous {
             if (key.isNotEmpty()) joinWithin(members, STATION_MERGE_M)
         }
         if (nameMatch) {
-            val stations = (0 until n).filter { isStation(use[it]) && feedOf(use[it].stopId) != null }
+            val stations = (0 until n).filter { isStation(use[it]) && feedOf(use[it].stopId) != null && !cornerName(use[it].name) }
             val feed = stations.associateWith { feedOf(use[it].stopId)!! }
             val words = stations.associateWith { looseWords(use[it].name) }
             // Candidate pairs, nearest first: (squared distance, a, b).
@@ -647,23 +649,45 @@ object Transitous {
      *  carries its stop's tag. Null for an id with no tag. */
     internal fun feedOf(stopId: String): String? = stopId.substringBefore('_', "").ifEmpty { null }
 
+    /** A name that joins two places with "/", "&", "@" or "at", outside any parenthesis: a street
+     *  stop at a corner ("Flinders Street Station/Swanston St #13", "Zürich, Bahnhofplatz/HB",
+     *  "Powell St & Market St"), which the looser station test leaves alone. "Hammersmith (H&C
+     *  Line)" is not one. */
+    internal fun cornerName(name: String): Boolean = CORNER.containsMatchIn(name.replace(PARENS, " "))
+
     /**
-     * The words the looser station test compares ([namesNest]): [stopKey]'s folding, apostrophes
-     * dropped, the station words dropped, then any parenthesis or bracket that ends the name, then
-     * the street-type and "Hbf" abbreviations. "Liverpool Street Underground Station" is
-     * {liverpool, st}, "Shepherd's Bush (Central) Underground Station" is {shepherds, bush}, "Bond
-     * Street (Elizabeth line)" is {bond, st}.
+     * The words the looser station test compares ([namesNest]): [stopKey]'s folding with the
+     * spellings [spelledOut] evens out, apostrophes dropped, a platform suffix ([PLATFORM_SUFFIX])
+     * dropped, a leading "Gare du" ("Gare du Midi" is {midi}), the station and direction words
+     * dropped (also "estació", "estación", "estação"), then any parenthesis or bracket that ends
+     * the name, then the street-type, "Hbf", "nádr." and "Centralstation" abbreviations, a last
+     * "C" after another word read as "central" ("Stockholm C"), and the German and Danish vowels
+     * read alike however they are written ("MUENCHEN", "München"; "Koebenhavn", "København").
+     * "Liverpool Street Underground Station" is {liverpool, st}, "Shepherd's Bush (Central)
+     * Underground Station" is {shepherds, bush}, "Bond Street (Elizabeth line)" is {bond, st}.
      */
     internal fun looseWords(name: String): Set<String> {
-        val s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
-            .replace(APOSTROPHES, "").replace(ORDINAL, "$1")
-        val tokens = LOOSE_TOKEN.findAll(s).map { it.value }.filter { it !in STATION_WORDS }.toMutableList()
+        val s = java.text.Normalizer.normalize(spelledOut(name), java.text.Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
+            .replace(GARE_OF, "").replace(APOSTROPHES, "").replace(PLATFORM_SUFFIX, "").replace(ORDINAL, "$1")
+        val tokens = LOOSE_TOKEN.findAll(s).map { it.value }.filter { it !in LOOSE_DROP }.toMutableList()
         while (tokens.isNotEmpty() && tokens.last()[0].let { it == '(' || it == '[' }) tokens.removeAt(tokens.size - 1)
-        return tokens.flatMap { t -> if (t[0] == '(' || t[0] == '[') WORD.findAll(t).map { it.value }.toList() else listOf(t) }
+        val words = tokens.flatMap { t -> if (t[0] == '(' || t[0] == '[') WORD.findAll(t).map { it.value }.toList() else listOf(t) }
             .map { STOP_ABBREV[it] ?: LOOSE_ABBREV[it] ?: it }
-            .filter { it !in STATION_WORDS }
-            .toSet()
+            .filter { it !in LOOSE_DROP }
+            .toMutableList()
+        if (words.size >= 2 && words.last() == "c") words[words.size - 1] = "central"
+        return words.map { SPELLED_UMLAUT.replace(it.replace('ø', 'o').replace('æ', 'a'), "$1") }.toSet()
     }
+
+    /** A station's name as its icon shows it: "King Station - Northbound Platform" is "King
+     *  Station", "Union Square/Market St Station Southbound" is "Union Square/Market St Station". */
+    internal fun stationLabel(name: String): String =
+        name.replace(PLATFORM_SUFFIX, "").replace(TRAILING_DIRECTION, "").trim().ifEmpty { name }
+
+    /** Two spellings of one name made one before any key: Taiwan's two forms of the first
+     *  character of 臺北 / 台北 (the railway and the high speed rail at Taipei Main Station), and
+     *  the Czech "hl. n." for "hlavní nádraží" ("Praha hl.n."). */
+    private fun spelledOut(name: String): String = name.replace('臺', '台').replace(HL_N, "hlavní nádraží")
 
     /** Two station names nest when the shorter one's [looseWords] are all among the other's and
      *  one of them is not a [GENERIC_WORDS] word: "Liverpool Street" and "London Liverpool Street",
@@ -677,17 +701,23 @@ object Transitous {
      *  board ids are the members' parent or own ids, the most used first, so a station with many
      *  platforms leads; the rest are [MapStop.siblingIds]. A station shows the name most of its
      *  station stops carry, the shortest on a tie ("Stratford (London)" over "Stratford
-     *  Underground Station"); an all-caps name reads in title case ([displayName]). */
+     *  Underground Station"), without a platform's suffix or direction ([stationLabel]); an
+     *  all-caps name reads in title case ([displayName]). */
     private fun iconOf(group: List<MapStop>): MapStop {
         if (group.size == 1) {
             val only = group[0]
-            return if (only.name == only.name.uppercase() && only.name.any(Char::isLetter)) only.copy(name = displayName(listOf(only.name))) else only
+            val shown = if (isStation(only)) stationLabel(only.name) else only.name
+            return when {
+                shown == shown.uppercase() && shown.any(Char::isLetter) -> only.copy(name = displayName(listOf(shown)))
+                shown != only.name -> only.copy(name = shown)
+                else -> only
+            }
         }
         val ids = group.groupingBy { it.parentId ?: it.stopId }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         val head = group.first { (it.parentId ?: it.stopId) == ids[0] }
         val stations = group.filter { isStation(it) }
         val names = if (stations.isEmpty()) group.map { it.name }.distinct()
-        else stations.groupingBy { it.name }.eachCount().entries
+        else stations.groupingBy { stationLabel(it.name) }.eachCount().entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length }).map { it.key }
         return head.copy(
             name = displayName(names),
@@ -700,35 +730,57 @@ object Transitous {
 
     /**
      * The key two stations must share to be one icon ([stopIcons]): [stopKey] without the words that
-     * only say it is a station ("Underground Station", "DLR", "line"), with "Hbf" read as
-     * "Hauptbahnhof" and apostrophes dropped ("Shepherd's Bush", "Shepherds Bush"). A parenthesis
-     * that ends the name goes when no line or mode word is in it: "Stratford (London)" is
-     * "stratford", while "Bond Street (Elizabeth line)" keeps "elizabeth". Keys match whole, never
-     * by prefix: "Shepherd's Bush" and "Shepherd's Bush Market" are two stations.
+     * only say it is a station ("Underground Station", "DLR", "line") or a platform's direction
+     * ("Northbound", "Outbound"), with "Hbf" read as "Hauptbahnhof", "nádr." as "nádraží", the
+     * spellings [spelledOut] evens out, and apostrophes dropped ("Shepherd's Bush", "Shepherds
+     * Bush"). A platform suffix goes ([PLATFORM_SUFFIX]: "King Station - Northbound Platform" is
+     * "king", "München Hbf Gl.5-10" is "munchen hauptbahnhof"). A parenthesis that ends the name
+     * goes when no line or mode word is in it: "Stratford (London)" is "stratford", while "Bond
+     * Street (Elizabeth line)" keeps "elizabeth". Keys match whole, never by prefix: "Shepherd's
+     * Bush" and "Shepherd's Bush Market" are two stations.
      */
     fun stationKey(name: String): String {
-        var s = name.replace(APOSTROPHES, "").trim()
+        var s = spelledOut(name.replace(APOSTROPHES, "")).replace(PLATFORM_SUFFIX, "").trim()
         TRAILING_PAREN.find(s)?.let { m ->
             val inner = m.groupValues[1].lowercase().split(WORD_SPLIT).filter { it.isNotEmpty() }
             if (inner.none { it in LINE_WORDS }) s = s.substring(0, m.range.first)
         }
         return stopKey(s).split('|').map { part ->
-            part.split(' ').map { STATION_ABBREV[it] ?: it }.filter { it.isNotEmpty() && it !in STATION_WORDS }.joinToString(" ")
+            part.split(' ').map { STATION_ABBREV[it] ?: it }
+                .filter { it.isNotEmpty() && it !in STATION_WORDS && it !in DIRECTION_WORDS }.joinToString(" ")
         }.filter { it.isNotEmpty() }.sorted().joinToString("|")
     }
 
     private val STATION_WORDS = setOf("station", "stn", "underground", "tube", "metro", "subway", "railway", "rail", "train", "dlr", "line")
+    /** Which way a platform's trains go: Toronto's subway and San Francisco's Central Subway name
+     *  each platform of a station by it. */
+    private val DIRECTION_WORDS = setOf("northbound", "southbound", "eastbound", "westbound", "inbound", "outbound")
+    /** The words [looseWords] drops: the station and direction words, and "station" in Catalan,
+     *  Spanish and Portuguese ("Sants Estació"). */
+    private val LOOSE_DROP = STATION_WORDS + DIRECTION_WORDS + setOf("estacio", "estacion", "estacao")
     /** Words that keep a parenthesis in a station's key: it names a line or a mode. */
     private val LINE_WORDS = STATION_WORDS - setOf("station", "stn") + setOf("lines", "overground", "tram", "tramlink", "bus", "coach", "ferry")
-    private val STATION_ABBREV = mapOf("hbf" to "hauptbahnhof", "bhf" to "bahnhof")
-    private val LOOSE_ABBREV = STATION_ABBREV + mapOf("int" to "international", "intl" to "international")
+    private val STATION_ABBREV = mapOf("hbf" to "hauptbahnhof", "bhf" to "bahnhof", "nadr" to "nadrazi")
+    private val LOOSE_ABBREV = STATION_ABBREV + mapOf("int" to "international", "intl" to "international", "centralstation" to "central")
     /** Words that say what kind of place a name is, not which: a name of only these (and single
      *  letters) never nests in another ([namesNest]). */
     private val GENERIC_WORDS = setOf(
-        "central", "centre", "center", "city", "main", "international", "airport", "terminal", "terminus",
-        "hauptbahnhof", "bahnhof", "gare", "stazione", "estacion", "st", "av", "rd", "blvd", "pl", "dr", "pkwy", "sq",
+        "central", "centre", "center", "centrale", "city", "main", "international", "airport", "terminal", "terminus",
+        "hauptbahnhof", "bahnhof", "hlavni", "nadrazi", "gare", "stazione", "st", "av", "rd", "blvd", "pl", "dr", "pkwy", "sq",
         "the", "of", "and", "at", "de", "du", "des", "la", "le", "les", "der", "die", "das", "am", "an",
     )
+    /** A platform named after its station: " - Northbound Platform [Towards Finch]" (Toronto's
+     *  subway), " Gl.5-10" or " Gleis 3" (German tracks). */
+    private val PLATFORM_SUFFIX = Regex("\\s+-\\s+[^-]*\\bplatform\\b.*$|\\s+(?:gl\\.|gleis\\s)\\s*\\d[\\w ,.\\-\u2013]*$", RegexOption.IGNORE_CASE)
+    /** "Gare du", "Gare de la", "Gare d'" at the front of a folded name: French for "the station of". */
+    private val GARE_OF = Regex("^gare\\s+(?:de\\s+la\\s+|de\\s+l['’]|du\\s+|des\\s+|de\\s+|d['’])")
+    private val HL_N = Regex("\\bhl\\.\\s?n\\b\\.?", RegexOption.IGNORE_CASE)
+    /** "ae", "oe", "ue", the transliterations of "ä", "ö" and "ü", read as the bare vowel. */
+    private val SPELLED_UMLAUT = Regex("([aou])e")
+    private val TRAILING_DIRECTION = Regex("[\\s/]+(?:north|south|east|west|in|out)bound$", RegexOption.IGNORE_CASE)
+    /** "/", "&", "@" or "at" between two places ([cornerName]). */
+    private val CORNER = Regex("[/&@]|\\sat\\s", RegexOption.IGNORE_CASE)
+    private val PARENS = Regex("\\([^()]*\\)")
     private val APOSTROPHES = Regex("['’ʼ`]")
     private val TRAILING_PAREN = Regex("\\(([^()]*)\\)\\s*$")
     private val WORD_SPLIT = Regex("[^\\p{L}\\p{N}]+")
