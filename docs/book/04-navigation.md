@@ -473,10 +473,11 @@ Each fix changes a hit count:
   the heading rule above cannot see it; this rule reroutes about two fixes after the corner. A
   turn taken late from a stop has already swung more than 12 degrees and does not count.
 - A route can drive a road twice, out and back after a U-turn ahead. A car that turns round early
-  and drives the way of the pass back is on that pass, not driving against the pass out: a pass
-  of the line that runs against the car's course counts 20 m farther off than it is (dial
-  `againstPassM`). A road the route drives only once has no other pass, so turning round on it
-  still counts.
+  and drives the way of the pass back is on that pass, not driving against the pass out: on a
+  drive at 5 m/s or more, a pass of the line that runs against the car's course counts 20 m
+  farther off than it is, and a jump ahead to the pass back is taken on its second fix in a row,
+  so one course reading turned round skips nothing (dials `againstPassM`, `againstPassFixes`). A
+  road the route drives only once has no other pass, so turning round on it still counts.
 - Off the route, until a new route lands, the map draws the car where it is, the way it does with
   no route, and the camera keeps its angle. When a route is back the arrow takes it from the fix
   already in hand, so the
@@ -510,18 +511,22 @@ A drive started in a parking lot or up a driveway, more than 20 m from the route
 its way to the route, not off it (`StartJoin`). Until the car is on the line moving its way,
 nothing counts as off route: no "Rerouting" while it winds through the aisles, which go every way
 at once, or while it waits at the exit to turn out. The usual rules come back once it is on the
-line, or once it has clearly gone another way: 90 seconds without reaching it, 300 m from where
-the route starts, or driving 40 m farther from the line than it had come at 8 m/s (18 mph) or
-more, faster than anyone drives a lot. A car started on the street itself, or already rolling at
-road speed, is on its route from the first fix, so one pointing the wrong way is rerouted as
-before. Each number is a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`,
-`startJoinMps`, `startJoinGainM`).
+line, on the street at 5 m/s or more for two fixes whichever way it points (the wrong way along
+the route's own street is a wrong way, not a lot), or once it has clearly gone another way: 90
+seconds without reaching it, 300 m farther from where the route starts than where it started, or
+40 m farther from the line than it had come at 8 m/s (18 mph) or more, or 90 m farther at any
+speed. A car started on the street itself, or already rolling at road speed, is on its route
+from the first fix, so one pointing the wrong way is rerouted as before; a first fix too wide to
+place (over 20 m) decides nothing, so a car at the curb is not taken for one in a lot. Each
+number is a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps`,
+`startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`).
 
-Until the car has been on its route, a reroute in the first 90 seconds is a quiet replan, as for a
-start far from the route: no chime and no "Rerouting", only the new route's first instruction. A
-car already rolling when Start was pressed, on a road away from a route planned a moment before,
-gets its new route without being told it is rerouting. Once it has been on the route, leaving it
-says "Rerouting" (dial `startQuiet`).
+Until the car has been on its route, a reroute in the first 100 fixes or so is a quiet replan, as
+for a start far from the route: no chime, no "Rerouting" and no buzz. The new route opens the way
+a rolling start does: "Continue on" the road, or the next turn with its distance, never the
+drive's opener again. A car already rolling when Start was pressed, on a road away from a route
+planned a moment before, gets its new route without being told it is rerouting. Once it has been
+on the route, leaving it says "Rerouting" (dial `startQuiet`).
 
 Going off route asks for a reroute. `NavSession.rerouteGate` decides whether it starts:
 

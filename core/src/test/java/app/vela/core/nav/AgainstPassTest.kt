@@ -67,4 +67,36 @@ class AgainstPassTest {
         val (asked, _) = drive()
         assertTrue("$asked", asked.isNotEmpty())
     }
+
+    /** Along the pass out at [v] m/s, one fix in the middle with its course turned round. */
+    private fun oneBadCourse(v: Double, cornerQuiet: Boolean, headingMin: Double, movingFloor: Double): Pair<List<Int>, List<Double>> {
+        var st = NavState()
+        val asked = ArrayList<Int>()
+        val progress = ArrayList<Double>()
+        var e = 0.0
+        for (i in 0 until 20) {
+            val course = if (i == 9) 250.0 else 90.0
+            val (s, ev) = NavEngine.update(route(), st, at(e, 0.0), speedMps = v, bearingDeg = course, cornerQuiet = cornerQuiet,
+                headingMinMps = headingMin, movingFloorMps = movingFloor, headingRule = cornerQuiet)
+            if (ev.any { it == NavEvent.RerouteNeeded }) asked += i
+            progress += s.traveledM
+            st = s
+            e += v
+        }
+        return asked to progress
+    }
+
+    @Test fun `one fix with its course turned round does not skip the stretch`() {
+        // A drive at 8 m/s: progress follows the car, the U-turn ahead is kept, nothing reroutes.
+        val (asked, progress) = oneBadCourse(8.0, cornerQuiet = true, headingMin = NavEngine.HEADING_MIN_MPS, movingFloor = 2.0)
+        assertEquals(emptyList<Int>(), asked)
+        assertTrue("$progress", progress.max() < 200.0)
+        // A walker at 1.4 m/s, whose course counts from 0.6 m/s: the rule is a drive's only.
+        val (_, walk) = oneBadCourse(1.4, cornerQuiet = false, headingMin = 0.6, movingFloor = 0.6)
+        assertTrue("$walk", walk.max() < 40.0)
+        // Taken on the first fix, the bad course jumps progress to the pass back.
+        TuneOverride.reader = { key -> if (key == "againstPassFixes") 1.0 else null }
+        val (_, once) = oneBadCourse(8.0, cornerQuiet = true, headingMin = NavEngine.HEADING_MIN_MPS, movingFloor = 2.0)
+        assertTrue("$once", once.max() > 400.0)
+    }
 }

@@ -82,6 +82,9 @@ object NavEngine {
      *  rerouted. 20 m is the anchor rule's 1,000 m: the pass the car's way wins anywhere in the
      *  600 m window, and a pass the other way still wins where it is the only one. */
     const val AGAINST_PASS_M = 20.0
+    /** Fixes in a row a match the against-pass rule moves more than [JUMP_COURSE_M] ahead must
+     *  hold for before it is taken (dial `againstPassFixes`). */
+    const val AGAINST_PASS_FIXES = 2
     private const val REACQUIRE_JUMP_M = 1_500.0 // a global re-acquire jumping farther than this needs persistence
     private const val DEFAULT_ACC_M = 12.0    // assumed GPS accuracy when a fix carries none (dead-reckoning)
     private const val HEADING_OFF_DEG = 60.0  // moving this far AGAINST the route's local direction counts
@@ -323,8 +326,11 @@ object NavEngine {
         trackRide: Boolean = false,
         cornerQuiet: Boolean = false,
         headingRule: Boolean = true,
+        // The fix's reported accuracy, meters; null is a good fix. A drive started off its line
+        // judges whether it starts on it from a good fix only ([StartJoin]).
+        accuracyM: Double? = null,
     ): Pair<NavState, List<NavEvent>> {
-        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet, headingRule)
+        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet, headingRule, accuracyM)
         val (s, events) = pass(state)
         val ms = route.maneuvers
         val k = s.stepIndex
@@ -406,6 +412,7 @@ object NavEngine {
         // turns). False on a walk (NavSession, switch `walkDistanceOnly`): a walk leaves its route
         // by distance only.
         headingRule: Boolean = true,
+        accuracyM: Double? = null,
     ): Pair<NavState, List<NavEvent>> {
         val events = mutableListOf<NavEvent>()
         val maneuvers = route.maneuvers
@@ -424,6 +431,7 @@ object NavEngine {
         val cum = geom.cum
         val total = cum.lastOrNull() ?: 0.0
         var reacquireHits = state.reacquireHits
+        var passHits = 0
         val traveled: Double
         val offDist: Double
         if (route.polyline.size < 2) {
@@ -442,7 +450,21 @@ object NavEngine {
             val guardM = loopGuardM(route.polyline, total)
             val capM = if (guardM > 0.0 && state.traveledM < guardM) total - guardM else Double.POSITIVE_INFINITY
             val course = bearingDeg?.takeIf { (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) }
-            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
+            val plain = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
+            // On a drive at the heading term's own speed, a pass of a road the route drives twice
+            // that runs against the car's course scores worse ([AGAINST_PASS_M]). A match that
+            // rule moves more than JUMP_COURSE_M ahead is taken only once it has held for
+            // [againstPassFixes] fixes: one bad course must not skip a stretch, since progress only
+            // goes forward.
+            val passCourse = course?.takeIf { cornerQuiet && !trackRide && (speedMps ?: 0.0) >= HEADING_MIN_MPS }
+            val byPass = passCourse?.let { projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course, passCourseDeg = it) }
+            val jumps = byPass != null && kotlin.math.abs(byPass.first - plain.first) > 1.0 && byPass.first - state.traveledM > JUMP_COURSE_M
+            passHits = if (jumps) state.passHits + 1 else 0
+            val (wM, wD) = when {
+                byPass == null -> plain
+                jumps && passHits < againstPassFixes() -> plain
+                else -> byPass
+            }
             if (wD <= ON_ROUTE_M && state.traveledM <= total) {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
@@ -524,10 +546,10 @@ object NavEngine {
         // yet: no hits, so no "Rerouting", until it is on the line moving its way, or has gone
         // another way ([StartJoin]). A car leaving a lot drives its aisles every way at once.
         val withLine = bearingDeg != null && (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) && against(traveled) == false
-        val joinPending = state.joinPending && StartJoin.stillPending(
-            state.joinFixes, state.joinOffM, offDist, withLine, speedMps,
-            route.polyline.firstOrNull()?.let { loc.distanceTo(it) } ?: 0.0,
+        val joined = if (!state.joinPending) state else StartJoin.next(
+            state, offDist, accuracyM, withLine, speedMps, route.polyline.firstOrNull()?.let { loc.distanceTo(it) } ?: 0.0,
         )
+        val joinPending = joined.joinPending
         val offHits = when {
             joinPending -> 0
             offDist <= offRouteM && !headingOff && !(straightPast && offDist > offRouteM * 0.25) -> 0
@@ -1178,8 +1200,12 @@ object NavEngine {
             endOffLine = endOffLine,
             endOffFixes = endOffFixes,
             joinPending = joinPending,
-            joinFixes = if (state.joinPending) state.joinFixes + 1 else state.joinFixes,
-            joinOffM = if (!state.joinPending) state.joinOffM else if (state.joinOffM < 0.0) offDist else minOf(state.joinOffM, offDist),
+            joinFixes = joined.joinFixes,
+            joinOffM = joined.joinOffM,
+            joinStartM = joined.joinStartM,
+            joinJudged = joined.joinJudged,
+            joinOnStreet = joined.joinOnStreet,
+            passHits = passHits,
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
             startContinue = startContinue,
@@ -2664,6 +2690,9 @@ object NavEngine {
         // 10 m off, won the window, progress jumped 346 m and the drive rerouted on the ramp it
         // was told to take, against a road it was not on (user drive 2026-12-02).
         courseDeg: Double? = null,
+        // The course the against-pass rule reads ([AGAINST_PASS_M]): a drive's, at the heading
+        // term's speed (stepUpdate). Null leaves every pass scored alike.
+        passCourseDeg: Double? = null,
     ): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
@@ -2672,7 +2701,7 @@ object NavEngine {
         val mPerDegLat = 111_320.0
         val mPerDegLng = 111_320.0 * cos(Math.toRadians(p.lat))
         // A pass the other way of a road the route drives twice scores worse ([AGAINST_PASS_M]).
-        val againstM = if (courseDeg != null && anchorM != null) againstPassM() else 0.0
+        val againstM = if (passCourseDeg != null && anchorM != null) againstPassM() else 0.0
         for (i in 0 until path.size - 1) {
             if (cum[i + 1] < loM || cum[i] > hiM) continue // segment entirely outside the window
             if (cum[i] >= capM) continue
@@ -2688,17 +2717,17 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
-            val offCourse = if (courseDeg != null && len2 >= 4.0) {
+            fun offOf(c: Double?) = if (c != null && len2 >= 4.0) {
                 val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
-                kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0)
+                kotlin.math.abs(((c - segDeg + 540.0) % 360.0) - 180.0)
             } else 0.0
-            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0 && offCourse > JUMP_COURSE_DEG) continue
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0 && offOf(courseDeg) > JUMP_COURSE_DEG) continue
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on
             // lies on itself inside it.
             val score = (if (anchorM == null) d else d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)) +
-                (if (offCourse > AGAINST_PASS_DEG) againstM else 0.0)
+                (if (againstM > 0.0 && offOf(passCourseDeg) > AGAINST_PASS_DEG) againstM else 0.0)
             if (score < bestScore) {
                 bestScore = score
                 bestD = d
@@ -2707,6 +2736,10 @@ object NavEngine {
         }
         return bestAlong to bestD
     }
+
+    /** [AGAINST_PASS_FIXES], dial `againstPassFixes`: 1 to 5. */
+    internal fun againstPassFixes(): Int =
+        app.vela.core.config.CalibrationStore.latest.tune("againstPassFixes", AGAINST_PASS_FIXES.toDouble()).takeIf { it.isFinite() }?.toInt()?.coerceIn(1, 5) ?: AGAINST_PASS_FIXES
 
     /** [AGAINST_PASS_M], dial `againstPassM`: 0 turns the rule off, else up to 100. */
     internal fun againstPassM(): Double =

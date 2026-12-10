@@ -527,16 +527,19 @@ Each says what a check would look at. Take one off the list when it has been see
 #### Reroutes and re-checks
 
 - A car that turns round on a route that comes back along its own road is placed on the pass back
-  going its way, with no reroute (SPEC 4.6, Progress and off route, `againstPassM`): unit tests
-  and the recorded drives. Check a reroute out of a lot whose route doubles back.
+  going its way, with no reroute, on its second fix there (SPEC 4.6, Progress and off route,
+  `againstPassM`, `againstPassFixes`): unit tests and the recorded drives. Check a reroute out of
+  a lot whose route doubles back.
 - A drive started in a parking lot off its route says no "Rerouting" on its way out and counts
   off-route fixes once it has reached the street or gone another way (SPEC 4.6, Rerouting,
   `StartJoin`): unit tests and a session test on a Davis fixture lot. Check a start in a lot: the
-  `start:` notes, no reroute before the street, and a start out the lot's far exit that does
-  reroute.
+  `start:` notes, no reroute before the street, a start out the lot's far exit that does
+  reroute, and one that turns the wrong way onto the route's street, rerouted within a few
+  seconds.
 - A reroute before the car has been on its route, such as a start pressed rolling on a road
-  away from it, plans again with no "Rerouting" (SPEC 4.6, Rerouting, `startQuiet`): a session
-  test. Check a start pressed while driving off the route.
+  away from it, plans again with no "Rerouting" and opens the new route as a rolling start
+  (SPEC 4.6, Rerouting, `startQuiet`): session tests. Check a start pressed while driving off
+  the route, in English and in French (no second "starting navigation").
 - A reroute asked again past a first step the car cannot make: a ramp, exit or fork out of reach
   in 5 s (`PLACED_STEPS`), a turn too close at the car's speed, and one whose lights land first
   (`followLate`).

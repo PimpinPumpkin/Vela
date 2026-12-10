@@ -495,7 +495,7 @@ object DriveReplay {
             val course = f.bearing.takeIf { f.acc == null || f.acc <= NavEngine.HEADING_MAX_ACC_M }
             val (engineNext, engineEvents) = NavEngine.update(
                 route, st, f.loc, imperial, f.speed, movingFloor, offRoute, farOff, course, null, headingMin,
-                trackRide = false, cornerQuiet = drive,
+                trackRide = false, cornerQuiet = drive, accuracyM = f.acc,
             )
             var next = engineNext
             var events: List<NavEvent> = engineEvents

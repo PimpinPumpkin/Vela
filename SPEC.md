@@ -2809,15 +2809,21 @@ Moving with a bearing to trust (at `headingMinMps` or faster, a fix rated `HEADI
 A loop ramp passes back beside its own entrance: without this its far side, 3 m from the fix
 while the ramp the car is on is 10 m off, scores better, progress jumps 346 m, and the car reads
 as driving against the route and is rerouted on the ramp it was told to take. A far match the
-car's way, as after a GPS gap, is still taken. A window match on a pass of the line running more
-than `AGAINST_PASS_DEG` (120 degrees) against that course scores `AGAINST_PASS_M` (20 m) worse
-(`projectAlong`), so on a route that drives a road twice (a U-turn ahead and back, as a reroute
-out of a lot can give) a car going the way of the pass back is placed on it, anywhere in the
-window: the anchor rule alone held it on the pass out, where it read as driving against the route
-and was rerouted. A pass the other way still wins where it is the only one, so a car that turns
-round on a road the route drives once reads as against it as before. On a Davis fixture route
-out 300 m, back 500 m and right, a car that turns round 100 m out and drives back is on the route
-at the pass back with no reroute (`AgainstPassTest`). Dial `againstPassM` (0 turns it off).
+car's way, as after a GPS gap, is still taken. On a drive at `HEADING_MIN_MPS` (5 m/s) or more,
+a window match on a pass of the line running more than `AGAINST_PASS_DEG` (120 degrees) against
+the car's course scores `AGAINST_PASS_M` (20 m) worse (`projectAlong`), so on a route that drives
+a road twice (a U-turn ahead and back, as a reroute out of a lot can give) a car going the way of
+the pass back is placed on it, anywhere in the window: the anchor rule alone held it on the pass
+out, where it read as driving against the route and was rerouted. A match that this moves more
+than `JUMP_COURSE_M` ahead is taken only once it has won `AGAINST_PASS_FIXES` (2) fixes in a row
+(`NavState.passHits`): progress never goes back, and one course turned round skipped the stretch
+to the pass back and asked a reroute three fixes later. Walking and cycling, whose course counts
+from 0.6 and 1 m/s, have no such rule. A pass the other way still wins where it is the only one,
+so a car that turns round on a road the route drives once reads as against it as before. On a
+Davis fixture route out 300 m, back 500 m and right, a car that turns round 100 m out and drives
+back is on the route at the pass back with no reroute, and one fix with its course turned round
+on the way out moves nothing (`AgainstPassTest`). Dials `againstPassM` (0 turns it off) and
+`againstPassFixes`.
 
 A route whose start lies within `ARRIVE_PROX_M` (40 m) of its end, and under a third of its
 length from it, is a round trip (`NavEngine.loopGuardM`). Until progress is a third of the way
@@ -3515,36 +3521,49 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   cannot skip this replan.
 - Start off the line, in a parking lot or up a driveway (`StartJoin`, DRIVE only): the route
   begins on the road and the car has not reached it, so leaving it is no reason to reroute. A
-  drive's first route, and the route its start's replan lands, begin with `NavState.joinPending`.
-  A first fix more than `StartJoin.JOIN_M` (20 m) from the line and under `AWAY_MPS` (8 m/s) keeps
-  it, and until the car is within 20 m of the line moving its way (at the heading term's speed,
-  under `HEADING_OFF_DEG` off the line's bearing) the engine counts no off-route hits: no
-  "Rerouting", no reroute, no muted prompts. A car waiting at the lot's exit short of the street,
-  or crossing the line out of the exit lane, has not reached it yet. It also ends when the car has
-  gone another way: after `GRACE_S` (90) fixes, `AWAY_M` (300 m) straight-line from the route's
-  first point, or at `AWAY_MPS` or faster `AWAY_GAIN_M` (40 m) farther from the line than the
-  nearest it came (`NavState.joinOffM`). The off-route rules count from that fix. A first fix on
-  the line, or at road speed, ends it at once whichever way the car points: a car started on the
-  street the wrong way, or rolling, is rerouted as before. A route a re-check swaps in keeps it
-  (`swapState`). On a Davis fixture, a car leaving a lot 70 m north of its street through the
-  aisles at 4 m/s was off route on its second fix; with the rule it reached the street with no
-  reroute, and a wrong turn after that rerouted on the second fix past it, as without the rule. Of
-  the 75 recorded drives (`DriveReplayTest`), two start in a lot: one now has no reroute before it
-  joins its route 69 s in (it had one at 9 s), and one, leaving the lot the other way at 9 m/s, is
-  rerouted 7 s later than before. The trip notes `start: off the route's line, no reroute until the
-  car reaches it`, then `start: on the route's line, off-route rules on` or `start: away from the
+  drive's first route, and the route its start's replan lands (live or in a replay's swap),
+  begin with `NavState.joinPending`. The first fix of `FIRST_ACC_M` (20 m) or better decides: on
+  the line (within `StartJoin.JOIN_M`, 20 m), or at `AWAY_MPS` (8 m/s) or faster, the drive is on
+  its route; otherwise, until the car is within 20 m of the line moving its way (at the heading
+  term's speed, under `HEADING_OFF_DEG` off the line's bearing), the engine counts no off-route
+  hits: no "Rerouting" and no reroute. A wider first fix decides nothing, so a car at the curb on a
+  poor fix is not taken for one in a lot. A car waiting at the lot's exit short of the street, or
+  crossing the line out of the exit lane, has not reached the route yet. It ends too when the car
+  is within 20 m of the line at the heading term's speed for `ON_STREET_FIXES` (2) fixes,
+  whichever way it points (on the route's own street the wrong way is a wrong way, not a lot), or
+  has gone another way: after `GRACE_S` (90) fixes, `AWAY_M` (300 m) farther from the route's
+  first point than where it started, or farther from the line than the nearest it came
+  (`NavState.joinOffM`) by `AWAY_GAIN_M` (40 m) at `AWAY_MPS` or faster, or by `FAR_GAIN_M` (90 m)
+  at any speed. The off-route rules count from that fix. A route a re-check swaps in keeps the
+  state (`swapState`). On a Davis fixture, a car leaving a lot 70 m north of its street through
+  the aisles at 4 m/s was off route on its second fix; with the rule it reached the street with no
+  reroute, and a wrong turn after that rerouted on the second fix past it, as without the rule. A
+  car started 25 m off the street that drives it the wrong way at 7 m/s, or down the exit lane and
+  the wrong way at 12 m/s, is rerouted within a few fixes of reaching it, and one out of the lot's
+  back exit at 6 m/s once 90 m farther from the street; held until the grace ran out they waited 40
+  to 60 s. Of the 75 recorded drives (`DriveReplayTest`), two start in a lot: one is no longer
+  rerouted before it reaches its route, and one that leaves the lot the other way is rerouted a few
+  seconds later than before. The trip notes `start: off the route's line, no reroute until the car
+  reaches it`, then `start: on the route's line, off-route rules on` or `start: away from the
   route's line, off-route rules on`. Dials `startJoin`, `startJoinM`, `startJoinS`,
-  `startJoinAwayM`, `startJoinMps`, `startJoinGainM` (11.5). `StartJoinTest`.
+  `startJoinAwayM`, `startJoinMps`, `startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`
+  (11.5). `StartJoinTest`.
 - A reroute asked before the car has been on its route since the start (the engine's on-route
-  streak never reached 1), within `StartJoin.GRACE_S` (90 s) of it, plans again quietly, as a
-  start away from the route does: `reroute` sets `quietStart`, so there is no chime, no
-  "Rerouting" and no buzz, the adopted block's reason is `start-replan`, and the opener is said
-  for the route that lands. A failed or discarded one says nothing, since the drive's own opener
-  was said. On a Davis fixture, a car started 130 m from the route's start at 20 m/s, going away
+  streak never reached 1), within `StartJoin.GRACE_S` plus `QUIET_SLACK_FIXES` (10) fixes of it,
+  counted in fixes as the grace is, plans again quietly, as a start away from the route does:
+  `reroute` sets `quietStart`, so there is no chime, no "Rerouting" and no buzz, and the adopted
+  block's reason is `start-replan`. Unlike the start's own replan it keeps the engine's lines
+  (`quietFromDrive`): the engine mutes them itself while off the route and marks them said when it
+  says them, so a car back on the line during the fetch would lose one. The route that lands opens
+  as a rolling start does (`rollingOpener`): "Continue on X", or nothing and the first step with
+  its distance on the next fix, or, with the car off its first stretch, the first step alone with
+  no "starting navigation" again. A failed or discarded one says nothing, since the drive's own
+  opener was said, and a pause, a stops edit, the end of the drive or an abandoned stuck fetch
+  ends it. On a Davis fixture, a car started 130 m from the route's start at 20 m/s, going away
   from it, was off route on its second fix and heard "Rerouting" first (`StartJoinTest`); a start
-  pressed farther than `START_REPLAN_M` plans again this way already. Once the car has been on its route, leaving
-  it says "Rerouting" as before. The trip notes `start: the car has not been on the route,
-  planning again from here quietly`. Dial `startQuiet` (11.5).
+  pressed farther than `START_REPLAN_M` plans again this way already. Once the car has been on its
+  route, leaving it says "Rerouting" as before. The trip notes `start: the car has not been on the
+  route, planning again from here quietly`. Dial `startQuiet` (11.5).
 - Start while already rolling along the route: within `START_ROLLING_M` (40 m) of the line and
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names
@@ -11165,7 +11184,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 
 | Key | Default | Clamp | Reach | Read in | What it does |
 | --- | --- | --- | --- | --- | --- |
-| `againstPassM` | 20 (`NavEngine.AGAINST_PASS_M`) | 0 turns it off, else up to 100 | remote+adb | `NavEngine.kt` | meters added to a match on a pass of the line running more than 120 degrees against the car's course, so on a route that drives a road twice the car is placed on the pass going its way (4.6, Progress and off route) |
+| `againstPassFixes` | 2 (`NavEngine.AGAINST_PASS_FIXES`) | 1 to 5 | remote+adb | `NavEngine.kt` | fixes in a row a match that rule moves more than 80 m ahead must hold for before progress takes it |
+| `againstPassM` | 20 (`NavEngine.AGAINST_PASS_M`) | 0 turns it off, else up to 100 | remote+adb | `NavEngine.kt` | on a drive at 5 m/s or more, meters added to a match on a pass of the line running more than 120 degrees against the car's course, so on a route that drives a road twice the car is placed on the pass going its way (4.6, Progress and off route) |
 | `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
 | `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
 | `ambientBothSettleMs` | 1500 | 300 to 5000 | remote+adb | `MapAskDials.kt` | the same wait in Both mode |
@@ -11323,12 +11343,14 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `startJoin` | 1 | switch | remote+adb | `StartJoin.kt` | a drive started off its route's line (a parking lot) is not rerouted until it has reached the line or gone another way (4.6, Rerouting); 0 counts off-route fixes from the first |
-| `startJoinAwayM` | 300 (`StartJoin.AWAY_M`) | 100 to 1000 | remote+adb | `StartJoin.kt` | a car this far from the route's first point, in a straight line, has gone another way |
+| `startJoinAccM` | 20 (`StartJoin.FIRST_ACC_M`) | 5 to 50 | remote+adb | `StartJoin.kt` | a first fix wider than this does not say whether the drive starts on its line; the first one this good does |
+| `startJoinAwayM` | 300 (`StartJoin.AWAY_M`) | 100 to 1000 | remote+adb | `StartJoin.kt` | a car this much farther from the route's first point than where it started, in a straight line, has gone another way |
+| `startJoinFarGainM` | 90 (`StartJoin.FAR_GAIN_M`) | `startJoinGainM` to 500 | remote+adb | `StartJoin.kt` | a car this much farther from the line than the nearest it came has gone another way at any speed |
 | `startJoinGainM` | 40 (`StartJoin.AWAY_GAIN_M`) | 10 to 300 | remote+adb | `StartJoin.kt` | a car at `startJoinMps` this much farther from the line than the nearest it came has gone another way |
 | `startJoinM` | 20 (`StartJoin.JOIN_M`) | 5 to 60 | remote+adb | `StartJoin.kt` | a first fix farther than this from the line starts the drive unjoined; within it, moving the line's way, the car has reached the route |
 | `startJoinMps` | 8 (`StartJoin.AWAY_MPS`) | 3 to 30 | remote+adb | `StartJoin.kt` | road speed: a first fix this fast starts on the route, and a car this fast `startJoinGainM` farther from the line than its nearest has gone another way |
 | `startJoinS` | 90 (`StartJoin.GRACE_S`) | 10 to 300 | remote+adb | `StartJoin.kt` | fixes (a second each) the car has to reach the line before the off-route rules come back |
-| `startQuiet` | 1 | switch | remote+adb | `StartJoin.kt` | a reroute asked before the car has been on its route, in the first `startJoinS` seconds of a drive, plans again quietly: no chime, no "Rerouting" (4.6, Rerouting); 0 announces it |
+| `startQuiet` | 1 | switch | remote+adb | `StartJoin.kt` | a reroute asked before the car has been on its route, in the first `startJoinS` plus 10 fixes of a drive, plans again quietly: no chime, no "Rerouting" (4.6, Rerouting); 0 announces it |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |

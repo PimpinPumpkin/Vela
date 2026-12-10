@@ -52,7 +52,7 @@ class StartJoinTest {
     }
 
     /** A fix: east and north in meters, speed m/s, course degrees. */
-    private class Fix(val e: Double, val n: Double, val v: Double, val course: Double)
+    private class Fix(val e: Double, val n: Double, val v: Double, val course: Double, val acc: Double = 5.0)
 
     /** Out of the lot: east along its aisle 70 m north of the street, south down the exit lane,
      *  then east along the street to 600 m, at lot pace and then 12 m/s. */
@@ -68,9 +68,9 @@ class StartJoinTest {
         val asked = ArrayList<Int>()
         fixes.forEachIndexed { i, f ->
             val (s, ev) = NavEngine.update(
-                route(), st, at(f.e, f.n), speedMps = f.v, offRouteM = NavEngine.offRouteCorridor(app.vela.core.model.TravelMode.DRIVE, 5.0),
-                farOffM = NavEngine.farOffDistance(app.vela.core.model.TravelMode.DRIVE, NavEngine.offRouteCorridor(app.vela.core.model.TravelMode.DRIVE, 5.0)),
-                bearingDeg = f.course, cornerQuiet = true,
+                route(), st, at(f.e, f.n), speedMps = f.v, offRouteM = NavEngine.offRouteCorridor(app.vela.core.model.TravelMode.DRIVE, f.acc),
+                farOffM = NavEngine.farOffDistance(app.vela.core.model.TravelMode.DRIVE, NavEngine.offRouteCorridor(app.vela.core.model.TravelMode.DRIVE, f.acc)),
+                bearingDeg = f.course.takeIf { f.acc <= NavEngine.HEADING_MAX_ACC_M }, cornerQuiet = true, accuracyM = f.acc,
             )
             if (ev.any { it == NavEvent.RerouteNeeded }) asked += i
             st = s
@@ -128,29 +128,72 @@ class StartJoinTest {
         assertFalse(st.joinPending)
     }
 
+    /** Whether a drive still has not reached its line after one more fix ([StartJoin.next]). */
+    private fun pending(
+        fixes: Int, nearest: Double, off: Double, withLine: Boolean, v: Double, toStart: Double,
+        acc: Double? = 5.0, startM: Double = if (fixes > 0) 60.0 else -1.0, onStreet: Int = 0,
+    ) = StartJoin.next(
+        NavState(joinPending = true, joinFixes = fixes, joinOffM = nearest, joinJudged = fixes > 0, joinStartM = startM, joinOnStreet = onStreet),
+        off, acc, withLine, v, toStart,
+    ).joinPending
+
     @Test fun `the rule's own tests`() {
         // First fix on the line: on the route, whatever the course.
-        assertFalse(StartJoin.stillPending(0, -1.0, 8.0, withLine = false, speedMps = 6.0, toStartM = 50.0))
+        assertFalse(pending(0, -1.0, 8.0, withLine = false, v = 6.0, toStart = 50.0))
         // First fix at road speed: on a road, not in a lot.
-        assertFalse(StartJoin.stillPending(0, -1.0, 50.0, withLine = false, speedMps = 15.0, toStartM = 50.0))
+        assertFalse(pending(0, -1.0, 50.0, withLine = false, v = 15.0, toStart = 50.0))
         // First fix in the lot, parked or crawling: waits.
-        assertTrue(StartJoin.stillPending(0, -1.0, 60.0, withLine = false, speedMps = 0.0, toStartM = 60.0))
-        assertTrue(StartJoin.stillPending(0, -1.0, 60.0, withLine = false, speedMps = 4.0, toStartM = 60.0))
+        assertTrue(pending(0, -1.0, 60.0, withLine = false, v = 0.0, toStart = 60.0))
+        assertTrue(pending(0, -1.0, 60.0, withLine = false, v = 4.0, toStart = 60.0))
+        // A first fix too wide to tell says nothing either way; the first good one decides.
+        assertTrue(pending(0, -1.0, 25.0, withLine = false, v = 0.0, toStart = 25.0, acc = 35.0))
+        assertFalse(StartJoin.next(NavState(joinPending = true, joinFixes = 1, joinOffM = 25.0), 3.0, 5.0, false, 0.0, 25.0).joinPending)
         // Reached the line moving its way.
-        assertFalse(StartJoin.stillPending(12, 30.0, 15.0, withLine = true, speedMps = 6.0, toStartM = 80.0))
+        assertFalse(pending(12, 30.0, 15.0, withLine = true, v = 6.0, toStart = 80.0))
         // Waiting at the lot's exit 17 m from the line, or crossing the line out of the exit lane: still waits.
-        assertTrue(StartJoin.stillPending(40, 17.0, 17.0, withLine = false, speedMps = 0.0, toStartM = 50.0))
-        assertTrue(StartJoin.stillPending(41, 17.0, 11.0, withLine = false, speedMps = 6.0, toStartM = 55.0))
-        // Gone another way: far from the route's start, or 40 m farther than its nearest at road speed.
-        assertFalse(StartJoin.stillPending(12, 200.0, 210.0, withLine = false, speedMps = 3.0, toStartM = 310.0))
-        assertFalse(StartJoin.stillPending(12, 35.0, 80.0, withLine = false, speedMps = 9.0, toStartM = 120.0))
+        assertTrue(pending(40, 17.0, 17.0, withLine = false, v = 0.0, toStart = 50.0))
+        assertTrue(pending(41, 17.0, 11.0, withLine = false, v = 6.0, toStart = 55.0))
+        // On the street at speed against the line for a second fix: a wrong way, not a lot.
+        assertFalse(pending(42, 11.0, 4.0, withLine = false, v = 7.0, toStart = 60.0, onStreet = 1))
+        // Gone another way: far from where it started, 40 m farther than its nearest at road
+        // speed, or 90 m farther at any speed.
+        assertFalse(pending(12, 200.0, 210.0, withLine = false, v = 3.0, toStart = 370.0, startM = 60.0))
+        assertFalse(pending(12, 35.0, 80.0, withLine = false, v = 9.0, toStart = 120.0))
+        assertFalse(pending(12, 35.0, 130.0, withLine = false, v = 5.0, toStart = 140.0))
         // Not yet: 40 m farther at lot pace, or a meter farther at road speed (the projection moving).
-        assertTrue(StartJoin.stillPending(12, 35.0, 80.0, withLine = false, speedMps = 5.0, toStartM = 120.0))
-        assertTrue(StartJoin.stillPending(12, 49.0, 50.3, withLine = false, speedMps = 10.5, toStartM = 48.0))
+        assertTrue(pending(12, 35.0, 80.0, withLine = false, v = 5.0, toStart = 120.0))
+        assertTrue(pending(12, 49.0, 50.3, withLine = false, v = 10.5, toStart = 48.0))
+        // A lot 400 m from the route's first point keeps its grace: the distance counts from where the car started.
+        assertTrue(pending(12, 60.0, 62.0, withLine = false, v = 4.0, toStart = 420.0, startM = 400.0))
         // The grace.
-        assertFalse(StartJoin.stillPending(StartJoin.GRACE_S - 1, 60.0, 60.0, withLine = false, speedMps = 3.0, toStartM = 60.0))
+        assertFalse(pending(StartJoin.GRACE_S - 1, 60.0, 60.0, withLine = false, v = 3.0, toStart = 60.0))
         TuneOverride.reader = { key -> if (key == "startJoin") 0.0 else null }
-        assertFalse(StartJoin.stillPending(0, -1.0, 60.0, withLine = false, speedMps = 0.0, toStartM = 60.0))
+        assertFalse(pending(0, -1.0, 60.0, withLine = false, v = 0.0, toStart = 60.0))
+    }
+
+    @Test fun `a car started off the street that drives it the wrong way is rerouted within a few fixes`() {
+        // Parked 25 m north of the street, then out onto it, west against the route at 7 m/s.
+        val wrong = (0..2).map { Fix(300.0, 25.0, 0.0, 180.0) } + listOf(Fix(300.0, 12.0, 4.0, 200.0)) +
+            (1..15).map { Fix(300.0 - it * 7.0, 3.0, 7.0, 270.0) }
+        val (asked, _) = drive(wrong)
+        assertTrue("$asked", asked.isNotEmpty() && asked.first() <= 9)
+        // Out the lot's back exit, north at 6 m/s: once 90 m farther from the street than it was.
+        val back = (0..40).map { Fix(30.0, 70.0 + it * 6.0, 6.0, 0.0) }
+        val (backAsked, _) = drive(back)
+        assertTrue("$backAsked", backAsked.isNotEmpty() && backAsked.first() <= 18)
+        // Down the exit lane, then west on the route's own street at 12 m/s.
+        val lane = (0..10).map { Fix(120.0, 70.0 - it * 6.0, 4.0, 180.0) } + (1..12).map { Fix(120.0 - it * 12.0, 2.0, 12.0, 270.0) }
+        val (laneAsked, _) = drive(lane)
+        assertTrue("$laneAsked", laneAsked.isNotEmpty() && laneAsked.first() <= 11 + 5)
+    }
+
+    @Test fun `a first fix too wide to place does not start the drive off its street`() {
+        // At the curb, a first fix 35 m wide reads 25 m off; the next ones are good and on the
+        // street, west against the route at 6 m/s: rerouted as a car started on the street is.
+        val curb = listOf(Fix(300.0, 25.0, 0.0, 0.0, acc = 35.0)) + (1..10).map { Fix(300.0 - it * 6.0, 2.0, 6.0, 270.0) }
+        val (asked, st) = drive(curb)
+        assertFalse(st.joinPending)
+        assertTrue("$asked", asked.isNotEmpty() && asked.first() <= 4)
     }
 
     @Test fun `a car waiting at the lot's exit has not reached the route until it pulls out along it`() {
@@ -182,15 +225,16 @@ class StartJoinTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
-    /** On from [from] 200 m the way the car goes (north of the street north, south of it south),
+    /** On from [from] the way the car goes, 200 m north of the street or 1.5 km south of it,
      *  then east and back to [dest]'s street: a reroute's answer. */
     private fun answer(from: LatLng): Route {
         val fy = (from.lat - lat) * 111_320.0
         val fx = (from.lng - lng0) * mPerDegLng
-        val dy = if (fy >= 0.0) 200.0 else -200.0
+        // South of the street the first turn is 1.5 km on: far enough that a start would say an opener.
+        val dy = if (fy >= 0.0) 200.0 else -1500.0
         val poly = listOf(from, at(fx, fy + dy), at(2000.0, fy + dy), dest)
         val ms = listOf(
-            Maneuver(ManeuverType.DEPART, if (dy > 0) "Head north" else "Head south", from, 200.0, 20.0),
+            Maneuver(ManeuverType.DEPART, if (dy > 0) "Head north" else "Head south", from, kotlin.math.abs(dy), kotlin.math.abs(dy) / 10.0),
             Maneuver(if (dy > 0) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT, "Turn onto Russell Boulevard", poly[1], 2000.0 - fx, 100.0, road = "Russell Boulevard"),
             Maneuver(if (dy > 0) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT, "Turn onto Anderson Road", poly[2], kotlin.math.abs(fy + dy), 20.0, road = "Anderson Road"),
             Maneuver(ManeuverType.ARRIVE, "Arrive", dest, 0.0, 0.0),
@@ -257,6 +301,12 @@ class StartJoinTest {
         assertEquals("Head south", s.state.value.route?.maneuvers?.firstOrNull()?.instruction)
         assertTrue("$lines", lines.none { it == "Rerouting" })
         assertTrue("$notes", notes.any { it == "start: the car has not been on the route, planning again from here quietly" })
+        // Rolling along the new route, the car hears no opener for it ("Head south"), only the
+        // drive's own from the start, and then the turn ahead, as a rolling start does.
+        repeat(3) { k -> s.onLocation(at(-50.0, y - 20.0 * (k + 1)), speedMps = 20.0, accuracyM = 5.0, bearingDeg = 180.0); Thread.sleep(20) }
+        assertEquals("$lines", 1, lines.count { it.startsWith("Head ") })
+        assertTrue("$lines", lines.none { it == "Head south" || it.startsWith("Starting") })
+        assertTrue("$lines", lines.any { "Russell Boulevard" in it })
         // Off with the dial: the same start says it.
         s.stop()
         TuneOverride.reader = { key -> if (key == "startQuiet") 0.0 else null }
@@ -270,6 +320,30 @@ class StartJoinTest {
         while (asks2.get() == 0 && y > -400.0) { y -= 20.0; s2.onLocation(at(-50.0, y), speedMps = 20.0, accuracyM = 5.0, bearingDeg = 180.0); Thread.sleep(20) }
         assertTrue("$lines2", lines2.any { it == "Rerouting" })
         s2.stop()
+    }
+
+    @Test fun `a lot start whose grace runs out plans again quietly`() {
+        val asks = AtomicInteger()
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(asks, lines)
+        s.onNote = { notes += it }
+        s.start(route(), dest, "Davis Depot", from = at(60.0, 75.0))
+        NavSession::class.java.getDeclaredField("lastRerouteAdoptMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_COOLDOWN_MS * 10)
+        NavSession::class.java.getDeclaredField("lastRerouteSpokeMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_SPEAK_MIN_MS * 10)
+        // Round and round the lot at lot pace past the 90 s grace: the reroute that follows is
+        // still the start's own, counted in fixes as the grace is.
+        var i = 0
+        while (asks.get() == 0 && i < 110) {
+            val a = Math.toRadians(i * 12.0)
+            s.onLocation(at(60.0 + 20.0 * Math.cos(a), 75.0 + 20.0 * Math.sin(a)), speedMps = 3.0, accuracyM = 5.0, bearingDeg = (360.0 - i * 12.0 + 360.0) % 360.0)
+            i++
+            if (i > 88) Thread.sleep(20)
+        }
+        assertEquals("$notes", 1, asks.get())
+        assertTrue("$lines", lines.none { it == "Rerouting" })
+        assertTrue("$notes", notes.any { it == "start: the car has not been on the route, planning again from here quietly" })
+        s.stop()
     }
 
     @Test fun `a drive started on the street starts on its route`() {
