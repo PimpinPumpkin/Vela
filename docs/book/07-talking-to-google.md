@@ -480,8 +480,10 @@ page shorter. With it on:
 - Search answers from Photon and Vela's own places, which lead the list: the place packs and
   the places archive, downloaded or streamed ([chapter 6](06-search.md)). Google's
   autocomplete returns nothing, so the Photon and on-phone path runs.
-- Places on the map come from Vela's own data. The Google fan-out, "More results" and the tap
-  lookup that matches a pin to its Google listing are off.
+- Places on the map come from Vela's own data, whatever "Place icons on the map" says: it shows
+  Vela data chosen and grays Google and Both, and keeps the pick for when Google is back. The
+  Google fan-out, its cached dots, "More results" and the tap lookup that matches a pin to its
+  Google listing are off.
 - A dropped pin's address comes from the phone's earlier answers, the address packs and
   Nominatim.
 - Directions come from the open routers alone, with no traffic and no live arrival time.

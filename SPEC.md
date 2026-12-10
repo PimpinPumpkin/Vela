@@ -109,6 +109,8 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   most `GOOGLE_FREE_NEAR_CAP_M` (25 km).
 - The page-2 search, the ambient fan-out, reviews and photos answer empty. Street View
   answers null.
+- The map's place icons come from Vela data whatever "Place icons" holds, and the pick is kept
+  (5.1).
 - The Google directions call answers empty, so every route is the open router's: no traffic, no
   Google alternates, no abbreviated fallback. Transit directions come from Transitous' planner.
 - A point's address (a dropped pin, a tapped house number or building) comes from the phone's
@@ -5535,7 +5537,13 @@ Settings > Places > "Place icons on the map" (`MapPoiPrefs.placesSource`, pref
 
 - The fleet default is `calibration.json` `defaultPlacesSource`, pushed into
   `MapPoiPrefs.setRemoteDefault` at init and after each refresh. An explicit pick always wins.
-- Where no archive covers the view, every value behaves as `google`.
+- The map reads `MapPoiPrefs.effectiveSource`: the pick, or `open` while "Use Vela without
+  Google" is on. `placesSource` keeps the pick, so it applies again when Google is turned back
+  on. In that mode the picker (here and in the layers panel) shows Vela data chosen, grays Google
+  and Both so they take no tap and no focus, and says why under them. No Google dot draws, the
+  ambient cache included. Flipping either setting reaches `onPoiPrefsChanged` at once.
+- Where no archive covers the view, every value behaves as `google`. Without Google the
+  basemap's POI tiers draw there.
 - "Show places" is the master switch for the ambient layer, the open layer and the basemap POI
   tiers (`refreshPlacesOverlays`; `onPoiPrefsChanged` applies it at once).
 - "Parks, schools and civic places" off drops the `park`, `edu` and `civic` groups from the
@@ -9654,7 +9662,8 @@ reuses it.
   tiles, four to a row, with a label under each. Three groups: Map type has the five looks
   (`MapStyle`, the same pick as Settings > Appearance > Map look) and Satellite; Map details has
   traffic, transit lines, terrain and 3D buildings; Place icons has Vela data, Google and Both
-  (`MapPoiPrefs.placesSource`). The "Use Vela without Google" switch stays a row under them,
+  (`MapPoiPrefs.placesSource`); with Google off, Vela data shows chosen and the other two are
+  grayed (5.1). The "Use Vela without Google" switch stays a row under them,
   then the "Driving mode" and "Measure distance" rows. Every tile flips the holder Settings flips (`MapLook`, `SatelliteLayer`, `Traffic`, `TransitLayer`,
   `Topography`, `Buildings3d`, `GoogleFree`). The chosen or on tile has a 2.5 dp `primary` ring on
   its picture and a `primary` label. Map type is one choice: picking a look while satellite is on

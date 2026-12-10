@@ -355,6 +355,7 @@
     <string name="settings_places_source_open_hint">Icons come from Vela\'s own data. Panning never contacts Google, and it works offline.</string>
     <string name="settings_places_source_google_hint">Icons come from Google. Every pan sends your map position to Google, and nothing draws offline.</string>
     <string name="settings_places_source_both_hint">Vela\'s icons, plus anything extra Google has once you stop panning.</string>
+    <string name="settings_places_source_no_google">Google is off, so the map uses Vela data. Your choice comes back when Google is on.</string>
     <string name="settings_places_source_note">Searching, or tapping a place, still asks Google for hours, reviews and photos whichever you pick.</string>
     <string name="settings_places_source_more">Learn more</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>

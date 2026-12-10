@@ -10,7 +10,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
-  Google, or Both.
+  Google, or Both. Without Google it draws Vela data and keeps the pick for when Google is back.
 - Vela data shows a business listed at several points once, and leaves out a business that only
   one bulk data supplier lists and no second source confirms.
 - "Show places", "Parks, schools and civic places", "Transit stops" and "Place icon size" control

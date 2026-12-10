@@ -14,7 +14,12 @@ Settings > Places > "Place icons on the map" picks what draws the pins:
 - Both: the archive, plus one Google fan-out per settled view.
 - Google: Google's answer for the view, refetched on every pan. Nothing draws offline.
 
-Where no archive covers the view, every mode draws Google's places. A Google place's icon comes
+With "Use Vela without Google" on, the map draws Vela data whatever the pick, and the picker
+shows Google and Both grayed with a line saying why. The pick is kept and applies again when
+Google is turned back on (`MapPoiPrefs.effectiveSource`, [SPEC 5.1](../../SPEC.md#51-sources)).
+
+Where no archive covers the view, every mode draws Google's places, or the basemap's own points
+without Google. A Google place's icon comes
 from its type, which Google sends the same in every language, before its category, which comes
 in the phone's language ([SPEC 5.1, Icon groups](../../SPEC.md#icon-groups)). The default is
 `Calibration.defaultPlacesSource = "open"`, and a remote change to it reaches only people who

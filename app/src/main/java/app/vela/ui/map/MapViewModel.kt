@@ -709,7 +709,7 @@ class MapViewModel @Inject constructor(
                     app.vela.diag.TripNote.add(
                         "build: Vela ${app.vela.BuildConfig.VERSION_NAME} (${app.vela.BuildConfig.VERSION_CODE}), Android ${android.os.Build.VERSION.RELEASE}, " +
                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, voice ${_state.value.selectedEngine?.packageName ?: "system"}, " +
-                            "places ${app.vela.ui.MapPoiPrefs.placesSource.value}, icon ${app.vela.ui.PuckStyle.key()}",
+                            "places ${app.vela.ui.MapPoiPrefs.effectiveSource}, icon ${app.vela.ui.PuckStyle.key()}",
                     )
                     app.vela.diag.TripNote.add("settings: " + app.vela.diag.SettingsDump.line(appContext))
                     app.vela.diag.TripNote.add(
@@ -772,8 +772,10 @@ class MapViewModel @Inject constructor(
         startAutoParking()
         // "Place icons" picked in the Layers menu applies at once, not at the next pan: the
         // other place switches reach onPoiPrefsChanged from the screen, this one had no caller.
+        // "Use Vela without Google" changes what the map draws from too (MapPoiPrefs.effectiveSource).
         viewModelScope.launch {
-            androidx.compose.runtime.snapshotFlow { app.vela.ui.MapPoiPrefs.placesSource.value }.drop(1).collect { onPoiPrefsChanged() }
+            androidx.compose.runtime.snapshotFlow { app.vela.ui.MapPoiPrefs.placesSource.value to app.vela.ui.GoogleFree.on.value }
+                .drop(1).collect { onPoiPrefsChanged() }
         }
         viewModelScope.launch {
             _state.map { it.navStarved }.distinctUntilChanged().collect { app.vela.diag.TripNote.add(if (it) "gps: no usable fix" else "gps: fixes back") }
@@ -9703,7 +9705,7 @@ class MapViewModel @Inject constructor(
         // paint, so nothing (not even the cache) goes on the map until the view has properly
         // settled. One fetch at the end of a pan across town instead of one per flick, and by
         // then the open tiles are loaded, which the map needs to drop the overlap.
-        if (!settled && app.vela.ui.MapPoiPrefs.openPlaces && s.placesOverlays.isNotEmpty() && app.vela.ui.MapPoiPrefs.showPois.value) {
+        if (!settled && app.vela.ui.MapPoiPrefs.openPlaces && s.placesOverlays.isNotEmpty() && app.vela.ui.MapPoiPrefs.showPois.value && !app.vela.ui.GoogleFree.on.value) {
             ambientJob?.cancel()
             ambientJob = viewModelScope.launch {
                 delay(AmbientDials.bothSettleMs())
@@ -9717,7 +9719,11 @@ class MapViewModel @Inject constructor(
         // fan-out at all, the map draws the baked tiles, Google is asked only when a place is tapped.
         // In the "both" setting the layer still draws the map, and the fan-out below runs once the
         // view has properly settled to fill in what the open data lacks (the map drops the overlap).
-        if (!app.vela.ui.MapPoiPrefs.showPois.value || (app.vela.ui.MapPoiPrefs.openPlacesOnly && s.placesOverlays.isNotEmpty())) {
+        // Without Google no Google dot draws, not even from the cache: Vela's data where an archive
+        // covers the view, the basemap's own icons elsewhere (issue #1108).
+        if (!app.vela.ui.MapPoiPrefs.showPois.value || app.vela.ui.GoogleFree.on.value ||
+            (app.vela.ui.MapPoiPrefs.openPlacesOnly && s.placesOverlays.isNotEmpty())
+        ) {
             ambientJob?.cancel()
             lastAmbientCenter = null
             app.vela.ui.map.AmbientStability.reset()
