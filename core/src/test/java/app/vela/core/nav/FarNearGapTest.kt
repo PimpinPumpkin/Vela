@@ -78,10 +78,48 @@ class FarNearGapTest {
         assertTrue("$said", said[1].second.startsWith("In 500 feet, at the roundabout"))
     }
 
-    @Test fun `a slow car hears the far line where the gap is long enough`() {
-        // At 6 m/s the 400 m band is 42 s from the 150 m one; the step's 270 m is 20 s from it.
+    @Test fun `a short step says one line at any town speed`() {
+        // At 6 m/s the far line would come 17 s before the near one; the step's length decides.
         val (said, _) = drive(route(270.0), 270.0, 6.0)
-        assertEquals("$said", 2, said.size)
+        assertEquals("$said", 1, said.size)
+    }
+
+    @Test fun `a car pulling away from the corner before the roundabout says one line`() {
+        // 11 m/s to the turn, 5 m/s through it, then 1.5 m/s each second: about 8 m/s where the
+        // roundabout's far line comes due, where at its own speed the gap read 13 s.
+        val r = route(270.0)
+        val ringAt = 1270.0
+        var st = NavState()
+        val said = ArrayList<Pair<Double, String>>()
+        var m = 0.0
+        var v = 11.0
+        while (m <= ringAt + 40.0) {
+            val (s, ev) = NavEngine.update(r, st, pt(m), imperial = true, speedMps = v, bearingDeg = 90.0, cornerQuiet = true)
+            st = s
+            ev.filterIsInstance<NavEvent.Speak>().filter { "roundabout" in it.text }.forEach { said += (ringAt - m) to it.text }
+            v = when {
+                m < 960.0 -> 11.0
+                m < 1010.0 -> 5.0
+                else -> minOf(13.0, v + 1.5)
+            }
+            m += v
+        }
+        assertEquals("$said", 1, said.size)
+        assertTrue("$said", said[0].second.startsWith("In 500 feet, at the roundabout"))
+        // What the voice prepares at town speed is the line it says.
+        val prepared = NavEngine.upcomingPrompts(r, 2, emptySet(), 11.0, true, cornerQuiet = true, toTurnM = 270.0).filter { "roundabout" in it }
+        assertTrue("$prepared", prepared.contains(said[0].second))
+    }
+
+    @Test fun `a lone roundabout exit step or a lane fork keeps its far line`() {
+        // Only a roundabout or a U-turn waits: any other step is left as it was.
+        val ms = route(270.0).maneuvers
+        val bands = listOf(400.0, 150.0)
+        assertTrue(NavEngine.farNearHold(ms, 2, true, false, 250.0, bands, 11.0))
+        assertTrue(!NavEngine.farNearHold(ms, 3, true, false, 250.0, bands, 11.0))
+        assertTrue(!NavEngine.farNearHold(ms, 1, true, false, 250.0, bands, 11.0))
+        val cont = ms.map { if (it.type == ManeuverType.ROUNDABOUT) it.copy(type = ManeuverType.CONTINUE) else it }
+        assertTrue(!NavEngine.farNearHold(cont, 2, true, false, 600.0, listOf(1000.0, 300.0), 30.0))
     }
 
     @Test fun `the dial says both lines again`() {
