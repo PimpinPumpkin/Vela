@@ -258,7 +258,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   only for now.
 - "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
   cameras still ahead. Once on, it stays up for the whole drive; "Hide when nothing is ahead"
-  hides it while the next 5 km have none of them.
+  hides it while the next 5 km have none of them. It shows on the car screen too ("Road ahead bar
+  on the car screen", on once the bar is on).
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
   the part you have driven over disappears under the car.
@@ -508,6 +509,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   parking and Done, and Done ends the arrival on the phone too.
 - On a narrow car map, such as the map beside media in split screen, the turn card shows where
   the turn goes ("Elm St", "Parking lot") in place of a sentence cut off before it.
+- A drive started from the car with Vela closed on the phone still shows the route's lights, stop
+  signs and speed cameras on the car map and in the road ahead bar.
 - The car opens on the map alone, as Google Maps does: tilted, turning with the car, with the
   posted limit, Search, Saved and Settings. A list button brings up Home, Work, recents and nearby
   categories, and Search with nothing typed lists them too. While the car moves, the posted limit

@@ -19,6 +19,9 @@ speed on the car screen" is on under Settings > Navigation, since the car has a 
 own. "Lane guidance on the car screen", there and in the car's settings, turns the lane arrows off.
 The turn card then does not grow as a turn comes near, which would make Zoom to the next turn pull
 back out.
+When "Road ahead bar" and "Road ahead bar on the car screen" are on, a strip on the left of the map,
+beside the cards, shows traffic and upcoming lights, stop signs, crossings, humps, cameras and
+limit drops.
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list
@@ -57,7 +60,8 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
 - Routes come from the phone's directions call ([chapter 5](05-routing.md)). Search and nearby
   places come from the phone's search ([chapter 6](06-search.md)).
 - Lights, stop signs, level crossings, speed humps and speed cameras along the route come from the
-  phone's navigation controller through `CarBridge`. Plate cameras come from the bundled camera
+  phone's navigation controller through `CarBridge`, or are loaded by the car map itself when the
+  phone app was never opened: the region's road features file, else Overpass. Plate cameras come from the bundled camera
   set ([chapter 3](03-cameras.md)): along the route during a drive, and those in view with no
   route.
 - The speeding and camera alerts with no route run from the fixes in a holder of their own,
@@ -727,7 +731,7 @@ phone. It says nothing about the gate either.
   places archives and the addresses.
 - The route preview is driving only and shows three routes at most.
 - A drive started from the car with the phone app never opened has no navigation controller, so
-  it gets no lights, signs or speed camera dots, no closing-soon, bridge or limit drop alert, it
+  it gets no closing-soon, bridge or limit drop alert, it
   records no trip and it cannot be resumed after the app is killed. Its speeding and camera alerts
   run from the car's fixes, with speed cameras only where the road features are baked. With Vela
   open on the phone, its map or the card that stands in for it while a car is connected, the

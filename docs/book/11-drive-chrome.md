@@ -225,7 +225,8 @@ yield in a collision. The white ones yield to cameras, lights, stop signs and pl
 ### The road-ahead bar
 
 "Road ahead bar" (Settings > Navigation, off by default) draws the next `WINDOW_M = 5_000` m of
-the route as a strip on the left edge (`RouteBarStrip`). Scaled to a whole long trip, everything
+the route as a strip on the left edge (`RouteBarStrip`; on the car screen
+`CarMapRenderer.drawRouteBar`, with "Road ahead bar on the car screen" on). Scaled to a whole long trip, everything
 nearby lands in one pixel. With under 400 m left the bar holds nothing. Once on, it stays up for
 the whole drive, an empty track included, so a bar the driver turned on never looks broken.
 "Hide when nothing is ahead" under it (off by default) hides it while the next 5 km hold no
@@ -243,7 +244,7 @@ traffic, light, sign, crossing, hump or camera (`RouteBar.Model.shown`).
 - Marks within `PIN_MERGE_M = 60` m merge, and the kind that says most wins: limit drop, camera,
   crossing, hump, stop sign, light. A plate camera on a signal mast would otherwise hide behind the light.
 
-The bar is portrait only, since in landscape the left side is the chrome column.
+On the phone the bar is portrait only, since in landscape the left side is the chrome column.
 
 ### Whose stop sign it is
 

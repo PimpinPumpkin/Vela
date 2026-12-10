@@ -113,7 +113,6 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
 
         // Route bar (issue #228). Off by default: it is extra chrome on the nav screen, and the
         // congestion color already on the route line covers some of the same ground.
-        var routeBar by remember { mutableStateOf(prefs.getBoolean("route_bar", false)) }
         GroupDivider()
         // Arrows on the route at the turns ahead (issue #804), on by default.
         ToggleRow(
@@ -125,19 +124,24 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_route_bar),
-            checked = routeBar,
-            onCheckedChange = { routeBar = it; vm.setRouteBar(it) },
+            checked = app.vela.ui.RouteBarPref.on.value,
+            onCheckedChange = { vm.setRouteBar(it) },
             hint = stringResource(R.string.settings_route_bar_hint),
         )
-        if (routeBar) {
+        if (app.vela.ui.RouteBarPref.on.value) {
             // Off by default: a bar the driver turned on stays visible (issue #1058).
-            var hideEmpty by remember { mutableStateOf(prefs.getBoolean("route_bar_hide_empty", false)) }
             GroupDivider()
             ToggleRow(
                 label = stringResource(R.string.settings_route_bar_hide_empty),
-                checked = hideEmpty,
-                onCheckedChange = { hideEmpty = it; vm.setRouteBarHideEmpty(it) },
+                checked = app.vela.ui.RouteBarPref.hideEmpty.value,
+                onCheckedChange = { vm.setRouteBarHideEmpty(it) },
                 hint = stringResource(R.string.settings_route_bar_hide_empty_hint),
+            )
+            ToggleRow(
+                label = stringResource(R.string.settings_car_route_bar),
+                checked = app.vela.ui.RouteBarPref.carOn.value,
+                onCheckedChange = { app.vela.ui.RouteBarPref.setCar(context, it) },
+                hint = stringResource(R.string.settings_car_route_bar_hint),
             )
         }
         GroupDivider()

@@ -8590,8 +8590,8 @@ class MapViewModel @Inject constructor(
     fun refreshRouteBar() =
         _state.update {
             it.copy(
-                routeBarEnabled = settingsPrefs.getBoolean("route_bar", false),
-                routeBarHideEmpty = settingsPrefs.getBoolean("route_bar_hide_empty", false),
+                routeBarEnabled = app.vela.ui.RouteBarPref.on.value,
+                routeBarHideEmpty = app.vela.ui.RouteBarPref.hideEmpty.value,
             )
         }
 
