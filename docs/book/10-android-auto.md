@@ -185,6 +185,10 @@ style layers, so they move with the map in the same frame:
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of its
   arrow. Settings > Navigation "Turn arrows" turns them off here too.
+- During a drive, the driven road's number along the route, one a mile apart, as the phone draws
+  it. The basemap's own road numbers are off in a drive: every numbered road in view carried them,
+  the other carriageway's too, and the tilted map packed them together toward the horizon. With
+  no route they show, twice as far apart as the style has them.
 - From zoom 13.5, lights and stop signs as the phone's glyphs, sized by the car's density and the zoom,
   and dots for level crossings, speed humps and cameras. With no route, the plate cameras in view
   when "Surveillance cameras" is on, read for an area larger than the view and read again as the

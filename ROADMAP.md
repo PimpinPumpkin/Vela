@@ -733,6 +733,10 @@ Each says what a check would look at. Take one off the list when it has been see
   sign, the pins, the bubbles, the glyphs and the credit at 0.6 times the surface's density. Seen
   in Gearslip's car preview on an emulator at 720 by 825 and 120 dpi, 800 by 480 and 160 dpi, and
   1920 by 720 and 240 dpi. Not seen on a real head unit or on the Desktop Head Unit.
+- The car map's road numbers (SPEC 10.6, `vela-car-shields`): in a drive the basemap's are off and
+  the driven road's own go along the route; with no route the basemap's are 400 px apart. Seen in
+  Gearslip's car preview on an emulator on I-80 at the Davis fixture. Not seen on a real head
+  unit, on a state route, or at night.
 - The car's posted limit from the phone badge's sources (`CarRoadLimit`, SPEC 10.6): seen on the
   Desktop Head Unit at 800 by 480, 1280 by 720, 1920 by 1080, the wide layout and portrait, in
   free drive and in a drive on Covell Blvd in Davis, read from the streamed archives; at 1280 by

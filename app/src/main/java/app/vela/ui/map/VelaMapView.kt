@@ -2321,16 +2321,10 @@ fun VelaMapView(
             style.getSourceAs<GeoJsonSource>(NAV_SHIELD_SRC)?.setGeoJson(
                 FeatureCollection.fromFeatures(
                     shields.map { sh ->
-                        val kind = when (sh.type) {
-                            app.vela.core.nav.ShieldType.INTERSTATE -> "us-interstate"
-                            app.vela.core.nav.ShieldType.US_ROUTE -> "us-highway"
-                            app.vela.core.nav.ShieldType.STATE -> "us-state"
-                            app.vela.core.nav.ShieldType.GENERIC -> "road"
-                        }
                         Feature.fromGeometry(Point.fromLngLat(sh.at.lng, sh.at.lat)).apply {
-                            addStringProperty("icon", "vela-shield-${kind}_${sh.text.length.coerceIn(1, 6)}")
+                            addStringProperty("icon", RoadShields.routeIcon(sh.type, sh.text))
                             addStringProperty("text", sh.text)
-                            addBooleanProperty("light", sh.type == app.vela.core.nav.ShieldType.INTERSTATE)
+                            addBooleanProperty("light", RoadShields.lightText(sh.type))
                         }
                     },
                 ),

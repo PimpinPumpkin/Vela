@@ -10494,6 +10494,16 @@ The map:
 - The puck, the preview's time bubbles, the result pins, the speed badge and limit sign, the road
   pill and the credit are an overlay view over the map, drawn by the snapshot path's canvas code
   with the map's projection and `FrontClip`.
+- A drive hides the basemap's road numbers (`MapLayerOrder.BASEMAP_SHIELDS`) and draws the driven
+  road's own along the route, the phone's rule (6.3, Vela's basemap layers: `RouteShields`, one
+  every 1,600 m), with the phone's shield images (`RoadShields.images`) at the overlay scale, from
+  `SHIELD_MIN_ZOOM` (z11). On the live map they are the symbol layer `vela-car-shields`, above the
+  turn arrows and under the labels (`MapLayerOrder.CAR_SHIELDS`, the route shields group); on
+  snapshots they are drawn on the canvas inside the visible area, and one that would overlap
+  another is left out. With no route the basemap's numbers show, `CarStyle.SHIELD_SPACING_PX`
+  (400 px) apart along a road, twice Liberty's 200: the spacing is on the ground, and the tilted
+  map packs the far ones together on the screen. With the basemap's numbers on, a drive on I-80
+  at the Davis fixture showed the Interstate's number five times on one 720 by 825 screen.
 - What Vela draws over the car map has one size rule, `CarScale`, as the host's own cards follow
   its density: each size is written for scale 1 and drawn at `UNIT` (0.6) times the surface's
   density (its dpi over 160). A surface under `MIN_SHORT_DP` (480 dp) on its short side takes

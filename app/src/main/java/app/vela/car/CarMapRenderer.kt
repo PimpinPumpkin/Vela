@@ -228,6 +228,8 @@ class CarMapRenderer(
         const val STOPPED_MPS = 1.0   // below this, treat as parked: don't trust GPS-course noise
         /** Lights, signs and camera dots draw from this zoom in. */
         const val CORRIDOR_MIN_ZOOM = 13.5
+        /** The drive's road number shields draw from this zoom in, as the phone's. */
+        const val SHIELD_MIN_ZOOM = 11.0
         /** A plate camera's dot, the phone's plate camera purple. */
         val PLATE_DOT = Color.parseColor("#8E24AA")
         /** The map buttons' column down the right side (a 64 dp button and its margin). */
@@ -1400,6 +1402,7 @@ class CarMapRenderer(
 
     private var trafficShown: Boolean? = null
     private var fuelOnlyShown: Boolean? = null
+    private var shieldsHidden: Boolean? = null
     // The style loaded from the plain URL, without the car layers, because the patched file did
     // not exist yet (a first launch, or the font host down). Once it exists the style is built
     // again, so the Traffic switch and the fills do not stay dead until the next connection.
@@ -1442,12 +1445,72 @@ class CarMapRenderer(
             fuelOnlyShown = nav
             runCatching { app.vela.ui.map.applyPoiTierFilters(host, fuelOnly = nav, namedOnly = true) }
         }
+        // A drive hides the basemap's road numbers, as the phone's does: every numbered road in
+        // view carried them, the other carriageway's too. The drive's own go along its line.
+        if (nav != shieldsHidden) {
+            shieldsHidden = nav
+            val vis = if (nav) org.maplibre.android.style.layers.Property.NONE else org.maplibre.android.style.layers.Property.VISIBLE
+            for (id in app.vela.ui.map.MapLayerOrder.BASEMAP_SHIELDS) {
+                runCatching { host.getLayer(id)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.visibility(vis)) }
+            }
+        }
+    }
+
+    // The drive's road numbers along its line (RouteShields), once per route, and their images
+    // at the overlay scale.
+    private var shieldsFor: Pair<Route, List<app.vela.core.nav.RouteShields.Shield>>? = null
+    private var shieldImages: Pair<Float, Map<String, android.graphics.Bitmap>>? = null
+
+    /** The road number shields along [route], as the phone puts them on its route line. */
+    internal fun routeShields(route: Route): List<app.vela.core.nav.RouteShields.Shield> =
+        shieldsFor?.takeIf { it.first === route }?.second
+            ?: (route to runCatching { app.vela.core.nav.RouteShields.points(route) }.getOrDefault(emptyList())).also { shieldsFor = it }.second
+
+    /** The density the shield images are drawn at: the overlay scale ([CarScale]) as a density, 1 at 160 dpi. */
+    internal fun shieldDensity(): Float = scale() / CarScale.UNIT
+
+    /** The phone's shield images ([app.vela.ui.map.RoadShields]) at [shieldDensity], by name. */
+    internal fun shieldImages(): Map<String, android.graphics.Bitmap> {
+        val d = shieldDensity()
+        shieldImages?.takeIf { it.first == d }?.let { return it.second }
+        return app.vela.ui.map.RoadShields.images(d).also { shieldImages = d to it }
+    }
+
+    private val shieldText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+    private val shieldBoxes = ArrayList<RectF>()
+    private val shieldBlit = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /** The drive's road numbers on a snapshot, as the live map's shield layer draws them: from
+     *  [SHIELD_MIN_ZOOM], inside the visible area, and none over another. */
+    private fun drawRouteShields(canvas: Canvas, proj: CarProjector, route: Route) {
+        if (zoom < SHIELD_MIN_ZOOM) return
+        val list = routeShields(route)
+        if (list.isEmpty()) return
+        val images = shieldImages()
+        shieldText.textSize = app.vela.ui.map.RoadShields.TEXT_DP * shieldDensity()
+        val area = RectF(framingArea())
+        val box = viewBox
+        shieldBoxes.clear()
+        for (sh in list) {
+            if (box != null && !box.contains(sh.at)) continue
+            val pt = project(proj, sh.at) ?: continue
+            val bmp = images[app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text)] ?: continue
+            val r = RectF(pt.x - bmp.width / 2f, pt.y - bmp.height / 2f, pt.x + bmp.width / 2f, pt.y + bmp.height / 2f)
+            if (!area.contains(r) || shieldBoxes.any { RectF.intersects(it, r) }) continue
+            shieldBoxes += r
+            canvas.drawBitmap(bmp, r.left, r.top, shieldBlit)
+            val light = app.vela.ui.map.RoadShields.lightText(sh.type)
+            shieldText.color = if (light) Color.WHITE else ROAD_TEXT_DAY
+            val drop = if (light) app.vela.ui.map.RoadShields.INTERSTATE_TEXT_DROP * shieldText.textSize else 0f
+            val fm = shieldText.fontMetrics
+            canvas.drawText(sh.text, pt.x, pt.y - (fm.ascent + fm.descent) / 2f + drop, shieldText)
+        }
     }
 
     /** A new style: the palette and the switchable layers go on again. */
     internal fun forgetStyle() {
         themed = false; themedNight = null
-        trafficShown = null; fuelOnlyShown = null
+        trafficShown = null; fuelOnlyShown = null; shieldsHidden = null
     }
 
     /** Whether the palette on the style was applied for another day/night than now. */
@@ -1544,6 +1607,7 @@ class CarMapRenderer(
                 // Under the light and sign glyphs, as on the phone: the stop sign or light at a
                 // turn stays visible on top of its arrow.
                 runCatching { drawTurnArrows(canvas, proj, state) }
+                state.route?.let { rt -> runCatching { drawRouteShields(canvas, proj, rt) } }
                 runCatching { drawCorridor(canvas, proj) }
             } else if (preview != null && preview.polyline.size >= 2) {
                 // Preview screen: the whole route in blue, framed.
