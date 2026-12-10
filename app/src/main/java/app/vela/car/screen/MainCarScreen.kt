@@ -177,7 +177,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
                 deps.mapRenderer(carContext).follow()
                 deps.mapRenderer(carContext).setDriveScreen(!showsList())
             } else {
-                CarToast.makeText(carContext, app.vela.R.string.car_location_denied, CarToast.LENGTH_LONG).show()
+                CarToast.makeText(carContext, carContext.appString(app.vela.R.string.car_location_denied), CarToast.LENGTH_LONG).show()
             }
             invalidate()
         }

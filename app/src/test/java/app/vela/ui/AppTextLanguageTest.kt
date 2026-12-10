@@ -40,7 +40,7 @@ class AppTextLanguageTest {
 
     @Test
     fun carTextGoesThroughAppString() {
-        val direct = Regex("""\b(?:carContext|ctx)\.get(?:String|Text|QuantityString)\(|\bgetString\(\s*(?:app\.vela\.)?R\.string\.""")
+        val direct = Regex("""\b(?:carContext|ctx)\.(?:resources\.)?get(?:String|Text|QuantityString)\(|\bgetString\(\s*(?:app\.vela\.)?R\.string\.|CarToast\.makeText\(\s*\w+,\s*(?:app\.vela\.)?R\.string""")
         val car = kotlin(File(root, "car")).filter { it.name != "CarStrings.kt" }.toList()
         assertTrue("no car sources found", car.size > 5)
         for (f in car) {

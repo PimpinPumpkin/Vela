@@ -361,12 +361,12 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         if (a.parked) return
         val at = deps.mapRenderer(carContext).lastFix() ?: deps.locationProvider.startFix()?.at
         if (at == null) {
-            runCatching { androidx.car.app.CarToast.makeText(carContext, app.vela.R.string.map_parking_no_fix, androidx.car.app.CarToast.LENGTH_SHORT).show() }
+            runCatching { androidx.car.app.CarToast.makeText(carContext, carContext.appString(app.vela.R.string.map_parking_no_fix), androidx.car.app.CarToast.LENGTH_SHORT).show() }
             return
         }
         app.vela.car.CarParking.save(carContext.applicationContext, at)
         a.parked = true
-        runCatching { androidx.car.app.CarToast.makeText(carContext, app.vela.R.string.map_parking_saved, androidx.car.app.CarToast.LENGTH_SHORT).show() }
+        runCatching { androidx.car.app.CarToast.makeText(carContext, carContext.appString(app.vela.R.string.map_parking_saved), androidx.car.app.CarToast.LENGTH_SHORT).show() }
         invalidate()
     }
 

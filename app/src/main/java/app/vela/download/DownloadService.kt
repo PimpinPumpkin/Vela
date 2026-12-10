@@ -73,11 +73,11 @@ class DownloadService : Service() {
 
     private fun buildNotification(labels: List<String>): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.download_notif_channel), NotificationManager.IMPORTANCE_LOW),
-            )
-        }
+        // Made again each time, so its name follows the app's language (creating an existing
+        // channel only updates its name).
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.download_notif_channel), NotificationManager.IMPORTANCE_LOW),
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(getString(R.string.download_notif_title, labels.joinToString(", ")))
