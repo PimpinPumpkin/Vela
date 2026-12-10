@@ -766,7 +766,10 @@ Each says what a check would look at. Take one off the list when it has been see
   points of the drive, all in its first 105 s through town and mostly in pairs 5 s apart; the
   cause is not traced.
   Built, not yet seen: the D-pad ring on Show map here, the card's Back during a drive, and the
-  light loading cover under a day car map.
+  light loading cover under a day car map. The compact card in a mini map that was open when the
+  car connected (`CarPhonePip`) was seen in Gearslip's car preview on an Android 14 emulator, on a
+  demo drive and with no drive, at font scale 1 and 1.3. Not seen on the Desktop Head Unit, with a
+  real car connecting, in the taller window, off the route, or away from a GPX track.
 - The car overlays' one size rule (`CarScale`, SPEC 10.6): the arrow, the road pill, the limit
   sign, the pins, the bubbles, the glyphs and the credit at 0.6 times the surface's density. Seen
   in Gearslip's car preview on an emulator at 720 by 825 and 120 dpi, 800 by 480 and 160 dpi, and

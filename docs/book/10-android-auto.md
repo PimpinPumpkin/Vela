@@ -245,6 +245,12 @@ itself loads again as at a launch, when the car disconnects or on "Show map here
 lasts for the session (`CarBridge.session` counts them). With the map screen gone, the drive's
 keep-screen-on flag goes too, and the phone's screen times out as usual.
 
+Vela opens no mini map while a car is connected, but one opened by the drive before the car
+connected stays open. The whole card does not fit that window, and a tap on it reaches the
+system's window controls, never the card's button. So there the card is compact: the car glyph,
+then the next turn's glyph, its distance and the road it enters, as the mini map names it, with no
+button. Opening the window brings back the whole card.
+
 On a Pixel 4a through the Desktop Head Unit, on a demo drive from Davis to Sacramento with the
 phone's screen on, the car's live map held a median 57 frames a second with the card up, against
 58 with the screen off. With the phone's map drawing beside it the median was 52 over the drive and

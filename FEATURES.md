@@ -283,7 +283,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   during a drive, with the turn in large type on black; a tap or the power button brings back the
   map.
 - A notification, a picture-in-picture mini map and, on Android 16, a live update carry the drive in
-  the background. The mini map does not open while a car screen shows Vela.
+  the background. The mini map does not open while a car screen shows Vela, and one already open
+  shows the next turn in place of its map.
 - "Turn card in the mini map" sets the mini map's layout.
 - If the app is closed mid-drive, the next launch offers to resume. The resumed drive keeps its
   stops and records into the same trip.

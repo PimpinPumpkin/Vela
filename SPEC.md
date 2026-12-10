@@ -9637,7 +9637,8 @@ reuses it.
 - Picture-in-picture: everything after the map call is inside one `if (!pipUi)` gate. The map's
   compass and all gestures are off in PiP, because the system's taps on the window reach the map
   as gestures and detach the follow camera. No PiP while a car session is up
-  (`CarBridge.liveState`): the phone's map would render beside the car's. Both PiP layouts name
+  (`CarBridge.liveState`): the phone's map would render beside the car's. A window already open
+  when a session starts stays and shows the car card's compact form (10.6). Both PiP layouts name
   the turn by the road it enters (`pipRoad`): `Maneuver.road`, shortened, as the card and the
   voice name it, else the route number. Off the route both lead as the turn card does
   (`CardSteps.lead`): the refresh glyph and "Rerouting", or the no-signal glyph, "No signal" and
@@ -10552,7 +10553,13 @@ car does not gray Vela out while in gear.
   ringed at its visible height (`DpadRingBox`, 10.3), which brings the map back until that session
   ends (`CarBridge.session` counts sessions). Back during a drive asks to end it, as on the map;
   with no drive it goes to the system, as on the bare map. The card's Back stands down while
-  Settings is over it. When the session ends the map comes back by itself. The
+  Settings is over it. A drive's picture-in-picture window open when the session starts stays
+  open, and in it the card is compact (`CarPhonePip`): the whole card does not fit a window of
+  about 150 by 200 dp, and the window's content takes no taps. It shows the car glyph, then what
+  the card leads with, smaller: the turn's glyph, its distance and the road it enters as the mini
+  map names it (`pipRoad`, else the instruction), or off the route why and where the route is. With
+  no drive it shows the car glyph and "Vela is on your car screen". It has no "Show map here";
+  opening the window shows the whole card. When the session ends the map comes back by itself. The
   map's saveable state is kept for its return (`rememberSaveableStateHolder`); the map view is
   built again, as at a launch. The map keys are off with it (`MapKeys.mapShowing`), so a key reaches
   the card's button. Settings > Android Auto > "Show the map on the phone too"
