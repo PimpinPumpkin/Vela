@@ -185,7 +185,7 @@ style layers, so they move with the map in the same frame:
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of its
   arrow. Settings > Navigation "Turn arrows" turns them off here too.
-- From zoom 13.5, lights and stop signs as the phone's glyphs, sized to the screen and the zoom,
+- From zoom 13.5, lights and stop signs as the phone's glyphs, sized by the car's density and the zoom,
   and dots for level crossings, speed humps and cameras. With no route, the plate cameras in view
   when "Surveillance cameras" is on, read for an area larger than the view and read again as the
   view leaves it, as the phone's map does.
@@ -195,7 +195,7 @@ result pins and one credit line, `© OpenStreetMap`, are a view over the map, pa
 canvas code the snapshots use. The library's own logo and attribution are off. The limit sign
 shows while navigating and on the map-only landing, and the speed badge beside it when "Your
 speed on the car screen" is on, unless Settings > Navigation "Show speed and speed limit" is off.
-Both scale with the screen.
+All of them are sized by the car's density ([Framing and following](#framing-and-following)).
 
 The map moves on a frame loop that runs only while something moves: the car, an easing camera,
 a fling. A parked car, or a map left alone, draws nothing. The easing is the snapshot loop's, a
@@ -331,7 +331,16 @@ the drive screen has replaced the preview, and acting on it would keep the drive
 in the preview's framing.
 Following again, the map takes back the zoom it had before the framing. The speed badge and the
 credit go in the stable area, because on a tall screen the map buttons stack
-over a corner of the visible area. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
+over a corner of the visible area.
+
+What Vela draws over the map (the arrow, the road pill, the limit sign and speed badge, the
+result pins and destination, the time bubbles, the light and stop-sign glyphs and the credit)
+has one size rule, `CarScale`: 0.6 times the surface's density, the way the host's own cards
+follow it. A host that lends a 120 dpi surface gets them at three quarters of their 160 dpi size,
+as its cards are. At one density the screen's size changes nothing, except that a screen under
+480 dp on its short side takes them smaller in proportion. At 160 dpi the pill and the limit
+sign come out near Google's. The route line, its turn arrows and the map itself stay in surface
+pixels. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
 zoom 0). The 256 px figure doubles the offset and drops the arrow off the bottom edge.
 
 The view is heading-up when it follows the car: during a drive, on the map-only landing parked
@@ -349,8 +358,8 @@ too low. `CarFraming.targetOffset` solves MapLibre's perspective for the ground 
 the arrow on the wanted row, from the camera's distance to its target (half the height over the
 tangent of half the field of view, 36.87 degrees).
 
-The arrow is the phone's puck bitmap, an eighth of the screen's short side times the Arrow size
-setting. On the tilted drive map it lies on the road, squashed by the tilt as the phone's arrow
+The arrow is the phone's puck bitmap, sized like the rest of the overlays (below) times the
+Arrow size setting. On the tilted drive map it lies on the road, squashed by the tilt as the phone's arrow
 is. It rides the phone's between-fix estimator (`FollowEstimator`) and snaps to the route
 when a fix is within `SNAP_MAX_M` (40 m) of it. Heading is the GPS course when you move faster
 than `STOPPED_MPS` (1 m/s) and the bearing accuracy is 45 degrees or better; a fix wider than

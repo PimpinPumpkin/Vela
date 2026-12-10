@@ -677,9 +677,6 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val ARROW_EDGE = "#1A1470"
         const val TEXELS = 256
         const val HEAD_PAD = 2
-        const val DEST_R = 13f
-        const val DEST_RING = 4f
-        const val DEST_DOT = 4.5f
 
         val COPIES = listOf(L_AHEAD, L_AHEAD_B, L_PIECE, L_PIECE_B)
         val AHEAD_LAYERS = listOf(L_AHEAD, L_AHEAD_B)
@@ -692,8 +689,8 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         val DEST = listOf(L_DEST_RING, L_DEST_DOT)
     }
 
-    private val k = r.badgeScale()
-    private val shortSide = minOf(r.surfaceWidth(), r.surfaceHeight())
+    // The overlay scale ([CarScale]) for the marks: the dots, the glyphs and the destination.
+    private val k = r.scale()
 
     // What is up, by identity.
     private var mode = -1 // 0 none, 1 drive, 2 preview
@@ -737,7 +734,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         r.poiMarkers().forEach { (id, b) -> style.addImage(id, b) }
 
         fun hidden(l: Layer) = l.apply { setProperties(PropertyFactory.visibility(Property.NONE)) }
-        val dotR = (shortSide / 90f).coerceIn(4f, 9f)
+        val dotR = (CarMapRenderer.DOT_R * k).coerceIn(3f, 12f)
+        val destR = CarMapRenderer.DEST_R * k
+        val destRing = CarMapRenderer.DEST_RING * k
         val made: Map<String, Layer> = mapOf(
             L_OTHERS to line(L_OTHERS, SRC_OTHERS, CarMapRenderer.OTHER_ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.OTHER_GRAY)),
             L_PREVIEW to line(L_PREVIEW, SRC_PREVIEW, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.ROUTE_BLUE)),
@@ -746,9 +745,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             L_AHEAD_B to line(L_AHEAD_B, SRC_AHEAD_B, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(trafficColor())),
             L_PIECE to line(L_PIECE, SRC_PIECE, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(gradient(listOf(CarLiveMath.PieceStep(0.0, 0))))),
             L_PIECE_B to line(L_PIECE_B, SRC_PIECE_B, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(gradient(listOf(CarLiveMath.PieceStep(0.0, 0))))),
-            L_ARROW_EDGE to line(L_ARROW_EDGE, SRC_ARROW_LINES, CarMapRenderer.ARROW_EDGE_PX * k).withProperties(PropertyFactory.lineColor(ARROW_EDGE)),
-            L_ARROW_HEAD_EDGE to head(L_ARROW_HEAD_EDGE, IMG_HEAD_EDGE, CarMapRenderer.ARROW_HEAD_GROW_PX * k + HEAD_PAD),
-            L_ARROW_BODY to line(L_ARROW_BODY, SRC_ARROW_LINES, CarMapRenderer.ARROW_BODY_PX * k).withProperties(PropertyFactory.lineColor("#FFFFFF")),
+            L_ARROW_EDGE to line(L_ARROW_EDGE, SRC_ARROW_LINES, CarMapRenderer.ARROW_EDGE_PX).withProperties(PropertyFactory.lineColor(ARROW_EDGE)),
+            L_ARROW_HEAD_EDGE to head(L_ARROW_HEAD_EDGE, IMG_HEAD_EDGE, CarMapRenderer.ARROW_HEAD_GROW_PX + HEAD_PAD),
+            L_ARROW_BODY to line(L_ARROW_BODY, SRC_ARROW_LINES, CarMapRenderer.ARROW_BODY_PX).withProperties(PropertyFactory.lineColor("#FFFFFF")),
             L_ARROW_HEAD to head(L_ARROW_HEAD, IMG_HEAD, HEAD_PAD.toFloat()),
             L_CORRIDOR_DOTS to CircleLayer(L_CORRIDOR_DOTS, SRC_CORRIDOR).withProperties(
                 PropertyFactory.circleRadius(dotR),
@@ -762,15 +761,15 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             L_LIGHTS to glyph(L_LIGHTS, CarMapRenderer.KIND_LIGHT, IMG_LIGHT, r.lightBitmap().height, CarMapRenderer.LIGHT_TALL),
             // The destination: a red dot with a white ring and a white center, the ring centered on its edge.
             L_DEST_RING to CircleLayer(L_DEST_RING, SRC_DEST).withProperties(
-                PropertyFactory.circleRadius(DEST_R - DEST_RING / 2f),
+                PropertyFactory.circleRadius(destR - destRing / 2f),
                 PropertyFactory.circleColor("#ea4335"),
                 PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleStrokeWidth(DEST_RING),
+                PropertyFactory.circleStrokeWidth(destRing),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
             ),
             L_DEST_DOT to CircleLayer(L_DEST_DOT, SRC_DEST).withProperties(
-                PropertyFactory.circleRadius(DEST_DOT),
+                PropertyFactory.circleRadius(CarMapRenderer.DEST_DOT * k),
                 PropertyFactory.circleColor("#FFFFFF"),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
@@ -1019,7 +1018,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         PropertyFactory.iconImage(img),
         PropertyFactory.iconSize(Expression.interpolate(
             Expression.linear(), Expression.zoom(),
-            *CarLiveMath.glyphSizeStops(shortSide, bitmapPx, tall).map { (z, s) -> Expression.stop(z, s) }.toTypedArray(),
+            *CarLiveMath.glyphSizeStops(k, bitmapPx, tall).map { (z, s) -> Expression.stop(z, s) }.toTypedArray(),
         )),
         PropertyFactory.iconAllowOverlap(true),
         PropertyFactory.iconIgnorePlacement(true),
@@ -1082,8 +1081,8 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
      * and set back by as much (the layer's offset).
      */
     private fun headBitmap(edge: Boolean): android.graphics.Bitmap {
-        val wBody = CarMapRenderer.ARROW_HEAD_PX * k
-        val grow = if (edge) CarMapRenderer.ARROW_HEAD_GROW_PX * k else 0f
+        val wBody = CarMapRenderer.ARROW_HEAD_PX
+        val grow = if (edge) CarMapRenderer.ARROW_HEAD_GROW_PX else 0f
         val half = wBody / 2f + grow
         val tall = (wBody / 2f) / kotlin.math.tan(Math.toRadians(37.0)).toFloat() + grow * 1.6f
         val bw = kotlin.math.ceil(2 * half + 2 * HEAD_PAD).toInt()

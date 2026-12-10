@@ -304,11 +304,11 @@ class CarLiveMathTest {
     }
 
     @Test fun `glyph sizes follow the snapshot's sign size by zoom`() {
-        val stops = CarLiveMath.glyphSizeStops(720, 46)
+        val stops = CarLiveMath.glyphSizeStops(0.6f, 46)
         assertEquals(13.5f, stops.first().first, 0f)
         assertEquals(18.0f, stops.last().first, 0f)
-        for ((z, size) in stops) assertEquals(CarMapRenderer.controlGlyphPx(720, z.toDouble()) / 46f, size, 1e-6f)
-        val tall = CarLiveMath.glyphSizeStops(720, 60, CarMapRenderer.LIGHT_TALL)
-        assertEquals(CarMapRenderer.controlGlyphPx(720, 15.5) * CarMapRenderer.LIGHT_TALL / 60f, tall.first { it.first == 15.5f }.second, 1e-6f)
+        for ((z, size) in stops) assertEquals(CarMapRenderer.controlGlyphPx(0.6f, z.toDouble()) / 46f, size, 1e-6f)
+        val tall = CarLiveMath.glyphSizeStops(0.6f, 60, CarMapRenderer.LIGHT_TALL)
+        assertEquals(CarMapRenderer.controlGlyphPx(0.6f, 15.5) * CarMapRenderer.LIGHT_TALL / 60f, tall.first { it.first == 15.5f }.second, 1e-6f)
     }
 }

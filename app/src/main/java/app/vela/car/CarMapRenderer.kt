@@ -209,20 +209,22 @@ class CarMapRenderer(
         const val LIGHT_TALL = 1.4f
 
         /**
-         * A stop sign's size on a car screen whose short side is [shortSidePx], at [zoom]: a
-         * twentieth of the short side, so wider than the 20 px route line on the 720 px and
-         * 480 px profiles, scaled with zoom the way the phone scales them (`controlsSize`: about
-         * 0.7 at 14, 1 at 15.5, 1.3 at 17) and kept between 16 and 56 px.
+         * A stop sign's size at the overlay scale [scale] ([CarScale]), at [zoom]: [GLYPH_PX]
+         * times the scale (24 px at 160 dpi, wider than the 20 px route line), scaled with zoom
+         * the way the phone scales them (`controlsSize`: about 0.7 at 14, 1 at 15.5, 1.3 at 17)
+         * and kept between 10 and 64 px.
          */
-        fun controlGlyphPx(shortSidePx: Int, zoom: Double): Float {
+        fun controlGlyphPx(scale: Float, zoom: Double): Float {
             val k = when {
                 zoom <= 14.0 -> 0.7
                 zoom >= 17.0 -> 1.3
                 zoom <= 15.5 -> 0.7 + (zoom - 14.0) / 1.5 * 0.3
                 else -> 1.0 + (zoom - 15.5) / 1.5 * 0.3
             }
-            return (shortSidePx / 20f * k.toFloat()).coerceIn(16f, 56f)
+            return (GLYPH_PX * scale * k.toFloat()).coerceIn(10f, 64f)
         }
+        /** A stop sign's size at scale 1 and z15.5. */
+        const val GLYPH_PX = 40f
         const val STOPPED_MPS = 1.0   // below this, treat as parked: don't trust GPS-course noise
         /** Lights, signs and camera dots draw from this zoom in. */
         const val CORRIDOR_MIN_ZOOM = 13.5
@@ -238,11 +240,21 @@ class CarMapRenderer(
         const val FLING_TAU_S = 0.35  // a fling's speed falls to a third in this long
         const val FLING_STOP_PX_S = 40.0 // and stops below this
         /** A turn arrow's indigo edge and white body, its head's width and the edge's growth, in
-         *  px at the speed badge's scale ([badgeScale]) 1. */
-        const val ARROW_EDGE_PX = 15f
-        const val ARROW_BODY_PX = 11f
-        const val ARROW_HEAD_PX = 22f
-        const val ARROW_HEAD_GROW_PX = 2.5f
+         *  surface pixels at every size, as the route line they sit in. */
+        const val ARROW_EDGE_PX = 13f
+        const val ARROW_BODY_PX = 9.5f
+        const val ARROW_HEAD_PX = 19f
+        const val ARROW_HEAD_GROW_PX = 2.2f
+        /** Sizes over the map at overlay scale 1 ([CarScale]): the arrow's square, a result pin's
+         *  radius, the destination's radius, ring and center, the credit's text, a corridor dot's
+         *  radius. */
+        const val PUCK_PX = 100f
+        const val PIN_R = 28f
+        const val DEST_R = 22f
+        const val DEST_RING = 6.5f
+        const val DEST_DOT = 7.5f
+        const val CREDIT_PX = 18f
+        const val DOT_R = 9f
         /** The route line: the phone's blue ahead, gray where driven, gray alternates, px. */
         const val ROUTE_PX = 20f
         const val DRIVEN_PX = 18f
@@ -290,9 +302,9 @@ class CarMapRenderer(
             .take(200)
     }
 
-    /** The speed badge's scale: its radius, a 18th of the shorter side, 22 to 46 px, over 46. The
-     *  arrows, the pill and the bubbles follow it. */
-    internal fun badgeScale(): Float = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f
+    /** The overlay scale on this surface ([CarScale]): the arrow, the badge and sign, the pill,
+     *  the pins, the bubbles, the glyphs and the credit are drawn at it. */
+    internal fun scale(): Float = CarScale.of(width, height, mapDpi())
 
     private fun navigating() = navSession.state.value.navigating
 
@@ -430,7 +442,7 @@ class CarMapRenderer(
     /** A time bubble over its point on the route, skipped where the host's cards cover it. */
     private fun drawTimeBubble(canvas: Canvas, proj: CarProjector, b: TimeBubble) {
         val pt = project(proj, b.at) ?: return
-        val k = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f // the speed badge's scale
+        val k = scale()
         bubbleText.textSize = 24f * k
         bubbleText.color = if (b.picked) Color.WHITE else Color.parseColor("#202124")
         bubbleFill.color = if (b.picked) Color.parseColor("#1f6feb") else Color.WHITE
@@ -449,7 +461,7 @@ class CarMapRenderer(
     private val otherRoutePaint = strokePaint(OTHER_GRAY, OTHER_ROUTE_PX)
     private val pausedPaint = strokePaint(PAUSED_LAVENDER, ROUTE_PX) // the phone's paused-drive lavender
     private val pinFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#ea4335") }
-    private val pinRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f }
+    private val pinRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE }
     private val pinDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val bgPaint = Paint().apply { color = Color.parseColor("#0f1420") }
     // Traffic colors (match the phone route line): free-flow blue → amber → red.
@@ -1755,23 +1767,21 @@ class CarMapRenderer(
     // changes. Settings > Navigation "Turn arrows" turns them off here too.
     private var arrowsFor: Pair<Route, Int>? = null
     private var arrows: List<app.vela.core.nav.TurnArrowGeometry.Arrow> = emptyList()
-    private val arrowEdge = strokePaint("#1A1470", 15f)
-    private val arrowBody = strokePaint("#FFFFFF", 11f)
+    private val arrowEdge = strokePaint("#1A1470", ARROW_EDGE_PX)
+    private val arrowBody = strokePaint("#FFFFFF", ARROW_BODY_PX)
     private val headEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A1470"); style = Paint.Style.FILL }
     private val headBody = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
 
     private fun drawTurnArrows(canvas: Canvas, proj: CarProjector, st: NavSession.State) {
         val arrows = currentArrows(st)
-        val k = badgeScale()
-        arrowEdge.strokeWidth = ARROW_EDGE_PX * k; arrowBody.strokeWidth = ARROW_BODY_PX * k
         for (a in arrows) {
             if (a.points.size < 2) continue
             val path = pathOf(proj, a.points, a.points.indices)
             canvas.drawPath(path, arrowEdge)
             val end = project(proj, a.points.last()) ?: run { canvas.drawPath(path, arrowBody); continue }
             val back = project(proj, a.points.last().destinationPoint(app.vela.core.nav.TurnArrowGeometry.HEAD_CHORD_M, a.endBearingDeg + 180.0))
-            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX * k) }
-            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX * k, grow = ARROW_HEAD_GROW_PX * k) }
+            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX) }
+            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX, grow = ARROW_HEAD_GROW_PX) }
             headOut?.let { canvas.drawPath(it, headEdge) }
             canvas.drawPath(path, arrowBody)
             head?.let { canvas.drawPath(it, headBody) }
@@ -1798,15 +1808,17 @@ class CarMapRenderer(
 
     private fun drawResultPin(canvas: Canvas, proj: CarProjector, at: LatLng, n: Int) {
         val pt = project(proj, at) ?: return
-        drawNumberedPin(canvas, pt.x, pt.y, 17f, n)
+        drawNumberedPin(canvas, pt.x, pt.y, PIN_R * scale(), n)
     }
 
     /** The destination: a red dot with a white ring, where the route ends. */
     private fun drawDestination(canvas: Canvas, proj: CarProjector, at: LatLng) {
         val pt = project(proj, at) ?: return
-        canvas.drawCircle(pt.x, pt.y, 13f, pinFill)
-        canvas.drawCircle(pt.x, pt.y, 13f, pinRing)
-        canvas.drawCircle(pt.x, pt.y, 4.5f, pinDot)
+        val k = scale()
+        pinRing.strokeWidth = DEST_RING * k
+        canvas.drawCircle(pt.x, pt.y, DEST_R * k, pinFill)
+        canvas.drawCircle(pt.x, pt.y, DEST_R * k, pinRing)
+        canvas.drawCircle(pt.x, pt.y, DEST_DOT * k, pinDot)
     }
 
     /** The line through [poly]'s [range], cut where it passes behind the snapshot's camera: a
@@ -1862,24 +1874,20 @@ class CarMapRenderer(
      *  the visible area only when no usable stable area was reported. */
     private fun drawAttribution(canvas: Canvas) {
         val vis = safeArea()
-        attributionPaint.textSize = (minOf(width, height) / 45f).coerceIn(9f, 14f)
-        canvas.drawText(ATTRIBUTION, vis.left + 8f, vis.bottom - 8f, attributionPaint)
+        val k = scale()
+        attributionPaint.textSize = (CREDIT_PX * k).coerceAtLeast(8f)
+        canvas.drawText(ATTRIBUTION, vis.left + 13f * k, vis.bottom - 13f * k, attributionPaint)
     }
 
     private fun drawPuck(canvas: Canvas, proj: CarProjector, camUsed: Double, tiltDeg: Double, here: LatLng?) {
         puckDrawn = false
         if (here == null) return
         val pt = project(proj, here) ?: return
-        // Sized to the SCREEN, not a fixed pixel count: a fixed 22 px radius was a fifth of the
-        // height of a 480 px head unit (user 2026-09-19, "the puck on the car stereo is huge").
-        // A fortieth of the short side reads like the phone's puck (about 5% of the screen).
-        // Settings > Navigation > Puck size (PuckStyle) scales it the same way it scales the phone's.
-        // The phone's puck bitmap (disc, shadow, chevron), not a chevron of the car's own; the
-        // bitmap's arrow points up, so it turns by the heading against the camera's bearing:
-        // straight up in heading-up nav, by the course in a north-up view. An eighth of the
-        // short side, about what the phone draws relative to its width (user 2026-09-22: the
-        // fortieth-based size read too small on the car), times the Settings puck size.
-        val px = (minOf(width, height) / 8f * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(24, 220)
+        // The phone's puck bitmap (disc, shadow, chevron), turned by the heading against the
+        // camera's bearing: straight up in heading-up nav, by the course in a north-up view.
+        // PUCK_PX at the overlay scale (CarScale, 60 px at 160 dpi), times Settings > Navigation
+        // > Puck size (PuckStyle), as on the phone.
+        val px = (PUCK_PX * scale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
         val key = app.vela.ui.PuckStyle.key()
         val bmp = puckBitmap?.takeIf { puckBitmapPx == px && puckBitmapKey == key } ?: android.graphics.Bitmap.createScaledBitmap(
             app.vela.ui.map.navPuckBitmap(scale = 1f), px, px, true,
@@ -1943,11 +1951,10 @@ class CarMapRenderer(
         // surface's corner: the template's map action strip (overview, zoom) sits over the
         // surface's bottom right, and the badge drew under it (user 2026-09-22, stock Pixel 9). Scaled like the puck so a small unit keeps room.
         val vis = safeArea()
-        // Sized with the screen, text and the limit sign included (issue #817): on a small unit
-        // the badge and the sign at their old fixed sizes took more of the screen than the
-        // template's own bars. 46 px radius is the old look, kept on a 720 px screen and up.
-        val rad = (minOf(width, height) / 18f).coerceIn(22f, 46f)
-        val k = rad / 46f
+        // Sized by the overlay scale (CarScale), text and the limit sign included, as the host
+        // sizes its own cards (issue #817).
+        val k = scale()
+        val rad = 46f * k
         badgeNum.textSize = 42f * k; badgeUnit.textSize = 18f * k
         limitNum.textSize = 36f * k; limitWord.textSize = 13f * k
         limitRing.strokeWidth = 7f * k; limitEdge.strokeWidth = 3f * k
@@ -1959,15 +1966,15 @@ class CarMapRenderer(
         val rectSign = app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)
         val hw = if (rectSign) 34f * k else 42f * k // the sign's half width and half height
         val hh = if (rectSign) 44f * k else 42f * k
-        val cx = vis.right - rad - 16f
-        val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 16f - hw
+        val cx = vis.right - rad - 27f * k
+        val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 27f * k - hw
         val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f)
         val left = if (limit != null) lx - hw else cx - rad
-        var cy = vis.bottom - rad - 20f
+        var cy = vis.bottom - rad - 33f * k
         val gap = 8f * k
         if (puckDrawn && left < puckBox.right + gap && vis.right > puckBox.left - gap &&
             cy + half > puckBox.top - gap && cy - half < puckBox.bottom + gap
-        ) cy = maxOf(vis.top + half + 8f, puckBox.top - gap - half)
+        ) cy = maxOf(vis.top + half + 13f * k, puckBox.top - gap - half)
         if (badge) {
             canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
@@ -2005,14 +2012,14 @@ class CarMapRenderer(
         if (app.vela.ui.RoadLabel.mode.value == app.vela.ui.RoadLabel.OFF) return
         val road = CarRoadName.forPill(navSession.state.value) ?: return
         val vis = safeArea()
-        val k = (minOf(width, height) / 18f).coerceIn(22f, 46f) / 46f // the speed badge's scale
+        val k = scale()
         roadText.textSize = 26f * k
         val padX = 18f * k
         // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at k = 1.
-        val reserve = 200f * k + 16f
+        val reserve = 227f * k
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
-        val minX = vis.left + 16f
+        val minX = vis.left + 27f * k
         val maxX = vis.right - reserve
         fun fit(nameRoom: Float, refRoom: Float) = road.fit(nameRoom, refRoom, roadText::measureText) {
             android.text.TextUtils.ellipsize(road.text, roadText, nameRoom, android.text.TextUtils.TruncateAt.END).toString()
@@ -2021,7 +2028,7 @@ class CarMapRenderer(
         var w = roadText.measureText(text) + 2f * padX
         val h = 46f * k
         var cx = minOf(vis.exactCenterX(), maxX - w / 2f)
-        val bottom = vis.bottom - 20f
+        val bottom = vis.bottom - 33f * k
         roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
         val gap = 8f * k
         if (puckDrawn && RectF.intersects(roadPillRect, RectF(puckBox.left - gap, puckBox.top - gap, puckBox.right + gap, puckBox.bottom + gap))) {
@@ -2073,7 +2080,7 @@ class CarMapRenderer(
         val box = viewBox
         if (box != null && !box.contains(at)) return
         val pt = project(proj, at) ?: return
-        val r = (minOf(width, height) / 90f).coerceIn(4f, 9f)
+        val r = (DOT_R * scale()).coerceIn(3f, 12f)
         glyphFill.color = color
         canvas.drawCircle(pt.x, pt.y, r, glyphFill)
         canvas.drawCircle(pt.x, pt.y, r, glyphRing)
@@ -2124,7 +2131,7 @@ class CarMapRenderer(
     private fun drawCorridor(canvas: Canvas, proj: CarProjector) {
         if (zoom < CORRIDOR_MIN_ZOOM) return
         val box = viewBox
-        val signPx = controlGlyphPx(minOf(width, height), zoom)
+        val signPx = controlGlyphPx(scale(), zoom)
         fun glyph(at: LatLng, bmp: android.graphics.Bitmap, h: Float) {
             if (box != null && !box.contains(at)) return
             val pt = project(proj, at) ?: return

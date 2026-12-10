@@ -10303,9 +10303,9 @@ car does not gray Vela out while in gear.
   At either position the pill can close the gap between a known route prefix and its number,
   then show one complete sign from a list of known signs. A signed direction stays separate
   from a letter in the number (`I-35 W`, `I-35W`). A ref that still does not fit is left out.
-  The minimum text room at either position is 60 px times the speed badge scale. On an 800 by
-  480 surface, a 319 px stable area falls below the floor; 320 px leaves 35.25 px centered
-  or 151.19 px for a whole ref with the arrow clear. The cluster gets the full label as
+  The minimum text room at either position is 60 px times the overlay scale (`CarScale`, The
+  map, below). At 160 dpi a stable area under 330 px wide falls below the floor; 330 px leaves
+  36 px centered or 156 px for a whole ref with the arrow clear. The cluster gets the full label as
   `Trip.currentRoad`. The
   turn after the next is the next step only by the phone's "then" rule
   (`ManeuverMapper.thenShown`: within `COMPOUND_M`, 500 m, of the turn, and the turn within the
@@ -10494,6 +10494,21 @@ The map:
 - The puck, the preview's time bubbles, the result pins, the speed badge and limit sign, the road
   pill and the credit are an overlay view over the map, drawn by the snapshot path's canvas code
   with the map's projection and `FrontClip`.
+- What Vela draws over the car map has one size rule, `CarScale`, as the host's own cards follow
+  its density: each size is written for scale 1 and drawn at `UNIT` (0.6) times the surface's
+  density (its dpi over 160). A surface under `MIN_SHORT_DP` (480 dp) on its short side takes
+  them smaller in proportion, and the scale is held between 0.4 and 1.5. At 160 dpi, whatever
+  the screen's size, the road pill is 27.6 px tall with 15.6 px text and the US limit sign 41 by
+  53 px, near Google's car screen (a 25 px pill, a 42 by 46 px sign at 800 by 480 and 1280 by 720
+  on the Desktop Head Unit); a 720 by 825 surface lent at 120 dpi takes 0.45 and a 1920 by 720
+  one at 240 dpi 0.9. At scale 1: the arrow's square `PUCK_PX` (100, times the Arrow size
+  setting, at least 16 px), a result pin's radius `PIN_R` (28), the destination's `DEST_R` (22)
+  with a 6.5 px ring and a 7.5 px center, the credit's text `CREDIT_PX` (18, at least 8 px), a
+  corridor dot's radius `DOT_R` (9, held between 3 and 12 px), the time bubbles' 24 px text, and
+  the stop sign below. The route line, its turn arrows (a 13 px indigo edge, a 9.5 px white body
+  and a 19 px head) and the basemap stay in surface pixels: the map's pixel ratio is 1. Scaled by
+  the screen's short side in pixels, the pill and the sign drew larger than the host's cards on
+  a 120 dpi surface and smaller on a 240 dpi one.
 - The live map falls back to snapshots for the rest of the session when building or attaching it
   throws, when it has drawn no frame `FIRST_FRAME_MS` (6 s) after it started (a style still
   loading gets up to `STYLE_WAIT_MS`, 20 s), or when MapLibre reports a render error or a failed
@@ -10690,14 +10705,12 @@ The map:
   leaves the box's middle half (`serves`). The view is the ground at the frame's corners
   (`CarViewBox.around`), the snapshot's or the live map's projection. The live map puts them in
   its corridor layer, shown with no route and no preview. A stop sign is
-  `controlGlyphPx`: a twentieth of the screen's short side, scaled with zoom as the phone
-  scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 16 and 56 px; a light is
-  `LIGHT_TALL` (1.4) times that tall.
+  `controlGlyphPx`: `GLYPH_PX` (40) times the overlay scale, 24 px at 160 dpi, scaled with zoom
+  as the phone scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 10 and 64 px; a
+  light is `LIGHT_TALL` (1.4) times that tall.
 - The speed badge and the limit sign draw during a drive and on the map-only landing
-  (`setDriveScreen`), with `SpeedDisplay` on. They scale with the screen (issue #817): the
-  badge's radius is a 18th of the shorter side, 22 to 46 px, and the text, the sign and its
-  strokes follow by the same factor, so on an 800 by 480 unit they are three fifths of the old
-  fixed size and at 828 px and up the old size. They sit in the bottom right of the host's stable
+  (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the overlay scale (issue #817):
+  the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the host's stable
   area, clear of the map buttons, and move up above the arrow where they would touch it.
 
 

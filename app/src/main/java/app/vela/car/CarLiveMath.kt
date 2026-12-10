@@ -239,11 +239,11 @@ internal object CarLiveMath {
         return out
     }
 
-    /** Zoom stops for a glyph's icon size: [CarMapRenderer.controlGlyphPx] on a screen whose short
-     *  side is [shortSidePx], times [tall], over the bitmap's [bitmapPx] height. */
-    fun glyphSizeStops(shortSidePx: Int, bitmapPx: Int, tall: Float = 1f): List<Pair<Float, Float>> =
+    /** Zoom stops for a glyph's icon size: [CarMapRenderer.controlGlyphPx] at the overlay scale
+     *  [scale] ([CarScale]), times [tall], over the bitmap's [bitmapPx] height. */
+    fun glyphSizeStops(scale: Float, bitmapPx: Int, tall: Float = 1f): List<Pair<Float, Float>> =
         (27..36).map { it / 2.0 }.map { z ->
-            z.toFloat() to CarMapRenderer.controlGlyphPx(shortSidePx, z) * tall / bitmapPx.coerceAtLeast(1)
+            z.toFloat() to CarMapRenderer.controlGlyphPx(scale, z) * tall / bitmapPx.coerceAtLeast(1)
         }
 }
 

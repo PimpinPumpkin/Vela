@@ -524,7 +524,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   A system text-to-speech voice goes too.
 - The car map pans and pinches where the car's screen allows it, with zoom buttons on the
   landing and the route preview. A zoom stays where you put it.
-- Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
+- Traffic lights and stop signs on the car map are the phone's glyphs.
+- The arrow, the road name, the limit sign, the pins and the credit on the car map follow the
+  car screen's density, as the car's own cards and buttons do.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - With no route, the car map shows the plate cameras in view, and the speeding, speed camera and
   plate camera alerts run as in driving mode, with the phone locked and Vela never opened on it.
