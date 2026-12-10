@@ -711,16 +711,20 @@ Each says what a check would look at. Take one off the list when it has been see
   light loading cover under a day car map.
 - The car's posted limit from the phone badge's sources (`CarRoadLimit`, SPEC 10.6): seen on the
   Desktop Head Unit at 800 by 480, 1280 by 720, 1920 by 1080, the wide layout and portrait, in
-  free drive and in a drive on Covell Blvd in Davis, read from the streamed archives. Not seen: a
-  downloaded region answering on the car, the car's speeding alert reading it, the sign moving up
-  over the arrow, and a real head unit.
+  free drive and in a drive on Covell Blvd in Davis, read from the streamed archives; at 1280 by
+  720 in free drive in Dover, Delaware, with the phone app never opened, read from the downloaded
+  region (from the streamed archives with `streamLimits` 1), and the car's speeding alert spoke
+  and showed its toast from that limit. Not seen: the sign moving up over the arrow, and a real
+  head unit.
 - The car's arrival card (SPEC 10.6): seen on the Desktop Head Unit at 800 by 480, 1280 by 720,
   1920 by 1080, the wide layout and portrait, at the arrival of a drive on Covell Blvd in Davis.
   Save parking and Done were tapped at 1280 by 720, and the phone's end closed the car's card at
-  800 by 480. Not seen: a process the car started saving parking straight to the store, the card
-  with the parking button off, a drive started on the phone while the card is up, and a real
-  head unit. The host hides the card's buttons a few seconds after the arrival until the screen
-  is touched, as it hides the drive's.
+  800 by 480. At 1280 by 720 a drive started on the car with the phone app never opened, in
+  Dover, Delaware, saved parking straight to the store, the phone's map showed the spot when
+  opened, and Done on the car ended the drive on both. Not seen: the card with the parking button
+  off, a drive started on the phone while the card is up, and a real head unit. The host hides
+  the card's buttons a few seconds after the arrival until the screen is touched, as it hides the
+  drive's.
 - Search when Google refuses (SPEC 5.6, `openSearchWaitMs`, `OfflineRank.within`): on the Desktop
   Head Unit at 1280 by 720 in Davis with `searchRefusalSim`, the dial at 1 s ended a car search
   after 1001 ms with "Search isn't working right now", a typed name no longer listed a downloaded
