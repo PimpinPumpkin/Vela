@@ -534,8 +534,8 @@ Each says what a check would look at. Take one off the list when it has been see
   off-route fixes once it has reached the street or gone another way (SPEC 4.6, Rerouting,
   `StartJoin`): unit tests and a session test on a Davis fixture lot. Check a start in a lot: the
   `start:` notes, no reroute before the street, a start out the lot's far exit that does
-  reroute, and one that turns the wrong way onto the route's street, rerouted within a few
-  seconds.
+  reroute, one that turns the wrong way onto the route's street or a road beside it, rerouted
+  within a few seconds, and a deep lot that gets one quiet replan and then "Rerouting".
 - A reroute before the car has been on its route, such as a start pressed rolling on a road
   away from it, plans again with no "Rerouting" and opens the new route as a rolling start
   (SPEC 4.6, Rerouting, `startQuiet`): session tests. Check a start pressed while driving off

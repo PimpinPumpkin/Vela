@@ -546,8 +546,12 @@ object NavEngine {
         // yet: no hits, so no "Rerouting", until it is on the line moving its way, or has gone
         // another way ([StartJoin]). A car leaving a lot drives its aisles every way at once.
         val withLine = bearingDeg != null && (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) && against(traveled) == false
+        val offLineDeg = if (bearingDeg != null && (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps)) {
+            routeBearingAt(route.polyline, cum, traveled)?.let { rb -> kotlin.math.abs(((bearingDeg - rb + 540.0) % 360.0) - 180.0) }
+        } else null
         val joined = if (!state.joinPending) state else StartJoin.next(
             state, offDist, accuracyM, withLine, speedMps, route.polyline.firstOrNull()?.let { loc.distanceTo(it) } ?: 0.0,
+            offLineDeg = offLineDeg, corridorM = offRouteM,
         )
         val joinPending = joined.joinPending
         val offHits = when {
@@ -1205,6 +1209,7 @@ object NavEngine {
             joinStartM = joined.joinStartM,
             joinJudged = joined.joinJudged,
             joinOnStreet = joined.joinOnStreet,
+            joinWrong = joined.joinWrong,
             passHits = passHits,
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,

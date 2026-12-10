@@ -517,16 +517,21 @@ seconds without reaching it, 300 m farther from where the route starts than wher
 40 m farther from the line than it had come at 8 m/s (18 mph) or more, or 90 m farther at any
 speed. A car started on the street itself, or already rolling at road speed, is on its route
 from the first fix, so one pointing the wrong way is rerouted as before; a first fix too wide to
-place (over 20 m) decides nothing, so a car at the curb is not taken for one in a lot. Each
-number is a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps`,
-`startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`).
+place (over 20 m) decides nothing, so a car at the curb is not taken for one in a lot, and only
+the first five fixes are taken as where the car started. A car driving the other way along a
+road beside the route's street, inside the off-route corridor at 5 m/s or more, is on a wrong way
+after two fixes; a lot's exit lane meets the street square on and does not count. Each number is
+a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps`,
+`startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`, `startJoinFirstFixes`,
+`startJoinWrongFixes`, `startJoinWrongDeg`).
 
 Until the car has been on its route, a reroute in the first 100 fixes or so is a quiet replan, as
 for a start far from the route: no chime, no "Rerouting" and no buzz. The new route opens the way
 a rolling start does: "Continue on" the road, or the next turn with its distance, never the
 drive's opener again. A car already rolling when Start was pressed, on a road away from a route
-planned a moment before, gets its new route without being told it is rerouting. Once it has been
-on the route, leaving it says "Rerouting" (dial `startQuiet`).
+planned a moment before, gets its new route without being told it is rerouting. A start gets one
+such replan, with no fresh grace: a car still off the route it gave hears "Rerouting" next. Once
+it has been on the route, leaving it says "Rerouting" (dial `startQuiet`).
 
 Going off route asks for a reroute. `NavSession.rerouteGate` decides whether it starts:
 
