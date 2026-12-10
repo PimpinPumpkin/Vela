@@ -8952,7 +8952,11 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   turns, "toward" was misheard in 34 of 56 renders as a phrase of its own, 5 of 56 with the
   comma kept inside one phrase (`towardJoin`), and 4 of 56 with no comma, where four renders ran
   "East toward" together as "eastward". The phrase with the comma keeps the beat: 4.23 s a line
-  on average against 4.33 s split and 3.80 s with no comma.
+  on average against 4.33 s split and 3.80 s with no comma. The same test on the seven fixture
+  lines that open with a distance or "At the ..." clause: the instruction's first word was
+  misheard in 7 of 56 renders as a phrase of its own ("keep" as "heap" in 5 of 8 on one line),
+  and in none of 56 inside one phrase with the comma. Those clauses stay split: the distance
+  clause is a kept phrase (`SpokenPieces`), so a line needs to render only its instruction.
 - Two threads: the `piper-tts` worker renders (spoken lines and prepared ones, one engine call at
   a time) and `piper-say` plays the spoken lines in the order asked and owns the `AudioTrack`.
   A line whose audio was prepared goes straight to `piper-say` and never waits for the worker; a

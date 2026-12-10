@@ -310,6 +310,10 @@ Small items, one pull request each.
   case) and guesses names by rule. Next: a word list from CMUdict and the region bakes, handed to
   eSpeak as inline phonemes (SPEC 9.1), with eSpeak kept for every word the list lacks; judged
   with `tools/pronunciation/listen_check.py` and timed on a Pixel 4a before it ships.
+- The neural voice softens the first consonant of a phrase. Said in one phrase with "In 2 miles,",
+  "keep" stopped being heard as "heap" (SPEC 9.1), but that phrase is kept rendered so a line
+  renders only its instruction. Open: a way to keep the first sound without losing the kept
+  phrase, timed on a Pixel 4a.
 - Why one basemap layer stalls a dense city. With Liberty's `poi_r20` layer drawn, New York at
   100 ft runs at 0 to 25 fps on a Pixel 4a, and at 59 with it hidden. Vela hides it over
   region archives of rev 20260923 or later (`placesOneSetRev`). Elsewhere the stall remains.
