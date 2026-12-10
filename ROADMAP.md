@@ -818,6 +818,11 @@ Each says what a check would look at. Take one off the list when it has been see
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the
   arrow in about 350 screenshots. Not seen: traffic colors on the piece, the setting changed during
   a drive, and a real head unit.
+- The limit sign over the car's list screens in a free drive (#1084, `driving` in
+  `CarMapRenderer`), and a streamed limit kept 150 m across an untagged stretch on the phone and
+  the car (`RoadLimit.STREAMED_FORGET_M`): emulator only. Check it in a car with no region
+  downloaded: the sign over search results while moving, and how long it stays on an untagged
+  side street.
 
 #### Recording and replay
 

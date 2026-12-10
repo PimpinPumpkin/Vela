@@ -4805,7 +4805,8 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
 - The streamed speed limit is read, not mounted (`data/StreamedSpeedLimit`): the tile under the
   car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest tagged line within
   20 m, twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
-  holds the last resolved streamed limit across brief untagged spans up to 150 m while moving,
+  holds the last resolved streamed limit across brief untagged spans up to 150 m
+  (`RoadLimit.STREAMED_FORGET_M`, the car's sign keeps a streamed limit as long) while moving,
   navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
   mode too, parked included. A recorded-trip replay mounts no streamed archive and keeps no
   streamed limit. Mounted as an invisible layer, every tile the tilted view covered was requested.
@@ -10572,7 +10573,8 @@ car does not gray Vela out while in gear.
   phone badge's sources in their order (4.7, Work beside the map): the routing file where a
   downloaded region holds the roads (`RoadLimit.holdsRoads`), else the streamed speed-limit
   archives. One lookup at a time, off the main thread, once the car has moved `STEP_M` (18 m);
-  a limit is kept across an untagged stretch for `FORGET_M` (300 m). The car's speeding alert
+  a limit is kept across an untagged stretch for `FORGET_M` (300 m), or 150 m for a streamed one
+  (`RoadLimit.STREAMED_FORGET_M`), as the phone's badge keeps them. The car's speeding alert
   reads the same value. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
   own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a

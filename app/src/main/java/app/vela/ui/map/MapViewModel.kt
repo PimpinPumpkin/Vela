@@ -10807,7 +10807,7 @@ class MapViewModel @Inject constructor(
                 prevKmh = before.speedLimitOverlayKmh,
                 prevHitAt = lastOverlayLimitHitLoc,
                 keepForGapAllowed = keepAllowed,
-                forgetM = 150.0,
+                forgetM = app.vela.data.RoadLimit.STREAMED_FORGET_M,
             )
         }
         lastOverlayLimitHitLoc = resolved.hitLoc

@@ -11,6 +11,10 @@ import app.vela.offline.RoutingRegion
  * ([app.vela.car.CarRoadLimit]) decide it here.
  */
 object RoadLimit {
+    /** An untagged stretch this long past the last streamed limit clears it, on the phone's badge
+     *  and the car's sign. A downloaded region's limit is kept longer (`SPEED_LIMIT_FORGET_M`). */
+    const val STREAMED_FORGET_M = 150.0
+
     /**
      * Whether a downloaded region holds the roads at [p]: a grid cell by its box, a region by its
      * own boundary, never its box. A box reaches over the neighbor (a city across the state line
