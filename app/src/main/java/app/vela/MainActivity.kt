@@ -29,8 +29,8 @@ class MainActivity : ComponentActivity() {
     /** Apply the in-app language override to this Activity's resources (no-op when following the
      *  system locale) so `stringResource` resolves in the chosen language. */
     override fun attachBaseContext(newBase: Context) {
-        // Adaptive small-screen density first (a no-op on normal screens), then the language override.
-        super.attachBaseContext(AppLocale.wrap(app.vela.ui.AdaptiveDensity.wrap(newBase)))
+        // Adaptive small-screen density (none on normal screens) and the language, as one override.
+        super.attachBaseContext(AppLocale.wrap(newBase, app.vela.ui.AdaptiveDensity.override(newBase)))
     }
 
     /** The LIVE configuration, kept for the Compose tree. The manifest declares `configChanges`

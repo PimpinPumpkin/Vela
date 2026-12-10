@@ -138,31 +138,33 @@ object AppLocale {
      *  default - the value to restore when the user goes back to following the system. */
     private var systemDefault: Locale? = null
 
-    /** Wrap a base [Context] with the chosen language so `stringResource`/`getString` resolve to it.
+    /** Wrap a base [Context] with the chosen language so `stringResource`/`getString` resolve to it,
+     *  and with [density] ([AdaptiveDensity.override]) when there is one. Both go into one override
+     *  that sets only those fields: a context made from another configuration context drops the
+     *  first one's override, and a full copy of the configuration would freeze the rest of it
+     *  (window size, orientation, font scale) as it was when the Activity was created.
      *  Reads the pref directly (it runs from `attachBaseContext`, before [init]). When FOLLOWING the
      *  system it also RESTORES `Locale.getDefault()`: `setDefault` is process-global and survived the
      *  activity re-create, so after switching Russian back to English the parking-history dates kept
      *  printing Russian months and the place scrape kept fetching hl=ru until the process died
      *  (user 2026-07-10). */
-    fun wrap(base: Context): Context {
+    fun wrap(base: Context, density: Configuration? = null): Context {
         if (systemDefault == null) systemDefault = Locale.getDefault()
         val lang = prefs(base).getString(KEY, "").orEmpty()
+        val delta = if (density != null) Configuration(density) else Configuration()
         if (lang.isBlank()) {
             systemDefault?.let { if (Locale.getDefault() != it) Locale.setDefault(it) }
             syncAcceptLanguage()
-            return base
+            return if (density != null) base.createConfigurationContext(delta) else base
         }
         val locale = Locale.forLanguageTag(lang) // handles hyphenated tags like zh-TW
         Locale.setDefault(locale)
         syncAcceptLanguage()
-        val config = Configuration(base.resources.configuration)
-        config.setLocale(locale)
-        // Force the RTL/LTR direction from the chosen locale. setLocale only auto-updates
-        // layoutDirection when the config's direction wasn't already set, but AdaptiveDensity.wrap
-        // runs first and hands over a config with an explicit (LTR) direction, so Hebrew never
-        // flipped the layout without this. MainActivity also provides the same direction to Compose.
-        config.setLayoutDirection(locale)
-        return base.createConfigurationContext(config)
+        delta.setLocale(locale)
+        // The RTL/LTR direction from the chosen locale, so Hebrew and Persian flip the layout.
+        // MainActivity also provides the same direction to Compose.
+        delta.setLayoutDirection(locale)
+        return base.createConfigurationContext(delta)
     }
 
     /** Native Google requests name the same languages the WebViews do: both read the default locale

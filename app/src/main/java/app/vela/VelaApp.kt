@@ -63,7 +63,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocale.wrap(app.vela.ui.AdaptiveDensity.wrap(base)))
+        super.attachBaseContext(AppLocale.wrap(base, app.vela.ui.AdaptiveDensity.override(base)))
     }
 
     override fun onCreate() {

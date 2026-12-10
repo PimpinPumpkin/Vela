@@ -176,10 +176,10 @@ stop. SPEC 10.4 covers the hub, the routes and the search.
 
 ### Small screens
 
-`AdaptiveDensity.wrap` runs first in both `attachBaseContext` calls (`MainActivity`, `VelaApp`).
-On a screen narrower than `MIN_WIDTH_DP` (360 dp) it lowers the density until the screen reports
+`AdaptiveDensity.override` runs in both `attachBaseContext` calls (`MainActivity`, `VelaApp`).
+On a display narrower than `MIN_WIDTH_DP` (360 dp) it lowers the density until the screen reports
 360 dp of width, so standard Material layouts fit a 240 px keypad phone. At 360 dp and above it
-returns the context untouched.
+changes nothing. SPEC 10.3 has the rule for picture-in-picture and split screen.
 
 ## Traps
 

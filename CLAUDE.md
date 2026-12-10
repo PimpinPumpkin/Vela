@@ -320,6 +320,10 @@ signed file the app fetches at launch (SPEC 11).
 - `Locale("zh-TW")` makes a bogus language. Use `Locale.forLanguageTag`.
 - Read the device locale from `Resources.getSystem()`. `Locale.getDefault()` is the in-app
   language once `AppLocale.wrap` has run.
+- `createConfigurationContext` takes an override: a `Configuration()` with only the fields to
+  change. A full copy holds the window size, density and orientation the Activity was created
+  with for its whole life (it handles rotation and picture-in-picture itself), and a context made
+  from another configuration context drops the first one's override.
 - The 12 or 24 hour clock is a device setting, not the locale. Use `Clock24` / `ClockFormat`.
 - `InputStream.readNBytes` is API 33. minSdk is 26.
 - An early `return@forEachIndexed` inside a composable lambda can crash the Compose compiler.

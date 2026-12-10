@@ -9449,10 +9449,13 @@ Google is asked in English. Hebrew and Persian lay out right to left: `MainActiv
 provides `LocalLayoutDirection` from the app locale. Vazirmatn ships as a font choice (`AppFont`).
 
 `AppLocale` holds the language (empty means follow the system) and is applied in both
-`MainActivity.attachBaseContext` and `VelaApp.attachBaseContext`. When following the system it
-also restores `Locale.setDefault` to the captured device locale: the override is process-global
-and otherwise leaves date formatting and the scrape's `hl` in the previous language. Changing
-the language calls `recreate()`.
+`MainActivity.attachBaseContext` and `VelaApp.attachBaseContext`. `AppLocale.wrap` puts the
+language and `AdaptiveDensity`'s density (10.3) into one override `Configuration` that sets only
+those fields. Everything else follows the live configuration: `configChanges` keeps the Activity
+through rotation and picture-in-picture, and a full copy would hold the window size it was created
+with. When following the system it also restores `Locale.setDefault` to the captured device
+locale: the override is process-global and otherwise leaves date formatting and the scrape's `hl`
+in the previous language. Changing the language calls `recreate()`.
 
 The directions language (`AppLocale.directions`, key `directions_language`) is empty by default,
 which means the same as the app. Set, it replaces the app language for `NavStringsRegistry`, so
@@ -10048,8 +10051,11 @@ The whole UI works with a five-key D-pad and no touchscreen.
   physical, non-virtual `SOURCE_DPAD` device. The framework's virtual input device reports
   `KEYBOARD | DPAD` on nearly every phone, and counting it breaks the search bar. A keypad phone
   with a fake touchscreen gets D-pad behavior on its first key press through `rememberDpadMode`.
-- `AdaptiveDensity.wrap`, chained first in both `attachBaseContext`s, shrinks the density so a
-  narrow screen reports `MIN_WIDTH_DP` (360 dp) of width. At 360 dp and above it does nothing.
+- `AdaptiveDensity.override`, applied in both `attachBaseContext`s with the language (9.4), shrinks
+  the density so a narrow screen reports `MIN_WIDTH_DP` (360 dp) of width. At 360 dp and above it
+  does nothing. The width it measures is the display's (the largest window it allows), so an
+  Activity re-created inside a picture-in-picture or split-screen window keeps its normal density
+  when the window grows back.
 - The search field cannot take focus until it is armed (`SearchBar.armFirst`): by OK in
   `dpadMode`, and by a tap on Android 8.x (API 26 and 27), which gives focus to the first
   focusable view when the window opens and whenever focus is cleared, in touch mode too. On the
