@@ -241,7 +241,10 @@ out at a crawl.
   when it carries what follows the roundabout, such as the next roundabout. A roundabout just
   after a town turn is that turn's "then" and has its own approach line after the corner, and
   nothing at its entry. Its own exit step right after the entry says nothing and is never the
-  "then" of a chained line.
+  "then" of a chained line. On a drive a roundabout or U-turn close after the step before it,
+  whose far prompt would come less than 12 s before its near one, says only the near one: both
+  carry the distance, and "In 800 feet, at the roundabout, take the 1st exit" followed 9 s later
+  by "In 500 feet, at the roundabout, take the 1st exit" said nothing new (dial `farNearGapS`).
 - Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say
   the same words; it still buzzes.

@@ -899,7 +899,9 @@ object NavEngine {
                     // three more times in declining counts (real-drive report, 2026-07-17).
                     (target.type != ManeuverType.MERGE || slot == 1)
             }
-            if (due.isNotEmpty()) {
+            // A roundabout's or U-turn's late far line waits for its near line ([farNearHold]).
+            val holdFar = due.isNotEmpty() && due.last().index == 0 && farNearHold(maneuvers, idxCur, cornerQuiet, trackRide, dtn, bands, v)
+            if (due.isNotEmpty() && !holdFar) {
                 val firstForStep = spoken.isEmpty()
                 val spokenBefore = spoken
                 val marks = chainMarks()
@@ -1227,6 +1229,26 @@ object NavEngine {
     internal fun driveQuiet(ms: List<Maneuver>, i: Int): Boolean =
         i in ms.indices && (ms[i].type in TOWN_TURN_TYPES || (SpokenDetail.exitLike(ms[i].type) && ms[i].type != ManeuverType.UTURN))
 
+    /**
+     * On a drive, whether step [i]'s far line, due [dtn] meters out, waits for its near line: the
+     * step is one whose near line keeps its distance (a roundabout or a U-turn, not [driveQuiet]),
+     * and at [v] the car reaches the near band (the second of [bands]) under
+     * [VoiceDials.farNearGapS] seconds from here. This takes the place of [BAND_MERGE_S] for such a
+     * step, which said the far line and counted the near one: rounded to 10 m, the far line it
+     * said 8 s out still left the near line to come. Said both, the two lines had the same words and distances a few seconds
+     * apart: "In 800 feet, at the roundabout, take the 1st exit" and 9 s later "In 500 feet, at
+     * the roundabout, take the 1st exit". The near line is then the step's first, with its lanes.
+     * A car that slows enough to open the gap hears the far line at the distance it is then.
+     */
+    internal fun farNearHold(ms: List<Maneuver>, i: Int, cornerQuiet: Boolean, trackRide: Boolean, dtn: Double, bands: List<Double>, v: Double): Boolean {
+        if (!cornerQuiet || trackRide || i !in ms.indices || driveQuiet(ms, i)) return false
+        if (ms[i].type == ManeuverType.ARRIVE || ms[i].type == ManeuverType.MERGE || ms[i].type == ManeuverType.DEPART) return false
+        val gapS = VoiceDials.farNearGapS()
+        val near = bands.getOrNull(1) ?: return false
+        if (gapS <= 0.0 || near >= dtn) return false
+        return (dtn - near) / v.coerceAtLeast(MIN_PACE_MPS) < gapS
+    }
+
     /** A fork or keep whose sign names places only, said as Google's two sentences: the head with
      *  its lanes, then "Follow signs for A and B" ([NavStrings.followSigns]). Null for any other
      *  step, a sign with a route on it, or a language without the sentence. */
@@ -1478,6 +1500,11 @@ object NavEngine {
      *  quarters of a mile" from 29 m/s. Google said it 800 to 900 m out on the Sacramento fixture
      *  drive. */
     const val EXIT_FAR_M = 850.0
+    /** A drive's roundabout or U-turn whose near line would follow its far line within this many
+     *  seconds says the near line only ([farNearHold], dial `farNearGapS`). The far line comes this
+     *  late only on a step shorter than its far band: at town speed the bands are 20 s or more
+     *  apart. */
+    const val FAR_NEAR_GAP_S = 12.0
     /** Where a freeway exit's two-mile line is said, meters before the exit ([earlyLine], dial
      *  `exitEarlyM`; two miles is 3219 m). Google said "In 2 miles" 3.1 to 3.2 km out. */
     const val EXIT_EARLY_M = 3200.0
@@ -2075,6 +2102,7 @@ object NavEngine {
                 fun at(d: Double) {
                     val due = bands.withIndex().filter { (slot, b) -> d <= b && slot !in sp && (m.type != ManeuverType.MERGE || slot == 1) }
                     if (due.isEmpty()) return
+                    if (due.last().index == 0 && farNearHold(ms, i, cornerQuiet, trackRide, d, bands, speedMps)) return
                     val first = sp.isEmpty()
                     sp += due.map { it.index }
                     val sayM = sayAt(d, due.last().value)

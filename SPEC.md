@@ -3236,6 +3236,18 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   A drive's town turn names it on its near line and leaves its near line to be said after the
   corner, so that roundabout is said twice and not at its entry: said there too it was three
   times in about 15 s. `upcomingPrompts` leaves it out too.
+- On a drive a roundabout's or U-turn's far line that comes due less than `FAR_NEAR_GAP_S` (12 s)
+  before its near band, at the car's pace, is not said (`NavEngine.farNearHold`): the near line is
+  the step's one approach line, with its lanes and its distance, then the buzz at the entry. Both
+  lines of such a step keep their distance, so a step shorter than its far band said the same
+  words twice a few seconds apart ("In 800 feet, at the roundabout, take the 1st exit" and 9 s
+  later "In 500 feet, ..."). The far line comes that late only on a short step: at town speed the
+  two bands are 20 s or more apart. A car that slows enough to open the gap hears the far line at
+  the distance it is then. For these steps it takes the place of `BAND_MERGE_S`, whose far line,
+  its distance rounded up to 10 m, still left the near line to come. `upcomingPrompts` prepares
+  the near line. A drive's town turns, exits, forks and keeps are left alone: their near line has
+  no distance, as Google's. Dial `farNearGapS` (0 turns it off). On a Davis fixture, a roundabout
+  270 m past a turn at 11 m/s: one line 150 m out, where it was two 8 s apart. `FarNearGapTest`.
 - Maneuvers more than `PASSED_SLACK_M` (75 m) behind are caught up silently.
 - Lights and stop signs in directions (Settings > Navigation, pref `nav_traffic_lights`, on by
   default, `NAV_TRAFFIC_LIGHTS_DEFAULT`; a switch set either way keeps its value; "go past this light" is in English, Hungarian, Romanian and Persian, "at the light"
@@ -11161,6 +11173,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
 | `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
+| `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line is not said, and the near line is the step's one approach line (4.6, Guidance) |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
