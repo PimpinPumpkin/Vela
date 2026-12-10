@@ -446,6 +446,8 @@ the system's newest fix that is under 12 s old and 50 m or better, with its cour
 moves (`StartFix`), as the phone's Start does: a drive started away from the route plans again
 from there, and one started rolling along it opens with "Continue on". A row's time is rounded to
 the minute before it goes to the host, which drops the seconds, so the row and the bubble agree.
+The drive takes the name and address of the row it was picked from, which the arrival card shows
+on the car and on the phone.
 
 The drive's button row holds two actions, the voice and end. The voice button steps on, alerts
 only and off, as the phone's speaker button does, and its glyph is the mode: a speaker, a bell, a

@@ -110,7 +110,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // every category fits, the last row opens all of them.
         val shown = rows.take(minOf(MAX_DESTINATIONS, free))
         shown.forEach { d ->
-            list.addItem(destinationRow(carContext, d, browsable = true) { screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location)) })
+            list.addItem(destinationRow(carContext, d, browsable = true) { screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location, address = d.address)) })
         }
         free -= shown.size
         val categories = NearbyCarScreen.driving()

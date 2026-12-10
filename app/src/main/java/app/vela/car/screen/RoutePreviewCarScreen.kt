@@ -30,13 +30,15 @@ import kotlinx.coroutines.launch
 /** Route preview for a chosen destination: fetches routes via [app.vela.core.data.MapDataSource],
  *  lists them with live ETAs on a map showing the route framed, and on "Go" names the picked route
  *  and starts [NavSession]. [place], when the destination is a Google place, is asked for as the
- *  place, so the route ends at its entrance as the phone's does ([app.vela.core.data.DestinationPlaces]). */
+ *  place, so the route ends at its entrance as the phone's does ([app.vela.core.data.DestinationPlaces]).
+ *  [address] goes to the drive for its arrival card, on the car and the phone. */
 class RoutePreviewCarScreen(
     carContext: CarContext,
     private val deps: CarDeps,
     private val destName: String,
     private val dest: LatLng,
     private val place: app.vela.core.model.Place? = null,
+    private val address: String? = place?.address,
 ) : Screen(carContext), DefaultLifecycleObserver {
 
     private var routes: List<Route> = emptyList()
@@ -196,9 +198,11 @@ class RoutePreviewCarScreen(
             // away from the route plans again quietly from it, pinned to the car's course while it
             // moves, and one started rolling along the route opens with "Continue on".
             val start = deps.locationProvider.startFix()
+            // The name and the address the arrival card shows, as the phone's start makes them.
+            val (label, addr) = app.vela.core.nav.NavSession.destinationDisplay(destName, address, dest)
             deps.navSession.start(
-                named, dest, destName, engine, emptyList(), TravelMode.DRIVE,
-                from = start?.at, fromCourseDeg = start?.courseDeg,
+                named, dest, label, engine, emptyList(), TravelMode.DRIVE,
+                destinationAddress = addr.orEmpty(), from = start?.at, fromCourseDeg = start?.courseDeg,
             )
             runCatching { NavigationService.start(carContext.applicationContext) }
             // VelaCarSession opens the drive screen when the session reports the drive.

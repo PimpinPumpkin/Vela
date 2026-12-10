@@ -10124,7 +10124,10 @@ car does not gray Vela out while in gear.
   screen becomes the arrival card and stays until Done, on the car or the phone, or a new drive.
   The card is a `MessageInfo` in the turn card's place: "You've arrived" (`nav_arrived`), the
   destination's name and, when it adds anything, its address (`destinationLabel`,
-  `destinationAddress`, as the phone's card shows them), and the arrival's flag glyph. The action
+  `destinationAddress`, as the phone's card shows them), and the arrival's flag glyph. A drive
+  started on the car takes both from the row it was picked from (a search or nearby result,
+  Home, Work, a recent or a saved place) through `NavSession.destinationDisplay`, as the phone's
+  start does; a navigation intent has no address. The action
   strip holds "Save parking" (`car_save_parking`), after a drive with the phone's `ParkingButton`
   on, as the phone's card offers it, and "Done" (`nav_done`), the primary action. The map strip is
   the landing's (recenter, zoom) and the map follows the car as on the landing

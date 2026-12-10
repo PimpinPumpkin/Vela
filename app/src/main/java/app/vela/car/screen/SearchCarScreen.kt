@@ -81,7 +81,7 @@ class SearchCarScreen(
                 landing.take(LANDING_ROWS - 1).forEach { d ->
                     list.addItem(
                         MainCarScreen.destinationRow(carContext, d, browsable = false) {
-                            screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
+                            screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location, address = d.address))
                         },
                     )
                 }
