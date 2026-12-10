@@ -396,7 +396,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   included. Otherwise the voice reads it romanized, except kanji and kana.
 - 22 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian, Estonian and
   Maltese are partly translated; Romanian has spoken directions and a voice.
-- "Follow system language", or pick one for Vela alone.
+- "Follow system language", or pick one for Vela alone. A new pick applies at once, in the
+  drive's notification and on the car screen too, with no restart.
 - "Directions language": turns shown and spoken in another language than the menus, such as
   English menus with Dutch directions. "Same as app language" by default.
 - "Units" for miles or kilometers. "Clock" for 12-hour or 24-hour time.

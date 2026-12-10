@@ -580,6 +580,10 @@ signed file the app fetches at launch (SPEC 11).
 - A string for a feature still behind a switch is not `translatable="false"`. That flag is
   for the app name and the map credits.
 - A count that can be 1 is a `<plurals>` with the right categories per language.
+- Text made away from the screen reads `AppLocale.appResources`, which a language change replaces.
+  A service's own context is in the phone's language and the car context in the head unit's: a
+  new Service overrides `getResources` with it, and car text goes through `CarContext.appString`.
+  `AppTextLanguageTest` checks both.
 - Names, addresses and reviews are data and are never translated.
 - Text that decides something (open or closed, transit categories, review page labels) is
   matched against per-language word tables that calibration can replace. When a language

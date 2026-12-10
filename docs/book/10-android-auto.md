@@ -441,6 +441,13 @@ and the day palette leaves Liberty's own. So the renderer reads the style's pain
 first palette (`PaletteBaseline`) and puts it back before every later one, and a day map after a
 night one looks as a day map loaded fresh.
 
+### Language
+
+The car screen's text is in the language picked in Vela, whatever the head unit's is. The car context
+takes the head unit's configuration, language included, so car text is read from the app's own
+resources (`CarContext.appString`). A language picked on the phone while the car is connected
+redraws the screen on top in it ([SPEC 9.4](../../SPEC.md#94-interface-language)).
+
 ### The screens
 
 | Screen | Template | What it holds |

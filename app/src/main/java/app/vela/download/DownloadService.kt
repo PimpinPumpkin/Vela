@@ -44,6 +44,9 @@ object DownloadWork {
  */
 class DownloadService : Service() {
 
+    /** The notification's text in the app language: a service's own context is in the phone's. */
+    override fun getResources(): android.content.res.Resources = app.vela.ui.AppLocale.appResources ?: super.getResources()
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

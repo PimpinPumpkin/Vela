@@ -9448,14 +9448,31 @@ its own spoken guidance (`FaNavStrings`, Persian digits) and the Ganji Adabi Pip
 Google is asked in English. Hebrew and Persian lay out right to left: `MainActivity` also
 provides `LocalLayoutDirection` from the app locale. Vazirmatn ships as a font choice (`AppFont`).
 
-`AppLocale` holds the language (empty means follow the system) and is applied in both
-`MainActivity.attachBaseContext` and `VelaApp.attachBaseContext`. `AppLocale.wrap` puts the
+`AppLocale` holds the language (empty means follow the system). `AppLocale.wrap` puts the
 language and `AdaptiveDensity`'s density (10.3) into one override `Configuration` that sets only
 those fields. Everything else follows the live configuration: `configChanges` keeps the Activity
 through rotation and picture-in-picture, and a full copy would hold the window size it was created
-with. When following the system it also restores `Locale.setDefault` to the captured device
-locale: the override is process-global and otherwise leaves date formatting and the scrape's `hl`
-in the previous language. Changing the language calls `recreate()`.
+with. When following the system it also restores the default locale list
+(`LocaleList.setDefault`) to the wrapped context's own, read at each wrap: the override is
+process-global and otherwise leaves date formatting and the scrape's `hl` in the previous
+language, and a phone language changed while Vela runs is the one restored.
+
+From a language change on, new text is in the new language, with no restart and a running drive
+left running:
+
+- The screen: `MainActivity.attachBaseContext` wraps the Activity, and a change calls `recreate()`.
+- Everything else reads `AppLocale.appResources`, the Application's own base context wrapped the
+  same way. `VelaApp.getResources` returns it, so every holder given the application context
+  (status lines, spoken alerts, `NavController`) reads it. `NavigationService`,
+  `TransitGuideService` and `DownloadService` return it from `getResources` too: a service's own
+  context is in the phone's language. Car text goes through `CarContext.appString`, which reads
+  it: the car context takes the head unit's configuration, language included.
+- A change builds a new `appResources` before the Activity re-creates, and `AppLocale.changes`
+  redraws the car screen on top. Text already made keeps its language: a status line already up,
+  or a planned route's turns.
+- The language lives in the resources' override configuration. Android rebuilds resources from
+  it after a rotation, a theme overlay or a phone language change, so an in-place
+  `Resources.updateConfiguration` would be undone by each of them.
 
 The directions language (`AppLocale.directions`, key `directions_language`) is empty by default,
 which means the same as the app. Set, it replaces the app language for `NavStringsRegistry`, so

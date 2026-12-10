@@ -63,8 +63,12 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocale.wrap(base, app.vela.ui.AdaptiveDensity.override(base)))
+        super.attachBaseContext(AppLocale.attachApp(base))
     }
+
+    /** In the app language as it is now, not as it was at launch: a language change replaces
+     *  [AppLocale.appResources] (SPEC 9.4). */
+    override fun getResources(): android.content.res.Resources = AppLocale.appResources ?: super.getResources()
 
     override fun onCreate() {
         // Before super.onCreate injects anything: a dial read while the graph is built (the

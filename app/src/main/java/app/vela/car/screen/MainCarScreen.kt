@@ -19,6 +19,7 @@ import app.vela.car.CarLocationAccess
 import app.vela.car.CarMapRenderer
 import app.vela.core.model.LatLng
 import app.vela.core.model.ShortcutKind
+import app.vela.car.appString
 
 /**
  * Car landing screen. It opens on the map alone, the way Google Maps' car screen does: a
@@ -73,7 +74,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .addAction(mapAction(app.vela.R.drawable.ic_car_zoom_out) { renderer.zoomBy(-1.0) })
             .build()
         val search = Action.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_search))
+            .setTitle(carContext.appString(app.vela.R.string.car_search))
             .setIcon(icon(app.vela.R.drawable.ic_car_search))
             .setOnClickListener { screenManager.push(SearchCarScreen(carContext, deps)) }
             .build()
@@ -131,7 +132,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .build()
         return PlaceListNavigationTemplate.Builder()
             .setItemList(list.build())
-            .setTitle(carContext.getString(app.vela.R.string.app_name))
+            .setTitle(carContext.appString(app.vela.R.string.app_name))
             .setHeaderAction(Action.APP_ICON)
             .setActionStrip(
                 ActionStrip.Builder()
@@ -152,7 +153,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
 
     private fun moreNearbyRow(): Row =
         Row.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_more_nearby))
+            .setTitle(carContext.appString(app.vela.R.string.car_more_nearby))
             .setImage(icon(app.vela.R.drawable.ic_car_search))
             .setBrowsable(true)
             .setOnClickListener { screenManager.push(NearbyCarScreen(carContext, deps)) }
@@ -160,8 +161,8 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
 
     private fun locationRow(): Row =
         Row.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_location_title))
-            .addText(carContext.getString(app.vela.R.string.car_location_body))
+            .setTitle(carContext.appString(app.vela.R.string.car_location_title))
+            .addText(carContext.appString(app.vela.R.string.car_location_body))
             .setImage(icon(app.vela.R.drawable.ic_car_recenter))
             // PlaceListNavigationTemplate throws on a row that is neither browsable nor carries a
             // distance span; this one leads somewhere (the permission prompt), so browsable.

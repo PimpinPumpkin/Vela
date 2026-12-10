@@ -3,8 +3,10 @@ package app.vela.ui
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.LocaleList
 import androidx.compose.runtime.mutableStateOf
 import app.vela.core.i18n.NavStringsRegistry
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 
 /**
@@ -74,14 +76,46 @@ object AppLocale {
      *  resources). Null until an Activity registers it. */
     var onLocaleChanged: (() -> Unit)? = null
 
+    /** The Application's base context as Android made it, before [wrap]: [appResources] is rebuilt
+     *  from it on a language change. */
+    @Volatile private var appBase: Context? = null
+
+    /** The resources all text outside the screen reads: the Application's (`VelaApp.getResources`),
+     *  and with it every holder made with the application context, the services' notifications
+     *  (their own context is in the phone's language) and the car screens' text ([app.vela.car.appString]).
+     *  A language change replaces the object, so that text follows at once. The language lives in
+     *  the resources' override configuration: Android rebuilds resources from it after a rotation,
+     *  a theme overlay or a system language change, and an in-place `updateConfiguration` would be
+     *  undone then. Null before the Application attaches. */
+    @Volatile var appResources: Resources? = null
+        private set
+
+    /** Counts language changes, so the car screen redraws in the new one. */
+    val changes = MutableStateFlow(0)
+
+    /** [wrap] for the Application, from `VelaApp.attachBaseContext`. */
+    fun attachApp(base: Context): Context {
+        appBase = base
+        return wrapApp(base)
+    }
+
+    private fun wrapApp(base: Context): Context =
+        wrap(base, AdaptiveDensity.override(base)).also { appResources = it.resources }
+
     fun set(context: Context, langCode: String) {
         val changed = langCode != language.value
         language.value = langCode
         prefs(context).edit().putString(KEY, langCode).apply()
+        // The application's text first. It also sets the JVM default locale, which [apply] reads
+        // when following the system.
+        if (changed) appBase?.let { wrapApp(it) }
         apply()
         // Re-create the Activity so `stringResource`/`getString` re-resolve in the new language
         // (the nav voice already switched via apply()); no-op when nothing actually changed.
-        if (changed) onLocaleChanged?.invoke()
+        if (changed) {
+            changes.value++
+            onLocaleChanged?.invoke()
+        }
     }
 
     /** Set the directions language ("" = the same as the app). Only the nav text and the voice
@@ -134,26 +168,22 @@ object AppLocale {
      *  the device language's digits do not belong in another language's calendar. */
     private val CALENDAR_KEYS = listOf("fw", "rg")
 
-    /** The device's own locale, captured on the first [wrap] BEFORE any override touches the JVM
-     *  default - the value to restore when the user goes back to following the system. */
-    private var systemDefault: Locale? = null
-
     /** Wrap a base [Context] with the chosen language so `stringResource`/`getString` resolve to it,
      *  and with [density] ([AdaptiveDensity.override]) when there is one. Both go into one override
      *  that sets only those fields: a context made from another configuration context drops the
      *  first one's override, and a full copy of the configuration would freeze the rest of it
      *  (window size, orientation, font scale) as it was when the Activity was created.
      *  Reads the pref directly (it runs from `attachBaseContext`, before [init]). When FOLLOWING the
-     *  system it also RESTORES `Locale.getDefault()`: `setDefault` is process-global and survived the
-     *  activity re-create, so after switching Russian back to English the parking-history dates kept
-     *  printing Russian months and the place scrape kept fetching hl=ru until the process died
-     *  (user 2026-07-10). */
+     *  system it also RESTORES the default locale list to the one Android gives [base]: `setDefault`
+     *  is process-global and outlives the activity re-create, so dates and the scrape's `hl` would
+     *  stay in the previous language. [base] is read each time rather than a copy kept from launch,
+     *  so a phone language changed while Vela runs is the one restored. */
     fun wrap(base: Context, density: Configuration? = null): Context {
-        if (systemDefault == null) systemDefault = Locale.getDefault()
         val lang = prefs(base).getString(KEY, "").orEmpty()
         val delta = if (density != null) Configuration(density) else Configuration()
         if (lang.isBlank()) {
-            systemDefault?.let { if (Locale.getDefault() != it) Locale.setDefault(it) }
+            val device = base.resources.configuration.locales
+            if (!device.isEmpty && Locale.getDefault() != device.get(0)) LocaleList.setDefault(device)
             syncAcceptLanguage()
             return if (density != null) base.createConfigurationContext(delta) else base
         }
