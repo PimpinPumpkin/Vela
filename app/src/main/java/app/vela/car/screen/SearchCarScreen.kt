@@ -2,6 +2,7 @@ package app.vela.car.screen
 
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.Row
@@ -66,24 +67,20 @@ class SearchCarScreen(
         }
         // With nothing typed the list is the destinations, as Google's car search opens on its
         // Recent tab: the keyboard waits for a tap on the box so they can be seen.
-        val landing = if (initialQuery == null) MainCarScreen.destinations(deps) else emptyList()
+        val emptySearch = initialQuery == null && typed.isBlank()
+        val limit = if (emptySearch) suggestionRowLimit(carContext, ConstraintManager.CONTENT_LIMIT_TYPE_LIST) else 0
+        val landing = if (emptySearch) destinations(deps, minOf(limit, MainCarScreen.MAX_ROWS - 1)) else emptyList()
         val builder = SearchTemplate.Builder(callback)
             .setHeaderAction(Action.BACK)
-            .setShowKeyboardByDefault(initialQuery == null && landing.isEmpty())
+            .setShowKeyboardByDefault(emptySearch && landing.isEmpty())
         initialQuery?.let { builder.setInitialSearchText(it) }
         if (searching) {
             builder.setLoading(true)
         } else {
             val list = ItemList.Builder()
             if (results.isEmpty() && contacts.isEmpty() && queries.isEmpty() && typed.isBlank() && landing.isNotEmpty()) {
-                landing.take(LANDING_ROWS - 1).forEach { d ->
-                    list.addItem(
-                        MainCarScreen.destinationRow(carContext, d, browsable = false) {
-                            screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
-                        },
-                    )
-                }
-                list.addItem(
+                landing.forEach { list.addItem(destinationRow(deps, it, browsable = false)) }
+                if (landing.size < limit) list.addItem(
                     Row.Builder()
                         .setTitle(carContext.getString(app.vela.R.string.car_more_nearby))
                         .setOnClickListener { screenManager.push(NearbyCarScreen(carContext, deps)) }
@@ -215,7 +212,5 @@ class SearchCarScreen(
     private companion object {
         /** The autocomplete window around the car: a town, like the phone's default. */
         const val SUGGEST_SPAN_M = 20_000.0
-        /** Rows with nothing typed, the last being nearby places: the six a result list shows. */
-        const val LANDING_ROWS = 6
     }
 }

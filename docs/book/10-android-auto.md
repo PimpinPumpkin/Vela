@@ -3,9 +3,8 @@
 ## What you see
 
 Connect the phone to a car, by cable or wirelessly, and Vela can appear in the car's launcher as a
-navigation app. It opens on a list: Home, Work, recent and saved places, then nearby gas, charging,
-food, coffee and parking. From there you search or pick a place, preview up to three routes with
-their times, and start the drive.
+navigation app. Pick a destination to preview up to three routes with their times. Go starts the
+drive.
 
 The drive screen is the map with your arrow and the route, a turn card with lane arrows, the
 arrival estimate, and two round buttons, mute and end; pausing and the search along the route are
@@ -17,9 +16,10 @@ card then does not grow as a turn comes near, which would make Zoom to the next 
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list
-button, Saved and Settings along the top. The list button brings up Home, Work, the recents and
-nearby categories beside the map, and the car button on that list puts it away again. Search
-with nothing typed lists the same destinations with their addresses, like Google's Recent tab.
+button, Saved and Settings along the top. The list button shows Home and Work under those labels,
+even at the same address. Bookmarks come before recents, with pinned places first. Nearby categories
+follow the destinations. The car button puts the list away. Search with nothing typed offers the
+same destinations. [SPEC 10.6](../../SPEC.md#106-android-auto) gives the row limits.
 With "Turn the map as you drive" off on the phone, or "Keep north up" on, the map stays north up. The traffic layer from the phone's map shows here when
 it is on, and the car's settings have a switch for it.
 
@@ -298,7 +298,7 @@ dark with the car.
 
 | Screen | Template | What it holds |
 | --- | --- | --- |
-| `MainCarScreen` | `NavigationTemplate`, `PlaceListNavigationTemplate` | The landing: the map alone with Search, a list button, Saved and Settings. The list button swaps in the destinations card: up to `MAX_DESTINATIONS` (3) of Home, Work, recents and saved places, then nearby categories, then "More nearby", and a car button that puts it away. Beside the card on a map narrower than `NARROW_MAP_DP` (960 dp), Search is the icon alone: on an 800 by 480 unit the titled pill reached over the card. |
+| `MainCarScreen` | `NavigationTemplate`, `PlaceListNavigationTemplate` | The map or the destinations card. Beside the card on a map narrower than `NARROW_MAP_DP` (960 dp), Search is the icon alone: on an 800 by 480 unit the titled pill reached over the card. |
 | `NearbyCarScreen` | `PlaceListNavigationTemplate`, `ListTemplate` | The six nearest results for a category, each with a numbered pin on its row and the same pin on the map, which frames them with the car. Opened with no category, it lists the phone's quick categories. |
 | `SavedCarScreen` | `ListTemplate` | Home, Work and every saved place, up to the host's list limit. |
 | `CarSettingsScreen` | `ListTemplate` | Spoken directions, lane guidance, the three avoids and the Traffic layer, written to the preferences the phone uses. Six rows, the car library's default list limit. |
