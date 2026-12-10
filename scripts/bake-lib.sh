@@ -85,7 +85,8 @@ bake_obf_hh() {
   local tools="$1" obf="$2" heap="$3" hh cp threads bike=""
   hh="$(dirname "$obf")/hh"; rm -rf "$hh"; mkdir -p "$hh"
   cp="$tools/mapcreator/OsmAndMapCreator.jar:$tools/mapcreator/lib/*"
-  # Shortcut workers each allocate a frontier. Bound their combined heap on CI.
+  # Each shortcut worker holds its own search frontier, so more workers need more heap. A runner has
+  # four cores; a bigger machine is held to four too (VELA_OBF_HH_THREADS overrides).
   local cpus
   cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
   threads="${VELA_OBF_HH_THREADS:-$(( cpus < 4 ? cpus : 4 ))}"

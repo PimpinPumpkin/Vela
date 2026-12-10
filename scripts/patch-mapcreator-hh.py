@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Work around OsmAnd HH prep aborting on a dateline long-road lookup in NZ.
+"""Let MapCreator's HH preparation find a long road that starts on the 180th meridian.
 
-The base road graph is unchanged. HH preparation skips the unresolved road.
-Route correctness must be checked against the unmodified graph.
-The upstream source is pinned because its ABI must match our MapCreator release.
+`HHRoutingSubGraphCreator.processLongRoads` looks each long road up at the point where its long
+segment starts. A point at longitude 180 sits in the last tile column, the lookup returns nothing
+there, and the step throws "Not found long road", so the region shipped without HH (New Zealand,
+whose extract reaches the meridian). The patched class tries the road's other points before it
+throws. No road is skipped, and any other miss still fails as before.
+
+The upstream source is pinned to the commit the pinned MapCreator was built from: compiled with
+`javac -g --release 17` it rebuilds every HHRoutingSubGraphCreator class in the release byte for
+byte. The edit stays on the throw's line, so the release's inner classes keep matching line numbers.
+
+    scripts/patch-mapcreator-hh.py <mapcreator dir>
 """
 from pathlib import Path
 import hashlib
@@ -23,14 +31,21 @@ CLASS = "net/osmand/router/HHRoutingSubGraphCreator.class"
 CLASS_SHA256 = "f98a329a501825cff6cd9212be484b00939fde5ea017633632a967587fe999d5"
 SOURCE_SHA256 = "6234d0220278e84fc3462eedb0632729fbcf1a0d39f9a03a846a6aa1179c68ff"
 OLD = 'throw new IllegalStateException(String.format("Not found long road %d (osm %d)", o.roadId, o.roadId / 64));'
-NEW = 'System.err.printf("Skipping missing HH long road %d%n", o.roadId); continue;'
+NEW = (
+    "for (int i = 0; obj == null && i < o.pointsX.length; i++) { "
+    "for (s = ctx.rctx.loadRouteSegment(o.pointsX[i], o.pointsY[i], 0); s != null && obj == null; s = s.getNext()) { "
+    "if (s.getRoad().getId() == o.roadId) { obj = s.getRoad(); } } } "
+    "if (obj == null) { " + OLD + " } "
+    'System.err.printf("Long road (osm %d) found away from its start point%n", o.roadId / 64);'
+)
 
 
 def main(tool_dir: Path) -> None:
     jar = tool_dir / "OsmAndMapCreator.jar"
     if not jar.is_file():
         raise SystemExit("OsmAndMapCreator.jar missing")
-    # The implementation is in the utilities dependency, not the launcher JAR.
+    # The class is in the utilities jar. The patched copy goes into the launcher jar, which is
+    # first on every bake classpath.
     dependency = tool_dir / "lib/OsmAndMapCreatorUtilities-master-snapshot.jar"
     with ZipFile(dependency) as archive:
         if hashlib.sha256(archive.read(CLASS)).hexdigest() != CLASS_SHA256:
@@ -48,10 +63,9 @@ def main(tool_dir: Path) -> None:
         java.write_text(source.replace(OLD, NEW))
         classes = work / "classes"
         classes.mkdir()
-        subprocess.run(["javac", "--release", "17", "-cp", str(jar) + ":" + str(tool_dir / "lib/*"),
+        subprocess.run(["javac", "-g", "--release", "17", "-cp", str(jar) + ":" + str(tool_dir / "lib/*"),
                         "-d", str(classes), str(java)], check=True)
-        subprocess.run(["jar", "uf", str(jar), "-C", str(classes),
-                        CLASS], check=True)
+        subprocess.run(["jar", "uf", str(jar), "-C", str(classes), CLASS], check=True)
 
 
 if __name__ == "__main__":

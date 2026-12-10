@@ -186,9 +186,9 @@ installed `.obf` files.
   Walking and cycling use the same file.
 - Region files carry OsmAnd's highway hierarchy for car and bicycle. With it, 148 km across
   Delaware takes 0.7 s and 71 MB on a Pixel 4a. Without it the plain search runs inside
-  `MEMORY_MB` (256) and fails somewhere between 60 and 150 km on a dense network. The
-  New Zealand bake requires HH when enabled, so a failed preparation cannot replace its
-  routing file with a slower one (SPEC, the routing file bake).
+  `MEMORY_MB` (256) and fails somewhere between 60 and 150 km on a dense network. A region
+  that reaches the 180th meridian, such as New Zealand, needs one patched MapCreator class to
+  get it (SPEC 4.5).
 - One route, no alternates, no traffic. The arrival time is free-flow.
 
 The same files answer the posted speed limit under the puck (`currentRoadLimit`), from the
