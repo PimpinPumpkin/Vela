@@ -525,6 +525,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The car map pans and pinches where the car's screen allows it, with zoom buttons on the
   landing and the route preview. A zoom stays where you put it.
 - Traffic lights and stop signs on the car map are the phone's glyphs.
+- The car map's OpenStreetMap credit stays in view, clear of the car's cards and of Vela's own
+  road name and limit sign.
 - In a drive the car map shows the driven road's number along the route about once a mile, as
   the phone does, in place of a number on every road in view.
 - The arrow, the road name, the limit sign, the pins and the credit on the car map follow the

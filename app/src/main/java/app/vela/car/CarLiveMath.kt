@@ -50,6 +50,37 @@ internal object CarLiveMath {
         return Math.toDegrees(kotlin.math.atan2(squash * kotlin.math.sin(a), kotlin.math.cos(a)))
     }
 
+    /**
+     * The part of a [w] by [h] surface the corner pieces go in (the speed badge and sign, the road
+     * pill, the credit), as left, top, right, bottom: the host's [stable] area where it is
+     * [visible] now. A host can keep a card column inside its stable area (Gearslip does, so an
+     * app sizes its overlays from the whole map), and a piece in the stable area alone sat under
+     * its cards. With no usable overlap, the stable area, else the visible area, else the surface.
+     * An area is usable when it is more than [MIN_AREA_PX] each way.
+     */
+    fun cornerArea(visible: IntArray?, stable: IntArray?, w: Int, h: Int): IntArray {
+        fun usable(r: IntArray?) = r != null && r[2] - r[0] > MIN_AREA_PX && r[3] - r[1] > MIN_AREA_PX
+        val s = stable?.takeIf { usable(it) }
+        val v = visible?.takeIf { r -> r[2] > r[0] && r[3] > r[1] }
+        if (s != null && v != null) {
+            val both = intArrayOf(maxOf(s[0], v[0]), maxOf(s[1], v[1]), minOf(s[2], v[2]), minOf(s[3], v[3]))
+            if (usable(both)) return both
+        }
+        return s ?: v ?: intArrayOf(0, 0, w, h)
+    }
+
+    /** An area narrower or shorter than this is no place for the corner pieces. */
+    const val MIN_AREA_PX = 40
+
+    /**
+     * Where a piece [top] to [bottom] tall and [left] to [right] wide goes so it stays clear of the
+     * credit's box ([credit], left, top, right, bottom) with [gap] between: where it is when they do
+     * not meet, else moved up by as much as it takes. Returns the new bottom.
+     */
+    fun clearOfCredit(left: Float, top: Float, right: Float, bottom: Float, credit: FloatArray, gap: Float): Float =
+        if (right <= credit[0] - gap || left >= credit[2] + gap || bottom <= credit[1] - gap || top >= credit[3] + gap) bottom
+        else credit[1] - gap
+
     /** The zoom a pinch is held in. */
     const val PINCH_ZOOM_MIN = 2.0
     const val PINCH_ZOOM_MAX = 20.0

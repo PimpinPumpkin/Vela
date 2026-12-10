@@ -333,9 +333,12 @@ the view is framed again. The preview frames every route offered, not the picked
 and only while its screen is up: Android Auto calls the route list's selection listener after
 the drive screen has replaced the preview, and acting on it would keep the drive and its arrival
 in the preview's framing.
-Following again, the map takes back the zoom it had before the framing. The speed badge and the
-credit go in the stable area, because on a tall screen the map buttons stack
-over a corner of the visible area.
+Following again, the map takes back the zoom it had before the framing. The speed badge, the road
+pill and the credit go in the part of the stable area that is visible now. The stable area keeps
+them off the map buttons, which on a tall screen stack over a corner of the visible area; the
+visible part of it keeps them off a host's cards, since Gearslip keeps its card column inside
+the stable area. The credit goes in the bottom left and is drawn last, and the badge and the pill
+move up off it.
 
 What Vela draws over the map (the arrow, the road pill, the limit sign and speed badge, the
 result pins and destination, the time bubbles, the light and stop-sign glyphs and the credit)

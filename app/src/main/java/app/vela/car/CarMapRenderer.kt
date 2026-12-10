@@ -1105,13 +1105,33 @@ class CarMapRenderer(
 
     override fun onVisibleAreaChanged(visibleArea: Rect) { visible = Rect(visibleArea); reframeIfFitChanged(); requestRender() }
     override fun onStableAreaChanged(stableArea: Rect) { stable = Rect(stableArea); requestRender() }
-    // The host's STABLE area: the part of the surface no template UI ever covers, in any state.
-    // The speed badge and the attribution live in it, because the visible area still had the
-    // map action strip stacked over the badge on a tall unit (real drive, 2026-09-22).
+    // The host's STABLE area: the part of the surface it says no template UI covers. The speed
+    // badge and the credit live in it, because the visible area alone still had the map action
+    // strip stacked over the badge on a tall unit; and in the part of it that is visible, because
+    // Gearslip keeps its card column in the stable area and the credit sat under its trip card.
     @Volatile private var stable: Rect? = null
 
-    private fun safeArea(): Rect = stable?.takeIf { !it.isEmpty && it.width() > 40 && it.height() > 40 }
-        ?: visible?.takeIf { !it.isEmpty } ?: Rect(0, 0, width, height)
+    /** Where the corner pieces go: [CarLiveMath.cornerArea] of the host's areas. */
+    private fun safeArea(): Rect {
+        fun Rect?.arr() = this?.let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+        val a = CarLiveMath.cornerArea(visible.arr(), stable.arr(), width, height)
+        return Rect(a[0], a[1], a[2], a[3])
+    }
+
+    /** The credit's box this frame (left, top, right, bottom): the bottom left of [safeArea]. The
+     *  badge, the sign and the road pill move up off it, and it is drawn last, over the arrow. */
+    private val creditBox = FloatArray(4)
+
+    private fun placeCredit(): FloatArray {
+        val vis = safeArea()
+        val k = scale()
+        attributionPaint.textSize = (CREDIT_PX * k).coerceAtLeast(8f)
+        val fm = attributionPaint.fontMetrics
+        val x = vis.left + 13f * k
+        val base = vis.bottom - 13f * k
+        creditBox[0] = x; creditBox[1] = base + fm.ascent; creditBox[2] = x + attributionPaint.measureText(ATTRIBUTION); creditBox[3] = base + fm.descent
+        return creditBox
+    }
 
     /** The part of the surface the map is framed in: the host's visible area, else all of it. */
     private fun framingArea(): Rect =
@@ -1937,10 +1957,8 @@ class CarMapRenderer(
      *  phone map shows the same single line. Drawn inside [safeArea]: the host's stable area first,
      *  the visible area only when no usable stable area was reported. */
     private fun drawAttribution(canvas: Canvas) {
-        val vis = safeArea()
-        val k = scale()
-        attributionPaint.textSize = (CREDIT_PX * k).coerceAtLeast(8f)
-        canvas.drawText(ATTRIBUTION, vis.left + 13f * k, vis.bottom - 13f * k, attributionPaint)
+        val box = placeCredit()
+        canvas.drawText(ATTRIBUTION, box[0], box[3] - attributionPaint.fontMetrics.descent, attributionPaint)
     }
 
     private fun drawPuck(canvas: Canvas, proj: CarProjector, camUsed: Double, tiltDeg: Double, here: LatLng?) {
@@ -2039,6 +2057,9 @@ class CarMapRenderer(
         if (puckDrawn && left < puckBox.right + gap && vis.right > puckBox.left - gap &&
             cy + half > puckBox.top - gap && cy - half < puckBox.bottom + gap
         ) cy = maxOf(vis.top + half + 13f * k, puckBox.top - gap - half)
+        // Off the credit too, which is drawn last in the bottom left of the same area.
+        val right = if (badge) cx + rad else lx + hw
+        cy = minOf(cy, CarLiveMath.clearOfCredit(left, cy - half, right, cy + half, placeCredit(), gap) - half)
         if (badge) {
             canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
@@ -2104,6 +2125,12 @@ class CarMapRenderer(
             w = roadText.measureText(text) + 2f * padX
             cx = if (leftRoom >= rightRoom) puckBox.left - gap - w / 2f else puckBox.right + gap + w / 2f
             roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
+        }
+        // Up off the credit, which is drawn last in the bottom left; left out if that puts it on the arrow.
+        val lifted = CarLiveMath.clearOfCredit(roadPillRect.left, roadPillRect.top, roadPillRect.right, roadPillRect.bottom, placeCredit(), gap)
+        if (lifted < roadPillRect.bottom) {
+            roadPillRect.set(roadPillRect.left, lifted - h, roadPillRect.right, lifted)
+            if (puckDrawn && RectF.intersects(roadPillRect, RectF(puckBox.left - gap, puckBox.top - gap, puckBox.right + gap, puckBox.bottom + gap))) return
         }
         val night = isNight()
         roadPill.color = if (night) ROAD_PILL_NIGHT else Color.WHITE

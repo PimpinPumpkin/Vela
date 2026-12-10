@@ -10295,7 +10295,7 @@ car does not gray Vela out while in gear.
   draws its lanes only within the phone's speed-scaled gate (`TurnCard.laneShowM`: `LANE_SHOW_M`,
   800 m, or 30 s of travel at the speed the car map shows, `CarMapRenderer.shownSpeedMps`, about
   1 km at 75 mph), so the two cards in one car change together. The road you are on is a pill the car map
-  draws centered on the bottom of the stable area, level with the speed badge (`drawRoadName`,
+  draws centered on the bottom of the corner area (the visible part of the stable area, below), level with the speed badge (`drawRoadName`,
   `CarRoadName`: the phone pill's `roadLabelAt` rule, shortened, white or #303134 by day or night,
   off when the phone's road label is off; where it would touch the arrow's drawn box it moves to
   the side of the arrow with more room). Street names can end in an ellipsis. A route number can
@@ -10621,8 +10621,14 @@ The map:
   level (`setprop log.tag.VelaCar DEBUG` on the phone), the measure of what a raster or a tilt
   costs per frame.
 - `QuietSnapshotter` drops the library's overlay, and the renderer draws its own single
-  OpenStreetMap credit. The credit and the speed badge stay inside the host's stable area, or the
-  visible area when the host reports no usable stable area.
+  OpenStreetMap credit. The credit, the speed badge and sign and the road pill stay inside the
+  part of the host's stable area that is visible now (`CarLiveMath.cornerArea`): the stable area
+  alone kept the badge off the map buttons, but a host can keep a card column inside its stable
+  area (Gearslip does), and there the credit sat under its trip card. With no overlap over
+  `MIN_AREA_PX` (40 px) each way, the stable area, else the visible area, else the surface. The
+  credit sits in that area's bottom left, 13 px times the overlay scale in, and is drawn last.
+  The speed corner and the road pill move up off its box (`clearOfCredit`, 8 px times the
+  overlay scale clear), and a pill that would then touch the arrow is left out.
 - The renderer takes GPS fixes, the simulated position and a demo drive's or replay's fixes,
   snaps the puck to the route during a drive, glides it between the roughly 1 Hz fixes with
   `FollowEstimator`, and eases the heading (`BEARING_EASE` 0.22 per `TICK_MS` 70 ms tick), the
@@ -10720,8 +10726,9 @@ The map:
   light is `LIGHT_TALL` (1.4) times that tall.
 - The speed badge and the limit sign draw during a drive and on the map-only landing
   (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the overlay scale (issue #817):
-  the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the host's stable
-  area, clear of the map buttons, and move up above the arrow where they would touch it.
+  the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
+  area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
+  would touch it.
 
 
 ### 10.7 Street View

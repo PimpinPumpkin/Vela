@@ -311,4 +311,29 @@ class CarLiveMathTest {
         val tall = CarLiveMath.glyphSizeStops(0.6f, 60, CarMapRenderer.LIGHT_TALL)
         assertEquals(CarMapRenderer.controlGlyphPx(0.6f, 15.5) * CarMapRenderer.LIGHT_TALL / 60f, tall.first { it.first == 15.5f }.second, 1e-6f)
     }
+
+    @Test fun `the corner pieces go where the stable area is visible`() {
+        // Gearslip at 720 by 825: its card column on the left is in the stable area, not the visible one.
+        val a = CarLiveMath.cornerArea(intArrayOf(272, 0, 654, 757), intArrayOf(0, 0, 654, 757), 720, 825)
+        assertArrayEquals(intArrayOf(272, 0, 654, 757), a)
+        // Its cards along the bottom.
+        val b = CarLiveMath.cornerArea(intArrayOf(0, 0, 670, 369), intArrayOf(0, 0, 670, 774), 720, 825)
+        assertArrayEquals(intArrayOf(0, 0, 670, 369), b)
+        // A stable area inside the visible one (the map buttons over a corner) is kept as it is.
+        val c = CarLiveMath.cornerArea(intArrayOf(0, 0, 1280, 720), intArrayOf(0, 0, 1180, 700), 1280, 720)
+        assertArrayEquals(intArrayOf(0, 0, 1180, 700), c)
+    }
+
+    @Test fun `with no usable overlap the stable area, then the visible area, then the surface`() {
+        assertArrayEquals(intArrayOf(0, 0, 300, 700), CarLiveMath.cornerArea(intArrayOf(310, 0, 600, 700), intArrayOf(0, 0, 300, 700), 600, 700))
+        assertArrayEquals(intArrayOf(10, 10, 600, 700), CarLiveMath.cornerArea(intArrayOf(10, 10, 600, 700), intArrayOf(0, 0, 30, 30), 600, 700))
+        assertArrayEquals(intArrayOf(0, 0, 800, 480), CarLiveMath.cornerArea(null, null, 800, 480))
+    }
+
+    @Test fun `a piece on the credit moves up off it, and one clear of it stays`() {
+        val credit = floatArrayOf(280f, 732f, 370f, 750f)
+        assertEquals(724f, CarLiveMath.clearOfCredit(300f, 710f, 400f, 745f, credit, 8f), 0f)
+        assertEquals(745f, CarLiveMath.clearOfCredit(400f, 710f, 500f, 745f, credit, 8f), 0f)
+        assertEquals(720f, CarLiveMath.clearOfCredit(300f, 690f, 400f, 720f, credit, 8f), 0f)
+    }
 }
