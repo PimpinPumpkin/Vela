@@ -784,8 +784,6 @@
     <string name="settings_trip_share_summary">Entfernt %1$d der aufgezeichneten Punkte, %2$d bleiben. Das sind %3$d m am Anfang und %4$d m am Ende.</string>
     <string name="settings_trip_share_also">Das Ziel, der Fahrtname, die Sprachansagen an beiden Enden und der Anfang der Routenlinie gehen ebenfalls. Die Zeiten werden verschoben, damit die Datei nicht verrät, wann Sie gefahren sind.</string>
     <string name="settings_trip_share_first">Erster verbleibender Punkt: %1$s, %2$s. Prüfen Sie, dass er nicht auf Sie zurückführt.</string>
-    <string name="settings_trip_share_trimmed">Gekürzt teilen</string>
-    <string name="settings_trip_share_full">Vollständige Spur teilen</string>
     <string name="settings_trip_scrub_short">Diese Fahrt ist kürzer als der Kürzungsabstand, es bleibt also keine Mitte zum Teilen. Versuchen Sie es mit einem kleineren Abstand.</string>
     <string name="settings_trip_rename">Umbenennen</string>
     <string name="settings_trip_rename_title">Fahrt benennen</string>
@@ -1524,7 +1522,6 @@
         <item quantity="one">%d Haltestellen noch bis zur Ankunft</item>
         <item quantity="other">Noch %d Haltestellen</item>
     </plurals>
-    <string name="settings_trip_batch_share_full">Vollständige Traces teilen</string>
     <string name="settings_trip_batch_saved">Vollstandige Traces abgespeichert</string>
     <string name="settings_lock_screen_nav">Navigation auf dem Sperrbildschirm anzeigen</string>
     <string name="settings_lock_screen_nav_hint">Der Ein-/Aus-Schalter aktiviert das Smartphone direkt mit der Routenanzeige statt mit dem Sperrbildschirm. In den Einstellungen werden Sie jedoch weiterhin aufgefordert, das Gerät zu entsperren.</string>
@@ -1654,4 +1651,9 @@
     <string name="nav_reached_your_stop">Du hast Deinen Stop erreicht</string>
     <string name="settings_theme_amoled_for_dark">AMOLED-schwarz</string>
     <string name="settings_theme_amoled_for_dark_hint">When die App oder die Karte mit dem System dunkel wird (während des Sonnenuntergangs oder einer Nachtfahrt), wird sie schwarz statt dunkelgrau.</string>
+    <string name="settings_area_confirm_region_outlines">Außerdem erhalten Sie %1$s für Offline-Routen, Orte und die Karte über diesen Bereich hinaus: etwa %2$s sowie etwa %3$s an Gebäudekonturen. Diese sind nur als gesamte Region erhältlich.</string>
+    <string name="settings_pin_lookup">Suche bei Google nach „Dropped Pins“</string>
+    <string name="settings_pin_lookup_hint">Ein gesetzter Pin oder eine eingegebene Hausnummer führt dazu, dass die Adresse von Google Maps angezeigt wird. Aus = Die Adresse stammt aus OpenStreetMap und der Punkt wird nie an Google weitergeleitet.</string>
+    <string name="settings_place_names">Ortsnamen</string>
+    <string name="settings_location_test_hint">Zeichnet jede Positionsbestimmung, jeden Schritt und die Position des Punktes für den von Ihnen gewählten Zeitraum auf und stoppt dann. Jeder Test wird als neuer Eintrag in der untenstehenden Liste gespeichert und kann geteilt werden.</string>
 </resources>

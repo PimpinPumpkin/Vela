@@ -260,7 +260,15 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                         )
                     }
                 }
-                Hint(stringResource(R.string.settings_faster_auto_min_hint))
+            }
+            // Under a minimum, smaller savings are left out unless asked for (#1029).
+            if (app.vela.ui.FasterRouteAuto.minSave.value > 0) {
+                ToggleRow(
+                    label = stringResource(R.string.settings_faster_offer_smaller),
+                    checked = app.vela.ui.FasterRouteAuto.offerSmaller.value,
+                    onCheckedChange = { app.vela.ui.FasterRouteAuto.setOfferSmaller(context, it) },
+                    hint = stringResource(R.string.settings_faster_auto_min_hint),
+                )
             }
         }
         GroupDivider()

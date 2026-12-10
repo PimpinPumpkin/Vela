@@ -446,7 +446,7 @@
     <string name="settings_trip_read_error">Couldn\'t read that trip</string>
     <string name="settings_trip_share">Share</string>
     <string name="settings_trip_share_title">Share this trip</string>
-    <string name="settings_trip_share_explain">A recorded drive starts and ends where you do. Trimming deletes every fix near the start, the end, the destination and your Home and Work, keeping the middle at full precision.</string>
+    <string name="settings_trip_share_explain">Trimming deletes every point near the start, the end, the destination and your Home and Work, and keeps the middle at full precision. 0 m shares the whole trace.</string>
     <string name="settings_trip_share_radius">Trim distance</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <!-- 1: fixes removed, 2: fixes kept, 3: meters off the start, 4: meters off the end -->
@@ -454,8 +454,7 @@
     <string name="settings_trip_share_also">The destination, trip name, spoken directions at either end and the start of the route line go too. Times are rebased so the file does not say when you drove.</string>
     <!-- 1: latitude, 2: longitude -->
     <string name="settings_trip_share_first">First remaining point: %1$s, %2$s. Check it is not somewhere that identifies you.</string>
-    <string name="settings_trip_share_trimmed">Share trimmed</string>
-    <string name="settings_trip_share_full">Share full trace</string>
+    <string name="settings_trip_share_whole">Nothing is trimmed, so the file shows exactly where each trip starts and ends.</string>
     <string name="settings_trip_save_phone">Save to phone</string>
     <string name="settings_trip_saved">Saved the full trace</string>
     <string name="settings_trip_scrub_short">This drive is shorter than the trim distance, so there is no middle left to share. Try a smaller one.</string>
@@ -472,12 +471,11 @@
     <string name="settings_trip_select_all">Select all</string>
     <string name="settings_trip_more">More for this trip</string>
     <string name="settings_trip_batch_title">Share selected trips</string>
-    <string name="settings_trip_batch_explain">The trips go out together as one zip file. Each one is trimmed at the same distance: every point near its start, its end, its destination and your Home and Work is deleted, and the middle is kept at full precision.</string>
+    <string name="settings_trip_batch_explain">The trips go out together as one zip file, each trimmed the same way: every point near its start, its end, its destination and your Home and Work is deleted. 0 m shares them whole.</string>
     <string name="settings_trip_batch_summary">Trips in the zip: %1$d of %2$d. Points removed: %3$d. Points kept: %4$d.</string> <!-- format -->
     <string name="settings_trip_batch_left_out">Left out because they are shorter than the trim distance: %1$d. A smaller distance may keep them.</string> <!-- format -->
     <string name="settings_trip_batch_none">Every selected trip is shorter than the trim distance, so there is nothing left to share. Try a smaller one.</string>
     <string name="settings_trip_batch_confirm">Share zip</string>
-    <string name="settings_trip_batch_share_full">Share full traces</string>
     <string name="settings_trip_batch_saved">Saved the full traces</string>
     <string name="settings_name_trips">Name each trip when it is saved</string>
     <string name="settings_location_test">Record a location test</string>
@@ -700,6 +698,11 @@
     <string name="search_saved_tip">Your saved places are under the bookmark button above. Pin one to keep it here.</string>
     <string name="mapscreen_heads_up">Heads up</string>
     <string name="mapscreen_dismiss">Dismiss</string>
+    <!-- The button a prompt presses by itself when its time runs out (Switch or Dismiss on the faster-route offer, Dismiss on a heads-up card), read by TalkBack. %1$s is the button's label, %2$d the seconds left. -->
+    <plurals name="countdown_action"> <!-- format -->
+        <item quantity="one">%1$s, automatically in %2$d second</item>
+        <item quantity="other">%1$s, automatically in %2$d seconds</item>
+    </plurals>
     <plurals name="mapscreen_results_count"> <!-- format -->
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
@@ -855,6 +858,10 @@
     <string name="mapvm_offline_no_data">You\'re offline. Download an area in Settings ▸ Offline to search without a connection.</string>
     <string name="mapvm_offline_no_match">No offline results for \"%1$s\" in your saved area. Offline search covers OpenStreetMap places you downloaded.</string>
     <string name="mapvm_no_results">No results for \"%1$s\".</string> <!-- format -->
+    <!-- A heads-up card when Google refuses Vela's searches for a while (too many requests). "Open map data" is OpenStreetMap and Vela's own places data -->
+    <string name="mapvm_google_refused">Google isn\'t answering searches right now. Try again in a minute.</string>
+    <string name="mapvm_google_refused_open">Google isn\'t answering searches right now. These results are from open map data.</string>
+    <string name="mapvm_google_refused_none">Google isn\'t answering searches right now, and open map data has nothing for \"%1$s\".</string> <!-- format -->
     <string name="mapvm_offline_results">Offline results (no connection)</string>
     <string name="mapvm_search_failed_reason">Search failed: %1$s</string> <!-- format -->
     <string name="mapvm_none_found_along_route">No \"%1$s\" found along your route</string> <!-- format -->
@@ -1027,8 +1034,12 @@
     <string name="car_pause">Pause</string>
     <string name="car_resume">Resume</string>
     <string name="car_paused">Paused</string>
+    <string name="car_save_parking">Save parking</string>
+    <string name="car_parking_saved">Parking saved</string>
     <string name="car_along_route">Search along route</string>
     <string name="car_along_none">Nothing found nearby</string>
+    <string name="car_open_data">Results from open map data</string>
+    <string name="car_search_down">Search isn\'t working right now</string>
     <string name="car_stop_added">Added %1$s as the next stop</string>
     <string name="car_nearby">Nearby</string>
     <string name="car_more_nearby">More nearby</string>
@@ -1429,6 +1440,12 @@
     <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
     <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
     <string name="car_check_no_play_body">It needs Google Play services.</string>
+    <string name="car_phone_group">On the phone</string>
+    <string name="car_phone_map_setting">Show the map on the phone too</string>
+    <string name="car_phone_map_setting_hint">When this is off, the phone shows the next turn in place of its map while a car screen is connected, and the car\'s map runs smoother.</string>
+    <!-- On the phone in place of the map while a car screen is connected -->
+    <string name="car_phone_title">Vela is on your car screen</string>
+    <string name="car_phone_show_map">Show map here</string>
     <!-- The one-time Android Auto card on the map. %1$s is the name of an app that replaces Android Auto, such as Gearslip. -->
     <string name="car_prompt_title">Vela in your car</string>
     <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Installing Vela again with King Installer can fix that, and Settings > Android Auto shows how. %1$s, a free and open source Android Auto replacement, can also show Vela on your car\'s screen.</string>
@@ -1487,6 +1504,7 @@
     <string name="settings_faster_auto_hint">When a faster route comes up mid drive, it is taken if you do not answer within a few seconds. Turn this off and an unanswered offer is dismissed instead. Either way the offer never stays on the map waiting.</string>
     <string name="settings_faster_auto_min">Only when it saves at least</string>
     <string name="settings_faster_auto_min_any">Any</string>
+    <string name="settings_faster_offer_smaller">Still offer smaller savings</string>
     <string name="settings_faster_auto_min_hint">A faster route that saves less is still offered, and Switch still takes it. Left unanswered, it is dismissed.</string>
     <string name="settings_pause_in_bar">Pause button on the navigation bar</string>
     <string name="settings_pause_in_bar_hint">Puts pause beside the trip figures, where the step list button would be, and leaves mute with the map buttons. Off puts both on one button at the right of the map. Swipe up or use the arrow to open the step list either way.</string>

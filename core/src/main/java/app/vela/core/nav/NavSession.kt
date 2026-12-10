@@ -211,6 +211,15 @@ class NavSession @Inject constructor(
      *  is: no chime, no "Rerouting", no turn prompts for the old line, and the opener is said for
      *  the route that lands (or for the old one if none does). */
     @Volatile private var quietStart = false
+    /** The car has not been on its route since the drive started (or since a start's replan
+     *  landed): a reroute asked meanwhile plans again quietly ([StartJoin.quietReplan]). */
+    @Volatile private var startNeverOnRoute = false
+    /** The quiet replan in hand was asked by the drive, after its opener was said: a failed one
+     *  says no opener again ([openQuietStart]). */
+    @Volatile private var quietFromDrive = false
+    /** Fixes the engine has had since the drive started, or since a start's replan landed: the
+     *  window of a quiet replan is counted in fixes, as the start's grace is ([StartJoin]). */
+    @Volatile private var fixesSinceStart = 0
     /** The drive's start said nothing: its first fix may open it ([NavEngine.openingStepLine]). */
     @Volatile private var openPending = false
 
@@ -258,6 +267,10 @@ class NavSession @Inject constructor(
     // firing every remaining cue at once and permanently dropping unvisited stops.
     private val stopLock = Any()
     private var mode: TravelMode = TravelMode.DRIVE
+    /** A walk whose first fix is still to come ([NavEngine.passedAtStart]). */
+    @Volatile private var walkStartPending = false
+    /** The travel mode of the drive under way (or the last one). */
+    val travelMode: TravelMode get() = mode
     private var stops: List<NavStop> = emptyList()
     private var stopMarks: List<Double?> = emptyList()
     private var passedStops = 0
@@ -350,6 +363,7 @@ class NavSession @Inject constructor(
         this.destination = destination
         this.addressAt = addressAt
         this.mode = mode
+        walkStartPending = mode == TravelMode.WALK && WalkDials.startPass()
         plannedWayName = null
         sessionGen += 1               // orphan any in-flight reroute/recheck from a previous session
         rerouteJob?.cancel()
@@ -366,6 +380,9 @@ class NavSession @Inject constructor(
         // Nor do the last drive's reroute timers: a cooldown from it would skip this start's replan.
         rerouteStartedMs = 0L; lastRerouteAdoptMs = 0L; lastRerouteSpokeMs = 0L
         quietStart = false
+        quietFromDrive = false
+        fixesSinceStart = 0
+        startNeverOnRoute = mode == TravelMode.DRIVE
         openPending = false
         // The last drive's road and course say nothing about this one.
         synchronized(trackLock) { track.clear() }
@@ -388,7 +405,7 @@ class NavSession @Inject constructor(
         // network failed while the route was fetched, as on leaving home Wi-Fi) asks again on its
         // first fix: the network is usually back by the time Start is tapped, and the fast-heal
         // wait kept Google's route away for 20 s (a real drive, 2026-11-20).
-        lastRecheckMs = if (RouteHeal.degraded(route)) 0L else SystemClock.elapsedRealtime()
+        lastRecheckMs = if (RouteHeal.degraded(route, mode)) 0L else SystemClock.elapsedRealtime()
         standInRetryAtMs = 0L
         tripStartMs = SystemClock.elapsedRealtime()
         synchronized(walkAway) { walkAway.reset() }
@@ -409,6 +426,9 @@ class NavSession @Inject constructor(
             // A drive started at a standstill may say its first road's "Continue on X for N" once
             // it is rolling (NavEngine.startContinueLine); a start already rolling does not.
             startContinue = !app.vela.core.data.TrackRide.isTrack(route),
+            // A drive started off its line (a parking lot) is not rerouted until it has reached
+            // the route or gone another way (StartJoin). The first fix on the line clears it.
+            joinPending = mode == TravelMode.DRIVE && !app.vela.core.data.TrackRide.isTrack(route),
         )
         // The opener ([openerFor]) is the first thing the voice says on every drive, so it honors
         // the spoken-street-names switch too (issue #596). The BANNER keeps `first`: the switch is
@@ -460,6 +480,15 @@ class NavSession @Inject constructor(
                 "(${route.distanceMeters?.toInt()} m, ${route.maneuvers.size} steps, " +
                 "ETA ${route.durationInTrafficSeconds ?: route.durationSeconds}s)",
         )
+    }
+
+    /** A drive's own replan's opener, for a car not rolling along [route]: its first instruction
+     *  with its compass heading, without the start phrase the drive already said; in English none
+     *  when the first spoken step is near, as Google's. */
+    private fun replanOpener(route: Route): String? {
+        val first = Heading.withCardinal(route.maneuvers.firstOrNull()?.spokenInstruction().orEmpty(), route.polyline).ifBlank { return null }
+        val near = (NavEngine.firstSpokenM(route) ?: Double.MAX_VALUE) < NavEngine.CONTINUE_MIN_M
+        return if (near && app.vela.core.i18n.NavStringsRegistry.current().openerNearStep(first) == null) null else first
     }
 
     /** The line [start] opens a drive of [route] with: the start phrase and the first instruction,
@@ -520,7 +549,7 @@ class NavSession @Inject constructor(
     fun prepareStart(route: Route, imperial: Boolean, onDone: () -> Unit = {}) {
         if (_state.value.navigating || route.maneuvers.isEmpty()) { onDone(); return }
         // In speaking order, so a start that cannot wait for all of them has the first ones.
-        val lines = listOfNotNull(openerFor(route, imperial)) + NavEngine.startPrompts(route, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE) +
+        val lines = listOfNotNull(openerFor(route, imperial)) + NavEngine.startPrompts(route, imperial, trackRide = shortBands(route), cornerQuiet = mode == TravelMode.DRIVE) +
             listOfNotNull(app.vela.core.i18n.NavStringsRegistry.current().toTrackStart().takeIf { app.vela.core.data.TrackRide.isTrack(route) })
         val left = java.util.concurrent.atomic.AtomicInteger(lines.size)
         lines.forEach { voice.prepare(it) { if (left.decrementAndGet() == 0) onDone() } }
@@ -549,7 +578,7 @@ class NavSession @Inject constructor(
         if (key == prewarmKey && !spoke) return
         prewarmKey = key
         // After the events below are spoken: speak() runs first on the same worker.
-        val lines = NavEngine.upcomingPrompts(route, from, said, speedMps, imperial, trackRide = app.vela.core.data.TrackRide.isTrack(route), toTurnM = toTurn, chainedStep = nav.chainedStep, chainedStepBands = nav.chainedBands, cornerQuiet = mode == TravelMode.DRIVE, heldFarM = held, earlySaidStep = nav.earlySaidStep)
+        val lines = NavEngine.upcomingPrompts(route, from, said, speedMps, imperial, trackRide = shortBands(route), toTurnM = toTurn, chainedStep = nav.chainedStep, chainedStepBands = nav.chainedBands, cornerQuiet = mode == TravelMode.DRIVE, heldFarM = held, earlySaidStep = nav.earlySaidStep)
         // Then "Rerouting" and the distance clauses, kept for the drive (SpokenPieces).
         scope.launch { voice.prepareAll(lines, SpokenPieces.forDrive(imperial)) }
     }
@@ -557,6 +586,7 @@ class NavSession @Inject constructor(
     fun stop() {
         RoutingPrefs.tripAvoidTolls = false // "Avoid tolls this trip" ends with the drive
         quietStart = false
+        quietFromDrive = false
         openPending = false
         synchronized(walkAway) { walkAway.reset() }
         _walkWatch.value = false
@@ -642,6 +672,7 @@ class NavSession @Inject constructor(
         // This replan takes over from a start's quiet replan ([quietStart]), which held every line
         // until it landed and is dropped here: the drive speaks again.
         quietStart = false
+        quietFromDrive = false
         val gen = sessionGen
         rerouteJob?.cancel()
         lateJob?.cancel()
@@ -757,10 +788,17 @@ class NavSession @Inject constructor(
         // from the reroute coroutine raced this frame's state write and could be silently undone.
         // The car stays off the route while the hits rebuild (NavState.retryReroute): the card
         // keeps "Rerouting" and the old route's lines stay muted until the retry asks.
-        val nav = if (pendingLatchClear.compareAndSet(true, false)) {
+        val latched = if (pendingLatchClear.compareAndSet(true, false)) {
             s.nav.copy(offRouteHits = 0, retryReroute = s.nav.offRoute)
         } else {
             s.nav
+        }
+        // A walk's first fix: the turns the walker already stands past are passed without a word
+        // (NavEngine.passedAtStart, switch `walkStartPass`).
+        val nav = if (!walkStartPending) latched else {
+            walkStartPending = false
+            NavEngine.passedAtStart(route, latched, loc, NavEngine.offRouteCorridor(mode, accuracyM), WalkDials.startPassM(), WalkDials.startPassMinM())
+                .also { if (it !== latched) note("start: the walker is past ${it.stepIndex - maxOf(1, latched.stepIndex)} turn(s), passed without a word") }
         }
         // "Stationary" is mode-relative: 2 m/s is parked for a car but faster than most walkers.
         val movingFloor = when (mode) {
@@ -781,7 +819,16 @@ class NavSession @Inject constructor(
         val course = bearingDeg.takeIf { accuracyM == null || accuracyM <= NavEngine.HEADING_MAX_ACC_M }
         val departCourse = lastBearing
         val (engineNext, engineEvents) = NavEngine.update(route, nav, loc, imperial, speedMps, movingFloor, offRoute, farOff, course, stopAhead, headingMinMps(),
-            trackRide = app.vela.core.data.TrackRide.isTrack(route), cornerQuiet = mode == TravelMode.DRIVE)
+            trackRide = shortBands(route), cornerQuiet = mode == TravelMode.DRIVE,
+            headingRule = !(mode == TravelMode.WALK && WalkDials.distanceOnly()), accuracyM = accuracyM)
+        fixesSinceStart++
+        if (engineNext.onRouteStreak >= 1) startNeverOnRoute = false
+        // A drive started off its line (StartJoin): when that began, and how it ended.
+        if (nav.joinPending && nav.joinFixes == 0 && engineNext.joinPending) {
+            note("start: off the route's line, no reroute until the car reaches it")
+        } else if (nav.joinPending && nav.joinFixes > 0 && !engineNext.joinPending) {
+            note(if (perpendicularToRouteM(route, loc) <= StartJoin.joinM()) "start: on the route's line, off-route rules on" else "start: away from the route's line, off-route rules on")
+        }
         // A track ride (TrackRide) away from its line (TrackGuide.away): the engine still counts
         // from the track's start (or the last point reached), so its turns and distances are not
         // the rider's. The banner says to go to the start, or back to the route, with the distance
@@ -926,8 +973,12 @@ class NavSession @Inject constructor(
         events.forEach { ev ->
             when (ev) {
                 // A start that is planning again says nothing about the old line.
-                is NavEvent.Speak -> if (!quietStart) voice.speak(ev.text, ev.interrupt)
-                is NavEvent.Haptic -> if (!silent && !quietStart) haptics.cue(ev.type, ev.approaching, mode)
+                // A start that is planning again says nothing about the old line. A replan the drive
+                // asked keeps the engine's lines: the engine mutes them itself while off the route,
+                // and marks them said when it speaks them, so a car back on the line mid-fetch
+                // would lose one.
+                is NavEvent.Speak -> if (!quietStart || quietFromDrive) voice.speak(ev.text, ev.interrupt)
+                is NavEvent.Haptic -> if (!silent && (!quietStart || quietFromDrive)) haptics.cue(ev.type, ev.approaching, mode)
                 NavEvent.Arrived -> {
                     note("arrived (trip ${((SystemClock.elapsedRealtime() - tripStartMs) / 1000)}s)")
                     _state.update {
@@ -940,7 +991,10 @@ class NavSession @Inject constructor(
                 }
                 NavEvent.RerouteNeeded -> if (!app.vela.core.data.TrackRide.isTrack(route)) {
                     diag.record("nav", "off-route → rerouting from ${loc.lat},${loc.lng} heading ${departCourse?.toInt()}"); onNote?.invoke("off-route -> rerouting, heading ${departCourse?.toInt() ?: "not pinned"}")
-                    reroute(loc, departCourse)
+                    // Before the car has been on its route, a reroute plans again from it quietly, as a
+                    // start away from the route does: no chime, no "Rerouting".
+                    reroute(loc, departCourse, quiet = startNeverOnRoute && mode == TravelMode.DRIVE &&
+                        fixesSinceStart <= StartJoin.graceFixes() + StartJoin.QUIET_SLACK_FIXES && StartJoin.quietReplan())
                 }
             }
         }
@@ -1112,6 +1166,7 @@ class NavSession @Inject constructor(
             // line until its replan lands; that replan is dropped here, so the hold goes with it,
             // or the drive stayed silent after the resume.
             quietStart = false
+            quietFromDrive = false
             rerouteJob?.cancel()
             lateJob?.cancel()
             recheckJob?.cancel()
@@ -1290,7 +1345,7 @@ class NavSession @Inject constructor(
      */
     fun onNetworkBack(staleTraffic: Boolean = false) {
         val route = _state.value.route ?: return
-        if (!_state.value.navigating || (!RouteHeal.degraded(route) && !staleTraffic)) return
+        if (!_state.value.navigating || (!RouteHeal.degraded(route, mode) && !staleTraffic)) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastNetworkBackMs < NETWORK_BACK_MIN_GAP_MS) return
         lastNetworkBackMs = now
@@ -1355,7 +1410,12 @@ class NavSession @Inject constructor(
         val car = lastTrustedFix ?: lastLoc
         val carried = if (old == null || car == null) fresh else NavEngine.carrySaid(old, oldNav, next, car, fresh)
         val mark = cued?.let { c -> nextStops.indexOfFirst { it === c }.takeIf { it >= 0 }?.let { nextMarks.getOrNull(it) } }
-        return if (mark != null) carried.copy(stopCuedAtM = mark) else carried
+        val stopped = if (mark != null) carried.copy(stopCuedAtM = mark) else carried
+        // A drive still on its way to its route ([StartJoin]) is, on the new route too.
+        return if (!oldNav.joinPending) stopped else stopped.copy(
+            joinPending = true, joinFixes = oldNav.joinFixes, joinOffM = oldNav.joinOffM, joinStartM = oldNav.joinStartM,
+            joinJudged = oldNav.joinJudged, joinOnStreet = oldNav.joinOnStreet,
+        )
     }
 
     /** Keeps [fresh]'s live and typical times, a route from the car on [current]'s line, as the
@@ -1453,7 +1513,7 @@ class NavSession @Inject constructor(
         // so the fast cadence asks for it, and asks down to [OFF_LINE_MIN_RECHECK_M] (dial) from
         // the end: the open router's way into the destination is where it goes wrong.
         val offLine = currentRoute != null && mode == TravelMode.DRIVE && RouteHeal.offGoogleLine(currentRoute)
-        val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute) || offLine)
+        val degraded = currentRoute != null && (RouteHeal.degraded(currentRoute, mode) || offLine)
         val fastHeal = degraded && degradedFastRechecks < RecheckDials.degradedTries()
         // A car crawling where the route expected it to move is in traffic the route does not
         // show yet: it asks again sooner, a few times per crawl, until the jam shows or the car
@@ -1673,6 +1733,12 @@ class NavSession @Inject constructor(
             // abbreviated one on the strength of an incomparable ETA).
             val plausible = candidateEta in (baseline * MIN_PLAUSIBLE_ETA_FRACTION)..(baseline * 0.9)
             if (trafficAware && candidate.hasRealSteps && saving > FASTER_THRESHOLD_S && plausible) {
+                // Under the least saving picked in Settings, and smaller offers not wanted (#1029).
+                if (!app.vela.core.data.RoutingPrefs.offersFaster(saving)) {
+                    note("recheck: kept current route (candidate saves ${saving.toInt()} s, under the " +
+                        "${app.vela.core.data.RoutingPrefs.fasterMinMinutes} min minimum)")
+                    return@launch
+                }
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
                 fasterOfferedAtMs = SystemClock.elapsedRealtime()
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
@@ -1707,7 +1773,7 @@ class NavSession @Inject constructor(
 
     /** Adopt a route swap RECORDED in a trip being replayed (silent, no fetch) — the replay
      *  equivalent of the reroute/faster-route adoption that happened during the real drive. */
-    fun replaySetRoute(r: Route, chime: Boolean = true) {
+    fun replaySetRoute(r: Route, chime: Boolean = true, startReplan: Boolean = false) {
         if (r.polyline.size < 2) return
         synchronized(stopLock) { stops = emptyList(); stopMarks = emptyList(); passedStops = 0; planRoute = r }
         etaScale = 1.0
@@ -1725,6 +1791,8 @@ class NavSession @Inject constructor(
                     distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
+                    // A start's replan: the car may still be in the lot it started in (StartJoin).
+                    joinPending = startReplan && mode == TravelMode.DRIVE,
                 ),
                 maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                 remainingDistance = r.distanceMeters,
@@ -1737,6 +1805,20 @@ class NavSession @Inject constructor(
 
     /** The speed the engine's heading term needs in this mode: [NavEngine.HEADING_MIN_MPS] driving,
      *  the moving floor walking or cycling. */
+    /** The approach bands, the "then" distance and no early "then" of a GPX ride
+     *  ([NavEngine.TRACK_FAR_MIN_M], [NavEngine.TRACK_CHAIN_M]): a track ride, and a walk
+     *  (switch `walkShortBands`). A car's 400 m far floor and its due-at-once "then" made a walker
+     *  hear a turn four minutes off as the "then" of the one in hand. */
+    private fun shortBands(route: Route?): Boolean =
+        app.vela.core.data.TrackRide.isTrack(route) || (mode == TravelMode.WALK && WalkDials.shortBands())
+
+    /** Who a note says is moving: the trip notes are read for walks and rides too. */
+    private fun traveler(): String = when (mode) {
+        TravelMode.WALK -> "the walker"
+        TravelMode.BICYCLE -> "the rider"
+        else -> "the car"
+    }
+
     private fun headingMinMps(): Double = when (mode) {
         TravelMode.WALK -> 0.6
         TravelMode.BICYCLE -> 1.0
@@ -1798,7 +1880,7 @@ class NavSession @Inject constructor(
         return if (unjoined) REROUTE_COOLDOWN_UNJOINED_MS else REROUTE_COOLDOWN_MS
     }
 
-    private fun reroute(loc: LatLng, headingDeg: Double? = null) {
+    private fun reroute(loc: LatLng, headingDeg: Double? = null, quiet: Boolean = false) {
         // A GPX track ride follows the track: off it, no fetch, no chime, no voice. Guidance resumes
         // where the rider reaches the line (the engine re-acquires progress ahead). The off-route
         // event is ignored for a track before it gets here; this covers resume and skipped stops.
@@ -1833,10 +1915,17 @@ class NavSession @Inject constructor(
             RerouteGate.ABANDON_STUCK_AND_START -> {
                 note("previous reroute wedged past its deadline - abandoning it and retrying")
                 rerouteJob?.cancel()
+                // The quiet replan it was ends with it; a quiet one now starts its own below.
+                if (!quiet) { quietStart = false; quietFromDrive = false }
             }
             RerouteGate.START -> Unit
         }
         lateJob?.cancel() // this reroute asks from where the car is now
+        if (quiet && !quietStart) {
+            quietStart = true
+            quietFromDrive = true
+            note("start: the car has not been on the route, planning again from here quietly")
+        }
         // Announce sparsely: the first attempt of a burst speaks, silent retries don't re-announce.
         if (!quietStart && now - lastRerouteSpokeMs > REROUTE_SPEAK_MIN_MS) {
             lastRerouteSpokeMs = now
@@ -1862,7 +1951,7 @@ class NavSession @Inject constructor(
         // back the way it came, and it pulled away the other way).
         val course = headingDeg ?: heldCourse(loc)?.also { note("reroute: at a stop, keeping the course ${it.toInt()}") }
         val quick = cooldownMs < REROUTE_COOLDOWN_MS && now - lastRerouteAdoptMs < REROUTE_COOLDOWN_MS
-        if (quick) note("reroute: the car never joined the last route, not waiting out the cooldown")
+        if (quick) note("reroute: ${traveler()} never joined the last route, not waiting out the cooldown")
         // The route we were following when we went off-route. If the driver returns to THIS line while
         // we're fetching (see the back-on-course check below), we abandon the reroute rather than swap.
         val fromRoute = _state.value.route
@@ -1996,7 +2085,7 @@ class NavSession @Inject constructor(
             val forSkippedStop = synchronized(stopLock) { skipHoldRoute != null && skipHoldRoute === fromRoute }
             if (!forSkippedStop && _state.value.route === fromRoute && !backNav.offRoute && backNav.onRouteStreak >= BACK_ON_COURSE_HITS) {
                 note("reroute discarded — driver solidly back on the original route (streak ${backNav.onRouteStreak})")
-                openQuietStart(fromRoute)
+                openQuietStart(fromRoute, adopted = false)
                 return@launch
             }
             if (_state.value.paused) {
@@ -2015,7 +2104,7 @@ class NavSession @Inject constructor(
                 val why = if (timedOut) "deadline ${attempt.timeoutMs / 1000} s" else "nothing usable"
                 note("reroute FAILED (streak $rerouteFailStreak, $why after $tookMs ms), will retry while off-route")
                 pendingLatchClear.set(true)
-                openQuietStart(fromRoute)
+                openQuietStart(fromRoute, adopted = false)
                 return@launch
             }
             // New route starts here → recompute the marks, reset the counter. Unlike the faster-route
@@ -2052,7 +2141,10 @@ class NavSession @Inject constructor(
             rerouteFailStreak = 0 // a route landed: back to lean, fast attempts
             noSignalReroute = false
             lastAdoptQuick = quick
-            lastSwapReason = if (quietStart) "start-replan" else "reroute"
+            val startReplan = quietStart
+            lastSwapReason = if (startReplan) "start-replan" else "reroute"
+            // A start's replan: the car may still be off the route it brings, in the lot it left.
+            if (startReplan) { startNeverOnRoute = mode == TravelMode.DRIVE; fixesSinceStart = 0 }
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
             etaScale = 1.0 // the fresh route carries fresh traffic
@@ -2075,6 +2167,9 @@ class NavSession @Inject constructor(
                         // Google's "Continue for" the distance once the car is rolling along the new
                         // route, when its next step is a way off (NavEngine.startContinueLine).
                         startContinue = !app.vela.core.data.TrackRide.isTrack(r),
+                        // A start planned again from where the car is: still on its way to the
+                        // route, out of the lot it started in (StartJoin).
+                        joinPending = startReplan && mode == TravelMode.DRIVE,
                     ), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,
@@ -2191,10 +2286,23 @@ class NavSession @Inject constructor(
 
     /** The drive's opener, for a start that was planning again ([quietStart]): said once, for the
      *  route the drive now has. */
-    private fun openQuietStart(route: Route?) {
+    private fun openQuietStart(route: Route?, adopted: Boolean = true) {
         if (!quietStart) return
         quietStart = false
-        route?.let { r -> openerFor(r)?.let { voice.speakOpener(it) } }
+        // A replan the drive asked after its opener was said: the route it had stays, said already.
+        val fromDrive = quietFromDrive
+        quietFromDrive = false
+        if (fromDrive && !adopted) return
+        val r = route ?: return
+        if (!fromDrive) { openerFor(r)?.let { voice.speakOpener(it) }; return }
+        // The drive's own replan: the car is moving and its opener was said. Rolling along the new
+        // route it hears "Continue on X" or nothing, as a rolling start does; otherwise the first
+        // step alone, with no "starting navigation" again. Nothing said: the first fix says the
+        // step ahead with its distance ([NavEngine.openingStepLine]).
+        val rolling = rollingOpener(r, lastTrustedFix, lastBearing, lastImperial)
+        val opener = rolling?.takeIf { it.isNotEmpty() } ?: if (rolling != null) null else replanOpener(r)
+        if (rolling != null) _state.update { st -> if (st.route === r) st.copy(nav = st.nav.copy(startContinue = false)) else st }
+        if (opener != null) voice.speakOpener(opener) else openPending = mode == TravelMode.DRIVE
     }
 
     /**

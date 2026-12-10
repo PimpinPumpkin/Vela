@@ -18,7 +18,7 @@ import org.junit.Test
  * `WorldDrivesTest` (`-DvelaWorld=1`).
  */
 class WorldRulesTest {
-    @After fun reset() { TuneOverride.reader = null }
+    @After fun reset() { TuneOverride.reader = null; RegionRules.phone = null }
 
     // ---- Shields ----
 
@@ -100,12 +100,39 @@ class WorldRulesTest {
             val t = en.spokenDistance(m, imperial = false)
             assertFalse("$m m: $t", Regex("""\b(mile|miles|feet|foot)\b""").containsMatchIn(t))
         }
-        // The UK signs miles: feet, then quarter, half and whole miles.
+        // Miles with no UK phone: feet, then quarter, half and whole miles.
         assertEquals("800 feet", en.spokenDistance(244.0, imperial = true))
         assertEquals("half a mile", en.spokenDistance(800.0, imperial = true))
         // The two-mile exit line (NavEngine.EXIT_EARLY_M) in a km country is said in kilometers.
         assertEquals("2 miles", en.spokenLength(NavEngine.EXIT_EARLY_M, imperial = true))
         assertEquals("3 kilometers", en.spokenLength(NavEngine.EXIT_EARLY_M, imperial = false))
+    }
+
+    @Test fun `a UK phone hears yards and junctions`() {
+        val en = EnNavStrings
+        RegionRules.phone = "GB"
+        assertEquals("50 yards", en.spokenDistance(46.0, imperial = true))
+        assertEquals("250 yards", en.spokenDistance(229.0, imperial = true))
+        assertEquals("400 yards", en.spokenDistance(345.0, imperial = true))
+        assertEquals("a quarter of a mile", en.spokenDistance(400.0, imperial = true))
+        assertEquals("half a mile", en.spokenDistance(800.0, imperial = true))
+        assertEquals("2 miles", en.spokenLength(NavEngine.EXIT_EARLY_M, imperial = true))
+        // "Use miles" off: meters, as anywhere.
+        assertEquals("150 meters", en.spokenDistance(150.0, imperial = false))
+        assertEquals("At junction 9, take the exit, toward Gatwick", en.expandForSpeech("Take exit 9 toward Gatwick"))
+        assertEquals("Keep left, then at junction 10A, take the exit", en.expandForSpeech("Keep left, then take exit 10A"))
+        assertEquals("At junction 7, use the left 2 lanes to take the exit", en.expandForSpeech("Use the left 2 lanes to take exit 7"))
+        assertEquals("In 300 yards, At junction 7, use the left 2 lanes to take the exit, toward M6",
+            en.expandForSpeech("In 300 yards, Use the left 2 lanes to take exit 7 toward M6"))
+        assertEquals("Keep left. Then at junction 9, you'll take the exit", en.expandForSpeech("Keep left. Then you'll take exit 9"))
+        // The switch off, or a US phone: feet and exits.
+        TuneOverride.reader = { k -> if (k == "ukEnglish") 0.0 else null }
+        assertEquals("750 feet", en.spokenDistance(229.0, imperial = true))
+        assertEquals("take the 9 exit, toward Gatwick", en.expandForSpeech("Take exit 9 toward Gatwick").replaceFirstChar { it.lowercase() })
+        TuneOverride.reader = null
+        RegionRules.phone = "US"
+        assertEquals("750 feet", en.spokenDistance(229.0, imperial = true))
+        assertEquals("a quarter mile", en.spokenDistance(400.0, imperial = true))
     }
 
     // ---- Roundabouts ----

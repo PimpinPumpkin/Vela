@@ -11,6 +11,23 @@ import app.vela.core.model.LatLng
 internal class CarViewBox(val south: Double, val west: Double, val north: Double, val east: Double) {
     fun contains(p: LatLng): Boolean = p.lat in south..north && p.lng in west..east
 
+    /** This box grown by half its size on every side: the area the car map reads the plate
+     *  cameras in view for, so a moving view keeps them for a while. */
+    fun padded(): CarViewBox {
+        val dLat = (north - south) * 0.5; val dLng = (east - west) * 0.5
+        return CarViewBox(south - dLat, west - dLng, north + dLat, east + dLng)
+    }
+
+    /** Whether cameras read for this box still serve [view]: the view lies inside it, with its
+     *  center in the middle half (a quarter of the size in from every side), as the phone's map
+     *  decides for its no-route plate cameras. */
+    fun serves(view: CarViewBox): Boolean {
+        val inLat = (north - south) * 0.25; val inLng = (east - west) * 0.25
+        val cLat = (view.south + view.north) / 2; val cLng = (view.west + view.east) / 2
+        return cLat in (south + inLat)..(north - inLat) && cLng in (west + inLng)..(east - inLng) &&
+            view.south >= south && view.north <= north && view.west >= west && view.east <= east
+    }
+
     /** The segment from [a] to [b] may cross the box (its own box overlaps it). */
     fun touches(a: LatLng, b: LatLng): Boolean =
         maxOf(a.lat, b.lat) >= south && minOf(a.lat, b.lat) <= north &&

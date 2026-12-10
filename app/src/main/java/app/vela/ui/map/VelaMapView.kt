@@ -299,7 +299,7 @@ private const val MARKER_INDEX_PROP = "vela-marker-index"
 // Ambient Google POIs — small category dots (reusing PoiIcons' `vela-poi-<group>` images), the
 // "Google for the businesses" layer that replaces the OSM business POIs on the bare browse map.
 private const val AMBIENT_SRC = "vela-ambient-src"
-private const val LOCAL_BASEMAP_SRC = "vela-basemap" // the installed offline basemap archive, see withLocalBasemap
+private const val LOCAL_BASEMAP_SRC = app.vela.offline.OfflineStyleJson.LOCAL_SRC // the installed offline basemap archive, see withLocalBasemap
 
 /** The id of the basemap vector source on [style]: OpenFreeMap's "openmaptiles" online, the local
  *  archive's id when an installed region drives the map. Every helper that reads or extends the
@@ -2321,16 +2321,10 @@ fun VelaMapView(
             style.getSourceAs<GeoJsonSource>(NAV_SHIELD_SRC)?.setGeoJson(
                 FeatureCollection.fromFeatures(
                     shields.map { sh ->
-                        val kind = when (sh.type) {
-                            app.vela.core.nav.ShieldType.INTERSTATE -> "us-interstate"
-                            app.vela.core.nav.ShieldType.US_ROUTE -> "us-highway"
-                            app.vela.core.nav.ShieldType.STATE -> "us-state"
-                            app.vela.core.nav.ShieldType.GENERIC -> "road"
-                        }
                         Feature.fromGeometry(Point.fromLngLat(sh.at.lng, sh.at.lat)).apply {
-                            addStringProperty("icon", "vela-shield-${kind}_${sh.text.length.coerceIn(1, 6)}")
+                            addStringProperty("icon", RoadShields.routeIcon(sh.type, sh.text))
                             addStringProperty("text", sh.text)
-                            addBooleanProperty("light", sh.type == app.vela.core.nav.ShieldType.INTERSTATE)
+                            addBooleanProperty("light", RoadShields.lightText(sh.type))
                         }
                     },
                 ),
@@ -7505,19 +7499,23 @@ private const val NAV_XLABEL_MIN_CLEAR_M = 26.0 // below this the bubble would s
  *  stations - the one POI class worth glancing at mid-drive (user 2026-07-17); everything else
  *  is clutter over the route. applyData flips the filter with navMode (identity-gated by
  *  lastPoiFuelOnly); ensureLayers seeds the browse form on every style load. */
-private fun applyPoiTierFilters(style: Style, fuelOnly: Boolean) = applyPoiTierFilters(StyleHost(style), fuelOnly)
+private fun applyPoiTierFilters(style: Style, fuelOnly: Boolean) = applyPoiTierFilters(StyleHost(style), fuelOnly, namedOnly = true)
 
 /** The basemap's place icon tiers: vegetation left out, and only fuel during a drive. Takes the
- *  style through [StyleLayers] so the car map runs the same filters. */
-internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean) {
+ *  style through [StyleLayers] so the car map runs the same filters. [namedOnly] keeps places
+ *  with no name out, as the palette's pass leaves a freshly loaded style; the phone and the car
+ *  both pass it, or every filter change (a drive starting or ending) would draw a bare icon for
+ *  each nameless place until the palette ran again. Nameless car parks have their own layer. */
+internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean, namedOnly: Boolean = false) {
     val isPoint = Expression.match(
         Expression.geometryType(), Expression.literal(false),
         Expression.stop("Point", true), Expression.stop("MultiPoint", true),
     )
+    val named = Expression.has("name")
     if (fuelOnly) {
         val fuel = Expression.eq(Expression.get("class"), Expression.literal("fuel"))
         listOf("poi_r1", "poi_r7", "poi_r20").forEach { id ->
-            (style.getLayer(id) as? SymbolLayer)?.setFilter(Expression.all(isPoint, fuel))
+            (style.getLayer(id) as? SymbolLayer)?.setFilter(if (namedOnly) Expression.all(isPoint, fuel, named) else Expression.all(isPoint, fuel))
         }
         return
     }
@@ -7539,6 +7537,7 @@ internal fun applyPoiTierFilters(style: StyleLayers, fuelOnly: Boolean) {
         if (hi != null) parts += Expression.lt(Expression.get("rank"), Expression.literal(hi))
         if (osmHideBusiness) parts += Expression.not(Expression.`in`(Expression.get("class"), Expression.literal(OSM_BUSINESS_CLASSES)))
         if (osmPoiExclude.isNotEmpty()) parts += Expression.not(Expression.`in`(Expression.get("name"), Expression.literal(osmPoiExclude.toTypedArray<Any>())))
+        if (namedOnly) parts += named
         (style.getLayer(id) as? SymbolLayer)?.setFilter(Expression.all(*parts.toTypedArray()))
     }
     tier("poi_r1", 1, 7)
@@ -9386,36 +9385,17 @@ private fun namesAgree(a: String, b: String): Boolean = app.vela.core.util.Place
 private fun withLocalBasemap(context: android.content.Context, json: String, archive: String?): String {
     if (archive == null) return json
     return runCatching {
-        val root = org.json.JSONObject(json)
-        // Drop the online source and point every layer at a NEW id the builder adds programmatically.
-        // Re-using the id "openmaptiles" for the local archive loaded nothing past the z0 tile while
-        // the identical URI under a fresh id loaded everything (device, 2026-09-14); the old id is
-        // referenced by the road-name dictionary and the hillshade guard, which stay online-only.
-        root.getJSONObject("sources").remove("openmaptiles")
-        val layers = root.getJSONArray("layers")
-        var moved = 0
+        // Every layer moves to a NEW id the map adds after the style loads (OfflineStyleJson.mount),
+        // and the glyphs and sprite come from files/.
+        val mounted = app.vela.offline.OfflineStyleJson.mount(
+            json,
+            glyphs = app.vela.offline.GlyphPackStore.glyphUrl(context),
+            sprite = app.vela.offline.GlyphPackStore.spriteUrl(context),
+        )
         localBasemapLayerIds.clear()
-        for (i in 0 until layers.length()) {
-            val l = layers.getJSONObject(i)
-            if (l.optString("source") == "openmaptiles") { l.put("source", LOCAL_BASEMAP_SRC); localBasemapLayerIds += l.getString("id"); moved++ }
-            // The glyph pack on disk carries the live style's stack names (Noto Sans Regular / Italic /
-            // Bold, Roboto composited over them); the bundled Liberty asset asks for Roboto stacks.
-            l.optJSONObject("layout")?.let { lay ->
-                val tf = lay.optJSONArray("text-font") ?: return@let
-                val out = org.json.JSONArray()
-                for (k in 0 until tf.length()) out.put(app.vela.offline.GlyphPackStore.stackName(tf.getString(k)))
-                lay.put("text-font", out)
-            }
-        }
-        // Text layout needs every glyph range it touches and the sprite to RESOLVE; with no signal a
-        // remote host never answers and every tile with a label stays incomplete (the whole map
-        // blank, 2026-09-14). The glyph pack and the sprite live in files/ (asset:// hung the same
-        // way), so both are served from disk here whenever the pack is installed.
-        val glyphs = app.vela.offline.GlyphPackStore.glyphUrl(context)
-        if (glyphs != null) root.put("glyphs", glyphs)
-        app.vela.offline.GlyphPackStore.spriteUrl(context)?.let { root.put("sprite", it) }
-        android.util.Log.i("VelaBasemap", "style tile source -> ${archive.substringAfterLast('/')} ($moved layers re-pointed)")
-        root.toString()
+        localBasemapLayerIds += mounted.layerIds
+        android.util.Log.i("VelaBasemap", "style tile source -> ${archive.substringAfterLast('/')} (${mounted.layerIds.size} layers re-pointed)")
+        mounted.json
     }.getOrElse { android.util.Log.w("VelaBasemap", "style rewrite failed", it); json }
 }
 

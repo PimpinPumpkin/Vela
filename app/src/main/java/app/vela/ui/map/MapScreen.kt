@@ -2147,24 +2147,6 @@ fun MapScreen(
               )
             // Imported Google list preview: offer to save (nothing persisted until tapped).
             // A pill under the search bar, clear of the results sheet at the bottom.
-            // A pushed URGENT notice (calibration.json, level "urgent") is a modal, not a card —
-        // for announcements that must be seen (the "servers overloaded" class of message).
-        // Same signed channel + the same one-time dismissal persistence as the cards.
-        state.notices.firstOrNull { it.level == app.vela.core.config.Notice.LEVEL_URGENT }?.let { n ->
-            app.vela.ui.VelaDialog(
-                onDismissRequest = { vm.dismissNotice(n.id) },
-                title = n.title,
-                confirmText = stringResource(android.R.string.ok),
-                onConfirm = { vm.dismissNotice(n.id) },
-                dismissText = if (n.url != null) stringResource(R.string.mapscreen_learn_more) else stringResource(R.string.place_close),
-                onDismiss = {
-                    n.url?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
-                    vm.dismissNotice(n.id)
-                },
-            ) {
-                Text(n.body)
-            }
-        }
         // Not over the expanded list: the banner sat on its filter row.
         state.pendingImport?.takeIf { !resultsExpanded }?.let { imp ->
                 val savedMsg = stringResource(R.string.map_list_saved, imp.title)
@@ -2628,6 +2610,7 @@ fun MapScreen(
                     state.notices.filterNot { it.level == app.vela.core.config.Notice.LEVEL_URGENT }.forEach { n ->
                         NoticeCard(n, onDismiss = { vm.dismissNotice(n.id) })
                     }
+                    UrgentNoticeDialog(state.notices, vm)
                 }
             }
         }
@@ -4524,6 +4507,7 @@ private fun BoxScope.NavTurnBanner(
 private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: androidx.compose.ui.focus.FocusManager) {
     CoversWholeMap() // docs/dpad.md, map keys
     SearchEntryContent(
+        typedRows = SearchGates.typedRows(state),
         savedRoutes = state.savedRoutes.filter { it.pinned },
         onPickSavedRoute = { focusManager.clearFocus(); vm.openSavedRoute(it) },
         suggestions = state.suggestions,
@@ -4767,6 +4751,8 @@ private fun ChooseOnMapOverlay(
  *  opaque background while the search box is focused (Google-style). */
 @Composable
 private fun SearchEntryContent(
+    /** The box holds text and has rows for it ([SearchGates.typedRows]): they replace the page. */
+    typedRows: Boolean,
     suggestions: List<Place>,
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
@@ -4814,7 +4800,7 @@ private fun SearchEntryContent(
 ) {
     // While typing, live place suggestions take over the page (Google-style). The user's OWN
     // history + list matches (issue #180) lead, instant and offline, then the network results.
-    if (localSuggestions.isNotEmpty() || suggestions.isNotEmpty() || querySuggestions.isNotEmpty()) {
+    if (typedRows) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp),
         ) {
@@ -5621,66 +5607,67 @@ private fun InfoCard(
     modifier: Modifier = Modifier,
     pillLabel: String? = null,
     onPill: (() -> Unit)? = null,
-    // Self-dismissing after this long, with the faster-route card's draining bar as the clock;
-    // focus anywhere on the card (reaching for it with keys) freezes it. Null = stays put.
+    // Self-dismissing after this long: the dismiss pill carries the clock (TimedPromptButton);
+    // focus anywhere on the card (reaching for it with keys) freezes it. Null = stays until answered.
     autoMs: Long? = null,
 ) {
     // Fixed sheet palette so this banner reads as the same gray as the place sheet
     // and results list, not a wallpaper-tinted Material card.
     val dark = isAppInDarkTheme()
-    val left = remember(body, autoMs) { androidx.compose.animation.core.Animatable(1f) }
-    val dismiss = rememberUpdatedState(onAction)
     var held by remember(body) { mutableStateOf(false) }
-    if (autoMs != null) {
-        LaunchedEffect(body, autoMs, held) {
-            if (held) return@LaunchedEffect
-            val remaining = (autoMs * left.value).toInt()
-            left.animateTo(0f, androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
-            dismiss.value()
-        }
-        // The view model's own clear of a flashed status waits while the card holds focus.
-        androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
-    }
+    // The view model's own clear of a flashed status waits while the card holds focus.
+    androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
-        if (pillLabel != null && onPill != null) {
-            // With a primary action the card takes the UpdateCard layout: text block, then a
-            // trailing row of quiet-dismiss + filled pill (reads by shape/fill, color-blind safe).
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
+        // Google Maps' prompt buttons (TimedPromptButton), with the dismiss as an X pill
+        // (TimedCloseButton) that carries the clock when the card goes by itself. A card with an
+        // action has the X and the action pill under the text; one without has the X beside it.
+        val clock = autoMs?.let { app.vela.ui.rememberPromptCountdown(it, onAction, restartKey = body, held = held) }
+        val dismiss: @Composable (Modifier) -> Unit = { m ->
+            app.vela.ui.TimedCloseButton(
+                label = actionLabel,
+                onClick = onAction,
+                countdown = clock,
+                modifier = m,
+                ink = SheetPalette.ink(dark),
+                card = SheetPalette.bg(dark),
+            )
+        }
+        val text: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
                 Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
-                    Spacer(Modifier.width(4.dp))
-                    Button(
+            }
+        }
+        if (pillLabel != null && onPill != null) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                text(Modifier)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    dismiss(Modifier)
+                    Spacer(Modifier.width(8.dp))
+                    app.vela.ui.TimedPromptButton(
+                        label = pillLabel,
                         onClick = onPill,
-                        shape = CircleShape,
-                        modifier = Modifier.dpadHighlight(CircleShape),
-                    ) { Text(pillLabel) }
+                        countdown = null,
+                        modifier = Modifier.weight(1f),
+                        primary = true,
+                        ink = SheetPalette.ink(dark),
+                        card = SheetPalette.bg(dark),
+                    )
                 }
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
-                    Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
-                }
-                TextButton(onClick = onAction, modifier = Modifier.dpadHighlight(CircleShape)) { Text(actionLabel) }
+                text(Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                dismiss(Modifier)
             }
-        }
-        if (autoMs != null) {
-            app.vela.ui.VelaProgressBarOf({ left.value }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
         }
     }
 }
@@ -5866,6 +5853,27 @@ internal fun plainReleaseNotes(notes: String): String =
 
 private val NOTES_HEADING = Regex("""^#*\s*What's (new|changed) in \d""")
 
+/** A pushed notice of level urgent, for announcements that must be seen: a dialog over the bare
+ *  map instead of a card, dismissed for good either way, as a card is. */
+@Composable
+private fun UrgentNoticeDialog(notices: List<Notice>, vm: MapViewModel) {
+    val n = notices.firstOrNull { it.level == Notice.LEVEL_URGENT } ?: return
+    val context = LocalContext.current
+    app.vela.ui.VelaDialog(
+        onDismissRequest = { vm.dismissNotice(n.id) },
+        title = n.title,
+        confirmText = stringResource(android.R.string.ok),
+        onConfirm = { vm.dismissNotice(n.id) },
+        dismissText = if (n.url != null) stringResource(R.string.mapscreen_learn_more) else stringResource(R.string.place_close),
+        onDismiss = {
+            n.url?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
+            vm.dismissNotice(n.id)
+        },
+    ) {
+        Text(n.body)
+    }
+}
+
 /** A notice pushed through the signed calibration channel - level-tinted, with an
  *  optional "Learn more" link and a per-id Dismiss. */
 @Composable
@@ -5911,20 +5919,17 @@ private fun FasterRouteCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     // Issue #594: the offer used to wait forever, so a driver had to answer a prompt covering the
-    // map with their hands on the wheel. It resolves itself now, and the bar across the bottom of
-    // the card is the clock: no number to read at speed, and it drains toward whichever button is
-    // about to be pressed for you.
+    // map with their hands on the wheel. It resolves itself now, and the clock is drawn on the
+    // control that acts at zero (PromptCountdown): no number to read at speed.
     autoMs: Long = 10_000L,
     autoAccept: Boolean = true,
     // Identity of THIS offer, so a recomposition (the speedo ticking, the ETA moving) cannot give
     // the driver their ten seconds back, and a second offer restarts the clock.
     offerKey: Any = savingSeconds,
 ) {
-    val left = remember(offerKey, autoMs, autoAccept) { androidx.compose.animation.core.Animatable(1f) }
     // Issue #1029: an offer below the minimum picked under the switch is dismissed at zero, judged
     // on the saving this card prints.
     val take = app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
-    val act = rememberUpdatedState(if (take) onSwitch else onDismiss)
     // REACHING FOR IT STOPS THE CLOCK (benwiley4000 on #594). The first cut gave key-driven phones
     // a longer window because reaching a button takes more presses, and he pointed out that this
     // is backwards: a longer window mostly means the interruption sits on the screen longer, since
@@ -5932,63 +5937,57 @@ private fun FasterRouteCard(
     // seconds, and focus landing anywhere on the card, which is what reaching for it looks like on
     // a key-driven phone, freezes the countdown until it leaves again.
     var held by remember(offerKey) { mutableStateOf(false) }
-    LaunchedEffect(offerKey, autoMs, autoAccept, held) {
-        if (held) return@LaunchedEffect
-        val remaining = (autoMs * left.value).toInt()
-        left.animateTo(
-            0f,
-            androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing),
-        )
-        act.value()
-    }
+    // Google Maps draws its timed prompts on its plain surface color. The same dress as the
+    // heads-up card it shares the drive with: a tinted card sat a shade off the turn card in dark.
+    val dark = isAppInDarkTheme()
     Card(
         modifier.clearOfSideNavBar()
             .fillMaxWidth()
             .onFocusChanged { held = it.hasFocus },
-        // The same dress as every other card in the stack (update, downloads, notices) and the
-        // same pair as its own countdown bar (primary on the stack's card color): it used to be the one
-        // tertiary card with a primary bar inside, which read as a different kind of thing
-        // (user 2026-09-23).
         colors = CardDefaults.cardColors(
-            containerColor = app.vela.ui.theme.mapCardContainer(),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = SheetPalette.bg(dark),
+            contentColor = SheetPalette.ink(dark),
         ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
-                    style = MaterialTheme.typography.bodySmall,
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
+                style = MaterialTheme.typography.bodySmall,
+                color = SheetPalette.dim(dark),
+            )
+            // Google Maps' timed prompt: the dismiss as an X pill, then Switch across the rest of the
+            // row, and the clock on the one that acts at zero (TimedPromptButton). The quiet pill is drawn from
+            // the card's own colors: under Material You a primary-container pill can land on the
+            // same pastel as the card (the old "No" all but vanished, user 2026-07-14).
+            val clock = app.vela.ui.rememberPromptCountdown(
+                durationMs = autoMs,
+                onTimeout = if (take) onSwitch else onDismiss,
+                restartKey = offerKey to autoAccept,
+                held = held,
+            )
+            val ink = SheetPalette.ink(dark)
+            val card = SheetPalette.bg(dark)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.vela.ui.TimedCloseButton(
+                    label = stringResource(R.string.mapscreen_dismiss),
+                    onClick = onDismiss,
+                    countdown = clock.takeIf { !take },
+                    ink = ink,
+                    card = card,
+                )
+                Spacer(Modifier.width(8.dp))
+                app.vela.ui.TimedPromptButton(
+                    label = stringResource(R.string.mapscreen_switch),
+                    onClick = onSwitch,
+                    countdown = clock.takeIf { take },
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                    ink = ink,
+                    card = card,
                 )
             }
-            // The dismiss keeps an explicit contrast pair: under Material You a default primary
-            // TextButton can land on the same pastel as the card (the "No" all but vanished,
-            // user 2026-07-14); onSecondaryContainer is guaranteed against secondaryContainer. The
-            // confirm is the app's filled primary pill, like the update card's, in the same color
-            // as the countdown bar under it.
-            TextButton(
-                onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-            ) { Text(stringResource(R.string.mapscreen_no)) }
-            Button(
-                onClick = onSwitch,
-                shape = CircleShape,
-                modifier = Modifier.dpadHighlight(CircleShape),
-            ) { Text(stringResource(R.string.mapscreen_switch)) }
         }
-        // INSIDE the card, where every other progress bar in the app sits (user 2026-09-18: the
-        // update card draws its bar inside the box and this one drew a hairline along the very
-        // bottom edge, so the two read as different kinds of thing). The value is read in the draw
-        // phase, so the countdown still never recomposes the card.
-        app.vela.ui.VelaProgressBarOf(
-            { left.value },
-            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        )
     }
 }
 

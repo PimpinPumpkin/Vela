@@ -414,6 +414,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_region_updates to SettingsSection.OFFLINE,
     R.string.settings_faster_auto to SettingsSection.NAVIGATION,
     R.string.settings_faster_auto_min to SettingsSection.NAVIGATION,
+    R.string.settings_faster_offer_smaller to SettingsSection.NAVIGATION,
     R.string.settings_pause_in_bar to SettingsSection.NAVIGATION,
     R.string.settings_traffic_lights to SettingsSection.NAVIGATION,
     R.string.settings_nav_tap_places to SettingsSection.NAVIGATION,
@@ -444,6 +445,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Android Auto
     R.string.settings_android_auto to SettingsSection.ANDROID_AUTO,
     R.string.car_check_unknown_title to SettingsSection.ANDROID_AUTO,
+    R.string.car_phone_map_setting to SettingsSection.ANDROID_AUTO,
     // Search
     R.string.settings_voice_search_toggle to SettingsSection.SEARCH,
     R.string.settings_contacts_search to SettingsSection.SEARCH,

@@ -5,8 +5,8 @@
 Nothing, when it works. The offline map, the places on it, offline routing and search, speed
 limits, stop signs, the camera layer, toll prices and UK fuel prices come from files this
 repository builds and hosts as GitHub release assets. They are rebuilt on a schedule. A phone
-picks up a new build by streaming it, by patching a file it downloaded, or by offering Update on
-a region in Settings > Offline maps.
+picks up a new build by streaming it, by patching or replacing a file it downloaded, or by
+offering Update on a region in Settings > Offline maps.
 
 While a downloaded region updates, the card shows one of three states:
 
@@ -145,10 +145,8 @@ and a last job publishes the manifest. The rules that keep a bake from failing:
   Geofabrik's listings (in the region's own folder, or beside its `-latest` file) when it must,
   and cuts a region out of a bigger extract (below).
 - A request with no answer is tried four times, 10, 20 and 40 s apart plus a random few seconds.
-  Geofabrik refuses GitHub's AWS-hosted runners, so when it still does not answer, the region
-  comes from OpenStreetMap France's extracts, cut again with their polygon to give the file a
-  box. That covers 262 of the catalog's 458 Geofabrik rows. Any other region fails and the
-  conductor retries it on another runner
+  Geofabrik refuses some of GitHub's runners outright, so a refused connection is tried only once
+  more and the job fails. The conductor retries the region on another runner
   ([SPEC 7.3](../../SPEC.md#73-freshness)).
 - The places bake fails a region whose OpenStreetMap extract will not download, so the release
   keeps its last archive and the conductor retries it. A region is never published without
@@ -338,11 +336,13 @@ Wi-Fi and mobile data". When the mode allows the current connection, the app che
 after start, every 3 hours, and 15 s after a validated network appears. A check that read the
 manifests is not repeated for 20 hours (`AUTO_PATCH_EVERY_MS`). Nothing runs during navigation.
 
-The pass applies every published patch that starts from an installed revision, for places
-archives, basemap archives and place packs, and downloads again any grid cell with a newer bake
-(a cell is a few MB). It never downloads a whole places, basemap or routing file; those wait for
-Update. A place pack whose delta fails to apply is downloaded whole. A tap on Update tries the
-patch first in every mode. Each attempt is logged under `VelaDelta`.
+The pass takes every installed places archive, basemap archive, place pack and routing file with
+a newer bake, and downloads again any grid cell with a newer bake (a cell is a few MB). A file
+applies its patch when one starts from the installed revision. A file with no such patch, or
+whose patch does not apply, downloads whole over the installed copy, on an unmetered network
+only; on "On Wi-Fi and mobile data" over mobile data it waits for the next pass on Wi-Fi. A
+failed whole download is tried again after 1, 2, 4 and then 7 days, until a newer bake. A tap
+on Update tries the patch first in every mode. Each attempt is logged under `VelaDelta`.
 
 The patch format and thresholds are in [SPEC 7.3](../../SPEC.md#archive-patches). Downloading
 and deleting regions is [chapter 8](08-offline.md).
@@ -358,9 +358,9 @@ and deleting regions is [chapter 8](08-offline.md).
   region until it is baked. Dispatching the missing regions with `staging: true` makes the
   cycle clean, and the conductor publishes the staged manifest at its next hourly run.
   Otherwise the next cycle is 90 days later.
-- Routing files have no patch, so a routing update is always the whole file and never automatic.
-  A places or basemap patch exists only from the previous revision, so a phone two rebakes behind
-  takes the whole file.
+- Routing files have no patch, so a routing update is always the whole file, and an automatic
+  one waits for Wi-Fi. A places or basemap patch exists only from the previous revision, so a
+  phone two rebakes behind takes the whole file.
 - A building overlay saved with an offline area and the world floor are never refreshed. The
   font zip is replaced only when an app update raises `GlyphPackStore.PACK_VERSION`.
 - UK fuel prices depend on one person's archive repository while the government's site refuses

@@ -121,8 +121,8 @@ class PoiPackStore @Inject constructor(
             check(tmp.length() > 16 && tmp.inputStream().use { s ->
                 val magic = ByteArray(15); s.read(magic); String(magic) == "SQLite format 3"
             }) { "downloaded pack is not a SQLite db" }
-            dest.delete()
-            check(tmp.renameTo(dest)) { "could not install pack (rename failed)" }
+            // The installed pack is moved aside, not deleted, until the new one is in place.
+            check(app.vela.core.util.AtomicFiles.replace(tmp, dest)) { "could not install pack (rename failed)" }
             writeRev(region.id, region.rev)
             registerPacks()
             onProgress(100)

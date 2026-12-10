@@ -210,7 +210,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  page it yields an empty list, because a later page drifting must never kill page 0. */
     private suspend fun searchPage(query: String, viewport: LatLng, spanMeters: Double?, rankFrom: LatLng?, offset: Int, cal: app.vela.core.config.Calibration, lang: String? = null, rank: Boolean = true, onMeta: ((SearchResult) -> Unit)? = null): List<Place> {
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, viewport, cal.searchPb, spanMeters, offset).enc()}".localized(lang)
-        val raw = get(url)
+        val raw = searchGet(url)
         // A remote transforms.js can fully re-parse a reshaped response (searchOverride);
         // otherwise the compiled parser runs. Either way, an optional transformPlaces
         // hook gets the last word. No hook / any error → pure compiled path.
@@ -232,31 +232,32 @@ class GoogleMapsDataSource @Inject constructor(
     private fun placeKey(p: Place) =
         p.featureId ?: "${p.name.lowercase()}|${(p.location.lat * 2000).toInt()}|${(p.location.lng * 2000).toInt()}"
 
-    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult = io {
-        // Without Google (NoGoogle): the OpenStreetMap geocoder answers, biased around the user.
-        // It knows names and addresses, not categories; the downloaded place packs cover those
-        // where a region is installed (the view model runs them only when offline, or when this
-        // search throws or comes back empty).
-        if (app.vela.core.data.NoGoogle.enabled) {
-            val bias = rankFrom ?: near
-            val lang = java.util.Locale.getDefault().language
-            // Photon's own ranking (importance, softly biased to the user) leads, so a city or a
-            // landmark across the state is found; the suggest path's hard metro box is appended
-            // for the partial-address case. Checked on a device the other way round: the box
-            // led with fuzzy address rows two states away and the city itself never showed.
-            // The two run side by side (one after the other was most of the wait, issue #647).
-            val (ranked, nearby) = coroutineScope {
-                // Ranked in English when Photon does not speak the UI language (issue #652): with no
-                // language it matched only local names, and "eiffel tower" found a peak in Alberta
-                // before the Tour Eiffel, whose English name is the one people type.
-                val rankLang = if (lang in app.vela.core.data.PhotonGeocoder.LANGS) lang else "en"
-                val r = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, rankLang, limit = 20, hardBox = false) }
-                val n = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, lang, limit = 10) }
-                r.await() to n.await()
-            }
-            val places = (ranked + nearby).distinctBy { it.id }
-            return@io SearchResult(query, places)
+    /** Without Google (NoGoogle) and while Google refuses search: the OpenStreetMap geocoder,
+     *  biased around the user. It knows names and addresses, not categories; the view model adds
+     *  Vela's own places data for those. */
+    override suspend fun searchOpen(query: String, near: LatLng?, rankFrom: LatLng?): SearchResult = io {
+        val bias = rankFrom ?: near
+        val lang = java.util.Locale.getDefault().language
+        // Photon's own ranking (importance, softly biased to the user) leads, so a city or a
+        // landmark across the state is found; the suggest path's hard metro box is appended
+        // for the partial-address case. Checked on a device the other way round: the box
+        // led with fuzzy address rows two states away and the city itself never showed.
+        // The two run side by side (one after the other was most of the wait, issue #647).
+        val (ranked, nearby) = coroutineScope {
+            // Ranked in English when Photon does not speak the UI language (issue #652): with no
+            // language it matched only local names, and "eiffel tower" found a peak in Alberta
+            // before the Tour Eiffel, whose English name is the one people type.
+            val rankLang = if (lang in app.vela.core.data.PhotonGeocoder.LANGS) lang else "en"
+            val r = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, rankLang, limit = 20, hardBox = false) }
+            val n = async(Dispatchers.IO) { app.vela.core.data.PhotonGeocoder.suggest(http, query, bias, lang, limit = 10) }
+            r.await() to n.await()
         }
+        SearchResult(query, (ranked + nearby).distinctBy { it.id })
+    }
+
+    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult = io {
+        if (app.vela.core.data.NoGoogle.enabled) return@io searchOpen(query, near, rankFrom)
+        SearchRefusal.check()
         session.ensure()
         // Results are viewport-driven, so a location is required; callers
         // normally pass the user's location, with a fallback for the rare null.
@@ -266,8 +267,9 @@ class GoogleMapsDataSource @Inject constructor(
         // pizza from a view over Davis. Only a town, a postal code or an address counts, so a name
         // that holds the words ("Jack in the Box") searches as before.
         val there = app.vela.core.search.SearchKind.otherPlace(query)?.let { (_, place) ->
-            runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }.getOrNull()
-                ?.firstOrNull()?.takeIf { it.isAreaOrAddress() }?.location
+            runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }
+                .onFailure { if (it is GoogleRefusedException) throw it } // refused: the search would be too
+                .getOrNull()?.firstOrNull()?.takeIf { it.isAreaOrAddress() }?.location
         }
         val viewport = there ?: near ?: DEFAULT_VIEWPORT
         val span = if (there != null) maxOf(spanMeters ?: 0.0, OTHER_PLACE_SPAN_M) else spanMeters
@@ -404,6 +406,7 @@ class GoogleMapsDataSource @Inject constructor(
 
     override suspend fun searchBranches(query: String, focus: Place, current: List<Place>, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, stripped: Boolean): List<Place> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io current
+        SearchRefusal.check()
         session.ensure()
         CategoryFilter.applyIfEnabled(branchesOf(query, focus, current, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, calibration.current(), lang, stripped))
     }
@@ -414,6 +417,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  4.7 s tap). Without Google, the OSM geocoder answers as [search] does. */
     override suspend fun searchOnce(query: String, near: LatLng, lang: String?): List<Place> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io search(query, near, null, null, lang).places
+        SearchRefusal.check()
         session.ensure()
         val cal = calibration.current()
         val places = searchPage(query, near, null, null, 0, cal, lang)
@@ -436,6 +440,7 @@ class GoogleMapsDataSource @Inject constructor(
      */
     override suspend fun suggest(query: String, near: LatLng?, spanMeters: Double?, lang: String?): SuggestResult = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io SuggestResult(emptyList(), emptyList())
+        SearchRefusal.check()
         session.ensure()
         val at = near ?: DEFAULT_VIEWPORT
         val span = RequestShape.span((spanMeters ?: SUGGEST_SPAN_M).coerceIn(2_000.0, 500_000.0))
@@ -443,7 +448,7 @@ class GoogleMapsDataSource @Inject constructor(
         val pb = cal.suggestPb.replace("{SPAN}", span.toString()).replace("{LNG}", at.lng.toString()).replace("{LAT}", at.lat.toString())
             .replace("{W}", BrowserViewport.width.toString()).replace("{H}", BrowserViewport.height.toString())
         val url = "${cal.suggestEndpoint}&pb=${pb.enc()}&q=${query.enc()}&tch=1&ech=${RequestShape.nextEch()}".localized(lang)
-        val raw = try { get(url) } catch (e: Exception) {
+        val raw = try { searchGet(url, heal = "suggestions") } catch (e: Exception) {
             android.util.Log.w("VelaSuggest", "${query.length} chars: ${e.javaClass.simpleName} ${e.message}")
             throw e
         }
@@ -462,15 +467,19 @@ class GoogleMapsDataSource @Inject constructor(
      *  failing one is just missing. Dedupe against what is already shown is the caller's. */
     override suspend fun searchMore(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, fromPage: Int, pages: Int): List<Place> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
+        SearchRefusal.check()
         session.ensure()
         val viewport = near ?: DEFAULT_VIEWPORT
         val cal = calibration.current()
         val pageSize = SearchPb.pageSize(cal.searchPb) ?: return@io emptyList()
-        val got = kotlinx.coroutines.coroutineScope {
+        val asked = kotlinx.coroutines.coroutineScope {
             (fromPage until fromPage + pages).map { pg ->
-                async { runCatching { searchPage(query, viewport, spanMeters, rankFrom, pg * pageSize, cal) }.getOrDefault(emptyList()) }
+                async { runCatching { searchPage(query, viewport, spanMeters, rankFrom, pg * pageSize, cal) } }
             }.map { it.await() }
-        }.flatten().distinctBy(::placeKey)
+        }
+        val got = asked.flatMap { it.getOrDefault(emptyList()) }.distinctBy(::placeKey)
+        // Refused with nothing to show: the caller says so instead of ending the list quietly.
+        asked.firstNotNullOfOrNull { it.exceptionOrNull() as? GoogleRefusedException }?.takeIf { got.isEmpty() }?.let { throw it }
         diag.record("search", "\"$query\" pages $fromPage..${fromPage + pages - 1} → ${got.size} more results")
         got
     }
@@ -536,7 +545,7 @@ class GoogleMapsDataSource @Inject constructor(
                         if (LowRamMode.enabled || LowDataMode.enabled) "!7i30" else "!7i60",
                     )
                 val url = "${cal.searchEndpoint}&q=${term.enc()}&pb=${pb.enc()}".localized()
-                SearchParser.parse(term, GoogleResponse.parse(get(url, kind = "nearby places")), center, cal.paths).places
+                SearchParser.parse(term, GoogleResponse.parse(get(url, kind = "nearby places", heal = "nearby places")), center, cal.paths).places
             }.getOrDefault(emptyList())
         }
         // Dedup by feature id (same place returned under several terms); fall back to name+coords,
@@ -704,7 +713,7 @@ class GoogleMapsDataSource @Inject constructor(
             session.ensure()
             val cal = calibration.current()
             val url = "${cal.revealEndpoint}&pb=${RevealPb.build(cal.revealPb, location).enc()}".localized()
-            RevealParser.parse(get(url), location, ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M, cal.revealPaths)
+            RevealParser.parse(get(url, heal = "dropped pin"), location, ADDRESS_AT_MIN_M..ADDRESS_AT_MAX_M, cal.revealPaths)
                 ?: run { diag.record("reverse", "Google named nothing"); null }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -791,7 +800,7 @@ class GoogleMapsDataSource @Inject constructor(
         val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
         val query = if (addr.isNullOrBlank()) place.name else "${place.name} $addr"
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, place.location, cal.searchPb).enc()}".localized()
-        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details"), place.featureId, cal.paths) }.getOrNull()
+        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details", heal = "place details"), place.featureId, cal.paths) }.getOrNull()
     }
 
     override suspend fun placePhotoPage(featureId: String, pageToken: String): app.vela.core.data.google.parse.PhotoPage? = io {
@@ -929,7 +938,9 @@ class GoogleMapsDataSource @Inject constructor(
     ): List<Route> {
         // A GPX track being ridden answers bicycle trips to its end, reroutes included (TrackRide).
         if (mode == TravelMode.BICYCLE) app.vela.core.data.TrackRide.routeFor(http, destination, waypoints)?.let { return it }
+        // A departure that names no road says which way to set off ("Head west"), on foot above all.
         if (mode != TravelMode.DRIVE) return directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs)
+            .map(app.vela.core.nav.Heading::bareDeparture)
         // The map's roads round the destination are asked for while the routes are fetched, so
         // the word on the last turn (withLotTurn) is a read from memory by the time they are built.
         if (!app.vela.core.data.LowDataMode.enabled) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
@@ -938,7 +949,7 @@ class GoogleMapsDataSource @Inject constructor(
         val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound)
         // Off the caller's thread (the view model calls from Main): the tiles' protobuf is
         // decoded here. Every route at once, so a tile host that does not answer costs one wait.
-        return io { coroutineScope { routes.map { r -> async { withLotTurn(onLine(r), urgent) } }.awaitAll() } }.also { rs ->
+        return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(onLine(r), urgent)) } }.awaitAll() } }.also { rs ->
             runCatching {
                 android.util.Log.i("VelaDirections", "ends: ${rs.joinToString { "${it.source} ${it.polyline.lastOrNull()?.distanceTo(destination)?.toInt()} m" }} from the pin")
             }
@@ -2189,16 +2200,37 @@ class GoogleMapsDataSource @Inject constructor(
                 lines?.let { app.vela.core.data.naming.LineNamer.name(gTop, it, TravelMode.WALK) }
             }
         } else null
+        // The open walk named from the tiles, and each crossing between two sidewalks one movement.
+        val tidied = openTop?.let { tidyWalk(it, urgent) }
+        val openOut = if (tidied != null && tidied !== openTop) listOf(tidied) + open.drop(1) else open
         val line = "walk: open ${openTop?.distanceMeters?.toInt()} m, google ${gTop?.distanceMeters?.toInt()} m" +
             (if (shorter) (if (named != null) ", google named (${named.maneuvers.size} steps)" else ", google shorter but not named") else "") +
-            (if (shorter) " tiles ${tilesMs} ms ($tileLines lines), named share ${"%.2f".format(app.vela.core.data.naming.LineNamer.lastNamedShare)}, total ${System.currentTimeMillis() - t0} ms" else "")
+            (if (shorter) " tiles ${tilesMs} ms ($tileLines lines), named share ${"%.2f".format(app.vela.core.data.naming.LineNamer.lastNamedShare)}, total ${System.currentTimeMillis() - t0} ms" else "") +
+            (if (tidied != null && tidied !== openTop) ", open steps ${openTop?.maneuvers?.size} to ${tidied.maneuvers.size}" + (if ("walkNamed" in tidied.made) " named" else "") else "")
         diag.record("directions", line)
         android.util.Log.d("VelaWalk", line)
+        // The drive's record too: lengths and counts only, no position.
+        app.vela.core.diag.TripLines.add("K", line)
         when {
-            named != null -> listOf(named) + open
-            open.isNotEmpty() -> open
+            named != null -> listOf(named) + openOut
+            openOut.isNotEmpty() -> openOut
             else -> null
         }
+    }
+
+    /** The open walk [r] named from the map tiles and its sidewalk crossings folded
+     *  ([app.vela.core.data.WalkSteps.tidy]), as the switches allow (`walkOpenNamed`, `walkJogs`).
+     *  The tiles get [app.vela.core.nav.WalkDials.openNameMs]; past it the walk keeps the router's
+     *  names. The fetch runs on an unstructured scope so the deadline can leave it. */
+    private suspend fun tidyWalk(r: Route, urgent: Boolean): Route {
+        val lines = if (app.vela.core.nav.WalkDials.openNamed() && app.vela.core.data.WalkSteps.nameable(r)) {
+            val d = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async {
+                runCatching { app.vela.core.data.naming.RoadNameTiles.linesAlong(r.polyline) }.getOrNull()
+            }
+            kotlinx.coroutines.withTimeoutOrNull(app.vela.core.nav.WalkDials.openNameMs(urgent)) { d.await() }
+        } else null
+        val jogM = if (app.vela.core.nav.WalkDials.jogs()) app.vela.core.nav.WalkDials.jogM() else null
+        return app.vela.core.data.WalkSteps.tidy(r, lines, jogM)
     }
 
     private suspend fun bikeSafeRoutes(
@@ -2648,7 +2680,7 @@ class GoogleMapsDataSource @Inject constructor(
         )
         val url = "${cal.directionsEndpoint}&pb=${pb.enc()}"
         val routes = try {
-            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true)), cal.directionsPaths)
+            DirectionsParser.parse(GoogleResponse.parse(get(url, refusals = true, heal = "directions")), cal.directionsPaths)
         } catch (e: CalibrationNeededException) {
             diag.record("drift", "directions parse drift: ${e.message}", url)
             throw e
@@ -2729,10 +2761,25 @@ class GoogleMapsDataSource @Inject constructor(
     private fun agedTag(b: Request.Builder, aged: Boolean): Request.Builder =
         if (aged && calibration.current().tune("agedSession", 1.0) >= 0.5) b.tag(app.vela.core.net.AgedSession::class.java, app.vela.core.net.AgedSession) else b
 
+    /** A search request (a results page, the autocomplete): nothing is sent while
+     *  [SearchRefusal.held], and a refused reply starts the hold (switch `searchRefusals`). */
+    private fun searchGet(url: String, heal: String = "search"): String {
+        SearchRefusal.check()
+        return try {
+            get(url, refusals = SearchRefusal.on(), heal = heal)
+        } catch (e: GoogleRefusedException) {
+            SearchRefusal.refused()
+            android.util.Log.i("VelaSearch", "Google refused search (${e.message}); open search for ${SearchRefusal.holdMs() / 1000} s")
+            diag.record("search", "refused: ${e.message}")
+            throw e
+        }
+    }
+
     /** [refusals]: throw [GoogleRefusedException] when Google refused the request
      *  ([GoogleRefusal]), so the caller can stop retrying. Off, a refusal is drift like any other
-     *  failed reply. */
-    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http, refusals: Boolean = false): String {
+     *  failed reply. [heal]: a request the session serves, named for the notes; HTTP 400 starts a
+     *  new session and asks once more ([SessionHeal]). */
+    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http, refusals: Boolean = false, heal: String? = null): String {
         val cal = calibration.current()
         val req = Request.Builder()
             .url(url)
@@ -2740,16 +2787,45 @@ class GoogleMapsDataSource @Inject constructor(
             .browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER)
             .let { agedTag(it, aged) }
             .build()
+        val sentOn = SessionHeal.epoch()
         client.newCall(req).execute().use { resp ->
             if (refusals && GoogleRefusal.refused(resp.code, resp.request.url)) {
                 throw GoogleRefusedException("HTTP ${resp.code} from ${req.url.encodedPath}")
             }
-            if (!resp.isSuccessful) {
-                throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+            val again = resp.code == 400 && heal != null && healed(heal, sentOn, req, client)
+            if (!again) {
+                if (!resp.isSuccessful) throw CalibrationNeededException("HTTP ${resp.code} from ${req.url.encodedPath}")
+                return resp.body?.string().orEmpty()
             }
-            return resp.body?.string().orEmpty()
         }
+        // Once more, on the new session, with the 400 closed. A 400 now is a failed reply.
+        session.warm()
+        return get(url, aged, kind, client, refusals, heal = null)
     }
+
+    /** A request the session serves ([heal] names it) got HTTP 400: whether to ask once more,
+     *  because a new session began after it was sent or this 400 started one ([SessionHeal]).
+     *  The notes name the request's kind and the old session's cookies by count and bytes, never
+     *  the URL, the query or a cookie's value. */
+    private fun healed(heal: String, sentOn: Int, req: Request, client: OkHttpClient): Boolean {
+        // What the refused request carried, read before a new session empties the jar. An aged
+        // request carried the WebView's cookies, which `:core` cannot read.
+        val carried = if (req.tag(app.vela.core.net.AgedSession::class.java) != null) null
+        else runCatching { client.cookieJar.loadForRequest(req.url) }.getOrNull()
+        val step = SessionHeal.after400(sentOn, renew = { session.emptyJar() })
+        if (step == SessionHeal.Step.RENEWED) {
+            val sent = carried?.let { c -> "${c.size} cookies, ${cookieBytes(c)} bytes" } ?: "the WebView's cookies"
+            val n = SessionHeal.count.get()
+            android.util.Log.i("VelaSession", "new Google session after HTTP 400 on $heal ($n this run; the old one sent $sent)")
+            diag.record("session", "new Google session after HTTP 400 on $heal, $n this run; the old one sent $sent")
+            app.vela.core.diag.TripLines.add("K", "google: new session after HTTP 400 ($heal)")
+        }
+        return step != SessionHeal.Step.NONE
+    }
+
+    /** The length of the Cookie header [c] makes. */
+    private fun cookieBytes(c: List<okhttp3.Cookie>): Int =
+        c.sumOf { it.name.length + it.value.length + 1 } + 2 * (c.size - 1).coerceAtLeast(0)
 
     private fun post(url: String, body: String, aged: Boolean = false): String {
         val cal = calibration.current()

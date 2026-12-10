@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.model.RouteSource
+import app.vela.core.model.TravelMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -61,6 +62,19 @@ class RouteHealTest {
     @Test fun `a healthy route is not degraded and takes nothing from a candidate`() {
         assertFalse(RouteHeal.degraded(route()))
         assertNull(RouteHeal.gains(route(), route()))
+    }
+
+    @Test fun `a walk or a ride without traffic is not degraded, a drive is`() {
+        // Walks and rides never carry traffic, so a walk read as degraded for its whole length:
+        // re-checked on the fast interval and on every network callback, for nothing.
+        val open = route(traffic = false, source = RouteSource.OSRM)
+        assertTrue(RouteHeal.degraded(open))
+        assertTrue(RouteHeal.degraded(open, TravelMode.DRIVE))
+        assertFalse(RouteHeal.degraded(open, TravelMode.WALK))
+        assertFalse(RouteHeal.degraded(open, TravelMode.BICYCLE))
+        // What a re-check can still bring a walk counts.
+        assertTrue(RouteHeal.degraded(open.copy(namesShort = true), TravelMode.WALK))
+        assertTrue(RouteHeal.degraded(route(traffic = false, abbreviated = true), TravelMode.WALK))
     }
 
     @Test fun `a route short of names is re-checked on the fast interval`() {

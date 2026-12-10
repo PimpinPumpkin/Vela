@@ -782,8 +782,6 @@
     <string name="settings_trip_share_summary">Supprime %1$d des points enregistrés et en garde %2$d. Soit %3$d m au départ et %4$d m à l\'arrivée.</string>
     <string name="settings_trip_share_also">La destination, le nom du trajet, les instructions vocales aux deux extrémités et le début du tracé partent aussi. Les horodatages sont décalés pour que le fichier n\'indique pas quand vous avez roulé.</string>
     <string name="settings_trip_share_first">Premier point conservé : %1$s, %2$s. Vérifiez que ce n\'est pas un endroit qui vous identifie.</string>
-    <string name="settings_trip_share_trimmed">Partager la version rognée</string>
-    <string name="settings_trip_share_full">Partager la trace complète</string>
     <string name="settings_trip_scrub_short">Ce trajet est plus court que la distance de rognage, il ne reste donc aucun milieu à partager. Essayez une distance plus faible.</string>
     <string name="settings_trip_rename">Renommer</string>
     <string name="settings_trip_rename_title">Nommer ce trajet</string>
@@ -1416,7 +1414,6 @@
     <string name="nav_bridge_opening_ahead">Pont devant vous : ouverture planifiée à %1$s</string>
     <string name="settings_trip_save_phone">Enregistrer sur le téléphone</string>
     <string name="settings_trip_saved">La trace complète a été enregistrée</string>
-    <string name="settings_trip_batch_share_full">Partager les traces complètes</string>
     <string name="settings_trip_batch_saved">Les traces complètes ont été enregistrées</string>
     <string name="settings_zoom_key_out">Touche de dézoom</string>
     <string name="welcome_google_on_title">Utiliser Google</string>

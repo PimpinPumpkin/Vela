@@ -51,6 +51,16 @@ data class NavState(
     val aheadStep: Int = -1,           // while the step at [stepIndex] says nothing (NavEngine.quiet), the
     val aheadSpoken: Set<Int> = emptySet(), // next step that does, and its band slots said meanwhile
                                        // (NavEngine.update looks past the quiet step); -1 otherwise
+    val joinPending: Boolean = false,  // a drive that has not reached its route's line since it started (a parking
+                                       // lot): no off-route hits until it does or has gone another way ([StartJoin]).
+                                       // The session sets it on a drive's first route; the first fix on the line clears it
+    val joinFixes: Int = 0,            // fixes seen while [joinPending]
+    val joinOffM: Double = -1.0,       // the nearest to the line they came, meters; -1 before the first
+    val joinStartM: Double = -1.0,     // the first of them from the route's first point, meters
+    val joinJudged: Boolean = false,   // one of them was accurate enough to say whether the car started on the line
+    val joinOnStreet: Int = 0,         // of them in a row on the line at the heading term's speed
+    val passHits: Int = 0,             // fixes in a row whose match went far ahead to a pass going the car's way
+                                       // (NavEngine.projectAlong, against-pass rule); it is taken on the second
 )
 
 /**

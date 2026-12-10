@@ -31,8 +31,9 @@ and "what's my ETA" are read as actions first. With no signal the box searches t
 downloaded. With Google turned off it searches open data. While a route is up, the chips and the
 search field search along it.
 
-With nothing typed, the search page shows your recent searches and places, and the saved places
-and routes you pinned. Pins are off by default. The bookmark button's sheet lists everything you
+With nothing typed, the search page shows Home and Work, the routes and places you pinned, then
+your recent searches and places, newest first. Rows for typed text show only while the box holds
+some. Pins are off by default. The bookmark button's sheet lists everything you
 saved, each row with a pin toggle.
 
 ## Where the data comes from
@@ -44,7 +45,7 @@ saved, each row with a pin toggle.
 | A dropped pin's address | The phone's earlier answers; Google's dropped-pin lookup (`/maps/preview/reveal`); the downloaded address packs; OpenStreetMap's Nominatim |
 | Address help | Photon (photon.komoot.io, komoot's keyless OpenStreetMap geocoder), and the on-device address index built from OpenStreetMap house numbers and street centerlines in the region packs |
 | Offline results | The downloaded place packs, places archives and address index ([chapter 8](08-offline.md)) |
-| Results without Google | Photon, plus Vela's own places data, downloaded or streamed |
+| Results without Google, or while Google refuses search | Photon, plus Vela's own places data, downloaded or streamed |
 | Your own rows | Recent searches and places, saved places, list members and contacts, matched on the phone |
 
 While you type, the text goes to Google's autocomplete on each pause, to Photon when it starts
@@ -104,7 +105,8 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md#56-search-and
    address window. Up to three of its rows that are the address near the view come next after
    the on-device hits, the best match of the whole street first (`AddressSuggest`).
 6. If the autocomplete fails or returns nothing (offline, Google off, a block), the fallback
-   runs: the search endpoint, Photon and the on-device geocoder, merged.
+   runs: the search endpoint, Photon and the on-device geocoder, merged. When Google refused
+   the autocomplete or the search, the open search takes the search endpoint's place.
 
 A reply that lands after the text changed is dropped.
 
@@ -254,6 +256,20 @@ If Google answers with nothing, the on-device search runs before "No results" sh
 request fails, the same on-device search runs, and only when that is empty too does the message
 say offline or failed.
 
+Google sometimes refuses a client it takes for a bot: HTTP 429, or a reply that lands on its
+"unusual traffic" page or its consent page ([chapter 7](07-talking-to-google.md)). Vela does not
+ask again. The open search answers, as with Google off, then the on-device search, and a card
+says Google is not answering searches right now. For the next `searchRefusalHoldS` (60 s) every
+search, suggestion and next page goes straight there without asking Google, so typing does not
+add to the count that got the phone refused. An empty answer from Google is not a refusal and
+still reads "No results". The open search gets 6 s there (`openSearchWaitMs`); a slow or dead
+Photon no longer holds the list for the shared client's 12 s. Vela's own places count there only
+around the point searched, a name as a kind of place, and so do the open search's hits for a kind
+of place, so a downloaded region or a town across the country does not answer. The car's search
+answers a refused or failed search the same way
+([chapter 10](10-android-auto.md)). The rules are in
+[SPEC 5.6](../../SPEC.md#when-google-refuses-a-search).
+
 "Search this area" (`searchThisArea`) reruns the query over the new viewport and keeps the
 results inside the view plus 10% (`AreaNarrow`). When none are inside, the whole answer shows.
 The list stays minimized until the new results arrive, so the map does not first fly back to the
@@ -273,11 +289,11 @@ branch near you is framed there, and its branches in other cities wait in the li
 with nothing near, such as a city typed by name, frames the result nearest that point and the
 ones around it.
 
-Opening a result flies the map to it at the browse zoom (15.5), or keeps the zoom when the map
-is already closer. With Settings > Search > "Zoom in on a tapped result" off, a pin tapped on the
-map keeps the zoom whatever it is, and the map moves only when the pin would sit under the sheet,
-the side panel or the search bar, and only as far as it must (`ResultCamera`). A row tapped in the
-list still flies, because its place can be off screen. Closing the place, with Back, the X or a
+A pin tapped on the map keeps the zoom whatever it is, as in Google Maps, and the map moves only
+when the pin would sit under the sheet, the side panel or the search bar, and only as far as it
+must (`ResultCamera`). A row tapped in the list flies the map to it at the browse zoom (15.5), or
+keeps the zoom when the map is already closer, because its place can be off screen. Settings >
+Search > "Zoom in on a tapped result" makes a tapped pin fly the same way. Closing the place, with Back, the X or a
 swipe, returns the map to the view the results had before it opened, also after tapping through
 several pins, unless you moved the map yourself while it was open.
 

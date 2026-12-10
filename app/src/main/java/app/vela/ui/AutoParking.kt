@@ -80,23 +80,24 @@ object AutoParking {
 
     /**
      * The car's Bluetooth dropped. What Vela saw of the drive decides first: a spot if the car
-     * stood still, nothing if it was last seen moving (a glitch mid-drive). With no fix of its
-     * own, a GPS fix taken now, or the system's last one if under [BT_LAST_FIX_MAX_S] old, at
-     * [BT_MAX_ACC_M] or better and slower than a walk. Calls [done] once, within
+     * stood still, nothing if its last fix, under [movingFreshS] old, was moving (a glitch
+     * mid-drive). An older moving fix is from before Vela stopped getting fixes (a drive ended
+     * while the car still moved, Vela off screen), and the car may have parked since. Otherwise a
+     * GPS fix taken now, or the system's last one if under [BT_LAST_FIX_MAX_S] old, at
+     * [BT_MAX_ACC_M] or better and slower than a walk ([usableFix]). Calls [done] once, within
      * [BT_FIX_TIMEOUT_MS].
      */
     fun carBluetoothGone(context: Context, done: () -> Unit) {
         fun usable(loc: android.location.Location?): Boolean {
             if (loc == null) return false
             val ageS = (android.os.SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1e9
-            return ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
-                (!loc.hasSpeed() || loc.speed < ParkWatch.WALK_MAX_MPS)
+            return usableFix(ageS, if (loc.hasAccuracy()) loc.accuracy else null, if (loc.hasSpeed()) loc.speed else null)
         }
         val once = SaveOnce<android.location.Location>(::usable, { loc, why -> save(LatLng(loc.latitude, loc.longitude), why) }, done)
         if (!on.value || !bluetooth.value || SimLocation.point.value != null) { once.finish(); return }
         if (leave("car Bluetooth disconnected")) { once.finish(); return }
         val now = android.os.SystemClock.elapsedRealtimeNanos() / 1e9
-        if (synchronized(watch) { watch.movingAt(now) }) { once.finish(); return }
+        if (synchronized(watch) { watch.movingAt(now, movingFreshS()) }) { once.finish(); return }
         val lm = context.getSystemService(android.location.LocationManager::class.java)
         val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -124,6 +125,17 @@ object AutoParking {
             .onFailure { main.removeCallbacks(timeout); once.take(last, "car Bluetooth disconnected, last fix") }
         main.postDelayed({ runCatching { lm.removeUpdates(listener) } }, BT_FIX_TIMEOUT_MS + 100)
     }
+
+    /** How fresh a moving fix of Vela's must be to say the car is moving when its Bluetooth drops
+     *  (dial `parkBtMovingSec`, SPEC 11.5). */
+    internal fun movingFreshS(): Double =
+        AppTune.value("parkBtMovingSec", ParkWatch.MOVING_FRESH_S).coerceIn(1.0, ParkWatch.LEAVE_MAX_AGE_S)
+
+    /** A fix the Bluetooth path may save: under [BT_LAST_FIX_MAX_S] old, at [BT_MAX_ACC_M] or better
+     *  and slower than a walk; a missing accuracy or speed does not count against it. */
+    internal fun usableFix(ageS: Double, accuracyM: Float?, speedMps: Float?): Boolean =
+        ageS <= BT_LAST_FIX_MAX_S && (accuracyM == null || accuracyM <= BT_MAX_ACC_M) &&
+            (speedMps == null || speedMps < ParkWatch.WALK_MAX_MPS)
 
     /**
      * One Bluetooth save: the first answer decides (the system's last fix, a new fix, the timeout or

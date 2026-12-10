@@ -36,4 +36,18 @@ object RoutingPrefs {
 
     /** False: directions skip Google (open router only, no live traffic). Set per trip by the app. */
     @Volatile var googleTraffic: Boolean = true
+
+    /** The least saving, in minutes, a faster route is offered for (issue #1029): Settings' "Only when
+     *  it saves at least" while "Take faster routes automatically" is on, else 0 (any). Mirrored from
+     *  `ui/FasterRouteAuto`. */
+    @Volatile var fasterMinMinutes: Int = 0
+
+    /** "Still offer smaller savings": an offer under [fasterMinMinutes] is still made, and dismissed
+     *  when left unanswered. Off (the default), it is not made. */
+    @Volatile var fasterOfferSmaller: Boolean = false
+
+    /** Whether a faster route that saves [savingSeconds] is offered. It is judged in the whole minutes
+     *  the offer card prints (rounded half up), so a card that would read "3 min" meets 3. */
+    fun offersFaster(savingSeconds: Double): Boolean =
+        fasterMinMinutes <= 0 || fasterOfferSmaller || Math.round(savingSeconds / 60.0) >= fasterMinMinutes
 }

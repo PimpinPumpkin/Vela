@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Get a region's OSM extract: download it, surviving a broken redirect or a refused connection
-# on Geofabrik, or cut it out of a bigger extract.
+# Get a region's OSM extract: download it, surviving a broken redirect on Geofabrik, or cut it out
+# of a bigger extract.
 #
 #   scripts/fetch-pbf.sh <url> <out>
 #
@@ -27,24 +27,25 @@
 # So: try the plain download first. If it fails, walk the redirects one hop at a time, and wherever a
 # hop only adds a trailing slash to a file name, try the name without it.
 #
-# A download with no answer (a refused or reset connection, a timeout, HTTP 408, 429 or 5xx) is
-# tried four times. Geofabrik refuses GitHub's AWS-hosted runners outright, so when it still gives
-# no answer the region comes from OpenStreetMap France's extracts instead (fetch_mirror below;
-# SPEC 7.3). PBF_GEOFABRIK=<base> and PBF_MIRROR=<base> replace https://download.geofabrik.de and
-# https://download.openstreetmap.fr; a test points the first at a closed port.
+# A download with no answer (a reset connection, a timeout, HTTP 408, 429 or 5xx) is tried four
+# times. A refused connection is tried twice: Geofabrik refuses some of GitHub's runners outright,
+# and another try from the same address gets the same answer, so the job fails fast and the
+# conductor retries the region on another runner (SPEC 7.3). PBF_GEOFABRIK=<base> replaces
+# https://download.geofabrik.de; a test points it at a closed port.
 set -euo pipefail
 URL="$1"
 OUT="$2"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GEOFABRIK=https://download.geofabrik.de
-MIRROR="${PBF_MIRROR:-https://download.openstreetmap.fr}"
 # Every request says what it is, so a server can tell a map build from a browser and reach us.
 UA="VelaMapsBake/1 (+https://github.com/PimpinPumpkin/Vela)"
 
 # get <out> <url> [curl options]. Retries what a later try can fix. A 404 or a redirect loop fails
 # at once, which the steps below rely on. The waits are 10, 20 and 40 s plus up to 9 s at random,
-# so jobs refused together do not come back together. CODE is the last HTTP status (000: no
-# answer) and TRANSIENT is 1 when the last failure was one a retry could have fixed.
+# so jobs refused together do not come back together. A refused connection (curl exit 7) gets one
+# more try after 5 s plus up to 4 s: the runner's address is refused, and waiting does not change
+# that. CODE is the last HTTP status (000: no answer) and TRANSIENT is 1 when the last failure was
+# one a retry could have fixed.
 CODE=000
 TRANSIENT=0
 get() {
@@ -58,77 +59,17 @@ get() {
       5:*|6:*|7:*|16:*|18:*|28:*|35:*|52:*|55:*|56:*|92:*|22:408|22:429|22:5??) TRANSIENT=1 ;;
       *) TRANSIENT=0; return "$rc" ;;
     esac
-    [ "$try" -lt 4 ] || break
-    pause=$(( 10 * (1 << (try - 1)) + RANDOM % 10 ))
+    if [ "$rc" = 7 ]; then
+      [ "$try" -lt 2 ] || break
+      pause=$(( 5 + RANDOM % 5 ))
+    else
+      [ "$try" -lt 4 ] || break
+      pause=$(( 10 * (1 << (try - 1)) + RANDOM % 10 ))
+    fi
     echo "fetch-pbf: no answer from $url (curl exit $rc, HTTP $CODE), trying again in $pause s" >&2
     sleep "$pause"
   done
   return "$rc"
-}
-
-# The mirror's paths for a Geofabrik path, most likely first. australia-oceania is oceania there,
-# a US state sits under one of four US regions, and some names use underscores for hyphens.
-mirror_paths() {
-  local p="${1/#australia-oceania\//oceania/}" r
-  case "$p" in
-    north-america/us/*)
-      for r in us-south us-west us-midwest us-northeast; do echo "north-america/$r/${p#north-america/us/}"; done ;;
-    */*)
-      echo "$p"
-      r="${p%%/*}/$(printf '%s' "${p#*/}" | tr - _)"
-      [ "$r" = "$p" ] || echo "$r" ;;
-  esac
-}
-
-# box_near "<minlon minlat maxlon maxlat>" "<the same>": every edge within 0.5 degrees or a tenth
-# of the second box's size, whichever is larger.
-box_near() {
-  awk -v h="$1" -v w="$2" 'function abs(x) { return x < 0 ? -x : x }
-    BEGIN {
-      if (split(h, a, " ") != 4 || split(w, b, " ") != 4) exit 1
-      tx = (b[3] - b[1]) / 10; if (tx < 0.5) tx = 0.5
-      ty = (b[4] - b[2]) / 10; if (ty < 0.5) ty = 0.5
-      exit !(abs(a[1] - b[1]) <= tx && abs(a[3] - b[3]) <= tx && abs(a[2] - b[2]) <= ty && abs(a[4] - b[4]) <= ty)
-    }'
-}
-
-# The region from the mirror. Its files are cut with the mirror's own polygons and carry no box in
-# the header, so the file is cut again with that polygon to write one. A mirror polygon whose box
-# is not near the region's box in app/src/main/assets/region_polys.json (Geofabrik's polygon) is
-# another area under the same name (the mirror's indonesia/papua is one province) and is not used.
-fetch_mirror() {
-  local rel="$1" id want path have
-  if ! command -v osmium >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-    echo "fetch-pbf: the mirror needs osmium and jq" >&2; return 1
-  fi
-  id="$(jq -r --arg u "$GEOFABRIK/$rel-latest.osm.pbf" '.regions[] | select(.pbf_url == $u) | .id' "$ROOT/tools/routing-regions.json" | sed -n 1p)"
-  want="$(jq -r --arg id "$id" '.[$id].o // empty | [.[][]] as $f
-    | [range(1; $f | length; 2) as $i | $f[$i]] as $lon | [range(0; $f | length; 2) as $i | $f[$i]] as $lat
-    | "\($lon | min) \($lat | min) \($lon | max) \($lat | max)"' "$ROOT/app/src/main/assets/region_polys.json")"
-  if [ -z "$want" ]; then
-    echo "fetch-pbf: $rel has no catalog polygon to check the mirror's copy against" >&2; return 1
-  fi
-  trap 'rm -f "$OUT.poly" "$OUT.mirror"' EXIT
-  for path in $(mirror_paths "$rel"); do
-    if ! get "$OUT.poly" "$MIRROR/polygons/$path.poly" -L --max-redirs 5; then
-      [ "$TRANSIENT" = 0 ] || { echo "fetch-pbf: no answer from the mirror either" >&2; return 1; }
-      continue
-    fi
-    have="$(awk '$1 ~ /^-?[0-9]/ && $2 ~ /^-?[0-9]/ {
-        x = $1 + 0; y = $2 + 0
-        if (!n++) { w = e = x; s = t = y }
-        if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > t) t = y
-      } END { if (n) print w, s, e, t }' "$OUT.poly")"
-    if ! box_near "$have" "$want"; then
-      echo "fetch-pbf: the mirror's $path covers ($have), not $rel ($want); not used" >&2; return 1
-    fi
-    echo "fetch-pbf: Geofabrik gave no answer, downloading $MIRROR/extracts/$path-latest.osm.pbf" >&2
-    get "$OUT.mirror" "$MIRROR/extracts/$path-latest.osm.pbf" -L --max-redirs 5 || return 1
-    osmium extract -p "$OUT.poly" --strategy smart --set-bounds --overwrite -F pbf -f pbf -o "$OUT" "$OUT.mirror" >&2 || return 1
-    return 0
-  done
-  echo "fetch-pbf: the mirror has no $rel" >&2
-  return 1
 }
 
 case "$URL" in
@@ -165,11 +106,8 @@ esac
 
 if [ -f "$URL" ]; then cp "$URL" "$OUT"; exit 0; fi
 
-# The region's path for the mirror; a dated file has no copy there.
-REL=""
-case "$URL" in "$GEOFABRIK"/*-latest.osm.pbf) REL="${URL#"$GEOFABRIK"/}"; REL="${REL%-latest.osm.pbf}" ;; esac
 if [ -n "${PBF_GEOFABRIK:-}" ]; then URL="${URL/#"$GEOFABRIK"/$PBF_GEOFABRIK}"; fi
-if [ -n "${PBF_DATE:-}" ]; then URL="${URL%-latest.osm.pbf}-$PBF_DATE.osm.pbf"; REL=""; fi
+if [ -n "${PBF_DATE:-}" ]; then URL="${URL%-latest.osm.pbf}-$PBF_DATE.osm.pbf"; fi
 
 rc=0
 get "$OUT" "$URL" -L --max-redirs 10 || rc=$?
@@ -225,8 +163,6 @@ if [ "$TRANSIENT" = 0 ]; then
   exit 1
 fi
 echo "fetch-pbf: no answer from Geofabrik for $URL (curl exit $rc, HTTP $code)" >&2
-if [ -n "$REL" ] && fetch_mirror "$REL"; then exit 0; fi
 # The job fails rather than ending green: the conductor retries the region on another runner,
 # which Geofabrik usually answers.
-echo "fetch-pbf: could not download $URL" >&2
 exit 1

@@ -67,4 +67,21 @@ class CarViewBoxTest {
         // Across the antimeridian the box would cover the world the wrong way round.
         assertNull(CarViewBox.around(listOf(LatLng(0.0, 179.9), LatLng(0.0, -179.9), LatLng(0.1, 179.9), LatLng(0.1, -179.9))))
     }
+
+    @Test
+    fun theNoRoutePlateCamerasAreReadForTheViewGrownByHalf() {
+        val view = CarViewBox(38.54, -121.75, 38.55, -121.74)
+        val p = view.padded()
+        assertEquals(38.535, p.south, 1e-9)
+        assertEquals(38.555, p.north, 1e-9)
+        assertEquals(-121.755, p.west, 1e-9)
+        assertEquals(-121.735, p.east, 1e-9)
+        // The same view, and one moved a little, keep the cameras read.
+        assertTrue(p.serves(view))
+        assertTrue(p.serves(CarViewBox(38.543, -121.75, 38.553, -121.74)))
+        // Moved so its center leaves the middle half: read again.
+        assertFalse(p.serves(CarViewBox(38.546, -121.75, 38.556, -121.74)))
+        // Zoomed out past the box, the center unmoved: read again.
+        assertFalse(p.serves(CarViewBox(38.53, -121.76, 38.56, -121.73)))
+    }
 }

@@ -127,7 +127,8 @@ internal class NavController(
     private var resumeMode: TravelMode = TravelMode.DRIVE
     private var lastNavHeartbeatMs = 0L       // last time we refreshed the persisted-nav "at" timestamp (see MapViewModel.NAV_HEARTBEAT_MS)
     private var persistedStops: List<NavSession.NavStop>? = null // the stops ahead as last written to the resume record
-    private val speeding = app.vela.core.nav.SpeedingAlerts()
+    // One speeding timing for the process: the look ahead with no route runs it too (DriveAlerts).
+    private val speeding = app.vela.ui.DriveAlerts.speeding
 
     private var drProgressM = Double.NaN
     private var drSpeed = 0.0
@@ -156,6 +157,18 @@ internal class NavController(
     /** Launch the observers. Called once from the view model's init; the nav-state observer's first
      *  pass runs inline, so everything it touches is declared above this call. */
     fun bind() {
+        // The alerts that run from the fixes with no route (driving mode, the car screen) live in a
+        // process-wide holder; while this controller lives it adds the phone's card and the trip
+        // notes, and keeps a drive's alerts here.
+        app.vela.ui.DriveAlerts.bind(appContext, navSession, voice)
+        val phoneSide = object : app.vela.ui.DriveAlerts.PhoneSide {
+            override fun card(msg: String) = host.flashStatus(msg, 6000L)
+            override fun note(line: String) = tripStore.note("K", line)
+        }
+        app.vela.ui.DriveAlerts.attachPhone(phoneSide)
+        scope.launch {
+            try { kotlinx.coroutines.awaitCancellation() } finally { app.vela.ui.DriveAlerts.detachPhone(phoneSide) }
+        }
         // Tunnel dead reckoning: keeps nav estimating along the route when GPS drops (see the
         // loop's own comment). Runs for the process lifetime; every tick self-gates on nav state.
         scope.launch { tunnelDeadReckonLoop() }
@@ -171,6 +184,10 @@ internal class NavController(
                 // pass, as stopNav does, so the trip closes and stops taking fixes, the resume offer
                 // goes and the route leaves the map.
                 val endedElsewhere = !ns.navigating && _state.value.navigating && !ns.arrived &&
+                    !endingNav && !replayOwnsNav && !_state.value.replaying
+                // An arrival ended elsewhere (Done on the car's arrival card, the notification's End):
+                // the phone's arrival card goes too, as with its own Done.
+                val arrivalEndedElsewhere = !ns.navigating && !ns.arrived && _state.value.arrived &&
                     !endingNav && !replayOwnsNav && !_state.value.replaying
                 // A drive begun elsewhere (the car screen, a replay) ends a location test first, so
                 // the drive records its own trip. A drive started on the car screen, which starts the
@@ -329,7 +346,7 @@ internal class NavController(
                         ),
                     )
                 }
-                if (endedElsewhere) stopNav()
+                if (endedElsewhere) stopNav() else if (arrivalEndedElsewhere) finishNav()
             }
         }
         // Flipping "Warn me out loud" on MID-DRIVE fetches the current route's cameras right away;
@@ -599,6 +616,8 @@ internal class NavController(
      */
     private fun lightCues(route: app.vela.core.model.Route, first: Boolean) {
         if (!settingsPrefs.getBoolean("nav_traffic_lights", NAV_TRAFFIC_LIGHTS_DEFAULT)) return
+        // A car's landmark: nothing is looked up, Overpass included, for a walk.
+        if (!app.vela.core.nav.WalkDials.lightCues(navSession.travelMode)) return
         val words = app.vela.core.i18n.NavStringsRegistry.current()
         if (words.passLights(1).isBlank() && words.atLight("") == null && words.atStop("") == null) return
         scope.launch {
@@ -948,7 +967,7 @@ internal class NavController(
                 fun swapTo(seg: Int, at: Int) {
                     if (live || seg <= curSeg || !replayOwnsNav) return
                     val chime = (curSeg + 1..seg).any { (segments.getOrNull(it)?.reason ?: "reroute") == "reroute" } && at >= startAt
-                    segments.getOrNull(seg)?.let { navSession.replaySetRoute(it.route, chime = chime) }
+                    segments.getOrNull(seg)?.let { navSession.replaySetRoute(it.route, chime = chime, startReplan = it.reason == "start-replan") }
                     curSeg = seg
                 }
                 // The paced stream: every fix, and in an exact file each dead-reckoned input at its
@@ -1526,106 +1545,6 @@ internal class NavController(
         app.vela.car.CarBridge.toast(msg)
     }
 
-    /** A GPS fix in driving mode with no drive running (issue #727): the speeding alert runs from
-     *  the fix stream, as it runs per nav tick during a drive, and the camera alerts run against
-     *  a look ahead along the course ([scanAhead]), since there is no route to project onto. */
-    fun drivingModeFix(here: app.vela.core.model.LatLng, bearingDeg: Double?) {
-        if (navSession.state.value.navigating) return
-        maybeWarnSpeeding()
-        val wantCams = app.vela.ui.SpeedCams.on.value && app.vela.ui.SpeedCamWarn.on.value
-        val wantFlock = app.vela.ui.FlockNavAlert.any
-        if (!wantCams && !wantFlock) return
-        val speed = (_state.value.mySpeed ?: 0f).toDouble()
-        if (bearingDeg == null || speed < app.vela.core.nav.CameraAlerts.MOVING_FLOOR_MPS) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        val from = driveScanFrom
-        if (driveScanJob?.isActive != true && (from == null || now - driveScanAtMs >= DRIVE_SCAN_MS || from.distanceTo(here) >= DRIVE_SCAN_M)) {
-            scanAhead(here, bearingDeg, wantCams, wantFlock)
-        }
-        if (from == null) return
-        val since = from.distanceTo(here)
-        if (wantCams) app.vela.core.nav.CameraAlerts.dueKeyed(driveCams, since, speed, driveAnnouncedCams)?.let { key ->
-            driveAnnouncedCams = driveAnnouncedCams + key
-            android.util.Log.i("VelaSpeedCam", "driving mode: camera ahead")
-            val msg = appContext.getString(R.string.nav_speed_camera_ahead)
-            host.flashStatus(msg, 6000L)
-            alert(msg)
-            app.vela.car.CarBridge.toast(msg)
-        }
-        if (wantFlock) app.vela.core.nav.CameraAlerts.dueKeyed(driveFlock, since, speed, driveAnnouncedFlock)?.let { key ->
-            driveAnnouncedFlock = driveAnnouncedFlock + key
-            val msg = appContext.getString(
-                if ((driveFlockCount[key] ?: 1) > 1) R.string.nav_flock_cameras_ahead else R.string.nav_flock_camera_ahead,
-            )
-            if (app.vela.ui.FlockNavAlert.card.value) host.flashStatus(msg, 6000L)
-            if (app.vela.ui.FlockNavAlert.voice.value) alert(msg)
-            app.vela.car.CarBridge.toast(msg)
-        }
-    }
-
-    // Driving mode's look ahead (issue #727): the cameras along a straight line ahead of the car,
-    // rescanned every DRIVE_SCAN_MS or DRIVE_SCAN_M, as (key, meters ahead at the scan). Announced
-    // by key, since the lists are rebuilt each scan. Speed cameras come from the baked road
-    // features only (a corridor fetch per scan would be a request storm); plate cameras from the
-    // bundled set. A camera past a bend ahead is outside the line's corridor and not seen.
-    private var driveScanAtMs = 0L
-    private var driveScanFrom: app.vela.core.model.LatLng? = null
-    private var driveScanJob: kotlinx.coroutines.Job? = null
-    private var driveCams: List<Pair<String, Double>> = emptyList()
-    private var driveFlock: List<Pair<String, Double>> = emptyList()
-    private var driveFlockCount: Map<String, Int> = emptyMap()
-    private var driveAnnouncedCams: Set<String> = emptySet()
-    private var driveAnnouncedFlock: Set<String> = emptySet()
-
-    private fun scanAhead(here: app.vela.core.model.LatLng, bearingDeg: Double, wantCams: Boolean, wantFlock: Boolean) {
-        driveScanJob = scope.launch {
-            val line = listOf(here, aheadOf(here, bearingDeg, DRIVE_AHEAD_M))
-            val cum = app.vela.core.nav.RouteProjection.cumulative(line)
-            fun key(p: app.vela.core.model.LatLng) = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lng)
-            val cams = if (!wantCams) emptyList() else when (host.roadFeaturesCoverRoute(line)) {
-                MapViewModel.RoadCover.LOADED -> withContext(Dispatchers.Default) {
-                    app.vela.data.RoadFeatures.camerasAlong(line, DRIVE_CORRIDOR_M)
-                        .mapNotNull { c -> app.vela.core.nav.RouteProjection.alongMeters(line, cum, c.loc, DRIVE_CORRIDOR_M)?.let { key(c.loc) to it } }
-                        .sortedBy { it.second }
-                }
-                else -> emptyList()
-            }
-            val flock = if (!wantFlock || !app.vela.data.FlockCameras.isLoaded) emptyList() else withContext(Dispatchers.Default) {
-                app.vela.data.FlockCameras.along(line, DRIVE_CORRIDOR_M)
-                    .mapNotNull { c -> app.vela.core.nav.RouteProjection.alongMeters(line, cum, c.loc, DRIVE_CORRIDOR_M)?.let { key(c.loc) to it } }
-                    .sortedBy { it.second }
-            }
-            // Plate cameras within 40 m of each other along the line are one announcement, keyed
-            // by the first, as on a route.
-            val groups = ArrayList<Pair<String, Double>>(); val counts = HashMap<String, Int>()
-            for ((k, m) in flock) {
-                val last = groups.lastOrNull()
-                if (last != null && m - last.second <= 40.0 && (counts[last.first] ?: 1) > 0) counts[last.first] = (counts[last.first] ?: 1) + 1
-                else { groups.add(k to m); counts[k] = 1 }
-            }
-            driveCams = cams; driveFlock = groups; driveFlockCount = counts
-            driveScanFrom = here; driveScanAtMs = android.os.SystemClock.elapsedRealtime()
-            if (cams.isNotEmpty() || groups.isNotEmpty()) android.util.Log.i("VelaSpeedCam", "driving mode: ${cams.size} camera(s), ${groups.size} plate group(s) within ${DRIVE_AHEAD_M.toInt()} m ahead")
-        }
-    }
-
-    /** The point [meters] along [bearingDeg] from [from], flat-earth, good to a few meters at this range. */
-    private fun aheadOf(from: app.vela.core.model.LatLng, bearingDeg: Double, meters: Double): app.vela.core.model.LatLng {
-        val b = Math.toRadians(bearingDeg)
-        val dLat = meters * Math.cos(b) / 111_320.0
-        val dLng = meters * Math.sin(b) / (111_320.0 * Math.cos(Math.toRadians(from.lat)))
-        return app.vela.core.model.LatLng(from.lat + dLat, from.lng + dLng)
-    }
-
-    /** Driving mode was left: the next drive or mode starts with a fresh hold and no scan. */
-    fun drivingModeLeft() {
-        speeding.reset()
-        driveScanJob?.cancel(); driveScanJob = null
-        driveScanFrom = null; driveScanAtMs = 0L
-        driveCams = emptyList(); driveFlock = emptyList(); driveFlockCount = emptyMap()
-        driveAnnouncedCams = emptySet(); driveAnnouncedFlock = emptySet()
-    }
-
     /** Say so when you have been over the posted limit for a few seconds (issue #404, opt-in).
      *  The limit is the one the speed badge shows: the offline graph's maxspeed, else the online
      *  overlay under the puck. Timing (hold, re-arm, minimum gap) lives in :core [SpeedingAlerts]. */
@@ -1983,14 +1902,8 @@ internal fun controlsOnRoute(route: app.vela.core.model.Route, all: List<app.vel
 /** How often the bridge feed is asked again while a bridge is on the route. */
 private const val BRIDGE_REFRESH_MS = 5 * 60_000L
 
-/** Driving mode's look ahead (issue #727): how far the line reaches, how wide its corridor is, and
- *  how often it is rescanned, by time or by distance driven. */
-private const val DRIVE_AHEAD_M = 1200.0
 /** A new route during a drive saves the map along it at most this often ([NavController.saveRouteStrip]). */
 private const val STRIP_GAP_MS = 60_000L
-private const val DRIVE_CORRIDOR_M = 60.0
-private const val DRIVE_SCAN_MS = 4000L
-private const val DRIVE_SCAN_M = 150.0
 
 /** The speed limit drop warning's read ahead (issue #857): a new chunk is read once the car is
  *  within [LIMIT_SCAN_AHEAD_M] of the end of what is read, which covers the 1 km lead and the

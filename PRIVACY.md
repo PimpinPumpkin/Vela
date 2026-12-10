@@ -40,7 +40,7 @@ logged-out browser's. They are not tied to an account.
 
 | Service | When | What it gets |
 |---|---|---|
-| **Vela's own place data** (GitHub releases) | browsing the map with "Vela data" | your IP, and which byte ranges of a file you read, which implies your rough map area |
+| **Vela's own place data** (GitHub releases) | browsing the map with "Vela data", and a search answered without Google where no region is downloaded | your IP, and which byte ranges of a file you read, which implies your rough map area |
 | **google.com** (autocomplete) | as you type in the search box, each time you pause, from the second character (the remote settings can move this to the fifth, never earlier) | your IP, the text so far, the map view (center and span), and a cookie that lasts only while Vela runs. When the map shows somewhere 50 km or more from you, a second request centered on your position |
 | **google.com** (search) | every search you submit; a tap on a place on the map; a house address you type, when none of the autocomplete's suggestions is that address near the map, at the same pause as the autocomplete; a search along a route; importing a Google Takeout list | your IP, the query (for a tap, the place's name), the map view (for a tap, the tapped spot). When you search from inside the view, a second request over about 2.5 km around your position so nearby places rank first. A search along a route asks around the route's middle, or on a route over 25 km up to ten views 20 km apart along it. A Takeout import searches each place's name near where its Google id puts it, one place at a time. The same short-lived cookie |
 | **google.com** (places on the map) | with "Place icons on the map" on **Both** (one request after you stop panning) or **Google** (as you pan), and on **Vela data** where Vela has no place data for the view | your IP, the map area |
@@ -56,7 +56,7 @@ logged-out browser's. They are not tied to an account.
 | **maps.app.goo.gl**, **goo.gl**, **g.co** | opening a shared short Google Maps link | your IP and that link. No cookies |
 | **OpenFreeMap** | viewing the map; planning a drive or a reroute, to read its street names; starting a drive with "Save the map along the route" on (Settings > Offline maps, on by default); a voice search with Vela's own speech recognizer | your IP, which map tiles you pan over; for street names, the street tiles the route crosses (48 at most), unless a downloaded region holds them; for a drive, the tiles along its route, all at once; for a voice search, the street tiles within about 3 km of the map's center |
 | **Esri World Imagery** | satellite view (off by default) | your IP, tile coordinates, and the view's bounds (to label the imagery date). From zoom 15, how deep Esri's imagery goes at five points: the center and the corners of a box twice the size of the view |
-| **Photon** (komoot's OpenStreetMap geocoder) | typing text that starts with a house number, and every search with "Use Vela without Google" on | your IP, the typed text, a bias point (the map center or your position) |
+| **Photon** (komoot's OpenStreetMap geocoder) | typing text that starts with a house number, every search with "Use Vela without Google" on, searches in the minute after Google refuses one, and a car search whose Google reply fails | your IP, the typed text, a bias point (the map center or your position) |
 | **OSM Nominatim** | the same moments as a point's address above, when "Use Vela without Google" is on or Google's answer fails or names nothing, and the phone has no house number for the spot: none looked up there in the last 30 days, and none in a downloaded region's addresses | your IP, that one coordinate |
 | **Transitous** (open transit data) | transit stops at street zoom, colored rail lines while "Highlight transit lines" is on, bike-share stations at street zoom while "Bike share" is on (refreshed every minute while Vela is on screen; the remote settings can set this between every 30 seconds and every 10 minutes), every departure board (refreshed every 30 s while open), the real path of a transit trip you expand, transit directions when Google is off or has only a walk for the trip, and each bike route leaving now while the "Bike share" chip is on in the Bike tab | your IP, the map area, a stop's id or coordinate, the trip's two stops, or a transit trip's start and destination. For bike-share trips, the trip's start and end and the area around them |
 | **AWS** (terrain tiles) | hillshade relief | your IP, tile coordinates |
@@ -64,8 +64,8 @@ logged-out browser's. They are not tied to an account.
 | **FOSSGIS Valhalla** | a driving route where Google's path and OSRM's differ; a drive with an Avoid switch on when Google gives no route and no downloaded region does; bike routes with "Bike routes prefer bike lanes and quiet streets" on (the default) and no downloaded region | your IP. For a drive, the coordinates along the stretches that differ, to get their street names, or the start and end of an avoiding drive, and two points either side of a turn OSRM finds banned. For a bike route, the start, end and stops. For a GPX track you open, the track's points, once per app session, to match it to the roads |
 | **NDW** (Dutch national road data) | a drive whose route enters the Netherlands, with "Bridge openings" on (the default), then every 5 minutes while a movable bridge is on the route | your IP. A plain file download, the same for everyone |
 | **Overpass** (OpenStreetMap) | only where no baked region file covers the spot: traffic lights and stop signs, the opt-in speed camera layer, and with "Lights and stop signs in directions" on the lights along a route when its drive starts; saving an area with "Download an area" where no place pack covers it; the license plate cameras for the few seconds at launch before the bundled list loads. When every server refuses, none is asked for a minute | your IP, a bounding box. For a saved area, its places, and its addresses and streets over about 20 km around it |
-| **raw.githubusercontent.com, api.github.com, GitHub Pages** | at launch (settings file, map fonts), about once a day for the update check, once after an update for the What's new notes, and a tap on the offline globe in the search bar, to check the connection | your IP. A plain file download |
-| **velamaps.org** (Cloudflare Pages) | at launch, only when GitHub does not answer for the settings file | your IP. A plain file download, the same for everyone |
+| **raw.githubusercontent.com, api.github.com, GitHub Pages** | at launch (settings file, map fonts), the settings file again every 15 minutes or so while Vela is on screen (for project notices), about once a day for the update check, once after an update for the What's new notes, and a tap on the offline globe in the search bar, to check the connection | your IP. A plain file download |
+| **velamaps.org** (Cloudflare Pages) | when the settings file is asked for (above) and GitHub does not answer | your IP. A plain file download, the same for everyone |
 | **GitHub release files** | downloading regions, areas, speech models and app updates; streaming the place, building and house-number layers as you browse; streaming speed limits around you and on the road ahead while you drive, where no downloaded region holds the road; the road features file (traffic lights, stop signs, crossings, speed humps and speed cameras) of a region you view at street zoom or drive through, once, and again when it is rebuilt; a low-detail world map with your first download | your IP, and which file or byte range is fetched, which implies your rough map area |
 | **GitHub release files** (toll prices, plate cameras) | at launch, a small manifest for each, and the file when it has a newer version | your IP. The files are the same for everyone |
 | **GitHub release files** (sherpa-onnx project) | downloading a voice from the voice library | your IP, and which voice |
@@ -93,9 +93,9 @@ alone until you tap Show traffic on the route list. Until then Google is not ask
 Google sees the most. Per request it receives your IP address, the search text or the
 coordinates, the map area, a browser's User-Agent, the consent cookies (`SOCS` / `CONSENT`,
 seeded so the EU consent wall does not block you; they carry no identity) and Google's own
-logged-out session cookie. Before the first of them each time Vela starts, it opens the Google
-Maps start page once, as a browser would, to be handed that cookie. Vela sends these requests
-over Cronet, Chrome's network stack.
+logged-out session cookie. Before the first of them in each session (each time Vela starts, and
+after a new session starts), it opens the Google Maps start page once, as a browser would, to be
+handed that cookie. Vela sends these requests over Cronet, Chrome's network stack.
 
 What Google does not get from Vela:
 
@@ -114,6 +114,8 @@ What Google does not get from Vela:
     history with no name attached. **Settings > Privacy > Google session** starts a new one
     every week by default, every day, or every time Vela opens, and has a button to start one
     now.
+  - When Google answers a search, directions or place request with HTTP 400, Vela starts a new
+    session for both cookies, as the button does, at most once every 10 minutes.
 
 **The limited view.** Google gives some signed-out sessions, new ones especially, a trimmed
 answer: fewer photos per page, popular times missing, and a "More reviews" button that loads
@@ -270,17 +272,17 @@ drives are not deleted until they turn the second switch on under Settings > Dia
   every launch and every drive's start.
 - This is your exact movement, the most sensitive thing the app stores. Vela never uploads it.
   A trace leaves the phone only when you tap Share on a trip and choose where to send it.
-- **Share trims the private ends first, and that is the default button.** "Share trimmed"
-  deletes every recorded point within a distance you pick (200, 400 or 800 m) of the start, the
-  end, the recorded destination, and your Home and Work, along with the trip's name, the
-  destination in the file header, the spoken directions at either end, and the start of the
-  saved route line. Timestamps are rebased to zero. The middle of the drive is kept at full
-  precision, because that is where a bug lives. The dialog shows what it removed, and the first
-  remaining coordinate, before anything leaves the phone. The untrimmed file is behind "Share
-  full trace", and the copy on your phone is never modified.
+- **Share trims the private ends first, and the dialog always opens on a trim.** At the distance
+  you pick (200, 400 or 800 m), it deletes every recorded point that close to the start, the end,
+  the recorded destination, and your Home and Work, along with the trip's name, the destination in
+  the file header, the spoken directions at either end, and the start of the saved route line.
+  Timestamps are rebased to zero. The middle of the drive is kept at full precision, because
+  that is where a bug lives. The dialog shows what it removed, and the first remaining
+  coordinate, before anything leaves the phone. The untrimmed file is the "0 m" choice, which you
+  have to pick, and the copy on your phone is never modified.
 - **Several trips at once** (Select trips > Share) go out as one zip, every trip trimmed at one
-  distance. A trip too short to keep anything is left out, never sent untrimmed. "Share full
-  traces" sends them untrimmed.
+  distance. A trip too short to keep anything is left out, never sent untrimmed. At "0 m" every
+  trip goes untrimmed.
 - "Save to phone" writes a trip's full trace to a folder you pick on the phone.
 - Recorded trips have Replay, Share, Save to phone, Rename and Delete in Settings > Diagnostics.
 

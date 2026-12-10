@@ -88,6 +88,23 @@ None of these phones runs GrapheneOS. A Mitsubishi Mirage 2023 did not connect t
 at all, with any app; that is the car, not Vela. Some head units take Android Auto over a cable
 only.
 
+On Android 17 the install record has two fields that count: the installer and the app that
+started the install. `adb install -i com.android.vending` and `pm install -i` set only the
+installer, and Android Auto still left Vela out. With root, an install session that the Play
+Store's own user id creates and commits records the Play Store in both, and the car listed Vela
+(issue #1118):
+
+```
+su <play uid> -c "pm install-create -r -i com.android.vending --user 0 -S <apk size in bytes>"
+su -c "pm install-write -S <apk size in bytes> <session id> app.apk < /path/to/vela.apk"
+su <play uid> -c "pm install-commit <session id>"
+```
+
+The Play Store's user id is the `userId` in `dumpsys package com.android.vending`, and
+`install-create` prints the session id. Write the APK as root: as the Play Store's user id the
+write is refused, and as the shell the session is not yours. An in-app update undoes this, as
+it undoes the other routes.
+
 The Desktop Head Unit (Google's car simulator) does not run the ownership check at all: on a
 stock phone with no Google account, a plain sideloaded Vela was listed and ran, and the log
 shows no ownership lookup. It is useful for trying the car screens, and proves nothing about
@@ -123,9 +140,16 @@ whether a car will list Vela.
 
 ## Gearslip speaks the turns with its own voice
 
-Gearslip, an app that takes Android Auto's place on the phone, reads each turn aloud in the car
-itself. Vela's mute, on the car screen or the phone, does not reach that voice. To silence it,
-turn off Sound and voice > Spoken directions in Gearslip's car settings.
+Gearslip, an app that takes Android Auto's place on the phone, cannot play another app's spoken
+directions in the car by itself. A Gearslip with the map voice hand-over takes Vela's own voice
+from Vela, plays it on the car's directions channel, and keeps its own voice quiet, so you hear
+Vela's lines on Vela's timing and Vela's mute works in the car. It works with Vela's own voice
+and with a system text-to-speech voice.
+
+With a Gearslip that lacks the hand-over, Gearslip reads each turn aloud itself, and Vela's mute
+does not reach that voice. To hear Vela's voice instead, choose "Through Gearslip with Shizuku"
+in Gearslip's car audio settings. To silence Gearslip's voice, turn off Sound and voice > Spoken
+directions in Gearslip's car settings.
 
 ## The "Connected to your car" notification
 

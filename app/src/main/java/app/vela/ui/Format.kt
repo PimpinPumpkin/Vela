@@ -27,6 +27,7 @@ object Units {
         val country = android.content.res.Resources.getSystem().configuration.locales.get(0)?.country
             ?: Locale.getDefault().country
         region = country?.takeIf { it.isNotBlank() }
+        app.vela.core.nav.RegionRules.phone = region
         val default = app.vela.core.nav.RegionRules.milesByDefault(country)
         imperial.value = prefs(context).getBoolean(KEY, default)
     }
@@ -43,8 +44,11 @@ object Units {
 fun formatDistance(meters: Double): String =
     if (Units.imperial.value) {
         val feet = meters * 3.28084
+        val yards = meters * 1.09361
         // Google-style feet: 50 ft steps at/above 100 ft, 10 ft steps below (min 10, never "0 ft").
-        if (feet < 1000) "${if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50} ft"
+        // On a UK phone yards, in the same steps (`RegionRules.ukEnglish`).
+        if (feet < 1000 && app.vela.core.nav.RegionRules.ukEnglish()) "${if (yards < 100) maxOf(10, (yards / 10).roundToInt() * 10) else (yards / 50).roundToInt() * 50} yd"
+        else if (feet < 1000) "${if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50} ft"
         else String.format(Locale.US, "%.1f mi", meters / 1609.344)
     } else {
         if (meters < 1000) "${meters.roundToInt()} m"

@@ -106,10 +106,8 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             hint = stringResource(R.string.settings_offline_route_strip_hint),
         )
         GroupDivider()
-        // What a rebaked region is allowed to do on its own. Deltas make an update a few megabytes
-        // instead of a few hundred, but they are still the user's bytes, so the default is off.
-        // On Wi-Fi or mobile, published patches apply once a day by themselves; a full re-download
-        // is never automatic on any of these.
+        // What a rebaked region does on its own (RegionUpdates): on an automatic setting a published
+        // patch applies once a day, and a file with no patch downloads whole on Wi-Fi only.
         Text(
             stringResource(R.string.settings_region_updates),
             style = MaterialTheme.typography.titleMedium,

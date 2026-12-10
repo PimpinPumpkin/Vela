@@ -356,6 +356,9 @@ signed file the app fetches at launch (SPEC 11).
   names, spans and viewports per session (`RequestShape`, `BrowserViewport`).
 - Timed Google requests are spread with `core/util/Jitter`.
 - Never probe Google's review feed from the maintainer's own connection.
+- A desk-side tool that asks Google more than a handful of times (line captures, probes, studies)
+  waits at least 5 s between requests, or runs from a CI runner. Google throttles the whole public
+  address, and a phone on the same network then gets empty searches.
 - Any new Overpass query goes through `OverpassEndpoints.run`. Nominatim's maintainer asked
   Vela off public Overpass for bulk work; baked files are the first source.
 - A long download runs through `MapViewModel.downloadLaunch`, which outlives the screen and
@@ -416,6 +419,11 @@ signed file the app fetches at launch (SPEC 11).
   through `ViewFetch`, which leaves a request that is out to land for up to 15 s.
 - A SurfaceView's window hole does not follow a Compose resize. Recreate the view.
 - An interceptor on MapLibre's HTTP client is installed after `MapLibre.getInstance`.
+- MapLibre holds every HTTP request, with no timeout, while its connectivity receiver says there
+  is no network, a request an interceptor would answer included. `MapLibre.setConnected(true)`
+  lifts the hold and `setConnected(null)` hands it back to the receiver.
+- A `MapSnapshotter` given a JSON style adds the style builder's sources inside its constructor,
+  before its native object exists, and the add throws. Write the source into the JSON.
 - The pmtiles path never cold-fetches a tile two or more levels under the camera. A layer
   whose archive stops at z17 arms at z17 and gates visibility by opacity.
 - A streamed `pmtiles://https://` source goes through `StreamedPmtiles` (`overlaySource`), never
@@ -510,9 +518,15 @@ signed file the app fetches at launch (SPEC 11).
 - When a new car `Surface` arrives, release the old one. It holds the buffer queue's connection.
 - A row image that has colors is `Row.IMAGE_TYPE_SMALL`. The host tints `IMAGE_TYPE_ICON`.
 - Only `VelaCarSession` pushes the drive screen.
+- The host can call a template's listeners after its screen is gone: the route list's selection
+  listener fires once the drive screen has replaced the preview. A listener that changes the
+  shared map renderer checks that its screen is started.
 - `updateTrip()` goes out at most once a second. The host drops faster ones.
 - `MapSnapshot.pixelForLatLng` answers for a point behind a tilted camera with its mirror image.
   Anything drawn on the car map goes through `project` or `pathOf`, which leave such points out.
+- The car paints its loaded style again at each day and night switch. A property a palette sets
+  for one theme only is a property `PaletteBaseline` reads back, or the other theme keeps its
+  value.
 
 ### Data and bakes
 
@@ -584,6 +598,7 @@ signed file the app fetches at launch (SPEC 11).
 - A fixed time of day for transit and opening hours: `setprop debug.vela.tune.demoClock 720`
   (minutes after midnight). Clear it afterward.
 - Any tuning dial (SPEC 11.5 lists them): `setprop debug.vela.tune.<key> <n>`.
+- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward. `scripts/devtools-mcp.py` gives an agent the same commands, the dials, Gearslip's debug commands and the car screen as MCP tools.
 - A route without the map matcher (tile names, the nudged line): `setprop debug.vela.tune.noMatch 1`,
   then restart the app. `VelaDirections` logs how each stretch was named and the meters nudged.
 - Low-memory path: `setprop debug.vela.lowram true`.
@@ -602,10 +617,13 @@ signed file the app fetches at launch (SPEC 11).
   included, so only on a test phone), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
   `VelaUpdate`, `VelaWeb`, `VelaSession`,
   `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
+  `VelaCookies` (`setprop debug.vela.tune.cookieLog 1`: each Google request's cookies by count,
+  bytes and name, never a value),
   `VelaNavTrace` (`setprop debug.vela.tune.navTraceLog 1`: the arrow's progress and headings per
   frame, for `scripts/mockdrive/lagcheck.py`).
 - The Android Auto desktop head unit shows Vela's car screens but skips the car's install
-  check. Book chapter 10 has the setup.
+  check. Book chapter 10 has the setup. Its console sends taps only; a pan or a pinch is injected
+  on Android Auto's display on the phone (`input -d`, `VELA_DISPLAY` for `two-finger.sh`).
 - Restore whatever a test changed on the phone.
 
 Checks to run before trusting a routing change: `core/nav/StepAudit`, then

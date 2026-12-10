@@ -72,9 +72,10 @@ class NavEngineStopFirstTest {
         val d = drive(route(), 1500.0, parkS = 30)
         assertTrue(d.said.toString(), d.reached() >= 0)
         assertTrue(d.said.toString(), d.uturns().isNotEmpty() && d.uturns().all { it > d.reached() })
-        // The stop's own line comes before it, and the turn's first line after it carries its distance.
+        // The stop's own line comes before it, and the turn's first line after it carries its
+        // distance: 200 m on at 12 m/s, its near line (FarNearGapTest).
         assertTrue(d.said.toString(), d.said.take(d.reached()).any { it.startsWith("In 150 meters, Davis Food Co-op will be on your right") })
-        assertTrue(d.said.toString(), d.said[d.uturns().first()].startsWith("In 2"))
+        assertTrue(d.said.toString(), d.said[d.uturns().first()].startsWith("In 150 meters, make a U-turn"))
         // Until the stop the banner has the stop, counting down.
         assertTrue(d.stopFirstSeen.size > 5)
         assertEquals(d.stopFirstSeen, d.stopFirstSeen.sortedDescending())

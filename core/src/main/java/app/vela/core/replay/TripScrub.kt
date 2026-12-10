@@ -68,6 +68,10 @@ object TripScrub {
     /** The trim distances the share dialogs offer, smallest first. */
     val RADIUS_OPTIONS_M = listOf(200.0, DEFAULT_RADIUS_M, 800.0)
 
+    /** The share dialogs' "0 m", offered before [RADIUS_OPTIONS_M]: nothing is trimmed and the
+     *  full trace goes as recorded, without passing through [scrub]. A dialog never opens on it. */
+    const val NO_TRIM_M = 0.0
+
     /**
      * The radius a share dialog starts on. With Settings > Diagnostics > "Redact places in
      * exports" on, that is the LARGEST option: the user has said they mean to post what they

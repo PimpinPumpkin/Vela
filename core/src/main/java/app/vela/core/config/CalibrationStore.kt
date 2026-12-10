@@ -57,30 +57,7 @@ class CalibrationStore @Inject constructor(
         refreshed = true
         withContext(Dispatchers.IO) {
             runCatching {
-                // The file is asked for where the last bundle said it lives (a moved repository
-                // announces its new place through the old one first); when that does not answer,
-                // where this build was compiled to look; and when GitHub itself does not answer,
-                // the copy on the website, which is what makes a closed account one signed push.
-                val pushed = VelaLinks.calibration()
-                val compiledUrl = VelaLinks.default(VelaLinks.CALIBRATION)
-                val mirror = VelaLinks.calibrationMirror()
-                val compiledMirror = VelaLinks.default(VelaLinks.CALIBRATION_MIRROR)
-                val at = listOf(pushed, compiledUrl, mirror, compiledMirror).distinct()
-                var body: String? = null
-                var sig: String? = null
-                for (url in at) {
-                    // A host that does not resolve, refuses or times out moves on to the next
-                    // address, as a non-2xx reply does; and so does a copy that answers with the
-                    // wrong bytes (a site's catch-all page, a stale mirror). Reject anything we
-                    // didn't sign: this is what makes pushing CODE safe.
-                    val b = fetchQuiet(url) ?: continue
-                    val s = fetchQuiet("$url.sig") ?: continue
-                    if (!verifySignature(b.toByteArray(Charsets.UTF_8), s)) continue
-                    body = b; sig = s
-                    break
-                }
-                if (body == null || sig == null) return@runCatching
-                val remote = parseBundle(body) ?: return@runCatching
+                val (body, sig, remote) = fetchSigned() ?: return@runCatching
                 if (remote.version > active.version && isAllowed(remote)) {
                     runCatching {
                         cacheFile.writeText(body)
@@ -92,6 +69,55 @@ class CalibrationStore @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * The file asked for again while the app is open, for its notices only (SPEC 11, `notices`). A
+     * newer signed file is cached for the next launch, and only its `notices` replace the running
+     * ones: the request templates and dials stay as they were until then. True when the notices
+     * changed.
+     */
+    suspend fun recheckNotices(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val (body, sig, remote) = fetchSigned() ?: return@runCatching false
+            if (remote.version <= active.version || !isAllowed(remote)) return@runCatching false
+            if (remote.version > cachedVersion) runCatching {
+                cacheFile.writeText(body)
+                sigFile.writeText(sig)
+                cachedVersion = remote.version
+            }
+            if (remote.notices == active.notices) return@runCatching false
+            active = active.copy(notices = remote.notices)
+            latest = active
+            true
+        }.getOrDefault(false)
+    }
+
+    /** The highest version written to the cache this run (a recheck does not raise [active]'s). */
+    @Volatile
+    private var cachedVersion = 0
+
+    /**
+     * The signed file: asked for where the last bundle said it lives (a moved repository announces
+     * its new place through the old one first); when that does not answer, where this build was
+     * compiled to look; and when GitHub itself does not answer, the copy on the website, which is
+     * what makes a closed account one signed push. A host that does not resolve, refuses or times
+     * out moves on to the next address, as a non-2xx reply does, and so does a copy that answers
+     * with the wrong bytes (a site's catch-all page, a stale mirror). Anything not signed with the
+     * pinned key is rejected: this is what makes pushing code safe.
+     */
+    private fun fetchSigned(): Triple<String, String, Calibration>? {
+        val pushed = VelaLinks.calibration()
+        val compiledUrl = VelaLinks.default(VelaLinks.CALIBRATION)
+        val mirror = VelaLinks.calibrationMirror()
+        val compiledMirror = VelaLinks.default(VelaLinks.CALIBRATION_MIRROR)
+        for (url in listOf(pushed, compiledUrl, mirror, compiledMirror).distinct()) {
+            val b = fetchQuiet(url) ?: continue
+            val s = fetchQuiet("$url.sig") ?: continue
+            if (!verifySignature(b.toByteArray(Charsets.UTF_8), s)) continue
+            return parseBundle(b)?.let { Triple(b, s, it) }
+        }
+        return null
     }
 
     private fun fetchQuiet(url: String): String? = runCatching { fetch(url) }.getOrNull()
@@ -166,19 +192,7 @@ class CalibrationStore @Inject constructor(
                 (o[k] as? JsonObject)?.mapNotNull { (key, v) ->
                     (v as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { key to it }
                 }?.toMap()?.takeIf { it.isNotEmpty() }
-            val notices = (o["notices"] as? JsonArray)?.mapNotNull { el ->
-                val n = el as? JsonObject ?: return@mapNotNull null
-                fun s(k: String): String? = (n[k] as? JsonPrimitive)?.content
-                val id = s("id") ?: return@mapNotNull null
-                val title = s("title") ?: return@mapNotNull null
-                Notice(
-                    id = id,
-                    level = s("level") ?: Notice.LEVEL_INFO,
-                    title = title,
-                    body = s("body") ?: "",
-                    url = s("url"),
-                )
-            }.orEmpty()
+            val notices = (o["notices"] as? JsonArray)?.mapNotNull { el -> (el as? JsonObject)?.let { Notice.fromJson(it) } }.orEmpty()
             val transformsJs = (o["transformsJs"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
             // Word-table overrides, lenient like tuning: bad entries are skipped, an empty result
             // reads as absent (null = compiled tables) so a malformed block can't blank a language.
@@ -260,6 +274,7 @@ class CalibrationStore @Inject constructor(
                 statusOpenWords = wordMap("statusOpenWords"),
                 transitCategoryWords = wordList("transitCategoryWords"),
                 transitExcludeWords = wordList("transitExcludeWords"),
+                transitNotStationWords = wordList("transitNotStationWords"),
                 bikeShareSkip = wordList("bikeShareSkip"),
                 nameFilterFoodWords = wordList("nameFilterFoodWords"),
                 transitLineColors = Calibration.DEFAULT_TRANSIT_LINE_COLORS + remoteLineColors,

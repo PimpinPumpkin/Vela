@@ -18,11 +18,18 @@ import okhttp3.ResponseBody.Companion.toResponseBody
  * schema, the same schema the region files are baked in) is answered from the file when the tile
  * lies wholly inside the region's boundary, padded by [EDGE_PAD_DEG] (the files are cut to the
  * boundary, and the shipped boundaries are simplified to about 5 km), and the file is a full-depth
- * bake. Everything else goes to the network as before. Offline the file is still mounted as the
+ * bake. Everything else goes to the network as before. Offline the phone mounts the file as the
  * map's source (MapViewModel.pickBasemapArchive).
+ *
+ * The car map draws from the files offline through this hook too ([fileTiles]): its snapshotter
+ * cannot mount a file the way the phone does (SPEC 7.5), so its style asks for tiles at an address
+ * no network serves, and every such request is answered here, from a file or empty.
  */
 object LocalBasemapTiles : Interceptor {
     private val TILE_URL = Regex("""^https://tiles\.openfreemap\.org/planet/[^/]+/(\d+)/(\d+)/(\d+)\.pbf""")
+    /** The car's file tiles: `<preferred file key>/<installed set>/z/x/y`. The host never resolves. */
+    private const val FILE_HOST = "vela-basemap.invalid"
+    private val FILE_URL = Regex("""^https://vela-basemap\.invalid/([0-9a-f]+)/[0-9a-f]+/(\d+)/(\d+)/(\d+)\.pbf""")
     private const val EDGE_PAD_DEG = 0.05
 
     private class Archive(val id: String, val file: File, val maxZoom: Int)
@@ -59,12 +66,19 @@ object LocalBasemapTiles : Interceptor {
 
     /** The installed region files, re-read after every download or delete (cheap: a folder listing
      *  and one header read per file). The world file and shallow bakes are left out. */
-    private var signature = ""
+    @Volatile private var signature = ""
 
+    // Every installed file, the world file and shallow bakes included, for the car's file tiles.
+    @Volatile private var files: Map<String, File> = emptyMap()
+    @Volatile private var worldFile: File? = null
+
+    @Synchronized
     fun refresh(installed: Map<String, File>, worldId: String, fullZoom: Int) {
         val sig = installed.entries.sortedBy { it.key }.joinToString("|") { (id, f) -> "$id:${f.length()}:${f.lastModified()}" }
         if (sig == signature) return
         signature = sig
+        files = installed.filterValues { it.exists() }
+        worldFile = files[worldId]
         archives = installed.filter { (id, f) -> id != worldId && f.exists() }
             .mapNotNull { (id, f) ->
                 val h = PmtilesReader.header(f) ?: return@mapNotNull null
@@ -74,13 +88,47 @@ object LocalBasemapTiles : Interceptor {
         android.util.Log.i("VelaLocalTiles", "downloaded basemaps usable online: ${archives.joinToString { it.id }.ifEmpty { "none" }} (of ${installed.size} installed)")
     }
 
+    /** A key for an installed file's id: a place name has no business in an address MapLibre logs. */
+    private fun keyOf(id: String): String = Integer.toHexString(id.hashCode())
+
+    /**
+     * The tile template a car style draws from the downloaded files with, [preferredId] first
+     * (the file picked for the view, as the phone mounts one). Its middle part changes with the
+     * installed set, so a tile cached by the engine from an older file is never asked for again.
+     */
+    fun fileTiles(preferredId: String): String =
+        "https://$FILE_HOST/${keyOf(preferredId)}/${Integer.toHexString(signature.hashCode())}/{z}/{x}/{y}.pbf"
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
+        val url = req.url.toString()
+        FILE_URL.find(url)?.let { return fileTile(req, it) }
         val list = archives
         if (list.isEmpty()) return chain.proceed(req)
-        val m = TILE_URL.find(req.url.toString()) ?: return chain.proceed(req)
+        val m = TILE_URL.find(url) ?: return chain.proceed(req)
         val z = m.groupValues[1].toInt(); val x = m.groupValues[2].toInt(); val y = m.groupValues[3].toInt()
         val bytes = tile(list, z, x, y) ?: return chain.proceed(req)
+        return ok(req, bytes)
+    }
+
+    /**
+     * A car file tile: from the full-depth region whose boundary holds the tile, else from the
+     * preferred file, else from the world file, else empty (204, which the engine draws as a tile
+     * with nothing in it). Never the network: there is none behind this address.
+     */
+    private fun fileTile(req: okhttp3.Request, m: MatchResult): Response {
+        val z = m.groupValues[2].toInt(); val x = m.groupValues[3].toInt(); val y = m.groupValues[4].toInt()
+        val want = m.groupValues[1]
+        val preferred = files.entries.firstOrNull { keyOf(it.key) == want }?.value
+        val bytes = archives.takeIf { it.isNotEmpty() }?.let { tile(it, z, x, y) }
+            ?: preferred?.let { PmtilesReader.tileBytes(it, z, x, y) }
+            ?: worldFile?.takeIf { it != preferred }?.let { PmtilesReader.tileBytes(it, z, x, y) }
+            ?: return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(204).message("No Content")
+                .body(ByteArray(0).toResponseBody(null)).build()
+        return ok(req, bytes)
+    }
+
+    private fun ok(req: okhttp3.Request, bytes: ByteArray): Response {
         served++
         if (served == 1L || served % 50 == 0L) android.util.Log.i("VelaLocalTiles", "basemap tiles from downloaded files: $served")
         return Response.Builder()

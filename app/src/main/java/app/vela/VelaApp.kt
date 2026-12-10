@@ -115,8 +115,12 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.core.data.naming.TurnBans.off = app.vela.ui.AppTune.localOn("turnBansOff")
         app.vela.ui.AppTune.local("turnBanSpliceMaxM")?.let { app.vela.core.data.naming.TurnBans.spliceMaxM = it }
         app.vela.web.SessionRotation.appJar = http.cookieJar as? app.vela.core.di.ResettableCookieJar
+        // A Google session answered with HTTP 400 is replaced the way the Settings button does it.
+        app.vela.core.data.google.SessionHeal.startNew = { app.vela.web.SessionRotation.startNewNow(this, byHand = false) }
         app.vela.net.CronetHolder.init(this)
-        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())
+        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.Session400Sim(
+            app.vela.net.SearchRefusalSim(app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())),
+        )
         // Push the device class down to :core, which cannot read an :app holder (same seam as
         // CategoryFilter.enabled). Gates the ambient POI fan-out in GoogleMapsDataSource.
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam
@@ -153,6 +157,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.PopularTimesHint.init(this) // the popular-times placeholder (issue #904)
         app.vela.ui.TurnWithTravel.init(this) // Settings > Map "Turn the map as you drive" (issue #905)
         app.vela.ui.ParkingButton.init(this) // parking button shown with no spot saved (issue #626)
+        app.vela.ui.CarPhoneMap.init(this) // Settings > Android Auto "Show the map on the phone too"
         app.vela.ui.LinkAction.init(this) // what a location link from another app does (discussion #640)
         app.vela.ui.StartView.init(this) // where the map opens, and the view picked for it
         app.vela.ui.NavEndConfirm.init(this) // ask before ending a drive, off by default (issue #624)

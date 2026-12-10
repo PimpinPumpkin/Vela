@@ -192,7 +192,8 @@ object PauseInBar {
  * "Leave it on screen" is deliberately not one of the choices.
  *
  * With the switch on, [minSave] is the least saving an unanswered offer is taken for (issue #1029).
- * A smaller one is still shown and a tap still takes it; at zero it is dismissed.
+ * A smaller one is not offered, unless [offerSmaller] is on: then it is shown, a tap takes it, and at
+ * zero it is dismissed. The engine reads both through `RoutingPrefs`.
  */
 object FasterRouteAuto {
     /** True = take it, false = let it go. */
@@ -201,21 +202,41 @@ object FasterRouteAuto {
     /** Minutes an unanswered offer must save to be taken, one of [MIN_SAVE_CHOICES]; 0 is any. */
     val minSave = mutableStateOf(0)
 
+    /** "Still offer smaller savings": an offer under [minSave] is still made (pref
+     *  `faster_route_offer_smaller`, off). */
+    val offerSmaller = mutableStateOf(false)
+
     val MIN_SAVE_CHOICES = listOf(0, 3, 5, 10)
 
     fun init(context: Context) {
         accept.value = prefs(context).getBoolean(KEY, true)
         minSave.value = prefs(context).getInt(MIN_KEY, 0)
+        offerSmaller.value = prefs(context).getBoolean(SMALLER_KEY, false)
+        mirror()
     }
 
     fun set(context: Context, value: Boolean) {
         accept.value = value
         prefs(context).edit().putBoolean(KEY, value).apply()
+        mirror()
     }
 
     fun setMinSave(context: Context, minutes: Int) {
         minSave.value = minutes
         prefs(context).edit().putInt(MIN_KEY, minutes).apply()
+        mirror()
+    }
+
+    fun setOfferSmaller(context: Context, value: Boolean) {
+        offerSmaller.value = value
+        prefs(context).edit().putBoolean(SMALLER_KEY, value).apply()
+        mirror()
+    }
+
+    /** The minimum only applies while the switch is on, where Settings shows it. */
+    private fun mirror() {
+        app.vela.core.data.RoutingPrefs.fasterMinMinutes = if (accept.value) minSave.value else 0
+        app.vela.core.data.RoutingPrefs.fasterOfferSmaller = offerSmaller.value
     }
 
     /**
@@ -229,6 +250,7 @@ object FasterRouteAuto {
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "faster_route_auto"
     private const val MIN_KEY = "faster_route_min_save"
+    private const val SMALLER_KEY = "faster_route_offer_smaller"
 }
 
 /** Drives start north-up and flat instead of heading-up (issue #612, pref `nav_north_up`, off).

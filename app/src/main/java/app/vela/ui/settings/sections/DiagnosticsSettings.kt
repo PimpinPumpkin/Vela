@@ -487,10 +487,10 @@ internal fun DiagnosticsSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
  * The trim-before-you-share dialog for one recorded trip.
  *
  * A trip CSV is raw GPS whose first and last fixes are, almost always, exactly the places its
- * owner would least like published. This is the deliberate moment to decide that: the trimmed
- * share is the prominent button, the full trace stays available but has to be reached for, and
- * the summary says what is actually being removed *before* anything leaves the device — including
- * the first surviving coordinate, which is the one thing worth eyeballing yourself.
+ * owner would least like published. This is the deliberate moment to decide that: the dialog opens
+ * on a trim, the untrimmed trace is the "0 m" choice that has to be picked, and the summary says
+ * what is actually being removed *before* anything leaves the device, including the first
+ * surviving coordinate, which is the one thing worth eyeballing yourself.
  */
 @Composable
 private fun TripShareDialog(
@@ -501,21 +501,29 @@ private fun TripShareDialog(
 ) {
     // "Redact places in exports" starts the dialog on the widest trim.
     var radius by remember { mutableStateOf(app.vela.core.replay.TripScrub.defaultRadius(vm.redactExports())) }
+    val whole = radius == app.vela.core.replay.TripScrub.NO_TRIM_M
     // The scrub reads and rewrites the whole CSV, so it runs off the main thread and re-runs
-    // when the radius changes, instead of inside composition.
+    // when the radius changes, instead of inside composition. The last distance's report is
+    // dropped first, so Share never sends a trim other than the one picked.
     var report by remember(meta.id) { mutableStateOf<app.vela.core.replay.TripScrub.Report?>(null) }
     var scrubbed by remember(meta.id) { mutableStateOf(false) }
     LaunchedEffect(meta.id, radius) {
+        scrubbed = false
+        report = null
+        if (whole) return@LaunchedEffect
         report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.scrubTripForSharing(meta, radius) }
         scrubbed = true
     }
     app.vela.ui.VelaDialog(
         onDismissRequest = onClose,
         title = stringResource(R.string.settings_trip_share_title),
-        confirmText = stringResource(R.string.settings_trip_share_trimmed),
-        onConfirm = {
-            val r = report
-            val intent = r?.let { vm.shareScrubbedTripIntent(it, meta.startedAt) }
+        confirmText = stringResource(R.string.settings_trip_share),
+        onConfirm = confirm@{
+            // 0 m is the full trace, with every line the trip recorded (vm.exportTripIntent).
+            val intent = if (whole) vm.exportTripIntent(meta) else {
+                if (!scrubbed) return@confirm // still trimming; the summary is not up yet
+                report?.let { vm.shareScrubbedTripIntent(it, meta.startedAt) }
+            }
             if (intent != null) runCatching { context.startActivity(intent) }
             else android.widget.Toast.makeText(
                 context, context.getString(R.string.settings_trip_read_error), android.widget.Toast.LENGTH_SHORT,
@@ -538,7 +546,12 @@ private fun TripShareDialog(
             TrimRadiusPicker(radius) { radius = it }
             Spacer(Modifier.height(8.dp))
             val shown = report
-            if (!scrubbed) {
+            if (whole) {
+                Text(
+                    stringResource(R.string.settings_trip_share_whole),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else if (!scrubbed) {
                 // The summary arrives a moment after the dialog opens.
             } else if (shown == null) {
                 Text(
@@ -587,41 +600,40 @@ private fun TripShareDialog(
                     onClose()
                 }
             }
-            Row {
-                DpadRingBox(androidx.compose.material3.ButtonDefaults.textShape) {
-                    TextButton(onClick = { runCatching { saver.launch(vm.tripFullFileName(meta)) } }) {
-                        Text(stringResource(R.string.settings_trip_save_phone))
-                    }
-                }
-                // Still reachable, but it is the reach: this is the file that names your front door.
-                DpadRingBox(androidx.compose.material3.ButtonDefaults.textShape) {
-                    TextButton(onClick = {
-                        val intent = vm.exportTripIntent(meta)
-                        if (intent != null) runCatching { context.startActivity(intent) }
-                        else android.widget.Toast.makeText(
-                            context, context.getString(R.string.settings_trip_read_error), android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                        onClose()
-                    }) { Text(stringResource(R.string.settings_trip_share_full)) }
+            DpadRingBox(androidx.compose.material3.ButtonDefaults.textShape) {
+                TextButton(onClick = { runCatching { saver.launch(vm.tripFullFileName(meta)) } }) {
+                    Text(stringResource(R.string.settings_trip_save_phone))
                 }
             }
         }
     }
 }
 
-/** The trim-distance choice both share dialogs offer; the picked one is the filled pill. */
+/**
+ * The trim-distance choice both share dialogs offer: 0 m (the full trace) and then
+ * [app.vela.core.replay.TripScrub.RADIUS_OPTIONS_M]. The picked one is the filled pill. Each choice
+ * is one pill whose fill follows the pick, so a choice made with OK keeps the focus (a control that
+ * replaced itself dropped it on the first choice). Pills wrap to a second line before they are cut.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TrimRadiusPicker(radius: Double, onPick: (Double) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        for (m in app.vela.core.replay.TripScrub.RADIUS_OPTIONS_M) {
-            if (m == radius) {
-                FilledTonalButton(modifier = Modifier.dpadHighlight(CircleShape), onClick = { onPick(m) }) {
-                    Text(stringResource(R.string.settings_trip_share_radius_m, m.toInt()))
-                }
-            } else {
-                TextButton(modifier = Modifier.dpadHighlight(CircleShape), onClick = { onPick(m) }) {
-                    Text(stringResource(R.string.settings_trip_share_radius_m, m.toInt()))
-                }
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth()) {
+        for (m in listOf(app.vela.core.replay.TripScrub.NO_TRIM_M) + app.vela.core.replay.TripScrub.RADIUS_OPTIONS_M) {
+            val picked = m == radius
+            androidx.compose.material3.Surface(
+                selected = picked,
+                onClick = { onPick(m) },
+                shape = CircleShape,
+                color = if (picked) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                modifier = Modifier.dpadHighlight(CircleShape),
+            ) {
+                Text(
+                    stringResource(R.string.settings_trip_share_radius_m, m.toInt()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (picked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
         }
     }
@@ -647,9 +659,10 @@ private fun tripFigures(t: app.vela.replay.TripMeta): String = listOfNotNull(
  * The trim-before-you-share dialog for SEVERAL trips, sent as one zip.
  *
  * One trim distance applies to every trip in the set, and the summary adds up what comes off
- * across all of them before anything is built. A trip too short to keep anything is left out and
- * counted as such; it is never sent raw. [scope] belongs to the Settings page, so the zip is still
- * built and handed to the share sheet after this dialog has closed.
+ * across all of them before anything is built. At a trim, a trip too short to keep anything is left
+ * out and counted as such; it is never sent raw. At 0 m every trip goes whole, as
+ * [MapViewModel.shareFullTripsZipIntent] builds it. [scope] belongs to the Settings page, so the
+ * zip is still built and handed to the share sheet after this dialog has closed.
  */
 @Composable
 private fun TripBatchShareDialog(
@@ -660,9 +673,11 @@ private fun TripBatchShareDialog(
     onClose: () -> Unit,
 ) {
     var radius by remember { mutableStateOf(app.vela.core.replay.TripScrub.defaultRadius(vm.redactExports())) }
+    val whole = radius == app.vela.core.replay.TripScrub.NO_TRIM_M
     var reports by remember { mutableStateOf<List<app.vela.core.replay.TripScrub.Report?>?>(null) }
     LaunchedEffect(radius) {
         reports = null
+        if (whole) return@LaunchedEffect
         reports = withContext(Dispatchers.IO) { vm.scrubTripsForSharing(metas, radius) }
     }
     val summary = reports?.let { app.vela.core.replay.TripShareBatch.summarize(it) }
@@ -671,6 +686,17 @@ private fun TripBatchShareDialog(
         title = stringResource(R.string.settings_trip_batch_title),
         confirmText = stringResource(R.string.settings_trip_batch_confirm),
         onConfirm = confirm@{
+            if (whole) {
+                onClose()
+                scope.launch {
+                    val intent = withContext(Dispatchers.IO) { vm.shareFullTripsZipIntent(metas) }
+                    if (intent != null) runCatching { context.startActivity(intent) }
+                    else android.widget.Toast.makeText(
+                        context, context.getString(R.string.settings_trip_read_error), android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                return@confirm
+            }
             val r = reports ?: return@confirm // still trimming; the summary is not up yet
             if (summary == null || summary.kept == 0) {
                 android.widget.Toast.makeText(
@@ -702,7 +728,12 @@ private fun TripBatchShareDialog(
             )
             TrimRadiusPicker(radius) { radius = it }
             Spacer(Modifier.height(8.dp))
-            if (summary == null) {
+            if (whole) {
+                Text(
+                    stringResource(R.string.settings_trip_share_whole),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else if (summary == null) {
                 // The summary arrives a moment after the dialog opens.
             } else if (summary.kept == 0) {
                 Text(
@@ -730,8 +761,7 @@ private fun TripBatchShareDialog(
                 Hint(stringResource(R.string.settings_trip_share_also))
             }
             Spacer(Modifier.height(8.dp))
-            // The same reach as one trip's dialog: saving keeps the full traces on this phone,
-            // sharing sends them untrimmed.
+            // As in one trip's dialog: saving keeps the full traces on this phone, untrimmed.
             val saver = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.CreateDocument(app.vela.core.replay.TripShareBatch.MIME),
             ) { uri ->
@@ -746,23 +776,9 @@ private fun TripBatchShareDialog(
                     ).show()
                 }
             }
-            Row {
-                DpadRingBox(androidx.compose.material3.ButtonDefaults.textShape) {
-                    TextButton(onClick = { runCatching { saver.launch(vm.tripsFullFileName()) } }) {
-                        Text(stringResource(R.string.settings_trip_save_phone))
-                    }
-                }
-                DpadRingBox(androidx.compose.material3.ButtonDefaults.textShape) {
-                    TextButton(onClick = {
-                        onClose()
-                        scope.launch {
-                            val intent = withContext(Dispatchers.IO) { vm.shareFullTripsZipIntent(metas) }
-                            if (intent != null) runCatching { context.startActivity(intent) }
-                            else android.widget.Toast.makeText(
-                                context, context.getString(R.string.settings_trip_read_error), android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    }) { Text(stringResource(R.string.settings_trip_batch_share_full)) }
+            DpadRingBox(androidx.compose.material3.ButtonDefaults.textShape) {
+                TextButton(onClick = { runCatching { saver.launch(vm.tripsFullFileName()) } }) {
+                    Text(stringResource(R.string.settings_trip_save_phone))
                 }
             }
         }

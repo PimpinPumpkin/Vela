@@ -564,6 +564,39 @@ phone's own screen timeout, since an app cannot turn the screen off. A touch, a 
 button brings back the whole drive and its keep-awake. Not on foot, and not while a car screen
 is up.
 
+### Prompts that close themselves
+
+The faster-route offer, the tap-to-stop offer and the timed heads-up cards (a place closing
+before you arrive, "what is my ETA") go away by themselves.
+The time left is drawn on the control whose action happens when it runs out, so there is no
+number to read at speed.
+
+- The cards are the sheet's white or dark gray, the color Google Maps draws its prompts on.
+- The buttons are Google Maps' timed-prompt buttons, pills 56 dp tall (`TimedPromptButton`). The
+  dismiss is a short quiet pill with an X, first. The action, filled in the theme's primary color,
+  takes the rest of the row, and its label can take two lines.
+- The clock is a shade that runs across the counting pill from its start edge. The prompt acts
+  when it reaches the far edge. Google Maps uses a fixed 16% shade, which all but vanished on the
+  pale Switch in dark mode. Vela darkens or lightens each pill away from its label, at least 16%
+  and as much as it takes to stand 1.6:1 off the pill, so the label only gets easier to read.
+- It goes on the X on every heads-up card, the stop offer, and a faster route that will not be
+  taken: "Take faster routes automatically" off, or a saving under "Only when it saves at least"
+  shown because "Still offer smaller savings" is on.
+  It goes on Switch on a faster route that will be taken.
+- The quiet pill is the card's own text color at 10% over the card, so it stays visible on the
+  white and dark gray cards and under Material You.
+- The colors are measured against each card in both themes; the numbers are in SPEC 10.2.
+- The timing is each prompt's own: 10 seconds for the faster route and the ETA answer, 15 for
+  the closing card, 10 or 25 for the stop offer ([chapter 4](04-navigation.md)).
+- It counts real time, whatever the system's animation speed. With "Remove animations" on, the
+  shade moves once a second.
+- TalkBack reads "Dismiss, automatically in 8 seconds" or "Switch, automatically in 8 seconds". With
+  keys each takes focus like any button, and focus on the faster-route or heads-up card stops
+  its clock.
+- A heads-up card about a voice stays until it is answered, since the drive is silent until
+  then: no voice installed at all, or none for the language directions are spoken in. Its
+  X and Download pills have no clock.
+
 ### Stops during the drive
 
 The step list's first row is the stops row. With no stops it reads "Edit route" and opens the
@@ -581,8 +614,8 @@ above a 3-button navigation bar, so its buttons stay in reach.
   the place, fetched within `NAV_DETOUR_TIMEOUT_MS = 8_000`, against the drive's live remaining
   time. A difference under 20 seconds or over 3 hours shows no figure.
 - Only the card's buttons change the drive, so a stray touch at speed reroutes nobody.
-- The card dismisses itself after 10 seconds, 25 on a phone driven by keys, and goes when the
-  drive ends.
+- The card has an X and an Add stop pill under the name. It dismisses itself after 10 seconds, 25
+  on a phone driven by keys, with the clock on the X, and goes when the drive ends.
 - Within `NAV_STOP_MATCH_M = 60` m of a stop still ahead, the card also offers "Remove stop".
 
 ### Driving mode
@@ -612,6 +645,8 @@ opens" > "Driving mode" starts Vela in it ([chapter 13](13-settings.md)).
   drive reads off its route, read a straight line 1.2 km ahead of the car along its course
   instead, rescanned every 4 seconds or 150 m, so a camera on the road you are on is announced
   with the same lead as in a drive. One past a bend is not seen until the bend is behind you.
+  These alerts live in `DriveAlerts`, outside the map's view model, and also run with an Android
+  Auto screen up and no route ([chapter 10](10-android-auto.md)).
 
 `DrivingChrome` (`ui/nav/DrivingChrome.kt`) is composed from `MapFloaters`; `SearchGates`
 decides when it draws and puts the browse buttons away while it does.

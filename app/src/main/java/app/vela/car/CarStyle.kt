@@ -13,13 +13,17 @@ import org.json.JSONObject
  * paths, the style light, and Google's traffic raster, hidden until the renderer shows it. The
  * water names move under the roads and the traffic raster goes above them by the phone's rules
  * (`MapLayerOrder.waterSink`, `MapLayerOrder.traffic`). The ids match the phone's, so
- * `applyMapTheme` colors them on both.
+ * `applyMapTheme` colors them on both. The basemap's road numbers repeat every
+ * [SHIELD_SPACING_PX] along a road, twice the style's own spacing: on the tilted car map a
+ * spacing on the ground packs the far ones together on the screen.
  */
 internal object CarStyle {
     const val TRAFFIC_SRC = "vela-traffic-src"
     const val TRAFFIC_LAYER = "vela-traffic"
     const val TRAFFIC_OPACITY = 0.6
     const val LIGHT_INTENSITY = 0.25
+    /** The basemap road numbers' `symbol-spacing` on the car, px; Liberty's is 200. */
+    const val SHIELD_SPACING_PX = 400
 
     private val POLYGON = JSONArray(listOf("match", JSONArray(listOf("geometry-type")), JSONArray(listOf("Polygon", "MultiPolygon")), true, false))
     private val LINE = JSONArray(listOf("match", JSONArray(listOf("geometry-type")), JSONArray(listOf("LineString", "MultiLineString")), true, false))
@@ -84,6 +88,12 @@ internal object CarStyle {
             val bike = JSONArray(listOf("==", JSONArray(listOf("get", "subclass")), "cycleway"))
             below("road_minor", layer("vela-trails", "line", "transportation", JSONArray(listOf("all", LINE, isPath, foot)), 14, linePaint, lineLayout))
             below("road_minor", layer("vela-bikeroutes", "line", "transportation", JSONArray(listOf("all", LINE, isPath, bike)), 14, linePaint, lineLayout))
+        }
+        // The road numbers further apart than the style has them, on every look.
+        for (id in MapLayerOrder.BASEMAP_SHIELDS) {
+            val l = out.getOrNull(index(id)) ?: continue
+            val layout = l.optJSONObject("layout") ?: JSONObject().also { l.put("layout", it) }
+            layout.put("symbol-spacing", SHIELD_SPACING_PX)
         }
         fun stack() = MapLayerOrder.ListStack(
             out.map { l ->

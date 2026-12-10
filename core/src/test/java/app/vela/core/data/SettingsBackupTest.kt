@@ -15,7 +15,7 @@ class SettingsBackupTest {
         for ((file, k) in listOf(
             "vela_settings" to "theme_mode", "vela_settings" to "voice_volume", "vela_settings" to "ui_font_name",
             "vela_settings" to "saved_pin_tip_done", "vela_settings" to "faster_route_auto",
-            "vela_settings" to "faster_route_min_save", "vela_units" to "imperial",
+            "vela_settings" to "faster_route_min_save", "vela_settings" to "car_phone_map", "vela_units" to "imperial",
             "vela_onboarding" to "welcome_done", "vela_onboarding" to "donate_prompt_done", "vela_onboarding" to "voice_prompt_done",
             "vela_onboarding" to "whats_new_after_update",
             "vela_notices" to "dismissed", "vela_voice_level" to "en_US-amy:0",
@@ -25,7 +25,7 @@ class SettingsBackupTest {
     @Test
     fun machineStateIsNeverKept() {
         for (k in listOf("first_ms", "last_update_check_ms", "texture_render_auto_ms", "region_autopatch_at",
-                "update_dismissed_code", "last_seen_version", "open_links_build",
+                "region_autowhole_owed", "region_autowhole_tries", "update_dismissed_code", "last_seen_version", "open_links_build",
                 "map_init_crashes", "map_init_inflight", "popular_times_misses", "sim_location", "demo_drive",
                 "google_session_started", "browser_viewport", "google_limited_session", "theme_sun_lat", "theme_sun_lng", "theme_sun_at", "location_prompt_done",
                 "notif_prompt_done", "asr_load_strikes_en", "asr_model_bad_en", "")) {

@@ -153,7 +153,14 @@ class LocationProvider @Inject constructor(
         while (true) {
             val p = pinnedPoint
             if (p != null && !replayActive) {
-                send(Location(SIM_PROVIDER).apply { latitude = p.lat; longitude = p.lng; accuracy = 5f; time = System.currentTimeMillis() })
+                // The boot clock as well as the wall clock, as a real fix carries: the feeds time a
+                // fix by elapsedRealtimeNanos and fall back to the wall clock without it, and a wall
+                // clock time sorts after every real fix that follows.
+                send(Location(SIM_PROVIDER).apply {
+                    latitude = p.lat; longitude = p.lng; accuracy = 5f
+                    time = System.currentTimeMillis()
+                    elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
+                })
             }
             delay(1_000)
         }

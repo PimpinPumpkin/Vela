@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A language change re-creates this Activity so the whole UI re-reads localized resources.
         AppLocale.onLocaleChanged = { recreate() }
+        AppLocale.shown.value = resources.configuration.locales.get(0)
         // Picture-in-picture mini map while navigating (user 2026-07-24, the Google Maps
         // behavior): on Android 12+ the system auto-enters PiP on Home/gesture-up whenever the
         // params say so, so keep autoEnter in lockstep with the nav state; pre-12 the
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         handleIntent(intent)
+        app.vela.diag.DevCommands.attach(this, vm) // the adb developer commands act on this map
         // After the intent, before the map exists: a link keeps the camera, anything else opens
         // on the view chosen in Settings > Map.
         vm.openStartView()
@@ -228,6 +230,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenOn) }
+        if (isFinishing) app.vela.diag.DevCommands.detach(this)
         super.onDestroy()
     }
 
