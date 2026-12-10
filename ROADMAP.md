@@ -737,6 +737,10 @@ Each says what a check would look at. Take one off the list when it has been see
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the
   left. Not seen with Gearslip's cards along the bottom, on Android Auto, or on a real head unit.
+- The car's route on the phone's drawn line (SPEC 10.6, `CarLine`): the nudged line, its traffic,
+  turn arrows and the arrow's snap on it. Seen in Gearslip's car preview on an emulator on the
+  Davis to Sacramento demo drive. Not seen on a real head unit, on a route with traffic, or on a
+  road driven twice.
 - The car map's road numbers (SPEC 10.6, `vela-car-shields`): in a drive the basemap's are off and
   the driven road's own go along the route; with no route the basemap's are 400 px apart. Seen in
   Gearslip's car preview on an emulator on I-80 at the Davis fixture. Not seen on a real head

@@ -868,14 +868,15 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
 
     private fun drive(sc: CarMapRenderer.LiveScene): Boolean {
         val rt = sc.route ?: return false
-        val cum = sc.cum ?: return false
+        val line = sc.line ?: return false
+        val cum = line.cum
         val cut = sc.cut ?: return false
         var changed = false
         if (rt !== route) {
             route = rt
-            levels = CarLiveMath.segmentLevels(cum, rt.trafficSpans)
-            set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(rt.polyline)))
-            set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(rt.polyline.last())))
+            levels = CarLiveMath.segmentLevels(cum, line.spans)
+            set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(line.poly)))
+            set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(line.poly.last())))
             set(SRC_SHIELDS, FeatureCollection.fromFeatures(r.routeShields(rt).map { sh ->
                 pointFeature(sh.at).apply {
                     addStringProperty("icon", app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text))
@@ -891,7 +892,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         if (start != pieceStart) {
             pieceStart = start
             pieceEnd = minOf(total, start + CarLiveMath.PIECE_M)
-            upload(slots.move(start, pieceEnd, rt), rt, cum)
+            upload(slots.move(start, pieceEnd, rt), line)
             changed = true
         }
         // A waiting copy is shown once its tiles hold its upload, the other copy hidden and
@@ -971,21 +972,22 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
      *  generation. A copy on screen at once (the first piece) is shown at full opacity; one that
      *  waits for its tiles is drawn at [CarPieceSlots.PENDING_OPACITY]. Its gradient is painted
      *  the same frame ([CarPieceSlots.Copy.texel] is reset). */
-    private fun upload(s: Int, rt: Route, cum: DoubleArray) {
+    private fun upload(s: Int, line: CarLine) {
+        val cum = line.cum
         val c = slots.copies[s]
         val gen = c.gen
         val total = cum.last()
         // The line ahead starts where the piece ends: the piece draws its own colors, so with
         // the trail off nothing is under its clear part.
         val ahead = CarLiveMath.runs(cum, levels, c.end, total).mapNotNull { run ->
-            CarLiveMath.slice(rt.polyline, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
+            CarLiveMath.slice(line.poly, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
                 ?.let { lineFeature(it).apply { addNumberProperty("lvl", run.level); addNumberProperty(GEN, gen) } }
         }
         aheadEmpty[s] = ahead.isEmpty()
-        aheadStart[s] = app.vela.core.nav.RouteProjection.pointAt(rt.polyline, cum, c.end)
+        aheadStart[s] = app.vela.core.nav.RouteProjection.pointAt(line.poly, cum, c.end)
         set(AHEAD_SRCS[s], FeatureCollection.fromFeatures(ahead))
         copyRuns[s] = CarLiveMath.runs(cum, levels, c.start, c.end)
-        val piece = CarLiveMath.slice(rt.polyline, cum, c.start, c.end)
+        val piece = CarLiveMath.slice(line.poly, cum, c.start, c.end)
         copyBox[s] = piece.takeIf { it.isNotEmpty() }?.let { CarLiveMath.box(it) }
         set(PIECE_SRCS[s], if (piece.size >= 2) FeatureCollection.fromFeature(lineFeature(piece).apply { addNumberProperty(GEN, gen) })
             else FeatureCollection.fromFeatures(emptyList<Feature>()))
@@ -1024,9 +1026,10 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         if (p === preview && sc.others === others) return false
         preview = p
         others = sc.others
-        set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(p.polyline)))
-        set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.filter { it.polyline.size >= 2 }.map { lineFeature(it.polyline) }))
-        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(p.polyline.last())))
+        val drawn = r.previewLine(p)
+        set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(drawn)))
+        set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.map { r.previewLine(it) }.filter { it.size >= 2 }.map { lineFeature(it) }))
+        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(drawn.last())))
         return true
     }
 

@@ -168,6 +168,11 @@ Back on the map the host builds a new surface and the map draws again.
 The live map draws the route, the turn arrows, the destination and the lights and stop signs as
 style layers, so they move with the map in the same frame:
 
+- The line is the phone's drawn line: the open map's roads where the route follows them, and
+  Google's line moved onto the roads' middle elsewhere
+  ([chapter 5](05-routing.md#joining-the-pieces)). Guidance still runs on the router's line, and
+  its progress, the traffic colors and the turn arrows are carried onto the drawn one by the
+  ratio of the two lengths, as on the phone.
 - The line ends under the arrow. The road already driven follows the phone's "Road behind you":
   off, the default, it disappears behind the car, as on the phone and on Google's car map; on, it
   stays gray. Moving that cut every frame is a paint change on a 400 m piece of the line, not new

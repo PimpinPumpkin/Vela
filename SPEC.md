@@ -10332,6 +10332,16 @@ car does not gray Vela out while in gear.
   blue (`#1f6feb`) at 20 px, alternates 14 px. The driven part follows the phone's "Road behind
   you" (`RouteTrail`, 4.8): off, the default, nothing is drawn behind the arrow, as on the phone
   and Google's car map; on, it is 18 px gray.
+- The car draws the phone's drawn line (4.8, The geometry drawn): `Route.drawPolyline`, the open
+  map's roads where the route follows them and Google's line nudged onto the roads' middle
+  (`RoadCenter`) elsewhere, else the router's line, through the phone's
+  `roundBends(removeZigzags(straightenCircles(...)))` (`CarLine`, once per route; the preview's
+  routes once per preview). Guidance runs on `Route.polyline`; the engine's progress, the traffic
+  spans and the turn arrows (`TurnArrowGeometry.arrows` on the drawn line) go onto the drawn line
+  by the ratio of the two lengths (`CarLine.scale`), as the phone maps its traffic. The arrow
+  snaps to the drawn line (`snapToRoute`), so the camera follows it too; its heading still comes
+  from the guidance line. Drawn on the router's line, the car's route sat as far off the road's
+  middle as Google's line does (a median 0.8 m and up to 3.4 m on the captured town route in 4.8).
 - Each frame splits the current route at the displayed arrow's projection inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
   at that point, and the driven stroke (with the trail on) ends and the ahead stroke starts there. The remaining part of that segment keeps
   its full segment's traffic grade (first span containing the midpoint, end exclusive), or

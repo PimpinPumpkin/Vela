@@ -312,10 +312,22 @@ class CarMapRenderer(
 
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
+    private var routeLine: CarLine? = null
     private var routeCum: Pair<Route, DoubleArray>? = null
 
+    /** The drive's line as the car draws it ([CarLine]: the phone's drawn line, on the roads'
+     *  middle), once per route. */
+    internal fun lineFor(route: Route): CarLine = routeLine?.takeIf { it.route === route } ?: CarLine.of(route).also { routeLine = it }
+
+    /** The guidance line's running length, once per route. */
     private fun cumulative(route: Route): DoubleArray = routeCum?.takeIf { it.first === route }?.second
         ?: (route to RouteProjection.cumulative(route.polyline)).also { routeCum = it }.second
+
+    // The preview's routes as drawn, once per preview.
+    private var previewLines: Map<Route, List<LatLng>> = emptyMap()
+
+    /** [route]'s drawn line ([CarLine.drawn]) while it is in the preview. */
+    internal fun previewLine(route: Route): List<LatLng> = previewLines[route] ?: CarLine.drawn(route)
 
     /** Whether the following view turns with the car: during a drive; on the map-only landing screen,
      *  standing still too, as Google Maps' car screen does; or moving with no route. With no route it
@@ -359,6 +371,7 @@ class CarMapRenderer(
         zoomBeforeFrame = null
         previewRoute = null; previewBubbles = emptyList()
         previewOthers = emptyList()
+        previewLines = emptyMap()
         resultPins = emptyList()
         overview = false
         following = true
@@ -413,6 +426,7 @@ class CarMapRenderer(
         flingVx = 0.0; flingVy = 0.0
         previewRoute = route
         previewOthers = others
+        previewLines = (listOfNotNull(route) + others).associateWith { CarLine.drawn(it) }
         previewBubbles = previewBubblesFor(route, others)
         resultPins = emptyList()
         following = false
@@ -1619,10 +1633,10 @@ class CarMapRenderer(
             if (state.navigating) {
                 val route = state.route
                 if (route != null && route.polyline.size >= 2) {
-                    val cum = cumulative(route)
-                    val cut = CarRouteCut.at(route.polyline, cum, here, state.nav)
+                    val line = lineFor(route)
+                    val cut = CarRouteCut.at(line.poly, line.cum, here, state.nav, line.scale)
                     here = cut.puck
-                    runCatching { drawRoute(canvas, proj, route, state.paused, cum, cut, app.vela.ui.RouteTrail.on.value) }
+                    runCatching { drawRoute(canvas, proj, line, state.paused, cut, app.vela.ui.RouteTrail.on.value) }
                 }
                 // Under the light and sign glyphs, as on the phone: the stop sign or light at a
                 // turn stays visible on top of its arrow.
@@ -1632,10 +1646,12 @@ class CarMapRenderer(
             } else if (preview != null && preview.polyline.size >= 2) {
                 // Preview screen: the whole route in blue, framed.
                 for (other in previewOthers) {
-                    if (other.polyline.size >= 2) runCatching { canvas.drawPath(pathOf(proj, other.polyline, other.polyline.indices), otherRoutePaint) }
+                    val o = previewLine(other)
+                    if (o.size >= 2) runCatching { canvas.drawPath(pathOf(proj, o, o.indices), otherRoutePaint) }
                 }
-                runCatching { canvas.drawPath(pathOf(proj, preview.polyline, preview.polyline.indices), trafficPaints[0]!!) }
-                runCatching { drawDestination(canvas, proj, preview.polyline.last()) }
+                val p = previewLine(preview)
+                runCatching { canvas.drawPath(pathOf(proj, p, p.indices), trafficPaints[0]!!) }
+                runCatching { drawDestination(canvas, proj, p.last()) }
                 for (b in previewBubbles) runCatching { drawTimeBubble(canvas, proj, b) }
             }
             // With no route, the plate cameras in view, as the phone's map shows them with no route.
@@ -1668,13 +1684,13 @@ class CarMapRenderer(
         runCatching { drawAttribution(canvas) }
     }
 
-    /** What one live frame shows ([liveFrame]). [puck] is the arrow as drawn: on the route at the
-     *  [cut] during a drive. [trail] is the phone's "Road behind you" (`RouteTrail`). */
+    /** What one live frame shows ([liveFrame]). [puck] is the arrow as drawn: on the route's drawn
+     *  [line] at the [cut] during a drive. [trail] is the phone's "Road behind you" (`RouteTrail`). */
     internal class LiveScene(
         val cam: CarCam,
         val moved: Boolean,
         val route: Route?,
-        val cum: DoubleArray?,
+        val line: CarLine?,
         val cut: CarRouteCut?,
         val paused: Boolean,
         val preview: Route?,
@@ -1695,16 +1711,16 @@ class CarMapRenderer(
         val st = navSession.state.value
         var drawn = puck
         val route = st.route?.takeIf { st.navigating && it.polyline.size >= 2 }
-        var cum: DoubleArray? = null
+        var line: CarLine? = null
         var cut: CarRouteCut? = null
         if (route != null) {
-            cum = cumulative(route)
-            cut = CarRouteCut.at(route.polyline, cum, drawn, st.nav)
+            line = lineFor(route)
+            cut = CarRouteCut.at(line.poly, line.cum, drawn, st.nav, line.scale)
             drawn = cut.puck
         }
         val preview = previewRoute?.takeIf { !st.navigating && it.polyline.size >= 2 }
         return LiveScene(
-            cam, moved, route, cum, cut, st.paused, preview, if (preview != null) previewOthers else emptyList(), drawn,
+            cam, moved, route, line, cut, st.paused, preview, if (preview != null) previewOthers else emptyList(), drawn,
             app.vela.ui.RouteTrail.on.value,
         )
     }
@@ -1733,7 +1749,7 @@ class CarMapRenderer(
         val step = st.nav.stepIndex
         if (arrowsFor?.first !== route || arrowsFor?.second != step) {
             arrowsFor = route to step
-            arrows = runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(route, step, route.polyline) }.getOrDefault(emptyList()).take(CAR_ARROWS)
+            arrows = runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(route, step, lineFor(route).poly) }.getOrDefault(emptyList()).take(CAR_ARROWS)
         }
         return arrows
     }
@@ -1809,9 +1825,10 @@ class CarMapRenderer(
      *  behind you" ([trail]) on, then the line ahead in its traffic colors, or lavender [paused]. */
     private fun drawRoute(
         canvas: Canvas, proj: CarProjector,
-        route: Route, paused: Boolean, cum: DoubleArray, cut: CarRouteCut, trail: Boolean,
+        line: CarLine, paused: Boolean, cut: CarRouteCut, trail: Boolean,
     ) {
-        val poly = route.polyline
+        val poly = line.poly
+        val cum = line.cum
         val edge = cut.end - 1
         if (CarLiveMath.drivenDrawn(trail, cut.meters)) {
             canvas.drawPath(pathOf(proj, poly, 0..cut.end, last = cut.point), drivenPaint)
@@ -1824,8 +1841,8 @@ class CarMapRenderer(
 
         // Overlay per-span traffic color on the ahead portion (best-effort; the blue baseline shows
         // regardless if this finds nothing).
-        val spans = route.trafficSpans
-        if (spans.isEmpty() || route.distanceMeters <= 0) return
+        val spans = line.spans
+        if (spans.isEmpty() || line.total <= 0) return
         fun levelAt(m: Double): Int {
             for (sp in spans) if (m >= sp.startMeters && m < sp.startMeters + sp.lengthMeters) return sp.level.coerceIn(1, 3)
             return 0
@@ -2343,7 +2360,7 @@ class CarMapRenderer(
      *  stray coarse fix. Off-route / far (before a reroute lands) → null, so the raw fix is used and a
      *  genuine deviation still reads as off the line. */
     private fun snapToRoute(here: LatLng): LatLng? {
-        val poly = navSession.state.value.route?.polyline ?: return null
+        val poly = navSession.state.value.route?.takeIf { it.polyline.size >= 2 }?.let { lineFor(it).poly } ?: return null
         if (poly.size < 2) return null
         val cosLat = cos(Math.toRadians(here.lat))
         val px = here.lng * cosLat; val py = here.lat
