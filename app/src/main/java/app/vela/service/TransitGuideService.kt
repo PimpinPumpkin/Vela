@@ -77,7 +77,7 @@ class TransitGuideService : Service() {
             return START_NOT_STICKY
         }
         NavigationService.ensureNavChannels(this)
-        val first = TransitGuide.notice.value ?: run { stopSelf(); return START_NOT_STICKY }
+        val (first, ended) = startNotice(TransitGuide.notice.value, getString(R.string.navservice_notif_title_navigating))
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIF_ID, build(first), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
@@ -89,6 +89,7 @@ class TransitGuideService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (ended) { teardown(); return START_NOT_STICKY }
         if (!observing) {
             observing = true
             TransitGuide.notice.onEach { n ->
@@ -175,6 +176,15 @@ class TransitGuideService : Service() {
     }
 
     companion object {
+        /**
+         * What a start promotes with: the guidance's [current] notice, or, when the guidance ended
+         * before the service ran, a placeholder titled [placeholderTitle], and true to stop at once.
+         * A service started with `startForegroundService` that stops before `startForeground` takes
+         * the app down.
+         */
+        internal fun startNotice(current: TransitGuide.Notice?, placeholderTitle: String): Pair<TransitGuide.Notice, Boolean> =
+            if (current != null) current to false else TransitGuide.Notice(placeholderTitle, "") to true
+
         private const val ACTION_END = "app.vela.service.TRANSIT_END"
         // Beside the drive's 42 and 43.
         private const val NOTIF_ID = 44

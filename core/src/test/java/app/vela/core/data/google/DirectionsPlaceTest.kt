@@ -42,6 +42,17 @@ class DirectionsPlaceTest {
         assertFalse(DirectionsPb.withPlace("!1m4!3m2!3d{OLAT}!4d{OLNG}!6e2", DestinationPlaces.at(store), DirectionsPb.DEFAULT_PLACE_GROUP).contains("0x1"))
     }
 
+    @Test fun `the phone and the car remember a place the same way`() {
+        DestinationPlaces.rememberPlace(store, "Target", "4601 2nd St, Davis, CA 95618", "0x1:0x2")
+        assertEquals(DestinationPlaces.Ref("Target, 4601 2nd St, Davis, CA 95618", "0x1:0x2"), DestinationPlaces.at(store))
+        DestinationPlaces.clear()
+        DestinationPlaces.rememberPlace(store, "Target", " ", "0x1:0x2")
+        assertEquals("a blank address is left out", "Target", DestinationPlaces.at(store)?.text)
+        DestinationPlaces.clear()
+        DestinationPlaces.rememberPlace(store, "Dropped pin", null, null)
+        assertNull("a point with no feature id is asked for as a point", DestinationPlaces.at(store))
+    }
+
     @Test fun `a snapped route to a place ends where Google's line ends, not at the pin`() {
         val entrance = LatLng(store.lat - 0.0009, store.lng) // 100 m south of the pin
         val line = listOf(davis, entrance)

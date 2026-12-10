@@ -89,8 +89,8 @@ class ObfStore @Inject constructor(
             // is size + the reader opening it, which the engine does lazily. Guard the obvious:
             // a truncated/error body must not register as a region.
             check(tmp.length() > 1024) { "downloaded obf is implausibly small" }
-            dest.delete()
-            check(tmp.renameTo(dest)) { "could not install obf (rename failed)" }
+            // The installed file is moved aside, not deleted, until the new one is in place.
+            check(app.vela.core.util.AtomicFiles.replace(tmp, dest)) { "could not install obf (rename failed)" }
             synchronized(indexLock) { writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e))) }
             onProgress(100)
             true

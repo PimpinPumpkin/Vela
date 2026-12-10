@@ -207,6 +207,7 @@ private fun googleUsageLabel(kind: String): String = when {
     kind == "directions" -> stringResource(R.string.google_usage_kind_directions)
     kind == "suggestions" -> stringResource(R.string.google_usage_kind_suggestions)
     kind == "street view" -> stringResource(R.string.google_usage_kind_streetview)
+    kind == "pin addresses" -> stringResource(R.string.google_usage_kind_pins)
     kind == "session" -> stringResource(R.string.google_usage_kind_session)
     kind == "shared list" -> stringResource(R.string.google_usage_kind_lists)
     kind == "page resources" -> stringResource(R.string.google_usage_kind_page_resources)
@@ -215,8 +216,10 @@ private fun googleUsageLabel(kind: String): String = when {
 }
 
 /** Whether Android hands Google Maps links to Vela (issue #614). Android 12+ never lets an app verify
- *  someone else's domain, so the links open in the browser until they are switched on under the
- *  app's "Open by default" page; this shows the state and opens that page. */
+ *  someone else's domain, so the links open in the browser, or in a Google app that has verified
+ *  them, until they are switched on under the app's "Open by default" page. A host a Google app
+ *  has verified cannot be switched on while that app's own "Open supported links" is on. This
+ *  shows the state, says so, and opens that page. */
 @Composable
 private fun MapsLinksGroup() {
     if (android.os.Build.VERSION.SDK_INT < 31) return
@@ -242,6 +245,9 @@ private fun MapsLinksGroup() {
                 }
             )
         )
+        // A host another app has verified (Google Maps, the Google app) cannot be selected for Vela
+        // while that app opens its supported links: Android refuses the selection.
+        if (state < 2) app.vela.ui.settings.Hint(stringResource(R.string.settings_maps_links_owned))
         androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             FilledTonalButton(
                 modifier = Modifier.dpadHighlight(androidx.compose.material3.ButtonDefaults.filledTonalShape),

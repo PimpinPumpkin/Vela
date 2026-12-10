@@ -97,8 +97,12 @@ class DotFix {
         val walking = walkingAt(tSec)
         filter.mode = if (walking) TravelMode.WALK else TravelMode.DRIVE
         // A fix this wide (indoors, under trees) has a Doppler speed and course of no use: taken,
-        // they read as motion and walk the dot off on its own.
-        val trusted = (accuracyM ?: 10.0) <= DOPPLER_MAX_ACC_M
+        // they read as motion and walk the dot off on its own. Unless it reads a vehicle's speed,
+        // sure of it, on two fixes in a row going the same way ([vehicleRun]): indoor scatter never
+        // holds that, and without it a car on wide fixes (a downtown street, a weak receiver) was
+        // taken as standing and the dot trailed it by tens of meters.
+        val vehicle = vehicleRun(tSec, speedMps, speedAccMps, bearingDeg)
+        val trusted = (accuracyM ?: 10.0) <= DOPPLER_MAX_ACC_M || vehicle
         @Suppress("NAME_SHADOWING") val speedMps = speedMps.takeIf { trusted }
         @Suppress("NAME_SHADOWING") val bearingDeg = bearingDeg.takeIf { trusted }
         if (trusted && speedMps != null) { goodSpeed = speedMps; goodSpeedT = tSec }
@@ -126,6 +130,25 @@ class DotFix {
         lastGpsAcc = accuracyM ?: 10.0
         lastGpsSpeed = speedMps
         return out
+    }
+
+    /** When the last fix that read a vehicle's speed came, and its course. */
+    private var vehicleT = Double.NaN
+    private var vehicleBearing: Double? = null
+
+    /**
+     * True when this fix and the one before it, under [VEHICLE_RUN_GAP_S] apart, both read at least
+     * [STEP_IGNORE_MPS] to [WIDE_SPEED_MAX_ACC] or better, on courses under [VEHICLE_RUN_TURN_DEG]
+     * apart when both have one. The speed of a fix of any width then counts.
+     */
+    private fun vehicleRun(tSec: Double, speedMps: Double?, speedAccMps: Double?, bearingDeg: Double?): Boolean {
+        val fast = speedMps != null && speedMps >= STEP_IGNORE_MPS && (speedAccMps ?: 0.0) <= WIDE_SPEED_MAX_ACC
+        if (!fast) { vehicleT = Double.NaN; vehicleBearing = null; return false }
+        val prevBearing = vehicleBearing
+        val run = !vehicleT.isNaN() && tSec - vehicleT in 0.0..VEHICLE_RUN_GAP_S &&
+            (prevBearing == null || bearingDeg == null || kotlin.math.abs((bearingDeg - prevBearing + 540.0) % 360.0 - 180.0) <= VEHICLE_RUN_TURN_DEG)
+        vehicleT = tSec; vehicleBearing = bearingDeg
+        return run
     }
 
     /** A Wi-Fi or cell fix: null when it is not taken (the GPS is fresh and better). */
@@ -237,6 +260,7 @@ class DotFix {
         filter.reset()
         lastGpsT = Double.NaN; lastGpsAcc = Double.NaN; lastGpsSpeed = null
         goodSpeed = null; goodSpeedT = Double.NaN
+        vehicleT = Double.NaN; vehicleBearing = null
         gpsDrift.reset(); netDrift.reset()
         lastStepT = Double.NaN; stepTimes.clear()
         staleFloorM = 0.0
@@ -244,8 +268,15 @@ class DotFix {
 
     companion object {
         const val DEFAULT_STEP_M = 0.72
-        /** A fix wider than this gives no speed or course the dot takes. */
+        /** A fix wider than this gives no speed or course the dot takes, unless it is a vehicle's
+         *  ([vehicleRun]). */
         const val DOPPLER_MAX_ACC_M = 20.0
+        /** A wide fix's speed counts as a vehicle's only when its own accuracy is this or better, m/s... */
+        const val WIDE_SPEED_MAX_ACC = 1.5
+        /** ...on two fixes this close in time, seconds... */
+        const val VEHICLE_RUN_GAP_S = 3.0
+        /** ...whose courses differ by no more than this, degrees. */
+        const val VEHICLE_RUN_TURN_DEG = 60.0
         /** How long a trusted speed says what the phone is doing. */
         const val GOOD_SPEED_HOLD_S = 10.0
         /** Under this trusted speed, with no step, the phone is stationary. */

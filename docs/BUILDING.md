@@ -44,6 +44,9 @@ If `.github/workflows/ci.yml` names a newer file than this page does, trust the 
 
 # unit tests for the pure logic in :core (parsers, nav engine, routing, the name rules)
 ./gradlew :core:test
+
+# unit tests in :app (CI runs only the :core ones)
+./gradlew :app:testDebugUnitTest
 ```
 
 Release signing comes from environment variables (`VELA_KEYSTORE_PATH`,

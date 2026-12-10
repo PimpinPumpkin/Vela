@@ -788,8 +788,6 @@
     <string name="settings_trip_share_summary">‏%1$d نقطه از نقاط ثبت‌شده حذف و %2$d نقطه باقی می‌ماند. این کار %3$d متر از ابتدا و %4$d متر از انتهای مسیر را حذف می‌کند.</string>
     <string name="settings_trip_share_also">مقصد، نام سفر، راهنمای صوتی ابتدا و انتهای مسیر و بخش آغازین خط مسیر نیز حذف می‌شوند. زمان‌ها از نو تنظیم می‌شوند تا فایل زمان رانندگی شما را نشان ندهد.</string>
     <string name="settings_trip_share_first">نخستین نقطهٔ باقی‌مانده: %1$s، %2$s. بررسی کنید که این نقطه مکان هویتی یا شخصی شما نباشد.</string>
-    <string name="settings_trip_share_trimmed">اشتراک‌گذاری نسخهٔ کوتاه‌شده</string>
-    <string name="settings_trip_share_full">اشتراک‌گذاری مسیر کامل</string>
     <string name="settings_trip_save_phone">ذخیره در تلفن</string>
     <string name="settings_trip_saved">مسیر کامل ذخیره شد</string>
     <string name="settings_trip_scrub_short">این سفر از فاصلهٔ حذف کوتاه‌تر است؛ بنابراین بخشی از مسیر برای اشتراک‌گذاری باقی نمی‌ماند. فاصلهٔ کمتری انتخاب کنید.</string>
@@ -813,7 +811,6 @@
     <string name="settings_trip_batch_left_out">موارد کنارگذاشته‌شده به دلیل کوتاه‌تر بودن از فاصله برش: %1$d. انتخاب فاصله کوچک‌تر ممکن است آن‌ها را حفظ کند.</string>
     <string name="settings_trip_batch_none">تمام سفرهای انتخاب‌شده از فاصله برش کوتاه‌تر هستند و چیزی برای اشتراک‌گذاری باقی نمانده است. فاصله کوچک‌تری را امتحان کنید.</string>
     <string name="settings_trip_batch_confirm">اشتراک‌گذاری فایل ZIP</string>
-    <string name="settings_trip_batch_share_full">اشتراک‌گذاری ردهای کامل</string>
     <string name="settings_trip_batch_saved">ردهای کامل ذخیره شدند</string>
     <string name="settings_name_trips">نام‌گذاری هر سفر هنگام ذخیره</string>
     <string name="settings_name_trips_hint">پس از پایان مسیر رانندگی ضبط‌شده، Vela نام آن را می‌پرسد. به‌صورت پیش‌فرض خاموش است؛ همیشه می‌توانید نام سفر را بعداً در فهرست زیر تغییر دهید.</string>
@@ -1466,7 +1463,7 @@
     <string name="place_updates_all">نمایش همه %1$d به‌روزرسانی</string>
     <string name="settings_zoom_to_turn_hint">نقشه آن‌قدر کوچک‌نمایی می‌کند تا پیچ بعدی درست زیر کارت پیچ قرار بگیرد، به سمت پیچ کناری می‌چرخد و با نزدیک شدن شما دوباره بزرگ‌نمایی می‌کند. مناسب فواصل طولانی بین پیچ‌هاست؛ در این فاصله دور، نام خیابان‌ها و چراغ‌های راهنمایی نمایش داده نمی‌شوند. در نمایشگر خودرو نیز فعال است.</string>
     <string name="settings_zoom_to_turn_floor_hint">حداکثر میزان کوچک‌نمایی نقشه برای نگه‌داشتن پیچ بعدی روی صفحه. هر مرحله حدود چهار برابر دورتر را پوشش می‌دهد؛ سطوح دورتر نام خیابان‌ها را با نمایش مسیر پیش رو عوض می‌کنند.</string>
-    <string name="settings_road_numbers_hint">اگر جاده شمارهٔ مسیر داشته باشد، راهنمای صوتی همان شماره را اعلام می‌کند، نه نامی مانند Pearl Harbor Memorial Expressway. این رفتار در راهنمای صوتی، نمایشگر خودرو و فهرست مراحل بعدی مسیر اعمال می‌شود.</string>
+    <string name="settings_road_numbers_hint">اگر جاده شمارهٔ مسیر داشته باشد، راهنمای صوتی همان شماره را اعلام می‌کند، نه نامی مانند Dwight D. Eisenhower Highway. این رفتار در راهنمای صوتی، نمایشگر خودرو و فهرست مراحل بعدی مسیر اعمال می‌شود.</string>
     <string name="trip_shortcut_add">افزودن به صفحه اصلی</string>
     <string name="trip_shortcut_unsupported">این صفحه اصلی امکان سنجاق کردن میان‌بر را ندارد</string>
     <string name="nav_left_your_route">از «%1$s» خارج شدید. در حال انتخاب سریع‌ترین مسیر.</string>

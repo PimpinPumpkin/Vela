@@ -224,13 +224,17 @@ object RoadNameTiles {
             }
             if (type != 2) continue // lines only
             var fname: String? = null; var ref: String? = null; var cls: String? = null; var brunnel: String? = null
-            var ramp: String? = null
+            var ramp: String? = null; var network: String? = null; var route1: String? = null
             var i = 0
             while (i + 1 < tags.size) {
                 val k = keys.getOrNull(tags[i]); val v = values.getOrNull(tags[i + 1])
-                when (k) { "name" -> fname = v; "ref" -> ref = v; "class" -> cls = v; "brunnel" -> brunnel = v; "ramp" -> ramp = v }
+                when (k) {
+                    "name" -> fname = v; "ref" -> ref = v; "class" -> cls = v; "brunnel" -> brunnel = v; "ramp" -> ramp = v
+                    "network" -> network = v; "route_1_network" -> route1 = v
+                }
                 i += 2
             }
+            ref = tileRef(ref, network, route1)
             if (bridgeLayer) {
                 if (brunnel != "bridge" && ramp != "1") continue
                 for (part in lineParts(geom) { gx, gy -> toLatLng(gx, gy) }) {
@@ -243,6 +247,29 @@ object RoadNameTiles {
             if (fname.isNullOrBlank() && ref.isNullOrBlank()) continue
             for (part in lineParts(geom) { gx, gy -> toLatLng(gx, gy) }) out += NamedLine(fname ?: ref!!, ref, cls, part)
         }
+    }
+
+    /**
+     * The route number as a sign writes it. The tiles give a route's number bare ("80") and its
+     * system apart (`network` "us-interstate", `route_1_network` "US:CA"): "I 80", "US 50",
+     * "CA 99", "ON 401". A bare number read as a route had no shield and no compass letter. A ref
+     * that already has its letters ("CR J8", "I 80 Business") and any other network stay as they are.
+     * A road's ID is dropped (`isRouteId`).
+     */
+    internal fun tileRef(ref: String?, network: String?, route1: String?): String? {
+        val r = ref?.trim()?.takeIf { it.isNotEmpty() } ?: return ref
+        if (app.vela.core.nav.isRouteId(r)) return null
+        if (!r.first().isDigit()) return r
+        // "US:CA" or "CA:ON": the state or province code, two letters.
+        val region = route1?.split(':')?.getOrNull(1)?.takeIf { it.length == 2 && it.all(Char::isUpperCase) }
+        val prefix = when {
+            network == "us-interstate" -> "I"
+            network == "us-highway" -> "US"
+            network == "us-state" -> region ?: "SR"
+            network != null && network.startsWith("ca-") && route1?.startsWith("CA:") == true -> region
+            else -> null
+        }
+        return if (prefix != null) "$prefix $r" else r
     }
 
     /** A line feature's geometry as its parts. Commands: MoveTo (1) starts a part, LineTo (2)

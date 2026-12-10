@@ -24,7 +24,7 @@ import app.vela.R
  * Out of `MapScreen` (CLAUDE.md, its size limits).
  */
 @Composable
-internal fun BoxScope.SatelliteCredit(state: MapUiState, metersPerPixel: State<Double>, darkTheme: Boolean, start: Dp, bottom: Dp) {
+internal fun BoxScope.SatelliteCredit(state: MapUiState, metersPerPixel: State<Double>, start: Dp, bottom: Dp) {
     if (!app.vela.ui.SatelliteLayer.on.value) return
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -44,7 +44,8 @@ internal fun BoxScope.SatelliteCredit(state: MapUiState, metersPerPixel: State<D
         val (from, to) = if (deep < 0) SatDeep.fade(deep) else (Float.MAX_VALUE to Float.MAX_VALUE)
         val googleDeep = zoomNow >= from
         val googleOnly = zoomNow >= to
-        val ink = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A)
+        // Drawn on the map: the map's light or dark, as the scale bar's.
+        val ink = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A)
         Text(
             when {
                 googleOnly -> stringResource(R.string.map_satellite_attribution_google)

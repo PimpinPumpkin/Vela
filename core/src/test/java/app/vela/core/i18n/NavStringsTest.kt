@@ -73,7 +73,7 @@ class NavStringsTest {
     }
 
     @Test fun `the frame and arrival are localized`() {
-        assertEquals("In 500 feet, Turn right", EnNavStrings.inThen("500 feet", "Turn right"))
+        assertEquals("In 500 feet, turn right", EnNavStrings.inThen("500 feet", "Turn right"))
         assertEquals("Dans 150 mètres, Tournez à droite", FrNavStrings.inThen("150 mètres", "Tournez à droite"))
         // EN carries a trailing semicolon ON PURPOSE — spoken-only string; the punctuation shapes the
         // Piper voice's final prosody contour (user A/B'd: semicolon > period > bare). See EnNavStrings.
@@ -135,7 +135,7 @@ class NavStringsTest {
         assertEquals("Turn right onto Main Street", EnNavStrings.expandForSpeech("Turn right onto Main St"))
         assertEquals("one twenty eighth Street", EnNavStrings.expandForSpeech("128th St"))
         // Google's exit signs.
-        assertEquals("take the 147 exit, toward Bush Intercontinental Airport, Denver International Airport",
+        assertEquals("take the one forty seven exit, toward Bush Intercontinental Airport, Denver International Airport",
             EnNavStrings.expandForSpeech("Take exit 147 toward Bush Intercont'l Arpt, Denver Int'l Airport"))
         // French leaves the text — including a road abbreviation — untouched (interface default identity).
         assertEquals("Tournez sur Rue St", FrNavStrings.expandForSpeech("Tournez sur Rue St"))
@@ -150,6 +150,146 @@ class NavStringsTest {
         assertEquals("take the 15 exit, toward Sacramento", EnNavStrings.expandForSpeech("Take exit 15 toward Sacramento"))
         // Plain turns use "onto", not "toward", so they are untouched (no stray comma).
         assertEquals("Turn right onto Main Street", EnNavStrings.expandForSpeech("Turn right onto Main St"))
+    }
+
+    @Test fun `route refs are spoken the way drivers say them`() {
+        val en = EnNavStrings
+        // An Interstate is the stressed letter I, written "eye" for the voice, with a space or a
+        // hyphen in the ref.
+        assertEquals("Continue on eye two eighty South for 4 miles", en.expandForSpeech("Continue on I 280 South for 4 miles"))
+        assertEquals("Merge onto eye five oh five North", en.expandForSpeech("Merge onto I-505 North"))
+        assertEquals("Keep left to stay on eye six eighty North", en.expandForSpeech("Keep left to stay on I 680 N"))
+        assertEquals("Continue on eye 80 East for 9 miles", en.expandForSpeech("Continue on I 80 East for 9 miles"))
+        // After "toward" it is the same, said in one breath with the clause before it: no comma
+        // before "toward", where the voice ran "toward I" together and the I was lost.
+        assertEquals("In half a mile, use the right 3 lanes to take the 72 exit toward eye 80",
+            en.expandForSpeech("In half a mile, use the right 3 lanes to take exit 72 toward I 80"))
+        assertEquals("Take the ramp toward eye 5 North", en.expandForSpeech("Take the ramp toward I-5 N"))
+        assertEquals("Keep right toward eye two eighty South", en.expandForSpeech("Keep right toward I 280 South"))
+        assertEquals("Keep left toward eye 80 East: Sacramento", en.expandForSpeech("Keep left toward I-80 E: Sacramento"))
+        // A town after "toward" keeps the comma, and so does an Interstate later in the sign.
+        assertEquals("take the 4A exit, toward Davis, eye 80 West", en.expandForSpeech("Take exit 4A toward Davis, I 80 W"))
+        // US routes and state routes, with a space or a hyphen.
+        assertEquals("Keep left to stay on US one oh one North", en.expandForSpeech("Keep left to stay on US 101 North"))
+        assertEquals("Merge onto US 50 East", en.expandForSpeech("Merge onto US-50 E"))
+        assertEquals("Take the ramp on the right, toward State Route one thirteen North",
+            en.expandForSpeech("Take the ramp on the right toward CA 113 North"))
+        assertEquals("take the 72 exit, toward State Route 99 South", en.expandForSpeech("Take exit 72 toward CA-99 S"))
+        assertEquals("Merge onto State Route 99", en.expandForSpeech("Merge onto SR 99"))
+        assertEquals("Turn left onto State Route one thirteen", en.expandForSpeech("Turn left onto State Route 113"))
+        assertEquals("Turn right onto Highway one oh one", en.expandForSpeech("Turn right onto Hwy 101"))
+    }
+
+    @Test fun `the dial puts back I and Interstate after toward`() {
+        app.vela.core.config.TuneOverride.reader = { if (it == "interstateEye") 0.0 else null }
+        try {
+            assertEquals("Take the ramp, toward Interstate 5 North", EnNavStrings.expandForSpeech("Take the ramp toward I-5 N"))
+            assertEquals("Continue on I two eighty South for 4 miles", EnNavStrings.expandForSpeech("Continue on I 280 South for 4 miles"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
+    @Test fun `numbers that are not route numbers keep their reading`() {
+        val en = EnNavStrings
+        assertEquals("In 500 feet, take the 12 exit", en.expandForSpeech("In 500 feet, take exit 12"))
+        assertEquals("Use the right 3 lanes to take the 4A exit, toward Davis",
+            en.expandForSpeech("Use the right 3 lanes to take exit 4A toward Davis"))
+        // A house number and a ZIP code: "CA 95616" is not a state route.
+        assertEquals("You've reached 1451 West Covell Boulevard, Davis, CA 95616",
+            en.expandForSpeech("You've reached 1451 W Covell Blvd, Davis, CA 95616"))
+        assertEquals("Turn left onto one twenty eighth Street", en.expandForSpeech("Turn left onto 128th St"))
+        assertEquals("You arrive around five forty nine PM", en.expandForSpeech("You arrive around 5:49 PM"))
+        assertEquals("Continue for 280 miles", en.expandForSpeech("Continue for 280 miles"))
+    }
+
+    @Test fun `a three or four digit exit number is said in pairs`() {
+        val en = EnNavStrings
+        assertEquals("In 500 feet, take the one eighty six exit", en.expandForSpeech("In 500 feet, take exit 186"))
+        assertEquals("Use the right 3 lanes to take the five 19B exit, toward J Street",
+            en.expandForSpeech("Use the right 3 lanes to take exit 519B toward J Street"))
+        assertEquals("take the one hundred exit, toward Davis", en.expandForSpeech("Take exit 100 toward Davis"))
+        assertEquals("take the eleven oh five exit", en.expandForSpeech("Take exit 1105"))
+        assertEquals("Exit two eighty, toward Davis", en.expandForSpeech("Exit 280 toward Davis"))
+        assertEquals("take the 72B exit", en.expandForSpeech("Take exit 72B"))
+    }
+
+    @Test fun `a lettered street, an initialism and a transit line keep their letter`() {
+        val en = EnNavStrings
+        assertEquals("Turn right onto E Street", en.expandForSpeech("Turn right onto E Street"))
+        assertEquals("Turn left onto N Street Northwest", en.expandForSpeech("Turn left onto N St NW"))
+        assertEquals("Turn right onto J Street", en.expandForSpeech("Turn right onto J St"))
+        assertEquals("Head to U.S. Route 50", en.expandForSpeech("Head to U.S. Route 50"))
+        assertEquals("You've reached S&P Deli", en.expandForSpeech("You've reached S&P Deli"))
+        assertEquals("You've reached Anna W. Smith Dental", en.expandForSpeech("You've reached Anna W. Smith Dental"))
+        assertEquals("Take N towards Ocean Beach from Church Street & Duboce Avenue",
+            en.expandForSpeech("Take N towards Ocean Beach from Church St & Duboce Ave"))
+        // A compass letter before a name, or after a road, is still the direction.
+        assertEquals("Turn left onto North Main Street", en.expandForSpeech("Turn left onto N Main St"))
+        assertEquals("Turn right onto 5th Avenue South", en.expandForSpeech("Turn right onto 5th Ave S"))
+        assertEquals("Get off at West Capitol Avenue", en.expandForSpeech("Get off at W. Capitol Ave"))
+    }
+
+    @Test fun `St and Dr at the start of a name are Saint and Doctor`() {
+        val en = EnNavStrings
+        assertEquals("Turn right onto Saint Johns Road", en.expandForSpeech("Turn right onto St Johns Rd"))
+        assertEquals("Turn left onto Doctor Martin Luther King Junior Boulevard",
+            en.expandForSpeech("Turn left onto Dr Martin Luther King Jr Blvd"))
+        assertEquals("Turn right onto Doctor Martin Luther King Junior Way",
+            en.expandForSpeech("Turn right onto Dr. Martin Luther King Jr. Way"))
+        assertEquals("Take the ramp, toward Saint Helena", en.expandForSpeech("Take the ramp toward St. Helena"))
+        assertEquals("Saint Johns Road will be on your right", en.expandForSpeech("St Johns Rd will be on your right"))
+        // After a name's own word they are the road type.
+        assertEquals("Turn left onto Elm Drive", en.expandForSpeech("Turn left onto Elm Dr"))
+        assertEquals("Turn left onto 5th Street Northwest", en.expandForSpeech("Turn left onto 5th St NW"))
+        // "Ct" is a court only as written: "CT" is not.
+        assertEquals("Turn right onto Oak Court", en.expandForSpeech("Turn right onto Oak Ct"))
+        assertEquals("You've reached CT Imaging", en.expandForSpeech("You've reached CT Imaging"))
+    }
+
+    @Test fun `an english lane line before a roundabout keeps the roundabout in front`() {
+        assertEquals("At the roundabout, use the left lane to take the 2nd exit onto Elm Street",
+            EnNavStrings.useLanesToDo(LaneSide.LEFT, 1, "At the roundabout, take the 2nd exit onto Elm Street"))
+        assertEquals("Use the right 2 lanes to take exit 52 toward Davis",
+            EnNavStrings.useLanesToDo(LaneSide.RIGHT, 2, "Take exit 52 toward Davis"))
+    }
+
+    @Test fun `german says one kilometer in the dative and puts the verb first after dann`() {
+        val de = DeNavStrings
+        val turn = de.phrase("turn", "left", "Elm St", null, null, null)
+        assertEquals("In einem Kilometer, $turn", de.inThen(de.spokenDistance(1000.0, false), turn))
+        assertEquals("einer Meile", de.spokenDistance(1609.34, true))
+        assertEquals("1,5 Kilometern", de.spokenDistance(1500.0, false))
+        assertEquals("$turn, dann liegt Ihr Ziel rechts", de.thenAfter(turn, de.destinationWillBe(false)))
+        assertEquals("$turn, dann liegt Ihr Ziel voraus", de.thenNext(turn, de.destinationWillBe(null)))
+        // A turn starts with its verb already.
+        assertEquals("$turn, dann biegen Sie rechts ab", de.thenNext(turn, "Biegen Sie rechts ab"))
+    }
+
+    @Test fun `persian distances are rounded as the other languages round them`() {
+        val fa = FaNavStrings
+        assertEquals("۴۰۰ فوت", fa.spokenDistance(122.0, true))
+        assertEquals("۰.۲ مایل", fa.spokenDistance(400.0, true))
+        assertEquals("۴۴۰ متر", fa.spokenDistance(437.0, false))
+        assertEquals("۱.۵ کیلومتر", fa.spokenDistance(1500.0, false))
+    }
+
+    @Test fun `hungarian takes az before a number only when it is said with a vowel`() {
+        val hu = HuNavStrings
+        fun exit(n: String) = hu.phrase("off ramp", null, null, null, n, null)
+        assertEquals("Hajts ki a 13 kijáratnál", exit("13"))
+        assertEquals("Hajts ki a 11 kijáratnál", exit("11"))
+        assertEquals("Hajts ki a 186 kijáratnál", exit("186"))
+        assertEquals("Hajts ki az 1A kijáratnál", exit("1A"))
+        assertEquals("Hajts ki az 52 kijáratnál", exit("52"))
+        assertEquals("Hajts ki az 1105 kijáratnál", exit("1105"))
+        assertEquals("A körforgalomnál hajts ki az 1. kijáratnál", hu.phrase("roundabout", null, null, null, null, 1))
+        assertEquals("A körforgalomnál hajts ki a 2. kijáratnál", hu.phrase("roundabout", null, null, null, null, 2))
+    }
+
+    @Test fun `other languages keep the written ref`() {
+        assertEquals("Prenez la sortie 72 vers I 280", FrNavStrings.expandForSpeech("Prenez la sortie 72 vers I 280"))
+        assertEquals("Fahren Sie weiter auf US 101", DeNavStrings.expandForSpeech("Fahren Sie weiter auf US 101"))
     }
 
     @Test fun `chinese and japanese phrases plus the zh script split in the registry`() {
@@ -209,6 +349,60 @@ class NavStringsTest {
             assertTrue("$code lane single", ns.useLanes(LaneSide.LEFT, 1).isNotBlank())
             // The road NAME is data — it must survive untranslated in the output.
             assertTrue("$code keeps road name", ns.phrase("turn", "left", "Rue de Rivoli", null, null, null).contains("Rue de Rivoli"))
+        }
+    }
+
+    /** Every non-English table, each line the voice or the card can ask of it, in its own words:
+     *  a method a table leaves out falls to the interface default, which leaves the line out or
+     *  builds it from the table's own phrases, never to English's words. */
+    @Test fun `no other language says an english line`() {
+        val markers = listOf(
+            // "Continue" alone is Portuguese too ("Continue na Elm St").
+            "Then", " then ", "Continue on", "Continue onto", "Continue for", "Route started", "You left your route", "Left the route",
+            "Following the route", "Go to the start", "Return to the route", "Rerouting", "Faster route",
+            "Couldn't include", "Your destination", "You will arrive", "Follow signs", "At the light",
+            "At the next", "At the stop", "Go past", "Parking lot", "Taking the", "to stay on",
+        ).map { Regex("\\b" + Regex.escape(it.trim()) + "\\b") }
+        for (code in listOf("fr", "de", "es", "it", "pt", "pt-br", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "zh-tw", "ja", "th", "he", "fa")) {
+            val ns = NavStringsRegistry.forLanguage(code)
+            val turn = ns.phrase("turn", "left", "Elm St", null, null, null)
+            val exit = ns.phrase("off ramp", null, null, "Sacramento", "52", null)
+            val fork = ns.phrase("fork", "slight right", null, "I 80 East, Davis", null, null)
+            val lines = buildList {
+                for (type in listOf("depart", "arrive", "turn", "end of road", "continue", "new name", "merge", "on ramp",
+                    "off ramp", "fork", "roundabout", "exit roundabout", "roundabout turn", "uturn", "notification")) {
+                    add(ns.phrase(type, "left", "Elm St", "Sacramento", "52", 2))
+                }
+                add(ns.ferry()); add(ns.toTrackStart()); add(ns.backToTrack()); add(ns.trackStarted())
+                add(ns.trackLeft()); add(ns.trackFollowing())
+                if (ns.passLights(1).isNotBlank()) add(ns.lightThen(ns.passLights(1), turn))
+                listOfNotNull(ns.atLight(turn), ns.atStop(turn), ns.atNextStop(turn), ns.atNextLight(turn), ns.pastThenNextLight(turn)).forEach(::add)
+                add(ns.spokenSign(fork)); add(ns.repeatShort(fork)); add(ns.repeatWithRoute(fork)); add(ns.cue(exit))
+                ns.stayOn(fork, "I 80")?.let(::add)
+                ns.signDestination(exit)?.let(::add)
+                for (m in listOf(30.0, 150.0, 400.0, 1200.0, 3000.0)) {
+                    add(ns.spokenDistance(m, true)); add(ns.spokenDistance(m, false))
+                    add(ns.spokenLength(m * 5, true)); add(ns.spokenLength(m * 5, false))
+                }
+                add(ns.inThen(ns.spokenDistance(400.0, false), turn)); add(ns.arrived())
+                add(ns.destinationSide(true)); add(ns.startNav(turn)); ns.openerNearStep(turn)?.let(::add)
+                add(ns.continueOn("Elm St"))
+                ns.continueFor("I 80", ns.spokenLength(9000.0, false))?.let(::add)
+                ns.continueAhead(ns.spokenLength(9000.0, false))?.let(::add)
+                ns.followSigns(listOf("Sacramento", "Davis"))?.let(::add)
+                add(ns.reachedStop("Davis Food Co-op")); add(ns.reachedStop(""))
+                add(ns.stopAhead("", true)); add(ns.thenStop(turn, "", false)); add(ns.intoLotThen(true, "", null))
+                add(ns.thenNext(turn, exit)); add(ns.thenAfter(turn, exit)); add(ns.thenAfter(turn, ns.destinationWillBe(true)))
+                add(ns.intoLot(true)); ns.intoLotShort()?.let(::add)
+                add(ns.fasterRoute(turn)); add(ns.voiceTest()); add(ns.rerouting())
+                add(ns.fasterRouteAvailable(1)); add(ns.fasterRouteAvailable(5))
+                add(ns.stopsNotIncluded()); add(ns.leftYourRoute()); add(ns.destinationAhead())
+                add(ns.destinationWillBe(null)); add(ns.destinationWillBe(false))
+                add(ns.useLanes(LaneSide.LEFT, 2)); add(ns.useLanesToDo(LaneSide.RIGHT, 1, exit))
+            }
+            for (line in lines) for (marker in markers) {
+                assertTrue("$code says English ${marker.pattern}: $line", !marker.containsMatchIn(line))
+            }
         }
     }
 

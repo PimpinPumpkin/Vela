@@ -51,7 +51,7 @@ class NavEngineCornerQuietTest {
     }
 
     /** Drives [r] at 10 m/s along its line, a fix every 5 m; each line with the meters driven. */
-    private fun drive(r: Route, quiet: Boolean, start: Boolean = false): List<Pair<Double, String>> {
+    private fun drive(r: Route, quiet: Boolean, start: Boolean = false, speed: Double = 10.0): List<Pair<Double, String>> {
         var st = NavState(startContinue = start)
         val said = ArrayList<Pair<Double, String>>()
         val poly = r.polyline
@@ -61,7 +61,7 @@ class NavEngineCornerQuietTest {
             val here = RouteProjection.pointAt(poly, cum, m)
             val ahead = RouteProjection.pointAt(poly, cum, m + 5.0)
             val brg = Math.toDegrees(Math.atan2((ahead.lng - here.lng) * mPerDegLng, (ahead.lat - here.lat) * 111_320.0)).let { (it + 360) % 360 }
-            val (s, ev) = NavEngine.update(r, st, here, speedMps = 10.0, bearingDeg = brg, cornerQuiet = quiet)
+            val (s, ev) = NavEngine.update(r, st, here, speedMps = speed, bearingDeg = brg, cornerQuiet = quiet)
             st = s
             ev.filterIsInstance<NavEvent.Speak>().forEach { said += m to it.text }
             if (st.arrived) break
@@ -73,7 +73,7 @@ class NavEngineCornerQuietTest {
     @Test fun `a town turn says a far and a near line and nothing at the corner`() {
         val quiet = drive(route(), quiet = true)
         val turnLines = quiet.filter { "North Road" in it.second }
-        assertEquals("$quiet", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road"), turnLines.map { it.second })
+        assertEquals("$quiet", listOf("In 400 meters, turn left onto North Road", "Turn left onto North Road"), turnLines.map { it.second })
         assertTrue("$quiet", quiet.none { it.first in 1460.0..1530.0 })
         // Without it (walking, cycling) the line at the turn stays.
         val loud = drive(route(), quiet = false)
@@ -85,7 +85,7 @@ class NavEngineCornerQuietTest {
         val near = said.first { it.second.startsWith("Turn left onto North Road") }.second
         assertEquals("Turn left onto North Road. Then you'll turn right", near)
         // As Google's, the far line says the turn alone; the "then" is on the near line only.
-        assertEquals("In 400 meters, Turn left onto North Road", said.first { it.second.startsWith("In 400") }.second)
+        assertEquals("In 400 meters, turn left onto North Road", said.first { it.second.startsWith("In 400") }.second)
         // Nothing inside either corner: from 30 m before the first to 15 m past it, and from 25 m
         // before the second.
         assertTrue("$said", said.none { it.first in 1470.0..1514.0 })
@@ -98,11 +98,11 @@ class NavEngineCornerQuietTest {
 
     @Test fun `a town turn 300 m after another is not its then, and its first line says how far`() {
         val said = drive(route(northM = 300.0, second = true), quiet = true)
-        assertEquals("$said", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road"),
+        assertEquals("$said", listOf("In 400 meters, turn left onto North Road", "Turn left onto North Road"),
             said.filter { "North Road" in it.second }.map { it.second })
         assertTrue("$said", said.none { "Then" in it.second && "turn right" in it.second })
         val own = said.filter { "Elm Street" in it.second }
-        assertEquals("$said", listOf("In 280 meters, Turn right onto Elm Street", "Turn right onto Elm Street"), own.map { it.second })
+        assertEquals("$said", listOf("In 280 meters, turn right onto Elm Street", "Turn right onto Elm Street"), own.map { it.second })
         assertTrue("$said", own[0].first in 1515.0..1530.0)
     }
 
@@ -113,10 +113,26 @@ class NavEngineCornerQuietTest {
 
     @Test fun `one line for far and near keeps its distance`() {
         // The near band, under 8 s on, counts as said by the line just past the corner.
-        val said = drive(route(northM = 230.0, second = true), quiet = true)
+        val said = drive(route(northM = 230.0, second = true), quiet = true, speed = 15.0)
         val own = said.filter { "Elm Street" in it.second }
         assertEquals("$said", 1, own.size)
-        assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, Turn right onto Elm Street"))
+        assertTrue("$said", own[0].second.startsWith("In 2") && own[0].second.endsWith("meters, turn right onto Elm Street"))
+    }
+
+    @Test fun `a town turn's near line comes about 9 s out, not at 150 m`() {
+        // 12.5 m/s (28 mph): the near line at 110 m, where the 150 m floor said it 12 s early.
+        val said = drive(route(), quiet = true, speed = 12.5)
+        val near = said.single { it.second == "Turn left onto North Road" }
+        assertTrue("$said", near.first in 1385.0..1395.0)
+        // At 230 m on at 10 m/s the far line is 12 s before the near one, so both are said.
+        val two = drive(route(northM = 230.0, second = true), quiet = true).filter { "Elm Street" in it.second }
+        assertEquals("$two", listOf("In 210 meters, turn right onto Elm Street", "Turn right onto Elm Street"), two.map { it.second })
+        assertTrue("$two", two[1].first in 1635.0..1645.0)
+        // A crawl still hears it with time to spare.
+        assertEquals(60.0, NavEngine.townNearBand(3.0), 0.0)
+        // Walking and cycling keep the 150 m near band.
+        val walk = drive(route(), quiet = false, speed = 1.4)
+        assertTrue("$walk", walk.any { it.second == "In 150 meters, turn left onto North Road" && it.first in 1345.0..1355.0 })
     }
 
     @Test fun `the voice prepares the lines of a town turn too far on to be a then`() {
@@ -133,7 +149,7 @@ class NavEngineCornerQuietTest {
     @Test fun `a ramp says Google's two lines too and nothing at the turn`() {
         val said = drive(route(type = ManeuverType.RAMP_RIGHT), quiet = true)
         val ramp = said.filter { "ramp" in it.second }
-        assertEquals("$said", listOf("In 400 meters, Take the ramp on the right toward I 80 East", "Take the ramp on the right"), ramp.map { it.second })
+        assertEquals("$said", listOf("In 400 meters, take the ramp on the right toward I 80 East", "Take the ramp on the right"), ramp.map { it.second })
         assertTrue("$said", said.none { it.first in 1460.0..1530.0 })
     }
 
@@ -142,7 +158,7 @@ class NavEngineCornerQuietTest {
         val lines = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, nearestFirst = false, cornerQuiet = true)
         // The far line, then the near line with no distance and the turn after: nothing else
         // names North Road, so nothing is prepared for the corner.
-        assertEquals("$lines", listOf("In 400 meters, Turn left onto North Road", "Turn left onto North Road. Then you'll turn right"),
+        assertEquals("$lines", listOf("In 400 meters, turn left onto North Road", "Turn left onto North Road. Then you'll turn right"),
             lines.filter { "North Road" in it }.distinct())
     }
 
@@ -292,6 +308,58 @@ class NavEngineCornerQuietTest {
         assertEquals("$said", 1, said.count { "destination will be" in it.second })
     }
 
+    @Test fun `a language with no then keeps the destination's own line after a close last turn`() {
+        // East 1500 m, left onto North Road, the destination 120 m up it on the right. Dutch has no
+        // "then": the near line says the turn alone, and the destination's approach line still comes.
+        val east = (0..150).map { pt(it * 10.0, 0.0) }
+        val north = (1..12).map { pt(1500.0, it * 10.0) }
+        val poly = east + north
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 1500.0, 150.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Sla linksaf naar North Road", pt(1500.0, 0.0), 120.0, 12.0, road = "North Road", instructionNoRoad = "Sla linksaf"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0, side = "right"),
+        )
+        val d = poly.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        val r = Route(poly, listOf(RouteLeg(d, d / 10, null, ms)), d, d / 10, null)
+        NavStringsRegistry.setLocale(Locale("nl"))
+        try {
+            val said = drive(r, quiet = true)
+            assertTrue("$said", said.any { it.second.endsWith("Uw bestemming ligt aan de rechterkant") && it.first > 1500.0 })
+            // The prepared lines have it too.
+            val prepared = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, cornerQuiet = true)
+            assertTrue("$prepared", prepared.any { it.endsWith("Uw bestemming ligt aan de rechterkant") })
+        } finally {
+            NavStringsRegistry.setLocale(Locale.US)
+        }
+    }
+
+    @Test fun `a roundabout just after a town turn is its then and has its own near line, and nothing at its entry`() {
+        // East 1500 m, left onto North Road, a roundabout 100 m up it, then 470 m to the end.
+        val east = (0..150).map { pt(it * 10.0, 0.0) }
+        val north = (1..60).map { pt(1500.0, it * 10.0) }
+        val poly = east + north
+        val ring = "At the roundabout, take the 2nd exit onto Oak Avenue"
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", poly.first(), 1500.0, 150.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto North Road", pt(1500.0, 0.0), 100.0, 10.0, road = "North Road", instructionNoRoad = "Turn left"),
+            Maneuver(ManeuverType.ROUNDABOUT, ring, pt(1500.0, 100.0), 30.0, 3.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.EXIT_ROUNDABOUT, ring, pt(1500.0, 130.0), 470.0, 47.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val d = poly.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        val r = Route(poly, listOf(RouteLeg(d, d / 10, null, ms)), d, d / 10, null)
+        val said = drive(r, quiet = true)
+        val ringLines = said.filter { "roundabout" in it.second }
+        assertEquals("$said", 2, ringLines.size)
+        assertEquals("$said", "Turn left onto North Road. Then at the roundabout, take the 2nd exit onto Oak Avenue", ringLines[0].second)
+        assertTrue("$said", ringLines[1].second.startsWith("In ") && ringLines[1].first > 1500.0)
+        // Nothing at the entry, where the driver is yielding.
+        assertTrue("$said", said.none { it.first in 1560.0..1600.0 })
+        // The prepared lines leave the entry line out too.
+        val prepared = NavEngine.upcomingPrompts(r, fromStep = 1, spoken = emptySet(), speedMps = 10.0, imperial = false, cornerQuiet = true)
+        assertTrue("$prepared", ring !in prepared)
+    }
+
     @Test fun `a turn from the one lane at its own edge says no lanes, two lanes still do`() {
         fun withLanes(lanes: List<app.vela.core.model.Lane>): Route {
             val r = route()
@@ -301,12 +369,12 @@ class NavEngineCornerQuietTest {
         fun lane(ind: String, valid: Boolean) = app.vela.core.model.Lane(listOf(ind), valid)
         val one = drive(withLanes(listOf(lane("left", true), lane("none", false), lane("none", false))), quiet = true)
         assertTrue("$one", one.none { "lane" in it.second })
-        assertTrue("$one", one.any { it.second == "In 400 meters, Turn left onto North Road" })
+        assertTrue("$one", one.any { it.second == "In 400 meters, turn left onto North Road" })
         val two = drive(withLanes(listOf(lane("left", true), lane("left", true), lane("none", false))), quiet = true)
-        assertTrue("$two", two.any { it.second.startsWith("In 400 meters, Use the left 2 lanes to turn left") })
+        assertTrue("$two", two.any { it.second.startsWith("In 400 meters, use the left 2 lanes to turn left") })
         // One lane that is not at the turn's own edge is still said.
         val middle = drive(withLanes(listOf(lane("none", false), lane("left", true), lane("none", false))), quiet = true)
-        assertTrue("$middle", middle.any { it.second.startsWith("In 400 meters, Use the center lane to turn left") })
+        assertTrue("$middle", middle.any { it.second.startsWith("In 400 meters, use the center lane to turn left") })
     }
 
     @Test fun `a drive started at a standstill says Google's continue line once, rolling along its first road`() {

@@ -664,7 +664,7 @@
     <string name="settings_topography_hint">Arceert heuvels en bergen op de kaart. Standaard uit.</string>
     <string name="map_layers">Lagen</string>
     <string name="settings_layers_button">Lagenknop tonen</string>
-    <string name="settings_layers_button_hint">De knop op de kaart die de kaartweergave selecteert, satelliet, verkeer, openbaar vervoer, terrein, 3D-gebouwen en plaatssymbolen wisselt, en de rijmodus opent.</string>
+    <string name="settings_layers_button_hint">De knop op de kaart die de kaartweergave selecteert, satelliet, verkeer, openbaar vervoer, fietsdelen, terrein, 3D-gebouwen en plaatssymbolen wisselt, en de rijmodus opent.</string>
     <plurals name="topcard_more_stops">
         <item quantity="one">+%d extra stop</item>
         <item quantity="other">+%d extra stops</item>
@@ -884,8 +884,6 @@
     <string name="settings_trip_share_summary">Verwijdert %1$d van de opgenomen punten en houdt er %2$d. Dat is %3$d m van het begin en %4$d m van het einde.</string>
     <string name="settings_trip_share_also">De bestemming, de ritnaam, de gesproken aanwijzingen aan beide uiteinden en het begin van de routelijn gaan er ook af. Tijden worden verschoven zodat het bestand niet verklapt wanneer je reed.</string>
     <string name="settings_trip_share_first">Eerste resterende punt: %1$s, %2$s. Controleer of dat geen plek is die jou identificeert.</string>
-    <string name="settings_trip_share_trimmed">Ingekort delen</string>
-    <string name="settings_trip_share_full">Volledig spoor delen</string>
     <string name="settings_trip_scrub_short">Deze rit is korter dan de inkortafstand, dus er blijft geen middenstuk over om te delen. Probeer een kleinere.</string>
     <string name="settings_trip_rename">Hernoemen</string>
     <string name="settings_trip_rename_title">Deze rit een naam geven</string>
@@ -1007,7 +1005,7 @@
     <string name="nav_steps_handle_cd">Stappen tonen</string>
     <string name="settings_route_trail">Traject achter je</string>
     <string name="settings_route_trail_hint">Houdt het deel van de route dat je al hebt gereden in grijs achter de pijl getekend. Uit verbergt het, zodat alleen het komende traject wordt getekend.</string>
-    <string name="settings_bike_safe">Fietsroutes langs fietspaden en rustige straten</string>
+    <string name="settings_bike_safe">Fietsroutes bij voorkeur over fietspaden en rustige straten</string>
     <string name="settings_bike_safe_hint">Fietsroutes geven de voorkeur aan bewegwijzerde fietsroutes, fietspaden en woonstraten boven de snelste weg, zoals Google fietsroutes berekent. Gebruikt de offlinekaart indien gedownload, en anders online een open router. Uit geeft de gewone snelste fietsroute.</string>
     <string name="settings_route_picker">Routekiezer in Google-stijl</string>
     <string name="settings_route_picker_hint">Toont één route tegelijk, met de andere achter een tik en hun tijden op de kaart, en Start onderaan. Zet dit uit voor het klassieke paneel van Vela, dat alle routes tegelijk toont.</string>
@@ -1240,8 +1238,8 @@
     <string name="exp_chooser_share_text">Aanwijzingen naar %1$s: %2$s, %3$s</string>
     <string name="settings_flock_route_alert">Bewakingscamera\'s vermijden</string>
     <string name="settings_flock_detour">Zijstraten proberen om camera\'s heen</string>
-    <string name="settings_flock_detour_hint">Als de beste route nog steeds langs camera\'s komt, probeert Vela bij elke camera een punt net naast de weg en plant de route daarlangs, zoals je zelf zou doen door de kaart lang ingedrukt te houden. Een route die binnen dezelfde kleine omweg langs minder camera\'s komt, gaat naar de top van de lijst. Kost een paar extra routeverzoeken per rit. Standaard uit.</string>
-    <string name="settings_flock_route_alert_hint">Telt de kentekencamera\'s (Flock) op elke route (een camera die op een kruisende weg is gericht telt niet mee, want die leest het kruisende verkeer) en kiest automatisch een route met minder camera\'s als die maar iets langer duurt. Je wordt nooit ver omgeleid, dus waar camera\'s onvermijdelijk zijn, zie je alleen de aantallen en is de keuze aan jou. Houd de kaart lang ingedrukt om zelf via een punt te rijden. Standaard uit.</string>
+    <string name="settings_flock_detour_hint">Zoekt ook naar een manier om elke camera op een nabijgelegen straat te vermijden. Een omweg die langs minder camera\'s gaat, binnen dezelfde extra tijd, krijgt de voorkeur, of als tweede onder een opgeslagen route. Gebruikt een paar extra route-aanvragen per rit. Standaard uitgeschakeld.</string>
+    <string name="settings_flock_route_alert_hint">Toont het aantal kentekencamera\'s op elke route, en plaatst de route met de minste bovenaan de lijst als het niet meer dan 10 minuten extra kost (minder bij korte ritten). Een opgeslagen route blijft bovenaan staan. Standaard uitgeschakeld.</string>
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Komt langs %1$d camera minder dan de snelste route</item>
         <item quantity="other">Komt langs %1$d camera\'s minder dan de snelste route</item>
@@ -1363,7 +1361,6 @@
     <string name="nav_stops_whole_trip">Hele reis: %1$s · %2$s · aankomst %3$s</string>
     <string name="settings_trip_save_phone">Opslaan op telefoon</string>
     <string name="settings_trip_saved">Gehele route opgeslagen</string>
-    <string name="settings_trip_batch_share_full">Complete routes delen</string>
     <string name="settings_trip_batch_saved">Complete routes gedeeld</string>
     <string name="settings_voice_row_other_language">Aanwijzingen worden gesproken in %1$s. Stel de taal in op %2$s om deze stem te horen.</string>
     <string name="mapscreen_location_tip_body">GPS alleen kan binnen vaak exacte locatie verkrijgen. Schakel op GrapheneOS de Netwerklocatie in via Instellingen &gt; Locatie &gt; Locatiediensten in.</string>
@@ -1507,7 +1504,7 @@
     <string name="settings_zoom_key_out">Toets voor Uitzoomen</string>
     <string name="settings_turn_arrows_hint">Kleine pijlen op de route bij de afslagen verderop.</string>
     <string name="settings_road_numbers">Wegnummers eerst</string>
-    <string name="settings_road_numbers_hint">Een weg met een wegnummer wordt benoemd met het nummer, niet de naam zoals Pearl Harbor Memorial Expressway. Onder de pijl, op het autoscherm en in de aanwijzingen van de volgende route.</string>
+    <string name="settings_road_numbers_hint">Een weg met een wegnummer wordt benoemd met het nummer, niet de naam zoals Dwight D. Eisenhower Highway. Onder de pijl, op het autoscherm en in de aanwijzingen van de volgende route.</string>
     <string name="route_save_default_from">%1$s naar %2$s</string>
     <string name="nav_left_your_route">Links “%1$s”. Volgens de snelste route.</string>
     <string name="list_sound_label">Geluid wanneer het wordt gepasseerd</string>
@@ -1622,4 +1619,54 @@
     <string name="nav_limit_drop_card">Snelheidslimiet %1$d %2$s verderop</string>
     <string name="nav_limit_drop_spoken_kmh">Verderop: Snelheidslimiet daalt naar %1$d kilometer per uur</string>
     <string name="nav_limit_drop_spoken_mph">Verderop: Snelheidslimiet fagot naar %1$d miles per uur</string>
+    <string name="settings_bike_share_layer">Deelfietsstations</string>
+    <string name="settings_bike_share_layer_hint">Toont deelfietsstations vanaf straatzoom met hun gratis fietsen, vanaf de open Transitous-service. Tik er één aan voor de gratis plaatsen. De tellingen vernieuwen elke minuut wanneer Vela open is.</string>
+    <string name="place_bike_share_station">Deelfietsstation</string>
+    <string name="map_layers_bike_share">Fietsdelen</string>
+    <string name="transit_nav_bike_take">Neem een fiets bij %1$s.</string>
+    <string name="transit_nav_bike_return">Lever hem weer in bij %1$s.</string>
+    <string name="settings_backup_title">Instellingen-backup</string>
+    <string name="settings_backup_hint">Maak een back-up van Vela’s instellingen naar een bestand, of herstel ze op een ander apparaat: thema, kaart, eenheden, navigatie, stem, privacy, je interfacelettertype, en optioneel Thuis, Werk en je andere locaties. Importeren vervangt wat het bestand bevat en start Vela opnieuw.</string>
+    <string name="settings_backup_export_title">Instellingen exporteren</string>
+    <string name="settings_backup_places">Inclusief plaatsen</string>
+    <string name="settings_backup_places_on_hint">Thuis en werk, opgeslagen routes, zoekgeschiedenis, de parkeerplek, waar de kaart opent en snelkoppelingen voor ritten staan in het bestand. Hou het voor jezelf: het laat zien waar je woont en naartoe gaat.</string>
+    <string name="settings_backup_places_off_hint">Het bestand bevat alleen instellingen, geen plaatsen.</string>
+    <string name="settings_backup_exported">Instellingen opgeslagen naar bestand.</string>
+    <string name="settings_backup_write_error">De instellingen zijn niet opgeslagen.</string>
+    <string name="settings_backup_empty">Dat bestand bevat geen instellingen.</string>
+    <string name="settings_backup_wrong_file">Dat is geen Vela-instellingenbestand.</string>
+    <string name="settings_backup_too_new">Dat instellingenbestand is van een nieuwere Vela. Werk Vela bij en importeer het daarna.</string>
+    <string name="settings_backup_confirm_title">Instellingen vervangen?</string>
+    <string name="settings_backup_confirm_ok">Vervangen en opnieuw starten</string>
+    <plurals name="settings_backup_confirm_text">
+        <item quantity="one">Je instellingen worden die uit het bestand (%1$d opgeslagen instelling). Alles wat het bestand op de standaardwaarde liet staan, gaat terug naar de standaard. Daarna start Vela opnieuw.</item>
+        <item quantity="other">Je instellingen worden die uit het bestand (%1$d opgeslagen instellingen). Alles wat het bestand op de standaardwaarde liet staan, gaat terug naar de standaard. Daarna start Vela opnieuw.</item>
+    </plurals>
+    <plurals name="place_bike_share_bikes">
+        <item quantity="one">%d fiets</item>
+        <item quantity="other">%d fietsen</item>
+    </plurals>
+    <plurals name="place_bike_share_docks">
+        <item quantity="one">%d vrije plaats</item>
+        <item quantity="other">%d vrije plaatsen</item>
+    </plurals>
+    <string name="place_bike_share_no_rentals">Momenteel geen verhuur</string>
+    <string name="place_bike_share_no_returns">Momenteel geen retour</string>
+    <string name="place_bike_share_closed">Buiten dienst</string>
+    <string name="place_bike_share_ebike">E-bike</string>
+    <string name="place_bike_share_at">%1$s bij %2$s</string>
+    <string name="place_bike_share_none">Even geen deelfietsrit voor deze op dit moment</string>
+    <string name="place_phone_copied">Telefoonnummer gekopieerd</string>
+    <string name="place_hours_copied">Uren gekopieerd</string>
+    <string name="place_bike_share_no_stops">Deelfietsstation neemt nog geen stops</string>
+    <string name="place_bike_share_now_only">Deelfietsstation is alleen om nu te vertrekken</string>
+    <string name="place_bike_share_own_bike">Jouw fiets</string>
+    <string name="place_bike_share_updated_now">Zojuist bijgewerkt</string>
+    <plurals name="place_bike_share_updated_min">
+        <item quantity="one">%d min. geleden bijgewerkt</item>
+        <item quantity="other">%d min. geleden bijgewerkt</item>
+    </plurals>
+    <string name="settings_hub_backup_sub">Instellingen overzetten naar een andere telefoon</string>
+    <string name="settings_theme_amoled_for_dark">AMOLED zwart voor donker</string>
+    <string name="settings_theme_amoled_for_dark_hint">Wanneer de app of de kaart vanzelf donker wordt, met het systeem, bij zonsondergang of tijdens een nachtelijke rit, wordt deze volledig zwart in plaats van donkergrijs.</string>
 </resources>

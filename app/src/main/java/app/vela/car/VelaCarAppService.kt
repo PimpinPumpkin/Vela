@@ -44,6 +44,12 @@ class VelaCarAppService : CarAppService() {
     @Inject lateinit var offlineAddresses: app.vela.core.data.OfflineAddressStore
     @Inject lateinit var poiPacks: app.vela.offline.PoiPackStore
     @Inject lateinit var http: okhttp3.OkHttpClient
+    @Inject lateinit var basemapStore: app.vela.offline.BasemapTileStore
+    @Inject lateinit var placesStore: app.vela.offline.PlacesTileStore
+    @Inject lateinit var cellStore: app.vela.offline.CellStore
+    @Inject lateinit var obfStore: app.vela.offline.ObfStore
+    @Inject lateinit var regionCatalog: app.vela.offline.RegionCatalog
+    @Inject lateinit var maxspeedStore: app.vela.offline.MaxspeedOverlayStore
 
     // Allow ANY Android Auto / AAOS host to connect. Vela is sideloaded (never on Play) and must
     // "just work" on whatever head unit / DHU a user plugs into — the
@@ -61,10 +67,7 @@ class VelaCarAppService : CarAppService() {
         else onCreateSession()
 
     override fun onCreateSession(): Session {
-        // The neural voice is wired into VoiceGuide by the phone's view model; a drive started from
-        // the car with the phone UI closed had no synth attached and fell back to the system TTS
-        // (user 2026-09-21: "the voice that speaks is not vela voice"). Attach it here too.
-        if (voiceGuide.neural == null && app.vela.core.voice.VelaPiper.isReady(this)) voiceGuide.neural = piperSynth
+        // The voice itself (engine, synth, init) is started by the session (GuidanceVoiceSetup).
         // "Spoken directions" is applied to VoiceGuide by the phone's view model too: without it a
         // car-only start spoke with the setting off, and the car's own toggle showed On.
         getSharedPreferences("vela_settings", MODE_PRIVATE).let { prefs ->
@@ -76,8 +79,10 @@ class VelaCarAppService : CarAppService() {
         // The downloaded place packs are opened by the phone's view model at start; a car session
         // with the phone UI never opened has to open them itself for offline car search.
         Thread { runCatching { poiPacks.registerPacks() } }.start()
+        // The car's speed limit sign reads the phone badge's sources itself (CarRoadLimit).
+        CarRoadLimit.bind(CarRoadLimit.Sources(routeEngine, cellStore, obfStore, regionCatalog, maxspeedStore), http)
         return VelaCarSession(
-        CarDeps(navSession, locationProvider, mapDataSource, recentPlaces, savedPlaces, shortcuts, voiceGuide, routeEngine, offlinePois, offlineAddresses, http),
+        CarDeps(navSession, locationProvider, mapDataSource, recentPlaces, savedPlaces, shortcuts, voiceGuide, offlinePois, offlineAddresses, http, basemapStore, piperSynth, placesStore),
         )
     }
 }

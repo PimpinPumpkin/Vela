@@ -16,14 +16,16 @@ Most of this is invisible. It shows in four places:
   for a second. A new session's first answers carry no review counts, and the app asks again.
 - A dim line on a place sheet: "Google is showing a limited view right now, so popular times
   and more reviews may be missing here."
-- Settings > Privacy: "Use Vela without Google", how long a Google session lives, "Block
-  Google's page telemetry", and "Requests to Google", a count of what this phone has sent.
+- Settings > Privacy: "Use Vela without Google", the switches for what Google is asked, how
+  long a Google session lives, "Block Google's page telemetry", and "Requests to Google", a
+  count of what this phone has sent.
 
 ## Where the data comes from
 
 - Google's public web endpoints, the ones `www.google.com/maps` calls itself: map search,
-  autocomplete, directions, the photo gallery, Street View and the place pages. Google serves
-  them to any anonymous browser. The data is not open and has no license Vela can point to.
+  autocomplete, directions, the dropped-pin card, the photo gallery, Street View and the place
+  pages. Google serves them to any anonymous browser. The data is not open and has no license
+  Vela can point to.
 - `calibration.json` at the root of the Vela repository, with its detached signature
   `calibration.json.sig`, fetched from GitHub's raw file host at launch, or from the copy on
   velamaps.org when GitHub does not answer. It holds everything about these requests that
@@ -32,10 +34,12 @@ Most of this is invisible. It shows in four places:
   are covered in [chapter 5](05-routing.md), [chapter 6](06-search.md) and
   [chapter 9](09-transit.md). They and the calibration fetch are sent `VelaConfig.VELA_UA`
   (`VelaMaps/0.4 (+https://github.com/PimpinPumpkin/Vela)`), never the browser identity,
-  because their usage policies ask for a client they can contact.
+  because their usage policies ask for a client they can contact. Their addresses, an off
+  switch for each and their limits are in the signed bundle below
+  ([SPEC 11](../../SPEC.md#community-services)).
 
 Request shapes, response paths, headers and constants are in
-[SPEC section 3](../../SPEC.md). This chapter explains how the parts fit.
+[SPEC 3](../../SPEC.md#3-the-google-extractor). This chapter explains how the parts fit.
 
 ## How it is decided
 
@@ -43,7 +47,7 @@ Request shapes, response paths, headers and constants are in
 
 No build has an API key and no token is taken from a page. Search and directions need only
 ordinary cookies. `GoogleSession.ensure()` makes one GET of `sessionWarmUrl`
-(`https://www.google.com/maps?hl=en&gl=us`) per process, sent as a first navigation, and the
+(`https://www.google.com/maps?hl=en&gl=us`) per session, sent as a first navigation, and the
 cookies it collects go on later requests. That jar is in memory, so every launch is a new Google
 session. The per-place requests use a second, saved session
 (see [Google sessions](#google-sessions-and-the-limited-view)).
@@ -60,7 +64,8 @@ deadline. When the host is Google's, `GoogleTransport.hook` hands the request to
 and HTTP/2 settings are Chrome's. If Cronet cannot load or fails before answering, OkHttp sends
 that request. Requests to other services stay on OkHttp.
 
-Endpoints are stored with `hl=en&gl=us`. On search, autocomplete and the per-place requests,
+Endpoints are stored with `hl=en&gl=us`. On search, autocomplete, the dropped-pin lookup and the
+per-place requests,
 `gl` is rewritten to the country the phone is in (cell network, then SIM, then locale) and `hl`
 to the app's language. `hl` changes only for a language the open/closed parser has a word table
 for (`SearchParser.STATUS_LANGS`), because a status line the parser cannot read would leave
@@ -69,7 +74,22 @@ region. Directions requests are not rewritten.
 
 The search box's suggestions come from Google's autocomplete endpoint (`suggestEndpoint`),
 because the search endpoint ranks a partial address by prominence over the whole window. The
-request goes out 320 ms after typing pauses ([chapter 6](06-search.md)).
+request goes out 320 ms after typing pauses, from the second character
+([chapter 6](06-search.md)).
+
+A point's address (a dropped pin, a tapped house number or building) is the request Google Maps'
+own dropped-pin card makes (`revealEndpoint`, `revealPb`): a map view 1,560 m tall around the
+point, then the point. It goes out only when the phone has no answer kept for the spot, and
+never with "Look up dropped pins on Google" off. Any failure, refusal or answer that names
+nothing goes to the downloaded address packs, then Nominatim ([chapter 6](06-search.md)).
+
+Google refuses a client it takes for a bot with HTTP 429, often after a redirect to its "sorry"
+page, and an EU session without the consent cookies lands on `consent.google.com`.
+`GoogleRefusal` reads both from the reply's status and its last URL (`CronetTransport` reports
+the end of a redirect as OkHttp does). Directions retry an empty or failed reply but never a
+refused one: the next try gets the same answer and adds to the count that caused it. Search does
+not ask again either, and leaves Google's search alone for a minute after
+([chapter 6](06-search.md)).
 
 ### The first answers of a new session
 
@@ -83,7 +103,8 @@ same request a few seconds later is complete. Three parts of the app handle this
 megabytes and parsing all of them together filled a 512 MB heap. The map sizes Google's places
 by review count, so a pool without counts draws flat. When at least 3 places are rated and more
 than half of those have no count, the fan-out runs once more about 1.2 s later, and its places
-go first in the merged pool so de-duplication keeps the complete copies.
+go first in the merged pool so de-duplication keeps the complete copies. The dial
+`ambientTerms` caps the searches and `ambientSlimRefetch` 0 turns the second run off.
 
 A name search that lands on one branch of a chain looks up the other branches with 1 to 5
 extra requests, one of them the plain search again when the first reply was stripped. With
@@ -95,10 +116,11 @@ The per-place requests retry, as described under
 
 ### The browser identity
 
-Requests to Google claim to be current desktop Chrome on Windows. The user agent and its
-`Sec-CH-UA` brand list are calibration fields (`userAgent`, `secChUa`).
-`VelaConfig.USER_AGENT` and `SEC_CH_UA` are only the compiled fallback. Code reads the pair
-from `CalibrationStore.current()`, never from the constants.
+Requests to Google claim to be current desktop Chrome on Windows. The user agent, its
+`Sec-CH-UA` brand list and the full Chrome build the WebViews report are calibration fields
+(`userAgent`, `secChUa`, `chromeFullVersion`). `VelaConfig.USER_AGENT`, `SEC_CH_UA` and
+`CHROME_FULL_VERSION` are only the compiled fallback. Code reads them from
+`CalibrationStore.current()`, never from the constants.
 
 Chrome computes its `Sec-CH-UA` value from its major version, including a made-up "GREASE"
 brand that changes with each release. `BrowserHeaders.secChUaFor` does the same computation and
@@ -114,7 +136,7 @@ table is in [SPEC 3.6](../../SPEC.md#36-browser-identity).
 
 A value that every install sent identically would pick out Vela's traffic. `BrowserViewport`
 gives each install one common desktop window size, picked once, for its search, directions,
-autocomplete and photo requests. `RequestShape` fills in the request counters, map spans and
+autocomplete, dropped-pin and photo requests. `RequestShape` fills in the request counters, map spans and
 the directions viewport per session. `Jitter` spreads every fixed wait before a Google request,
 by 25% by default.
 
@@ -126,11 +148,12 @@ Google serves different response shapes to different browser generations, and Ch
 stable release about every four weeks, so the claimed version follows Chrome's current Windows
 stable major. Moving it is a calibration push.
 
-A pushed `userAgent` passes through `BrowserHeaders.sanitize`. OkHttp throws on a control
-character in a header value, inside `runCatching` blocks that swallow the error, so one stray
-newline would stop every request without a crash or a log line. `sanitize` trims whitespace,
-then rejects a blank value, anything outside printable ASCII and anything longer than
-`MAX_UA_LENGTH = 400`. The compiled value is used in its place.
+A pushed `userAgent`, `secChUa`, `chromeFullVersion` or `rpcContext` passes through
+`BrowserHeaders.sanitize`. OkHttp throws on a control character in a header value, inside
+`runCatching` blocks that swallow the error, so one stray newline would stop every request
+without a crash or a log line. `sanitize` trims whitespace, then rejects a blank value,
+anything outside printable ASCII and anything longer than `MAX_UA_LENGTH = 400`. The compiled
+value is used in its place, and a rejected `rpcContext` sends no header.
 
 ### The signed calibration bundle
 
@@ -143,9 +166,10 @@ It adopts the remote bundle only if all three hold:
 
 1. The signature verifies: ECDSA over P-256 with SHA-256, against `PINNED_PUBLIC_KEY`. The
    private key is never in the repository.
-2. Every endpoint host is in `ALLOWED_HOSTS` (`www.google.com`, `google.com`), so a correctly
-   signed bundle still cannot point search, directions, reviews, photos, autocomplete or the
-   session warm-up anywhere else. Every link in its `links` is `https` and has a known name.
+2. Every Google address in it is `https` on a host in `ALLOWED_HOSTS` (`www.google.com`,
+   `google.com`, `maps.googleapis.com`, `streetviewpixels-pa.googleapis.com`, `mt1.google.com`),
+   matched exactly, so a correctly signed bundle still cannot send a request anywhere else.
+   Every link in its `links` is `https` and has a known name.
 3. Its `version` is higher than the active one. `DEFAULT.version` is 1 so that any published
    bundle wins.
 
@@ -153,16 +177,29 @@ Parsing is field by field. A missing or malformed field keeps the compiled value
 can override only the thing that moved. The bundle carries:
 
 - Request and response shape: endpoint URLs, request templates, `rpcContext`, and the
-  positional paths the search, directions and autocomplete parsers read. Paths merge key by key
+  positional paths the search, directions, autocomplete and dropped-pin parsers read. Paths merge key by key
   over the compiled ones, so a moved field is a one-line edit.
+- Every other Google address: the review feed (`reviewFeedEndpoint`), Street View
+  (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
+  traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
+  (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
+  (`myMapsKmlUrl`, `myMapsViewerUrl`). A template that drops a placeholder the code fills in,
+  such as `{PANOID}` or `{z}`, keeps the compiled address.
 - The browser identity.
 - Word tables, for the places where the app reads localized text to decide something: open and
-  closed words per language, transit-category words, and the review page's words and CSS
-  selectors.
+  closed words per language, transit-category words, the food words a search along a route
+  reads (`nameFilterFoodWords`), and the review page's words and CSS selectors.
+- Lists: the Android Auto replacements Settings > Android Auto names (`carApps`), colors for
+  transit lines whose feed has none (`transitLineColors`), and bike-share operators never drawn
+  as stations (`bikeShareSkip`).
 - Fleet defaults such as the voice, the map palette and the places source. A user's own
   setting always wins.
-- Notices. Level `urgent` is a dialog; `info`, `warn` and `error` are dismissable cards on the
-  bare map. Dismissal is remembered per notice `id`.
+- Notices. Level `urgent` is a dialog and `info`, `warn` and `error` are dismissable cards, both
+  on the bare map. Dismissal is remembered per notice `id`. A notice carries English in `title` and
+  `body` and any other language under `text`; the app shows its own language when the notice has
+  it and English when not. The file is asked again for notices every 15 minutes while Vela is on
+  screen, so a notice reaches people who already have it open. `scripts/dev-command.sh notice
+  @file.json` shows one on a test phone before it is pushed.
 - The project's own links (`links`, [SPEC 11.4](../../SPEC.md#114-the-projects-own-links)), so a
   push can move where the app finds its repository, its downloads and this file.
 - Tuning dials and parsing code, both below.
@@ -174,21 +211,38 @@ signs and verifies its own output) and commit both files to main. A new field ne
 #### Tuning dials
 
 `tuning` is a flat name-to-number map read through `Calibration.tune(key, default)`. A missing
-key means the compiled default, so adding a dial needs no schema change. `ui/AppTune` reads
-`adb shell setprop debug.vela.tune.<key> <n>` first, then the bundle, then the default, so a
+key means the compiled default, so adding a dial needs no schema change. `tune` reads
+`adb shell setprop debug.vela.tune.<key> <n>` first, then the bundle, then the default, so any
 dial can be tried on one phone without a push. Dials that open the app up for inspection read
-the adb property alone, so a bundle cannot turn them on.
+the adb property alone, so a bundle cannot turn them on. A push is undone only by a newer one,
+so a dial that sizes or times something is held to a safe range where it is read.
+
+[SPEC 11.5](../../SPEC.md#115-tuning-dials) lists every dial with its default, its range and
+the file that reads it. The ones on the Google path:
 
 | Dial | Compiled default | Effect |
 | --- | --- | --- |
 | `useCronet` | 1 | 0 sends Google requests over OkHttp |
 | `agedSession` | 1 | 0 sends per-place requests on the app's own session |
+| `sessionHeal400`, `sessionHealGapMin` | 1, 10 | a session request answered HTTP 400 starts a new session and is asked once more, at most once per this many minutes (1 to 1440) |
 | `webProxy` | 0 | 1 sends a Google page's requests from the app |
 | `nativePlacePhotos` | 1 | 0 reads a place's first photos from the page |
 | `nativeDetails` | 1 | 0 reads a place's details from the page |
 | `nativeReviewFeed` | 0 | 1 asks the review feed for the first reviews |
 | `placeTries`, `placeRetryMs`, `placeRetryStepMs` | 3, 2500, 1000 | the per-place retry schedule |
 | `ambientFanoutPermits` | 4 | parallel parses in the map fan-out, read at process start |
+| `directionsTries`, `directionsRerouteTries`, `directionsRetryMs` | 3, 1, 300 | Google directions tries per planning fetch and per reroute (1 to 3), and the backoff step (200 to 5000 ms) |
+| `recheckSec`, `crawl*`, `degradedRecheckSec`, `degradedTries`, `offLineRecheckM` | SPEC 4.6 | a drive's traffic re-checks |
+| `ambientTerms`, `ambientSlimRefetch` | 15, 1 | searches per map fan-out (1 to 15, schools and parks kept first) and the cold-start refetch |
+| `ambientMinZoom`, `ambientMoveM`, `ambientZoomDelta` | 14, 180, 0.8 | the map asks for Google's places from this zoom (13 to 17), after a pan (50 to 2000 m) or a zoom change (0.3 to 3) |
+| `ambientSettleMs`, `ambientBothSettleMs`, `ambientFreshSec`, `ambientPrefetch` | 300, 1500, 180, 1 | the wait after the view settles (100 to 3000 ms; Both mode 300 to 5000), how long a covering fetch is reused (0 to 1800 s), the neighbor prefetch |
+| `suggestDebounceMs`, `suggestMinChars` | 320, 2 | autocomplete after this pause (150 to 1500 ms), from this many characters (2 to 5) |
+| `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike`, `modeEtaTransit` | 1 each | the other modes' times fetched when directions open |
+| `photosCacheSec`, `reviewsCacheSec`, `detailsCacheSec` | 21600, 21600, 900 | per-place cache ages (60 to 86400 s) |
+| `takeoutGapMs` | 400 | the gap between a Takeout import's lookups (250 to 5000 ms) |
+
+The dials that set how often the app asks Google are clamped, so a bad push can neither stop a
+feature nor flood Google, and a value that is not a finite number is the compiled default.
 
 The live bundle sets `webProxy` to 1 for every install. Its other dials are
 `ambientFanoutPermits`, three browse zooms, `overlayCoverFrac`, `ambientCapMin`,
@@ -219,14 +273,15 @@ back over a JavaScript bridge.
 | Details | the details search run from inside a Google page | only when every plain try came back stripped |
 | Transit directions | itineraries. A plain request with the transit flag was answered with a driving reply | on every transit directions request ([chapter 9](09-transit.md)) |
 | Stop board | a stop's departures, embedded in its place page | when the open transit data has no board for the stop ([chapter 9](09-transit.md)) |
+| Place link | the place a link with only a place id (`?cid=`) names, such as Vela's own place shares. Google's page rewrites its address to the place's own link | when such a link opens, for up to 10 s |
 
 With "Load all photos and reviews" on, the reviews and photos pages load on every tap.
 
-A sixth WebView is visible: "All reviews" opens Google's own reviews page full screen, cut down
-to the review list. The fetcher classes, URLs and timeouts are in
+One more WebView is visible: "All reviews" opens Google's own reviews page full screen, cut
+down to the review list. The fetcher classes, URLs and timeouts are in
 [SPEC 3.7](../../SPEC.md#37-hidden-webview-scrapes).
 
-The five hidden ones share `HiddenWebView`:
+The six hidden ones share `HiddenWebView`:
 
 - A view sleeps between fetches. A loaded Google page keeps its compositor and timers running,
   which measured as about 27% of the app's CPU during a map pan.
@@ -302,7 +357,8 @@ The check runs once per process start, before the Cronet engine opens. A rotatio
 WebView's cookies and site storage, Cronet's disk cache, and the WebView's HTTP cache when the
 next Google WebView is built. "Start a new session now" clears the same things except Cronet's
 cache, which is only safe to delete before the engine opens it, and also empties the app's
-in-memory jar. No other site is loaded in a WebView, so nothing else is lost.
+in-memory jar, so the next Google request opens the start page first. No other site is loaded in
+a WebView, so nothing else is lost.
 
 In the limited view a place sheet gets thinner, which reads as a broken app, so
 `web/GoogleStanding` watches for it. A first photo page of 20 or fewer with another page waiting
@@ -311,6 +367,36 @@ A first page of 40 or more clears the mark. A missing popular-times chart alone 
 because many places have none. While the session is marked, a Google place with no chart shows
 the dim line where the chart would be, and the All reviews page and Settings > Privacy say the
 same. The mark belongs to the session and a rotation clears it.
+
+The sheet holds space for the chart while details load, except while the session is marked and
+after three details answers in a row came back with no chart (`PopularTimesHint.MISSES_OFF`).
+The next chart turns the placeholder back on.
+
+### A session Google stops answering
+
+Only the start page sets the app session's cookies: `SEARCH_SAMESITE` and `__Secure-ENID`. With
+the two consent cookies that is 4 cookies and 417 bytes, and searches, place taps and directions
+add none (measured on an emulator over Davis with the `cookieLog` dial). The jar keeps one cookie
+per name and drops a cookie once its expiry passes, as a browser does.
+
+What can go wrong is the cookie Google reads. Google answers a data request whose `__Secure-ENID`
+it cannot read with HTTP 400, every time, while the start page with the same cookie answers 200
+and hands out a new one. A browser fixes itself at its next page load. Vela opens the start page
+once per session, so without help such a session fails every search ("Search needs
+recalibration") and every directions request, and drives fall back to the open router until the
+app is restarted or the session is replaced by hand.
+
+`SessionHeal` replaces it instead. When a search, a suggestion, a nearby-places search, place
+details, a dropped-pin lookup or directions gets HTTP 400, the request starts a new session exactly
+as "Start a new session now" does, the start page is opened again, and the request is asked once
+more. It does this at most once every `sessionHealGapMin` minutes (10), and a 400 on the second
+ask still reads as a changed response shape, so a real change on Google's side costs one new
+session per gap and is reported as before. Photos and the review feed never start one, because a
+400 from batchexecute usually means its request shape changed. Each new session is noted in
+diagnostics with the kind of request and the old session's cookie count and size, and in a
+recorded trip as `google: new session after HTTP 400`. `session400Sim` answers typed searches
+with a 400 on the phone, to watch it happen. [SPEC 3.6](../../SPEC.md#36-browser-identity) has
+the rules.
 
 ### A place tap: photos, reviews and details
 
@@ -347,7 +433,8 @@ Google often answers a place's first request stripped, so each one-request piece
 `placeTries` tries (3). The wait before a retry is `placeRetryMs` (2500 ms) plus
 `placeRetryStepMs` (1000 ms) for each later try, jittered. Details retry while popular times
 are missing. Answers are cached per place for the life of the process: photos and the feed for
-6 hours, details for 15 minutes because popular times are read against the current hour.
+6 hours, details for 15 minutes because popular times are read against the current hour
+(dials `photosCacheSec`, `reviewsCacheSec`, `detailsCacheSec`).
 
 The switches that put a piece back on its page:
 
@@ -383,20 +470,27 @@ start. A new install is asked first: the page after the welcome screen (`GoogleC
 `WelcomeScreen.kt`) offers "Use Google", preselected, and "No Google", each with a line on what
 it gives and what Google sees, and sets the switch before the map is composed. "Choose what
 Google is used for" on that page opens the per-feature switches, the same list Settings >
-Privacy shows while Google is on (`GoogleUsesSection`): the place source, reviews, photos,
-popular times, tapped-place lookups, and the traffic requests of a route and a drive. The page
-also carries the two plate camera questions and the two saved-drive questions (keep drives on
-the phone, delete them after 30 days), which have nothing to do with Google and sit there so
-the first run stays one page shorter. With it on:
+Privacy shows while Google is on (`GoogleUsesSection`): the place source, tapped-place and
+dropped-pin lookups, reviews, photos, popular times, a chain's other locations, and the
+traffic and no-toll requests of a route and a drive. The page also carries the two plate
+camera questions and the two saved-drive questions (keep drives on the phone, delete them
+after 30 days), which have nothing to do with Google and sit there so the first run stays one
+page shorter. With it on:
 
-- Search answers from Photon and the downloaded place packs: names and addresses, and
-  categories only where a region is downloaded. Google's autocomplete returns nothing, so the
-  Photon and on-phone path runs.
-- Places on the map come from Vela's own data. The Google fan-out, "More results" and the tap
-  lookup that matches a pin to its Google listing are off.
+- Search answers from Photon and Vela's own places, which lead the list: the place packs and
+  the places archive, downloaded or streamed ([chapter 6](06-search.md)). Google's
+  autocomplete returns nothing, so the Photon and on-phone path runs.
+- Places on the map come from Vela's own data, whatever "Place icons on the map" says: it shows
+  Vela data chosen and grays Google and Both, and keeps the pick for when Google is back. The
+  Google fan-out, its cached dots, "More results" and the tap lookup that matches a pin to its
+  Google listing are off.
+- A dropped pin's address comes from the phone's earlier answers, the address packs and
+  Nominatim.
 - Directions come from the open routers alone, with no traffic and no live arrival time.
+  Transit directions come from the Transitous planner.
 - No hidden page loads: no photos, reviews, popular times, Google transit directions or
-  stop-board fallback. The All reviews page is not offered.
+  stop-board fallback. The All reviews page is not offered, and a link with only a place id
+  (`?cid=`) cannot find its place.
 - Street View answers "no coverage" and its button is hidden.
 - The traffic overlay is off, and satellite stops falling back to Google's imagery for the
   close zooms: where Esri's imagery ends early (often z17 or z18 outside towns), its last level
@@ -424,8 +518,9 @@ The cost of the switch in user terms is in
 
 `GoogleHealthProbeTest` runs the app's own request builders and parsers against Google from the
 Davis fixture: search, directions to Sacramento, the same trip with avoid-highways (which must
-come back at least 3 km longer), autocomplete, the review feed and the photo gallery (which
-prove `rpcContext` still works). A reply the parsers cannot read fails the run and mails the
+come back at least 3 km longer), autocomplete, a dropped pin's address (a street and "Davis"),
+the review feed and the photo gallery (which prove `rpcContext` still works). `-DvelaChecks=`
+runs only the checks it names. A reply the parsers cannot read fails the run and mails the
 maintainer. Google refusing a datacenter IP outright is only a warning, because it says nothing
 about the calibration.
 
@@ -476,8 +571,10 @@ Each of these was probed and found closed.
   chart's "right now" line is the typical week read at the current hour.
 - Live traffic incidents. Google draws them from binary vector tiles, and Waze's feed is behind
   reCAPTCHA. Congestion coloring on the route is what covers slow traffic.
+- Street View's old GET lookup, `GeoPhotoService.SingleImageSearch`, answers that it was
+  turned down. Street View asks the POST lookup (`streetViewSearchUrl`) alone
+  ([SPEC 10.7](../../SPEC.md#107-street-view)).
 
-The photo gallery RPC and popular times over a plain request were once on this list. The
-gallery was missing the `x-maps-diversion-context-bin` header, and popular times come back on a
-repeat of the same request. Before calling an endpoint closed, send the page's own headers and
-ask twice.
+Before calling an endpoint closed, send the page's own headers and ask twice. The photo gallery
+answers zero photos without `x-maps-diversion-context-bin`, and popular times come back on a
+repeat of the same request.

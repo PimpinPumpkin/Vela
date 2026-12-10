@@ -70,7 +70,7 @@ object AlongRouteDetour {
     internal fun tableUrl(car: LatLng, before: List<LatLng>, places: List<Place>, after: List<LatLng>): String {
         val n = places.size
         val points = listOf(car) + before + places.map { it.location } + after
-        return "${RouteGeometry.OSRM_BASE}/routed-car/table/v1/driving/" +
+        return "${OpenServiceDials.osrmBase()}/routed-car/table/v1/driving/" +
             points.joinToString(";") { "${it.lng},${it.lat}" } +
             "?sources=${(0..2 * n).joinToString(";")}&destinations=${(n + 1..3 * n).joinToString(";")}" +
             "&annotations=duration,distance"

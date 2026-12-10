@@ -227,6 +227,7 @@ object NavTrace {
         val sp = runCatching { prefs(context) }.getOrNull()
         append("# settings: north_up_start=${sp?.getBoolean("nav_north_up", false)} texture_render=${sp?.getBoolean("texture_render", false)}" +
             " demo_drive=${sp?.getBoolean("demo_drive", false)} faster_route_auto=${sp?.getBoolean("faster_route_auto", true)}" +
+            " faster_route_min_save=${sp?.getInt("faster_route_min_save", 0)}" +
             " gyro_turn=${app.vela.ui.GyroTurn.on.value}\n")
     }
 

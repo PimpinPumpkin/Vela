@@ -65,6 +65,45 @@ class TurnLaneFoldTest {
         val long = case(peelDeg = 25.0, turnDeg = 90.0, laneLen = 200.0)
         assertEquals(4, RouteGeometry.foldTurnLanes(long.first, long.second).size)
     }
+
+    /** East 300 m, a median turn pocket [pocketLen] m long [peelDeg] off to the left, a nameless
+     *  left of [turnDeg] into a lot, 100 m on, a nameless left inside it. */
+    private fun pocket(peelDeg: Double, turnDeg: Double = 89.0, pocketLen: Double = 63.0, second: ManeuverType = ManeuverType.TURN_LEFT): Pair<List<LatLng>, List<Maneuver>> {
+        fun go(from: Pair<Double, Double>, brg: Double, len: Double) =
+            from.first + len * sin(Math.toRadians(brg)) to from.second + len * cos(Math.toRadians(brg))
+        val a = 300.0 to 0.0
+        val b = go(a, 90.0 - peelDeg, pocketLen)
+        val c = go(b, 90.0 - turnDeg, 100.0)
+        val d = go(c, 90.0 - turnDeg - 90.0, 100.0)
+        val line = listOf(pt(0.0, 0.0), pt(a.first, a.second), pt(b.first, b.second), pt(c.first, c.second), pt(d.first, d.second))
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", line[0], 300.0, 30.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.SLIGHT_LEFT, "Turn slight left", line[1], pocketLen, 8.0),
+            Maneuver(second, if (second == ManeuverType.STRAIGHT) "Continue" else "Turn left", line[2], 100.0, 15.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left", line[3], 100.0, 15.0),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", line[4], 0.0, 0.0),
+        )
+        return line to ms
+    }
+
+    @Test fun `a median turn pocket before a left into a parking lot is one left turn`() {
+        val (line, ms) = pocket(peelDeg = 10.0)
+        val out = RouteGeometry.foldTurnLanes(line, ms)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), out.map { it.type })
+        assertEquals("Turn left", out[1].instruction)
+        assertEquals(ms[1].location, out[1].location)
+        assertEquals(163.0, out[1].distanceMeters, 1e-9)
+        assertEquals(ms.sumOf { it.distanceMeters }, out.sumOf { it.distanceMeters }, 1e-9)
+    }
+
+    @Test fun `a nameless turn keeps its slight turn unless that is a short pocket beside the road`() {
+        // Longer than a turn pocket.
+        assertEquals(5, pocket(peelDeg = 10.0, pocketLen = 110.0).let { RouteGeometry.foldTurnLanes(it.first, it.second) }.size)
+        // Leaves the road at more than a pocket's angle.
+        assertEquals(5, pocket(peelDeg = 35.0).let { RouteGeometry.foldTurnLanes(it.first, it.second) }.size)
+        // Joins a nameless way straight on: no street to say, so both steps stay.
+        assertEquals(5, pocket(peelDeg = 10.0, second = ManeuverType.STRAIGHT).let { RouteGeometry.foldTurnLanes(it.first, it.second) }.size)
+    }
     /** Russell Boulevard into B Street: east, a 48 to 75 m connector at [connDeg], then [outDeg]. */
     private fun connector(first: ManeuverType, firstRoad: String?, second: ManeuverType, connLen: Double = 60.0, connDeg: Double = 100.0, outDeg: Double = 166.0): Pair<List<LatLng>, List<Maneuver>> {
         fun go(from: Pair<Double, Double>, brg: Double, len: Double) =

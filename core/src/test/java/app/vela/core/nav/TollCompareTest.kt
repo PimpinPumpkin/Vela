@@ -77,4 +77,23 @@ class TollCompareTest {
         val avoiding = route(-121.0, 900.0).copy(polyline = line(-121.0) + LatLng(38.2, -121.0))
         assertEquals(0, TollCompare.plan(routes, avoiding, oneWay)!!.tolledIdx)
     }
+
+    @Test
+    fun anAvoidingRouteGoogleStillMarksAsTolledSaysNothing() {
+        // Google could not avoid the tolls: its own note on the avoiding route says so.
+        val routes = listOf(route(-121.0, 600.0), route(-121.1, 700.0))
+        val avoiding = route(-121.1, 705.0).copy(tolls = TollNote.MAY_HAVE_TOLLS)
+        assertNull(TollCompare.plan(routes, avoiding, sameWay))
+    }
+
+    @Test fun `a drive started on the No tolls row keeps avoiding tolls`() {
+        val r = route(-121.74, 900.0)
+        val noTolls = r.copy(tolls = TollNote.NO_TOLLS)
+        val mayHave = r.copy(tolls = TollNote.MAY_HAVE_TOLLS)
+        org.junit.Assert.assertTrue(app.vela.core.data.RoutingPrefs.tripAvoidsTolls(false, false, noTolls))
+        org.junit.Assert.assertFalse(app.vela.core.data.RoutingPrefs.tripAvoidsTolls(false, false, mayHave))
+        org.junit.Assert.assertFalse(app.vela.core.data.RoutingPrefs.tripAvoidsTolls(false, false, r))
+        org.junit.Assert.assertTrue(app.vela.core.data.RoutingPrefs.tripAvoidsTolls(true, true, mayHave))
+        org.junit.Assert.assertFalse(app.vela.core.data.RoutingPrefs.tripAvoidsTolls(true, false, mayHave))
+    }
 }

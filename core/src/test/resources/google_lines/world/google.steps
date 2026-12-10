@@ -1,0 +1,407 @@
+dublin-1|meta|22696|2319|1
+dublin-1|53.4273678,-6.2434867||Head {northwest} on {Corballis Rd S}
+dublin-1|53.428371299999995,-6.2312913||Use the middle lane to keep {right}
+dublin-1|53.428455899999996,-6.2300581||At {Airport Roundabout}, take the {2nd} exit
+dublin-1|53.4278562,-6.2184645||At the roundabout, take the {2nd} exit onto the {M1} ramp to {City Centre}/{M50}
+dublin-1|53.42411,-6.218759299999999||Use the right lane to take the ramp to {City Centre}/{Dublin Port}
+dublin-1|53.4234843,-6.219305899999999||Merge onto {M1}
+dublin-1|53.4061044,-6.229988199999999||Continue onto {M50}
+dublin-1|53.3532205,-6.2235568||{M50} turns slightly {right} and becomes {Bond Rd}
+dublin-1|53.3524326,-6.2247585||Continue onto {E Wall Rd}/{R131}
+dublin-1|53.346891899999996,-6.2272944||At the roundabout, take the {2nd} exit onto {Tom Clarke Brg}/{R131}
+dublin-1|53.341412,-6.2131545||At the roundabout, take the {3rd} exit onto {Sean Moore Road}/{R131}
+dublin-1|53.3375109,-6.2194667||Turn {left} onto {Beach Rd}/{R131}/{R802}
+dublin-1|53.315635699999994,-6.2042563||Continue straight onto {Merrion Rd}/{R118}
+dublin-1|53.3024458,-6.1828544||Continue onto {Rock Rd}/{N31}
+dublin-1|53.2974217,-6.1709803999999995||Continue onto {Temple Hill}/{R113}
+dublin-1|53.2963622,-6.1700067||Turn {left} onto {Monkstown Rd}/{R119}
+dublin-1|53.2949182,-6.142675499999999||Turn {left} onto {Clarence St}/{R119}
+dublin-1|53.296152799999994,-6.142157999999999||{Clarence St}/{R119} turns {right} and becomes {Crofton Rd.}/{N31}
+sydney-1|meta|28827|1784|1
+sydney-1|-33.9460487,151.17719940000003||Head {west} on {M1}
+sydney-1|-33.9460912,151.17223819999998||Keep {left} to continue on {M5}
+sydney-1|-33.9394144,151.15488|L|Take the {Marsh St} exit toward {Airport}
+sydney-1|-33.9377706,151.1529252||Use the left lane to turn {right} onto {Marsh St}
+sydney-1|-33.933671000000004,151.1618565||Continue onto {Airport Dr}
+sydney-1|-33.924042299999996,151.1672154||Use the right 2 lanes to turn {right} to merge onto {M8} toward {Parramatta}/{Blue Mtns}
+sydney-1|-33.9007317,151.1780564||Use the right lane to merge onto {M8}
+sydney-1|-33.8860283,151.169814||Continue straight onto {M4} (signs for {Parramatta}/{Blue Mountains})
+sydney-1|-33.8342561,151.0271358||Use the 2nd from the left lane to stay on {M4}
+sydney-1|-33.8329113,151.0231944|L|Take the {James Ruse Dr} exit toward {Granville}/{Parramatta}/{Rosehill Racecourse}
+sydney-1|-33.8316438,151.0198058||Use the right 3 lanes to turn {right} onto {James Ruse Dr}
+sydney-1|-33.819290599999995,151.0218239||Turn {left} onto {Hassall St}
+sydney-1|-33.8183583,151.0142295||Continue onto {Parkes St}
+sydney-1|-33.8194042,151.0074482||Turn {right} onto {Station St E}
+sydney-1|-33.8171295,151.0060066||Turn {left} onto {Darcy St}
+sydney-1|-33.8165733,151.00345339999998||{Darcy St} turns {left} and becomes {Church St}
+auckland-1|meta|28777|1787|0
+auckland-1|-37.004993299999995,174.78400059999998||Head {west}
+auckland-1|-37.0045899,174.78246099999998||Turn {right} toward {Ray Emery Dr}
+auckland-1|-37.0044158,174.7826323||Turn {left} onto {Ray Emery Dr}
+auckland-1|-36.9993766,174.7860742||Keep {left} to stay on {Ray Emery Dr}
+auckland-1|-36.998475299999996,174.78733599999998||Use any lane to turn {left} onto {George Bolt Memorial Dr}
+auckland-1|-36.9910516,174.78610369999998||Continue onto {George Bolt Memorial Dr}/{State Hwy 20A} (signs for {City Centre})
+auckland-1|-36.9679644,174.7940879||Use the right 2 lanes to merge onto {State Hwy 20}
+auckland-1|-36.930327999999996,174.7852694||Keep {right} to stay on {State Hwy 20}
+auckland-1|-36.8761174,174.7030524||Use the right 2 lanes to take exit {24B} for {State Highway 16 E} toward {City Centre}
+auckland-1|-36.871355199999996,174.7103912||Merge onto {State Hwy 16}
+auckland-1|-36.85120920000001,174.7749834||Turn {left} onto {Parnell Rise} (signs for {City Center})
+auckland-1|-36.8504094,174.77440249999998||Continue onto {Beach Rd}
+auckland-1|-36.8465157,174.7728912||Turn {right} onto {Tangihua St}
+auckland-1|-36.8453587,174.77342640000003||Turn {left} onto {Quay St}/{Rte 6}
+auckland-1|-36.843699799999996,174.76855369999998||Turn {left} onto {Commerce St}
+auckland-1|-36.8440505,174.7684071||Turn {right} onto {Tyler St}
+mumbai-1|meta|28148|2559|1
+mumbai-1|19.0993459,72.87399450000001||Head {west} on {Chhatrapati Shivaji Maharaj Int'l Airport Rd}
+mumbai-1|19.1001665,72.8545694||Use the right lane to merge onto {NH 48}
+mumbai-1|19.0991744,72.85405639999999||Keep {right} to take the flyover
+mumbai-1|19.0841894,72.846268||Keep {right} to take the flyover
+mumbai-1|19.063786,72.8467198||Keep {right} to take the flyover
+mumbai-1|19.058249999999997,72.84661969999999||Keep {right} to take the flyover
+mumbai-1|19.0171235,72.8124035||Keep {right} to stay on {Coastal Rd}
+mumbai-1|18.9436708,72.8230908||Turn {left} onto {Chowpatty Seaface}/{Netaji Subhash Chandra Bose Rd}
+mumbai-1|18.933644599999997,72.82373609999999||Turn {left} at {Kilachand Chowk} onto {V N Rd}/{Veer Nariman Rd}
+mumbai-1|18.9330028,72.8278735||Turn {right} onto {Jamshedji Tata Road}
+mumbai-1|18.9327875,72.8280297||Turn {left} onto {Maharshi Karve Rd}
+mumbai-1|18.9268179,72.8282038||Turn {left} onto {Madame Cama Rd}/{Uttara Rd}
+mumbai-1|18.925442999999998,72.8320885||At {SP Mukherjee Chowk}, take the {3rd} exit onto {Chhatrapati Shivaji Maharaj Marg}
+mumbai-1|18.923433799999998,72.833894||{Chhatrapati Shivaji Maharaj Marg} turns {right} and becomes {MB Marg}
+mumbai-1|18.9229059,72.8333725||At Gateway Plaza, {MB Marg} turns {left} and becomes {PJ Ramchandani Marg}
+johannesburg-1|meta|37916|2448|1
+johannesburg-1|-26.134853399999997,28.2511522||Head toward {Bonaero Dr}
+johannesburg-1|-26.1282125,28.2536486||Turn {left} onto {Bonaero Dr}
+johannesburg-1|-26.1144656,28.2531006||Turn {left} to stay on {Bonaero Dr}
+johannesburg-1|-26.1124498,28.2525509||Turn {right} to stay on {Bonaero Dr}
+johannesburg-1|-26.111953999999997,28.255327200000004||Turn {left} onto {Atlas Rd}
+johannesburg-1|-26.108459399999997,28.254699900000002||Use any lane to merge onto {R21} via the ramp to {Kempton Park}/{R24}/{Johannesburg}/{Boksburg}/{O R Tambo International Airport}
+johannesburg-1|-26.102785800000003,28.250072499999998||Merge onto {R21}
+johannesburg-1|-26.126600699999997,28.2333627|R|Use the right 3 lanes to take the {R24} exit toward {N3}/{Johannesburg}
+johannesburg-1|-26.130089899999998,28.216138899999997||Continue onto {R24}
+johannesburg-1|-26.164327900000004,28.148089799999997||Use the right lane to merge onto {N12}/{R24}
+johannesburg-1|-26.1673537,28.1390945|L|Take exit {113} for {N3 S}/{N12} toward {M2}/{Kimberley}/{Germiston}/{Durban}
+johannesburg-1|-26.1692079,28.1355608||Use the right 2 lanes to merge onto {N3 Eastern Bypass}/{N3} via the ramp to {N1}/{Pretoria}
+johannesburg-1|-26.0857289,28.1151807|L|Use the left lane to take exit {124} for {M60}/{Marlboro Drive}
+johannesburg-1|-26.0825766,28.1125817||Merge onto {Marlboro Dr}/{M60}
+johannesburg-1|-26.0914794,28.0801131||Turn {left} onto {Katherine St}/{M85}
+johannesburg-1|-26.110179799999997,28.057759299999997||Use the right 3 lanes to turn {right} onto {5th St}
+johannesburg-2|meta|49377|2932|0
+johannesburg-2|-26.107349199999998,28.0566949||Exit the parking lot toward {West St}
+johannesburg-2|-26.1068811,28.056856999999997||Turn {left} onto {West St}
+johannesburg-2|-26.105339599999997,28.054896199999998||Turn {right} onto {Maude St}
+johannesburg-2|-26.103024400000002,28.0599502||Continue onto {Linden St}
+johannesburg-2|-26.1019959,28.0685814||Turn {right} onto {Grayston Dr}/{M40}
+johannesburg-2|-26.102464899999998,28.0700993||Use the middle lane to stay on {Grayston Dr}/{M40}
+johannesburg-2|-26.1070976,28.0754473||Turn {left} to merge onto {Ben Schoeman Fwy}/{Pretoria Main Rd}/{M1} toward {N1}/{Pretoria}
+johannesburg-2|-26.103847100000003,28.077751799999998||Merge onto {Ben Schoeman Fwy}/{Pretoria Main Rd}/{M1}
+johannesburg-2|-26.0432101,28.1013153||Continue onto {Ben Schoeman Fwy}/{Pretoria Main Rd}/{N1}
+johannesburg-2|-25.884951599999997,28.1669104||Keep {right} to continue on {Ben Schoeman Fwy}/{Pretoria Main Rd}
+johannesburg-2|-25.870783799999998,28.1704388||Continue onto {Ben Schoeman Fwy}/{Pretoria Main Rd}/{N14}
+johannesburg-2|-25.788321699999997,28.18886|L|Take exit {335} for {M7}/{Eeufees Road} toward {Pretoria}
+johannesburg-2|-25.7830463,28.188647099999997||Turn {right} onto {Eeufees Rd}/{M7}
+johannesburg-2|-25.7813534,28.1925878||Use the left lane to take the ramp onto {Christina De Wit Ave}/{M18}
+johannesburg-2|-25.773638599999998,28.1960429||Use the middle 2 lanes to continue on {Christina De Wit Ave}
+johannesburg-2|-25.771355399999997,28.197606399999998||Continue straight onto {Elandspoort St}
+johannesburg-2|-25.760428899999997,28.199824||Continue onto {Steve Biko Rd}/{M5}
+johannesburg-2|-25.7438909,28.203699999999998||Turn {right} onto {Madiba St}
+johannesburg-2|-25.743596,28.2080359||Turn {left} onto {Government Ave}
+johannesburg-2|-25.7405717,28.208143||Continue straight onto {Fairview Ave}
+johannesburg-2|-25.740419,28.2153472||Turn {left} to stay on {Fairview Ave}
+johannesburg-2|-25.7398805,28.2121657||Keep {left} to stay on {Fairview Ave}
+m25-1|meta|64270|2806|1
+m25-1|51.4719867,-0.4896828||Head {south} on {Wellington Rd}
+m25-1|51.469557300000005,-0.49016790000000005||{Wellington Rd} turns slightly {right} and becomes {Wayfarer Rd}
+m25-1|51.473394400000004,-0.4931061||Use the left lane to continue on {Welland Rd}
+m25-1|51.4740599,-0.49281||Use the left lane to keep {left}
+m25-1|51.474578799999996,-0.4941995||At {Terminal 5 Roundabout}, take the {1st} exit onto the {M25} ramp to {M25}
+m25-1|51.473714099999995,-0.5008924||Slight {left} onto the {M25(S)} ramp to {M3}/{M23}/{M20}/{Staines}/{Gatwick Arpt}/{Dartford}/{Terminal 5 Spur}
+m25-1|51.4623397,-0.514932||Merge onto {M25}
+m25-1|51.2650718,-0.1397051||Keep {left}, follow signs for {M23 (S)}/{Brighton}/{Gatwick Airport}
+m25-1|51.2585011,-0.1253963||Use the right lane to take the ramp onto {M23}
+m25-1|51.1625259,-0.132192|L|At junction {9}, exit toward {Gatwick Arpt}
+m25-1|51.1591464,-0.13353869999999998||At {Gatwick Interchange}, take the {2nd} exit onto {M23} heading to {Gatwick Arpt}/{Redhill}/{A23}
+m25-1|51.1592496,-0.1536505||At {Airport Way Roundabout E}, take the {2nd} exit onto {Airport Way}
+m25-1|51.162115199999995,-0.1715552||Turn {left} toward {Gatwick Way}
+m25-1|51.1619155,-0.1722495||Turn {left} onto {Gatwick Way}
+m25-1|51.1608757,-0.17087570000000002||Turn {left} onto {Perimeter Rd N}
+m25-1|51.159081799999996,-0.1643734||Turn {left} toward {London Rd}/{A23}
+m25-1|51.1593205,-0.1638806||Use the left lane to turn {right} onto {London Rd}/{A23}
+birmingham-1|meta|24794|1586|0
+birmingham-1|52.452559099999995,-1.7324669||Exit the parking lot toward {Ambassador Rd}
+birmingham-1|52.452479,-1.7303467||Use the right lane to turn {left} onto {Ambassador Rd}
+birmingham-1|52.4529351,-1.7309222000000002||Keep {right} to stay on {Ambassador Rd}
+birmingham-1|52.453395,-1.7308721000000002||{Ambassador Rd} turns {right} and becomes {Comet Rd}
+birmingham-1|52.4536774,-1.7297287||{Comet Rd} turns {right} and becomes {Herald Rd}
+birmingham-1|52.452559699999995,-1.7289930999999998||Continue onto {Vanguard Rd}
+birmingham-1|52.4495094,-1.7300316999999998||Merge onto {Airport Way}
+birmingham-1|52.4468405,-1.7300053||At the roundabout, take the {3rd} exit onto the {A45} ramp to {M42}/{M6}/{M1}/{M40}/{M5}/{Coventry}
+birmingham-1|52.444364199999995,-1.7267445||Merge onto {Coventry Rd}/{A45}
+birmingham-1|52.4448961,-1.7150657999999999||Use the left lane to take the {M42} ramp to {M6}/{M1}/{M40}/{M5}/{N.E.C}
+birmingham-1|52.445436099999995,-1.7115258||At {Bickenhill Interchange}, take the {2nd} exit onto the {M42} ramp to {M1}/{M6}/{London}/{Lichfield}/{Tamworth}
+birmingham-1|52.448620600000005,-1.7091904||Use the right lane to take the ramp onto {M42}
+birmingham-1|52.449323,-1.7089012||Merge onto {M42}
+birmingham-1|52.472997899999996,-1.7115415|L|At junction {7}, take the {M6(N)} exit to {Birmingham(C&N)}
+birmingham-1|52.4791056,-1.7168959||Use the right lane to take the ramp onto {M6}
+birmingham-1|52.5090909,-1.8616701000000002|L|Take the {A38(M)}/{A38} exit toward {B'ham(C)}/{B'ham(NE)}
+birmingham-1|52.5097975,-1.8639775||Keep {left}, follow signs for {A 38}/{Birmingham} and merge onto {A38(M)}
+birmingham-1|52.4902071,-1.8893891999999999||Continue onto {Aston Express Way}/{A38}
+birmingham-1|52.4891738,-1.8901298999999998||Keep {right} to continue on {Aston Express Way}/{Lancaster Circus Flyover}/{A38}
+birmingham-1|52.4770682,-1.9028775|L|Use the 2nd from the left lane to take the exit toward {New Street}
+birmingham-1|52.4766737,-1.9022453||Continue onto {Suffolk Street Queensway}
+birmingham-1|52.476125499999995,-1.9015651||Turn {left} onto {Suffolk Pl}
+birmingham-1|52.476314599999995,-1.9011099000000002||Turn {right} onto {John Bright St}
+birmingham-1|52.4759514,-1.9007783||{John Bright St} turns {left} and becomes {Station St}
+birmingham-1|52.476495,-1.8997908999999997||Turn {left} onto {Hill St}
+birmingham-1|52.4771972,-1.9005896999999998||Turn {right}
+berlin-1|meta|29085|2189|1
+berlin-1|52.3649869,13.5099457||Head {southeast} on {Melli-Beese-Ring}
+berlin-1|52.3640415,13.516898999999999||Continue straight onto {Schönefelder Allee}
+berlin-1|52.374015899999996,13.548089399999999||Use the left 2 lanes to merge onto {A113} via the ramp to {Hamburg}/{Berlin-Zentrum}
+berlin-1|52.378386199999994,13.542920899999999||Merge onto {A113}
+berlin-1|52.463675300000006,13.449595900000002||Continue onto {A100}
+berlin-1|52.46272150000001,13.438378499999999||Continue onto {A100}
+berlin-1|52.4693306,13.389645199999999|R|Take exit {Tempelhofer Damm} toward {B96}
+berlin-1|52.470061799999996,13.3857412||Use the right 2 lanes to turn {right} onto {Tempelhofer Damm}/{B96}
+berlin-1|52.4980556,13.389111999999999||Turn {left} onto {Hallesches Ufer}/{B96}
+berlin-1|52.5050494,13.3722292||Use the right 2 lanes to turn {right} to stay on {B96} (signs for {Prenzlauer Berg}/{Wedding}/{Hauptbahnhof})
+berlin-1|52.523393399999996,13.369735499999999|L|Use the left lane to take the exit toward {A100}/{Prenzlauer Berg}/{Hauptbahnhof}
+berlin-1|52.5258923,13.367960199999999||Turn {left} onto {Invalidenstraße}
+berlin-1|52.5254408,13.3657065||Turn {left} onto {Clara-Jaschke-Straße}
+berlin-1|52.523297899999996,13.366233099999999||{Clara-Jaschke-Straße} turns {left} and becomes {Bertha-Benz-Straße}
+berlin-1|52.523275299999995,13.3682483||Turn {left} onto {Ella-Trebe-Straße}
+munich-1|meta|41289|2514|0
+munich-1|48.354182699999996,11.7739069||Head {northeast}
+munich-1|48.355969699999996,11.7745996||Continue onto {Flughafen Nordring}
+munich-1|48.3593142,11.7866196|R|Take the exit toward {Terminal 2}
+munich-1|48.359431199999996,11.7888744||At the roundabout, take the {3rd} exit onto the {Flughafen Nordring} ramp to {Terminal 1}/{A92}/{München}/{Freising}
+munich-1|48.359368499999995,11.7831166||Use the right 2 lanes to take the ramp to {Tankstelle}/{München}/{Alle Richtungen}/{Freising}
+munich-1|48.35883270000001,11.7790815||Merge onto {Flughafen Nordring}
+munich-1|48.352529499999996,11.760743999999999||Continue onto {Zentralallee}
+munich-1|48.3480827,11.723133599999999||Merge onto {A92}
+munich-1|48.3236329,11.6359306|R|Use the right 2 lanes to take the exit toward {A9}
+munich-1|48.321769499999995,11.6316489||Use the left 2 lanes to merge onto {A9} via the ramp to {Salzburg}/{München}/{Messe/ICM}
+munich-1|48.232565799999996,11.6348778||Use the left 3 lanes to turn slightly {left} to stay on {A9} (signs for {München}/{Stuttgart}/{Lindau})
+munich-1|48.1776635,11.594609||Use the left 2 lanes to take the ramp to {Mittlerer Ring O}/{Messe / ICM}
+munich-1|48.1757977,11.592176799999999||Merge onto {Schenkendorfstraße}/{B2R}
+munich-1|48.157967899999996,11.6029134|R|Take the exit toward {Am Tucherpark}
+munich-1|48.1557119,11.6024841||Continue onto {Ifflandstraße}
+munich-1|48.1518014,11.599395399999999||Keep {left} to stay on {Ifflandstraße}
+munich-1|48.149654,11.5975284||Continue onto {Widenmayerstraße}
+munich-1|48.1480697,11.5960834||Continue onto {Emil-Riedel-Straße}
+munich-1|48.1450765,11.5934964||Continue onto {Oettingenstraße}
+munich-1|48.142329499999995,11.592182399999999||Use the 2nd from the right lane to turn {right} onto {Prinzregentenstraße}
+munich-1|48.1439107,11.5844612||Continue onto {Altstadtring-Tunnel}
+munich-1|48.1456776,11.5768579||Continue onto {Oskar-von-Miller-Ring}
+munich-1|48.1456544,11.5760784||Continue onto {Gabelsbergerstraße}
+munich-1|48.1456489,11.5752732||Use the 2nd from the left lane to turn slightly {left} onto {Oskar-von-Miller-Ring}
+munich-1|48.1435124,11.5736159||Continue onto {Maximilianspl.}/{Platz d. Opfer des Nationalsozialismus}
+munich-1|48.1413586,11.5688622||Continue onto {Lenbachpl.}
+munich-1|48.140646,11.5677041||Keep {left} to continue toward {Karlsplatz}
+munich-1|48.140496399999996,11.5664196||Continue onto {Karlsplatz}
+munich-1|48.1393248,11.5651225||Continue onto {Sonnenstraße}
+munich-1|48.1374062,11.5647384||Make a {U-turn} at {Schwanthalerstraße}
+munich-1|48.137929299999996,11.5653691||Turn {right} onto {Herzogspitalstraße}
+munich-1|48.1375299,11.569069599999999||Continue onto {Altheimer Eck}
+munich-1|48.137381999999995,11.5712478||Continue onto {Färbergraben}
+munich-1|48.1362567,11.572763499999999||Continue onto {Rosental}
+munich-1|48.1357613,11.573444799999999||Turn {left} onto {Rindermarkt}
+munich-1|48.1362187,11.574708500000002||Turn {left}
+munich-1|48.136423199999996,11.574571599999999||Turn {right}
+lyon-1|meta|38307|2028|1
+lyon-1|45.7218914,5.080573600000001||Head toward {Rue du Danemark}
+lyon-1|45.722497,5.0786749||Merge onto {Rue du Danemark}
+lyon-1|45.7222229,5.0763158||Merge onto {Rue de France}
+lyon-1|45.723075099999996,5.0731985||Use the 2nd from the right lane to stay on {Rue de France}
+lyon-1|45.7221998,5.0697901||Use the middle lane to stay on {Rue de France}
+lyon-1|45.7173807,5.0700498||At the roundabout, take the {2nd} exit toward {Chambéry}/{Grenoble}/{Lyon}/{St Bonnet de Mure}/{Colombier-Saugnieu}/{Crémieu}
+lyon-1|45.703865,5.0718342||Use the left lane to keep {left}
+lyon-1|45.6886934,5.0599105||Use the left lane to merge onto {A432}
+lyon-1|45.675913099999995,5.0527745||Use the left 2 lanes to merge onto {A43} toward {Marseille}/{St Étienne}/{Lyon}
+lyon-1|45.6994384,4.973906599999999||Use the right 2 lanes to merge onto {A46} toward {Marseille}/{Z.I. Lyon Sud-Est}
+lyon-1|45.6672717,4.9262777|R|Take exit {14} for {D301} toward {Vénissieux}/{Corbas}/{Z.I. Lyon Sud-Est}/{Montmartin}
+lyon-1|45.667743099999996,4.9179194||Continue onto {D301}
+lyon-1|45.683236799999996,4.8527229|R|Take the exit onto {A7} toward {Lyon}/{Pierre-Bénite}
+lyon-1|45.7469959,4.829451499999999|L|Use the left lane to take exit {1.2-Lyon-Centre} toward {Quai du Dr Gailleton}
+lyon-1|45.7494984,4.8313654999999995||Continue onto {Quai du Dr Gailleton}
+lyon-1|45.754213199999995,4.8347033999999995||Use the 2nd from the right lane to turn slightly {right} to stay on {Quai du Dr Gailleton}
+lyon-1|45.7572135,4.836895999999999||Turn {left} onto {Pont de la Guillotière}
+lyon-1|45.757619299999995,4.835376999999999||Continue onto {Rue de la Barre}
+lyon-1|45.757914799999995,4.8343231||Continue onto {Pl. Bellecour}
+paris-3|meta|62292|3223|0
+paris-3|49.003840399999994,2.5710151999999997||Head {east}
+paris-3|49.0054322,2.6000246||Keep {left}
+paris-3|49.0090036,2.6089998999999997||Use the right lane to take the {A104} ramp to {D212}/{A1}/{A3}/{Paris}/{Marne la V.}/{Soissons}/{Meaux}/{Mitry-Mory}/{Tremblay en France}
+paris-3|49.009443499999996,2.6134351||Merge onto {N1104}
+paris-3|49.0043332,2.6265579|R|Take exit {102} for {D84} toward {Juilly}/{Tremblay-en-France}
+paris-3|49.0026813,2.6299789000000002||At the roundabout, take the {1st} exit onto {D84}
+paris-3|48.991304799999995,2.5997106||Turn {left} to stay on {D84}
+paris-3|48.982942800000004,2.6077532||Continue onto {D9}
+paris-3|48.971311799999995,2.5863628999999997||At the roundabout, take the {3rd} exit onto {D309} heading to {A104}/{Villeparisis-Gare}
+paris-3|48.9637521,2.6044335||At the roundabout, take the {3rd} exit onto {D84} heading to {A104}/{Dammartin en Goële}/{Mitry - Bourg}
+paris-3|48.9651725,2.6059421||At the roundabout, take the {1st} exit onto the {A104} ramp to {Lagny s/ Marne}/{Marne la Vallée}/{Villeparisis-Centre}
+paris-3|48.964557299999996,2.6101460999999997||Merge onto {A104}
+paris-3|48.8353691,2.6651685||Use the right 2 lanes to merge onto {A4} toward {A104}/{A5}/{Lyon}/{Paris}/{Val Maubuée Sud}/{Z.A. Pariest}
+paris-3|48.826934200000004,2.4674122||Keep {left} to continue on {A4}/{A86}
+paris-3|48.8191956,2.4580960999999997|R|Use the right 2 lanes to take the exit toward {A6}/{A10}/{Bordeaux-Nantes}/{Versailles}/{Créteil}/{Maisons-Alfort}
+paris-3|48.8118062,2.4489467||Continue onto {A86}
+paris-3|48.757227099999994,2.3839162|R|Take exit {25} toward {Aéroport Orly}/{Rungis}/{Chevilly Larue}/{Ctre Commercial Ral}/{Sénia}
+paris-3|48.753922599999996,2.3679874|R|Exit onto {Av. de Fontainebleau}/{D7} toward {Aéroport Orly}
+paris-3|48.7461833,2.3664354999999997||Continue onto {Pont 11}/{N7}
+paris-3|48.7394755,2.3638358||Use the right lane to take the ramp to {Aéroport Orly}
+paris-3|48.738051999999996,2.36419||Merge onto {A106}
+paris-3|48.734855599999996,2.3655247||Continue onto {Av. de l'Aéroport}
+paris-3|48.7319193,2.3661885||Continue onto {Av. Ouest}
+paris-3|48.729895899999995,2.3649399||Continue straight to stay on {Av. Ouest}
+paris-3|48.7295258,2.3628327||Continue straight to stay on {Av. Ouest}
+amsterdam-1|meta|23705|1935|0
+amsterdam-1|52.3080959,4.7619||Head toward {Koepelstraat}
+amsterdam-1|52.3079275,4.761779199999999||Turn {right} onto {Koepelstraat}
+amsterdam-1|52.305738000000005,4.7567113||Continue onto {Handelskade}
+amsterdam-1|52.3036823,4.7517464||Turn {right} onto {Westelijke Randweg}
+amsterdam-1|52.3081951,4.7508345||Slight {left}
+amsterdam-1|52.3229508,4.7639925||Merge onto {A4}
+amsterdam-1|52.337219999999995,4.8470759||Continue onto {A10}
+amsterdam-1|52.3353336,4.937577|R|Use the 2nd from the right lane to take exit {12} for {s-112} toward {Amsterdam-Centrum}/{Amsterdam-Zuidoost}/{Duivendrecht}/{Diemen-Zuid}
+amsterdam-1|52.3360359,4.9429228||Use the left 2 lanes to take the {s112} ramp to {Centrum}
+amsterdam-1|52.336215900000006,4.943417999999999||Use any lane to turn {left} onto {Gooiseweg}/{S112}
+amsterdam-1|52.3484031,4.9193516||At {Prins Bernhardplein}, take the {1st} exit onto {Wibautstraat}/{S112}
+amsterdam-1|52.3600796,4.9087888||Continue onto {Rhijnspoorplein}/{Weesperpoort}
+amsterdam-1|52.360742599999995,4.9083271||Continue onto {Weesperplein}
+amsterdam-1|52.362295599999996,4.9074224||Continue onto {Weesperstraat}
+amsterdam-1|52.366196300000006,4.9050118||Continue onto {Jonas Daniël Meijerplein}
+amsterdam-1|52.367577,4.9041808||{Jonas Daniël Meijerplein} turns slightly {left} and becomes {Mr. Visserplein}
+amsterdam-1|52.3679401,4.9036282||Turn {left} onto {Waterlooplein}
+amsterdam-1|52.3666124,4.9014704||Continue onto {Blauwbrug}
+amsterdam-1|52.3662967,4.9003233999999996||Turn {right} onto {Amstel}
+amsterdam-1|52.367278899999995,4.8936746||Merge onto {Rokin}
+amsterdam-1|52.3726912,4.8930785||Continue onto {Dam}
+amsterdam-1|52.3733024,4.893463||Continue onto {Damrak}
+amsterdam-1|52.376958699999996,4.8984805||{Damrak} turns slightly {right} and becomes {Prins Hendrikkade}
+madrid-1|meta|28423|2202|1
+madrid-1|40.490996599999995,-3.5936320999999993||Head {north} on {Aeropuerto Barajas}
+madrid-1|40.4961962,-3.5981763||Slight {right} to merge onto {R-2} toward {M-40}
+madrid-1|40.508427999999995,-3.5995515999999994||Merge onto {R-2}
+madrid-1|40.4981916,-3.6419745|R|Take exit {1} to merge onto {M-40} toward {M-607}/{Colmenar Viejo}/{M-30}/{A-6}/{A-5}
+madrid-1|40.4801891,-3.7485424|R|Take exit {51} toward {M-30}/{Madrid}/{Centro}
+madrid-1|40.470669199999996,-3.7505941||Use the left 2 lanes to merge onto {M-30} via the ramp to {A-6}/{A Coruña}/{A-5}/{A-42}/{A-4}
+madrid-1|40.4406714,-3.7389901999999995|R|Take exit {20} for {M-500} toward {Av. Valladolid}/{P.° Pintor Rosales}/{Cª Castilla}
+madrid-1|40.4364208,-3.7361516999999997||Continue onto {Ctra. el Pardo}/{M-500}
+madrid-1|40.4344025,-3.7347633999999994||Turn {right} onto {M-500}
+madrid-1|40.4340595,-3.7344001999999996||Continue onto {P.º de Ruperto Chapí}
+madrid-1|40.4325763,-3.7271834999999998||Continue onto {P.º de Camoens}
+madrid-1|40.4296564,-3.7243358||At the roundabout, take the {2nd} exit onto {C. de Francisco y Jacinto Alcántara}
+madrid-1|40.4288052,-3.7219208999999993||Use the right 2 lanes to turn {right} onto {P.º del Pintor Rosales}
+madrid-1|40.425273399999995,-3.7171672||Continue onto {C. de Ferraz}
+madrid-1|40.4230794,-3.7144462000000003||Continue onto {Túnel}
+madrid-1|40.421927100000005,-3.7130744||Continue straight onto {C. de Bailén}
+madrid-1|40.4150546,-3.7135105999999998||Turn {left} onto {Calle Mayor}
+rome-1|meta|30435|2010|0
+rome-1|41.7950154,12.250986099999999||Exit the parking lot toward {Via Leonardo da Vinci}
+rome-1|41.7947406,12.250489||Keep {right} to continue toward {Via Leonardo da Vinci}
+rome-1|41.794253499999996,12.2499287||Turn {right} onto {Via Leonardo da Vinci}
+rome-1|41.7923368,12.2492986||Use the left lane to stay on {Via Leonardo da Vinci}
+rome-1|41.7914343,12.250738799999999||Use the left 2 lanes to take the ramp to {Roma}
+rome-1|41.7912746,12.2537799||Merge onto {Via Mario de Bernardi}/{Roma - Fiumicino}
+rome-1|41.787282499999996,12.2668626||Continue onto {A91}
+rome-1|41.8412789,12.4740784|R|Take the exit toward {V.Le C. Colombo Centro}
+rome-1|41.839746399999996,12.4742903||Merge onto {Via Cristoforo Colombo}
+rome-1|41.8479503,12.4818834||Slight {left} toward {Via Cristoforo Colombo}
+rome-1|41.8481494,12.4819504||Merge onto {Via Cristoforo Colombo}
+rome-1|41.8723913,12.4965824||Keep {left} to continue toward {Largo Terme di Caracalla}
+rome-1|41.8731419,12.496644499999999||Continue onto {Largo Terme di Caracalla}
+rome-1|41.874305199999995,12.4967601||Continue onto {Viale delle Terme di Caracalla}
+rome-1|41.8800331,12.4962406||Continue onto {Via Druso}
+rome-1|41.8821494,12.4979861||Continue onto {L.go dell'Amba Aradam}
+rome-1|41.882585,12.4985857||{L.go dell'Amba Aradam} turns {right} and becomes {Via della Ferratella in Laterano}
+rome-1|41.8834328,12.503162099999999||Turn {left} onto {Via dei Laterani}
+rome-1|41.885641199999995,12.502939399999999||Turn {left} onto {Via dell'Amba Aradam}
+rome-1|41.883229199999995,12.4995307||Continue onto {L.go dell'Amba Aradam}
+rome-1|41.882444199999995,12.498377||Turn {right} onto {Via della Navicella}
+rome-1|41.8857049,12.4954407||Continue onto {Largo della Sanità Militare}
+rome-1|41.886192,12.495174700000002||Continue onto {Via Claudia}
+rome-1|41.889282,12.4934531||{Via Claudia} turns {left} and becomes {Via Celio Vibenna}
+toronto-1|meta|32827|1623|0
+toronto-1|43.6814961,-79.61104189999999||Head {east} on {N Star Rd}
+toronto-1|43.683541999999996,-79.6097035||Use the right 2 lanes to take the {ON-409} ramp to {ON-401}/{ON-427}
+toronto-1|43.6896456,-79.6121234||Continue onto {ON-409}
+toronto-1|43.7062379,-79.55607789999999|R|Use the right 2 lanes to take the exit toward {Collectors}/{Collectrices}/{Weston Rd.}/{Black Creek Dr.}
+toronto-1|43.708976899999996,-79.5524678||Merge onto {ON-401 E}
+toronto-1|43.717480599999995,-79.5053607|L|Use the left 2 lanes to take the {Express} exit
+toronto-1|43.7189179,-79.4981251||Merge onto {ON 401 Express}
+toronto-1|43.7710228,-79.30102219999999|R|Use the right 2 lanes to take the exit toward {Kennedy Rd.}/{Brimley Rd. S.}/{McCowan Rd.}
+toronto-1|43.7718639,-79.2964896||Merge onto {ON-401 E}
+toronto-1|43.7778747,-79.26979659999999||Slight {right} (signs for {Brimley Rd})
+toronto-1|43.7772936,-79.2640057||Merge onto {Brimley Rd}
+toronto-1|43.773435,-79.26242839999999||Turn {left} onto {Triton Rd}
+toronto-1|43.7741208,-79.2604144||Turn {right}
+mexico-1|meta|16271|1788|0
+mexico-1|19.4359054,-99.0825709||Head {northeast} on {Av. Capitán Carlos León}
+mexico-1|19.438454,-99.078031||Turn {left} toward {Av. Capitán Carlos León}
+mexico-1|19.4388212,-99.0782225||Merge onto {Av. Capitán Carlos León}
+mexico-1|19.4377927,-99.0800341||Turn {right} onto {C. Quetzalcóatl}
+mexico-1|19.4384837,-99.0859607||Use the left lane to turn {right} onto {Av. Río Consulado}
+mexico-1|19.4429874,-99.0857853||Use the left lane to merge onto {Cto. Interior}
+mexico-1|19.4509656,-99.0921841||Keep {left} to stay on {Cto. Interior}
+mexico-1|19.4639885,-99.1470362||Use the left 3 lanes to turn slightly {left} to stay on {Cto. Interior}
+mexico-1|19.4329778,-99.17195219999999|R|Take exit {18} toward {P de la Reforma}/{Eje 3 Pte}/{Thiers}
+mexico-1|19.4327684,-99.1722343||Merge onto {Cto. Interior Melchor Ocampo}
+mexico-1|19.431725099999998,-99.17291159999999||Turn {right} onto {C. Copérnico}
+mexico-1|19.4310516,-99.17587929999999||Use any lane to turn {left} onto {Av. Thiers}/{Eje 3 Pte}
+mexico-1|19.4251131,-99.17142079999999||Turn {left} onto {Av. P.º de la Reforma}
+saopaulo-1|meta|28977|2158|1
+saopaulo-1|-23.4366828,-46.466499000000006||Head toward {Av. Srg. da Aeronáutica Damião Lins de Vasconcelos}
+saopaulo-1|-23.4479108,-46.472150199999994||Continue onto {Av. Monteiro Lobato}
+saopaulo-1|-23.4581728,-46.4922402|R|Exit onto {Av. Natalia Zarif}
+saopaulo-1|-23.4558501,-46.4912323||Use the right lane to take the ramp to {BR-116}/{Dutra}/{SP-070}/{Ayrton Senna}
+saopaulo-1|-23.456078899999998,-46.4905968||Merge onto {BR-610}
+saopaulo-1|-23.458095399999998,-46.4909853||Use the left lane to take the ramp onto {BR-116}
+saopaulo-1|-23.4639486,-46.496623899999996||Merge onto {BR-116}
+saopaulo-1|-23.5090207,-46.572800099999995|R|Take exit {229} toward {Av. Salim F. Maluf}/{SP-150}/{Anchieta}/{SP-160}/{Imigrantes}
+saopaulo-1|-23.5192118,-46.5827277||Continue straight
+saopaulo-1|-23.525992000000002,-46.5885566||Continue straight
+saopaulo-1|-23.5278144,-46.5918475||Merge onto {Av. Morvan Dias de Figueiredo}
+saopaulo-1|-23.5183167,-46.6216666||Continue straight to stay on {Av. Morvan Dias de Figueiredo}
+saopaulo-1|-23.518443899999998,-46.6270821||Use the right lane to stay on {Av. Morvan Dias de Figueiredo}
+saopaulo-1|-23.5183237,-46.628412999999995||Continue onto {Av. Assis Chateaubriand}
+saopaulo-1|-23.518134099999997,-46.6303883||Use the right lane to take the ramp onto {Corredor Norte-Sul}/{Pte. Senador Romeu Tuma}
+saopaulo-1|-23.5234007,-46.63084870000001||Slight {left} onto {Av. Santos Dumont}
+saopaulo-1|-23.5282798,-46.6315604||Use the right 3 lanes to turn slightly {right} onto {Corredor Norte-Sul}/{Av. Santos Dumont}
+saopaulo-1|-23.5335824,-46.633208499999995||Use the left lane to take the ramp to {Anhangabaú}
+saopaulo-1|-23.534411199999997,-46.633391599999996||Slight {left} to merge onto {Corredor Norte-Sul}
+saopaulo-1|-23.5345394,-46.6333462||Merge onto {Corredor Norte-Sul}
+saopaulo-1|-23.5481683,-46.6387724|R|Take the {Av. 9 de Julho} exit toward {Bela Vista}/{Jardins}
+saopaulo-1|-23.552284699999998,-46.647418599999995||Use the left 2 lanes to turn slightly {left} onto {Viaduto Dr. Plínio de Queirós}
+saopaulo-1|-23.558021099999998,-46.6533346||Use the right lane to merge onto {Av. Nove de Julho}
+stockholm-1|meta|42657|2129|1
+stockholm-1|59.650632099999996,17.9300735||Head {southwest} on {Nordanleden}
+stockholm-1|59.64961449999999,17.9303906||At the roundabout, take the {2nd} exit
+stockholm-1|59.64981950000001,17.9337824||At the roundabout, take the {1st} exit onto {Nordanleden}
+stockholm-1|59.6278454,17.9202042||Continue onto {Route 273}
+stockholm-1|59.6204969,17.9073991||Use the left 2 lanes to merge onto {E4} toward {Stockholm}/{E18}
+stockholm-1|59.6106499,17.899178799999998||Merge onto {E4}
+stockholm-1|59.3568357,18.0321814|R|Use the 2nd from the right lane to take exit {164} toward {E20}
+stockholm-1|59.3548999,18.0353209||Use the 2nd from the right lane to take the ramp to {Norrtull}
+stockholm-1|59.351552299999994,18.0420061||Slight {right} to merge onto {E20}
+stockholm-1|59.3467997,18.030050199999998|R|Take the exit toward {Stockholm C}/{Södermalm}
+stockholm-1|59.345444900000004,18.028029999999998||Continue onto {Klarastrandsleden}
+stockholm-1|59.32962389999999,18.054330699999998|R|Take the exit toward {Centrum}
+stockholm-1|59.3285888,18.057322199999998||Continue onto {Klarastrandsleden}
+stockholm-1|59.3284631,18.0611691||Turn {left} onto {Vasagatan}
+stockholm-1|59.3297501,18.0601837||Turn {left} onto {Centralplan}
+stockholm-1|59.329616599999994,18.05972||Turn {right} to stay on {Centralplan}
+warsaw-1|meta|13591|1302|0
+warsaw-1|52.1700489,20.9731657||Head toward {Żwirki i Wigury}
+warsaw-1|52.168619,20.9744057||Merge onto {Żwirki i Wigury}
+warsaw-1|52.1681896,20.9770741||Use the left 2 lanes to continue on {Żwirki i Wigury}/{DW634}
+warsaw-1|52.1712232,20.978479999999998||Keep {left} to stay on {Żwirki i Wigury}/{DW634}
+warsaw-1|52.183353499999996,20.9789759||At the roundabout, take the {1st} exit and stay on {Żwirki i Wigury}/{DW634}
+warsaw-1|52.215890699999996,20.9899149||Use the 2nd from the right lane to turn slightly {right} onto {Wawelska}
+warsaw-1|52.2168536,21.0004681||Use the left 2 lanes to turn slightly {left} to stay on {Wawelska}
+warsaw-1|52.2171515,21.005077399999998||Continue onto {Aleja Armii Ludowej}
+warsaw-1|52.2240815,21.043051||Continue onto {Most Łazienkowski}
+warsaw-1|52.2263239,21.0540392||Continue onto {Aleja Stanów Zjednoczonych}
+warsaw-1|52.226631499999996,21.0555083||Use the right 2 lanes to turn {right} onto the {DK61} ramp to {Augustów}/{Praga Północ}
+warsaw-1|52.226017899999995,21.0552192||Merge onto {Wał Miedzeszyński}/{DW801}
+warsaw-1|52.2408365,21.0406302||Turn {right} onto {Sokola}
+warsaw-1|52.243204899999995,21.0428572||Turn {right}
+warsaw-1|52.242717999999996,21.047693400000004||Turn {right}
+warsaw-1|52.2405316,21.0485984||Turn {right}

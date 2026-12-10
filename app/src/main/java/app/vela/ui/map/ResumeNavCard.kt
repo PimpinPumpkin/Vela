@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.vela.R
 import app.vela.ui.SheetPalette
+import app.vela.ui.dpadHighlight
 import app.vela.ui.theme.isAppInDarkTheme
 
 /**
@@ -43,7 +45,8 @@ internal fun BoxScope.ResumeNavCard(label: String, vm: MapViewModel) {
             .navigationBarsPadding()
             .padding(16.dp)
             .widthIn(max = RESUME_CARD_MAX_DP.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .coversMap(), // docs/dpad.md, map keys
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -51,9 +54,9 @@ internal fun BoxScope.ResumeNavCard(label: String, vm: MapViewModel) {
                 style = MaterialTheme.typography.titleMedium,
             )
             Row(Modifier.align(Alignment.End).padding(top = 8.dp)) {
-                TextButton(onClick = vm::dismissResume) { Text(stringResource(R.string.mapscreen_dismiss)) }
+                TextButton(onClick = vm::dismissResume, modifier = Modifier.dpadHighlight(CircleShape)) { Text(stringResource(R.string.mapscreen_dismiss)) }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = vm::resumeNav) { Text(stringResource(R.string.mapscreen_resume)) }
+                Button(onClick = vm::resumeNav, modifier = Modifier.dpadHighlight(CircleShape)) { Text(stringResource(R.string.mapscreen_resume)) }
             }
         }
     }

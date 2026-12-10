@@ -256,7 +256,6 @@
     <string name="settings_trip_batch_left_out">Tħallew barra għax huma iqsar mid-distanza tat-tqassira: %1$d. Jista jkun li distanza iżgħar żżommhom.</string>
     <string name="settings_trip_batch_none">Kull vjaġġ magħżul huwa iqsar mid-distanza tat-tqassira, allura m\'għad fadal xejn biex tħabbar. Ipprova waħda iżgħar.</string>
     <string name="settings_trip_batch_confirm">Ħabbar iż-żipp</string>
-    <string name="settings_trip_batch_share_full">Ħabbar it-traċċi sħaħ</string>
     <string name="settings_trip_batch_saved">It-traċċi sħaħ issejvjaw</string>
     <string name="settings_name_trips">Semmi kull vjaġġ meta tiġi ssejvjata</string>
     <string name="settings_name_trips_hint">Meta sewqa rrikordjata tispiċċa, Vela ssaqsik xi trid ssemiha. Mitfija għall-ewwel; tista\' dejjem tbiddel l-isem ta\' vjaġ- iktar tard fil-lista l\'isfel.</string>

@@ -3,9 +3,10 @@
 ## What you see
 
 Nothing, when it works. The offline map, the places on it, offline routing and search, speed
-limits, stop signs, the camera layer and UK fuel prices come from files this repository builds and
-hosts as GitHub release assets. They are rebuilt on a schedule. A phone picks up a new build by streaming it, by
-patching a file it downloaded, or by offering Update on a region in Settings > Offline maps.
+limits, stop signs, the camera layer, toll prices and UK fuel prices come from files this
+repository builds and hosts as GitHub release assets. They are rebuilt on a schedule. A phone
+picks up a new build by streaming it, by patching or replacing a file it downloaded, or by
+offering Update on a region in Settings > Offline maps.
 
 While a downloaded region updates, the card shows one of three states:
 
@@ -18,7 +19,8 @@ While a downloaded region updates, the card shows one of three states:
 ## Where the data comes from
 
 Each dataset has its own release and manifest and is rebuilt without an app update. The files
-exist nowhere else, so nothing may delete these releases ([chapter 12](12-releases.md)).
+exist nowhere else, so nothing may delete these releases
+([chapter 12](12-releases.md#the-other-releases-are-data-hosting)).
 
 | Dataset | Built from | Release, manifest | Rebuilt (schedule job) | How a phone gets a new build |
 | --- | --- | --- | --- | --- |
@@ -41,8 +43,11 @@ Not in the table:
 
 - Speech models (`asr-models`) and Piper voices (sherpa-onnx's own `tts-models` release) are
   fixed files.
-- `tts-runtime`, `obf-tools` and `cronet-runtime` hold build inputs. `cronet-build.yml` adds the
-  current Chrome for Android stable to `cronet-runtime` every Monday at 06:20 UTC.
+- `tts-runtime`, `obf-runtime`, `obf-tools` and `cronet-runtime` hold build inputs.
+  `cronet-build.yml` adds the current Chrome for Android stable to `cronet-runtime` every Monday
+  at 06:20 UTC.
+- `painted-roads` holds one developer test bake of road markings
+  (`scripts/bake-painted-roads.sh`), read only behind an adb dial.
 - `routing-graphs` holds the retired GraphHopper graphs. Nothing rebuilds it and no current
   build reads it; it stays hosted for old app versions. A current build deletes old graphs at
   first launch (`LegacyGraphs.purge`).
@@ -66,14 +71,17 @@ places catalog leaves them out. A workflow matrix holds at most
 256 jobs, so the catalog bakes in halves or sets.
 
 Each manifest URL has a Gradle override for local testing (`-PplacesManifestUrl` and the rest,
-in `app/build.gradle.kts`).
+in `app/build.gradle.kts`). The signed remote settings can move any of them, or every file under
+the releases at once, without an app update
+([SPEC 11.4](../../SPEC.md#114-the-projects-own-links)).
 
 ## How it is decided
 
 ### One bake at a time
 
 The bakes have no schedules of their own. They share the repository's 1,000 GitHub API requests
-an hour with CI, and overlapping bakes failed the app releases and each other with HTTP 403.
+an hour with CI, and overlapping bakes would spend them and fail the app releases and each other
+with HTTP 403.
 `bake-conductor.yml` runs hourly at :05 (`scripts/bake-conductor.py`) over
 `tools/bake-schedule.json`. Each hour it:
 
@@ -89,20 +97,21 @@ The conductor's run never fails. Its record is `state.json` on the `bake-conduct
 A bake started by hand is fine; the conductor sees it running and waits. A new bake or cadence
 is an edit to the schedule file.
 
-Two small jobs keep crons of their own: the camera dataset weekly, and the UK fuel prices
-hourly, because that source changes twice a day. The fuel job reads the published manifest as a
-plain download and uploads nothing while the source is unchanged, so most hours spend no API
-request.
+Three small jobs keep crons of their own: the camera dataset and the toll prices weekly, and the
+UK fuel prices hourly, because that source changes twice a day. The fuel and toll jobs read what
+they last published as a plain download and upload nothing while their source is unchanged, so
+most runs spend no API request.
 
 ### The daily seventh of places
 
-The places catalog is sorted by id and cut into seven slices by `index % 7`: 64 regions each.
-Each slice is due a week after its own last bake, and the conductor bakes the one for today's
-UTC weekday first (Monday is 0). A day it misses, behind another bake, is caught up at the next
-free hour instead of waiting a week. OpenStreetMap is the one source anybody can correct, so
-a fix there reaches the map within a week. The whole catalog is not baked daily because every
-rebake offers the archive again to everyone who downloaded the region. Each bake reads the
-newest Overture release and AllThePlaces run.
+The places catalog is sorted by id and cut into seven slices by `index % 7`: 64 or 65 regions
+each. Each slice is due six and a half days after its last bake started, so a bake that started
+late in the day does not push next week's later. The conductor bakes the slice for today's UTC
+weekday first (Monday is 0), then the one that has waited longest. A day it misses, behind
+another bake, is caught up at the next free hour instead of waiting a week. OpenStreetMap is
+the one source anybody can correct, so a fix there reaches the map within a week. The whole
+catalog is not baked daily because every rebake offers the archive again to everyone who
+downloaded the region. Each bake reads the newest Overture release and AllThePlaces run.
 
 ### Routing goes through staging
 
@@ -131,21 +140,30 @@ and a last job publishes the manifest. The rules that keep a bake from failing:
 
 - A rebake overwrites the same asset names. A new generation is forked only when a file format
   changes.
-- Every OSM extract comes through `scripts/fetch-pbf.sh`, which survives a mirror that
-  redirects in a circle or to a path that is not there, reads the region's dated files from the
-  mirror's listings when it must, and cuts a region out of a bigger extract (below).
+- Every OSM extract comes through `scripts/fetch-pbf.sh`, which survives a Geofabrik that
+  redirects in a circle or to a path that is not there, reads the region's dated files from
+  Geofabrik's listings (in the region's own folder, or beside its `-latest` file) when it must,
+  and cuts a region out of a bigger extract (below).
+- A request with no answer is tried four times, 10, 20 and 40 s apart plus a random few seconds.
+  Geofabrik refuses some of GitHub's runners outright, so a refused connection is tried only once
+  more and the job fails. The conductor retries the region on another runner
+  ([SPEC 7.3](../../SPEC.md#73-freshness)).
+- The places bake fails a region whose OpenStreetMap extract will not download, so the release
+  keeps its last archive and the conductor retries it. A region is never published without
+  OpenStreetMap's businesses.
 - Tools are pinned: planetiler 0.10.2 for the basemap; tippecanoe 2.79.0, go-pmtiles 1.31.2 and
   DuckDB 1.5.4 for places.
 - The basemap bake does not transliterate names: a street with no English name keeps its local
   name, as in the streamed tiles. Planetiler's own transliteration made Hebrew streets read as
-  Turkish (issue #738); archives baked before 2026-10-10 still carry those until they rebake.
+  Turkish (issue #738). Every region archive has been rebaked without it except the whole-Texas
+  file, which is no longer rebuilt.
 - The places read of Overture is pruned on its `bbox` column. A filter on the geometry reads
   every place on earth: on Kentucky the scan took 504 s that way and 3.7 s on `bbox`.
 - A release asset must stay under 2 GiB. A basemap archive that reaches it is rebaked one zoom
   shallower, and the phone uses an archive shallower than `FULL_MAP_ZOOM` (14) only offline.
 
 What a places archive carries is [chapter 1](01-places.md). The other bake rules are in
-[SPEC sections 5.2 and 7](../../SPEC.md).
+[SPEC 5.2](../../SPEC.md#52-the-places-bake) and [SPEC 7](../../SPEC.md#7-offline-data).
 
 ### A region Geofabrik does not publish
 
@@ -159,7 +177,7 @@ A catalog row can instead be cut from another row's extract:
 `fetch-pbf.sh` downloads the parent and runs `osmium extract` with the polygon. Every bake
 already takes its extract from that script, so a cut bakes like any other region, and its box
 in every manifest is the polygon's box. The catalog format and the osmium options are in
-[SPEC 7.2](../../SPEC.md).
+[SPEC 7.2](../../SPEC.md#a-region-cut-from-a-bigger-extract).
 
 Four rules for drawing the polygons of a split:
 
@@ -177,7 +195,7 @@ Coast, around Houston), 31% (Central and South Texas, around Austin and San Anto
 (West Texas and the Panhandle) of the state's OpenStreetMap nodes. They are not equal because
 no seam cuts a metro area. The whole-state files stay on the releases for the phones that have
 them and are no longer rebuilt for routing, the map and places. The boundaries and the
-measurements are in [SPEC 7.2](../../SPEC.md).
+measurements are in [SPEC 7.2](../../SPEC.md#texas-in-four-parts).
 
 A part is listed in the app once the routing manifest carries it, so its place pack, places,
 basemap, road features and grid cells are baked first. A part downloaded before its own places
@@ -201,7 +219,9 @@ uploaded after the row's `rev`), builds a new row for anything else, and lets th
 entries win. Running it twice changes nothing, and the next run repairs a merge that never ran.
 
 The other workflows still replace rows by id in the old manifest, serialized by a concurrency
-group.
+group. Road features reads the old manifest through `gh_retry` and fails the merge when it
+cannot, so a dropped download never publishes one run's rows alone; the others start from an
+empty list whenever the download fails.
 
 ### UK fuel prices
 
@@ -234,7 +254,7 @@ Stations report a price only when it changes, so an old report is often still th
 place sheet says how old it is ("Updated 3 days ago"). A station whose newest report is more
 than 21 days old shows nothing, and a file whose newest report is more than 2 days old shows no
 prices at all, because then the archive has stopped. The rules and constants are in
-[SPEC section 5.8](../../SPEC.md).
+[SPEC 5.8](../../SPEC.md#58-uk-fuel-prices).
 
 ### Which region a point is in
 
@@ -285,6 +305,8 @@ What counts as newer:
   read again every 6 hours.
 - Cameras: `version`. `FlockCameras.refresh` runs at app start and downloads the dataset when
   it beats both the downloaded copy and the one bundled in the APK ([chapter 3](03-cameras.md)).
+- Toll prices: `version`, the same way (`TollFile.refresh`).
+- UK fuel prices: the manifest's `fileSha256`, compared with the stored manifest's.
 
 ### Patches
 
@@ -314,14 +336,16 @@ Wi-Fi and mobile data". When the mode allows the current connection, the app che
 after start, every 3 hours, and 15 s after a validated network appears. A check that read the
 manifests is not repeated for 20 hours (`AUTO_PATCH_EVERY_MS`). Nothing runs during navigation.
 
-The pass applies every published patch that starts from an installed revision, for places
-archives, basemap archives and place packs, and downloads again any grid cell with a newer bake
-(a cell is a few MB). It never downloads a whole places, basemap or routing file; those wait for
-Update. A place pack whose delta fails to apply is downloaded whole. A tap on Update tries the
-patch first in every mode. Each attempt is logged under `VelaDelta`.
+The pass takes every installed places archive, basemap archive, place pack and routing file with
+a newer bake, and downloads again any grid cell with a newer bake (a cell is a few MB). A file
+applies its patch when one starts from the installed revision. A file with no such patch, or
+whose patch does not apply, downloads whole over the installed copy, on an unmetered network
+only; on "On Wi-Fi and mobile data" over mobile data it waits for the next pass on Wi-Fi. A
+failed whole download is tried again after 1, 2, 4 and then 7 days, until a newer bake. A tap
+on Update tries the patch first in every mode. Each attempt is logged under `VelaDelta`.
 
-The patch format and thresholds are in [SPEC section 7](../../SPEC.md). Downloading and deleting
-regions is [chapter 8](08-offline.md).
+The patch format and thresholds are in [SPEC 7.3](../../SPEC.md#archive-patches). Downloading
+and deleting regions is [chapter 8](08-offline.md).
 
 ## Limits
 
@@ -334,11 +358,14 @@ regions is [chapter 8](08-offline.md).
   region until it is baked. Dispatching the missing regions with `staging: true` makes the
   cycle clean, and the conductor publishes the staged manifest at its next hourly run.
   Otherwise the next cycle is 90 days later.
-- Routing files have no patch, so a routing update is always the whole file and never automatic.
-  A places or basemap patch exists only from the previous revision, so a phone two rebakes behind
-  takes the whole file.
+- Routing files have no patch, so a routing update is always the whole file, and an automatic
+  one waits for Wi-Fi. A places or basemap patch exists only from the previous revision, so a
+  phone two rebakes behind takes the whole file.
 - A building overlay saved with an offline area and the world floor are never refreshed. The
   font zip is replaced only when an app update raises `GlyphPackStore.PACK_VERSION`.
 - UK fuel prices depend on one person's archive repository while the government's site refuses
   GitHub's runners. If the archive stops, the runs warn, and two days later the app shows no UK
   prices until it starts again.
+- A toll rate lasts 60 days from the last weekly run that read its road's rate page
+  (`VOUCH_DAYS` in `scripts/build-tolls.py`). A page that stops answering leaves that road with
+  no price after that, never an old one.

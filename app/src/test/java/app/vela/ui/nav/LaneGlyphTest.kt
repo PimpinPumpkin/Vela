@@ -152,6 +152,19 @@ class LaneGlyphTest {
     }
 
     @Test
+    fun `a lane dropped for the fork after an exit lights nothing on the card and the car`() {
+        // Five lanes at an exit, the right two usable by the router's flags; the second of them
+        // feeds the ramp's left lane, and the ramp forks right (RouteGeometry.lanesToNextFork).
+        val lanes = listOf(
+            Lane(listOf("none"), false), Lane(listOf("none"), false), Lane(listOf("none"), false),
+            Lane(listOf("straight", "slight right"), false, awayFromNext = true), Lane(listOf("slight right"), true),
+        )
+        val lit = laneArrows(lanes, ManeuverType.RAMP_RIGHT).map { it.lit }
+        assertEquals(listOf(emptySet(), emptySet(), emptySet(), emptySet(), setOf("slight right")), lit)
+        assertEquals(listOf("straight", "slight right"), laneArrows(lanes, ManeuverType.RAMP_RIGHT)[3].kinds)
+    }
+
+    @Test
     fun `a head has a sharp point and rounded barb ends`() {
         for (u in units) for (g in laneGlyphs(listOf("straight", "right", "slight left", "sharp right", "uturn"), cx, foot, u)) {
             val outline = laneHeadOutline(g, u)

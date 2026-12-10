@@ -35,7 +35,7 @@ class WebStopDeparturesFetcher @Inject constructor(
         val cid = cidOf(featureId) ?: return null
         // hl=en to match the app's existing transit board (WebDirectionsFetcher also pins en); the
         // clock times/headway come back in 12-hour form the parser reads. gl=us keeps the schedule US-shaped.
-        val url = "https://www.google.com/maps?cid=$cid&hl=en&gl=us"
+        val url = app.vela.core.config.CalibrationStore.latest.placePage(cid, "en")
         val raw = request(TOTAL_TIMEOUT_MS) { id -> load(url, id) }
         // Debug builds keep the last raw payload on disk (filesDir/depdump.txt): the board schema is
         // positional and agency-shaped, so a "this stop parses wrong" report is only diagnosable from the

@@ -34,6 +34,18 @@ internal fun TappedLookupRow(compact: Boolean = false) {
     )
 }
 
+/** Whether a dropped pin, a tapped house number or a building asks Google for its address. */
+@Composable
+internal fun PinAddressRow(compact: Boolean = false) {
+    val context = LocalContext.current
+    ToggleRow(
+        label = stringResource(R.string.settings_pin_lookup),
+        checked = app.vela.ui.GooglePinLookup.on.value,
+        onCheckedChange = { app.vela.ui.GooglePinLookup.set(context, it) },
+        hint = if (compact) null else stringResource(R.string.settings_pin_lookup_hint),
+    )
+}
+
 /** What a place page loads from Google: reviews, the full reviews page, photos, popular times. */
 @Composable
 internal fun ReviewAndPhotoRows(compact: Boolean = false) {
@@ -175,6 +187,8 @@ internal fun GoogleUsesSection(vm: app.vela.ui.map.MapViewModel, topRow: Modifie
             TappedLookupRow(compact = true)
             GroupDivider()
         }
+        PinAddressRow(compact = true)
+        GroupDivider()
         ReviewAndPhotoRows(compact = true)
         GroupDivider()
         FullPlaceLoadRow(compact = true)

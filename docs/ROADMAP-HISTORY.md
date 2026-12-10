@@ -11,6 +11,60 @@ says so.
 
 ### December 2026
 
+- The car map after a switch from night to day kept the night's labels, white on a dark halo,
+  until the style loaded again: the night palettes color every label and the day palette leaves
+  Liberty's own. The renderer now puts the style's own paint back before each palette
+  (`PaletteBaseline`, SPEC 10.6). Seen on the Desktop Head Unit at 800 by 480, 1280 by 720 and
+  1920 by 1080 on the live map, and on snapshots.
+- Seen on a Pixel 4a on December 7: a chain searched by name framing its branches near the area
+  searched and keeping the others in the list, on three searches (#1030, `ResultsFit`, Other
+  locations of a business); satellite zoomed from 16.5 to 19.2 where Esri's imagery ends early,
+  with no "Map data not yet available" tile (#1018, `SatDeep`); and a London drive marked "May
+  have tolls", with a "No tolls" route round the Congestion Charge zone (#909).
+- Trips with stops on Google's line (SPEC 4.4, `StopLegs`). Seen in simulated drives on a Pixel
+  4a in Davis (December 7): the route built leg by leg on Google's line, the turn card showing the
+  stop until it is reached (`stopFirst`), "You've reached" at the stop before the next turn's line,
+  the road pill and the first line after it naming the road the car leaves on
+  (`stopDepartOnLine`), and a stop removed mid-drive planned on round the block with no U-turn
+  (`NavSession.setStops`).
+- Seen and heard in the same simulated drives: a slower alternate picked from the list built on Google's
+  line (`pickedOnLine`); a left at a light after a matcher spur said as a left (`uturnSpurM`,
+  `fitFlipDeg`); Interstates said by number ("Continue on I 80 for 9 miles", `signedByNumber`);
+  the first step said with its distance on the first fix (`openingStepLine`); a town turn's last
+  line about 9 s before the corner (`townNearBand`); "In 900 feet"; a turn said as a "then" given
+  its own line at the corner; and a fork said "Keep left" with no lane phrase.
+- Seen on a Pixel 4a in the same pass: the route list and the picked route's summary both saying
+  "1 min slower"; search along the route asking the open router the remote settings name; walk
+  directions opened without building a drive route; a typed house address suggesting the house
+  near the map first; Download an area offering the routing region's size with its building
+  outlines named apart, its frame no longer over an open place sheet; the scale bar following the
+  zoom buttons; Simulate my location switched with no freeze; and no stall from the
+  building-overlay check after a wake, with Settings over the followed map, or after a drive
+  ended on the car screen (`OverlayGate`).
+- The car map is a live map (Gearslip #99, issue 179): a `MapView` on a `VirtualDisplay` on the
+  car's surface at up to 60 frames a second, in place of `MapSnapshotter` stills that topped out
+  near 14, with snapshots as the fallback (SPEC 10.6). Seen on AARE's car preview on an Android 14
+  emulator at the Wilmington fixture (the landing, results, the route preview, Go and a demo drive,
+  day and night, resizes, screen changes, the screen off and on, the dial both ways), where the
+  snapshot path crashes in the emulator's GL driver as a drive starts and the live map does not.
+  Seen on a Pixel 4a through the Desktop Head Unit (December 6) on demo drives from Davis to
+  Sacramento at 1280 by 720 and 800 by 480: a median 56 to 58 frames a second against 12.6 for
+  snapshots; pan, pinch and fling injected on Android Auto's display; the split view; the forced
+  fallback (`carLiveMap` 0) and back. While a car is connected the phone shows a card in place of
+  its map: the car's map held 57 with the phone's screen on, against 52 overall and 33 to 37 in
+  dense stretches with the phone's map drawing too; "Show map here", the map's return when the car
+  disconnects, and Settings > Android Auto > "Show the map on the phone too" were seen there.
+- Lights and stop signs in directions, on by default: heard on the December 5 drives, at 3 of 10
+  turns on one of them.
+- Bike-share stations on the map and bike-share trips on the Bike tab (SPEC 8,
+  `BikeShareStations`, `BikeShareTripSearch`). Seen on a Pixel in Lyon and central Paris, in
+  English and Spanish, light and dark: a station request a minute while the layer shows and none
+  with it off, and Vélov rides above "Your bike" in the Google-style picker with their free bikes.
+- Seen on a Pixel 4a (December 4): road widths matched to Google's (#862, SPEC 6.3), residential
+  streets drawn near their real width with their names inside them at z16.5 over Davis, and the
+  map panning downtown San Francisco at z17 at a median of 38 to 41 fps against 41 to 42 before,
+  three runs a side, inside the run-to-run spread; and a creek's name breaking the stream line
+  under it on the dark map (SPEC 6.2, `applyWaterLabels`).
 - Seen on five drives on a phone (November 28 to December 1, builds 0.5.2990 to 0.5.3019): left
   and right turns taken as told with no false reroute (`STRAIGHT_AHEAD_SHARE`); "Then you will
   arrive at your destination" where the side was not known; a fork just past an exit said as its
@@ -20,6 +74,35 @@ says so.
 
 ### November 2026
 
+- Seen on a Pixel 4a with mock fixes or simulated drives: the route line curving through
+  junction corners with the arrow going round them (`roundCorners`); the corner hold
+  (`RouteCorners`); the settle onto the car at a stop and the pull-away fix taken at once; a
+  paused drive that stays paused and is drawn by the free-drive follow; straight on where the
+  route turns counted off route two fixes past the corner; no lane line for a turn made from the
+  one lane at its own edge; the reroute's turn-round rules, the re-ask and `doublesBack`, re-driven
+  live; a drive back on Google's line at the next re-check after a reroute; and a re-drive of a
+  trip file (`replayLive`).
+- The position, seen on a Pixel 4a: FreeFused (`PositionFilter`) within 0.6 m of the fix
+  (median) on a 15-minute freeway drive with no fix refused; the dot on foot within 0.5 m of a mock
+  walk's fixes and 0.2 m sitting indoors (`DotFix`); the no-route dot on the road for 203 of 250
+  fixes 18 m off it (`RoadSnap`, #803); the dot holding still through a pinch (`browseDot`); and
+  "Turn the map as you drive" (`TurnWithTravel`, #905).
+- Seen on a Pixel 4a: round trips with "Back to start" (#929); the card at each stop reached
+  (#955); a running drive over the lock screen and the screen waking for a turn
+  (`LockScreenNav`, #896); a turn OpenStreetMap bans routed round (`TurnBans`, #947); Save where I
+  park when leaving at the destination, and its Bluetooth option's prompts (`AutoParking`); the
+  map at 30 fps on a phone forced to severe heat (`HeatCap`, #795); a list hidden from the map
+  (#988); unnamed car parks' P (#935); "Reopen this place" for a temporary closure (#930); a
+  misheard street searched as the nearby one that sounds like it (#798); a ferry leg said "Take
+  the ferry" in the step list (#824); a line waiting until it can play through, and the voice
+  threads at the worker's priority (#795); Valhalla's avoiding route with Google off (#878);
+  offline, the region under the view's center drawn (#902); a route to a Google place ending at
+  its entrance (`DestinationPlaces`); and result cards measuring their distance from you wherever
+  the map is (#916).
+- The car's time left colored by traffic (#928): seen on a real Android Auto connection.
+- The data jobs' fixes of November 5 have run on GitHub: the camera bake every Monday from
+  November 16, the maxspeed bake on November 23, the baseline profile on November 23 and December
+  3, and the site job daily.
 - Two missed turns on a drive (November 30): "Rerouting" 2 to 3 s past each corner, a new route in
   1.1 and 1.4 s that went on ahead, one of Google's answers that turned the car round set aside,
   and the camera and arrow carrying on (1 to 4 degrees across the reroute, the map at 54 to 59
@@ -74,11 +157,26 @@ says so.
 
 ### October 2026
 
+- Seen on a Pixel 4a: Contrast map colors; the map looks' offline fallback (#764); Dutch bridge
+  openings against the live feed (#729); the map buttons on the AMOLED theme, every menu's
+  corner and a recent row's swipe (#769, #771, #772); square map buttons (#797); saved pins at
+  every zoom (#791), with names under them from z14 (#823); the layers panel as picture tiles
+  (#782); Zoom to the next turn, Zoom out as far as, and the camera turned toward the next turn
+  (#781); lights and stop signs on the road-ahead bar (#828); streamed overlays read by Vela
+  (#827); compass words cut to their letter (#837); Whisper base and small (#798); the 300 ms
+  lead-in before spoken lines (#802); Update all for downloaded regions and each region's bake
+  date (#801); drawings above the satellite imagery (#816); turn arrows redrawn inside the line;
+  the traffic layer's tiles stopping at z16 (#800); Road numbers first (#836); Show reviews on the
+  rating card (#845); Street View links opening the viewer (#847); offline address search on the
+  place pack; a Street View thumbnail for every Google listing; Save to phone for a recorded trip;
+  a Takeout list import saved as it goes (#761); and transit guidance in a pocket (#880).
+- Street View is the first tile of a place's photo strip, so it can be found from a place (#724).
 - Driving mode on the phone (#727): the map alone in the drive's layout with no route, with the
   speed box, the voice button, a locate button and the search bar, from the layers menu or as the
-  view Vela starts in. Built. The speed and plate camera alerts, which a drive
-  projects onto its route, run in the mode against a straight line ahead of the car, rescanned
-  every few seconds.
+  view Vela starts in. The speed and plate camera alerts, which a drive projects onto its route,
+  run in the mode against a straight line ahead of the car, rescanned every few seconds. Seen on
+  a Pixel 4a in portrait and on a tablet emulator, with a plate camera warned about once, about
+  150 m before it, on mock fixes.
 - An address set as Home or Work keeps its street on the chip, and one set earlier is mended at
   start. The address result's street is its name, which the label replaces.
 - On the car the road ahead runs straight up from the arrow, and the arrow points along the road
@@ -524,6 +622,9 @@ Once listed as dead and since fixed. Do not trust older notes that say otherwise
   apart. The render-time coverage gate also has to stay while the online basemap is
   OpenFreeMap's.
 - Parcels. Per-county scraping, a backend and mixed licenses. Out of scope.
+- OpenStreetMap France's extracts as a second source when Geofabrik refuses a runner. Their
+  robots.txt asks automated clients not to download, so the bakes do not use it. A refused job
+  fails fast and the conductor retries it on another runner (SPEC 7.3).
 - Bulk map features from public Overpass, per viewport. Nominatim's maintainer asked Vela
   off public Overpass for bulk work. Road features are baked per region, and any remaining
   query goes through `OverpassEndpoints.run`.

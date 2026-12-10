@@ -416,8 +416,6 @@
     <string name="settings_trip_share_also">จุดหมาย ชื่อการเดินทาง เสียงบอกทางที่ปลายทั้งสองด้าน และช่วงต้นของเส้นทางจะถูกลบไปด้วย เวลาจะถูกปรับฐานใหม่ ไฟล์จึงไม่บอกว่าคุณขับเมื่อไร</string>
     <!-- 1: latitude, 2: longitude -->
     <string name="settings_trip_share_first">จุดแรกที่เหลืออยู่: %1$s, %2$s ตรวจสอบว่าไม่ใช่ที่ที่ระบุตัวตนของคุณได้</string>
-    <string name="settings_trip_share_trimmed">แชร์แบบตัดแล้ว</string>
-    <string name="settings_trip_share_full">แชร์เส้นทางทั้งหมด</string>
     <string name="settings_trip_save_phone">บันทึกลงโทรศัพท์</string>
     <string name="settings_trip_saved">บันทึกเส้นทางทั้งหมดแล้ว</string>
     <string name="settings_trip_scrub_short">การขับครั้งนี้สั้นกว่าระยะตัด จึงไม่เหลือช่วงกลางให้แชร์ ลองใช้ระยะที่สั้นลง</string>
@@ -439,7 +437,6 @@
     <string name="settings_trip_batch_left_out">ไม่รวม %1$d รายการเพราะสั้นกว่าระยะตัด ระยะที่สั้นลงอาจเก็บรายการเหล่านี้ไว้ได้</string>
     <string name="settings_trip_batch_none">การเดินทางที่เลือกทั้งหมดสั้นกว่าระยะตัด จึงไม่เหลืออะไรให้แชร์ ลองใช้ระยะที่สั้นลง</string>
     <string name="settings_trip_batch_confirm">แชร์ zip</string>
-    <string name="settings_trip_batch_share_full">แชร์เส้นทางทั้งหมด</string>
     <string name="settings_trip_batch_saved">บันทึกเส้นทางทั้งหมดแล้ว</string>
     <string name="settings_name_trips">ตั้งชื่อการเดินทางแต่ละครั้งเมื่อบันทึก</string>
     <string name="settings_name_trips_hint">หลังการขับที่บันทึกไว้จบลง Vela จะถามว่าจะตั้งชื่ออะไร ปิดไว้เป็นค่าเริ่มต้น คุณเปลี่ยนชื่อการเดินทางในรายการด้านล่างได้เสมอ</string>
@@ -1431,7 +1428,7 @@
     <string name="settings_zoom_to_turn_floor_far">ไกล</string>
     <string name="settings_zoom_to_turn_floor_hint">แผนที่ซูมออกได้ไกลแค่ไหนเพื่อให้จุดเลี้ยวถัดไปอยู่บนหน้าจอ แต่ละระดับไกลขึ้นประมาณสี่เท่า ระดับที่ไกลจะไม่แสดงชื่อถนนเพื่อแสดงถนนข้างหน้าได้มากขึ้น</string>
     <string name="settings_road_numbers">แสดงหมายเลขถนนก่อน</string>
-    <string name="settings_road_numbers_hint">ถนนที่มีหมายเลขทางหลวงจะเรียกด้วยหมายเลข ไม่ใช่ชื่ออย่าง Pearl Harbor Memorial Expressway ใช้ใต้ลูกศร บนหน้าจอในรถ และในเส้นทางของเส้นทางถัดไป</string>
+    <string name="settings_road_numbers_hint">ถนนที่มีหมายเลขทางหลวงจะเรียกด้วยหมายเลข ไม่ใช่ชื่ออย่าง Dwight D. Eisenhower Highway ใช้ใต้ลูกศร บนหน้าจอในรถ และในเส้นทางของเส้นทางถัดไป</string>
     <string name="settings_puck_shape">ไอคอนนำทาง</string>
     <string name="settings_puck_shape_arrow">ลูกศร</string>
     <string name="settings_puck_shape_car">รถยนต์</string>

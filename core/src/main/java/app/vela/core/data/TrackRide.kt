@@ -358,12 +358,13 @@ object TrackRide {
         ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
     )
 
-    /** A turn and the turn within [JOG_M] after it are one movement, by the heading before the
-     *  first and after the second: within [JOG_STRAIGHT_DEG] of straight on they are dropped
-     *  (crossing a road where the sidewalk jogs), else they become one turn onto the second's road.
-     *  A turn or sharp turn the line does not make (under [JOG_STRAIGHT_DEG] across it) is
-     *  dropped, and so is a turn within [JOG_M] of the arrival. */
-    internal fun withoutJogs(r: Route): Route {
+    /** A turn and the turn within [pairM] ([JOG_M] on a ride) after it are one movement, by the
+     *  heading before the first and after the second: within [JOG_STRAIGHT_DEG] of straight on they
+     *  are dropped (crossing a road where the sidewalk jogs), else they become one turn onto the
+     *  second's road. A turn or sharp turn the line does not make (under [JOG_STRAIGHT_DEG] across
+     *  it) is dropped, and so is a turn within [JOG_M] of the arrival. A walk passes its own
+     *  [pairM] ([app.vela.core.nav.WalkDials.jogM]). */
+    internal fun withoutJogs(r: Route, pairM: Double = JOG_M): Route {
         val line = r.polyline
         if (line.size < 2 || r.legs.size != 1) return r
         val cum = RouteProjection.cumulative(line); val total = cum.last()
@@ -373,7 +374,7 @@ object TrackRide {
         var i = 1
         while (i < ms.size - 1) {
             val a = ms[i]; val b = ms[i + 1]
-            if (a.type !in SIDED || b.type !in SIDED || a.distanceMeters >= JOG_M) { i++; continue }
+            if (a.type !in SIDED || b.type !in SIDED || a.distanceMeters >= pairM) { i++; continue }
             var s = 0.0; for (k in 0 until i) s += ms[k].distanceMeters
             val e = s + a.distanceMeters
             val net = (((bearing(pt(e), pt(e + JOG_SIDE_M)) - bearing(pt(s - JOG_SIDE_M), pt(s))) + 540.0) % 360.0) - 180.0

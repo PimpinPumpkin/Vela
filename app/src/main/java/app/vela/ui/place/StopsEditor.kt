@@ -430,7 +430,7 @@ fun TripEditorSheet(
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { onApply(order.map { it.point }) }, modifier = Modifier.focusRequester(doneFocus)) {
+                Button(onClick = { onApply(order.map { it.point }) }, modifier = Modifier.focusRequester(doneFocus).dpadHighlight(androidx.compose.material3.ButtonDefaults.shape)) {
                     Text(stringResource(R.string.nav_done))
                 }
             }

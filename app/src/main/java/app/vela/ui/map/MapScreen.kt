@@ -287,7 +287,6 @@ internal fun sidePanelWidth(): androidx.compose.ui.unit.Dp {
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
-    darkTheme: Boolean,
     start: androidx.compose.ui.unit.Dp,
     bottom: androidx.compose.ui.unit.Dp,
     movingFree: Boolean,
@@ -300,7 +299,8 @@ private fun androidx.compose.foundation.layout.BoxScope.OsmCredit(
     Text(
         stringResource(R.string.map_osm_attribution),
         style = MaterialTheme.typography.labelSmall,
-        color = if (darkTheme) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
+        // Drawn on the map, so it follows the map's light or dark, as the scale bar over it does.
+        color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
         modifier = Modifier
             .align(Alignment.BottomStart)
             .navigationBarsPadding()
@@ -1064,6 +1064,7 @@ fun MapScreen(
     // location and notification gates still get their say - a one-tap Start must not be a way to
     // skip the permission prompts that the picker's Start button honors. Consumed once, so a
     // later refetch (mode change, added stop) cannot silently launch a drive.
+    val tollStartScope = rememberCoroutineScope()
     LaunchedEffect(state.activeRoute, state.navigating) {
         // The route's follow-up work (road features along it, the camera count and detours) runs
         // on the CPU right after the route lands; starting the fly-in on top of it dropped the map
@@ -1071,7 +1072,34 @@ fun MapScreen(
         // The flag is taken after the wait: the wait can end this effect, because the work it
         // waits for changes the route (a saved route, a camera re-rank, the naming), and a start
         // taken before it was then lost.
-        if (state.activeRoute != null && !state.navigating && vm.autoStartPending()) { vm.awaitRouteWork(); if (vm.consumeAutoStart()) onStartNav() }
+        if (state.activeRoute != null && !state.navigating && vm.autoStartPending()) {
+            vm.awaitRouteWork()
+            if (vm.consumeAutoStart()) {
+                // "Warn before a route with tolls" (issue #909): decide on the trip as it is now
+                // (Google marks a tolled route in its reply); the chooser's gate shows the
+                // question. Should no gate take it (no chooser drawn), the drive starts as before.
+                // In its own scope, so a route update cannot end it with the start already taken.
+                // A Start tapped, or directions closed, meanwhile drops it.
+                if (app.vela.ui.TollWarning.on.value && vm.autoStartAsksTolls) tollStartScope.launch {
+                    fun stale() = vm.state.value.navigating || !vm.state.value.directionsOpen
+                    val s = vm.state.value
+                    val r = s.activeRoute
+                    val priced = r != null && s.travelMode == app.vela.core.model.TravelMode.DRIVE && !s.avoidTolls &&
+                        app.vela.ui.place.routeTollPriced(r)
+                    if (stale()) return@launch
+                    if (!app.vela.ui.TollWarning.shouldAsk(app.vela.ui.TollWarning.on.value, s.travelMode, s.avoidTolls, r?.tolls, priced)) {
+                        onStartNav()
+                        return@launch
+                    }
+                    app.vela.ui.TollWarning.askNow.value = true
+                    kotlinx.coroutines.delay(1500)
+                    if (app.vela.ui.TollWarning.askNow.value) {
+                        app.vela.ui.TollWarning.askNow.value = false
+                        if (!stale()) onStartNav()
+                    }
+                } else onStartNav()
+            }
+        }
     }
     if (showPreciseNeeded) {
         app.vela.ui.VelaDialog(
@@ -1204,9 +1232,10 @@ fun MapScreen(
         // #297 is already about landscape being crowded, and adding a permanent strip there would
         // make that worse rather than better.
         state.routeBar?.let { bar ->
-            if (state.navigating && !landscapeChrome && !pipUi && !bar.isEmpty) {
+            if (state.navigating && !landscapeChrome && !pipUi && bar.shown(state.routeBarHideEmpty)) {
                 app.vela.ui.nav.RouteBarStrip(
                     model = bar,
+                    hideEmpty = state.routeBarHideEmpty,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 8.dp)
@@ -1741,7 +1770,7 @@ fun MapScreen(
                         paused = state.navPaused,
                         onStop = requestEndNav,
                         onSteps = close,
-                        trafficRatio = state.etaTrafficRatio,
+                        traffic = state.etaTraffic,
                         showListButton = false,
                         handleUp = false,
                         roadName = barRoadName(state),
@@ -1877,7 +1906,7 @@ fun MapScreen(
                             stopsRow = { app.vela.ui.nav.NavStopsRow(stopLabels, onEdit = vm::openStopsEditor, onRemoveNext = vm::removeNextStop) },
                         )
                     },
-                    trafficRatio = state.etaTrafficRatio,
+                    traffic = state.etaTraffic,
                     showListButton = navListButton,
                     onPause = if (navPauseInBar) vm::toggleNavPause else null,
                     // Measured AFTER the padding → the bar surface itself; navBarClearance adds the
@@ -1937,6 +1966,7 @@ fun MapScreen(
                     avoidHighways = state.avoidHighways,
                     avoidFerries = state.avoidFerries,
                     onAvoidTolls = vm::setAvoidTolls,
+        onAvoidTollsThisTrip = vm::avoidTollsThisTrip,
                     onAvoidHighways = vm::setAvoidHighways,
                     onAvoidFerries = vm::setAvoidFerries,
                     onStartNav = onStartNav,
@@ -1950,7 +1980,7 @@ fun MapScreen(
                         val dest = state.selected
                         val body = listOfNotNull(
                             shareText,
-                            dest?.let { "geo:${it.location.lat},${it.location.lng}?q=${it.location.lat},${it.location.lng}(${android.net.Uri.encode(it.name)})" },
+                            dest?.let { app.vela.core.data.MapLinkParser.geoShareLink(it.location.lat, it.location.lng, it.name) },
                         ).joinToString("\n")
                         runCatching {
                             shareCtx.startActivity(
@@ -2117,24 +2147,6 @@ fun MapScreen(
               )
             // Imported Google list preview: offer to save (nothing persisted until tapped).
             // A pill under the search bar, clear of the results sheet at the bottom.
-            // A pushed URGENT notice (calibration.json, level "urgent") is a modal, not a card —
-        // for announcements that must be seen (the "servers overloaded" class of message).
-        // Same signed channel + the same one-time dismissal persistence as the cards.
-        state.notices.firstOrNull { it.level == app.vela.core.config.Notice.LEVEL_URGENT }?.let { n ->
-            app.vela.ui.VelaDialog(
-                onDismissRequest = { vm.dismissNotice(n.id) },
-                title = n.title,
-                confirmText = stringResource(android.R.string.ok),
-                onConfirm = { vm.dismissNotice(n.id) },
-                dismissText = if (n.url != null) stringResource(R.string.mapscreen_learn_more) else stringResource(R.string.place_close),
-                onDismiss = {
-                    n.url?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
-                    vm.dismissNotice(n.id)
-                },
-            ) {
-                Text(n.body)
-            }
-        }
         // Not over the expanded list: the banner sat on its filter row.
         state.pendingImport?.takeIf { !resultsExpanded }?.let { imp ->
                 val savedMsg = stringResource(R.string.map_list_saved, imp.title)
@@ -2326,7 +2338,7 @@ fun MapScreen(
             // Scale bar (below, ScaleBarReader): bottom-left over the credit, raised over the
             // free-drive speed box while that shows (speedBoxLift).
             // Required imagery credit while satellite is on (SatelliteCredit).
-            SatelliteCredit(state, metersPerPixelState, darkTheme, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
+            SatelliteCredit(state, metersPerPixelState, if (sidePanelUp) sidePanelWidthDp else 0.dp, 16.dp + chromeLift)
             // Also step aside while the free-drive speed box occupies the low corner (it moved
             // down level with the locate FAB, user 2026-07-14) - the follow gate alone missed a
             // moving-but-panned map, where both used to want the same spot.
@@ -2337,7 +2349,6 @@ fun MapScreen(
             run {
                 val navLift = if (state.navigating) with(LocalDensity.current) { navBarHeightPx.toDp() } + 6.dp else 0.dp
                 OsmCredit(
-                    darkTheme,
                     start = if (sidePanelUp) sidePanelWidthDp + 8.dp else 8.dp,
                     bottom = 2.dp + chromeLift + navLift,
                     movingFree = movingFree,
@@ -2599,6 +2610,7 @@ fun MapScreen(
                     state.notices.filterNot { it.level == app.vela.core.config.Notice.LEVEL_URGENT }.forEach { n ->
                         NoticeCard(n, onDismiss = { vm.dismissNotice(n.id) })
                     }
+                    UrgentNoticeDialog(state.notices, vm)
                 }
             }
         }
@@ -2610,23 +2622,16 @@ fun MapScreen(
     }
 }
 
-/** Route line color by congestion: blue when free-flowing, amber/red when the
- *  live traffic-aware time runs meaningfully over the typical time. Walk/bike and
- *  traffic-less routes stay the default blue. */
 /** The ahead line while the drive is paused: a muted lavender, distinct from the live blue, the
  *  congestion amber and red and the driven gray, and visible on both themes (a slate gray was
  *  tried first and vanished into the dark map's road fill). */
 private const val ROUTE_PAUSED_COLOR = "#9C8AD6"
 
-private fun routeTrafficColor(route: app.vela.core.model.Route?): String =
-    when (val ratio = route?.trafficRatio) {
-        null -> "#1F6FEB"
-        else -> when {
-            ratio > 1.4 -> "#D93838"  // heavy
-            ratio > 1.15 -> "#E8923D" // moderate
-            else -> "#1F6FEB"          // light / free-flowing
-        }
-    }
+/** The route line's base color: free-flow blue, whatever the route's overall delay. Live traffic
+ *  paints only the stretches Google reports as slow (`Route.trafficSpans`), so a route with none is
+ *  blue end to end, as Google draws it. The overall delay colors the time left, not the line. */
+@Suppress("UNUSED_PARAMETER")
+private fun routeTrafficColor(route: app.vela.core.model.Route?): String = "#1F6FEB"
 
 /** Per-segment live traffic as (startFraction, endFraction, level) along the route,
  *  converting Google's meter offsets to fractions of the route length — drives the
@@ -2676,11 +2681,14 @@ private fun ambientShownOf(state: MapUiState): List<Place> =
 private fun ambientMarkersOf(state: MapUiState): List<MapMarker> =
     ambientShownOf(state).map { MapMarker(it.name, it.location, it.category, AmbientStability.prominenceOf(it), houseNumber = app.vela.core.util.PlaceNames.houseNumber(it.address), placeType = it.placeType) }
 
+/** The places with a pin on the map: [displayedPlaces] less what the results sheet's filters
+ *  (Open now, rating, price) dropped, whose surviving ids come up as [filteredIds] (null: no
+ *  filter on). The pins and the pin tap both read this list, so a tap's index is its own pin's. */
+internal fun pinnedPlaces(state: MapUiState, filteredIds: Set<String>?): List<Place> =
+    displayedPlaces(state).let { list -> if (filteredIds == null) list else list.filter { it.id in filteredIds } }
+
 private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMarker> =
-    displayedPlaces(state)
-        // The results sheet's filters (Open now / rating / price) report the surviving ids up;
-        // pins the LIST dropped must drop off the MAP too (user 2026-07-11). null = no filter on.
-        .let { list -> if (filteredIds == null) list else list.filter { it.id in filteredIds } }
+    pinnedPlaces(state, filteredIds)
         // A custom map's markers draw as pins in their own icon and color (savedPinData); here they
         // only frame the view and keep the tap index, except the one that is selected. A bike-share
         // station's pin is drawn from PIN_CATEGORY: its own category is the translated label.
@@ -2811,6 +2819,7 @@ private fun SearchResults(
     moreBranches: Boolean = false, // the row reads "Show other locations" (a name search that landed on one place)
     mapLayers: MapLayers? = null, // an open custom map's layers, to show and hide (issue #669)
     bulk: ListBulk? = null, // an open list: its places can be selected, then removed or moved
+    openNowStart: Boolean = false, // the "Open now on by default" setting asked this search with Open now (#1027)
     onMore: () -> Unit = {},
     onActionDirections: (Place) -> Unit = {},
     onActionCall: (Place) -> Unit = {},
@@ -2824,7 +2833,9 @@ private fun SearchResults(
     // Drag the handle (or the list at its top) DOWN to shrink a detent, UP to grow
     // one; tap the handle to step up. The X exits the search entirely (results + query),
     // same as backing all the way out.
-    var openOnly by remember { mutableStateOf(false) }
+    // The Open now chip. A search the "Open now on by default" setting asked with Open now opens
+    // with it on (#1027); tapped off, the view model drops that mark, so it stays off.
+    var openOnly by remember(openNowStart) { mutableStateOf(openNowStart) }
     // The places picked in an open list (long press a card, or the header's select button); null
     // while not selecting. Forgotten when another list or a search takes the sheet.
     var picked by remember(listName, bulk != null) { mutableStateOf<Set<String>?>(null) }
@@ -2959,14 +2970,15 @@ private fun SearchResults(
     // the multi-result response often omits the status string, and dropping those places made the
     // filter read as broken ("open places disappear"); the place sheet already computes the same
     // fallback. A place with no status AND no parseable hours still drops (can't confirm open).
-    val nowForHours = remember(openOnly) { java.time.LocalDateTime.now() }
+    // With Settings > Search "Include places opening soon" on, a place that opens within the
+    // window passes too (`OpenSoon`, #1027).
+    val nowForHours = remember(openOnly, results) { java.time.LocalDateTime.now() }
+    val soonMin = app.vela.ui.OpenNowDefault.soonMinutes()
     // Names that occur more than once (a chain's branches): those cards keep their address.
     val repeatedNames = remember(results) { results.groupingBy { it.name.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys }
     val shown = results
         .let { list ->
-            if (!openOnly) list else list.filter { p ->
-                p.openNow ?: (app.vela.core.util.OpeningHours.statusAt(p.hours, nowForHours)?.open == true)
-            }
+            if (!openOnly) list else list.filter { p -> app.vela.core.search.OpenSoon.keeps(p, nowForHours, soonMin) }
         }
         .let { list -> if (minRating > 0.0) list.filter { (it.rating ?: 0.0) >= minRating } else list }
         .let { list -> if (priceMax > 0) list.filter { (it.priceLevel ?: Int.MAX_VALUE) <= priceMax } else list }
@@ -2979,7 +2991,7 @@ private fun SearchResults(
             }
         }
     // Tell the map which pins survived (sort doesn't change membership, so it isn't a key).
-    LaunchedEffect(openOnly, minRating, priceMax, accessibleOnly, results) {
+    LaunchedEffect(openOnly, soonMin, minRating, priceMax, accessibleOnly, results) {
         onShownChange(
             if (!openOnly && minRating == 0.0 && priceMax == 0 && !accessibleOnly) null
             else shown.mapTo(HashSet()) { it.id },
@@ -3614,6 +3626,7 @@ private fun ResultsSheet(
                 moreBranches = state.resultsBranches,
                 mapLayers = mapLayersOf(state, vm),
                 bulk = listBulkOf(state, vm),
+                openNowStart = state.openNowAuto != null && state.openNowAuto == state.query.trim() && state.openListId == null && state.pendingImport == null,
                 onMore = vm::loadMoreResults,
                 onActionDirections = { p ->
                     focusManager.clearFocus()
@@ -3955,7 +3968,7 @@ private fun MapSurface(
         onNavZoomOverride = onNavZoomOverride,
         onPuckScreen = { x, y -> puckScreen.set(Offset(x, y)) },
         onPoiTap = vm::onPoiTap,
-        onMarkerTap = { i -> if (!chooserUp) displayedPlaces(state).getOrNull(i)?.let(vm::selectPlace) },
+        onMarkerTap = { i -> if (!chooserUp) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
         parkingSpot = state.parkingSpot,
         onParkingTap = { vm.showParkedCar(context.getString(R.string.map_parked_car)) },
         // Saved places stick out while browsing (issue #171): every list place + quick-save
@@ -4105,6 +4118,7 @@ private fun BoxScope.ClassicDirectionsHost(
         avoidHighways = state.avoidHighways,
         avoidFerries = state.avoidFerries,
         onAvoidTolls = vm::setAvoidTolls,
+        onAvoidTollsThisTrip = vm::avoidTollsThisTrip,
         onAvoidHighways = vm::setAvoidHighways,
         onAvoidFerries = vm::setAvoidFerries,
         onSelectRoute = vm::selectRoute,
@@ -4127,7 +4141,7 @@ private fun BoxScope.ClassicDirectionsHost(
             val dest = state.selected
             val body = listOfNotNull(
                 destLabel,
-                dest?.let { "geo:${it.location.lat},${it.location.lng}?q=${it.location.lat},${it.location.lng}(${android.net.Uri.encode(it.name)})" },
+                dest?.let { app.vela.core.data.MapLinkParser.geoShareLink(it.location.lat, it.location.lng, it.name) },
             ).joinToString("\n")
             runCatching {
                 ctx.startActivity(
@@ -4163,9 +4177,13 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         // glyph in a darker column at the left, the road the turn enters as the headline, and
         // under it the distance to the turn and the arrival clock. Flush with the window's
         // edges; the window clips the corners. The arrival clock is formatArrivalClock, which
-        // follows the phone's 12/24-hour setting (Clock24).
-        val next = state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
-        val roadOnly = next?.let { m -> m.ref?.takeIf { it.isNotBlank() } ?: m.road?.takeIf { it.isNotBlank() } }
+        // follows the phone's 12/24-hour setting (Clock24). Off the route it leads as the turn
+        // card does (CardSteps.lead): why, and no turn, since the old route's is the one missed.
+        // Away from a GPX track: the way to it and its distance.
+        val lead = app.vela.core.nav.CardSteps.lead(state.nav)
+        val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
+        val next = if (lead !is app.vela.core.nav.CardSteps.Lead.Step) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
+        val roadOnly = next?.let(::pipRoad)
         val secs = state.nav.remainingDuration
         androidx.compose.material3.Surface(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
@@ -4173,26 +4191,33 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                if (next != null) {
+                val glyph = pipGlyph(lead, next)
+                if (glyph != null) {
                     Box(
                         Modifier.fillMaxHeight()
                             .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f))
                             .padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(app.vela.ui.nav.maneuverIconFor(next), contentDescription = null, modifier = Modifier.size(26.dp))
+                        Icon(glyph, contentDescription = null, modifier = Modifier.size(26.dp))
                     }
                 }
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                    val head = if (off != null) pipOffTitle(off) else roadOnly ?: state.maneuverText
+                    val bold = off != null || roadOnly != null
                     Text(
-                        roadOnly ?: state.maneuverText,
-                        style = if (roadOnly != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (roadOnly != null) FontWeight.SemiBold else null,
-                        maxLines = if (roadOnly != null) 1 else 2,
+                        head,
+                        style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (bold) FontWeight.SemiBold else null,
+                        maxLines = if (bold) 1 else 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Text(
-                        formatDistance(state.nav.distanceToNextManeuver) + " · " + app.vela.ui.formatArrivalClock(secs),
+                        listOfNotNull(
+                            off?.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) },
+                            lead.meters?.let(::formatDistance),
+                            app.vela.ui.formatArrivalClock(secs),
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.72f),
                         maxLines = 1,
@@ -4204,6 +4229,27 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
     }
 }
 
+/** The mini map's glyph, the turn card's: off the route why ([app.vela.core.nav.CardSteps.OffLine]),
+ *  away from a GPX track the departure, else the turn [next]. */
+@Composable
+private fun pipGlyph(lead: app.vela.core.nav.CardSteps.Lead, next: app.vela.core.model.Maneuver?): androidx.compose.ui.graphics.vector.ImageVector? = when (lead) {
+    is app.vela.core.nav.CardSteps.Lead.Off -> if (lead.why == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL) Sym.PublicOff else Sym.Refresh
+    is app.vela.core.nav.CardSteps.Lead.ToTrack -> app.vela.ui.nav.maneuverIcon(app.vela.core.model.ManeuverType.DEPART)
+    is app.vela.core.nav.CardSteps.Lead.Step -> next?.let { app.vela.ui.nav.maneuverIconFor(it) }
+}
+
+/** The mini map's headline off the route: "Rerouting…" or "No signal". */
+@Composable
+private fun pipOffTitle(off: app.vela.core.nav.CardSteps.Lead.Off): String =
+    if (off.why == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL) stringResource(R.string.nav_no_signal)
+    else stringResource(R.string.nav_rerouting).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+
+/** The road the turn enters, as the mini map's headline: the road the turn card and the voice
+ *  name (its name, or its number with Road numbers first), shortened ("W Covell Blvd"), else the
+ *  route number. */
+internal fun pipRoad(m: app.vela.core.model.Maneuver): String? =
+    m.road?.takeIf { it.isNotBlank() }?.let(app.vela.core.util.RoadNameShort::shorten) ?: m.ref?.takeIf { it.isNotBlank() }
+
 /** The older picture-in-picture layout, kept as a setting (`PipTurnCard`): a turn card across the
  *  top, the trip's time left and arrival along the bottom. */
 @Composable
@@ -4211,8 +4257,11 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
         // Google's earlier shape: the turn card's own green with the glyph, the
         // distance as the headline and the turn text under it, across the top of the window.
         // The old dark strip put everything on one small line and read as a caption
-        // (user 2026-09-13: hard to parse next to Google's).
-        val next = state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
+        // (user 2026-09-13: hard to parse next to Google's). Off the route, why in place of the
+        // distance and no turn; away from a GPX track, the distance to it (CardSteps.lead).
+        val lead = app.vela.core.nav.CardSteps.lead(state.nav)
+        val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
+        val next = if (lead !is app.vela.core.nav.CardSteps.Lead.Step) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
         androidx.compose.material3.Surface(
             // Flush with the window's edges, no margin or rounding (user 2026-10-03): a rounded card
             // inset 4 dp wasted the mini window's width; the window clips its own corners.
@@ -4224,9 +4273,10 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                 Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (next != null) {
+                val glyph = pipGlyph(lead, next)
+                if (glyph != null) {
                     Icon(
-                        app.vela.ui.nav.maneuverIconFor(next),
+                        glyph,
                         contentDescription = null,
                         modifier = Modifier.size(30.dp),
                     )
@@ -4234,16 +4284,18 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                 }
                 Column {
                     Text(
-                        formatDistance(state.nav.distanceToNextManeuver),
+                        if (off != null) pipOffTitle(off) else formatDistance(lead.meters ?: 0.0),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                     // The road the turn enters, not the whole sentence: "Turn left o..." said
                     // nothing at the mini map's width; "County Rte E8" does.
-                    val roadOnly = next?.let { m -> m.ref?.takeIf { it.isNotBlank() } ?: m.road?.takeIf { it.isNotBlank() } }
-                    Text(
-                        roadOnly ?: state.maneuverText,
+                    val roadOnly = next?.let(::pipRoad)
+                    val under = if (off != null) off.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) }
+                        else roadOnly ?: state.maneuverText
+                    if (under != null) Text(
+                        under,
                         style = if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                         maxLines = if (roadOnly != null) 1 else 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -4339,16 +4391,18 @@ private fun BoxScope.NavTurnBanner(
     // Show the previewed step when swiping ahead, else the live maneuver.
     val shownIdx = (state.previewStepIndex ?: liveStep).coerceIn(0, (mans?.lastIndex ?: 0).coerceAtLeast(0))
     val shown = mans?.getOrNull(shownIdx)
-    // A roundabout's own EXIT step is not a "then": it repeats the same roundabout ("At the
-    // roundabout, take the 2nd exit" twice read as two roundabouts, real drive 2026-10-03). The
-    // "then" is the maneuver after it, at the combined distance.
-    val skipRbExit = shown?.type == app.vela.core.model.ManeuverType.ROUNDABOUT &&
-        mans?.getOrNull(shownIdx + 1)?.type == app.vela.core.model.ManeuverType.EXIT_ROUNDABOUT
-    val next = mans?.getOrNull(shownIdx + if (skipRbExit) 2 else 1)
+    // A roundabout's own EXIT step is not a "then", nor a step to swipe to: it repeats the same
+    // roundabout. The "then" is the maneuver after it, at the combined distance (CardSteps).
+    val nextIdx = mans?.let { app.vela.core.nav.CardSteps.next(it, shownIdx) } ?: (shownIdx + 1)
     // A GPX track ride away from its line (NavState.toTrackM): the text is "Go to the start of the
     // route" or "Return to the route" and the distance is to it, with no turn, lanes or "then"
     // (those count from the track).
     val toTrack = state.nav.toTrackM.takeIf { it >= 0.0 && !previewing }
+    // A stop before the next step, which waits for it (NavState.stopFirstM): the card is the stop,
+    // with the distance to it, and the step after it is its "then", as on Google's card.
+    val stopName = app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label
+    val stopCard = !previewing && toTrack == null && state.nav.stopFirstM >= 0.0 && !stopName.isNullOrBlank()
+    val next = if (stopCard) shown else mans?.getOrNull(nextIdx)
     // Show the real romanized road name where the basemap gave us one (issue #184): swap the
     // local-script name in the instruction for its Latin form. No ICU fallback here - a name we
     // have no real romanization for keeps its local script (a skeleton on a sign reads broken).
@@ -4356,52 +4410,77 @@ private fun BoxScope.NavTurnBanner(
     fun navRomanize(s: String): String =
         if (s.isEmpty() || state.roadNameLatin.isEmpty()) s
         else app.vela.core.voice.SpokenScript.forDisplay(s, navUiLang, state.roadNameLatin)
+    // The card's values, handed to the card and to the trip's card line (CardLog), so the line
+    // says what the card was given.
+    // The road inside the text is abbreviated the way the pill does it (issue #837); the
+    // voice keeps the full words from `maneuverText`.
+    val cardText = if (stopCard) stopName.orEmpty() else navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road))
+    // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
+    // distanceMeters is the travel AFTER it (Route.kt convention): showing it here
+    // put the leg-after on the previewed step's headline ("3.1 mi, Turn right onto
+    // Elm St" for a turn 500 ft after the previous one). The approach leg is the
+    // PREVIOUS maneuver's after-distance.
+    val cardDistance = if (previewing) {
+        mans?.getOrNull(shownIdx - 1)?.distanceMeters ?: state.nav.distanceToNextManeuver
+    } else {
+        toTrack ?: if (stopCard) state.nav.stopFirstM else state.nav.distanceToNextManeuver
+    }
+    val cardType = if (toTrack != null) ManeuverType.DEPART else if (stopCard) ManeuverType.ARRIVE else shown?.type ?: ManeuverType.STRAIGHT
+    val cardRef = shown?.shieldRef.takeIf { toTrack == null && !stopCard }
+    // The same road text the line above puts into `text` (shortened, then romanized), so the
+    // card can set it on its own line.
+    val cardRoad = shown?.road?.takeIf { it.isNotBlank() && toTrack == null && !stopCard }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) }
+    val cardLaneHint = shown?.laneHint.takeIf { toTrack == null && !stopCard }
+    val cardLanes = if (toTrack != null || stopCard) emptyList() else shown?.lanes.orEmpty()
+    val cardNextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) }
+    // The road being driven = the one entered by the LIVE maneuver last passed
+    // (never the previewed one - previewing shouldn't change where you "are").
+    val cardCurrentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) }
+    // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
+    // the travel AFTER it, to the next maneuver; both OSRM and the Google parser use that
+    // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
+    // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
+    // suppressed true exit-then-merge compounds whose merge had a long following leg.
+    val cardNextDistance = if (stopCard) (state.nav.distanceToNextManeuver - state.nav.stopFirstM).coerceAtLeast(0.0)
+        else shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
+    // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
+    // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
+    val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())
+    val cardBanned = shown?.mayBeBanned == true && !stopCard
+    androidx.compose.runtime.SideEffect {
+        app.vela.diag.CardLog.phone(
+            state.activeRoute, shownIdx, cardType, cardText, cardRoad, cardRef, cardLanes, cardLaneHint,
+            cardNextText, next?.type, cardNextDistance, cardCurrentRef, cardDistance, cardLaneShow, previewing,
+            state.nav.offRoute, state.nav.backToRoute != null, toTrack != null, cardBanned,
+        )
+    }
     ManeuverBanner(
         offRoute = state.nav.offRoute,
         backToRoute = state.nav.backToRoute,
-        // The road inside the text is abbreviated the way the pill does it (issue #837); the
-        // voice keeps the full words from `maneuverText`.
-        text = navRomanize(app.vela.core.util.RoadNameShort.inText(if (previewing) (shown?.instruction.orEmpty()) else state.maneuverText, shown?.road)),
-        // The headline distance is the APPROACH to the shown maneuver. A maneuver's own
-        // distanceMeters is the travel AFTER it (Route.kt convention) — showing it here
-        // put the leg-after on the previewed step's headline ("3.1 mi — Turn right onto
-        // Elm St" for a turn 500 ft after the previous one). The approach leg is the
-        // PREVIOUS maneuver's after-distance.
-        distanceMeters = if (previewing) {
-            mans?.getOrNull(shownIdx - 1)?.distanceMeters ?: state.nav.distanceToNextManeuver
-        } else {
-            toTrack ?: state.nav.distanceToNextManeuver
-        },
-        type = if (toTrack != null) ManeuverType.DEPART else shown?.type ?: ManeuverType.STRAIGHT,
-        roundabout = shown?.roundabout.takeIf { toTrack == null },
-        ref = shown?.shieldRef.takeIf { toTrack == null },
-        // The same road text the line above puts into `text` (shortened, then romanized), so the
-        // card can set it on its own line.
-        road = shown?.road?.takeIf { it.isNotBlank() && toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.shorten(it)) },
-        laneHint = shown?.laneHint.takeIf { toTrack == null },
-        lanes = if (toTrack != null) emptyList() else shown?.lanes.orEmpty(),
-        nextText = next?.instruction?.takeIf { toTrack == null }?.let { navRomanize(app.vela.core.util.RoadNameShort.inText(it, next.road)) },
+        text = cardText,
+        distanceMeters = cardDistance,
+        type = cardType,
+        roundabout = shown?.roundabout.takeIf { toTrack == null && !stopCard },
+        ref = cardRef,
+        road = cardRoad,
+        laneHint = cardLaneHint,
+        lanes = cardLanes,
+        nextText = cardNextText,
         nextType = next?.type,
         nextRoundabout = next?.roundabout,
         nextRef = next?.shieldRef,
-        // The road being driven = the one entered by the LIVE maneuver last passed
-        // (never the previewed one - previewing shouldn't change where you "are").
-        currentRef = mans?.getOrNull(liveStep - 1)?.let { m -> m.shieldRefAt(m.distanceMeters - state.nav.distanceToNextManeuver) },
-        // The shown→next gap is the SHOWN maneuver's step length (a maneuver's distanceMeters is
-        // the travel AFTER it, to the next maneuver — both OSRM and the Google parser use that
-        // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
-        // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
-        // suppressed true exit-then-merge compounds whose merge had a long following leg.
-        nextDistanceMeters = shown?.distanceMeters?.let { d -> if (skipRbExit) d + (mans?.getOrNull(shownIdx + 1)?.distanceMeters ?: 0.0) else d },
-        destName = state.arrivedLabel,
-        destAddress = state.navDestAddress,
-        // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
-        // (≤ ~60 mph), ~1 km ≈ 30 s at highway speed — Google's cadence.
-        laneShowM = maxOf(800.0, (state.mySpeed ?: 0f).toDouble() * 30.0),
+        currentRef = cardCurrentRef,
+        nextDistanceMeters = cardNextDistance,
+        destName = if (stopCard) null else state.arrivedLabel,
+        destAddress = if (stopCard) null else state.navDestAddress,
+        laneShowM = cardLaneShow,
         previewing = previewing,
-        mayBeBanned = shown?.mayBeBanned == true,
-        onPreviewNext = { vm.previewStep((shownIdx + 1).coerceAtMost(mans?.lastIndex ?: liveStep)) },
-        onPreviewPrev = { if (shownIdx - 1 <= liveStep) vm.clearPreview() else vm.previewStep(shownIdx - 1) },
+        mayBeBanned = cardBanned,
+        onPreviewNext = { vm.previewStep(nextIdx.coerceAtMost(mans?.lastIndex ?: liveStep)) },
+        onPreviewPrev = {
+            val prev = mans?.let { app.vela.core.nav.CardSteps.prev(it, shownIdx) } ?: (shownIdx - 1)
+            if (prev <= liveStep) vm.clearPreview() else vm.previewStep(prev)
+        },
         onExitPreview = vm::clearPreview,
         // Landscape: the turn card becomes a LEFT column rather than a full-width banner
         // (issue #297). Spanning the width, it and the ETA bar left a thin horizontal
@@ -4428,6 +4507,7 @@ private fun BoxScope.NavTurnBanner(
 private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: androidx.compose.ui.focus.FocusManager) {
     CoversWholeMap() // docs/dpad.md, map keys
     SearchEntryContent(
+        typedRows = SearchGates.typedRows(state),
         savedRoutes = state.savedRoutes.filter { it.pinned },
         onPickSavedRoute = { focusManager.clearFocus(); vm.openSavedRoute(it) },
         suggestions = state.suggestions,
@@ -4671,6 +4751,8 @@ private fun ChooseOnMapOverlay(
  *  opaque background while the search box is focused (Google-style). */
 @Composable
 private fun SearchEntryContent(
+    /** The box holds text and has rows for it ([SearchGates.typedRows]): they replace the page. */
+    typedRows: Boolean,
     suggestions: List<Place>,
     localSuggestions: List<app.vela.ui.map.LocalSuggestion>,
     onPickLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
@@ -4718,7 +4800,7 @@ private fun SearchEntryContent(
 ) {
     // While typing, live place suggestions take over the page (Google-style). The user's OWN
     // history + list matches (issue #180) lead, instant and offline, then the network results.
-    if (localSuggestions.isNotEmpty() || suggestions.isNotEmpty() || querySuggestions.isNotEmpty()) {
+    if (typedRows) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp),
         ) {
@@ -5525,65 +5607,75 @@ private fun InfoCard(
     modifier: Modifier = Modifier,
     pillLabel: String? = null,
     onPill: (() -> Unit)? = null,
-    // Self-dismissing after this long, with the faster-route card's draining bar as the clock;
-    // focus anywhere on the card (reaching for it with keys) freezes it. Null = stays put.
+    // Self-dismissing after this long: the dismiss pill carries the clock (TimedPromptButton);
+    // focus anywhere on the card (reaching for it with keys) freezes it. Null = stays until answered.
     autoMs: Long? = null,
 ) {
     // Fixed sheet palette so this banner reads as the same gray as the place sheet
     // and results list, not a wallpaper-tinted Material card.
     val dark = isAppInDarkTheme()
-    val left = remember(body, autoMs) { androidx.compose.animation.core.Animatable(1f) }
-    val dismiss = rememberUpdatedState(onAction)
     var held by remember(body) { mutableStateOf(false) }
-    if (autoMs != null) {
-        LaunchedEffect(body, autoMs, held) {
-            if (held) return@LaunchedEffect
-            val remaining = (autoMs * left.value).toInt()
-            left.animateTo(0f, androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
-            dismiss.value()
-        }
-    }
+    // The view model's own clear of a flashed status waits while the card holds focus.
+    androidx.compose.runtime.SideEffect { StatusHold.held.value = held }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusHold.held.value = false } }
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth().onFocusChanged { held = it.hasFocus },
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
-        if (pillLabel != null && onPill != null) {
-            // With a primary action the card takes the UpdateCard layout: text block, then a
-            // trailing row of quiet-dismiss + filled pill (reads by shape/fill, color-blind safe).
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
+        // Google Maps' prompt buttons (TimedPromptButton), with the dismiss as an X pill
+        // (TimedCloseButton) that carries the clock when the card goes by itself. A card with an
+        // action has the X and the action pill under the text; one without has the X beside it.
+        val clock = autoMs?.let { app.vela.ui.rememberPromptCountdown(it, onAction, restartKey = body, held = held) }
+        val dismiss: @Composable (Modifier) -> Unit = { m ->
+            app.vela.ui.TimedCloseButton(
+                label = actionLabel,
+                onClick = onAction,
+                countdown = clock,
+                modifier = m,
+                ink = SheetPalette.ink(dark),
+                card = SheetPalette.bg(dark),
+            )
+        }
+        val text: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
                 Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onAction) { Text(actionLabel) }
-                    Spacer(Modifier.width(4.dp))
-                    Button(
+            }
+        }
+        if (pillLabel != null && onPill != null) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                text(Modifier)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    dismiss(Modifier)
+                    Spacer(Modifier.width(8.dp))
+                    app.vela.ui.TimedPromptButton(
+                        label = pillLabel,
                         onClick = onPill,
-                        shape = CircleShape,
-                        modifier = Modifier.dpadHighlight(CircleShape),
-                    ) { Text(pillLabel) }
+                        countdown = null,
+                        modifier = Modifier.weight(1f),
+                        primary = true,
+                        ink = SheetPalette.ink(dark),
+                        card = SheetPalette.bg(dark),
+                    )
                 }
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
-                    Text(body, style = MaterialTheme.typography.bodySmall, color = SheetPalette.dim(dark))
-                }
-                TextButton(onClick = onAction) { Text(actionLabel) }
+                text(Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                dismiss(Modifier)
             }
         }
-        if (autoMs != null) {
-            app.vela.ui.VelaProgressBarOf({ left.value }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
-        }
     }
+}
+
+/** Whether key focus is on a self-dismissing [InfoCard]. [MapViewModel.flashStatus] clears its
+ *  status only once this is false, so the card stays while a key user is on it. */
+internal object StatusHold {
+    val held = mutableStateOf(false)
 }
 
 /** Voice-download progress over the map — makes the onboarding one-tap install visible (it used to
@@ -5596,7 +5688,7 @@ private fun VoiceDownloadCard(installing: Boolean, pct: Float, onCancel: (() -> 
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
@@ -5631,7 +5723,7 @@ private fun RegionDownloadCard(name: String, places: Boolean, pct: Int, area: Bo
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
@@ -5687,7 +5779,7 @@ private fun UpdateCard(
     Card(
         modifier.clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
     ) {
@@ -5699,7 +5791,7 @@ private fun UpdateCard(
             val plainNotes = remember(notes) { plainReleaseNotes(notes) }
             if (plainNotes.isNotEmpty() && downloadPct == null) {
                 var showNotes by remember { mutableStateOf(false) }
-                TextButton(onClick = { showNotes = !showNotes }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                TextButton(onClick = { showNotes = !showNotes }, colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(stringResource(if (showNotes) R.string.update_notes_hide else R.string.update_notes_show), style = MaterialTheme.typography.labelLarge)
                 }
                 if (showNotes) {
@@ -5728,7 +5820,7 @@ private fun UpdateCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
+                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current)) { Text(stringResource(R.string.update_later)) }
                     Spacer(Modifier.width(4.dp))
                     // A filled primary pill, same treatment as the dialogs' confirm button: the
                     // action reads by SHAPE and fill, not by text color alone (color-blind safe).
@@ -5761,6 +5853,27 @@ internal fun plainReleaseNotes(notes: String): String =
 
 private val NOTES_HEADING = Regex("""^#*\s*What's (new|changed) in \d""")
 
+/** A pushed notice of level urgent, for announcements that must be seen: a dialog over the bare
+ *  map instead of a card, dismissed for good either way, as a card is. */
+@Composable
+private fun UrgentNoticeDialog(notices: List<Notice>, vm: MapViewModel) {
+    val n = notices.firstOrNull { it.level == Notice.LEVEL_URGENT } ?: return
+    val context = LocalContext.current
+    app.vela.ui.VelaDialog(
+        onDismissRequest = { vm.dismissNotice(n.id) },
+        title = n.title,
+        confirmText = stringResource(android.R.string.ok),
+        onConfirm = { vm.dismissNotice(n.id) },
+        dismissText = if (n.url != null) stringResource(R.string.mapscreen_learn_more) else stringResource(R.string.place_close),
+        onDismiss = {
+            n.url?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } }
+            vm.dismissNotice(n.id)
+        },
+    ) {
+        Text(n.body)
+    }
+}
+
 /** A notice pushed through the signed calibration channel - level-tinted, with an
  *  optional "Learn more" link and a per-id Dismiss. */
 @Composable
@@ -5769,7 +5882,7 @@ private fun NoticeCard(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
     val container = when (notice.level) {
         Notice.LEVEL_ERROR -> MaterialTheme.colorScheme.errorContainer
         Notice.LEVEL_WARN -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
+        else -> app.vela.ui.theme.mapCardContainer()
     }
     val content = when (notice.level) {
         Notice.LEVEL_ERROR -> MaterialTheme.colorScheme.onErrorContainer
@@ -5789,11 +5902,11 @@ private fun NoticeCard(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 notice.url?.let { url ->
-                    TextButton(onClick = {
+                    TextButton(colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     }) { Text(stringResource(R.string.mapscreen_learn_more)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.mapscreen_dismiss)) }
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current)) { Text(stringResource(R.string.mapscreen_dismiss)) }
             }
         }
     }
@@ -5806,17 +5919,17 @@ private fun FasterRouteCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     // Issue #594: the offer used to wait forever, so a driver had to answer a prompt covering the
-    // map with their hands on the wheel. It resolves itself now, and the bar across the bottom of
-    // the card is the clock: no number to read at speed, and it drains toward whichever button is
-    // about to be pressed for you.
+    // map with their hands on the wheel. It resolves itself now, and the clock is drawn on the
+    // control that acts at zero (PromptCountdown): no number to read at speed.
     autoMs: Long = 10_000L,
     autoAccept: Boolean = true,
     // Identity of THIS offer, so a recomposition (the speedo ticking, the ETA moving) cannot give
     // the driver their ten seconds back, and a second offer restarts the clock.
     offerKey: Any = savingSeconds,
 ) {
-    val left = remember(offerKey, autoMs, autoAccept) { androidx.compose.animation.core.Animatable(1f) }
-    val act = rememberUpdatedState(if (autoAccept) onSwitch else onDismiss)
+    // Issue #1029: an offer below the minimum picked under the switch is dismissed at zero, judged
+    // on the saving this card prints.
+    val take = app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
     // REACHING FOR IT STOPS THE CLOCK (benwiley4000 on #594). The first cut gave key-driven phones
     // a longer window because reaching a button takes more presses, and he pointed out that this
     // is backwards: a longer window mostly means the interruption sits on the screen longer, since
@@ -5824,63 +5937,57 @@ private fun FasterRouteCard(
     // seconds, and focus landing anywhere on the card, which is what reaching for it looks like on
     // a key-driven phone, freezes the countdown until it leaves again.
     var held by remember(offerKey) { mutableStateOf(false) }
-    LaunchedEffect(offerKey, autoMs, autoAccept, held) {
-        if (held) return@LaunchedEffect
-        val remaining = (autoMs * left.value).toInt()
-        left.animateTo(
-            0f,
-            androidx.compose.animation.core.tween(remaining.coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing),
-        )
-        act.value()
-    }
+    // Google Maps draws its timed prompts on its plain surface color. The same dress as the
+    // heads-up card it shares the drive with: a tinted card sat a shade off the turn card in dark.
+    val dark = isAppInDarkTheme()
     Card(
         modifier.clearOfSideNavBar()
             .fillMaxWidth()
             .onFocusChanged { held = it.hasFocus },
-        // The same dress as every other card in the stack (update, downloads, notices) and the
-        // same pair as its own countdown bar (primary on secondaryContainer): it used to be the one
-        // tertiary card with a primary bar inside, which read as a different kind of thing
-        // (user 2026-09-23).
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = SheetPalette.bg(dark),
+            contentColor = SheetPalette.ink(dark),
         ),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
-                    style = MaterialTheme.typography.bodySmall,
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
+                style = MaterialTheme.typography.bodySmall,
+                color = SheetPalette.dim(dark),
+            )
+            // Google Maps' timed prompt: the dismiss as an X pill, then Switch across the rest of the
+            // row, and the clock on the one that acts at zero (TimedPromptButton). The quiet pill is drawn from
+            // the card's own colors: under Material You a primary-container pill can land on the
+            // same pastel as the card (the old "No" all but vanished, user 2026-07-14).
+            val clock = app.vela.ui.rememberPromptCountdown(
+                durationMs = autoMs,
+                onTimeout = if (take) onSwitch else onDismiss,
+                restartKey = offerKey to autoAccept,
+                held = held,
+            )
+            val ink = SheetPalette.ink(dark)
+            val card = SheetPalette.bg(dark)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.vela.ui.TimedCloseButton(
+                    label = stringResource(R.string.mapscreen_dismiss),
+                    onClick = onDismiss,
+                    countdown = clock.takeIf { !take },
+                    ink = ink,
+                    card = card,
+                )
+                Spacer(Modifier.width(8.dp))
+                app.vela.ui.TimedPromptButton(
+                    label = stringResource(R.string.mapscreen_switch),
+                    onClick = onSwitch,
+                    countdown = clock.takeIf { take },
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                    ink = ink,
+                    card = card,
                 )
             }
-            // The dismiss keeps an explicit contrast pair: under Material You a default primary
-            // TextButton can land on the same pastel as the card (the "No" all but vanished,
-            // user 2026-07-14); onSecondaryContainer is guaranteed against secondaryContainer. The
-            // confirm is the app's filled primary pill, like the update card's, in the same color
-            // as the countdown bar under it.
-            TextButton(
-                onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-            ) { Text(stringResource(R.string.mapscreen_no)) }
-            Button(
-                onClick = onSwitch,
-                shape = CircleShape,
-                modifier = Modifier.dpadHighlight(CircleShape),
-            ) { Text(stringResource(R.string.mapscreen_switch)) }
         }
-        // INSIDE the card, where every other progress bar in the app sits (user 2026-09-18: the
-        // update card draws its bar inside the box and this one drew a hairline along the very
-        // bottom edge, so the two read as different kinds of thing). The value is read in the draw
-        // phase, so the countdown still never recomposes the card.
-        app.vela.ui.VelaProgressBarOf(
-            { left.value },
-            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        )
     }
 }
 
@@ -6724,7 +6831,8 @@ private fun SpeedWidget(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
             if (limitDisp != null) {
-                if (imperial) {
+                // The American rectangle in the US, the red ring elsewhere, the UK's miles included.
+                if (app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, imperial)) {
                     Surface(
                         shape = RoundedCornerShape(7.dp),
                         color = Color.White,
@@ -6852,13 +6960,14 @@ private fun navRoadLabel(state: MapUiState): String? {
 
 /** The road you are on, for the "Inside the bottom bar" road-name placement (issue #553), or null
  *  when that placement is not chosen or there is nothing to show. Same source as the floating
- *  pill, and the same name-or-number choice. */
-private fun barRoadName(state: MapUiState): String? {
+ *  pill, the same name-or-number choice, and shortened as the pill shortens it ("W Covell Blvd"). */
+internal fun barRoadName(state: MapUiState): String? {
     if (app.vela.ui.RoadLabel.mode.value != app.vela.ui.RoadLabel.IN_BAR) return null
     if (!state.navigating || state.previewStepIndex != null) return null
     val road = navRoadLabel(state) ?: return null
-    if (state.roadNameLatin.isEmpty()) return road
-    return app.vela.core.voice.SpokenScript.forDisplay(road, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
+    val shown = if (state.roadNameLatin.isEmpty()) road
+    else app.vela.core.voice.SpokenScript.forDisplay(road, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
+    return app.vela.core.util.RoadNameShort.shorten(shown)
 }
 
 /**
@@ -6953,7 +7062,12 @@ private fun BoxScope.AreaPickOverlay(state: MapUiState, vm: MapViewModel, zoomBu
                 ) {
                     androidx.compose.material3.Checkbox(checked = regionOn, onCheckedChange = null)
                     Text(
-                        stringResource(R.string.settings_area_confirm_region, region.name, app.vela.ui.settings.sections.fmtMb(plan.regionMb)),
+                        if (plan.regionOutlinesMb > 0) {
+                            stringResource(
+                                R.string.settings_area_confirm_region_outlines, region.name,
+                                app.vela.ui.settings.sections.fmtMb(plan.regionMb), app.vela.ui.settings.sections.fmtMb(plan.regionOutlinesMb),
+                            )
+                        } else stringResource(R.string.settings_area_confirm_region, region.name, app.vela.ui.settings.sections.fmtMb(plan.regionMb)),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = 8.dp),
                     )

@@ -144,11 +144,11 @@ internal object PaintedRoadsLayer {
                 )
             },
         )
-        var anchor = style.layers.lastOrNull { it.id.startsWith("bridge_") }?.id
+        var slot = MapLayerOrder.paintedRoads(StyleStack(style))
         for (l in layers) {
             l.minZoom = MIN_ZOOM
-            if (anchor != null) style.addLayerAbove(l, anchor) else style.addLayer(l)
-            anchor = l.id
+            style.place(l, slot)
+            slot = MapLayerOrder.Slot.Above(l.id)
         }
     }
 

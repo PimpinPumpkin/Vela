@@ -257,4 +257,54 @@ class DotFixTest {
         d.gps(start, 0.0, 5.0, 15.0, 0.3, 90.0, 2.0, still = false)
         assertNull(d.step(0.5, 0.5))
     }
+
+    /** A car pulling away east at 2.5 m/s² to [speed] on fixes of [accM] with 8 m of scatter: the
+     *  worst lag behind the truth, in meters along the road. */
+    private fun wideDrive(d: DotFix, speed: Double, accM: Double, seconds: Int): Double {
+        for (i in 0..5) d.gps(start, i.toDouble(), accM, 0.0, 0.3, null, null, still = true)
+        var worst = 0.0
+        var truth = 0.0
+        var v = 0.0
+        for (i in 1..seconds) {
+            val v2 = minOf(speed, v + 2.5)
+            truth += (v + v2) / 2
+            v = v2
+            val o = d.gps(east(truth + 8.0 * jitter(i), 6.0 * jitter(300 + i)), 5.0 + i, accM, v, 0.6, 90.0, 4.0, still = false)
+            worst = maxOf(worst, truth - alongM(o.position))
+        }
+        return worst
+    }
+
+    @Test fun aCarOnWideFixesIsNotTakenAsStanding() {
+        // Downtown or on a weak receiver every fix is 25 to 30 m wide, but the Doppler speed is a
+        // steady vehicle speed. The dot keeps up instead of averaging the fixes as if parked (it
+        // trailed by up to 45 m at 15 m/s and jumped forward every 6 s). On 15 m fixes the same
+        // drive's worst lag is 6 m.
+        val slow = wideDrive(DotFix(), 15.0, 25.0, 40)
+        assertTrue("lag $slow m at 15 m/s on 25 m fixes", slow < 10.0)
+        val fast = wideDrive(DotFix(), 25.0, 30.0, 40)
+        assertTrue("lag $fast m at 25 m/s on 30 m fixes", fast < 10.0)
+    }
+
+    @Test fun aCarOnWideFixesIgnoresTheMountsVibration() {
+        val d = DotFix()
+        wideDrive(d, 15.0, 25.0, 3)
+        assertNull(d.step(9.5, 0.5))
+    }
+
+    @Test fun indoorsALoneFastReadingDoesNotStartTheDotMoving() {
+        val d = DotFix()
+        d.gps(start, 0.0, 30.0, 0.0, 1.0, null, null, still = false)
+        var worst = 0.0
+        // Sitting on wide indoor fixes; every fifth one reads 6 m/s, sure of itself, any way at all.
+        for (i in 1..90) {
+            val fast = i % 5 == 0 || i % 5 == 1
+            val o = d.gps(
+                east(15.0 * jitter(i), 15.0 * jitter(100 + i)), i.toDouble(), 30.0,
+                if (fast) 6.0 else 1.0, 1.0, (i * 97.0) % 360, 30.0, still = false,
+            )
+            worst = maxOf(worst, o.position.distanceTo(start))
+        }
+        assertTrue("worst $worst m", worst < 20.0)
+    }
 }

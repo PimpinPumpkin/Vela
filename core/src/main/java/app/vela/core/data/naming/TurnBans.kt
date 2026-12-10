@@ -288,11 +288,13 @@ object TurnBans {
     /**
      * [google] with each banned turn the open route avoids replaced by the way round, when that is
      * cheap, or null when nothing was asked. The routers are asked in parallel and the whole check
-     * gives up after [timeoutMs] with Google's line as it was.
+     * gives up after [timeoutMs] with Google's line as it was. With no [open] route (the open
+     * router gave none) only the bans already found this session ([knownOn]) are applied, and
+     * nothing is asked.
      */
-    suspend fun check(http: OkHttpClient, google: Route, open: Route, timeoutMs: Long, reroute: Boolean = false): Pair<Route, Outcome>? {
+    suspend fun check(http: OkHttpClient, google: Route, open: Route?, timeoutMs: Long, reroute: Boolean = false): Pair<Route, Outcome>? {
         if (off) return null
-        val fresh = candidates(google.polyline, open.polyline)
+        val fresh = if (open == null) emptyList() else candidates(google.polyline, open.polyline)
         val again = knownOn(google.polyline).filter { k -> fresh.none { abs(it.atM - k.atM) < 2 * PROBE_M } }
         val cands = (fresh + again).sortedBy { it.atM }
         if (cands.isEmpty()) return null

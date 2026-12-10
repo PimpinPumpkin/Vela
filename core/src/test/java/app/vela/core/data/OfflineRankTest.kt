@@ -27,6 +27,14 @@ class OfflineRankTest {
     }
 
     @Test
+    fun withinKeepsNamesToTheArea() {
+        val dover = place("de", "Dover Coffee Co", "Cafe", 39.158, -75.524)
+        val davis = place("dv", "Davis Coffee", "Cafe", 38.545, -121.741)
+        assertEquals(listOf("dv"), OfflineRank.within(listOf(dover, davis), here).map { it.id })
+        assertEquals(2, OfflineRank.within(listOf(dover, davis), null).size)
+    }
+
+    @Test
     fun twoSourcesOfOnePlaceShowOnce() {
         val tile = place("overture:1", "Steve's Pizza", "Pizza restaurant", 38.5450, -121.7400)
         val pack = place("osm:n5", "Steve's Pizza", "Restaurant", 38.5451, -121.7401)

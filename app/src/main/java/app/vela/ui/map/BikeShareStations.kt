@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import app.vela.R
+import app.vela.core.data.OpenServiceDials
 import app.vela.core.data.transit.Transitous
 import app.vela.core.model.BikeShareStatus
 import app.vela.core.model.LatLng
@@ -91,10 +92,11 @@ internal class BikeShareStations(
                 .collectLatest { live ->
                     if (!live) return@collectLatest
                     while (true) {
+                        val every = OpenServiceDials.bikeShareRefreshMs()
                         val age = SystemClock.elapsedRealtime() - fetchedElapsed
-                        if (age < REFRESH_MS) { delay(REFRESH_MS - age); continue }
+                        if (age < every) { delay(every - age); continue }
                         if (box != null) fetch(settle = 0) // a request already out is left to land
-                        delay(REFRESH_MS)
+                        delay(every)
                     }
                 }
         }
@@ -180,7 +182,7 @@ internal class BikeShareStations(
      *  [GROUPS_TTL_MS] old, else a new lookup over [groupsBox]. Null when the lookup failed. */
     private suspend fun groups(b: DoubleArray): List<String>? {
         val kb = keptGroupsBox
-        if (kb != null && clock() - keptGroupsAt < GROUPS_TTL_MS && contains(kb, b)) return keptGroups
+        if (kb != null && clock() - keptGroupsAt < OpenServiceDials.bikeShareGroupsMs() && contains(kb, b)) return keptGroups
         val gb = groupsBox(b)
         val got = groupsOf(gb)
         if (got == null) {
@@ -194,15 +196,17 @@ internal class BikeShareStations(
     }
 
     companion object {
-        /** How long the docked systems found around the view are kept. */
-        const val GROUPS_TTL_MS = 10 * 60_000L
+        /** How long the docked systems found around the view are kept. Compiled; the dial
+         *  `bikeShareGroupsMin` sets it (`OpenServiceDials`). */
+        const val GROUPS_TTL_MS = OpenServiceDials.BIKE_SHARE_GROUPS_MS
 
         /** The id prefix of a tapped station's place, `bikeshare:<providerId>/<station id>`. */
         const val ID_PREFIX = "bikeshare:"
         /** Stations are asked for and drawn from this zoom, the transit stops' fetch zoom. */
         const val MIN_ZOOM = 15.0
-        /** How often the shown box is asked again while the map is on screen. */
-        const val REFRESH_MS = 60_000L
+        /** How often the shown box is asked again while the map is on screen. Compiled; the dial
+         *  `bikeShareRefreshSec` sets it (`OpenServiceDials`). */
+        const val REFRESH_MS = OpenServiceDials.BIKE_SHARE_REFRESH_MS
         /** The wait after the view settles, so a fling asks once. */
         const val SETTLE_MS = 350L
         /** The most stations drawn, nearest the box's center first. */

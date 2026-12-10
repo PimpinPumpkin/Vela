@@ -241,6 +241,12 @@ data class SearchResult(
     val strippedFocus: Boolean = false,
     /** That focused place, before the related branches were added and the list ranked. */
     val focus: Place? = null,
+    /** The query as Google read it, when that is not what was typed ("nepture oyster" read as
+     *  "neptune oyster"). Google's site searches it again when the reply holds no place. */
+    val corrected: String? = null,
+    /** The list keeps Google's order (a name, `SearchKind.keepsGoogleOrder`); false when it is
+     *  ranked nearest first, or not Google's. */
+    val nameOrder: Boolean = false,
 )
 
 private val STREET_LINE = Regex("""^\d+[A-Za-z]?\s+\S""")

@@ -122,6 +122,18 @@ class TurnBansTest {
         TurnBans.forget()
     }
 
+    @Test fun withNoOpenRouteOnlyAKnownBanIsApplied() = kotlinx.coroutines.runBlocking {
+        val google = line(0.0 to 0.0, 300.0 to 0.0, 300.0 to 300.0)
+        val route = routeOf(google)
+        TurnBans.forget()
+        assertEquals("nothing known, nothing asked", null, TurnBans.check(OkHttpClient(), route, null, 1_000))
+        rememberLeftAt300()
+        val (rerouted, o) = TurnBans.check(OkHttpClient(), route, null, 1_000, reroute = true)!!
+        assertEquals(1, o.known); assertEquals(1, o.spliced)
+        assertTrue(rerouted.distanceMeters > route.distanceMeters + 2_500.0)
+        TurnBans.forget()
+    }
+
     @Test fun onlyATurnNearTheBanIsMarked() {
         val g = line(0.0 to 0.0, 300.0 to 0.0, 300.0 to 300.0)
         val ms = listOf(

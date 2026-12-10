@@ -68,12 +68,15 @@ object SessionRotation {
         prefs(context).edit().putString(KEY_MODE, value).apply()
     }
 
-    /** "Start a new Google session now". */
-    fun startNewNow(context: Context) {
+    /** "Start a new Google session now", and the same after Google answers the session with HTTP
+     *  400 (core `SessionHeal`, [byHand] false, on a network thread). The next Google request opens
+     *  the start page again first (`GoogleSession.ensure`). */
+    fun startNewNow(context: Context, byHand: Boolean = true) {
         rotate(context, engineStarted = true)
         appJar?.reset()
+        app.vela.core.data.google.SessionHeal.began()
         prefs(context).edit().putLong(KEY_STARTED, System.currentTimeMillis()).apply()
-        android.util.Log.i("VelaSession", "new Google session (by hand)")
+        android.util.Log.i("VelaSession", "new Google session (${if (byHand) "by hand" else "after HTTP 400"})")
     }
 
     /** True once after a rotation: the first Google WebView built afterwards clears its HTTP cache. */
@@ -91,13 +94,15 @@ object SessionRotation {
         // CookieManager loads the WebView library the first time it is touched, which is not
         // something to do on the startup thread; it takes calls from any thread. WebStorage wants
         // the main thread, so it goes to the next idle moment there. Google traffic starts seconds
-        // after launch, well after both.
-        Thread {
+        // after launch, well after both. Off the main thread (a new session after a 400) the
+        // cookies go before this returns, so the request asked again carries none of them.
+        val clearCookies = Runnable {
             runCatching {
                 CookieManager.getInstance().removeAllCookies(null)
                 CookieManager.getInstance().flush()
             }
-        }.start()
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) Thread(clearCookies).start() else clearCookies.run()
         android.os.Looper.getMainLooper().queue.addIdleHandler {
             runCatching { WebStorage.getInstance().deleteAllData() }
             false

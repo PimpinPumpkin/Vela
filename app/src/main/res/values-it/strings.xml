@@ -885,8 +885,6 @@
     <string name="settings_trip_share_summary">Rimuove %1$d dei punti registrati e ne mantiene %2$d. Sono %3$d m tagliati all\'inizio e %4$d m alla fine.</string>
     <string name="settings_trip_share_also">Vengono rimossi anche la destinazione, il nome del viaggio, le indicazioni vocali alle due estremità e l\'inizio della linea del percorso. Gli orari vengono ricalcolati così il file non rivela quando hai guidato.</string>
     <string name="settings_trip_share_first">Primo punto rimasto: %1$s, %2$s. Controlla che non sia un posto che ti identifica.</string>
-    <string name="settings_trip_share_trimmed">Condividi tagliato</string>
-    <string name="settings_trip_share_full">Condividi traccia completa</string>
     <string name="settings_trip_scrub_short">Questo viaggio è più corto della distanza di taglio, quindi non resta una parte centrale da condividere. Prova con una distanza minore.</string>
     <string name="settings_trip_rename">Rinomina</string>
     <string name="settings_trip_rename_title">Dai un nome a questo viaggio</string>
@@ -1528,5 +1526,5 @@
     <string name="settings_trip_save_phone">Salva sul telefono</string>
     <string name="settings_trip_saved">Ho salvato la traccia completa</string>
     <string name="settings_road_numbers">Prima i numeri delle strade</string>
-    <string name="settings_road_numbers_hint">Una strada dotata di un numero di percorso viene identificata tramite tale numero, anziché mediante un nome come, ad esempio, \"Pearl Harbor Memorial Expressway\". L\'indicazione appare sotto la freccia, sullo schermo dell\'auto e nelle istruzioni per il tratto di percorso successivo.</string>
+    <string name="settings_road_numbers_hint">Una strada dotata di un numero di percorso viene identificata tramite tale numero, anziché mediante un nome come, ad esempio, \"Dwight D. Eisenhower Highway\". L\'indicazione appare sotto la freccia, sullo schermo dell\'auto e nelle istruzioni per il tratto di percorso successivo.</string>
 </resources>

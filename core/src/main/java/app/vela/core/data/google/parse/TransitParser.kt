@@ -242,12 +242,14 @@ object TransitParser {
     /** A time tuple, `[epochSec, "Area/City", text, utcOffsetSec, ...]`, as the clock in use shows
      *  it. The page is fetched in the app's language (issue #674) and its text follows that
      *  ("4:54 AM" in English, "4:54" in Japanese), so the number is what is read; the text is
-     *  the fallback for a tuple without one. */
-    private fun clock(t: JsonElement?): String? {
+     *  the fallback for a tuple without one. The time is placed by Google's own UTC offset first:
+     *  the zone's rules on a phone without time zone updates can be a year old, and a region that
+     *  changed its daylight time rules then shows every time an hour off. */
+    internal fun clock(t: JsonElement?): String? {
         val epoch = t.at(0).long()
         if (epoch != null && epoch > 1_000_000_000L) {
-            val zone = t.at(1).str()?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() }
-                ?: t.at(3).long()?.let { runCatching { java.time.ZoneOffset.ofTotalSeconds(it.toInt()) }.getOrNull() }
+            val zone = t.at(3).long()?.let { runCatching { java.time.ZoneOffset.ofTotalSeconds(it.toInt()) }.getOrNull() }
+                ?: t.at(1).str()?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() }
             if (zone != null) return app.vela.core.data.ClockFormat.at(epoch, zone)
         }
         return app.vela.core.data.ClockFormat.show(t.at(2).str())

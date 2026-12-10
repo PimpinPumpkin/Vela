@@ -64,7 +64,6 @@ import app.vela.ui.map.landscapeColumn
 import app.vela.ui.map.popIn
 import app.vela.ui.map.sidePanelWidth
 import app.vela.ui.theme.isAppInAmoled
-import app.vela.ui.theme.isAppInDarkTheme
 import kotlin.math.roundToInt
 
 /**
@@ -110,7 +109,6 @@ internal fun BoxScope.DrivingChrome(state: MapUiState, vm: MapViewModel) {
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
     val look = navBarLook()
     val amoled = isAppInAmoled()
-    val dark = isAppInDarkTheme()
     val density = LocalDensity.current
     val rootView = LocalView.current
     DisposableEffect(Unit) {
@@ -209,7 +207,7 @@ internal fun BoxScope.DrivingChrome(state: MapUiState, vm: MapViewModel) {
     Text(
         stringResource(R.string.map_osm_attribution),
         style = MaterialTheme.typography.labelSmall,
-        color = if (dark) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
+        color = if (app.vela.ui.theme.isMapDark()) Color(0xFFB8C2CC) else Color(0xFF4A4A4A),
         modifier = Modifier
             .align(if (landscape) Alignment.BottomEnd else Alignment.BottomCenter)
             .navigationBarsPadding()

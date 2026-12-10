@@ -784,8 +784,6 @@
     <string name="settings_trip_share_summary">Tar bort %1$d av de inspelade punkterna och behåller %2$d. Det är %3$d m från starten och %4$d m från slutet.</string>
     <string name="settings_trip_share_also">Målet, resans namn, talade vägbeskrivningar i båda ändar och början av ruttlinjen följer också med bort. Tiderna räknas om så att filen inte avslöjar när du körde.</string>
     <string name="settings_trip_share_first">Första kvarvarande punkt: %1$s, %2$s. Kontrollera att det inte är någonstans som identifierar dig.</string>
-    <string name="settings_trip_share_trimmed">Dela beskuren</string>
-    <string name="settings_trip_share_full">Dela hela spåret</string>
     <string name="settings_trip_scrub_short">Den här körningen är kortare än beskärningsavståndet, så det finns ingen mitt kvar att dela. Prova ett mindre.</string>
     <string name="settings_trip_rename">Byt namn</string>
     <string name="settings_trip_rename_title">Namnge den här resan</string>

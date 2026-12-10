@@ -70,7 +70,9 @@ object MapLinkParser {
      *  search), both halves need a decimal point, and the values must be a plausible
      *  lat/lng. Null otherwise. */
     fun parseBareCoordinate(raw: String): MapLink? {
-        val text = raw.trim().removePrefix("geo:").trim()
+        // A label after the pair ("37.77,-122.42(Ferry Building)") is what a geo: link's q=
+        // carries; a mail app's link can stop before its ")".
+        val text = raw.trim().removePrefix("geo:").trim().replace(LABEL_TAIL, "")
         val m = COORD.matchEntire(text) ?: return null
         val lat = m.groupValues[1].toDoubleOrNull() ?: return null
         val lng = m.groupValues[2].toDoubleOrNull() ?: return null
@@ -78,6 +80,16 @@ object MapLinkParser {
         return MapLink(lat = lat, lng = lng)
     }
     private val AT = Regex("""@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)""")
+    private val LABEL_TAIL = Regex("""\s*\(.*$""")
+
+    /** The geo: link a share carries for a point and its name. The parentheses around the name
+     *  are percent-encoded with everything else in it, so a mail or chat app that turns the link
+     *  into a tap target keeps the closing one (issue #1020). [MapLink] parsing decodes them. */
+    fun geoShareLink(lat: Double, lng: Double, name: String?): String {
+        val label = name?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { java.net.URLEncoder.encode("($it)", "UTF-8").replace("+", "%20") }
+        return "geo:$lat,$lng?q=$lat,$lng${label.orEmpty()}"
+    }
 
     /** A pasted share link worth resolving over the network (short links carry nothing
      *  parseable locally) — a single URL token, not a text query that mentions maps. */
@@ -267,7 +279,9 @@ object MapLinkParser {
         val q = queryParam(raw, "q")?.let { decode(it) }
         if (!q.isNullOrBlank()) {
             // ?q can be "lat,lng(Label)", a bare "lat,lng", or an address/name.
-            val label = Regex("""\(([^)]+)\)""").find(q)?.groupValues?.get(1)
+            // The label runs from the first "(" to the end, closed or not: a mail app's link can
+            // stop before the ")", and a name can hold parentheses of its own.
+            val label = q.substringAfter('(', "").removeSuffix(")").trim().takeIf { it.isNotEmpty() }
             val qc = COORD.find(q)
             if (qc != null && lat == null) {
                 return MapLink(query = label, lat = qc.groupValues[1].toDoubleOrNull(), lng = qc.groupValues[2].toDoubleOrNull(), zoom = zoom)

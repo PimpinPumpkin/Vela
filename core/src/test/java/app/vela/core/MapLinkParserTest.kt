@@ -54,6 +54,33 @@ class MapLinkParserTest {
         assertEquals(-121.7405, l.lng!!, 1e-6)
     }
 
+    /** The share link encodes the parentheses, so a mail app's tap target keeps the closing one,
+     *  and it reads back as the same name and point (issue #1020). */
+    @Test fun geoShareLinkEncodesItsParenthesesAndRoundTrips() {
+        val link = MapLinkParser.geoShareLink(38.5449, -121.7405, "Temple Coffee (Downtown)")
+        assertEquals("geo:38.5449,-121.7405?q=38.5449,-121.7405%28Temple%20Coffee%20%28Downtown%29%29", link)
+        val l = MapLinkParser.parse(link)!!
+        assertEquals("Temple Coffee (Downtown)", l.query)
+        assertEquals(38.5449, l.lat!!, 1e-6)
+        assertEquals("geo:38.5449,-121.7405?q=38.5449,-121.7405", MapLinkParser.geoShareLink(38.5449, -121.7405, " "))
+    }
+
+    /** A link sent before the fix, cut off at its ")" by the mail app, still names the place. */
+    @Test fun geoLinkWithoutItsClosingParenthesisKeepsTheName() {
+        val l = MapLinkParser.parse("geo:38.5449,-121.7405?q=38.5449,-121.7405(Temple%20Coffee")!!
+        assertEquals("Temple Coffee", l.query)
+        assertEquals(-121.7405, l.lng!!, 1e-6)
+    }
+
+    /** That link's text pasted into the search box drops the pin, with or without a space. */
+    @Test fun aPairWithALabelPastedIsACoordinate() {
+        for (t in listOf("38.5449,-121.7405(Temple Coffee", "38.5449,-121.7405 (Temple Coffee)", "geo:38.5449,-121.7405(Temple Coffee)")) {
+            val l = MapLinkParser.parseBareCoordinate(t)!!
+            assertEquals(38.5449, l.lat!!, 1e-6)
+        }
+        assertNull(MapLinkParser.parseBareCoordinate("1451 W Covell Blvd (Davis)"))
+    }
+
     @Test fun mapsPlaceUrl() {
         val l = MapLinkParser.parse("https://www.google.com/maps/place/Temple+Coffee/@38.55,-121.74,15z")!!
         assertEquals("Temple Coffee", l.query)

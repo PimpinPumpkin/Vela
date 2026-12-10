@@ -207,9 +207,27 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // IMapVoice, the car app's interface for taking Vela's voice (car/CarVoiceHandoff).
+        aidl = true
     }
     packaging {
-        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // The OsmAnd router jar is a desktop artifact and brings desktop payload with it. Three
+            // parts can never run or be read on a phone, about 35 MB of the APK together:
+            //  - osmand-*.lib, a native library for x86-64 Linux. It is a jar resource at the APK
+            //    root, so the ABI filters (which only govern jniLibs) never see it.
+            //  - net/osmand/map/regions.ocbf, the world-regions index for OsmAnd's missing-maps
+            //    suggestion. ObfRouteEngine never loads it: it pins OsmandRegions(false) and turns
+            //    CALCULATE_MISSING_MAPS off.
+            //  - net/osmand/render/** resources, OsmAnd's own map renderer styles. Vela draws with
+            //    MapLibre. (Only resources are excluded here; classes in that package still dex.)
+            // Keep net/osmand/router/** (routing.xml: the profiles and the avoid parameters) and
+            // net/osmand/osm/** (the type tables the obf readers parse against).
+            excludes += "/osmand-*.lib"
+            excludes += "/net/osmand/map/regions.ocbf"
+            excludes += "/net/osmand/render/**"
+        }
         // The neural-TTS runtime (ONNX Runtime + sherpa-onnx, from the vendored AAR) ships its .so
         // for all 4 ABIs; Vela targets arm64 phones, so drop the other ABIs' copies — they'd add
         // ~65 MB for no device we support. MapLibre and other libs stay multi-ABI (untouched).
@@ -297,7 +315,7 @@ dependencies {
 // On-demand harnesses need their -D properties in the test JVM; Gradle does not forward them
 // (the same trap core/build.gradle.kts documents for velaTrip).
 tasks.withType<Test>().configureEach {
-    listOf("velaPmtiles", "velaLat", "velaLng", "velaArchive", "velaArchiveUrl", "velaPatch", "velaFingerprint", "velaDuck").forEach { k ->
+    listOf("velaPmtiles", "velaLat", "velaLng", "velaArchive", "velaArchiveUrl", "velaPatch", "velaFingerprint", "velaDuck", "velaLayerDump").forEach { k ->
         System.getProperty(k)?.let { systemProperty(k, it) }
     }
 }

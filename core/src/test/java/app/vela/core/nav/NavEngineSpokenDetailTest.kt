@@ -59,7 +59,7 @@ class NavEngineSpokenDetailTest {
         SpokenDetail.mode = SpokenDetail.Mode.BRIEF
         val (said, buzzes) = approach(turn, 10.0)
         assertEquals("$said", 1, said.size)
-        assertTrue(said[0], said[0].endsWith("Turn left") && said[0].startsWith("In 150"))
+        assertTrue(said[0], said[0].endsWith("turn left") && said[0].startsWith("In 150"))
         assertEquals("one on the approach, one at the turn", 2, buzzes)
     }
 
@@ -68,7 +68,7 @@ class NavEngineSpokenDetailTest {
         val said = approach(ramp, 30.0).first
         assertEquals("$said", 1, said.size)
         // 30 m/s puts the far prompt 1050 m out.
-        assertTrue(said[0], said[0].contains("Take exit 12") && !said[0].contains("Sacramento") && said[0].startsWith("In 1"))
+        assertTrue(said[0], said[0].contains("take exit 12") && !said[0].contains("Sacramento") && said[0].startsWith("In 1"))
     }
 
     @Test fun `exits only is silent for a turn in town`() {

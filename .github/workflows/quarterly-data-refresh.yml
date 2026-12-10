@@ -9,7 +9,7 @@
 # new generation accumulates - generations only fork when an asset FORMAT changes, which is
 # a manual cutover, never this cron.
 #
-# poi-packs has its own monthly cron and is deliberately not here.
+# poi-packs is not here: the bake conductor starts it, like the bakes below.
 name: Quarterly data refresh
 
 on:

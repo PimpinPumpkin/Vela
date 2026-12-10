@@ -11,15 +11,18 @@ package app.vela.ui.map
  * read the latitude, and 40 is the middle of where most people live. A casing keeps the base
  * border (casing minus fill) around the wider fill, and at least the road-edge floor.
  *
- * Minor streets (residential, unclassified, living streets) stay at most about 0.6 of a secondary
- * or tertiary road at every zoom, so the main roads stand out from the grid (issue #862).
- * `RoadWidthsTest` holds the order of the classes and that ratio.
+ * The widths are Google's, measured on its web map over the Davis fixture at the same scale as each
+ * zoom here (z14 to z18): a residential street 4, 5, 14, 27 and 53 px, a tertiary street 3, 4, 17,
+ * 33 and 65, a secondary road 5, 7, 21, 42 and 82, one carriageway of a divided primary road about
+ * 10 m and of a freeway about 12 m. From z16 Google draws streets near their real width, and main
+ * roads stand out by being wider, not by thinner streets (issue #862): a residential street is about
+ * 0.72 of a secondary or tertiary road from z16. `RoadWidthsTest` holds the order and that ratio.
  */
 internal object RoadWidths {
     /** Base curves (exponential 1.2), fill then casing, dp. Liberty's own, except minor.
      *  "minor" is "street" on bridges. */
     val BASE: Map<String, Pair<FloatArray, FloatArray>> = mapOf(
-        "minor" to (floatArrayOf(12.5f, 0f, 13f, 0.8f, 14f, 1.6f, 15f, 2.6f, 16f, 4.2f, 20f, 12f) to floatArrayOf(12f, 0.5f, 13f, 1.4f, 14f, 2.5f, 15f, 3.6f, 16f, 5.2f, 20f, 13.5f)),
+        "minor" to (floatArrayOf(12.5f, 0f, 13f, 0.8f, 14f, 2.4f, 15f, 3.6f, 16f, 4.2f, 20f, 12f) to floatArrayOf(12f, 0.5f, 13f, 1.4f, 14f, 3.4f, 15f, 4.7f, 16f, 5.2f, 20f, 13.5f)),
         "service_track" to (floatArrayOf(15.5f, 0f, 16f, 2f, 20f, 7.5f) to floatArrayOf(15f, 1f, 16f, 4f, 20f, 11f)),
         "link" to (floatArrayOf(12.5f, 0f, 13f, 1.5f, 14f, 2.5f, 20f, 11.5f) to floatArrayOf(12f, 1f, 13f, 3f, 14f, 4f, 20f, 15f)),
         "motorway_link" to (floatArrayOf(12.5f, 0f, 13f, 1.5f, 14f, 2.5f, 20f, 11.5f) to floatArrayOf(12f, 1f, 13f, 3f, 14f, 4f, 20f, 15f)),
@@ -28,22 +31,31 @@ internal object RoadWidths {
         "motorway" to (floatArrayOf(5f, 0f, 7f, 1f, 20f, 18f) to floatArrayOf(5f, 0.4f, 6f, 0.7f, 7f, 1.75f, 20f, 22f)),
     )
 
-    /** Typical carriageway width per class, meters. */
+    /** Typical carriageway width per class, meters, as Google draws it from z16. */
     val WIDTH_M: Map<String, Double> = mapOf(
-        "minor" to 7.5, "service_track" to 3.5, "link" to 8.0, "motorway_link" to 8.0,
-        "secondary_tertiary" to 13.0, "trunk_primary" to 17.0, "motorway" to 22.0,
+        "minor" to 11.5, "service_track" to 3.5, "link" to 8.0, "motorway_link" to 8.0,
+        "secondary_tertiary" to 16.0, "trunk_primary" to 20.0, "motorway" to 22.0,
     )
+
+    /** The zoom from which a class takes its full real width; one level under it, its base curve
+     *  alone, and a share of the real width between. Google draws residential and secondary streets
+     *  as 4 to 7 px lines at z15 and at their real width from z16. */
+    val REAL_FROM: Map<String, Double> = mapOf("minor" to 16.0, "secondary_tertiary" to 16.0)
+
+    private fun realShare(cls: String, z: Double): Double =
+        REAL_FROM[cls]?.let { (z - (it - 1.0)).coerceIn(0.0, 1.0) } ?: 1.0
 
     /** One carriageway of a divided road (OMT `oneway` set), meters. Minor and service roads keep their
      *  width: a one-way street there is a whole street, not half a road. */
     val ONEWAY_WIDTH_M: Map<String, Double> = mapOf(
         "link" to 6.0, "motorway_link" to 6.0,
-        "secondary_tertiary" to 9.0, "trunk_primary" to 11.0, "motorway" to 13.0,
+        "secondary_tertiary" to 9.0, "trunk_primary" to 10.0, "motorway" to 12.0,
     )
 
+    /** Past z18 the widths stop at these, dp, in the same order as the classes. */
     val CAP_DP: Map<String, Double> = mapOf(
-        "minor" to 26.0, "service_track" to 14.0, "link" to 28.0, "motorway_link" to 28.0,
-        "secondary_tertiary" to 42.0, "trunk_primary" to 52.0, "motorway" to 62.0,
+        "minor" to 64.0, "service_track" to 20.0, "link" to 40.0, "motorway_link" to 40.0,
+        "secondary_tertiary" to 90.0, "trunk_primary" to 110.0, "motorway" to 130.0,
     )
 
     /** Each road edge's width from street zoom in, dp (Google's: 2 to 3 px on a 2.75x screen). */
@@ -78,7 +90,7 @@ internal object RoadWidths {
     fun fill(cls: String, z: Double, meters: Double): Double {
         val base = expInterp(BASE.getValue(cls).first, z)
         if (base <= 0.0 || meters <= 0.0) return base
-        return maxOf(base, minOf(CAP_DP.getValue(cls), dp(meters, z)))
+        return maxOf(base, minOf(CAP_DP.getValue(cls), dp(meters, z) * realShare(cls, z)))
     }
 
     /** The casing of class [cls] at zoom [z]: the fill plus the base border, never under the edge floor. */
