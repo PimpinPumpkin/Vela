@@ -468,6 +468,8 @@ object DriveReplay {
             remainingDistance = route.distanceMeters,
             remainingDuration = route.durationInTrafficSeconds ?: route.durationSeconds,
             startContinue = starts || reason == "reroute",
+            // NavSession seeds a drive's start the same way (StartJoin).
+            joinPending = drive && starts,
         )
         val car = prev?.third ?: feeds.firstOrNull()?.loc
         if (prev != null && car != null && (reason == "heal" || reason == "stand-in" || reason == "faster")) {

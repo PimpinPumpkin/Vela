@@ -99,7 +99,7 @@ class TuningDialsTest {
         else -> null
     }
 
-    private val DIAL_HELPERS = setOf("DirectionsDials.kt", "FanoutDials.kt", "OpenServiceDials.kt", "MapAskDials.kt", "VoiceDials.kt", "NamingDials.kt")
+    private val DIAL_HELPERS = setOf("DirectionsDials.kt", "FanoutDials.kt", "OpenServiceDials.kt", "MapAskDials.kt", "VoiceDials.kt", "NamingDials.kt", "StartJoin.kt")
 
     private class Row(val key: String, val reach: String, val line: String)
 

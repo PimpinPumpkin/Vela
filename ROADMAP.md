@@ -519,6 +519,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Reroutes and re-checks
 
+- A drive started in a parking lot off its route says no "Rerouting" on its way out and counts
+  off-route fixes once it has reached the street or gone another way (SPEC 4.6, Rerouting,
+  `StartJoin`): unit tests and a session test on a Davis fixture lot. Check a start in a lot: the
+  `start:` notes, no reroute before the street, and a start out the lot's far exit that does
+  reroute.
 - A reroute asked again past a first step the car cannot make: a ramp, exit or fork out of reach
   in 5 s (`PLACED_STEPS`), a turn too close at the car's speed, and one whose lights land first
   (`followLate`).

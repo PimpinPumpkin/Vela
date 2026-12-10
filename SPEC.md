@@ -2838,7 +2838,8 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   clears the count.
 - A fix outside the corridor is one hit while moving. Below the moving floor it counts only
   beyond the far distance, so drift at a red light does not reroute and a crawl out of a parking
-  lot does.
+  lot does. A drive that started off its line counts no hits until it has reached it
+  (Rerouting, `StartJoin`).
 - A moving fix beyond the far distance is two hits.
 - A moving fix whose course is more than `HEADING_OFF_DEG` (60) off the route's local bearing is
   a hit even inside the corridor, and two when it is also a quarter-corridor off the line. It
@@ -3468,6 +3469,28 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   which plans again itself, so the drive is never left silent. The adopted block's reason is
   `start-replan`. A new session also clears the last drive's reroute timers, so its cooldown
   cannot skip this replan.
+- Start off the line, in a parking lot or up a driveway (`StartJoin`, DRIVE only): the route
+  begins on the road and the car has not reached it, so leaving it is no reason to reroute. A
+  drive's first route, and the route its start's replan lands, begin with `NavState.joinPending`.
+  A first fix more than `StartJoin.JOIN_M` (20 m) from the line and under `AWAY_MPS` (8 m/s) keeps
+  it, and until the car is within 20 m of the line moving its way (at the heading term's speed,
+  under `HEADING_OFF_DEG` off the line's bearing) the engine counts no off-route hits: no
+  "Rerouting", no reroute, no muted prompts. A car waiting at the lot's exit short of the street,
+  or crossing the line out of the exit lane, has not reached it yet. It also ends when the car has
+  gone another way: after `GRACE_S` (90) fixes, `AWAY_M` (300 m) straight-line from the route's
+  first point, or at `AWAY_MPS` or faster `AWAY_GAIN_M` (40 m) farther from the line than the
+  nearest it came (`NavState.joinOffM`). The off-route rules count from that fix. A first fix on
+  the line, or at road speed, ends it at once whichever way the car points: a car started on the
+  street the wrong way, or rolling, is rerouted as before. A route a re-check swaps in keeps it
+  (`swapState`). On a Davis fixture, a car leaving a lot 70 m north of its street through the
+  aisles at 4 m/s was off route on its second fix; with the rule it reached the street with no
+  reroute, and a wrong turn after that rerouted on the second fix past it, as without the rule. Of
+  the 75 recorded drives (`DriveReplayTest`), two start in a lot: one now has no reroute before it
+  joins its route 69 s in (it had one at 9 s), and one, leaving the lot the other way at 9 m/s, is
+  rerouted 7 s later than before. The trip notes `start: off the route's line, no reroute until the
+  car reaches it`, then `start: on the route's line, off-route rules on` or `start: away from the
+  route's line, off-route rules on`. Dials `startJoin`, `startJoinM`, `startJoinS`,
+  `startJoinAwayM`, `startJoinMps`, `startJoinGainM` (11.5). `StartJoinTest`.
 - Start while already rolling along the route: within `START_ROLLING_M` (40 m) of the line and
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names
@@ -11237,6 +11260,12 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
+| `startJoin` | 1 | switch | remote+adb | `StartJoin.kt` | a drive started off its route's line (a parking lot) is not rerouted until it has reached the line or gone another way (4.6, Rerouting); 0 counts off-route fixes from the first |
+| `startJoinAwayM` | 300 (`StartJoin.AWAY_M`) | 100 to 1000 | remote+adb | `StartJoin.kt` | a car this far from the route's first point, in a straight line, has gone another way |
+| `startJoinGainM` | 40 (`StartJoin.AWAY_GAIN_M`) | 10 to 300 | remote+adb | `StartJoin.kt` | a car at `startJoinMps` this much farther from the line than the nearest it came has gone another way |
+| `startJoinM` | 20 (`StartJoin.JOIN_M`) | 5 to 60 | remote+adb | `StartJoin.kt` | a first fix farther than this from the line starts the drive unjoined; within it, moving the line's way, the car has reached the route |
+| `startJoinMps` | 8 (`StartJoin.AWAY_MPS`) | 3 to 30 | remote+adb | `StartJoin.kt` | road speed: a first fix this fast starts on the route, and a car this fast `startJoinGainM` farther from the line than its nearest has gone another way |
+| `startJoinS` | 90 (`StartJoin.GRACE_S`) | 10 to 300 | remote+adb | `StartJoin.kt` | fixes (a second each) the car has to reach the line before the off-route rules come back |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |

@@ -414,6 +414,9 @@ class NavSession @Inject constructor(
             // A drive started at a standstill may say its first road's "Continue on X for N" once
             // it is rolling (NavEngine.startContinueLine); a start already rolling does not.
             startContinue = !app.vela.core.data.TrackRide.isTrack(route),
+            // A drive started off its line (a parking lot) is not rerouted until it has reached
+            // the route or gone another way (StartJoin). The first fix on the line clears it.
+            joinPending = mode == TravelMode.DRIVE && !app.vela.core.data.TrackRide.isTrack(route),
         )
         // The opener ([openerFor]) is the first thing the voice says on every drive, so it honors
         // the spoken-street-names switch too (issue #596). The BANNER keeps `first`: the switch is
@@ -795,6 +798,12 @@ class NavSession @Inject constructor(
         val (engineNext, engineEvents) = NavEngine.update(route, nav, loc, imperial, speedMps, movingFloor, offRoute, farOff, course, stopAhead, headingMinMps(),
             trackRide = shortBands(route), cornerQuiet = mode == TravelMode.DRIVE,
             headingRule = !(mode == TravelMode.WALK && WalkDials.distanceOnly()))
+        // A drive started off its line (StartJoin): when that began, and how it ended.
+        if (nav.joinPending && nav.joinFixes == 0 && engineNext.joinPending) {
+            note("start: off the route's line, no reroute until the car reaches it")
+        } else if (nav.joinPending && nav.joinFixes > 0 && !engineNext.joinPending) {
+            note(if (perpendicularToRouteM(route, loc) <= StartJoin.joinM()) "start: on the route's line, off-route rules on" else "start: away from the route's line, off-route rules on")
+        }
         // A track ride (TrackRide) away from its line (TrackGuide.away): the engine still counts
         // from the track's start (or the last point reached), so its turns and distances are not
         // the rider's. The banner says to go to the start, or back to the route, with the distance
@@ -1368,7 +1377,9 @@ class NavSession @Inject constructor(
         val car = lastTrustedFix ?: lastLoc
         val carried = if (old == null || car == null) fresh else NavEngine.carrySaid(old, oldNav, next, car, fresh)
         val mark = cued?.let { c -> nextStops.indexOfFirst { it === c }.takeIf { it >= 0 }?.let { nextMarks.getOrNull(it) } }
-        return if (mark != null) carried.copy(stopCuedAtM = mark) else carried
+        val stopped = if (mark != null) carried.copy(stopCuedAtM = mark) else carried
+        // A drive still on its way to its route ([StartJoin]) is, on the new route too.
+        return if (oldNav.joinPending) stopped.copy(joinPending = true, joinFixes = oldNav.joinFixes) else stopped
     }
 
     /** Keeps [fresh]'s live and typical times, a route from the car on [current]'s line, as the
@@ -2085,7 +2096,8 @@ class NavSession @Inject constructor(
             rerouteFailStreak = 0 // a route landed: back to lean, fast attempts
             noSignalReroute = false
             lastAdoptQuick = quick
-            lastSwapReason = if (quietStart) "start-replan" else "reroute"
+            val startReplan = quietStart
+            lastSwapReason = if (startReplan) "start-replan" else "reroute"
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
             etaScale = 1.0 // the fresh route carries fresh traffic
@@ -2108,6 +2120,9 @@ class NavSession @Inject constructor(
                         // Google's "Continue for" the distance once the car is rolling along the new
                         // route, when its next step is a way off (NavEngine.startContinueLine).
                         startContinue = !app.vela.core.data.TrackRide.isTrack(r),
+                        // A start planned again from where the car is: still on its way to the
+                        // route, out of the lot it started in (StartJoin).
+                        joinPending = startReplan && mode == TravelMode.DRIVE,
                     ), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,

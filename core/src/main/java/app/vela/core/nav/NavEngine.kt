@@ -510,7 +510,16 @@ object NavEngine {
                 kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) <= STRAIGHT_ON_DEG
             } == true && against(minOf(total, traveled + HEADING_NEAR_M)) == true &&
             aheadAlong(RouteProjection.pointAt(route.polyline, cum, traveled), loc, behindBearing!!) >= STRAIGHT_AHEAD_SHARE * offDist
+        // A DRIVE THAT STARTED OFF ITS LINE (a parking lot, a driveway) has not reached the route
+        // yet: no hits, so no "Rerouting", until it is on the line moving its way, or has gone
+        // another way ([StartJoin]). A car leaving a lot drives its aisles every way at once.
+        val withLine = bearingDeg != null && (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) && against(traveled) == false
+        val joinPending = state.joinPending && StartJoin.stillPending(
+            state.joinFixes, state.joinOffM, offDist, withLine, speedMps,
+            route.polyline.firstOrNull()?.let { loc.distanceTo(it) } ?: 0.0,
+        )
         val offHits = when {
+            joinPending -> 0
             offDist <= offRouteM && !headingOff && !(straightPast && offDist > offRouteM * 0.25) -> 0
             !moving && offDist <= farOffM -> state.offRouteHits
             // Moving AND unambiguously far: no jitter reaches the far distance at speed, so escalate -
@@ -1156,6 +1165,9 @@ object NavEngine {
             stillFixes = stillFixes,
             endOffLine = endOffLine,
             endOffFixes = endOffFixes,
+            joinPending = joinPending,
+            joinFixes = if (state.joinPending) state.joinFixes + 1 else state.joinFixes,
+            joinOffM = if (!state.joinPending) state.joinOffM else if (state.joinOffM < 0.0) offDist else minOf(state.joinOffM, offDist),
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
             startContinue = startContinue,

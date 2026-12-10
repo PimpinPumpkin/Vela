@@ -466,7 +466,8 @@ Each fix changes a hit count:
   points, and the arrow from the car's course, rather than jumping back to where they pointed
   before the reroute.
 - Stationary: the count holds, unless the fix is past the far distance. A red light cannot cause
-  a reroute. Creeping out of a parking lot still can.
+  a reroute. Creeping out of a parking lot still can, unless the drive started there (see
+  Rerouting below).
 
 ### Rerouting
 
@@ -486,6 +487,17 @@ car moved off or from an old fix, plans again from where the car is before sayin
 is no chime and no "Rerouting": the drive opens with the new route's first instruction, the way
 Google's Start does. A pause or a stops edit drops that replan, and the stops edit plans again
 itself, so the drive is never left silent.
+
+A drive started in a parking lot or up a driveway, more than 20 m from the route's line, is on
+its way to the route, not off it (`StartJoin`). Until the car is on the line moving its way,
+nothing counts as off route: no "Rerouting" while it winds through the aisles, which go every way
+at once, or while it waits at the exit to turn out. The usual rules come back once it is on the
+line, or once it has clearly gone another way: 90 seconds without reaching it, 300 m from where
+the route starts, or driving 40 m farther from the line than it had come at 8 m/s (18 mph) or
+more, faster than anyone drives a lot. A car started on the street itself, or already rolling at
+road speed, is on its route from the first fix, so one pointing the wrong way is rerouted as
+before. Each number is a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`,
+`startJoinMps`, `startJoinGainM`).
 
 Going off route asks for a reroute. `NavSession.rerouteGate` decides whether it starts:
 
