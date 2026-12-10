@@ -204,7 +204,8 @@ style layers, so they move with the map in the same frame:
 The arrow, the speed badge and limit sign, the road name pill, the preview's time bubbles, the
 result pins and one credit line, `© OpenStreetMap`, are a view over the map, painted by the same
 canvas code the snapshots use. The library's own logo and attribution are off. The limit sign
-shows while navigating and on the map-only landing, and the speed badge beside it when "Your
+shows while navigating, on the map-only landing and whenever the car is moving with the map
+following it, the map beside a list included, and the speed badge beside it when "Your
 speed on the car screen" is on, unless Settings > Navigation "Show speed and speed limit" is off.
 All of them are sized by the car's density ([Framing and following](#framing-and-following)).
 

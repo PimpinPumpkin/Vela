@@ -648,7 +648,9 @@ class CarMapRenderer(
                 // The posted limit, from the phone badge's sources (CarRoadLimit): the downloaded
                 // region's routing file, else the streamed limit archives. The lookup runs off the
                 // main thread and lands by the next fix; this collector never waits on it.
-                speedLimitKmh = if ((navigating() || driveScreen) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
+                // Read in a free drive too (the latch below, as of the last fix), so the sign shows
+                // over the car's list screens while the car moves.
+                speedLimitKmh = if ((navigating() || driveScreen || driving) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
                     CarRoadLimit.at(here)
                 else null
                 // The arrow's heading (the ticker eases toward this, so it never snap-rotates):
@@ -1707,9 +1709,9 @@ class CarMapRenderer(
             if (!state.navigating && preview == null) runCatching { drawPlatesInView(canvas, proj) }
             if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
             runCatching { drawPuck(canvas, proj, camUsed, tiltUsed, here) }
-            // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
-            // "Show speed and speed limit" is off (issue #625).
-            if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
+            // The speed badge on the drive screen, the map-only landing and in a free drive, unless
+            // Settings > Navigation "Show speed and speed limit" is off (issue #625).
+            if ((state.navigating || driveScreen || driving) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
             if (state.navigating) runCatching { drawRoadName(canvas) }
             runCatching { drawAttribution(canvas) }
         } finally {
@@ -1728,7 +1730,7 @@ class CarMapRenderer(
         if (!state.navigating && previewRoute != null) for (b in previewBubbles) runCatching { drawTimeBubble(canvas, proj, b) }
         if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
         runCatching { drawPuck(canvas, proj, cam.bearing, cam.tilt, here) }
-        if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
+        if ((state.navigating || driveScreen || driving) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
         if (state.navigating) runCatching { drawRoadName(canvas) }
         runCatching { drawAttribution(canvas) }
     }

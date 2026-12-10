@@ -67,6 +67,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Walking, cycling | Walk: OSRM foot; Google's walk only when 15% shorter (`WALK_GOOGLE_SHORTER`). Bike: safety-weighted by default, on-phone profile, else Valhalla | Walk: to compare. Bike: not by default | Downloaded region |
 | Traffic layer; satellite past Esri's imagery (z17 to z19 outside towns) | Google raster tiles, both off by default | Yes | No |
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
+| Posted speed limits | Downloaded `.obf` routing region offline, or streamed `maxspeed-overlays` PMTiles online (`StreamedSpeedLimit`) | No | With a downloaded `.obf` region |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
 | Bridge openings (Netherlands) | NDW open data, `planningsfeed_brugopeningen` | No | No |
@@ -209,7 +210,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   car/            VelaCarAppService, VelaCarSession, CarMapRenderer, CarBridge,
                   ManeuverMapper, screen/
   data/           RoadFeatures, FlockCameras, ContactAddresses, TransitStopCache,
-                  TransitBoardCache
+                  TransitBoardCache, StreamedSpeedLimit
   voice/          AsrRecognizer, AsrEngine, PiperSynth, VoiceInstaller, KokoroInstaller
   service/        NavigationService, NavGlyphs
   download/       DownloadService (DownloadWork)
@@ -4804,8 +4805,12 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   page asked, answered, given up and destroyed under `VelaWeb`.
 - The streamed speed limit is read, not mounted (`data/StreamedSpeedLimit`): the tile under the
   car at the archive's deepest zoom, decoded by `core/util/MvtLines`, nearest tagged line within
-  20 m, twelve tiles kept, an empty tile asked again after 60 s. Mounted as an invisible layer,
-  every tile the tilted view covered was requested.
+  20 m, twelve tiles kept, an empty tile asked again after 60 s. `MapViewModel.onOverlayRoadLimit`
+  holds the last resolved streamed limit across brief untagged spans up to 150 m
+  (`RoadLimit.STREAMED_FORGET_M`, the car's sign keeps a streamed limit as long) while moving,
+  navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
+  mode too, parked included. A recorded-trip replay mounts no streamed archive and keeps no
+  streamed limit. Mounted as an invisible layer, every tile the tilted view covered was requested.
 - The streamed archive carries `maxspeed:conditional`. `OsmMaxspeed.conditionalKmh` applies its
   time rules at the phone's local time on every lookup: hour ranges, past midnight included,
   optionally after weekdays. The last rule in force wins. Weather, weight, date ranges and a rule
@@ -10573,11 +10578,12 @@ car does not gray Vela out while in gear.
   frames in a dense city (The map, below).
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
   badge on the phone and the car, and skips the car's limit lookup. The car looks the limit up
-  itself (`CarRoadLimit`), since a car session can run with the phone's map never opened, from the
+  itself (`CarRoadLimit`) during a drive, on the landing and in a free drive (The map, below), since a car session can run with the phone's map never opened, from the
   phone badge's sources in their order (4.7, Work beside the map): the routing file where a
   downloaded region holds the roads (`RoadLimit.holdsRoads`), else the streamed speed-limit
   archives. One lookup at a time, off the main thread, once the car has moved `STEP_M` (18 m);
-  a limit is kept across an untagged stretch for `FORGET_M` (300 m). The car's speeding alert
+  a limit is kept across an untagged stretch for `FORGET_M` (300 m), or 150 m for a streamed one
+  (`RoadLimit.STREAMED_FORGET_M`), as the phone's badge keeps them. The car's speeding alert
   reads the same value. Nested under it, "Your speed
   on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
   own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a
@@ -10958,8 +10964,10 @@ The map:
   `controlGlyphPx`: `GLYPH_PX` (40) times the overlay scale, 24 px at 160 dpi, scaled with zoom
   as the phone scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 10 and 64 px; a
   light is `LIGHT_TALL` (1.4) times that tall.
-- The speed badge and the limit sign draw during a drive and on the map-only landing
-  (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the overlay scale (issue #817):
+- The speed badge and the limit sign draw during a drive, on the map-only landing
+  (`setDriveScreen`) and in a free drive (`driving`, the latch that turns the map with the car),
+  with `SpeedDisplay` on. The free drive shows them over the list screens too (search, results,
+  saved places), on the map beside the list. They are sized by the overlay scale (issue #817):
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
   would touch it. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
