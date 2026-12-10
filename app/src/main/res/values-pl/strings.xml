@@ -1795,4 +1795,13 @@
     <string name="mapvm_google_refused_open">Google obecnie nie udziela odpowiedzi na wyszukiwania. Poniższe wyniki pochodzą z otwartych danych mapowych.</string>
     <string name="mapvm_google_refused_none">Google obecnie nie odpowiada na wyszukiwania, a w otwartych danych mapowych nie ma żadnych informacji dotyczących „%1$s”.</string>
     <string name="settings_faster_offer_smaller">Nadal oferują mniejsze oszczędności</string>
+    <string name="car_save_parking">Zapisz miejsce parkingowe</string>
+    <string name="car_parking_saved">Miejsce parkingowe zachowane</string>
+    <string name="car_open_data">Wyniki z otwartych danych mapowych</string>
+    <string name="car_search_down">Wyszukiwanie obecnie nie działa</string>
+    <string name="car_phone_group">Przez telefon</string>
+    <string name="car_phone_map_setting">Pokaż mapę również na telefonie</string>
+    <string name="car_phone_map_setting_hint">Gdy ta opcja jest wyłączona, telefon wyświetla wskazówki dotyczące następnego skrętu zamiast mapy gdy podłączony jest ekran samochodowy a mapa w samochodzie działa płynniej.</string>
+    <string name="car_phone_title">Aplikacja Vela jest wyświetlana na ekranie Twojego samochodu</string>
+    <string name="car_phone_show_map">Pokaż mapę tutaj</string>
 </resources>

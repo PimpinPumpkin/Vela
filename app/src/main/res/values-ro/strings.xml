@@ -392,7 +392,7 @@
     <string name="settings_trip_read_error">Nu s-a putut citi această călătorie</string>
     <string name="settings_trip_share">Distribuie</string>
     <string name="settings_trip_share_title">Distribuie această călătorie</string>
-    <string name="settings_trip_share_explain">Un traseu înregistrat începe și se termină acolo unde începi și termini tu. Funcția de tăiere șterge toate punctele de localizare din apropierea începutului, sfârșitului, destinației, precum și a locurilor „Acasă” și „Serviciu”, păstrând precizia maximă pentru porțiunea din mijloc.</string>
+    <string name="settings_trip_share_explain">Funcția de decupare elimină toate punctele situate în apropierea punctului de pornire, a punctului final, a destinației, precum și a locurilor de domiciliu și de muncă, păstrând partea din mijloc cu precizie maximă. Valoarea de 0 m se aplică întregului traseu.</string>
     <string name="settings_trip_share_radius">Distanța de tăiere</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <string name="settings_trip_share_summary">Elimină %1$d dintre punctele înregistrate, păstrând %2$d. Adică %3$d m de la început și %4$d m de la sfârșit.</string>
@@ -412,7 +412,7 @@
     <string name="settings_trip_select_all">Selectează tot</string>
     <string name="settings_trip_more">Mai multe informații despre această călătorie</string>
     <string name="settings_trip_batch_title">Partajează călătoriile selectate</string>
-    <string name="settings_trip_batch_explain">Călătoriile sunt trimise împreună într-un singur fișier zip. Fiecare dintre ele este decupată la aceeași distanță: toate punctele aflate în apropierea punctului de plecare, a punctului de sosire, a destinației, precum și a locuinței și a locului de muncă sunt eliminate, iar partea din mijloc rămâne cu precizie maximă.</string>
+    <string name="settings_trip_batch_explain">Călătoriile sunt distribuite împreună într-un singur fișier ZIP, fiecare fiind ajustată în același mod: fiecare punct situat în apropierea punctului de plecare, a celui de sosire, a destinației, precum și a locului de domiciliu și a celui de muncă este șters. 0 m le distribuie în întregime.</string>
     <string name="settings_trip_batch_summary">Călătorii din arhivă: %1$d din %2$d. Puncte șterse: %3$d. Puncte rămase: %4$d.</string>
     <string name="settings_trip_batch_left_out">Au fost omise deoarece sunt mai scurte decât distanța de tăiere: %1$d. O distanță mai mică le-ar putea păstra.</string>
     <string name="settings_trip_batch_none">Fiecare traseu selectat este mai scurt decât distanța de decupare, așa că nu rămâne nimic ce ar putea fi partajat. Încearcă o distanță mai mică.</string>
@@ -1723,4 +1723,25 @@
     <string name="settings_area_confirm_region_outlines">De asemenea, vei primi %1$s pentru indicații de orientare off-line, locații și harta dincolo de această zonă: aproximativ %2$s, plus aproximativ %3$s din contururile clădirilor. Acestea sunt disponibile doar ca regiune întreagă.</string>
     <string name="navservice_channel_car_name">Conectare la mașină</string>
     <string name="navservice_car_title">Conectat la mașina ta</string>
+    <string name="settings_trip_share_whole">Nu s-a tăiat nimic, așa că fișierul arată exact unde începe și unde se termină fiecare călătorie.</string>
+    <plurals name="countdown_action">
+        <!-- format -->
+        <item quantity="one">%1$s, automat în %2$d secundă</item>
+        <item quantity="few">%1$s, automat în %2$d secunde</item>
+        <item quantity="many">%1$s, automatiquement dans %2$d secondes</item>
+        <item quantity="other">%1$s, automat în %2$d de secunde</item>
+    </plurals>
+    <string name="mapvm_google_refused">Google nu răspunde la căutări în acest moment. Încearcă din nou peste un minut.</string>
+    <string name="mapvm_google_refused_open">Google nu oferă răspunsuri la căutări în acest moment. Aceste rezultate provin din date cartografice deschise.</string>
+    <string name="mapvm_google_refused_none">Google nu oferă rezultate la căutări în acest moment, iar baza de date deschisă cu hărți nu conține nimic pentru „%1$s”.</string>
+    <string name="car_save_parking">Salvează locul de parcare</string>
+    <string name="car_parking_saved">Loc de parcare salvat</string>
+    <string name="car_open_data">Rezultate obținute pe baza datelor cartografice deschise</string>
+    <string name="car_search_down">Căutarea nu funcționează în acest moment</string>
+    <string name="car_phone_group">Pe telefon</string>
+    <string name="car_phone_map_setting">Afișează harta și pe telefon</string>
+    <string name="car_phone_map_setting_hint">Când această opțiune este dezactivată, telefonul afișează următoarea cotitură în locul hărții, atunci când ecranul mașinii este conectat, iar harta mașinii rulează mai fluid.</string>
+    <string name="car_phone_title">Vela apare pe ecranul mașinii</string>
+    <string name="car_phone_show_map">Afișează harta aici</string>
+    <string name="settings_faster_offer_smaller">Oferă în continuare salvări mai mici</string>
 </resources>
