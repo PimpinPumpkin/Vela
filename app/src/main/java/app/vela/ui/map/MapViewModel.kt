@@ -2549,8 +2549,14 @@ class MapViewModel @Inject constructor(
                     val joined = openSoonJoin(base, near, plain.third, have) { extra ->
                         app.vela.core.search.OpenSoon.join(have, extra, view, rank = false)
                     }
-                    // A list that changed meanwhile ("More results") is left as it is.
-                    _state.update { it.copy(searching = false, results = if (it.results === have) shownFromYou(it, joined.places) else it.results) }
+                    // A list that changed meanwhile ("More results") is left as it is, and the memo
+                    // goes with the dropped merge so a later toggle can top that list up.
+                    var dropped = false
+                    _state.update {
+                        dropped = it.results !== have
+                        it.copy(searching = false, results = if (!dropped) shownFromYou(it, joined.places) else it.results)
+                    }
+                    if (dropped) soonAsked = null
                 }
             }
             return
@@ -3331,7 +3337,8 @@ class MapViewModel @Inject constructor(
                             // Rows that ARE the typed address come nearest-first, ahead of everything else.
                             results = shownFromYou(it, soon?.places ?: listed), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false,
                             // The chip opens on unless nothing at all is open or opening soon.
-                            openNowAuto = if (soon == null) it.openNowAuto else q.takeIf { soon.kept > 0 },
+                            // The mark was set as the search started; a chip turned off meanwhile stays off.
+                            openNowAuto = if (soon == null) it.openNowAuto else it.openNowAuto.takeIf { soon.kept > 0 },
                             // Three full pages back = the window holds more; offer the next three.
                             resultsMoreQuery = if (!refused && (res.places.size >= 40 || res.focus != null)) q else null, resultsLoadingMore = false,
                             resultsBranches = res.focus != null, resultsBranchesLoaded = false,
