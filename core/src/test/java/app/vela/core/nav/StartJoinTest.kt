@@ -203,6 +203,17 @@ class StartJoinTest {
         assertEquals(emptyList<Int>(), drive(aisle).first)
     }
 
+    @Test fun `a wide corridor from a poor fix does not reach a lot's frontage aisle`() {
+        // 55 m off the line against its way at 6 m/s, with a corridor of 78 m from a 30 m fix:
+        // past WRONG_WAY_MAX_M, so the wrong-way count does not run.
+        val s0 = NavState(joinPending = true, joinFixes = 10, joinOffM = 55.0, joinJudged = true)
+        val s1 = StartJoin.next(s0, 55.0, 30.0, true, 6.0, 40.0, offLineDeg = 180.0, corridorM = 78.0)
+        assertEquals(0, s1.joinWrong)
+        // 30 m off, the same: inside the cap, it counts.
+        val s2 = StartJoin.next(s0, 30.0, 30.0, true, 6.0, 40.0, offLineDeg = 180.0, corridorM = 78.0)
+        assertEquals(1, s2.joinWrong)
+    }
+
     @Test fun `a good fix that comes late does not decide as if it were the start`() {
         // Six wide fixes, then a good one on the line, parked: not where the car started, so not
         // taken as a start on the street; the car joins when it moves along the line.

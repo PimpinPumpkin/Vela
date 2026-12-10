@@ -42,6 +42,10 @@ object StartJoin {
     /** "Against the line": the car's course this far off the line's way, or more. Turned round, not
      *  across: a lot's exit lane meets the street square on, at 90 degrees. */
     const val WRONG_WAY_DEG = 120.0
+
+    /** The farthest from the line the wrong-way count reaches, however wide a poor fix makes the
+     *  off-route corridor: past it a frontage aisle of a lot, not the road beside the street. */
+    const val WRONG_WAY_MAX_M = 40.0
     /** The first good fix says whether the drive starts on its line only within this many fixes of
      *  the start ([FIRST_ACC_M]): a fix that comes later is not where the car started. */
     const val FIRST_FIXES = 5
@@ -108,7 +112,7 @@ object StartJoin {
         val onStreet = if (offM <= join && v >= NavEngine.HEADING_MIN_MPS) state.joinOnStreet + 1 else 0
         // Beside the street, inside the corridor, going the other way along it: a car driving the
         // wrong way down the route's street, or a road beside it, not one in a lot.
-        val wrong = if (offM <= corridorM && offLineDeg != null && offLineDeg >= wrongDeg(c)) state.joinWrong + 1 else 0
+        val wrong = if (offM <= minOf(corridorM, WRONG_WAY_MAX_M) && offLineDeg != null && offLineDeg >= wrongDeg(c)) state.joinWrong + 1 else 0
         val startM = if (state.joinStartM < 0.0) toStartM else state.joinStartM
         val nearest = state.joinOffM
         val pending = on(c) && when {

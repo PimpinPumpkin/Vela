@@ -3535,7 +3535,8 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   crossing the line out of the exit lane, has not reached the route yet. It ends too when the car
   is within 20 m of the line at the heading term's speed for `ON_STREET_FIXES` (2) fixes,
   whichever way it points (on the route's own street the wrong way is a wrong way, not a lot); when
-  it is inside the drive's off-route corridor (18 + 2 x accuracy, at least 24 m) going
+  it is inside the drive's off-route corridor (18 + 2 x accuracy, at least 24 m, and never past
+  `WRONG_WAY_MAX_M` (40 m), so a poor fix does not reach a lot's frontage aisle) going
   `WRONG_WAY_DEG` (120 degrees) or more off the line's way at the heading term's speed for
   `WRONG_WAY_FIXES` (2) fixes in a row (the wrong way along a road beside the route's street; a
   lot's exit lane meets the street square on, at 90 degrees, and does not count); or when it has
