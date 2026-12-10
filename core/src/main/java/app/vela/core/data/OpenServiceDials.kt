@@ -81,6 +81,20 @@ object OpenServiceDials {
      *  station code (SPEC 8, Stops and boards). 0 leaves the key and the code. On by default. */
     fun stationNameMatch(c: Calibration = source()): Boolean = c.dial("stationNameMatch", 1.0) >= 0.5
 
+    /** `departureTwins`: a run two transit feeds list is one row on a station's board
+     *  (`Transitous.withoutTwins`, SPEC 8, Stops and boards). Off by default. */
+    fun departureTwins(c: Calibration = source()): Boolean = c.switch("departureTwins")
+
+    /** `osmStations`: station stops join the OSM station a loaded station table places them in,
+     *  and the map draws one icon per OSM station complex under OSM's name (SPEC 8, Stations from
+     *  OSM). Off by default. */
+    fun osmStations(c: Calibration = source()): Boolean = c.switch("osmStations")
+
+    /** How close the outlines of two OSM stations whose names say one station must be for them to
+     *  be one icon. Dial `osmComplexM`, 0 to 400. */
+    fun osmComplexM(c: Calibration = source()): Double =
+        c.dial("osmComplexM", app.vela.core.data.transit.OsmStations.COMPLEX_M).coerceIn(0.0, 400.0)
+
     /** How often the bike-share stations around the view are asked again. Dial
      *  `bikeShareRefreshSec`, 30 to 600. */
     fun bikeShareRefreshMs(c: Calibration = source()): Long =

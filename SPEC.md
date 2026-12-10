@@ -161,6 +161,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
     NdwBridgeOpenings     Dutch bridge openings (NDW open data); BridgeAlerts
     OfflinePoiStore, OfflineAddressStore, OfflinePacks, OfflineRank
     transit/Transitous    MOTIS client: stops, boards, trips, plans, bike-share stations and trips
+    transit/OsmStations   OSM's stations from the baked station table; which stops are one station
     CategoryFilter        content gating
     tiles/                map style catalog
   net/            GoogleTransport (the Cronet hook, AgedSession)
@@ -207,7 +208,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   car/            VelaCarAppService, VelaCarSession, CarMapRenderer, CarBridge,
                   ManeuverMapper, screen/
   data/           RoadFeatures, FlockCameras, ContactAddresses, TransitStopCache,
-                  TransitBoardCache
+                  TransitBoardCache, OsmStationFiles
   voice/          AsrRecognizer, AsrEngine, PiperSynth, VoiceInstaller, KokoroInstaller
   service/        NavigationService, NavGlyphs
   download/       DownloadService (DownloadWork)
@@ -7548,7 +7549,8 @@ or basemap piece that never arrived shows as an update on the region's row (7.3)
 Saving an area with the whole-region box checked runs the same download for the region
 `RegionPick` names for the area's center (7.2) and also pulls the smallest covering building
 overlay (`downloadRoutingForArea`). Address and maxspeed overlays are only streamed. Road features
-download per region the first time the map or a route needs them (4.9).
+download per region the first time the map or a route needs them (4.9), and station tables the
+first time the stop icons need them with dial `osmStations` on (8, Stations from OSM).
 
 GraphHopper graphs are retired. `LegacyGraphs.purge` deletes `filesDir/graphs` at launch when it
 exists and shows one status line asking the user to download those regions again.
@@ -7562,6 +7564,7 @@ exists and shows one status line asking the user to download those regions again
 | World low-zoom basemap | `world-lowzoom.yml` | `basemap-tiles`, asset `basemap-world.pmtiles` | none (`WORLD_BASEMAP_URL`) | on dispatch | `basemap/world.pmtiles` |
 | Grid cells (7.6) | `grid-cells.yml`, `scripts/build-cells-region.sh` | `cells-<region>` | `cells-manifest.json` on `grid-cells` | 30 days | parts in `obf/`, `poipacks/`, `places/` |
 | Road features | `road-features.yml`, `scripts/build-road-features.sh`, `road_features_tsv.py` | `road-features` | `road-features-manifest.json` | 30 days | `filesDir/roadfeatures/` |
+| Station tables (8) | `osm-stations.yml`, `scripts/build-osm-stations.sh`, `osm_stations.py` | `osm-stations` | `osm-stations-manifest.json` | 90 days | `stations/`, while dial `osmStations` is on |
 | Building overlay | `building-overlays.yml`, `scripts/build-overlay-region.sh` | `building-overlays` | `building-overlay-manifest.json` | 90 days | `overlays/`, or streamed |
 | Address overlay | `address-overlays.yml`, `scripts/build-address-region.sh` | `address-overlays` | `address-overlay-manifest.json` | 90 days | streamed |
 | Maxspeed overlay | `maxspeed-overlays.yml`, `scripts/build-maxspeed-region.sh` | `maxspeed-overlays` | `maxspeed-overlay-manifest.json` | 90 days | streamed |
@@ -7637,7 +7640,7 @@ because the repository holds hundreds.
 ### 7.1a Where the files live
 
 `offline/StorageLocation` roots the folders in `StorageLocation.FOLDERS` (`obf`, `poipacks`,
-`places`, `basemap`, `overlays`, `glyphs`, `cells`, `fuelgb`) at `filesDir` or at the app's folder on a
+`places`, `basemap`, `overlays`, `glyphs`, `cells`, `fuelgb`, `stations`) at `filesDir` or at the app's folder on a
 removable SD card (`getExternalFilesDirs`, no permission). Pref `offline_storage` is `internal`
 (default) or `sd`. The choice is in Settings > Offline maps and shows only when a card is
 mounted or the card is the chosen location.
@@ -8047,8 +8050,8 @@ Its state is `state.json` on the `bake-conductor` release, and its run never fai
 (`everyHours`): a seventh of the places catalog every 24 h. Each of the seven slices is due 6.5 days
 after its own last dispatch (`slices` in the state), today's UTC weekday first, then the longest
 wait, so a day the conductor missed is caught up at the next free hour (`due_slice`). Place
-packs, road features, basemap and grid cells every 30 days; routing files, buildings, addresses
-and maxspeed every 90 days. ALPR cameras keep their own weekly cron, and UK fuel prices their own
+packs, road features, basemap and grid cells every 30 days; routing files, buildings, addresses,
+maxspeed and station tables every 90 days. ALPR cameras keep their own weekly cron, and UK fuel prices their own
 hourly one (5.8): that job fetches one small file and spends no API request while its source is
 unchanged.
 
@@ -8473,7 +8476,8 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   street type (`STREET_TYPES`). Chicago's Metra terminal "LaSalle Street" and the CTA's Blue Line
   station "LaSalle", 100 m apart, are two stations named for one street, and Google shows two.
   `Transitous.looseWords` folds a name as `stopKey` does, drops apostrophes, a platform suffix, a
-  leading "Gare du", "Gare de" or "Gare d'" (French for the station of a place), the station and
+  leading "Gare du", "Gare de" or "Gare d'" (French for the station of a place), a French "l'" or
+  "d'" before a word elsewhere ("Paris Gare de l'Est" has "est"), the station and
   direction words and "estació", "estación" and "estação", then any parenthesis or bracket that
   ends the name. It reads "Hbf", "Int", "Intl", "nádr." and "Centralstation", a last "C" after
   another word as "central" ("Stockholm C"), "ae", "oe" and "ue" as the bare vowel and "ø" and
@@ -8561,6 +8565,18 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   beside it, and the station's board shows those buses. A stop with no metro or train mode shows
   its own calls only (`Transitous.ownTimes`: the call's stop or parent id is one of the icon's),
   so the bus pair's board is not the Victoria line's.
+- With dial `departureTwins` on (off by default), a run that two feeds list is one row
+  (`Transitous.withoutTwins`). A station whose icon holds several feeds' stops gets each train once
+  per feed that carries it: Prague's main station listed "S9 (Os 9129)" and "S9", both 12:01 to
+  Říčany, and "R9 (R 981)" to "Brno hlavní nádraží" beside "R9" to "Brno hl.n."; Vienna's listed
+  "EC 203" and "IC 203 Danubius" (2026-12-09). Two calls are one run when they come from different
+  feeds (the tag of the stop or trip id), leave in the same scheduled minute, and their line names
+  match (`sameLine`: the same words, one's words in a row inside the other's, or a shared train
+  number of three digits or more), and, unless they share such a number, their destinations
+  share a word of three letters or more that is not a generic one (`sameDestination`). A shared
+  train number decides alone because feeds end one train at different stations ("Ex1 (EC 143)" to
+  Čadca, "EC 143" to Žilina). The copy with a live time stays, then the shorter line name. Within
+  one row, two departures at one time are one vehicle whatever the dial.
 - A stop's badge follows its modes (`stopKind`): a train calls there, a rounded square with the
   railway glyph; else a subway, tram or light rail, a rounded square with the subway glyph; else
   the round bus badge. A station badge is drawn from z15 and named at once; a bus badge from z16
@@ -8609,6 +8625,105 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - A transit-named place that resolves to an "Intersection" re-resolves to the co-located stop:
   search `<name> bus stop`, then `bus stop`, nearest live transit listing within 250 m (a real
   pair measured 89 m).
+
+#### Stations from OSM
+
+Built behind dial `osmStations` (off by default). The rules above guess which feeds' stops are
+one station from names, distances and codes. With the dial on and a station table for the view,
+OpenStreetMap's own station objects decide.
+
+- The table (`scripts/osm_stations.py`, format in its header) is baked per catalog region from
+  the region's extract (`scripts/fetch-pbf.sh`) by `osm-stations.yml`
+  (`scripts/build-osm-stations.sh`), conductor jobs `stations-a` and `stations-b` every 90 days,
+  onto the `osm-stations` release with `osm-stations-manifest.json`. A row is a station object
+  (`railway=station` or `halt`; `station=subway`, `light_rail`, `monorail` or `funicular`;
+  `public_transport=station` with a rail, metro or tram mode; never a bus or ferry station), or
+  a `public_transport=stop_area` with rail, metro or tram stops and no station object (a tram
+  stop OSM maps without one). It holds the station's kinds, point, `name`, its other names
+  (`alt_name`, `official_name`, `short_name` and every `name:<language>`, among others), the
+  codes a feed's stop ids can carry (`uic_ref` and `ref:ibnr` as UIC numbers, `ref:IFOPT` as a
+  DHID, `naptan:AtcoCode`, `railway:ref`, `ref:crs`, the `gtfs` keys), and an outline: the
+  convex hull of the station and its stop areas' platforms and stop positions, entrances left
+  out. Stations that share a stop area are one complex. Stop area groups are not read: London's
+  join stations of their own names, Bank and Monument, and King's Cross, St Pancras and the
+  Underground's King's Cross St Pancras.
+- `tools/osm-stations-overrides.tsv` is applied at the bake: drop a station, rename it, join two,
+  split one off (it then joins no other station by name either), or pin a feed's stop or parent
+  id to a station.
+- Sizes (2026-12-09): Greater London 670 rows, 37 KB; Île-de-France 1,097 rows, 65 KB; New
+  York 821 rows, 40 KB; Berlin 784 rows, 36 KB; Oberbayern 684 rows, 33 KB; Praha 808 rows,
+  26 KB; Pennsylvania 629 rows, 22 KB; Northern California 539 rows, 22 KB; the District of
+  Columbia 52 rows, 2 KB: 46 bytes a row on average, half the rows stop areas with no station
+  object (687 of Praha's 808). Each bake reads an extract in 1 to 6 s.
+- On the phone `OsmStationFiles` downloads the table of the smallest region holding the stop
+  view's middle (`RegionPolys`), keeps it in `stations/` under the storage root, downloads it
+  again when the manifest's `updatedAt` changes, and hands it to `OsmStations`, which holds 4
+  regions at most. No table, no manifest or a failed download leaves the feed rules alone.
+- Each station stop joins one station within 1 km (`OsmStations.assign`); a bus stop joins none:
+  1. the station the override file pins its id or its parent's to;
+  2. a station with one of its codes (`codesOf`: `stationCodes`, the stop's and parent's ids, and
+     each part of them with a letter and a digit, "B03" in WMATA's "PF_B03_C"). An `id:` code (a
+     `railway:ref` or GTFS ref) counts within `ID_REF_M` (400 m) only: OSM has New York's 14 St
+     (the MTA's D19) on West 4th Street, 830 m away. A NaPTAN code
+     matches when the stop's code starts with the station's and adds at most 3 characters
+     (platform "9400ZZLULVT1", station "940GZZLULVT"); the longest wins, so Liverpool Street's
+     Elizabeth line platforms "9100LIVSTLLA" take the low-level station "910GLIVSTLL";
+  3. a station whose outline holds it (within `HULL_PAD_M`, 30 m; a lone node within `NODE_M`,
+     60 m) and whose name fits, as in step 4;
+  4. a station within `NAME_M` (250 m) whose name or another of its names fits: one
+     `stationKey`, the same `looseWords`, or names that nest;
+  5. a station of its kind (train, metro, tram) whose outline holds it;
+  6. the nearest station of its kind within `NEAR_M` (150 m).
+
+  Steps 3 and 4 prefer a station of the stop's kind. A stop where only trams or cable cars call
+  takes a station of its kind only, and one with a corner name (`cornerName`) takes only a
+  station of its own `stationKey` in steps 3 and 4 and none in steps 5 and 6: Melbourne's tram
+  stops "Flinders Street Station/Swanston St #13" and San Francisco's cable car stops "Powell St &
+  Geary St/Union Square" keep their own icons.
+- Two stations are one complex (`OsmStations.complexes`) when they share a stop area, or when
+  their outlines are within `osmComplexM` (160 m) and their names say one station: one
+  `stationKey`, or one name's words end the other's (`tailOf`, single letters left out: "Liverpool
+  Street" and "London Liverpool Street", "Hauptbahnhof" and "München Hauptbahnhof", "U
+  Friedrichstraße" and "Berlin Friedrichstraße"; never "London Waterloo" and "London Waterloo
+  East", "Stratford" and "Stratford International"). A name ending in a parenthesis that names a
+  line ("Paddington (Circle and Hammersmith & City lines)", `namesLine`), a corner name, or a name
+  joining two places with a dash ("57th Street–7th Avenue", "Châtelet - Les Halles") takes only
+  the first test. Two stations of one kind that share only a key are one complex when their
+  outlines are within `TOUCH_M` (40 m): New York names stations of different lines alike (Canal
+  Street of the 1 and of the A, C and E, with no transfer between them).
+- The stops of one complex are one icon. No link of the feed rules puts two complexes in one icon
+  but one feed's own: children of one parent, and stations of one feed under one `stationKey`
+  within 160 m (the MTA lists Times Sq-42 St's line groups as four parents of one name, and
+  Berlin's feed U Stadtmitte's two lines under one parent; OSM maps each as several stations). A
+  stop no station takes is grouped by the feed rules. The icon takes the name and point of the
+  complex most of its stops joined, and of the station in it that a stop joined: a train calls
+  there before a subway, a light
+  rail or a tram; then a name with no parenthesis or platform suffix at its end ("Berlin
+  Hauptbahnhof" over "Berlin Hauptbahnhof (tief)"); then the larger outline; then fewer kinds;
+  then more stops joined; then the shorter name.
+- Over the 83 boxes (2026-12-09), with tables for the nine regions above, the station icons of
+  the 36 boxes those tables cover went from 410 to 400. München Hbf's "Hauptbahnhof (U, Tram)",
+  Prague's metro "Hlavní nádraží", New Jersey Transit's "30TH ST. PHL." and MARC at the District
+  of Columbia's Union Station join their stations. Also joined, as OSM maps them: Berlin's tram
+  stop "U Alexanderplatz [Tram]" into Alexanderplatz, Prague's tram stop "Masarykovo nádraží"
+  into "Praha Masarykovo nádraží", Prague's two "Náměstí Míru" metro stops, and the two curbs of a
+  Market Street streetcar stop in San Francisco named for different cross streets. New York's
+  World Trade Center stays two (PATH and the subway). The saved King's Cross box keeps St Pancras
+  apart under the feed rules too; with a third feed's stop named "St Pancras", which nests in both
+  station names, the feed rules fold St Pancras into the Underground's icon and the table keeps
+  "London St. Pancras International", "London King's Cross" and "King's Cross St Pancras" apart
+  (`OsmStationsTest`). Icons take OSM's names ("Fulton Street", "Embarcadero", "Praha hlavní
+  nádraží").
+- Which step joined the station stops of those boxes: London 517 stops, 84 percent by a code
+  and 15 by an outline and a name; the District of Columbia 31, 94 percent by a code; New York
+  221, 33 by a code (`railway:ref` holds the MTA's stop ids) and 66 by an outline and a name; München
+  142, 15 by a code and 85 by an outline and a name; Prague 100, 90 by an outline and a name;
+  Paris 111, 72 by an outline and a name and 19 by a name; San Francisco 334, 82 by an outline
+  and a name and 17 by none (cable car and streetcar stops named for corners).
+- Grouping a box of 59 to 435 stops took 0.6 to 11 ms with the table and 0.4 to 4 ms without it
+  on a desktop JVM (the middle of five runs each).
+- `OsmStationsTest.replies` groups saved `map/stops` replies both ways for comparison
+  (`-DvelaStations`, `-DvelaStopReplies`, `-DvelaStationsOut`).
 
 #### Bike-share stations
 
@@ -10881,7 +10996,8 @@ a number is the compiled default.
   follows it. `transitousOff` makes no request, and each call answers as it does when Transitous
   fails (section 8 names each fallback): kept line cells and cached stops still draw. The dials
   are in section 8: `transitLineCells`, `transitLineConcurrency`, `transitStopsMinZoom`,
-  `stationNameMatch`, `bikeShareRefreshSec` and `bikeShareGroupsMin`.
+  `stationNameMatch`, `osmStations`, `osmComplexM`, `departureTwins`, `bikeShareRefreshSec` and
+  `bikeShareGroupsMin`.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
   switched off it without an update, and asks for caching. It answers a point's address when
   the phone's earlier answers, Google (unless it is off) and the address packs have no mapped
@@ -11007,6 +11123,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `degradedTries` | 6 | 0 to 10, 0 turns the fast heal off | remote+adb | `RecheckDials.kt` | fast-heal re-checks per degraded route, then the normal interval |
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
 | `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
+| `departureTwins` | 0 | switch | remote+adb | `OpenServiceDials.kt` | a run two transit feeds list is one row on a station's board (8, Stops and boards); 0 lists each feed's copy |
 | `detailsCacheSec` | 900 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's details (popular times) are reused |
 | `devCommands` | 0 | switch | adb-only | `DevCommands.kt` | lets the adb developer commands answer and act (14.2, Developer commands) |
 | `directionsRerouteTries` | 1 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a reroute (urgent fetch) |
@@ -11081,6 +11198,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openRouterDown` | 0 | switch | adb-only | `VelaApp.kt` | takes OSRM and Valhalla as down, to try the fallbacks; read at launch |
 | `openRouterOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | what the adb hook `openRouterDown` does: the open router's route for a trip answers nothing, so the route comes from Google or the downloaded region (other OSRM and all Valhalla requests still go out) |
 | `openSearchWaitMs` | 6000 (`OpenSearchWait.WAIT_MS`) | 1000 to 12000 ms | remote+adb | `OpenSearchWait.kt` | the longest a search Google refused, on the phone or the car, or a car search whose Google reply failed, waits for the open search (Photon) before it answers without it (5.6) |
+| `osmComplexM` | 160 (`OsmStations.COMPLEX_M`) | 0 to 400 | remote+adb | `OpenServiceDials.kt` | meters between the outlines of two OSM stations whose names say one station, for them to be one icon (8, Stations from OSM) |
+| `osmStations` | 0 | switch | remote+adb | `OpenServiceDials.kt`, `OsmStationFiles.kt` | station stops join the OSM station a downloaded station table places them in, one icon per OSM station complex under OSM's name (8, Stations from OSM); 0 groups by the feed rules alone and downloads no table |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |

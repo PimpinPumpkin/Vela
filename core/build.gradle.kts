@@ -90,4 +90,8 @@ tasks.withType<Test>().configureEach {
     // Painted-roads bake (PaintedRoadsBakeTest): a whole state's streets need a big heap.
     System.getProperty("velaPaintIn")?.let { systemProperty("velaPaintIn", it); maxHeapSize = "20g" }
     System.getProperty("velaPaintOut")?.let { systemProperty("velaPaintOut", it) }
+    // Station tables against saved map/stops replies (OsmStationsTest.replies).
+    System.getProperty("velaStations")?.let { systemProperty("velaStations", it) }
+    System.getProperty("velaStopReplies")?.let { systemProperty("velaStopReplies", it) }
+    System.getProperty("velaStationsOut")?.let { systemProperty("velaStationsOut", it) }
 }

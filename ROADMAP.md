@@ -355,7 +355,7 @@ Small items, one pull request each.
 
 ### Built, switched off
 
-In the code behind an adb-only switch, so no one sees it. Each says what it waits on.
+In the code behind a switch that is off for everyone, so no one sees it. Each says what it waits on.
 
 - The Android Auto readiness check: Settings > Android Auto, which lists the Android Auto
   replacements from the remote `carApps` list (Gearslip, suggested, then AARE, Graphene Auto
@@ -372,6 +372,30 @@ In the code behind an adb-only switch, so no one sees it. Each says what it wait
     GrapheneOS with sandboxed Play, then a car.
   - The decision to turn it on, which also adds its FEATURES line and the user guide's pointer
     to the page.
+- Stations from OpenStreetMap (#1114, SPEC 8, Stations from OSM; dials `osmStations` and
+  `osmComplexM`, both read remotely, `osmStations` off). Each Transitous station stop joins the
+  OSM station a per-region table places it in (codes, outline, name), one icon per OSM station
+  complex under OSM's name, with the feed rules for whatever no table covers. Unit tests, and the
+  83 saved boxes against tables baked locally for nine regions: München Hbf's U-Bahn, Prague's
+  metro, New Jersey Transit at 30th Street and MARC at the District of Columbia's Union Station
+  join their stations, and no feed link can fold St Pancras into another station. Waits on:
+  - The first bake: `osm-stations.yml` has never run, so the `osm-stations` release and its
+    manifest do not exist and the switch has nothing to download. The conductor starts it once
+    the schedule entries (`stations-a`, `stations-b`, every 90 days) are on main; a first run for
+    a few regions can be dispatched by hand.
+  - A look on a phone with the switch on in London, Paris, Berlin, München, Prague, the District of
+    Columbia and Philadelphia: the icons, their names and their boards.
+  - Decisions: whether a tram stop OSM names for its station joins it (Alexanderplatz, Prague's
+    Masarykovo nádraží, Berlin Hauptbahnhof's do; the feed rules kept the first two apart);
+    whether stop area groups should ever join stations (they join Bank and Monument).
+  - The table in the offline region download, which today fetches it only when the stop icons
+    need it.
+  - Measuring the grouping on a Pixel 4a: on a desktop JVM a box took up to 11 ms with the
+    table, two to six times the feed rules alone.
+- One row per run on a station board that two feeds list (dial `departureTwins`, off; SPEC 8,
+  Stops and boards): Prague's main station listed each train twice ("S9 (Os 9129)" and "S9"),
+  Vienna's "EC 203" and "IC 203 Danubius". Unit tests. Waits on a look at both boards with the
+  switch on, then the decision to turn it on.
 
 ### Built, not yet checked on a drive
 
@@ -882,9 +906,10 @@ Found reading everything since 0.4.1912 and not fixed yet.
   the generic name alone (Munich's "Hauptbahnhof", Prague's "Hlavní nádraží"), Renfe's two Atocha
   names, and New Jersey Transit's "30TH ST. PHL." at Philadelphia. None is built: each needs a wider
   radius, a looser name test or a key that drops the local word for station, and the first two could
-  join two real stations elsewhere (King's Cross and St Pancras are 27 m apart). Transitous's Korean
-  feed gives Seoul's bus stops the mode TRAM, so they draw and group as tram stops; that is for the
-  feed to fix.
+  join two real stations elsewhere (King's Cross and St Pancras are 27 m apart). The stations from
+  OSM (Built, switched off) join MARC, New Jersey Transit, Munich's and Prague's metro stations
+  where a station table covers them. Transitous's Korean feed gives Seoul's bus stops the mode
+  TRAM, so they draw and group as tram stops; that is for the feed to fix.
 - Live vehicle positions on the map (#757): Transitous serves GTFS-Realtime positions where an
   agency publishes them, a minority; drawn with an age label where they exist and nothing
   elsewhere. Not started.

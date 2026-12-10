@@ -102,6 +102,12 @@ direction, sorted by next departure.
 - Green is the feed's own realtime flag, so a tracked vehicle that is on time is green too.
 - Two departures on one row at the same time are one vehicle. A stop can arrive through two
   agencies' feeds or a merged curb pair, and the trip ids differ between the copies.
+- A station icon that holds several feeds' stops gets a train once from each feed that carries
+  it, often under two line names ("S9 (Os 9129)" and "S9" at Prague's main station, "EC 203" and
+  "IC 203 Danubius" at Vienna's). With the `departureTwins` dial on (off by default) two calls from
+  different feeds in the same scheduled minute are one run when their line names match and
+  their destinations share a word, or when they carry one train number. The copy with a live time
+  stays ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
 - The route's pill takes the feed's color and text color. Some feeds have none: the UK feed has
   no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors
   from a table keyed by agency name and line name (`LineColors`), which the remote settings can
@@ -311,6 +317,54 @@ together. Transitous's stop list returned no such stop in the London and Vienna 
 The merged board asks for every id, at most eight, and the headsigns put the two directions on
 separate rows. Names that differ ("NB Station", "SB Station") never merge. Direction is never
 guessed from geometry, because the feed has no bearings.
+
+### Stations from OSM
+
+The merging above works from what the feeds say, and feeds disagree: each names a station its
+own way, places it a little differently and numbers it in its own scheme. Name and distance rules
+leave some stations split (MARC at the District of Columbia's Union Station, New Jersey Transit
+at Philadelphia's 30th Street), and one feed's stop named "St Pancras", which nests in both
+names, folds St Pancras into the Underground's King's Cross St Pancras. OpenStreetMap has one
+object per station, and those rarely change, so behind the `osmStations` dial (off by default)
+the map groups stops by them.
+
+A bake turns each catalog region's extract into a small station table: every railway, metro,
+light rail and tram station with its names in every language OSM has, the codes feeds put in
+their stop ids (UIC numbers, German and Austrian DHIDs, British NaPTAN codes, Amtrak's and
+WMATA's station codes), and an outline made of the station and the platforms of its stop area.
+Greater London's is 37 KB for 670 stations. The phone downloads the table of the region it is
+looking at, the first time the stop icons need it.
+
+Each station stop then looks for its OSM station: first by a code it shares, then by an outline
+that holds it and a name that fits, then by name alone within 250 m, then by the outline or the
+nearest station of its kind. Codes settle London, whose stops carry NaPTAN codes (84 percent of
+its station stops joined by one), and the District of Columbia's Metro, whose platform ids carry WMATA's station
+codes, as does a third of New York's, where OSM's `railway:ref` holds the MTA's stop ids.
+Elsewhere most stops join by an outline that holds them and a name that fits: 85 percent in
+München, 90 percent in Prague.
+Bus stops never join a station, and tram or cable car stops named for a street corner join only
+a stop OSM names the same way, so the cable car turntable at Powell Street keeps its own icon.
+
+Stations whose names say they are one place are one icon: "Liverpool Street", "Liverpool
+Street" (the Elizabeth line's) and "London Liverpool Street"; München's U-Bahn "Hauptbahnhof"
+and "München Hauptbahnhof". The test is that one name's words end the other's, which a city's
+name before a station's passes and "London Waterloo East" or "Stratford International" do not.
+Two subway stations under one name join only when they touch, because New York gives stations
+of different lines one name (Canal Street of the 1 and of the A, C and E). A feed's own parent
+stations still join what OSM maps apart, so Times Sq-42 St stays one icon.
+OSM's stop area groups are not used: in London they tie together stations that keep names of
+their own (Bank and Monument; King's Cross, St Pancras and the Underground's King's Cross St
+Pancras). The
+icon carries OSM's name and stands at OSM's station. A stop no station takes, or any stop where
+no table has been downloaded, is merged by the rules above, and those rules can never put two
+OSM stations in one icon.
+
+Over the boxes the merging checks use, the tables for nine regions joined München Hbf, Prague's
+main station, 30th Street and the District of Columbia's Union Station, kept New York's World
+Trade Center as two, and changed little else
+([SPEC 8, Stations from OSM](../../SPEC.md#stations-from-osm) has the list). What OSM gets wrong
+goes in a small override file the bake reads (`tools/osm-stations-overrides.tsv`), after fixing
+the map itself where that is possible.
 
 ### The stop list of a run
 

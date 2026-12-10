@@ -10060,7 +10060,7 @@ class MapViewModel @Inject constructor(
                 runCatching { overlayStore.installedIds().forEach { overlayStore.delete(it) } }
                 val keep = setOf("index.json", "revs.json", "dead.json")
                 runCatching { cellStore.clearIndex() }
-                for (folder in listOf("obf", "poipacks", "places", "basemap", "overlays", "roadfeatures", "graphs", "cells", "fuelgb")) {
+                for (folder in listOf("obf", "poipacks", "places", "basemap", "overlays", "roadfeatures", "graphs", "cells", "fuelgb", "stations")) {
                     val base = if (folder in app.vela.offline.StorageLocation.FOLDERS) app.vela.offline.StorageLocation.root(appContext) else appContext.filesDir
                     java.io.File(base, folder).listFiles()?.forEach { f ->
                         if (f.name !in keep) runCatching { if (f.isDirectory) f.deleteRecursively() else f.delete() }
@@ -11119,6 +11119,9 @@ class MapViewModel @Inject constructor(
                 withContext(Dispatchers.IO) { runCatching { transitStopCache.lookup(s0, w0, n0, e0) }.getOrNull() } ?: return@send false
             }
             transitStopsBox = doubleArrayOf(s0, w0, n0, e0)
+            // The station table for the view's region, when dial osmStations is on (SPEC 8,
+            // Stations from OSM); without one the feed rules group alone.
+            withContext(Dispatchers.IO) { runCatching { app.vela.data.OsmStationFiles.ensure(appContext, (south + north) / 2, (west + east) / 2) } }
             // One icon per stop or station, by the one grouping rule every board path also uses
             // (Transitous.stopIcons): bays onto their parent, a directional pair onto its midpoint,
             // one station's several feeds onto one badge. The icon carries every mode of its

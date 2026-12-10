@@ -11,6 +11,8 @@
     {"id": "poi-b", "workflow": "poi-packs.yml", "inputs": {"group": "all", "shard": "b"}, "everyHours": 720, "retryInput": "ids"},
     {"id": "roads-a", "workflow": "road-features.yml", "inputs": {"group": "all", "shard": "a"}, "everyHours": 720, "retryInput": "ids"},
     {"id": "roads-b", "workflow": "road-features.yml", "inputs": {"group": "all", "shard": "b"}, "everyHours": 720, "retryInput": "ids"},
+    {"id": "stations-a", "workflow": "osm-stations.yml", "inputs": {"group": "all", "shard": "a"}, "everyHours": 2160, "retryInput": "ids"},
+    {"id": "stations-b", "workflow": "osm-stations.yml", "inputs": {"group": "all", "shard": "b"}, "everyHours": 2160, "retryInput": "ids"},
     {"id": "basemap-a", "workflow": "basemap-tiles.yml", "inputs": {"shard": "a"}, "everyHours": 720, "retryInput": "ids"},
     {"id": "basemap-b", "workflow": "basemap-tiles.yml", "inputs": {"shard": "b"}, "everyHours": 720, "retryInput": "ids"},
     {"id": "cells-us", "workflow": "grid-cells.yml", "inputs": {"group": "us"}, "everyHours": 720, "retryInput": "regions"},
