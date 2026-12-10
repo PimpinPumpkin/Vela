@@ -557,7 +557,8 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         val was = drawnPose
         if ((pose == null) != (was == null) || (pose != null && was != null &&
                 (kotlin.math.abs(pose[0] - was[0]) > POSE_PX || kotlin.math.abs(pose[1] - was[1]) > POSE_PX ||
-                    kotlin.math.abs(CarLiveMath.angleDelta(was[2].toDouble(), pose[2].toDouble())) > POSE_DEG))
+                    kotlin.math.abs(CarLiveMath.angleDelta(was[2].toDouble(), pose[2].toDouble())) > POSE_DEG ||
+                    kotlin.math.abs(pose[3] - was[3]) > POSE_DEG))
         ) {
             drawnPose = pose
             overlayDirty = true

@@ -10602,6 +10602,10 @@ The map:
   `PUCK_AIM_PX` (40) ground pixels ahead of it along the heading is projected, and the arrow
   points at it. The heading minus the camera's bearing is the flat answer and the fallback;
   tilted, a turn on the ground is a wider turn in the picture.
+- It lies on the tilted road, as the phone's follow overlay does: squashed on the screen's
+  vertical by the cosine of the camera's tilt (`CarLiveMath.puckSquash`, never under 0.2), after
+  a turn chosen so that, squashed, it points along the projected heading
+  (`turnBeforeSquash`). The live map's overlay draws again when the tilt moves 0.3 degrees.
 - A pan moves the center by the finger's travel in meters (`shiftCenter`). Reading the new center
   off the last snapshot's `latLngForPixel` adds the visible-area offset to every scroll event. A
   pinch keeps the point under the fingers in place. A fling decays exponentially (`FLING_TAU_S`

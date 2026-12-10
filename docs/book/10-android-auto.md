@@ -350,7 +350,8 @@ the arrow on the wanted row, from the camera's distance to its target (half the 
 tangent of half the field of view, 36.87 degrees).
 
 The arrow is the phone's puck bitmap, an eighth of the screen's short side times the Arrow size
-setting. It rides the phone's between-fix estimator (`FollowEstimator`) and snaps to the route
+setting. On the tilted drive map it lies on the road, squashed by the tilt as the phone's arrow
+is. It rides the phone's between-fix estimator (`FollowEstimator`) and snaps to the route
 when a fix is within `SNAP_MAX_M` (40 m) of it. Heading is the GPS course when you move faster
 than `STOPPED_MPS` (1 m/s) and the bearing accuracy is 45 degrees or better; a fix wider than
 30 m counts its course only from 3 m/s. Otherwise, while moving or before any heading is known,

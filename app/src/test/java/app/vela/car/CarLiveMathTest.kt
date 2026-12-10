@@ -26,6 +26,23 @@ class CarLiveMathTest {
         assertTrue(CarLiveMath.ease(0.06, 1.0) < 1.0)
     }
 
+    @Test fun `the arrow lies on the tilted road and still points where it turns`() {
+        assertEquals(1.0, CarLiveMath.puckSquash(0.0), 1e-12)
+        assertEquals(kotlin.math.cos(Math.toRadians(55.0)), CarLiveMath.puckSquash(55.0), 1e-12)
+        assertEquals(0.2, CarLiveMath.puckSquash(85.0), 1e-12)
+        val squash = CarLiveMath.puckSquash(55.0)
+        for (turn in listOf(0.0, 30.0, 90.0, 135.0, -60.0, 179.0)) {
+            // The bitmap's up, turned by the answer, then squashed, points along the turn.
+            val b = Math.toRadians(CarLiveMath.turnBeforeSquash(turn, squash))
+            val x = kotlin.math.sin(b)
+            val y = squash * kotlin.math.cos(b)
+            val drawn = Math.toDegrees(kotlin.math.atan2(x, y))
+            assertEquals(turn, drawn, 1e-9)
+        }
+        // Straight ahead needs no turn at any tilt.
+        assertEquals(0.0, CarLiveMath.turnBeforeSquash(0.0, 0.3), 1e-12)
+    }
+
     @Test fun `the glide starts and ends still`() {
         assertEquals(0.0, CarLiveMath.glide(0.0), 0.0)
         assertEquals(1.0, CarLiveMath.glide(1.0), 0.0)

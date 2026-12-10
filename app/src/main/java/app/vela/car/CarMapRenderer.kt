@@ -1317,7 +1317,7 @@ class CarMapRenderer(
                     return@start
                 }
                 lastSnapshot = result
-                draw(result, bearingUsed, clip)
+                draw(result, bearingUsed, cam.tilt, clip)
                 if (dirty) { dirty = false; requestRender() }
             }, { err ->
                 rendering = false
@@ -1476,7 +1476,7 @@ class CarMapRenderer(
 
     /** Draws [snap], rendered with the camera bearing [camUsed], and the overlays on it. [clip]
      *  is the ground that camera can show. */
-    private fun draw(snap: MapSnapshot, camUsed: Double, clip: FrontClip) {
+    private fun draw(snap: MapSnapshot, camUsed: Double, tiltUsed: Double, clip: FrontClip) {
         frontClip = clip
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
@@ -1545,7 +1545,7 @@ class CarMapRenderer(
             // With no route, the plate cameras in view, as the phone's map shows them with no route.
             if (!state.navigating && preview == null) runCatching { drawPlatesInView(canvas, proj) }
             if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
-            runCatching { drawPuck(canvas, proj, camUsed, here) }
+            runCatching { drawPuck(canvas, proj, camUsed, tiltUsed, here) }
             // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
             // "Show speed and speed limit" is off (issue #625).
             if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
@@ -1566,7 +1566,7 @@ class CarMapRenderer(
         val state = navSession.state.value
         if (!state.navigating && previewRoute != null) for (b in previewBubbles) runCatching { drawTimeBubble(canvas, proj, b) }
         if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
-        runCatching { drawPuck(canvas, proj, cam.bearing, here) }
+        runCatching { drawPuck(canvas, proj, cam.bearing, cam.tilt, here) }
         if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
         if (state.navigating) runCatching { drawRoadName(canvas) }
         runCatching { drawAttribution(canvas) }
@@ -1866,7 +1866,7 @@ class CarMapRenderer(
         canvas.drawText(ATTRIBUTION, vis.left + 8f, vis.bottom - 8f, attributionPaint)
     }
 
-    private fun drawPuck(canvas: Canvas, proj: CarProjector, camUsed: Double, here: LatLng?) {
+    private fun drawPuck(canvas: Canvas, proj: CarProjector, camUsed: Double, tiltDeg: Double, here: LatLng?) {
         puckDrawn = false
         if (here == null) return
         val pt = project(proj, here) ?: return
@@ -1885,11 +1885,18 @@ class CarMapRenderer(
             app.vela.ui.map.navPuckBitmap(scale = 1f), px, px, true,
         ).also { puckBitmap = it; puckBitmapPx = px; puckBitmapKey = key }
         val turn = puckTurn(proj, camUsed, here, pt)
+        // Lying on the tilted road, as the phone's arrow does (its follow overlay): squashed on the
+        // screen's vertical by the cosine of the tilt, after the turn. The turn before the squash
+        // is chosen so the arrow still points along [turn] once squashed.
+        val squash = CarLiveMath.puckSquash(tiltDeg)
+        val before = CarLiveMath.turnBeforeSquash(turn, squash)
         canvas.save()
-        canvas.rotate(turn.toFloat(), pt.x, pt.y)
+        canvas.scale(1f, squash.toFloat(), pt.x, pt.y)
+        canvas.rotate(before.toFloat(), pt.x, pt.y)
         canvas.drawBitmap(bmp, pt.x - px / 2f, pt.y - px / 2f, dayBitmapPaint)
         canvas.restore()
-        puckBox.set(pt.x - px / 2f, pt.y - px / 2f, pt.x + px / 2f, pt.y + px / 2f)
+        val halfH = px * squash.toFloat() / 2f
+        puckBox.set(pt.x - px / 2f, pt.y - halfH, pt.x + px / 2f, pt.y + halfH)
         puckDrawn = true
     }
 
@@ -1910,7 +1917,7 @@ class CarMapRenderer(
     internal fun livePuckPose(proj: CarProjector, cam: CarCam, here: LatLng?): FloatArray? {
         if (here == null || !clipFor(cam).inFront(here.lat, here.lng)) return null
         val pt = proj.toScreen(here.lat, here.lng) ?: return null
-        return floatArrayOf(pt.x, pt.y, puckTurn(proj, cam.bearing, here, pt).toFloat())
+        return floatArrayOf(pt.x, pt.y, puckTurn(proj, cam.bearing, here, pt).toFloat(), cam.tilt.toFloat())
     }
 
     /** Whether the live overlay draws something besides the arrow that moves with the map: the
