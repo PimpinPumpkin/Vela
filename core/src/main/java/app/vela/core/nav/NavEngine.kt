@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
+import app.vela.core.model.RouteSource
 import app.vela.core.model.TravelMode
 import app.vela.core.model.distanceTo
 import kotlin.math.cos
@@ -1213,8 +1214,15 @@ object NavEngine {
     /** The line is read this far either side of the stop's mark for the side test. */
     private const val SIDE_SPAN_M = 25.0
     /** A destination within this many degrees of straight on past the end of the line is ahead,
-     *  not on a side ([arrivesAhead], dial `arriveAheadDeg`). */
+     *  not on a side ([aheadAngle], dial `arriveAheadDeg`). */
     const val ARRIVE_AHEAD_DEG = 45.0
+    /** A side the router gave is taken away only within this many degrees of straight on
+     *  ([aheadAngle], dial `arriveAheadRouterDeg`): the router read it against its own line. */
+    const val ARRIVE_AHEAD_ROUTER_DEG = 20.0
+    /** The routes whose line is the router's own, so a side on their arrive step was read against it. */
+    private val ROUTER_OWN_LINE = setOf(RouteSource.OSRM, RouteSource.OSRM_VIA_SNAP, RouteSource.VALHALLA, RouteSource.OBF, RouteSource.GRAPHHOPPER)
+    /** Straight on past the end of the line is its direction over this last stretch ([aheadAngle]). */
+    private const val ARRIVE_DIR_M = 8.0
     /** More bend than this through the mark and the side is not said (a corner, a U-turn). */
     private const val SIDE_MAX_BEND_DEG = 45.0
     /** A trip that ends this close past its last turn, on a way with no name, ends down a driveway
@@ -1834,7 +1842,13 @@ object NavEngine {
         if (last.type != ManeuverType.ARRIVE || route.legs.isEmpty()) return route
         // A destination mostly straight on past the end of the line (a store across its parking
         // lot, a house at the end of the road) is ahead, whichever side the router gave.
-        if (dest != null && arrivesAhead(route, dest)) return if (last.side == null) route else arriveSaying(route, null)
+        // A side the router read against this very line stands unless the pin is clearly straight
+        // on ([arriveAheadRouterDeg]). On Google's line the arrive step can carry the open router's
+        // side, read at the end of its own line, another place in a lot.
+        val aheadDeg = dest?.let { aheadAngle(route, it) }
+        val ownSide = last.side != null && route.source in ROUTER_OWN_LINE
+        val cone = if (ownSide) arriveAheadRouterDeg() else arriveAheadDeg()
+        if (aheadDeg != null && aheadDeg < cone) return if (last.side == null) route else arriveSaying(route, null)
         val side = last.side ?: dest?.let { d ->
             val total = geomFor(route).cum.lastOrNull() ?: return route
             stopSide(route, d, total) ?: addressAt?.let { stopSide(route, it, total) }
@@ -1854,32 +1868,45 @@ object NavEngine {
     }
 
     /**
-     * True when [dest] lies more than [SIDE_MIN_OFF_M] past the end of [route]'s line and within
-     * [arriveAheadDeg] of straight on, the line's direction over its last [SIDE_SPAN_M]: the car
-     * drives toward it, so it has no side, however little it lies off the line. 45 degrees is
-     * OSRM's own cone for "straight" at the arrival. A pin beside the end, or behind it, keeps its
-     * side.
+     * How far off straight on [dest] lies past the end of [route]'s line, in degrees, when it lies
+     * past the end and more than [SIDE_MIN_OFF_M] from it; null when it is beside or behind the
+     * end. Straight on is the line's last [ARRIVE_DIR_M], after its last corner: a chord over the
+     * last 25 m, across a short stub into a driveway or a lot, put pins abeam of the end 30 to 40
+     * degrees ahead. A corner inside those last meters (a stub shorter than them, bending more than
+     * [SIDE_MAX_BEND_DEG]) leaves no straight on to read: null.
      */
-    internal fun arrivesAhead(route: Route, dest: LatLng): Boolean {
-        val deg = arriveAheadDeg()
+    internal fun aheadAngle(route: Route, dest: LatLng): Double? {
         val poly = route.polyline
-        if (deg <= 0.0 || poly.size < 2) return false
+        if (poly.size < 2) return null
         val cum = geomFor(route).cum
         val total = cum.last()
         val p = RouteProjection.pointAt(poly, cum, total)
-        if (p.distanceTo(dest) < SIDE_MIN_OFF_M) return false
-        val a = RouteProjection.pointAt(poly, cum, (total - SIDE_SPAN_M).coerceAtLeast(0.0))
+        if (p.distanceTo(dest) < SIDE_MIN_OFF_M) return null
+        val m = RouteProjection.pointAt(poly, cum, (total - ARRIVE_DIR_M).coerceAtLeast(0.0))
+        val q = RouteProjection.pointAt(poly, cum, (total - ARRIVE_DIR_M / 2.0).coerceAtLeast(0.0))
         val kx = 111_320.0 * cos(Math.toRadians(p.lat))
-        val hx = (p.lng - a.lng) * kx
-        val hy = (p.lat - a.lat) * 111_320.0
+        fun dx(u: LatLng, w: LatLng) = (w.lng - u.lng) * kx
+        fun dy(u: LatLng, w: LatLng) = (w.lat - u.lat) * 111_320.0
+        val hx = dx(m, p)
+        val hy = dy(m, p)
         val len = hypot(hx, hy)
-        if (len < 3.0) return false
-        val px = (dest.lng - p.lng) * kx
-        val py = (dest.lat - p.lat) * 111_320.0
+        if (len < 3.0) return null
+        // A corner inside that last stretch (a stub shorter than it): no straight on to read.
+        if (hypot(dx(m, q), dy(m, q)) >= 1.0 && hypot(dx(q, p), dy(q, p)) >= 1.0) {
+            val bend = Math.toDegrees(kotlin.math.atan2(dx(m, q) * dy(q, p) - dy(m, q) * dx(q, p), dx(m, q) * dx(q, p) + dy(m, q) * dy(q, p)))
+            if (kotlin.math.abs(bend) > SIDE_MAX_BEND_DEG) return null
+        }
+        val px = dx(p, dest)
+        val py = dy(p, dest)
         val ahead = (px * hx + py * hy) / len
-        val across = kotlin.math.abs(hx * py - hy * px) / len
-        return ahead > 0.0 && Math.toDegrees(kotlin.math.atan2(across, ahead)) < deg
+        if (ahead <= 0.0) return null
+        return Math.toDegrees(kotlin.math.atan2(kotlin.math.abs(hx * py - hy * px) / len, ahead))
     }
+
+    /** [ARRIVE_AHEAD_ROUTER_DEG], dial `arriveAheadRouterDeg`: 0 keeps every side a router gave,
+     *  else up to [arriveAheadDeg]. */
+    internal fun arriveAheadRouterDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("arriveAheadRouterDeg", ARRIVE_AHEAD_ROUTER_DEG).takeIf { it.isFinite() }?.coerceIn(0.0, arriveAheadDeg()) ?: ARRIVE_AHEAD_ROUTER_DEG
 
     /** [ARRIVE_AHEAD_DEG], dial `arriveAheadDeg`: 0 turns the rule off, else up to 80. */
     internal fun arriveAheadDeg(): Double =
