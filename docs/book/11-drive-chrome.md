@@ -83,6 +83,10 @@ beside it shows the side. A roundabout's own exit step repeats the roundabout, s
 roundabout names the step past it, and swiping ahead or back skips it; the glance screen and the
 car do the same (`CardSteps`).
 
+Settings > Navigation > Show written turn instructions, when off, leaves the card its arrow, the
+distance, the shields and the lanes, and the "Then" tab its arrow. A screen reader still hears
+each step from its arrow.
+
 A ramp, a fork or a keep shows the slight-left or slight-right arrow, the way you go and nothing
 else. A picture with both branches looked like a road sign offering either one. The step list,
 the mini map, the notification and Android Auto take their glyphs from the same table
