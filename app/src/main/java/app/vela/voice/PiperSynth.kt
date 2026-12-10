@@ -687,7 +687,10 @@ class PiperSynth @Inject constructor(
     private val pieces = LinkedHashMap<String, Piece>(64, 0.75f, true)
     private val kept = HashSet<String>()
 
-    private fun pieceKey(frag: String, sid: Int, spd: Float) = "$loadedVoiceId|$sid|$spd|$frag"
+    // A phrase's first letter is not part of its key: after "In 500 feet," English says "turn
+    // right onto Elm Street" (NavStrings.inThen), and the near line "Turn right onto Elm Street",
+    // which the voice says the same way and plays from the same stored phrase.
+    private fun pieceKey(frag: String, sid: Int, spd: Float) = "$loadedVoiceId|$sid|$spd|${frag.replaceFirstChar { it.lowercaseChar() }}"
 
     /** A stored phrase as fresh float audio (feeding levels it in place); marks it used. */
     private fun storedPiece(key: String): Pair<FloatArray, Int>? {

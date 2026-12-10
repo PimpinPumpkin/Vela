@@ -8956,7 +8956,11 @@ is one a line of Vela's own or a Google step opens with (`EN_LEAD_WORDS`: "Turn"
 "Your" and the like), so the line is one sentence: "In 500 feet, at the roundabout, take the 2nd
 exit onto Elm Street", "In 500 feet, your destination will be on the left". A route number or a
 name at the start keeps its capital, and a stop's own line keeps its name (`inThenName`: "In 500
-feet, Davis Food Co-op will be on your right"). Dial `lowerAfterDistance` (11.5). The other tables
+feet, Davis Food Co-op will be on your right"). The neural voice keeps a phrase by its text with
+its first letter in either case (`PiperSynth.pieceKey`), so "turn right onto Elm Street" after a
+distance and the near line's "Turn right onto Elm Street" play from one stored phrase. A transit
+line's letter stays a letter after "take" as after "Take" ("take N, toward Ocean Beach"). Dial
+`lowerAfterDistance` (11.5). The other tables
 join the two as they are. German's unit words are dative, since `inThen` always frames them ("In 400
 Metern"), and one unit is "einem Kilometer" or "einer Meile". German's `thenNext` puts the verb
 straight after "dann", so a destination line reads "dann liegt Ihr Ziel links". Hungarian's

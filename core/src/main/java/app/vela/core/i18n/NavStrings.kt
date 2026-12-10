@@ -345,7 +345,7 @@ object EnNavStrings : NavStrings {
     // of Vela's own opens with are lowered ([EN_LEAD_WORDS]), so a route number or a name at the
     // start keeps its capital. Dial `lowerAfterDistance` (on); off keeps the instruction as written.
     override fun inThen(distancePhrase: String, instruction: String): String =
-        "In $distancePhrase, " + (if (app.vela.core.config.CalibrationStore.latest.tune("lowerAfterDistance", 1.0) >= 0.5) lowerLead(instruction) else instruction)
+        "In $distancePhrase, " + (if ((app.vela.core.config.CalibrationStore.latest.tune("lowerAfterDistance", 1.0).takeIf { it.isFinite() } ?: 1.0) >= 0.5) lowerLead(instruction) else instruction)
 
     override fun inThenName(distancePhrase: String, line: String): String = "In $distancePhrase, $line"
 
@@ -661,10 +661,10 @@ private val EN_DOTTED_DIRECTION = Regex(EN_NAME_START + """([NSEW])\. (?=[A-Z])"
 
 /** A lone compass letter: "N Main Street" is North Main Street. It stays a letter before a street
  *  word (a lettered street: "E Street", "N St NW"), touching a '.', an apostrophe or a '&' ("U.S.",
- *  "AT&T"), and right after "Take", where the transit guidance names its line ("Take N towards
+ *  "AT&T"), and right after "Take" or "take", where the transit guidance names its line ("Take N towards
  *  Ocean Beach"). Run after [EN_SPEECH_WORDS], so the street word is already spelled out. */
 private val EN_LONE_DIRECTION = Regex(
-    """(?<![.'’&])(?<!Take )\b[NSEW]\b(?![.'’&])(?! (?:Street|Avenue|Boulevard|Road|Drive|Lane|Court|""" +
+    """(?<![.'’&])(?<![Tt]ake )\b[NSEW]\b(?![.'’&])(?! (?:Street|Avenue|Boulevard|Road|Drive|Lane|Court|""" +
         """Place|Terrace|Circle|Square|Trail|Way|Alley|Parkway|Highway|Expressway|Freeway|Plaza|Loop|Row|Path|Walk)\b)"""
 )
 

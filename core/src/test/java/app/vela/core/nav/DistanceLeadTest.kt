@@ -61,6 +61,13 @@ class DistanceLeadTest {
     @Test fun `the dial keeps the instruction as written`() {
         TuneOverride.reader = { key -> if (key == "lowerAfterDistance") 0.0 else null }
         assertEquals("In half a mile, Turn right onto Covell Boulevard", en.inThen("half a mile", "Turn right onto Covell Boulevard"))
+        // A value that is no number leaves the rule on.
+        TuneOverride.reader = { key -> if (key == "lowerAfterDistance") Double.NaN else null }
+        assertEquals("In half a mile, turn right onto Covell Boulevard", en.inThen("half a mile", "Turn right onto Covell Boulevard"))
+    }
+
+    @Test fun `a transit line's letter after a lowered take stays a letter`() {
+        assertEquals("In 500 feet, take N, toward Ocean Beach", en.expandForSpeech(en.inThen("500 feet", "Take N toward Ocean Beach")))
     }
 
     // A Google line named from the tiles (GOOGLE_HYBRID): a right turn onto a named street, then a
