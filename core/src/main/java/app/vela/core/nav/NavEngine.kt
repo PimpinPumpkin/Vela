@@ -1282,25 +1282,36 @@ object NavEngine {
 
     /**
      * On a drive, whether step [i]'s far line, due [dtn] meters out, waits for its near line: the
-     * step is a roundabout or a U-turn, whose near line keeps its distance, and the car would reach
-     * the near band (the second of [bands]) under [VoiceDials.farNearGapS] seconds from here at
-     * [v], or at [TOWN_PACE_MPS] when slower. Said both, the two lines had the same words and
-     * distances a few seconds apart: "In 800 feet, at the roundabout, take the 1st exit" and 9 s
-     * later "In 500 feet, at the roundabout, take the 1st exit". The near line is then the step's
-     * first, with its lanes. The pace is never under town speed: a car pulling away from the corner
-     * before the step reads slow on the fix the far line comes due, and at its own speed the gap
-     * looked long enough. Under [TOWN_PACE_MPS] the rule is the step's length against its bands,
-     * so [upcomingPrompts] prepares what [update] says at any town speed. This takes the place of
-     * [BAND_MERGE_S] for such a step, whose far line, rounded to 10 m, still left the near line to
-     * come.
+     * step is a roundabout or a U-turn, whose near line keeps its distance, and at the pace the car
+     * is expected to come at ([farNearPace]) it would reach that pace's near band, or the second of
+     * [bands] when farther, under [VoiceDials.farNearGapS] seconds from here. Said both, the two
+     * lines had the same words and distances a few seconds apart: "In 800 feet, at the roundabout,
+     * take the 1st exit" and 9 s later "In 500 feet, at the roundabout, take the 1st exit". The near
+     * line is then the step's first, with its lanes. The car's own speed on the fix the far line
+     * comes due says too little: pulling away from the corner before the step it reads slow, and
+     * on a faster road the near band grows as it speeds up. [upcomingPrompts] asks the same, so it
+     * prepares what [update] says. This takes the place of [BAND_MERGE_S] for such a step, whose far
+     * line, rounded to 10 m, still left the near line to come.
      */
     internal fun farNearHold(ms: List<Maneuver>, i: Int, cornerQuiet: Boolean, trackRide: Boolean, dtn: Double, bands: List<Double>, v: Double): Boolean {
         if (!cornerQuiet || trackRide || i !in ms.indices) return false
         if (ms[i].type != ManeuverType.ROUNDABOUT && ms[i].type != ManeuverType.UTURN) return false
         val gapS = VoiceDials.farNearGapS()
-        val near = bands.getOrNull(1) ?: return false
-        if (gapS <= 0.0 || near >= dtn) return false
-        return (dtn - near) / maxOf(v, TOWN_PACE_MPS) < gapS
+        if (gapS <= 0.0) return false
+        val pace = farNearPace(ms, i, v)
+        val near = maxOf(bands.getOrNull(1) ?: return false, nearBand(pace))
+        if (near >= dtn) return false
+        return (dtn - near) / pace < gapS
+    }
+
+    /** The pace the car is expected to reach step [i] at: its speed now, [TOWN_PACE_MPS], or the
+     *  router's own speed over the leg into the step (its length over its typical time, at most
+     *  [FAR_NEAR_PACE_MAX_MPS]), whichever is fastest. The route has no road class; the leg's time
+     *  says how fast its road is driven. */
+    internal fun farNearPace(ms: List<Maneuver>, i: Int, v: Double): Double {
+        val leg = ms.getOrNull(i - 1)?.takeIf { it.durationSeconds > 0.0 && it.distanceMeters > 0.0 }
+            ?.let { (it.distanceMeters / it.durationSeconds).coerceAtMost(FAR_NEAR_PACE_MAX_MPS) } ?: 0.0
+        return maxOf(v, TOWN_PACE_MPS, leg)
     }
 
     /** A fork or keep whose sign names places only, said as Google's two sentences: the head with
@@ -1555,10 +1566,12 @@ object NavEngine {
      *  drive. */
     const val EXIT_FAR_M = 850.0
     /** A drive's roundabout or U-turn whose near line would follow its far line within this many
-     *  seconds, at [TOWN_PACE_MPS] or the car's speed when faster, says the near line only
+     *  seconds, at the pace the car is expected to come at ([farNearPace]), says the near line only
      *  ([farNearHold], dial `farNearGapS`). In town that is a far line due less than 180 m before
      *  the near band, which only a step shorter than its far band has: the bands are 250 m apart. */
     const val FAR_NEAR_GAP_S = 12.0
+    /** The fastest a leg's own speed counts for [farNearPace], m/s (90 km/h). */
+    private const val FAR_NEAR_PACE_MAX_MPS = 25.0
     /** Where a freeway exit's two-mile line is said, meters before the exit ([earlyLine], dial
      *  `exitEarlyM`; two miles is 3219 m). Google said "In 2 miles" 3.1 to 3.2 km out. */
     const val EXIT_EARLY_M = 3200.0

@@ -253,8 +253,9 @@ out at a crawl.
   whose far prompt would come less than 12 s before its near one, says only the near one: both
   carry the distance, and "In 800 feet, at the roundabout, take the 1st exit" followed 9 s later
   by "In 500 feet, at the roundabout, take the 1st exit" said nothing new. The seconds are counted
-  at town speed at least, so a car pulling away from the corner before it is judged as it will be
-  going (dial `farNearGapS`).
+  at the speed the car is expected to come at: town speed at least, or the speed the route gives
+  the road into the roundabout when faster, so a car pulling away from the corner before it is
+  judged as it will be going (dial `farNearGapS`).
 - Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say
   the same words; it still buzzes.

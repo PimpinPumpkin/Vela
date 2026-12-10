@@ -3255,11 +3255,15 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   approach line, with its lanes and its distance, then the buzz at the entry. Both lines of such a
   step keep their distance, so a step shorter than its far band said the same words twice a few
   seconds apart ("In 800 feet, at the roundabout, take the 1st exit" and 9 s later "In 500 feet,
-  ..."). The time is taken at `TOWN_PACE_MPS` (15 m/s), or the car's speed when faster: a car
-  pulling away from the corner before the step reads slow on the fix the far line comes due, and
-  at its own speed the gap looked long. In town the rule is then the step's length against its
+  ..."). The time is taken at the pace the car is expected to come at (`farNearPace`): the fastest
+  of its speed, `TOWN_PACE_MPS` (15 m/s), and the router's own speed over the leg into the step
+  (the leg's length over its typical time, at most 25 m/s; the route has no road class), against
+  that pace's near band when it is farther than the live one. A car pulling away from the corner
+  before the step reads slow on the fix the far line comes due, and on a faster road the near
+  band grows as it speeds up: a roundabout 400 m past a turn on a 20 m/s road said "In a quarter
+  mile" and then "In 650 feet" 11 s later. In town the rule is the step's length against its
   bands, a far line due less than 180 m before the near band, which only a short step has (the
-  bands are 250 m apart), and `upcomingPrompts` prepares the line `update` says at any town speed.
+  bands are 250 m apart). `upcomingPrompts` asks the same, so it prepares the line `update` says.
   For these steps it takes the place of `BAND_MERGE_S`, whose far line, its distance rounded up to
   10 m, still left the near line to come. Every other step is left alone: a drive's town turns,
   exits, forks and keeps have no distance on their near line, as Google's, and a continue with a
@@ -11257,7 +11261,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitEarlyMps` | 22.2 (`EXIT_EARLY_MPS`) | 0 to 40 | remote+adb | `VoiceDials.kt` | the slowest the car may be going, in m/s, for the two-mile line |
 | `exitEarlyStretchM` | 4800 (`EXIT_EARLY_STRETCH_M`) | `exitEarlyM` to 20000 | remote+adb | `VoiceDials.kt` | the shortest stretch from the merge, ramp, fork or keep before an exit (or the route's start) that has the two-mile line |
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
-| `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line, at 15 m/s or the car's speed when faster, is not said, and the near line is the step's one approach line (4.6, Guidance) |
+| `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line, at the pace the car is expected to come at (its speed, 15 m/s, or the leg's own speed, the fastest), is not said, and the near line is the step's one approach line (4.6, Guidance) |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |

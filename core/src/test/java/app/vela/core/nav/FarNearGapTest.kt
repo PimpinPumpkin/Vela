@@ -30,13 +30,13 @@ class FarNearGapTest {
     @After fun reset() { TuneOverride.reader = null }
 
     // Drawn straight east: the voice reads distances along the line only.
-    private fun route(gapM: Double): Route {
+    private fun route(gapM: Double, legMps: Double = 10.0): Route {
         val turnAt = 1000.0
         val ringAt = turnAt + gapM
         val poly = (0..((ringAt + 800.0) / 10.0).toInt()).map { pt(it * 10.0) }
         val ms = listOf(
             Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", pt(0.0), turnAt, 100.0, road = "Covell Boulevard"),
-            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto F Street", pt(turnAt), gapM, gapM / 10.0, road = "F Street", instructionNoRoad = "Turn right"),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto F Street", pt(turnAt), gapM, gapM / legMps, road = "F Street", instructionNoRoad = "Turn right"),
             Maneuver(ManeuverType.ROUNDABOUT, ring, pt(ringAt), 30.0, 3.0, road = "Anderson Road", roundaboutExit = 1),
             Maneuver(ManeuverType.EXIT_ROUNDABOUT, ring, pt(ringAt + 30.0), 770.0, 77.0, road = "Anderson Road", roundaboutExit = 1),
             Maneuver(ManeuverType.ARRIVE, "Arrive", pt(ringAt + 800.0), 0.0, 0.0),
@@ -109,6 +109,49 @@ class FarNearGapTest {
         // What the voice prepares at town speed is the line it says.
         val prepared = NavEngine.upcomingPrompts(r, 2, emptySet(), 11.0, true, cornerQuiet = true, toTurnM = 270.0).filter { "roundabout" in it }
         assertTrue("$prepared", prepared.contains(said[0].second))
+    }
+
+    /** The roundabout's lines on [r], the car at [before] m/s to the turn at 1000 m, 8 m/s through
+     *  it, then [accel] m/s more each second up to [before]; a fix a second. */
+    private fun pullAway(r: Route, ringAt: Double, before: Double, accel: Double): List<Pair<Double, String>> {
+        var st = NavState()
+        val said = ArrayList<Pair<Double, String>>()
+        var m = 0.0
+        var v = before
+        while (m <= ringAt + 40.0) {
+            val (s, ev) = NavEngine.update(r, st, pt(m), imperial = true, speedMps = v, bearingDeg = 90.0, cornerQuiet = true)
+            st = s
+            ev.filterIsInstance<NavEvent.Speak>().filter { "roundabout" in it.text }.forEach { said += (ringAt - m) to it.text }
+            v = when {
+                m < 950.0 -> before
+                m < 1010.0 -> 8.0
+                else -> minOf(before, v + accel)
+            }
+            m += v
+        }
+        return said
+    }
+
+    @Test fun `a roundabout 400 m past a turn on a fast road says one approach line`() {
+        // The leg into the roundabout is driven at 20 m/s (45 mph): pulling away from the turn at
+        // 2 m/s each second, and at a steady 20 m/s, one line, where it was "In a quarter mile"
+        // and then "In 650 feet" 11 s later.
+        val r = route(400.0, legMps = 20.0)
+        val pulling = pullAway(r, 1400.0, 20.0, 2.0)
+        assertEquals("$pulling", 1, pulling.size)
+        val steady = pullAway(r, 1400.0, 20.0, 20.0)
+        assertEquals("$steady", 1, steady.size)
+        // What the voice prepares at that speed is the line it says.
+        val prepared = NavEngine.upcomingPrompts(r, 2, emptySet(), 20.0, true, cornerQuiet = true, toTurnM = 400.0).filter { "roundabout" in it }
+        assertTrue("$prepared $steady", prepared.contains(steady[0].second))
+        // The dial off, the two lines again.
+        TuneOverride.reader = { key -> if (key == "farNearGapS") 0.0 else null }
+        assertEquals(2, pullAway(r, 1400.0, 20.0, 2.0).size)
+    }
+
+    @Test fun `a roundabout a long way past a turn on a fast road keeps both lines`() {
+        val r = route(1500.0, legMps = 20.0)
+        assertEquals(2, pullAway(r, 2500.0, 20.0, 20.0).size)
     }
 
     @Test fun `a lone roundabout exit step or a lane fork keeps its far line`() {

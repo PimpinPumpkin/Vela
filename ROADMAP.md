@@ -476,8 +476,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - Roundabouts: said on the approach, a buzz at the entry, and nothing for the exit after it;
   also roundabouts in a row.
 - A roundabout or U-turn close after the step before it says one approach line, not a far and a
-  near line seconds apart (SPEC 4.6, Guidance, `farNearGapS`): unit tests on a Davis fixture and
-  the recorded drives. Listen at a roundabout a block past a turn.
+  near line seconds apart (SPEC 4.6, Guidance, `farNearGapS`), on a fast road too, at the leg's
+  own speed: unit tests on a Davis fixture and the recorded drives. Listen at a roundabout a block
+  past a turn, and one past a turn off a 45 mph road.
 - A fork said as the "then" of a fork 45 m before it is not said again (`CHAIN_REPEAT_S`): a
   freeway interchange.
 - On a short step, the approach prompt not said twice, and the first line dropping its sign tail.
