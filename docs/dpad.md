@@ -56,6 +56,7 @@ All in `app/src/main/java/app/vela/ui/DpadFocus.kt`.
 | `DpadRingBox(shape)` | Rings a Material button or chip at its visible height. `dpadHighlight` on the control itself rings its padded 48 dp box |
 | `VelaSwitch` | A `Switch` whose ring hugs the track |
 | `Modifier.dpadFieldEscape()` | Up and down leave a text field for the control above or below |
+| `Modifier.dpadReadable(shape)` | Makes a line of text a focus stop with a ring in key-driven input, so Down reads a list one line at a time and the scroll follows. Plain text under touch |
 | `Modifier.dpadSwallowHorizontal()`, `Modifier.dpadContainVertical()` | Consume a left or right press that no child handled, and stop up and down from leaving a scroll container |
 | `Modifier.dpadRowSibling(requesters, index)` | Left and right across a row of siblings by `requestFocus` |
 | `rememberDpadFocusKeeper()`, `Modifier.dpadFocusKept`, `DpadFocusHandoff` | Keep focus on a row whose control replaces itself (Download, then progress, then Delete) |
@@ -278,7 +279,7 @@ adb:
 | Search overlay | The armed field. Down reaches the rows | Back |
 | Results sheet | The search bar keeps focus. Down reaches the filter chips and rows | Back clears the search |
 | Place sheet | The drag handle | Back |
-| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`) | Back |
+| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`), and so is each stop of an open stop list and each line of an open walk (`dpadReadable`) | Back |
 | Choose on map | The map target, engaged | OK confirms, Back cancels |
 | The ruler (`MeasureBar`) | The map target, engaged: OK adds a point. Back disengages, and the arrows reach Undo and Done | Done, or Back once disengaged (it takes a point off, then leaves) |
 | Drawing (`DrawBar`) | No focus is placed: it lands on the search bar. OK on the map target engages it and then adds a point; Back disengages, and the arrows reach the bar | Back once disengaged (it takes a point off, then leaves) |

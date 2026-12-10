@@ -9993,6 +9993,9 @@ The whole UI works with a five-key D-pad and no touchscreen.
   Their items take focus through `.focusable()` plus `.onKeyEvent` plus `pointerInput`, because
   the nested focusable inside `.clickable` does not accept `requestFocus` in a dialog window.
 - `Modifier.dpadFieldEscape` makes up and down leave a text field.
+- A line in a list that keys read one at a time is a focus stop of its own in key-driven input
+  (`Modifier.dpadReadable`): each stop in an open transit stop list and each line of an open
+  walk. Down moves onto it and the scroll brings it into view. Under touch it is plain text.
 - D-pad code calls the touch paths (the same tap lambda, gesture flags and zoom override), and
   every D-pad affordance is gated on `dpadMode` or `noTouch`, so touch behavior does not change.
 - A device is D-pad-first (`rememberDpadFirstDevice`) only with no touchscreen or with a

@@ -678,6 +678,8 @@ Each says what a check would look at. Take one off the list when it has been see
   trains, and Chicago's LaSalle and LaSalle Street as two badges.
 - The transit guidance pane scrolling its legs (#853): a walk leg with its steps open, large
   fonts, landscape and D-pad focus.
+- A transit trip's open stop list and walk read one line at a time with a D-pad (#1024,
+  `dpadReadable`): seen on an emulator in D-pad mode. On a keypad phone, and in the guidance pane.
 - Ending transit guidance right after starting it, which crashed before.
 - UK fuel prices on a phone in the UK.
 
