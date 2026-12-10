@@ -849,8 +849,6 @@
     <string name="settings_trip_share_also">目的地、行程名称、两端的语音播报以及路线起始段也会一并删除。时间会重新基准化，因此文件不会透露您的出行时间。</string>
     <string name="settings_trip_share_first">剩余的第一个点：%1$s，%2$s。请确认它不会暴露您的身份。</string>
     <!-- format -->
-    <string name="settings_trip_share_trimmed">分享裁剪后的记录</string>
-    <string name="settings_trip_share_full">分享完整轨迹</string>
     <string name="settings_trip_scrub_short">本次行程比裁剪距离还短，没有可分享的中间部分。请换用更小的裁剪距离。</string>
     <string name="settings_trip_rename">重命名</string>
     <string name="settings_trip_rename_title">为此行程命名</string>

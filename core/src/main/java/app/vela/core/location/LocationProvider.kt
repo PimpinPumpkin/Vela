@@ -11,16 +11,21 @@ import android.os.Looper
 import androidx.core.content.getSystemService
 import app.vela.core.model.LatLng
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,10 +42,11 @@ data class ReplayFix(val lat: Double, val lng: Double, val t: Long, val bearing:
  * Location, the degoogled way.
  *
  * Uses AOSP [LocationManager] — NOT FusedLocationProviderClient, which lives in
- * Play Services and is absent on GrapheneOS/Calyx/etc. We request the GPS and
- * NETWORK providers simultaneously and surface whichever fixes first; on
- * GrapheneOS the NETWORK provider is backed by its own BeaconDB service, giving
- * a fast coarse fix to seed the map while GPS warms up.
+ * Play Services and is absent on GrapheneOS/Calyx/etc. The GPS is asked all the time; the
+ * NETWORK provider (on GrapheneOS backed by its own BeaconDB service) only while
+ * [NetworkFixGate] says so: before the first good GPS fix, as a fast coarse seed, and once the
+ * GPS has been quiet. Every collector of [updates] shares one registration, so the phone's map,
+ * the car screen's session and its map renderer do not each ask the system for their own.
  *
  * Cold-fix strategy (see also the PSDS tip the UI shows): we cache the last
  * known location and expose [cachedLatLng]/[lastKnown] so the map can recenter
@@ -56,6 +62,11 @@ class LocationProvider @Inject constructor(
         context.getSharedPreferences("vela_location", Context.MODE_PRIVATE)
 
     private val lm: LocationManager? = context.getSystemService()
+
+    /** The one thread the GNSS status callback is registered and let go on ([GnssWatch]). */
+    private val gnssCalls by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "VelaGnss").apply { isDaemon = true } }
+    }
 
     /** Cached last-known coordinate from a previous session, if any. */
     fun cachedLatLng(): LatLng? {
@@ -76,6 +87,28 @@ class LocationProvider @Inject constructor(
         return best?.let { LatLng(it.latitude, it.longitude) } ?: cachedLatLng()
     }
 
+    /** Where a drive started now starts from ([StartFix]): the simulated position, else the
+     *  newest of the system's last fixes that is fresh and good, with its course while moving.
+     *  Null when none is, never the cache from a previous session. */
+    @SuppressLint("MissingPermission")
+    fun startFix(): StartFix.Fix? {
+        pinned?.let { return StartFix.Fix(it, null) }
+        val mgr = lm ?: return null
+        val now = android.os.SystemClock.elapsedRealtimeNanos()
+        val last = PROVIDERS
+            .filter { mgr.allProviders.contains(it) }
+            .mapNotNull { runCatching { mgr.getLastKnownLocation(it) }.getOrNull() }
+        return StartFix.pick(last.map { l ->
+            StartFix.Candidate(
+                LatLng(l.latitude, l.longitude),
+                if (l.hasAccuracy()) l.accuracy else null,
+                (now - l.elapsedRealtimeNanos) / 1_000_000L,
+                if (l.hasSpeed()) l.speed else null,
+                if (l.hasBearing()) l.bearing else null,
+            )
+        })
+    }
+
     /**
      * Cold stream of fixes from GPS + NETWORK. Caller must hold
      * ACCESS_FINE_LOCATION (checked at the UI layer before collecting).
@@ -90,8 +123,15 @@ class LocationProvider @Inject constructor(
     // CALLBACKS, not the hardware).
     fun updates(minIntervalMs: Long = 1_000L, minDistanceM: Float = 0f): Flow<Location> = channelFlow {
         simulating.collectLatest { sim ->
-            (if (sim) simulatedUpdates() else deviceUpdates(minIntervalMs, minDistanceM)).collect { send(it) }
+            val device = if (minIntervalMs == 1_000L && minDistanceM == 0f) sharedDevice else deviceUpdates(minIntervalMs, minDistanceM)
+            (if (sim) simulatedUpdates() else device).collect { send(it) }
         }
+    }
+
+    /** The one device registration every default collector of [updates] shares. It starts with
+     *  the first collector and ends with the last. */
+    private val sharedDevice: Flow<Location> by lazy {
+        deviceUpdates(1_000L, 0f).shareIn(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SharingStarted.WhileSubscribed())
     }
 
     /** A pretend position (Settings > Diagnostics > Simulate my location). While set, [lastKnown]
@@ -113,7 +153,14 @@ class LocationProvider @Inject constructor(
         while (true) {
             val p = pinnedPoint
             if (p != null && !replayActive) {
-                send(Location(SIM_PROVIDER).apply { latitude = p.lat; longitude = p.lng; accuracy = 5f; time = System.currentTimeMillis() })
+                // The boot clock as well as the wall clock, as a real fix carries: the feeds time a
+                // fix by elapsedRealtimeNanos and fall back to the wall clock without it, and a wall
+                // clock time sorts after every real fix that follows.
+                send(Location(SIM_PROVIDER).apply {
+                    latitude = p.lat; longitude = p.lng; accuracy = 5f
+                    time = System.currentTimeMillis()
+                    elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
+                })
             }
             delay(1_000)
         }
@@ -134,18 +181,51 @@ class LocationProvider @Inject constructor(
             // coordinates are recorded.
             val startedAt = android.os.SystemClock.elapsedRealtime()
             var firstLogged = false
+            fun deliver(loc: Location) {
+                if (!firstLogged) {
+                    firstLogged = true
+                    diag.record(
+                        "location",
+                        "first fix from ${loc.provider} after ${(android.os.SystemClock.elapsedRealtime() - startedAt) / 1000} s",
+                        "accuracy=${if (loc.hasAccuracy()) loc.accuracy.toInt().toString() + " m" else "none"} speed=${loc.hasSpeed()}",
+                    )
+                }
+                cache(loc)
+                trySend(loc)
+            }
+            // The network provider is asked only while the gate wants it, on its own listener so
+            // it can be let go alone. All of it runs on the main looper.
+            val gate = NetworkFixGate()
+            val main = android.os.Handler(Looper.getMainLooper())
+            var netAsked = false
+            val netListener = object : LocationListener {
+                override fun onLocationChanged(loc: Location) = deliver(loc)
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            }
+            val hasNetwork = mgr.allProviders.contains(LocationManager.NETWORK_PROVIDER)
+            val check = object : Runnable {
+                override fun run() {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    gate.update(now)
+                    val want = gate.on && hasNetwork
+                    if (want != netAsked) {
+                        netAsked = want
+                        if (want) runCatching {
+                            mgr.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, minIntervalMs, minDistanceM, netListener, Looper.getMainLooper())
+                        } else mgr.removeUpdates(netListener)
+                    }
+                    main.removeCallbacks(this)
+                    gate.nextCheckMs()?.let { at -> main.postDelayed(this, (at - now).coerceAtLeast(0L)) }
+                }
+            }
             val listener = object : LocationListener {
                 override fun onLocationChanged(loc: Location) {
-                    if (!firstLogged) {
-                        firstLogged = true
-                        diag.record(
-                            "location",
-                            "first fix from ${loc.provider} after ${(android.os.SystemClock.elapsedRealtime() - startedAt) / 1000} s",
-                            "accuracy=${if (loc.hasAccuracy()) loc.accuracy.toInt().toString() + " m" else "none"} speed=${loc.hasSpeed()}",
-                        )
-                    }
-                    cache(loc)
-                    trySend(loc)
+                    deliver(loc)
+                    gate.onGps(android.os.SystemClock.elapsedRealtime(), if (loc.hasAccuracy()) loc.accuracy else null)
+                    check.run()
                 }
 
                 override fun onProviderEnabled(provider: String) {}
@@ -164,11 +244,10 @@ class LocationProvider @Inject constructor(
                 },
                 "all: ${mgr.allProviders.joinToString(",")}",
             )
-            active.forEach { p ->
-                runCatching {
-                    mgr.requestLocationUpdates(p, minIntervalMs, minDistanceM, listener, Looper.getMainLooper())
-                }
+            if (LocationManager.GPS_PROVIDER in active) runCatching {
+                mgr.requestLocationUpdates(LocationManager.GPS_PROVIDER, minIntervalMs, minDistanceM, listener, Looper.getMainLooper())
             }
+            main.post(check) // the network provider as the gate starts: asked, until the GPS settles
             // The satellites' signal strength while the updates run (GnssSignal): it tells a fix
             // under open sky from one through a roof, which the fix's own accuracy does not.
             val gnss = object : android.location.GnssStatus.Callback() {
@@ -178,10 +257,14 @@ class LocationProvider @Inject constructor(
                     GnssSignal.update(used, android.os.SystemClock.elapsedRealtime())
                 }
             }
-            val gnssOn = runCatching { mgr.registerGnssStatusCallback(gnss, android.os.Handler(Looper.getMainLooper())) }.getOrDefault(false)
+            // Registered and let go off the main thread (GnssWatch); the status still arrives on it.
+            val gnssWatch = GnssWatch(gnssCalls, register = { mgr.registerGnssStatusCallback(gnss, main) }, unregister = { mgr.unregisterGnssStatusCallback(gnss) })
+            gnssWatch.start()
             awaitClose {
+                main.removeCallbacks(check)
                 mgr.removeUpdates(listener)
-                if (gnssOn) runCatching { mgr.unregisterGnssStatusCallback(gnss) }
+                mgr.removeUpdates(netListener)
+                gnssWatch.stop()
             }
         }
 

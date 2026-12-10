@@ -127,6 +127,49 @@ class LateTurnSessionTest {
         s.stop()
     }
 
+    @Test fun `the lights landing on the reroute do not stop it being asked again past its first turn`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val asks = AtomicInteger()
+        val answers = ArrayList<Route>()
+        val ctx = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = NoPrefs
+            override fun getSystemService(name: String): Any? = null
+            override fun getApplicationContext(): Context = this
+        }
+        val data = java.lang.reflect.Proxy.newProxyInstance(MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java)) { _, m, args ->
+            if (m.name != "directions") throw AssertionError("unexpected fetch: ${m.name}")
+            val from = args[0] as LatLng
+            val r = answer(from, if (asks.incrementAndGet() == 1) 5.0 else 200.0)
+            synchronized(answers) { answers += r }
+            listOf(r)
+        } as MapDataSource
+        val s = NavSession(data, VoiceGuide(ctx).apply { muted = true }, Haptics(ctx), DiagLog(ctx)).apply { liveRechecks = false; replayMode = false }
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        s.onNote = { notes += it }
+        s.start(planned(), dest, "Davis Depot")
+        NavSession::class.java.getDeclaredField("lastRerouteAdoptMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_COOLDOWN_MS * 10)
+        var y = 0.0
+        for (x in 0..20) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        while (asks.get() == 0 && y < 300.0) { y += 10.0; s.onLocation(at(200.0, y), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 0.0); Thread.sleep(100) }
+        val deadline = System.currentTimeMillis() + 3000
+        while (s.state.value.route !== synchronized(answers) { answers.firstOrNull() } && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        val first = synchronized(answers) { answers[0] }
+        assertTrue("the first answer is shown", s.state.value.route === first)
+        // The light lookup for the reroute's route lands: the same line with a light marked.
+        val lit = first.copy(legs = first.legs.map { leg -> leg.copy(maneuvers = leg.maneuvers.map { if (it.type == ManeuverType.TURN_LEFT) it.copy(lightAtTurn = true) else it }) })
+        s.applyEnrichedRoute(first, lit)
+        assertTrue("the lit copy is driven", s.state.value.route === lit)
+        val end = System.currentTimeMillis() + 6000
+        while (asks.get() < 2 && System.currentTimeMillis() < end) {
+            y += 3.0; s.onLocation(at(200.0, y), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 0.0); Thread.sleep(300)
+        }
+        assertEquals("$notes", 2, asks.get())
+        val until = System.currentTimeMillis() + 3000
+        while (s.state.value.route !== synchronized(answers) { answers.getOrNull(1) } && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue("$notes", s.state.value.route === synchronized(answers) { answers[1] })
+        s.stop()
+    }
+
     @Test fun `a car that makes the near turn after all is not asked about again`() {
         NavStringsRegistry.setLocale(Locale.ENGLISH)
         val asks = AtomicInteger()

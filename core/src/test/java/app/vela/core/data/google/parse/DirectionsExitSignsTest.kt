@@ -38,6 +38,16 @@ class DirectionsExitSignsTest {
     private val a = LatLng(38.5700, -121.5146)
     private val b = LatLng(38.5804, -121.5048)
 
+    @Test fun everyStepGivesItsPoint() {
+        // A plain step, an exit and a keep with no name: all three are Google's steps.
+        val route = arr(arr(
+            stepOf("Head [east] on [F St]", a, null),
+            stepOf("Take exit [519B] toward [Downtown]", b, "dir-tt-ramp-right"),
+            stepOf("Keep [left]", LatLng(38.5900, -121.4900), null),
+        ))
+        assertEquals(listOf(a, b, LatLng(38.5900, -121.4900)), DirectionsParser.stepPoints(route))
+    }
+
     @Test fun anExitGivesItsNumberItsSignsAndItsSide() {
         val signs = steps(
             Triple("Take exit [4A] to merge onto [I-5 N] toward [Redding]", a, "dir-tt-ramp-right"),
@@ -74,6 +84,22 @@ class DirectionsExitSignsTest {
         assertTrue(none.toString(), none.isEmpty())
     }
 
+    @Test fun aRoundaboutNamedForItsPlaceAndTheWayOutOfAParkingLotAreNoExits() {
+        // Steps of the captured world lines (google_lines/world): the junction's name says no
+        // "roundabout", and the way out of a lot says "exit".
+        val texts = arrayOf(
+            Triple("At [Gatwick Interchange], take the [2nd] exit onto [M23] heading to [Gatwick Arpt]/[Redhill]/[A23]", a, null),
+            Triple("At [Prins Bernhardplein], take the [1st] exit onto [Wibautstraat]/[S112]", a, null),
+            Triple("Exit the parking lot toward [West St]", a, null),
+        )
+        assertTrue(steps(*texts).toString(), steps(*texts).isEmpty())
+        // A UK junction still is one.
+        assertEquals("7", steps(Triple("At junction [7], take the [M6(N)] exit to [Birmingham(C&N)]", b, "dir-tt-ramp-left")).single().number)
+        // Switched off, only a step that says "roundabout" is left out, as before.
+        app.vela.core.config.TuneOverride.reader = { k -> if (k == "googleRingNotExit") 0.0 else null }
+        try { assertEquals(3, steps(*texts).size) } finally { app.vela.core.config.TuneOverride.reader = null }
+    }
+
     private fun names(vararg st: Triple<String, LatLng, String?>): List<app.vela.core.model.StepName> =
         DirectionsParser.stepNames(arr(arr(*st.map { (t, at, icon) -> stepOf(t, at, icon) }.toTypedArray())))
 
@@ -90,11 +116,31 @@ class DirectionsExitSignsTest {
             listOf(
                 app.vela.core.model.StepName(a, "E 8th St", false),
                 app.vela.core.model.StepName(b, "2nd St", true),
-                app.vela.core.model.StepName(a, "Country Club Dr", true),
+                app.vela.core.model.StepName(a, "Country Club Dr", true, stays = true),
                 app.vela.core.model.StepName(b, "King St", null),
-                app.vela.core.model.StepName(a, null, false),
+                app.vela.core.model.StepName(a, null, false, app.vela.core.model.StepKind.KEEP),
             ),
             steps,
         )
+    }
+
+    /** What a step does, from its words: a keep, a slight turn or a ramp, and whether it stays on
+     *  the road. A road's own name does not count ("Ramp Rd"). */
+    @Test fun aStepsWordsSayWhetherItIsAKeepASlightTurnOrARamp() {
+        val k = app.vela.core.model.StepKind.KEEP
+        val sl = app.vela.core.model.StepKind.SLIGHT
+        val steps = names(
+            Triple("Use the right 2 lanes to turn slightly [right] onto [US-50 E] (signs for [Placerville])", a, null),
+            Triple("Keep [left] to continue on [I-5 N], follow signs for [Redding]", b, null),
+            Triple("Keep [right] to stay on [I-80 W]", a, null),
+            Triple("Slight [left] onto the [Jibboom St] ramp", b, null),
+            Triple("Turn [right] onto the ramp to [I-80 W]", a, null),
+            Triple("Turn [right] onto [Ramp Rd]", b, null),
+        )
+        assertEquals(
+            listOf(sl to false, k to false, k to true, sl to false, app.vela.core.model.StepKind.RAMP to false, null to false),
+            steps.map { it.kind to it.stays },
+        )
+        assertEquals(listOf(false, true, false, true, false, false), steps.map { it.left })
     }
 }

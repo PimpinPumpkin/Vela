@@ -25,7 +25,8 @@ import app.vela.core.model.Lane as VelaLane
  * uses for accessibility and placement) and a lanes bitmap (which it displays). The bitmap draws
  * the phone card's arrows (`laneGlyphs`, Google's): every arrow a lane allows, the one for this
  * turn lit in a valid lane, and a short dash between lanes. A lane direction is recommended when
- * the phone would light it.
+ * the phone would light it. Every lane goes in: the host fits the image to its lane strip (it asks
+ * for 1280 by 160), so a road of many lanes draws smaller, as on the phone (`laneUnitToFit`).
  */
 object LaneImage {
 
@@ -48,13 +49,19 @@ object LaneImage {
 
     /** Car lanes + a rendered image, or null when there's no lane data. */
     fun build(lanes: List<VelaLane>, maneuver: ManeuverType): Pair<List<Lane>, CarIcon>? {
-        if (lanes.isEmpty() || lanes.size > 8) return null
-        val carLanes = laneArrows(lanes, maneuver).map { arrows ->
+        val carLanes = carLanes(lanes, maneuver) ?: return null
+        return carLanes to CarIcon.Builder(IconCompat.createWithBitmap(render(lanes, maneuver))).build()
+    }
+
+    /** One car [Lane] for each of [lanes], its directions recommended where the phone lights them;
+     *  null when there are none. */
+    internal fun carLanes(lanes: List<VelaLane>, maneuver: ManeuverType): List<Lane>? {
+        if (lanes.isEmpty()) return null
+        return laneArrows(lanes, maneuver).map { arrows ->
             Lane.Builder().apply {
                 arrows.kinds.forEach { addDirection(LaneDirection.create(shape(it), it in arrows.lit)) }
             }.build()
         }
-        return carLanes to CarIcon.Builder(IconCompat.createWithBitmap(render(lanes, maneuver))).build()
     }
 
     internal fun render(lanes: List<VelaLane>, maneuver: ManeuverType): Bitmap {

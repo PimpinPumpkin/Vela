@@ -71,8 +71,16 @@ class QuickCategoriesTest {
         assertEquals("Gas station", QuickCategories.FUEL_KEY)
     }
 
+    @Test fun `the groceries chip asks Google's category name under its old key`() {
+        val chip = QuickCategories.catalog().single { it.label == app.vela.R.string.cat_groceries }
+        assertEquals("Grocery store", chip.query)
+        // A saved order or hidden set from before keeps finding it.
+        assertEquals("Groceries", chip.key)
+        assertEquals(true, app.vela.core.data.OfflineRank.isCategoryQuery(chip.query))
+    }
+
     @Test fun `a chip's own query is a kind of place, a brand is not`() {
-        for (q in listOf("EV charging station", "Things to do", "Groceries", "Gas station", "restaurants ")) {
+        for (q in listOf("EV charging station", "Things to do", "Grocery store", "Groceries", "Gas station", "restaurants ")) {
             assertEquals(q, true, QuickCategories.isChipQuery(q))
         }
         assertEquals(false, QuickCategories.isChipQuery("EVgo"))

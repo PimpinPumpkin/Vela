@@ -23,6 +23,18 @@ fun Place.areaZoom(): Double? {
     }
 }
 
+/**
+ * Whether a search result is an area or a street address rather than a business: no category (or
+ * "Postal code") and no rating, as Google answers a city, a county, a country, a postal code or an
+ * address. Wider than [areaZoom], which also needs the address's shape to pick a zoom: "Lucca"
+ * comes back with the address "55100 Lucca, Province of Lucca, Italy". Neither has other locations.
+ */
+fun Place.isAreaOrAddress(): Boolean {
+    if (OWN_ID_PREFIXES.any { id.startsWith(it) }) return false
+    if (rating != null || reviewCount != null) return false
+    return category.isNullOrBlank() || category.equals("Postal code", ignoreCase = true)
+}
+
 /** The ids Vela makes itself: pins, addresses, imports, list and saved entries, contacts. */
 private val OWN_ID_PREFIXES = listOf("pin:", "addr:", "geo:", "imp:", "import:", "list:", "saved:", "contact:")
 

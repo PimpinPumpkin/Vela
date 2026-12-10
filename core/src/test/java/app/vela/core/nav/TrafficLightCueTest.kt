@@ -78,13 +78,13 @@ class TrafficLightCueTest {
         // At 20 m/s the far line comes 700 m out, the one light first 600 m ahead.
         val distant = drive(route(400.0, elm = { copy(lightAtTurn = true, lightsBeforeM = listOf(100.0)) }), 400.0, mps = 20.0)
         val far1 = distant.first { "Elm Street" in it }
-        assertTrue("$distant", far1.startsWith("In ") && "Go past" !in far1)
+        assertTrue("$distant", far1.startsWith("In ") && !far1.contains("go past", ignoreCase = true))
     }
 
     @Test fun `a turn too close to the one before says it in the then and again at its turn`() {
         val said = drive(route(80.0, elm = { copy(lightAtTurn = true) }, oak = { copy(lightAtTurn = true) }), 80.0)
         // From far out the first turn names no light; the "then" names the second's.
-        assertTrue("$said", said.first().endsWith("Turn right onto Elm Street, then at the light, turn left onto Oak Avenue"))
+        assertTrue("$said", said.first().endsWith("turn right onto Elm Street, then at the light, turn left onto Oak Avenue", ignoreCase = true))
         assertTrue("$said", "At the light, turn right onto Elm Street, then at the light, turn left onto Oak Avenue" in said)
         assertEquals("$said", "At the light, turn left onto Oak Avenue", said.last { "Oak Avenue" in it })
     }
@@ -105,14 +105,14 @@ class TrafficLightCueTest {
         val said = drive(route(400.0, elm = { copy(lightsBeforeM = listOf(120.0)) }), 400.0)
         val elm = said.filter { "Elm Street" in it || it.startsWith("Turn right") || it.startsWith("Go past") }
         assertEquals("$said", 1, elm.count { "light" in it })
-        assertTrue("$said", elm.single { "light" in it }.contains("Go past this light, then turn right onto Elm Street"))
+        assertTrue("$said", elm.single { "light" in it }.contains("go past this light, then turn right onto Elm Street", ignoreCase = true))
     }
 
     @Test fun `a turn at a light with a light before it says at the light`() {
         val said = drive(route(400.0, elm = { copy(lightsBeforeM = listOf(120.0), lightAtTurn = true) }), 400.0)
         // The near line says the turn's own light, never "go past" the one before it.
         assertTrue("$said", said.none { it.startsWith("Go past this light, then") })
-        assertTrue("$said", said.any { "At the light, turn right onto Elm Street" in it })
+        assertTrue("$said", said.any { it.contains("at the light, turn right onto Elm Street", ignoreCase = true) })
     }
 
     @Test fun `two lights to go past say nothing until one is left`() {

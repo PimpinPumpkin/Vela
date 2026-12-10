@@ -89,10 +89,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view road-features --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create road-features --repo "$GITHUB_REPOSITORY" --prerelease \
-              --title "Road features" \
-              --notes "Baked per-region road features (traffic lights, stop signs, level crossings, speed humps, speed cameras) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
+          source scripts/gh-retry.sh
+          ensure_release() {
+            gh release view road-features --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+              gh release create road-features --repo "$GITHUB_REPOSITORY" --prerelease \
+                --title "Road features" \
+                --notes "Baked per-region road features (traffic lights, stop signs, level crossings, speed humps, speed cameras) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
+          }
+          gh_retry ensure_release
 
   build:
     needs: prep

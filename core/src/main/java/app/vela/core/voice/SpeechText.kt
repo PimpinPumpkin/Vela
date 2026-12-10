@@ -45,11 +45,14 @@ object SpeechText {
      * synth can splice a short beat there (Piper reads straight through commas otherwise, running
      * "In a quarter mile, turn right" together). Requires the space, so a grouped number like "1,000"
      * (comma-digit, no space) is never split. A `;` is always a break; a `,` is too (nav commas are
-     * clause boundaries). Single-fragment inputs return unchanged.
+     * clause boundaries), except before "toward" while [towardJoin] is on. Single-fragment inputs
+     * return unchanged.
      */
     fun splitClauses(text: String): List<String> {
         if (text.length < 2) return listOf(text)
-        val cuts = CLAUSE_BREAK.findAll(text).map { it.range.last + 1 }.toList()
+        val join = towardJoin()
+        val cuts = CLAUSE_BREAK.findAll(text).map { it.range.last + 1 }
+            .filterNot { join && opensWith(text, it, "toward") }.toList()
         if (cuts.isEmpty()) return listOf(text)
         val parts = ArrayList<String>(cuts.size + 1)
         var start = 0
@@ -57,6 +60,16 @@ object SpeechText {
         parts.add(text.substring(start).trim())
         return parts.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
     }
+
+    /** The comma `expandForSpeech` puts before "toward" stays inside the phrase, so the voice says
+     *  the pause in the same pass. A phrase that opened with "toward" lost its first consonant
+     *  (heard as "Ford", SPEC 9.1). Dial `towardJoin`, off by default: 0 makes "toward ..." a phrase of its own. */
+    fun towardJoin(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("towardJoin", 0.0) >= 0.5
+
+    /** [word] starts at [at] in [text] as a whole word, in any case. */
+    private fun opensWith(text: String, at: Int, word: String): Boolean =
+        text.regionMatches(at, word, 0, word.length, ignoreCase = true) &&
+            text.getOrNull(at + word.length)?.isLetter() != true
 
     /**
      * The speakable fragments of [text], each tagged with the SILENCE (seconds) to splice AFTER it:
@@ -102,6 +115,54 @@ object SpeechText {
         }
 
     /**
+     * Read three and four digit route numbers the way US drivers and Google's voice say them, in
+     * pairs: "I 280" as "I two eighty", "US 101" as "US one oh one", "State Route 113" as "State
+     * Route one thirteen", a round hundred as "five hundred". Four digits read the same way:
+     * 1150 is "eleven fifty", 1100 "eleven hundred", 2005 "twenty oh five", 2000 "two thousand".
+     * Only a number right after a route word (I, eye, Interstate, US, SR, State Route, Route,
+     * Highway, Hwy) is touched, so distances, house numbers, counts and times keep the phonemizer's own
+     * reading; exit numbers are [spokenExitNumbers]. One and two digit numbers are left alone: the
+     * phonemizer says them right.
+     */
+    fun spokenRouteNumbers(text: String): String =
+        ROUTE_NUMBER.replace(text) { m -> m.groupValues[1] + " " + routeNumberWords(m.groupValues[2].toInt()) }
+
+    /**
+     * Read a three or four digit exit number in pairs, as US drivers and Google's voice say it:
+     * exit 186 is "one eighty six", 100 "one hundred", 1105 "eleven oh five", in "Exit 186" and
+     * in "the 186 exit", the form [app.vela.core.i18n.EnNavStrings.expandForSpeech] gives "take
+     * exit 186". A letter after it is said as a letter: the last pair stays in digits joined to it
+     * ("519B" is "five 19B", read "five nineteen B"), since a lone "A" after a word is read as the
+     * article. A round hundred with a letter keeps its digits ("100A" reads "one hundred A").
+     * One and two digit exits are left alone.
+     */
+    fun spokenExitNumbers(text: String): String {
+        val words = { num: String, letter: String ->
+            val n = num.toInt()
+            val r = n % 100
+            when {
+                letter.isEmpty() -> routeNumberWords(n)
+                r == 0 -> num + letter
+                else -> twoDigitCardinal(n / 100) + (if (r < 10) " oh " else " ") + r + letter
+            }
+        }
+        val before = EXIT_NUMBER_BEFORE.replace(text) { m -> m.groupValues[1] + words(m.groupValues[2], m.groupValues[3]) + m.groupValues[4] }
+        return EXIT_NUMBER_AFTER.replace(before) { m -> m.groupValues[1] + words(m.groupValues[2], m.groupValues[3]) }
+    }
+
+    private fun routeNumberWords(n: Int): String {
+        val head = n / 100 // 505 -> 5, 1150 -> 11
+        val r = n % 100
+        val lead = twoDigitCardinal(head)
+        return when {
+            r == 0 && n >= 1000 && head % 10 == 0 -> "${CARD[head / 10]} thousand" // 2000
+            r == 0 -> "$lead hundred" // 500, 1100
+            r < 10 -> "$lead oh ${CARD[r]}" // 505, 2005
+            else -> "$lead ${twoDigitCardinal(r)}" // 280, 113, 1150
+        }
+    }
+
+    /**
      * Read a clock time as words: "6:00 PM" -> "six PM", "5:49 PM" -> "five forty nine PM",
      * "12:05" -> "twelve oh five".
      *
@@ -112,22 +173,31 @@ object SpeechText {
      * ever sees it. Same approach as the street ordinals above: fix the TEXT, do not fight the G2P.
      *
      * English only, and only where the whole token is a time: a bare "12:05" in other prose is rare
-     * and reading it as a clock is right anyway. A minute of 00 is dropped, the way people say it.
+     * and reading it as a clock is right anyway. With AM or PM a minute of 00 is dropped, the way
+     * people say it ("six PM"). On the 24-hour clock, which has no AM or PM, the hour alone read as
+     * a count, so 00 minutes are "hundred" ("21:00" is "twenty one hundred", "09:00" "oh nine
+     * hundred"), midnight is "midnight", and hour 0 is "zero" ("00:30" is "zero thirty").
      */
     fun spokenClock(text: String): String =
         CLOCK.replace(text) { m ->
             val h = m.groupValues[1].toInt()
             val min = m.groupValues[2].toInt()
             val suffix = m.groupValues[3]
+            if (suffix.isBlank() && min == 0) {
+                if (h == 0) return@replace "midnight"
+                val oh = if (m.groupValues[1].length == 2 && h < 10) "oh " else ""
+                return@replace "$oh${twoDigitCardinal(h)} hundred"
+            }
+            val hour = if (h == 0) (if (suffix.isBlank()) "zero" else "twelve") else twoDigitCardinal(h)
             val minuteWords = when {
                 min == 0 -> ""
                 min < 10 -> " oh ${CARD[min]}"
                 else -> " ${twoDigitCardinal(min)}"
             }
-            (twoDigitCardinal(h) + minuteWords + if (suffix.isBlank()) "" else " $suffix").trim()
+            (hour + minuteWords + if (suffix.isBlank()) "" else " $suffix").trim()
         }
 
-    /** 0-59 as words, for the hour and the minutes of a clock time. */
+    /** 0-99 as words: the hour and minutes of a clock time, the pairs of a route number. */
     private fun twoDigitCardinal(n: Int): String = when {
         n < 10 -> CARD[n]
         n < 20 -> TEEN_CARD[n - 10]
@@ -195,6 +265,13 @@ object SpeechText {
     }
 
     private val STREET_ORDINAL = Regex("\\b([1-9])(\\d\\d)(?:st|nd|rd|th)\\b")
+    // A route word, one space, then a whole three or four digit number ("State Route 113" matches
+    // at "Route"). Not "I 505B" or "Route 505.5".
+    private val ROUTE_NUMBER = Regex("""\b(I|eye|Interstate|US|SR|Route|Highway|Hwy) ([1-9]\d{2,3})\b(?!\.\d)""")
+    // An exit number of three or four digits and an optional letter, in "the 186 exit" and after
+    // "exit" ("Exit 519B toward"), never a distance ("exit 300 feet").
+    private val EXIT_NUMBER_BEFORE = Regex("""\b(the )([1-9]\d{2,3})([A-Z]?)( exit)\b""")
+    private val EXIT_NUMBER_AFTER = Regex("""\b([Ee]xit )([1-9]\d{2,3})([A-Z]?)\b(?!\.\d| (?:feet|meters|miles|kilometers|yards)\b)""")
     private val CARD = arrayOf("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
     private val ORD1 = arrayOf("", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth")
     private val TEEN_ORD = arrayOf(

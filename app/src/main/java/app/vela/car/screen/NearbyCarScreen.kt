@@ -39,6 +39,8 @@ class NearbyCarScreen(
 ) : Screen(carContext), DefaultLifecycleObserver {
 
     private var results: List<Place>? = null
+    // Google refused the search or it failed: the rows are open map data ([CarOpenSearch]).
+    private var openData = false
 
     init {
         lifecycle.addObserver(this)
@@ -51,9 +53,12 @@ class NearbyCarScreen(
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         // Back from a route preview lands here with the results still listed: pin them again.
-        val shown = results?.take(MAX_ROWS)
+        val shown = results?.let(::shownOf)
         if (chip != null && !shown.isNullOrEmpty()) renderer.showResults(shown.map { it.location }) else renderer.follow()
     }
+
+    /** The rows listed and pinned: the template's six, less the open map data note. */
+    private fun shownOf(res: List<Place>): List<Place> = res.take(if (openData) MAX_ROWS - 1 else MAX_ROWS)
 
     override fun onGetTemplate(): Template {
         val c = chip ?: return categoryList()
@@ -63,9 +68,12 @@ class NearbyCarScreen(
 
         val here = deps.locationProvider.lastKnown()
         val list = ItemList.Builder()
-        if (res.isEmpty()) list.setNoItemsMessage(carContext.getString(app.vela.R.string.car_along_none))
+        // Google answered with nothing: nothing is near. Google failed and open map data has
+        // nothing either: search is down, which is not the same thing.
+        if (res.isEmpty()) list.setNoItemsMessage(carContext.getString(if (openData) app.vela.R.string.car_search_down else app.vela.R.string.car_along_none))
+        if (openData && res.isNotEmpty()) list.addItem(Row.Builder().setTitle(carContext.getString(app.vela.R.string.car_open_data)).build())
         // PlaceListNavigationTemplate caps its list at six rows and throws past that.
-        res.take(MAX_ROWS).forEachIndexed { i, p -> list.addItem(resultRow(p, here, i + 1)) }
+        shownOf(res).forEachIndexed { i, p -> list.addItem(resultRow(p, here, i + 1)) }
         return PlaceListNavigationTemplate.Builder()
             .setTitle(title)
             .setHeaderAction(Action.BACK)
@@ -106,18 +114,12 @@ class NearbyCarScreen(
         p.fuelPrice?.let { row.addText(it) }
         return row
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location)) }
+            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location, p)) }
             .build()
     }
 
-    private fun distance(meters: Double): Distance = if (app.vela.ui.Units.imperial.value) {
-        val miles = meters / 1609.344
-        if (miles < 0.1) Distance.create(meters * 3.28084, Distance.UNIT_FEET)
-        else Distance.create(miles, Distance.UNIT_MILES)
-    } else {
-        if (meters < 1000) Distance.create(meters, Distance.UNIT_METERS)
-        else Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS)
-    }
+    private fun distance(meters: Double): Distance =
+        app.vela.car.ManeuverMapper.carDistance(meters, app.vela.ui.Units.imperial.value)
 
     // Runs once, from init: the first template is the loading one, so only the answer invalidates.
     private fun search(c: QuickCategories.Chip) {
@@ -129,11 +131,15 @@ class NearbyCarScreen(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emptyList()
+                // Google refused it or the reply failed: answered as the phone answers it.
+                openData = true
+                CarOpenSearch.find(deps, c.query, here, stream = true).also {
+                    android.util.Log.i("VelaSearch", "car nearby: Google ${if (e is app.vela.core.data.google.GoogleRefusedException) "refused" else "failed"}; open map data has ${it.size}")
+                }
             }
             val sorted = here?.let { h -> found.sortedBy { it.location.distanceTo(h) } } ?: found
             results = sorted
-            deps.mapRenderer(carContext).showResults(sorted.take(MAX_ROWS).map { it.location })
+            deps.mapRenderer(carContext).showResults(shownOf(sorted).map { it.location })
             invalidate()
             // UK gas stations get their price once the Fuel Finder file is ready (SPEC 5.8).
             val filled = app.vela.ui.map.UkFuelPrices.fill(carContext, deps.http, sorted)

@@ -58,6 +58,23 @@ internal fun BoxScope.MapDpadTarget(
 ) {
     var mapEngaged by engagedState
     var mapFocused by remember { mutableStateOf(false) }
+    // The ruler is placed by taps on the map, as Choose on map is: on a D-pad-first device it opens
+    // with the target focused and engaged, so the arrows pan and OK adds a point. Back disengages,
+    // the arrows then reach Undo and Done, and a Back there takes a point off.
+    val measuring = state.drawing?.measure == true
+    val dpadFirst = app.vela.ui.rememberDpadFirstDevice()
+    androidx.compose.runtime.LaunchedEffect(measuring, dpadFirst) {
+        if (dpadFirst && measuring) {
+            repeat(20) {
+                if (runCatching { focusRequester.requestFocus() }.isSuccess) { mapEngaged = true; return@LaunchedEffect }
+                kotlinx.coroutines.delay(50)
+            }
+        }
+    }
+    // While drawing or measuring, the map's Back takes the last point off (MapScreen), which kept
+    // an engaged target engaged and the bar's buttons out of reach. This handler, registered after
+    // the map's, disengages first, as Back does everywhere else on the map.
+    androidx.activity.compose.BackHandler(enabled = mapEngaged && state.drawing != null) { mapEngaged = false }
     if (mapEngaged) {
         // Screen-edge ring: unmistakable "the MAP has the keys now" signal.
         Box(

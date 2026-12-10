@@ -34,3 +34,25 @@ object GnssSignal {
     /** A status this old no longer describes the fix (they come about once a second). */
     const val FRESH_MS = 2_000L
 }
+
+/**
+ * The GNSS status callback behind [GnssSignal], registered and let go on [calls], one after the
+ * other in the order asked and never on the caller's thread. Letting it go is a call into the
+ * system's location service, and with the system slow it held the main thread past the ANR limit
+ * when Simulate my location turned on (an Android 14 emulator). [register] answers whether the
+ * callback was taken; [unregister] runs only after one was.
+ */
+internal class GnssWatch(
+    private val calls: java.util.concurrent.Executor,
+    private val register: () -> Boolean,
+    private val unregister: () -> Unit,
+) {
+    private var on = false // read and written on [calls] only
+
+    fun start() = calls.execute { on = runCatching(register).getOrDefault(false) }
+
+    fun stop() = calls.execute {
+        if (on) runCatching(unregister)
+        on = false
+    }
+}

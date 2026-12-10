@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.vela.BuildConfig
 import app.vela.R
 import app.vela.core.data.SettingsBackup
+import app.vela.ui.DpadRingBox
 import app.vela.ui.dpadRowSibling
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,20 +69,24 @@ internal fun SettingsBackupGroup(topRow: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             // Same L/R sibling wiring as the saved-places pair (issue #24, docs/dpad.md).
             val focus = remember { List(2) { FocusRequester() } }
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(focus, 0).then(topRow),
-                onClick = { askExport = true },
-            ) { Text(stringResource(R.string.settings_export)) }
+            DpadRingBox(ButtonDefaults.filledTonalShape) {
+                FilledTonalButton(
+                    modifier = Modifier.dpadRowSibling(focus, 0).then(topRow),
+                    onClick = { askExport = true },
+                ) { Text(stringResource(R.string.settings_export)) }
+            }
             Spacer(Modifier.width(8.dp))
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(focus, 1),
-                // The wildcard type too: providers often hand back application/octet-stream for a
-                // .json, and a strict filter makes the file look absent (issue #279).
-                onClick = {
-                    runCatching { picker.launch(arrayOf(SettingsBackup.MIME, "*" + "/" + "*")) }
-                        .onFailure { toast(context, R.string.settings_import_no_picker) }
-                },
-            ) { Text(stringResource(R.string.settings_import)) }
+            DpadRingBox(ButtonDefaults.filledTonalShape) {
+                FilledTonalButton(
+                    modifier = Modifier.dpadRowSibling(focus, 1),
+                    // The wildcard type too: providers often hand back application/octet-stream for a
+                    // .json, and a strict filter makes the file look absent (issue #279).
+                    onClick = {
+                        runCatching { picker.launch(arrayOf(SettingsBackup.MIME, "*" + "/" + "*")) }
+                            .onFailure { toast(context, R.string.settings_import_no_picker) }
+                    },
+                ) { Text(stringResource(R.string.settings_import)) }
+            }
         }
     }
     if (askExport) {
@@ -176,7 +182,8 @@ internal object SettingsFile {
     /**
      * Makes the phone match [got] with `commit`, so it is on disk before the restart: the keys
      * [SettingsBackup.resets] lists are removed (they read their default again) and the file's
-     * keys are written. The font goes beside its target and is renamed over it; `AppFont.init`
+     * keys are written. The font goes beside its target and is swapped in with the old one set
+     * aside until it is ([app.vela.core.util.AtomicFiles.replace]); `AppFont.init`
      * loads it at the next launch and drops the choice if the platform cannot build it. A file
      * with no font resets the font choice, so the old font file goes too.
      */
@@ -190,8 +197,8 @@ internal object SettingsFile {
             dest.parentFile?.mkdirs()
             val tmp = java.io.File(dest.parentFile, "restore.tmp")
             tmp.writeBytes(f.bytes)
-            dest.delete()
-            check(tmp.renameTo(dest))
+            // A failed swap keeps the old font, and the import reports the error with nothing changed.
+            check(app.vela.core.util.AtomicFiles.replace(tmp, dest))
         } else if (FONT_NAME_KEY in resets["vela_settings"].orEmpty()) {
             dest.delete()
         }

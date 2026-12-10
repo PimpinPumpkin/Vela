@@ -67,6 +67,9 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun onCreate() {
+        // Before super.onCreate injects anything: a dial read while the graph is built (the
+        // fan-out's ambientFanoutPermits) takes the adb override too.
+        app.vela.ui.AppTune.install()
         super.onCreate()
         // A build's own data links (a local test server, -PobfManifestUrl= and the like), before
         // anything fetches. Blank means the compiled default in VelaLinks.
@@ -112,8 +115,12 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.core.data.naming.TurnBans.off = app.vela.ui.AppTune.localOn("turnBansOff")
         app.vela.ui.AppTune.local("turnBanSpliceMaxM")?.let { app.vela.core.data.naming.TurnBans.spliceMaxM = it }
         app.vela.web.SessionRotation.appJar = http.cookieJar as? app.vela.core.di.ResettableCookieJar
+        // A Google session answered with HTTP 400 is replaced the way the Settings button does it.
+        app.vela.core.data.google.SessionHeal.startNew = { app.vela.web.SessionRotation.startNewNow(this, byHand = false) }
         app.vela.net.CronetHolder.init(this)
-        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())
+        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.Session400Sim(
+            app.vela.net.SearchRefusalSim(app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())),
+        )
         // Push the device class down to :core, which cannot read an :app holder (same seam as
         // CategoryFilter.enabled). Gates the ambient POI fan-out in GoogleMapsDataSource.
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam
@@ -150,6 +157,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.PopularTimesHint.init(this) // the popular-times placeholder (issue #904)
         app.vela.ui.TurnWithTravel.init(this) // Settings > Map "Turn the map as you drive" (issue #905)
         app.vela.ui.ParkingButton.init(this) // parking button shown with no spot saved (issue #626)
+        app.vela.ui.CarPhoneMap.init(this) // Settings > Android Auto "Show the map on the phone too"
         app.vela.ui.LinkAction.init(this) // what a location link from another app does (discussion #640)
         app.vela.ui.StartView.init(this) // where the map opens, and the view picked for it
         app.vela.ui.NavEndConfirm.init(this) // ask before ending a drive, off by default (issue #624)
@@ -163,6 +171,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.BridgeAlert.init(this) // bridge openings on the route in the Netherlands, on by default
         app.vela.ui.TollOption.init(this) // a no-toll route beside the others when the fastest may have tolls, on by default
         app.vela.ui.TollTransponder.init(this) // a toll shown on a route leaves out the no-transponder fee, off by default
+        app.vela.ui.TollWarning.init(this) // Start asks before a drive with tolls (issue #909), off by default
+        app.vela.ui.GooglePinLookup.init(this) // a dropped pin's address from Google, on by default
         app.vela.ui.BikeSafe.init(this) // bike routes prefer lanes and quiet streets (issue #401), on by default
         // The chooser's sticky avoid toggles, for the nav session's own fetches from the first
         // drive on (a resumed drive or an Android Auto start never opens the phone's chooser).
@@ -210,6 +220,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
         app.vela.ui.OtherLocationsAuto.init(this)
+        app.vela.ui.OpenNowDefault.init(this) // kinds of places start with Open now on, off by default (issue #1027)
+        app.vela.ui.ResultTapZoom.init(this) // a tapped result pin zooms in, on by default (issue #1003)
         app.vela.ui.RouteTrafficOnTap.init(this)
         app.vela.core.data.RoutingPrefs.googleTraffic = !app.vela.ui.RouteTrafficOnTap.on.value
         app.vela.ui.HideAdult.init(this)

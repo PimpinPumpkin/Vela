@@ -67,6 +67,16 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Settings > Android Auto (CarReadiness): whether Android Auto is installed, and whether
+             Play services is part of the system, sandboxed or missing. Declared while the page is
+             switched off too (SPEC 10.6). -->
+        <package android:name="com.google.android.projection.gearhead" />
+        <!-- A car app that takes Vela's spoken directions for the car's directions channel
+             (CarVoiceHandoff, SPEC 10.6). -->
+        <intent>
+            <action android:name="app.seb3thehacker.gearslip.action.MAP_VOICE" />
+        </intent>
+        <package android:name="com.google.android.gms" />
     </queries>
 
     <application
@@ -324,6 +334,17 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+        <!-- Developer commands over adb (SPEC 14.2). DUMP is held by the adb shell; an installed
+             app gets it only from adb or the system image. Silent unless the adb-only switch
+             debug.vela.tune.devCommands is 1. -->
+        <receiver
+            android:name=".diag.DevCommandReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="app.vela.DEV" />
             </intent-filter>
         </receiver>
     </application>

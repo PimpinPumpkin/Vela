@@ -60,6 +60,7 @@ object WhatsNew {
         }
         if (seen == current) return
         if (!Onboarding.welcomeDone.value || !enabled.value) { p.edit().putString(KEY, current).apply(); return }
+        Onboarding.promptThisLaunch = true // the Android Auto card waits for another launch
         show(context, force = false)
     }
 

@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -61,6 +62,9 @@ internal object MapCover {
 
     /** Larger than any window: whatever it overlaps is covered. */
     internal val WHOLE = floatArrayOf(-1e7f, -1e7f, 1e7f, 1e7f)
+
+    /** Pages open that cover the whole map ([CoversWholeMap]), for [MapHidden]. */
+    val wholeCovers = mutableIntStateOf(0)
 }
 
 /** Reports this element's bounds as covering the map while it is laid out ([MapCover]). Put it on
@@ -70,13 +74,21 @@ internal object MapCover {
 internal fun Modifier.coversMap(withOthersOnly: Boolean = false): Modifier =
     this then if (withOthersOnly) CoversMapElement.WITH_OTHERS else CoversMapElement.ALWAYS
 
-/** For a page that covers the whole map while it is composed (the search page). */
+/** For an opaque page that covers the whole map while it is composed and [on]: the search page,
+ *  search along the route in portrait, the photo viewer, the reviews page at rest, a transit
+ *  line's stops and Street View at full screen. The map draws nothing under it ([MapHidden]). A
+ *  page that leaves some of the map in view (a landscape column, a pull to close) passes false. */
 @Composable
-internal fun CoversWholeMap() {
-    DisposableEffect(Unit) {
+internal fun CoversWholeMap(on: Boolean = true) {
+    DisposableEffect(on) {
+        if (!on) return@DisposableEffect onDispose { }
         val owner = Any()
         MapCover.set(owner, MapCover.WHOLE)
-        onDispose { MapCover.set(owner, null) }
+        MapCover.wholeCovers.intValue++
+        onDispose {
+            MapCover.set(owner, null)
+            MapCover.wholeCovers.intValue--
+        }
     }
 }
 

@@ -154,8 +154,8 @@
     <string name="exp_chooser_share_text">Directions to %1$s: %2$s, %3$s</string>
     <string name="settings_flock_route_alert">Avoid surveillance cameras</string>
     <string name="settings_flock_detour">Try side streets around cameras</string>
-    <string name="settings_flock_detour_hint">When the top route still passes cameras, tries a point just off the road at each camera and routes through it, the way you would by long-pressing the map. A route that passes fewer cameras within the same small detour goes to the top of the list. Costs a few extra route requests per trip. Off by default.</string>
-    <string name="settings_flock_route_alert_hint">Counts the license-plate reader (Flock) cameras on each route (a camera aimed across the road is left out, since it reads cross traffic) and auto-picks a lower-camera one when it costs only a little longer. It never sends you far out of the way, so where cameras are unavoidable it just shows the counts and leaves the choice to you. Long-press the map to route through a point yourself. Off by default.</string>
+    <string name="settings_flock_detour_hint">Also looks for a way around each camera on a nearby street. A detour that passes fewer cameras, within the same extra time, goes first, or second under a saved route. Uses a few extra route requests per trip. Off by default.</string>
+    <string name="settings_flock_route_alert_hint">Shows how many license-plate cameras each route passes, and puts the one with the fewest first if it adds no more than 10 minutes (less on short trips). A route you saved stays first. Off by default.</string>
     <plurals name="dir_cameras_avoided">
         <item quantity="one">Passes %1$d fewer camera than the fastest route</item>
         <item quantity="other">Passes %1$d fewer cameras than the fastest route</item>
@@ -218,6 +218,7 @@
     <string name="area_pick_too_large">Too large to save as one area. Zoom in, or download all of %1$s below.</string>
     <string name="area_pick_too_large_plain">Too large to save as one area. Zoom in a little.</string>
     <string name="settings_area_confirm_region">Also get %1$s for offline directions, places and the map beyond this area: about %2$s. These only come as a whole region.</string>
+    <string name="settings_area_confirm_region_outlines">Also get %1$s for offline directions, places and the map beyond this area: about %2$s, plus about %3$s of building outlines. These only come as a whole region.</string>
     <plurals name="area_pick_cells">
         <item quantity="one">Get offline directions and places for just this area: about %1$s (%2$d part of the region)</item>
         <item quantity="other">Get offline directions and places for just this area: about %1$s (%2$d parts of the region)</item>
@@ -354,10 +355,13 @@
     <string name="settings_places_source_open_hint">Icons come from Vela\'s own data. Panning never contacts Google, and it works offline.</string>
     <string name="settings_places_source_google_hint">Icons come from Google. Every pan sends your map position to Google, and nothing draws offline.</string>
     <string name="settings_places_source_both_hint">Vela\'s icons, plus anything extra Google has once you stop panning.</string>
+    <string name="settings_places_source_no_google">Google is off, so the map uses Vela data. Your choice comes back when Google is on.</string>
     <string name="settings_places_source_note">Searching, or tapping a place, still asks Google for hours, reviews and photos whichever you pick.</string>
     <string name="settings_places_source_more">Learn more</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
     <string name="settings_places_lookup">Look up tapped places on Google</string>
+    <string name="settings_pin_lookup">Look up dropped pins on Google</string>
+    <string name="settings_pin_lookup_hint">A dropped pin or a tapped house number takes the address Google Maps shows. Off = the address comes from OpenStreetMap and the point never reaches Google.</string>
     <string name="settings_places_lookup_hint">Tapping a place fetches its hours, reviews and photos from Google, and Vela remembers the match so the next tap is instant. Off = a tapped place shows only what Vela\'s data has (name, type, address, phone, website) and nothing about the tap reaches Google. Search and directions still use Google.</string>
     <string name="settings_places_source_more_title">Where Vela\'s place data comes from</string>
     <string name="settings_places_source_more_body">Vela\'s place data is Overture Maps, an open dataset of businesses maintained by Meta, Microsoft and others, plus AllThePlaces, which collects chains from their own store locators, with OpenStreetMap correcting where each shop actually sits. Vela bakes the three into map tiles and serves them from its own GitHub repository, so nothing about where you look goes to Meta or Google.\n\nIt streams in as you browse and downloads with a region for offline use. Where Vela has no data for an area yet, the map falls back to Google.\n\nSearch, place details, hours, reviews and photos always come from Google, whichever option you pick.</string>
@@ -405,6 +409,7 @@
     <string name="google_usage_kind_directions">Directions and traffic</string>
     <string name="google_usage_kind_suggestions">Search suggestions</string>
     <string name="google_usage_kind_streetview">Street View</string>
+    <string name="google_usage_kind_pins">Addresses of dropped pins</string>
     <string name="google_usage_kind_session">Session start</string>
     <string name="google_usage_kind_lists">Shared lists</string>
     <string name="google_usage_kind_page">Google pages (%1$s)</string>
@@ -442,7 +447,7 @@
     <string name="settings_trip_read_error">Couldn\'t read that trip</string>
     <string name="settings_trip_share">Share</string>
     <string name="settings_trip_share_title">Share this trip</string>
-    <string name="settings_trip_share_explain">A recorded drive starts and ends where you do. Trimming deletes every fix near the start, the end, the destination and your Home and Work, keeping the middle at full precision.</string>
+    <string name="settings_trip_share_explain">Trimming deletes every point near the start, the end, the destination and your Home and Work, and keeps the middle at full precision. 0 m shares the whole trace.</string>
     <string name="settings_trip_share_radius">Trim distance</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <!-- 1: fixes removed, 2: fixes kept, 3: meters off the start, 4: meters off the end -->
@@ -450,8 +455,7 @@
     <string name="settings_trip_share_also">The destination, trip name, spoken directions at either end and the start of the route line go too. Times are rebased so the file does not say when you drove.</string>
     <!-- 1: latitude, 2: longitude -->
     <string name="settings_trip_share_first">First remaining point: %1$s, %2$s. Check it is not somewhere that identifies you.</string>
-    <string name="settings_trip_share_trimmed">Share trimmed</string>
-    <string name="settings_trip_share_full">Share full trace</string>
+    <string name="settings_trip_share_whole">Nothing is trimmed, so the file shows exactly where each trip starts and ends.</string>
     <string name="settings_trip_save_phone">Save to phone</string>
     <string name="settings_trip_saved">Saved the full trace</string>
     <string name="settings_trip_scrub_short">This drive is shorter than the trim distance, so there is no middle left to share. Try a smaller one.</string>
@@ -468,12 +472,11 @@
     <string name="settings_trip_select_all">Select all</string>
     <string name="settings_trip_more">More for this trip</string>
     <string name="settings_trip_batch_title">Share selected trips</string>
-    <string name="settings_trip_batch_explain">The trips go out together as one zip file. Each one is trimmed at the same distance: every point near its start, its end, its destination and your Home and Work is deleted, and the middle is kept at full precision.</string>
+    <string name="settings_trip_batch_explain">The trips go out together as one zip file, each trimmed the same way: every point near its start, its end, its destination and your Home and Work is deleted. 0 m shares them whole.</string>
     <string name="settings_trip_batch_summary">Trips in the zip: %1$d of %2$d. Points removed: %3$d. Points kept: %4$d.</string> <!-- format -->
     <string name="settings_trip_batch_left_out">Left out because they are shorter than the trim distance: %1$d. A smaller distance may keep them.</string> <!-- format -->
     <string name="settings_trip_batch_none">Every selected trip is shorter than the trim distance, so there is nothing left to share. Try a smaller one.</string>
     <string name="settings_trip_batch_confirm">Share zip</string>
-    <string name="settings_trip_batch_share_full">Share full traces</string>
     <string name="settings_trip_batch_saved">Saved the full traces</string>
     <string name="settings_name_trips">Name each trip when it is saved</string>
     <string name="settings_location_test">Record a location test</string>
@@ -659,6 +662,8 @@
     <string name="place_share_coordinates">Coordinates</string>
     <string name="place_copy_coordinates">Copy coordinates</string>
     <string name="place_coordinates_copied">Coordinates copied</string>
+    <string name="place_phone_copied">Phone number copied</string>
+    <string name="place_hours_copied">Hours copied</string>
     <string name="place_share_address">Address</string>
     <string name="place_popular_times">Popular times</string>
     <string name="place_busyness_right_now">%1$s right now</string> <!-- format -->
@@ -694,6 +699,11 @@
     <string name="search_saved_tip">Your saved places are under the bookmark button above. Pin one to keep it here.</string>
     <string name="mapscreen_heads_up">Heads up</string>
     <string name="mapscreen_dismiss">Dismiss</string>
+    <!-- The button a prompt presses by itself when its time runs out (Switch or Dismiss on the faster-route offer, Dismiss on a heads-up card), read by TalkBack. %1$s is the button's label, %2$d the seconds left. -->
+    <plurals name="countdown_action"> <!-- format -->
+        <item quantity="one">%1$s, automatically in %2$d second</item>
+        <item quantity="other">%1$s, automatically in %2$d seconds</item>
+    </plurals>
     <plurals name="mapscreen_results_count"> <!-- format -->
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
@@ -704,10 +714,20 @@
     <string name="mapscreen_filter_open_now">Open now</string>
     <!-- Not shown. Added to a search sent to Google when "Open now" is on, to ask for places open now. Use the words Google Maps understands in your language, lower case. -->
     <string name="search_open_now_phrase">open now</string>
+    <string name="search_open_now_none">Nothing is open now. Showing all results.</string>
+    <string name="settings_open_now_default">Open now on by default</string>
+    <string name="settings_open_now_default_hint">Searches for a kind of place, like coffee or pizza, start with the Open now filter on. Names and addresses show every result.</string>
+    <string name="settings_open_soon">Include places opening soon</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">The Open now filter also keeps places that open in the next %1$d minute.</item>
+        <item quantity="other">The Open now filter also keeps places that open in the next %1$d minutes.</item>
+    </plurals>
     <string name="mapscreen_more_results">More results</string>
     <string name="mapscreen_other_locations">Show other locations</string>
     <string name="settings_other_locations_auto">Find other locations automatically</string>
     <string name="settings_other_locations_auto_hint">When a name search lands on one place, also ask Google for its other locations. That is a few more requests to Google with each such search. Off, a \"Show other locations\" button does it when you tap it.</string>
+    <string name="settings_result_tap_zoom">Zoom in on a tapped result</string>
+    <string name="settings_result_tap_zoom_hint">Off, a result\'s pin tapped on the map keeps your zoom, and the map moves only if the pin would be hidden.</string>
     <string name="mapscreen_view_map">View map</string>
     <string name="intent_home_unset">Set Home first (search page, under the search bar)</string>
     <string name="intent_work_unset">Set Work first (search page, under the search bar)</string>
@@ -844,6 +864,10 @@
     <string name="mapvm_offline_no_data">You\'re offline. Download an area in Settings ▸ Offline to search without a connection.</string>
     <string name="mapvm_offline_no_match">No offline results for \"%1$s\" in your saved area. Offline search covers OpenStreetMap places you downloaded.</string>
     <string name="mapvm_no_results">No results for \"%1$s\".</string> <!-- format -->
+    <!-- A heads-up card when Google refuses Vela's searches for a while (too many requests). "Open map data" is OpenStreetMap and Vela's own places data -->
+    <string name="mapvm_google_refused">Google isn\'t answering searches right now. Try again in a minute.</string>
+    <string name="mapvm_google_refused_open">Google isn\'t answering searches right now. These results are from open map data.</string>
+    <string name="mapvm_google_refused_none">Google isn\'t answering searches right now, and open map data has nothing for \"%1$s\".</string> <!-- format -->
     <string name="mapvm_offline_results">Offline results (no connection)</string>
     <string name="mapvm_search_failed_reason">Search failed: %1$s</string> <!-- format -->
     <string name="mapvm_none_found_along_route">No \"%1$s\" found along your route</string> <!-- format -->
@@ -922,6 +946,8 @@
     <string name="navservice_notif_action_end">End</string>
     <string name="navservice_channel_name">Navigation</string>
     <string name="navservice_channel_turns_name">Spoken turn alerts</string>
+    <string name="navservice_channel_car_name">Car connection</string>
+    <string name="navservice_car_title">Connected to your car</string>
 
     <string name="update_available_title">Vela %1$s is available</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
@@ -1014,8 +1040,12 @@
     <string name="car_pause">Pause</string>
     <string name="car_resume">Resume</string>
     <string name="car_paused">Paused</string>
+    <string name="car_save_parking">Save parking</string>
+    <string name="car_parking_saved">Parking saved</string>
     <string name="car_along_route">Search along route</string>
     <string name="car_along_none">Nothing found nearby</string>
+    <string name="car_open_data">Results from open map data</string>
+    <string name="car_search_down">Search isn\'t working right now</string>
     <string name="car_stop_added">Added %1$s as the next stop</string>
     <string name="car_nearby">Nearby</string>
     <string name="car_more_nearby">More nearby</string>
@@ -1075,6 +1105,7 @@
     <string name="settings_maps_links_partial">Some Google Maps links open in Vela. Add the rest under Open by default so every kind of link does.</string>
     <string name="settings_maps_links_off">Android opens Google Maps links in the browser. To open them in Vela, turn on Open supported links and add the links under Open by default.</string>
     <string name="settings_maps_links_open">Open by default settings</string>
+    <string name="settings_maps_links_owned">A link that is grayed out or turns itself back off is held by Google Maps or the Google app. Turn off Open supported links in that app\'s Open by default settings first.</string>
     <string name="settings_google_free_links_hint">A short Google Maps link (maps.app.goo.gl) doesn\'t say where it points. With this on, Vela asks Google\'s link shortener once, with no cookies, and opens the place with the open sources. Full google.com/maps links open without asking. Shared lists still need Google.</string>
     <string name="map_mymap_failed">Couldn\'t open that custom map. It may not be shared by link.</string>
     <string name="map_import_failed">Couldn\'t import that list. Check the link and try again.</string>
@@ -1383,6 +1414,50 @@
     <string name="settings_hub_navigation_sub">Guidance, cameras, live rechecks</string>
     <string name="settings_hub_voice_sub">Spoken directions and voices</string>
     <string name="settings_hub_search_sub">Voice search, speech models and quick search buttons</string>
+    <string name="settings_android_auto">Android Auto</string>
+    <string name="settings_hub_android_auto_sub">Vela on your car\'s screen</string>
+    <!-- Settings > Android Auto. The page and the card are behind the carReadiness switch (SPEC 10.6). -->
+    <string name="car_alt_title">Android Auto replacements</string>
+    <!-- Under each Android Auto replacement's name, the same line for every app -->
+    <string name="car_alt_body">Free and open source. It shows Vela on your car\'s screen in place of Android Auto.</string>
+    <!-- %1$s is the line about the app, such as "Made alongside Vela. Free and open source." -->
+    <string name="car_alt_suggested">Suggested. %1$s</string>
+    <string name="car_alt_gearslip">Made alongside Vela. Free and open source.</string>
+    <string name="car_alt_aare">Free and open source. It can fetch the certificate that many cars from about 2020 on ask for.</string>
+    <string name="car_alt_graphene_auto">Gearslip made for GrapheneOS, with no usage reports.</string>
+    <string name="car_alt_mycar">Gearslip with extra features.</string>
+    <string name="car_check_listing_title">Listing Vela in Android Auto</string>
+    <string name="car_check_king_title">King Installer</string>
+    <string name="car_check_king_body">It can install Vela so that Android Auto lists it. That works, but it takes several steps, and an update can mean doing them again.</string>
+    <string name="car_check_auto_yes">Android Auto is installed</string>
+    <string name="car_check_auto_no">Android Auto is not installed</string>
+    <string name="car_check_auto_no_body">Install it from the Play Store to use Vela on your car\'s screen.</string>
+    <string name="car_check_record_yes">Vela\'s install is recorded as Play\'s</string>
+    <string name="car_check_record_no">Vela\'s install is not recorded as Play\'s</string>
+    <string name="car_check_record_yes_body">Android Auto lists only navigation apps that Play installed, and Android counts this install as one.</string>
+    <string name="car_check_record_body">Android Auto lists only navigation apps that Play installed. An install through King Installer counts as one.</string>
+    <string name="car_check_guide">Read the setup guide</string>
+    <string name="car_check_manual">Steps Vela cannot check</string>
+    <string name="car_check_unknown_title">Unknown sources in Android Auto</string>
+    <string name="car_check_unknown_body">In Android Auto\'s settings, tap Version ten times, then turn on Unknown sources under Developer settings in the menu. Vela cannot see whether it is on.</string>
+    <string name="car_check_updates_title">Updates</string>
+    <string name="car_check_updates_body">An update installed from inside Vela undoes the record, so Vela holds updates back. It offers the file instead, to install with the same tool.</string>
+    <string name="car_check_sandboxed_title">Android Auto will not list Vela on this phone</string>
+    <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
+    <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
+    <string name="car_check_no_play_body">It needs Google Play services.</string>
+    <string name="car_phone_group">On the phone</string>
+    <string name="car_phone_map_setting">Show the map on the phone too</string>
+    <string name="car_phone_map_setting_hint">When this is off, the phone shows the next turn in place of its map while a car screen is connected, and the car\'s map runs smoother.</string>
+    <!-- On the phone in place of the map while a car screen is connected -->
+    <string name="car_phone_title">Vela is on your car screen</string>
+    <string name="car_phone_show_map">Show map here</string>
+    <!-- The one-time Android Auto card on the map. %1$s is the name of an app that replaces Android Auto, such as Gearslip. -->
+    <string name="car_prompt_title">Vela in your car</string>
+    <string name="car_prompt_body_not_recorded">Android Auto will not list Vela as it is installed now. Installing Vela again with King Installer can fix that, and Settings > Android Auto shows how. %1$s, a free and open source Android Auto replacement, can also show Vela on your car\'s screen.</string>
+    <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
+    <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
+    <string name="car_prompt_open">Show me</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>
@@ -1433,6 +1508,10 @@
     <string name="settings_prefer_buttons_hint">Keeps a button for things that also have a gesture: zoom in and out buttons on the map, and the step list button on the navigation bar. Always on for phones without a touch screen.</string>
     <string name="settings_faster_auto">Take faster routes automatically</string>
     <string name="settings_faster_auto_hint">When a faster route comes up mid drive, it is taken if you do not answer within a few seconds. Turn this off and an unanswered offer is dismissed instead. Either way the offer never stays on the map waiting.</string>
+    <string name="settings_faster_auto_min">Only when it saves at least</string>
+    <string name="settings_faster_auto_min_any">Any</string>
+    <string name="settings_faster_offer_smaller">Still offer smaller savings</string>
+    <string name="settings_faster_auto_min_hint">A faster route that saves less is still offered, and Switch still takes it. Left unanswered, it is dismissed.</string>
     <string name="settings_pause_in_bar">Pause button on the navigation bar</string>
     <string name="settings_pause_in_bar_hint">Puts pause beside the trip figures, where the step list button would be, and leaves mute with the map buttons. Off puts both on one button at the right of the map. Swipe up or use the arrow to open the step list either way.</string>
     <string name="settings_pause_in_bar_hint_buttons">With \"Prefer buttons over swipes\" on, the bar carries pause and the step list button side by side, and the trip figures shrink to fit.</string>
@@ -1481,6 +1560,8 @@
     <string name="settings_turn_arrows_hint">Short arrows on the route at the turns ahead while you drive.</string>
     <string name="settings_route_bar">Road ahead bar</string>
     <string name="settings_route_bar_hint">A strip beside the map showing traffic and what is coming up on the rest of your route. Shows only what Vela actually knows: congestion, lights, stop signs, level crossings, speed bumps and surveillance cameras. Portrait only.</string>
+    <string name="settings_route_bar_hide_empty">Hide when nothing is ahead</string>
+    <string name="settings_route_bar_hide_empty_hint">Hides the bar while the next 5 km have none of those.</string>
     <string name="settings_font">Font</string>
     <string name="settings_font_system">System font</string>
     <string name="settings_font_choose">Choose a font file…</string>
@@ -1562,6 +1643,13 @@
     <string name="route_toll_range_fee">Toll about %1$s to %2$s + %3$s fee</string> <!-- format: amounts -->
     <string name="settings_toll_transponder">I have a toll transponder</string>
     <string name="settings_toll_transponder_hint">Without one, a toll shown on a route includes the fee for a trip billed to your plate.</string>
+    <string name="settings_toll_warning">Warn before a route with tolls</string>
+    <string name="settings_toll_warning_hint">Start asks first on a drive with tolls: avoid them this trip, or continue. Your saved Avoid tolls choice does not change, and Android Auto starts without asking.</string>
+    <string name="toll_warn_title">This route has tolls</string>
+    <string name="toll_warn_title_may">This route may have tolls</string>
+    <string name="toll_warn_avoid">Avoid tolls this trip</string>
+    <string name="toll_warn_continue">Continue</string>
+    <string name="toll_warn_dont_ask">Don\'t ask again</string>
     <string name="nav_hold_controls">Pause or mute</string>
     <string name="nav_stop_offer_add">Add stop</string>
     <string name="nav_stop_offer_ahead">%1$s ahead</string>
@@ -1607,7 +1695,7 @@
     <string name="settings_zoom_to_turn_floor_far">Far</string>
     <string name="settings_zoom_to_turn_floor_hint">How far out the map may zoom to keep the next turn on screen. Each step reaches about four times as far; the far ones trade street names for the stretch ahead.</string>
     <string name="settings_road_numbers">Road numbers first</string>
-    <string name="settings_road_numbers_hint">A road with a route number goes by the number, not a name such as Pearl Harbor Memorial Expressway. Under the arrow, on the car screen and in the directions of the next route.</string>
+    <string name="settings_road_numbers_hint">A road with a route number goes by the number, not a name such as Dwight D. Eisenhower Highway. Under the arrow, on the car screen and in the directions of the next route.</string>
     <string name="settings_puck_shape">Navigation icon</string>
     <string name="settings_puck_shape_arrow">Arrow</string>
     <string name="settings_puck_shape_car">Car</string>

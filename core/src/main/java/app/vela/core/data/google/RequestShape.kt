@@ -13,8 +13,6 @@ import kotlin.math.max
  * - `_reqid` on batchexecute: the page starts it at a random number and adds 100000 per call. Vela
  *   sent `_reqid=1` on every photo request and an unrelated random number on every feed request.
  * - `ech` on autocomplete: the page counts its suggest requests; Vela sent `ech=1` on every keystroke.
- * - The JSONP callback on the Street View lookup: Google's Maps JavaScript names each one
- *   `_xdc_._<random>`; Vela sent `callback=cb`.
  * - The map viewport inside a directions request: the captured template froze it on Davis, CA, so
  *   every Vela directions request anywhere claimed a map over Davis. [fitDirections] centers it on
  *   the trip instead, the way a browser's map sits around the route it is asking for.
@@ -37,12 +35,6 @@ object RequestShape {
 
     /** The next autocomplete `ech`: 1, 2, 3... for this process's session. */
     fun nextEch(): Int = echCount.incrementAndGet()
-
-    /** A JSONP callback name in the Maps JavaScript form, `_xdc_._` plus six base-36 characters. */
-    fun callbackName(): String {
-        val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-        return "_xdc_._" + (1..6).map { chars.random() }.joinToString("")
-    }
 
     /** [url] with its `_reqid` replaced by [nextReqId], `source-path` encoded like the page's, and a
      *  `gl` added when the template has none (the page always sends one). */

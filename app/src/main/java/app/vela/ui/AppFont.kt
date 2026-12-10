@@ -143,9 +143,7 @@ object AppFont {
         if (!copied) { tmp.delete(); return false }
         val fam = load(tmp)
         if (fam == null) { tmp.delete(); return false }
-        val dest = fontFile(context)
-        dest.delete()
-        if (!tmp.renameTo(dest)) { tmp.delete(); return false }
+        if (!app.vela.core.util.AtomicFiles.replace(tmp, fontFile(context))) return false
         family.value = fam
         customName.value = displayName
         builtin.value = false

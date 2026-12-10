@@ -124,7 +124,7 @@ class WebPhotoFetcher @Inject constructor(
             val w = CompletableDeferred<Unit>()
             warming = w
             withContext(Dispatchers.Main) {
-                ensureWebView().loadUrl("https://www.google.com/maps?hl=en")
+                ensureWebView().loadUrl(app.vela.core.config.CalibrationStore.latest.photoWarmUrl)
                 main.postDelayed({ if (!w.isCompleted) w.complete(Unit) }, MAX_WARM_MS)
             }
             w.await()
@@ -177,7 +177,7 @@ class WebPhotoFetcher @Inject constructor(
                     // DOM that yields an empty result (safe) instead of the previous place's photos
                     // being returned for THIS featureId (cross-place data).
                     evaluate("try{document.documentElement.innerHTML=''}catch(e){}")
-                    load("https://www.google.com/maps?cid=$cid&hl=en&gl=us", id)
+                    load(app.vela.core.config.CalibrationStore.latest.placePage(cid, "en"), id)
                     main.postDelayed({ inject(id, count) }, MAX_LOAD_MS)
                 }
             } finally {

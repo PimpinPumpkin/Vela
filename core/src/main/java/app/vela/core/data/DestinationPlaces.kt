@@ -28,6 +28,14 @@ object DestinationPlaces {
 
     @Synchronized fun at(p: LatLng): Ref? = refs.lastOrNull { it.first.distanceTo(p) <= SAME_POINT_M }?.second
 
+    /** The place a route to [at] stands for, asked for by its [name] and [address] as Google's
+     *  page asks, when it has a [featureId]. The phone's chooser and the car's route preview
+     *  both remember it this way, so the two end a trip at the same entrance. */
+    fun rememberPlace(at: LatLng, name: String?, address: String?, featureId: String?) {
+        val fid = featureId?.takeIf { it.isNotBlank() } ?: return
+        remember(at, listOfNotNull(name, address).filter { it.isNotBlank() }.joinToString(", "), fid)
+    }
+
     @Synchronized fun clear() = refs.clear()
 
     /** Google's end of a place route this far from the pin or less is the place's entrance. */

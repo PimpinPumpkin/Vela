@@ -101,6 +101,16 @@ object SpokenScript {
         return s
     }
 
+    /** Whether a line for the [voiceLang] voice is worth holding for [dict] to fill: it has a
+     *  letter that voice cannot read (neither its own script nor Latin) and no name in [dict]
+     *  covers it yet. The drive's opener waits on this ([VoiceGuide.speakOpener]). */
+    fun waitsForLatin(text: String, voiceLang: String?, dict: Map<String, String>): Boolean {
+        val code = voiceLang?.lowercase()?.substringBefore('-')?.substringBefore('_')
+        val voiceScript = VOICE_SCRIPT[code] ?: Character.UnicodeScript.LATIN
+        if (text.none { unreadable(it, voiceScript) }) return false
+        return dict.keys.none { it.isNotEmpty() && text.contains(it) }
+    }
+
     /** [dict] digested for [applyDict]: only the entries that can ever match for a reader of
      *  [script] (a local name in a script it can't read, with a real, different Latin form),
      *  longest first. Keyed by the dict INSTANCE: the road-name map is replaced wholesale when it
@@ -140,7 +150,10 @@ object SpokenScript {
         while (i < n) {
             if (needsRomanizing(text[i], voiceScript)) {
                 val start = i
-                while (i < n && needsRomanizing(text[i], voiceScript)) i++
+                // A run takes in the marks inside its words: a Devanagari vowel sign, a Thai tone
+                // mark or a Hebrew point is not a letter, and a run cut at one handed ICU each
+                // consonant alone and left the mark in the spoken text.
+                while (i < n && (needsRomanizing(text[i], voiceScript) || joinsRun(text[i]))) i++
                 out.append(romanize(text.substring(start, i)))
             } else {
                 out.append(text[i])
@@ -148,6 +161,12 @@ object SpokenScript {
             }
         }
         return out.toString()
+    }
+
+    /** A combining mark, or a zero-width joiner or non-joiner, which belongs to the word around it. */
+    private fun joinsRun(c: Char): Boolean = when (Character.getType(c)) {
+        Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() -> true
+        else -> c == '\u200C' || c == '\u200D'
     }
 
     /** A letter a reader of [script] can't read, for the dictionary swap: neither the reader's own

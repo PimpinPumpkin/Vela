@@ -60,6 +60,34 @@ class RoadLabelTest {
         assertEquals("CA 113", instructionRoad(null, "CA 113"))
     }
 
+    /** Google's directions name an Interstate and a named freeway by number ("Merge onto I-80 E",
+     *  "US-101 N" for the Santa Ana Freeway) and a numbered road through a town by its street. */
+    @Test fun `a direction names an Interstate or a named freeway by its number`() {
+        assertEquals("I 80", instructionRoad("Dwight D. Eisenhower Highway", "I 80"))
+        assertEquals("I 90", instructionRoad("Kennedy Expressway", "I 90"))
+        assertEquals("US 101", instructionRoad("Santa Ana Freeway", "US 101"))
+        assertEquals("Richards Boulevard", instructionRoad("Richards Boulevard", "CA 113"))
+        assertEquals("Lincoln Highway", instructionRoad("Lincoln Highway", "US 50"))
+        assertEquals("Lawrence Expressway", instructionRoad("Lawrence Expressway", "CR G2"))
+        assertEquals("State Route 9", instructionRoad("State Route 9", "SR 9"))
+        // A business loop is not the Interstate's main line.
+        assertEquals("Main Street", instructionRoad("Main Street", "I 80 Business"))
+        // Google's own name for the road is a number already, with its letter.
+        assertEquals("I-80 E", instructionRoad("I-80 E", "I 80"))
+        assertEquals("Golden State Freeway", instructionRoad("Golden State Freeway", null))
+        assertEquals("Golden State Freeway", instructionRoad("Golden State Freeway", "CO10000"))
+    }
+
+    @Test fun `the dial stepsByNumber says the name again`() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "stepsByNumber") 0.0 else null }
+        try {
+            assertEquals("Dwight D. Eisenhower Highway", instructionRoad("Dwight D. Eisenhower Highway", "I 80"))
+            assertEquals("Santa Ana Freeway", instructionRoad("Santa Ana Freeway", "US 101"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
     @Test fun `a number takes the sign's compass letter, a name never does`() {
         assertEquals("I 80 E", roadLabel(null, "I 80", "E"))
         assertEquals("US 50 E", roadLabel("Capital City Freeway", "US 50", "E"))

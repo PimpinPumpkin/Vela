@@ -239,6 +239,8 @@ object RouteActions {
 object ParkingActions {
     /** Saves the current position as the parking spot. False with no fix. */
     @Volatile var saveHere: (() -> Boolean)? = null
+    /** Saves a given point as the parking spot: the car's arrival card, with the car's own fix. */
+    @Volatile var saveAt: ((app.vela.core.model.LatLng) -> Unit)? = null
     /** Was the trip that just ended a drive? Walking to a place parks nothing. */
     @Volatile var arrivedByCar: (() -> Boolean)? = null
     /** When the current spot was saved, in epoch milliseconds. 0 with none. */
@@ -254,4 +256,47 @@ object ShapeActions {
  *  asked again for open places: a holder, since MapScreen cannot take another callback. */
 object SearchActions {
     @Volatile var openNow: ((on: Boolean) -> Unit)? = null
+}
+
+/** Settings > Search "Open now on by default" (#1027), default off. On, a search for a kind of
+ *  place ([app.vela.core.search.SearchKind.isKindQuery]) is asked the way the results list's Open
+ *  now chip asks it, and the list opens with the chip on. [soon] is "Include places opening soon",
+ *  also default off: the chip also keeps a place that opens within [soonMinutes]. */
+object OpenNowDefault {
+    val on = mutableStateOf(false)
+    val soon = mutableStateOf(false)
+
+    fun init(context: Context) {
+        on.value = prefs(context).getBoolean(KEY, false)
+        soon.value = prefs(context).getBoolean(KEY_SOON, false)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        on.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+    }
+
+    fun setSoon(context: Context, value: Boolean) {
+        soon.value = value
+        prefs(context).edit().putBoolean(KEY_SOON, value).apply()
+    }
+
+    /** Whether "Include places opening soon" is offered: the `openSoon` dial. Off, the row is
+     *  hidden and the filter counts open places only. */
+    fun soonOffered(): Boolean = AppTune.on("openSoon", true)
+
+    /** How far ahead "Include places opening soon" looks, in minutes (`openSoonMin`). */
+    fun windowMinutes(): Int = AppTune.value("openSoonMin", 30.0).coerceIn(5.0, 120.0).toInt()
+
+    /** The minutes ahead a place may open in and still pass the Open now filter: [windowMinutes]
+     *  while "Include places opening soon" is on and offered, else 0. */
+    fun soonMinutes(): Int = if (soon.value && soonOffered()) windowMinutes() else 0
+
+    /** With [soonMinutes] above 0: when fewer of Google's plain answer than this pass the Open now
+     *  filter, Google's open now answer joins it (`openSoonFew`, 0 never). */
+    fun fewBelow(): Int = AppTune.value("openSoonFew", 10.0).coerceIn(0.0, 60.0).toInt()
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "open_now_default"
+    private const val KEY_SOON = "open_now_soon"
 }

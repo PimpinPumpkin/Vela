@@ -5,9 +5,11 @@ import app.vela.core.model.Route
 import app.vela.core.model.TollNote
 
 /**
- * Showing a toll road as a choice. Google's keyless reply says nothing about tolls, but its avoid
- * flag does: asked to avoid tolls, it gives a different route only when the fastest one uses a
- * toll road. So the chooser asks twice, once as usual and once with tolls avoided, and compares.
+ * Showing a toll road as a choice. Google marks a route that has tolls itself
+ * (`DirectionsParser.tolled`), but not the way round them. Its avoid flag gives that: asked to
+ * avoid tolls, it gives a different route only when the fastest one uses a toll road. So the
+ * chooser asks twice, once as usual and once with tolls avoided, and compares. An avoiding route
+ * Google still marks as tolled could not avoid them, and nothing is said.
  *
  * - The avoiding route is the same way as the fastest: the fastest has no toll. Nothing is shown.
  * - It differs: the fastest probably has a toll ([TollNote.MAY_HAVE_TOLLS]) and the avoiding route
@@ -29,6 +31,7 @@ object TollCompare {
      */
     fun plan(routes: List<Route>, avoiding: Route, sameWay: (List<LatLng>, List<LatLng>) -> Boolean): Plan? {
         if (routes.isEmpty() || avoiding.avoidNotHonored || avoiding.polyline.size < 2) return null
+        if (avoiding.tolls == TollNote.MAY_HAVE_TOLLS) return null
         fun same(a: Route) = sameWay(a.polyline, avoiding.polyline) && sameWay(avoiding.polyline, a.polyline)
         val fastest = routes.indices.minByOrNull { routes[it].let { r -> r.durationInTrafficSeconds ?: r.durationSeconds } } ?: return null
         if (same(routes[fastest])) return null

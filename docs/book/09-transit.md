@@ -28,8 +28,9 @@ old the counts are. They refresh every minute while Vela is on screen.
 
 With the "Bike share" chip on in the Bike tab, a trip that leaves now also gets bike-share
 trips: a docked bike taken from one station and returned to another, alone or before or after a
-ride. Up to two show above the bike routes under their own heading, with the system's pill in
-teal and the free bikes at the station where the bike is taken.
+ride. Up to two show above the bike routes, each with the system's pill (teal when the system has
+no color of its own) and the free bikes at the station where the bike is taken. Tap one to draw it
+on the map, and Start guides it leg by leg.
 
 ## Where the data comes from
 
@@ -46,8 +47,10 @@ teal and the free bikes at the station where the bike is taken.
 
 Transitous (`api.transitous.org`) is a community-run service with no key or account. It serves
 the GTFS and GTFS-Realtime feeds that agencies publish, through the MOTIS engine. Every call
-carries Vela's real version string (`VelaConfig.VELA_UA`) and the app language, so stop names
-come back in that language where a feed has them.
+carries Vela's own user agent (`VelaConfig.VELA_UA`), never a browser's, and the app language,
+so stop names come back in that language where a feed has them. The remote settings hold its
+address, a switch that stops every request to it (each fallback below then takes over), and the
+fetch limits named in [SPEC section 8](../../SPEC.md#8-transit).
 
 The Google pieces are read from Google's pages in a hidden WebView
 ([chapter 7](07-talking-to-google.md)). "Use Vela without Google" skips them.
@@ -69,14 +72,18 @@ traffic on the bus's route. GTFS-Realtime knows only how late a vehicle is now.
 
 ### Finding the board for a stop
 
-A tapped stop icon knows its stop id (`Transitous.boardFor`). A place sheet gets a board when its
-category reads as a transit stop (`isTransitCategory`: word lists per language that calibration
-can replace, with exclusions so a gas station is not a station, and a compiled list of bike words
-so a bike-share station is not one either). `Transitous.board` then takes
-the nearest of the stops within 200 m of the place. A tapped basemap stop with no Google listing
-gets its board the same way.
+A tapped stop icon knows the stops it stands for (`Transitous.boardFor`). A place sheet gets a
+board when its category reads as a transit stop (`isTransitCategory`: word lists per language that
+calibration can replace, with exclusions so a gas station is not a station, and a compiled list of
+bike words so a bike-share station is not one either). `Transitous.stopAt` then groups the stops
+within 200 m of the place the way the map does (below) and takes the group of the nearest station
+stop. For a bus, coach or ferry stop, which another word list tells from the category, it takes
+the nearest other stop instead, so a bus stop beside a station keeps its own board. A tapped
+basemap stop with no Google listing gets its board the same way, its map kind standing in for the
+category. Whichever way a board opens, the 30-second refresh asks the same group again, so it
+never loses lines.
 
-The request names the stop's parent station when it has one. A parent id covers every bay, so a
+The request names each stop's parent station when it has one. A parent id covers every bay, so a
 transit center comes back as one board.
 
 ### What goes on the board
@@ -95,6 +102,12 @@ direction, sorted by next departure.
 - Green is the feed's own realtime flag, so a tracked vehicle that is on time is green too.
 - Two departures on one row at the same time are one vehicle. A stop can arrive through two
   agencies' feeds or a merged curb pair, and the trip ids differ between the copies.
+- The route's pill takes the feed's color and text color. Some feeds have none: the UK feed has
+  no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors
+  from a table keyed by agency name and line name (`LineColors`), which the remote settings can
+  extend to other networks ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)). The
+  agency is what matches, so a Central line in another city keeps the plain pill. A run's stop
+  list and the planner's trips use the same table.
 
 The sheet shows up to 24 rows, each with five more times and an expander. While it is open the
 board is fetched again every 30 seconds. The loop waits while the app is in the background and
@@ -118,9 +131,10 @@ back from the stops on its approaches.
 
 ### Stops on the map
 
-Stops are fetched from zoom 15 (`TRANSIT_STOPS_MIN_ZOOM`), one icon per station with bays
-collapsed onto their parent. A station is drawn and named from 15, about the size of a place
-icon. A bus stop is drawn from 16, smaller, and named from 17. The fetch covers the view padded
+Stops are fetched from zoom 15 (`TRANSIT_STOPS_MIN_ZOOM`, which the remote settings can raise),
+one icon per station with bays collapsed onto their parent. A station is drawn and named from 15,
+about the size of a place icon. A bus stop is drawn from 16, smaller, and named from 17. The
+fetch covers the view padded
 by half on each side and repeats only when the view's center leaves the middle half of that box. A
 request that is out is left to land before the next view is asked (`ViewFetch`, as for bike-share
 stations below).
@@ -129,9 +143,10 @@ While the layer has stops, the basemap's own bus icons are filtered out so a sto
 twice at slightly different corners. Rail and airport icons stay on the basemap.
 
 Further out, rail and subway stations come from the basemap tiles, from zoom 13 with their names
-from 14. They are drawn above shops and landmarks, so a station wins a crowded corner, and they
-give way to the stop layer's own stations from zoom 15. Before this (issue #999), no station
-showed until zoom 16: the basemap style's transit layer looks for a class the tiles never use.
+from 14. The basemap style's own transit layer looks for a class the tiles never use, so Vela
+draws these stations in a layer of its own (issue #999). They are drawn above shops and
+landmarks, so a station wins a crowded corner, and they give way to the stop layer's own stations
+from zoom 15.
 
 The icons hide during a drive and a route preview. Settings has a "Transit stops" switch with three under it, for bus
 stops, subway and tram stops, and train stations (`TransitLayer.showsStop`). A tap goes to the
@@ -142,14 +157,14 @@ stop or the business beside it, whichever is nearer on screen.
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers
 every rental station in a box. Vela keeps the bike stations from that answer; car-share and
 scooter stations come in it too. So do the parking spots of free-floating bike and scooter
-operators, which publish them as stations: central Paris has thousands of them beside Vélib's
-200 stations. Vela tells an operator's spots from stations by two things the data says, with no
-list of brands. Spots are packed close: more than half of each free-floating operator's spots
-in ten city centers had another within 80 m, against at most 40% of any station system's
-stations. And some operators' feeds say outright that a bike may be left anywhere, which is
-looked up once per operator. A "station" with more bikes than any station holds is a whole
-service area. The layer is off by default because it is a request of its own, once a minute
-while it is on.
+operators, which publish them as stations: central Paris has thousands of them beside Vélib's 176
+stations in the same box. Vela tells an operator's spots from stations by two things the data
+says, with no list of brands. Spots are packed close: more than half of each free-floating
+operator's spots in ten city centers had another within 80 m, against at most 40% of any station
+system's stations. And some operators' feeds say outright that a bike may be left anywhere, which
+is looked up once per operator. A "station" with more bikes than any station holds is a whole
+service area. The layer is off by default because it is a request of its own, once a minute while
+it is on.
 
 The same stations are often on the map already, without counts: OpenStreetMap maps many of
 them as bike rental points, the places bake takes the named ones, and Google lists some. Within
@@ -173,24 +188,129 @@ feed gives no dock count (Lyon's does not), the sheet shows bikes only.
 
 A tapped station opens a light sheet with its counts and when they were fetched. The minute
 refresh updates an open sheet while its station is in the fetched box. The counts are never
-saved with a place. [SPEC 8](../../SPEC.md#8-transit), Bike-share stations, has the rules.
+saved with a place. [SPEC 8, Bike-share stations](../../SPEC.md#bike-share-stations) has the
+rules.
 
 ### Merging stops
 
 A US stop at an intersection is usually two stops, one per curb. GTFS gives both the same name
 and no direction, so unmerged they draw as two overlapping badges with half the departures each.
 
-`Transitous.mergeDirectionalPairs` folds same-named stops within 160 m (`PAIR_MERGE_M`) into one
-icon at their midpoint. Names are compared by `stopKey`, which ignores case, ordinals,
-abbreviations and the order of the cross streets. Stops within 3 m (`COLOCATED_M`) fold first
-whatever their names, because one corner can appear in several feeds. Around Bryant Park in New
-York this took 78 icons down to 55. A second pass folds stations whose names agree without the
-station words (`stationKey`), so London's "Bond Street Station" platform and "Bond Street
-Underground Station" are one badge. Bus stops are left out of that pass.
+`Transitous.stopIcons` is the one rule for what is one icon, used by the map and by every board.
+Stops are one icon when they share a parent station, sit within 3 m of each other (`COLOCATED_M`)
+whatever their names, or share a name within 160 m (`PAIR_MERGE_M`). Names are compared by
+`stopKey`, which ignores case, ordinals, abbreviations and the order of the cross streets. One
+corner can appear in several feeds: around Bryant Park in New York this took 78 icons down to 55.
 
-The merged board asks for every id, and the headsigns put the two directions on separate rows.
-Names that differ ("NB Station", "SB Station") never merge. Direction is never guessed from
-geometry, because the feed has no bearings.
+A big station often comes from several feeds that share no ids. London's national rail feed has
+Highbury & Islington with the Overground and Great Northern, and the bus open data feed has the
+Underground station, with the Victoria line, 77 m away under another name. Two stations whose
+names agree without the station words (`stationKey`) are one badge within 160 m
+(`STATION_MERGE_M`). The key also drops "DLR", "line" and apostrophes, and a closing parenthesis
+with no line in it, so "Stratford (London)", "Stratford DLR Station" and "Stratford Underground
+Station" are one badge, and it reads "Hbf" as "Hauptbahnhof" for Vienna. Keys match whole:
+"Shepherd's Bush" and "Shepherd's Bush Market" are two keys. The 160 m reaches Stratford's
+farthest DLR platform (145 m from the national rail stop) and stays under the 168 m between
+Hammersmith's two stations, which also differ by the lines in their names. New York's subway and
+PATH stations "World Trade Center", 182 m apart, stay two badges, as Google Maps draws them, and
+so do São Paulo's metro and regional railway stops named "Luz", 191 m apart in one feed.
+
+Many stop ids carry a station code that other feeds use too. The UIC number, two digits for the
+country and five for the station, is in the ids of the European railways, each written its own
+way: München Hbf's 8020347 is `1:008020347` in the Hungarian feed, `8020347` in the Swiss one and
+`800020347` in Trenitalia's. German and Austrian feeds share DHIDs (`de:09162:100`), and SNCF's
+regional feed writes the UIC number with a check digit after "OCE". `stationCodes` reads them all
+the same way, and two stations of different feeds within 300 m that carry one code are one badge
+(`CODE_MERGE_M`), whatever their names. Codes are read before any name test. So Sweden's
+"Köpenhamn H" joins the Danish feed's "København H", and the Hungarian feed's "Praha hl. n.",
+184 m from the other feeds' stops, joins Prague's main station. A code never keeps two stops
+apart: one station can carry several (München Hbf is also 8000261, its wing 8069685), and DELFI
+numbers foreign stations its own way. Amtrak's three-letter codes and Renfe's station numbers
+appear in no other feed's ids, so they join nothing.
+
+Some feeds list a station's platforms as stops named for their direction, with no parent.
+Toronto's subway has "King Station - Northbound Platform" and "King Station - Southbound
+Platform" 137 m apart, and San Francisco's Central Subway "Union Square/Market St Station
+Northbound" and "Southbound". The key drops the platform suffix and the direction words, so each
+is one badge, and the badge shows the station's name without them ("King Station"). It also
+drops a German track suffix ("München Hbf Gl.5-10") and reads Prague's "hl. n." and "nádr." as
+"hlavní nádraží" and "nádraží", and 臺 as 台 (Taipei's railway and high speed rail write the
+same name two ways).
+
+Equal keys miss the rest of London's terminals. The national rail feed calls them "London
+Liverpool Street", "London Paddington", "London Victoria"; the bus open data feed calls the
+Underground stations under them "Liverpool Street Underground Station" and so on. BODS writes
+"Shepherd's Bush (Central) Underground Station" where national rail writes "Shepherds Bush", and
+national rail writes "Bond Street (Elizabeth line)". So stations of two different feeds within
+160 m also join when their names nest: the station words and a parenthesis or bracket at the end
+go, and the shorter name's words must all be in the longer one, with at least one of them more
+than a generic word like "Central", "Hauptbahnhof" or "St". A longer name that adds only a street
+type does not nest: Chicago's Metra terminal "LaSalle Street" and the CTA's Blue Line station
+"LaSalle", 100 m apart, are two stations named for one street. Each stop id starts with its feed's
+tag ("gb-national-rail_", "gb-dft-bods_"), which is how the feeds are told apart. Pairs are taken
+nearest first, and two groups never join when both already hold a station of the same feed. So
+the test brings a group at most one station of each other feed, and a third feed's "Hammersmith"
+could join one of Hammersmith's two stations but never both. The dial `stationNameMatch` turns
+the nesting test off.
+
+Station words come in other languages too. The test drops "estació", "estación" and "estação",
+so Barcelona's metro "Sants Estació" joins Renfe's "Barcelona-Sants" 53 m away, and a leading
+"Gare du" or "Gare de", so Brussels' metro "Gare du Midi" joins "Bruxelles-Midi" 130 m away and
+Paris's "Gare de l'Est" joins "Paris Est". It reads "MUENCHEN" as "München" and "Koebenhavn" as
+"København", "Centralstation" and a closing "C" as "Central" ("Stockholm C", "Stockholm
+Centralstation"). A name that joins two places with "/", "&", "@" or "at" takes no nesting link:
+it is a street stop at a corner. Melbourne's tram stops are named that way ("Flinders Street
+Station/Swanston St #13"), and without the rule the nearest of the four took the railway
+station's badge and its trams went onto the station's board.
+
+Amtrak and VIA Rail name a stop for its city: "Boston" at South Station, "Philadelphia" at 30th
+Street, "Los Angeles" and "Toronto" at the two Union Stations. SNCF calls München Hbf "Munich".
+No name test can join these, since the names share nothing. A group of stops where only long
+distance, high speed or night trains call (`intercityOnly`) therefore joins the nearest station of
+another feed within 200 m, as long as no station of another feed there shares a word of its name.
+The word test keeps "London Kings Cross" off the Underground's "King's Cross St. Pancras" 27 m
+away, two stations whose names share "Kings Cross". The nearest stations were 12 m away at South
+Station, 29 m at Toronto, 101 m at North Station, 129 m at 30th Street and 187 m at Los Angeles.
+The joined badge is named for the station, since a name like "Philadelphia" that shares nothing
+with the local stops' names does not count. The dial `stationNameMatch` turns this link off with
+the nesting test.
+
+Inside one feed only equal keys join, because a feed's parent stations do not always mark its
+stations apart: the MTA lists each line group of a complex (Canal St's 6, J/Z, N/Q and R/W) as
+its own parent under one name, and those must stay one badge. Around 34 big stations in seven
+cities (December 2026) the nesting test made 59 icons into 28 and split none. It joined Liverpool
+Street (50 m), Paddington (59 m), Victoria (135 m), Shepherd's Bush (87 m), Bond Street's
+Elizabeth line (54 m), St Pancras in three feeds, Paris Gare du Nord in eight, Embarcadero's BART
+and Muni Metro, and Tokyo stations listed by JR and again with their romanized names. It leaves
+apart "King's Cross St. Pancras" and "London Kings Cross", 27 m apart, whose names do not nest
+(the Underground station serves both terminals), Paddington's Hammersmith & City platforms
+290 m from the rest, and San Francisco's cable car stop at Powell, which both of its feeds list
+beside the station.
+
+The same check around 49 stations in 32 cities (December 2026) found every stop id tagged, no stop
+without modes, and no station stop named for an exit: the stops named for one ("Admiralty - MTR
+Exit B") are bus stops with icons of their own. Over both checks (83 boxes, December 2026), the
+codes, the city link and the street-type test joined the stations Google Maps draws as one pin
+(South Station, 30th Street, Toronto's Union Station) and split only LaSalle. What still shows one station twice is listed in SPEC
+8 (Stops and boards) with the reason: a station wider than the links reach (São Paulo's Luz, MARC
+at the District of Columbia's Union Station), a key that keeps the local word for station (Seoul's
+"서울역", Taipei's "台北車站"), and a metro station a city feed calls only "Hauptbahnhof".
+
+Bus stops never take the station links, and the same-name link never joins a bus stop to a metro
+or rail stop, so a bus stop named for a station keeps its own icon, and
+its board shows its own buses only. The service links London's "Highbury & Islington Station" bus
+stops to the Underground station, so a reply for either carries both, and the filter keeps the
+Victoria line off the bus stop's board. A station's board keeps everything the service links to
+it, the buses beside it included.
+
+A stop with no modes has nothing calling at it, as at an entrance. It is left out and links
+nothing, so a station with several entrances cannot become several icons or chain two stations
+together. Transitous's stop list returned no such stop in the London and Vienna replies checked
+([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
+
+The merged board asks for every id, at most eight, and the headsigns put the two directions on
+separate rows. Names that differ ("NB Station", "SB Station") never merge. Direction is never
+guessed from geometry, because the feed has no bearings.
 
 ### The stop list of a run
 
@@ -209,6 +329,11 @@ headsign near the stop, asks for transit directions there, and takes the ride on
 that boards nearest. The label must equal the line's name or its first token, so "1" does not
 match "10". This list has no earlier stops and no canceled flags.
 
+The list is a page that fills the screen. The map's own buttons and the Street View preview are
+drawn under it, and a map link opened while it is up closes it. While it covers the map, the map
+under it draws one frame a second and nothing else; it comes back as the page slides away
+([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)).
+
 ### Transit directions
 
 `MapViewModel.transitTrips` asks Google first, and the planner (`Transitous.plan`) when Google is
@@ -225,6 +350,8 @@ the longest candidate because a short stub sits beside it.
 ```
 https://www.google.com/maps/dir/<origin>/<destination>/data=!4m2!4m1!3e3?hl=<language>&gl=us
 ```
+
+The address is the calibration field `transitPageUrl`.
 
 - The page is asked for in the app's language, so names read as a local rider expects. The
   tuning dial `transitAppLanguage` at 0 returns every phone to English.
@@ -263,9 +390,12 @@ because it has no route preference.
 
 With the "Bike share" chip on the Bike tab and a trip that leaves now, `BikeShareTripSearch` runs
 beside the bike routes. It never runs for a later time, and the sheet says bike share is only for
-leaving now: the planner picks stations by their bikes and docks as of the request. Flipping the
-chip or changing the time asks for the bike-share trips again and leaves the bike routes alone. The trips sit in `BikeShareTripsShown`, a holder the sheet and the
-map read, since MapScreen takes no new parameter.
+leaving now: the planner picks stations by their bikes and docks as of the request. A trip with
+stops gets none either, and the sheet says bike share does not take stops yet: the planner's
+`via` takes transit stop ids and no coordinate. Flipping the chip or changing the time asks for
+the bike-share trips again and leaves the bike routes alone. The trips sit in
+`BikeShareTripsShown`, a holder the sheet and the map read, since MapScreen takes no new
+parameter.
 
 1. `Transitous.bikeShareGroups` asks which systems run around the trip. A system counts when it
    rents bicycles and the station rules have not found it publishing parking spots; one not seen
@@ -276,8 +406,11 @@ map read, since MapScreen takes no new parameter.
    of its own because with `RENTAL` as a direct mode the planner drops the transit trips slower
    than the fastest bike ride.
 3. A rental leg becomes a ride on the system's line, from the pickup station to the return
-   station. A trip with any other rental leg is dropped, and a later run of the same trip counts
-   once.
+   station. A trip with any other rental leg is dropped, and so is one leaving more than 30
+   minutes after the search, since its bikes and docks are counted now. A later run of the same
+   trip counts once. Times read the clock of the trip's places. The planner gives a bike-only
+   trip's places no time zone, so it takes the zone of any other place in the reply and reads
+   the same local clock as the trips beside it.
 4. Once the trips are on screen, their stations' free bikes and docks are asked for, one small
    box per group of stations, for those systems only. The plan names its stations without an id,
    so each is found by name, or by position within 30 m. A trip shows the free bikes at its
@@ -286,8 +419,8 @@ map read, since MapScreen takes no new parameter.
 
 The planner itself takes a bike only from a station with one, and returns it only where a dock
 is free, when the feed says so. Most feeds on the public instance give no dock counts, and there
-any station that takes returns will do. [SPEC 8](../../SPEC.md#8-transit), Bike share in
-directions, has the rules.
+any station that takes returns will do.
+[SPEC 8, Bike share in directions](../../SPEC.md#bike-share-in-directions) has the rules.
 
 ### The trip on the map
 
@@ -318,7 +451,7 @@ trains from zoom 8, subway, tram and light rail from 10.5, with the lines' short
 Lines that share track draw side by side. The plain highlight for a kind hides while colored
 lines of that kind are in view. Two switches pick trains, or subway and tram. The lines are
 hidden while a driving, walking or cycling route is on screen. The request grid, and which
-stretches of a reply are drawn, are in [SPEC section 8](../../SPEC.md).
+stretches of a reply are drawn, are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
 
 The colored lines of every map cell you have looked at are kept on the phone
 (`TransitLineCache`). A view seen before draws from there before any request goes out, which
@@ -348,8 +481,8 @@ from the stop nearest the phone along the leg's stop list (`TransitProgress.stop
 stop before the rider's (or within `ALERT_M`, 600 m, of it when the leg has no stop list) a
 heads-up says "Get off at the next stop" once per leg and the voice says it too
 (`TransitProgress.nextIsYours`). On arrival the ongoing card gives way to a dismissable "You have
-arrived", which Done in the app clears. The view model writes the card (`TransitGuide.notice`);
-a start the system refuses leaves guidance working in the app, as before.
+arrived", which Done in the app clears. The view model writes the card (`TransitGuide.notice`).
+A start the system refuses leaves guidance working in the app, without the notification.
 
 A bike-share leg is spoken by its two stations, where to take a bike and where to return it, and
 advances at the return station. Its length opens to cycling steps from the bike router, the way a
@@ -385,3 +518,7 @@ again on the way. Its notification names the same two stations, with no "next st
 - A scheduled trip is sent to Google in the phone's time zone, which is wrong for a trip planned
   in another zone.
 - The colored-lines endpoint is experimental upstream. A changed reply reads as no lines.
+- The colored lines on the map name no agency, so a line its feed leaves uncolored (London's
+  Underground) draws in the plain subway color there, while its board pill has TfL's color.
+- Bike-share trips are only for leaving now and for a trip with no stops. Bike-share stations
+  and trips cover only the systems Transitous carries, and need a connection.

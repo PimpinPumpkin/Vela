@@ -57,6 +57,25 @@ object QueryNameFilter {
         return if (exact > 0 && exact * 2 >= named.size) named else places
     }
 
+    /**
+     * Whether [query] reads as a kind of place over Google's [places] ("pizza", "tacos", "coffee
+     * shop"): it is made only of describing words, or its naming words are in the category of at
+     * least as many results as carry them in the name. Unknown (no name carries them) is not.
+     */
+    fun isKindOfPlace(query: String, places: List<Place>): Boolean {
+        val food = foodWords()
+        // A shared word as typed or without a plural "s", never with one added: "flore" is not
+        // the Spanish "flores".
+        fun describes(w: String): Boolean = forms(w).any { it in food } ||
+            listOfNotNull(w, w.dropLast(1).takeIf { w.length > 3 && w.endsWith("s") }).any { it in PlaceNames.GENERIC }
+        val naming = PlaceNames.tokens(query).filterNot(::describes)
+        if (naming.isEmpty()) return true
+        val named = places.count { p -> PlaceNames.tokens(p.name).let { n -> naming.all { w -> n.any { it.startsWith(w) } } } }
+        if (named == 0) return false
+        val inCategory = places.count { p -> PlaceNames.tokens(p.category).let { c -> naming.all { w -> c.any { it.startsWith(w) } } } }
+        return inCategory >= named
+    }
+
     // A describing word is on the shared list or among the dishes and drinks that name places
     // without being Google's category for them, in the singular or the plural ("groceries" is
     // "grocery", "burger" as much as "burgers").

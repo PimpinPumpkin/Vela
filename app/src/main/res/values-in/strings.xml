@@ -409,8 +409,6 @@
     <string name="settings_trip_share_summary">Menghapus %1$d dari titik yang direkam, dan mempertahankan %2$d. Artinya %3$d m dihapus dari awal dan %4$d m dari akhir.</string>
     <string name="settings_trip_share_also">Tujuan, nama perjalanan, petunjuk arah lisan di kedua ujung, dan awal garis rute juga ikut dihapus. Waktu disesuaikan ulang agar file tidak menunjukkan kapan Anda berkendara.</string>
     <string name="settings_trip_share_first">Titik tersisa pertama: %1$s, %2$s. Pastikan titik ini tidak mengidentifikasi diri Anda.</string>
-    <string name="settings_trip_share_trimmed">Bagikan versi terpangkas</string>
-    <string name="settings_trip_share_full">Bagikan jejak penuh</string>
     <string name="settings_trip_save_phone">Simpan ke telepon</string>
     <string name="settings_trip_saved">Jejak penuh disimpan</string>
     <string name="settings_trip_scrub_short">Perjalanan ini lebih pendek dari jarak pangkas, sehingga tidak ada bagian tengah yang tersisa untuk dibagikan. Coba jarak yang lebih kecil.</string>
@@ -1381,7 +1379,7 @@
     <string name="settings_zoom_to_turn_floor_far">Jauh</string>
     <string name="settings_zoom_to_turn_floor_hint">Seberapa jauh peta dapat diperkecil agar belokan berikutnya tetap terlihat di layar. Setiap tingkat mencakup jarak sekitar empat kali lebih jauh; tingkat yang lebih jauh mengutamakan tampilan ruas jalan di depan daripada nama jalan.</string>
     <string name="settings_road_numbers">Utamakan nomor jalan</string>
-    <string name="settings_road_numbers_hint">Jalan yang memiliki nomor rute ditampilkan menggunakan nomornya, bukan nama seperti Pearl Harbor Memorial Expressway. Berlaku di bawah panah, pada layar mobil, dan dalam petunjuk arah untuk rute berikutnya.</string>
+    <string name="settings_road_numbers_hint">Jalan yang memiliki nomor rute ditampilkan menggunakan nomornya, bukan nama seperti Dwight D. Eisenhower Highway. Berlaku di bawah panah, pada layar mobil, dan dalam petunjuk arah untuk rute berikutnya.</string>
     <string name="settings_puck_shape">Ikon navigasi</string>
     <string name="settings_puck_shape_arrow">Panah</string>
     <string name="settings_puck_shape_car">Mobil</string>
@@ -1452,7 +1450,6 @@
     <string name="place_avoid_short_ferries">Feri</string>
     <string name="place_avoid_short_cameras">Kamera</string>
     <string name="trip_shortcut_themed">Sesuaikan dengan ikon bertema</string>
-    <string name="settings_trip_batch_share_full">Bagikan trace lengkap</string>
     <string name="settings_trip_batch_saved">Trace lengkap telah disimpan</string>
     <string name="welcome_trips_title">Perjalanan Anda</string>
     <string name="welcome_trips_intro">Disimpan di ponsel ini agar Anda dapat memutar ulang perjalanan atau melampirkannya pada laporan bug. Tidak ada data yang dikirim keluar dari ponsel kecuali Anda membagikannya.</string>

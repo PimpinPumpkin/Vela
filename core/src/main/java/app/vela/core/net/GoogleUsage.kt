@@ -49,10 +49,11 @@ object GoogleUsage {
         val q = query.orEmpty()
         return when {
             h.endsWith("googleusercontent.com") || h.endsWith("ggpht.com") || h.endsWith("gstatic.com") -> "images"
-            h.startsWith("streetviewpixels") || path.contains("GeoPhotoService") || path.contains("/photometa/") -> "street view"
+            h.startsWith("streetviewpixels") || path.contains("SingleImageSearch") || path.contains("/photometa/") -> "street view"
             path.contains("batchexecute") && q.contains("hspqX") -> "photos"
             path.contains("batchexecute") && q.contains("qv9Egd") -> "reviews"
             path.startsWith("/maps/preview/directions") -> "directions"
+            path.startsWith("/maps/preview/reveal") -> "pin addresses"
             path == "/s" -> "suggestions"
             path == "/search" -> "search"
             path.startsWith("/maps") && q.isEmpty() || path == "/maps" -> "session"

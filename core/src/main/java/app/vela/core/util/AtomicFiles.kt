@@ -21,4 +21,21 @@ object AtomicFiles {
             if (!tmp.renameTo(file)) { tmp.delete(); throw java.io.IOException("could not replace $file") }
         }
     }
+
+    /**
+     * Put [staged], written beside [target], in its place. The old copy is moved aside first and
+     * put back when the swap fails, never deleted first, so a failed swap leaves the old file. True
+     * when [target] now holds what [staged] held; [staged] is gone either way.
+     */
+    fun replace(staged: File, target: File): Boolean {
+        val old = File(target.parentFile, target.name + ".old").apply { delete() }
+        if (target.exists() && !target.renameTo(old)) { staged.delete(); return false }
+        if (!staged.renameTo(target)) {
+            old.renameTo(target)
+            staged.delete()
+            return false
+        }
+        old.delete()
+        return true
+    }
 }

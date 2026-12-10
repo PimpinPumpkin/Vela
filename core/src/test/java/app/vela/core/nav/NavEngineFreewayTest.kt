@@ -75,7 +75,7 @@ class NavEngineFreewayTest {
         // Far about 35 s out with its distance (800 m at 23 m/s), near about 10 s out without one
         // and without the sign's tail, then nothing within 60 m of the gore.
         assertEquals("$said", 2, exit.size)
-        assertTrue("$said", exit[0].second.startsWith("In 800 meters, Take exit 10") && exit[0].first in 1150.0..1250.0)
+        assertTrue("$said", exit[0].second.startsWith("In 800 meters, take exit 10") && exit[0].first in 1150.0..1250.0)
         assertEquals("$said", "Take exit 10", exit[1].second)
         assertTrue("$said", exit[1].first in 1700.0..1800.0)
         assertTrue("$said", said.none { it.first in 1940.0..2014.0 })
@@ -154,10 +154,10 @@ class NavEngineFreewayTest {
             2000.0 to Maneuver(ManeuverType.KEEP_LEFT, text, pt(0.0, 0.0), 0.0, 0.0),
         )
         val places = cruise(fork("Keep slight left toward Sacramento, South Lake Tahoe"))
-        assertTrue("$places", places.any { it.second == "In 900 meters, Keep slight left. Follow signs for Sacramento and South Lake Tahoe" })
+        assertTrue("$places", places.any { it.second == "In 900 meters, keep slight left. Follow signs for Sacramento and South Lake Tahoe" })
         assertTrue("$places", places.any { it.second == "Keep slight left" })
         val route = cruise(fork("Keep slight left toward US 50 East, Sacramento"))
-        assertTrue("$route", route.any { it.second == "In 900 meters, Keep slight left toward US 50 East, Sacramento" })
+        assertTrue("$route", route.any { it.second == "In 900 meters, keep slight left toward US 50 East, Sacramento" })
         assertTrue("$route", route.none { "Follow signs" in it.second })
     }
 
@@ -168,7 +168,7 @@ class NavEngineFreewayTest {
             2000.0 to Maneuver(ManeuverType.RAMP_RIGHT, "Take exit 519B toward J Street, Downtown", pt(0.0, 0.0), 0.0, 0.0, lanes = lanes),
         )
         val said = cruise(r)
-        assertTrue("$said", said.any { it.second == "In 900 meters, Use the right lane to take exit 519B toward J Street, Downtown" })
+        assertTrue("$said", said.any { it.second == "In 850 meters, use the right lane to take exit 519B toward J Street, Downtown" })
         assertTrue("$said", said.any { it.second == "Use the right lane to take exit 519B" })
     }
 }

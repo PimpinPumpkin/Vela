@@ -34,16 +34,20 @@ object MapPoiPrefs {
      *  layer where a region file covers the view, Google only on tap, works offline), [SOURCE_GOOGLE]
      *  (the ambient fan-out on every pan, nothing offline) or [SOURCE_BOTH] (the open layer draws the
      *  map and one Google fetch per settled view fills in what it lacks). Outside any region file all
-     *  three behave like Google. The user picks; each option's costs are stated in Settings. */
+     *  three behave like Google. The user picks; each option's costs are stated in Settings. The
+     *  map reads [effectiveSource], not this. */
     val placesSource = mutableStateOf(SOURCE_OPEN)
     /** The user's own pick, or null while they have never touched the picker (the fleet default,
      *  `Calibration.defaultPlacesSource`, applies then and can be flipped remotely). */
     private var explicitSource: String? = null
     private var remoteDefault: String = SOURCE_OPEN
+    /** What the map draws from: [placesSource], or [SOURCE_OPEN] while Vela runs without Google
+     *  ([GoogleFree]). The pick itself is kept, so it applies again when Google is turned back on. */
+    val effectiveSource: String get() = if (GoogleFree.on.value) SOURCE_OPEN else placesSource.value
     /** The open places layer is on the map (open data or both). */
-    val openPlaces: Boolean get() = placesSource.value != SOURCE_GOOGLE
+    val openPlaces: Boolean get() = effectiveSource != SOURCE_GOOGLE
     /** The open places layer alone owns the map's businesses where it covers the view. */
-    val openPlacesOnly: Boolean get() = placesSource.value == SOURCE_OPEN
+    val openPlacesOnly: Boolean get() = effectiveSource == SOURCE_OPEN
     /** A region download also pulls the Vela places archive covering it (on by default), so the
      *  map's businesses draw offline. Off keeps places streaming-only, which is free when online. */
     val placesWithDownloads = mutableStateOf(true)

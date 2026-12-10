@@ -37,6 +37,14 @@ class RouteShieldsTest {
         assertTrue("none in the last stretch before the turn", east(8_500.0).distanceTo(s.last().at) >= RouteShields.END_CLEAR_M)
     }
 
+    @Test fun `a business route draws no main-line shield`() {
+        val r = route(step(ManeuverType.DEPART, 500.0), step(ManeuverType.RAMP_RIGHT, 8_000.0, ref = "I 80 BUS"), step(ManeuverType.ARRIVE, 0.0))
+        assertTrue(RouteShields.points(r).isEmpty())
+        // A letter written against the number stays on the shield (Kentucky's US 31W).
+        val w = route(step(ManeuverType.DEPART, 500.0), step(ManeuverType.TURN_LEFT, 8_000.0, ref = "US 31W"), step(ManeuverType.ARRIVE, 0.0))
+        assertEquals(List(5) { "31W" }, RouteShields.points(w).map { it.text })
+    }
+
     @Test fun `a road with no number, and a short hop on a numbered one, get none`() {
         val r = route(step(ManeuverType.DEPART, 3_000.0), step(ManeuverType.TURN_LEFT, 600.0, ref = "CA 113"), step(ManeuverType.TURN_RIGHT, 2_000.0), step(ManeuverType.ARRIVE, 0.0))
         assertTrue(RouteShields.points(r).isEmpty())

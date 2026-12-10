@@ -170,6 +170,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadHighlight
+import app.vela.ui.dpadLongClick
+import app.vela.ui.dpadReadable
+import androidx.compose.ui.composed
+import androidx.compose.foundation.combinedClickable
 import app.vela.ui.dpadFieldEscape
 import app.vela.ui.rememberDpadAutoFocus // D-pad-first initial focus (docs/dpad.md)
 import app.vela.ui.VelaMenu // D-pad-first menu (docs/dpad.md)
@@ -840,11 +844,7 @@ fun PlaceSheet(
                 // alternative the long-press gesture needs, docs/dpad.md).
                 var nameExpanded by remember(sheetKey) { mutableStateOf(false) }
                 fun copyName() {
-                    runCatching {
-                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText(place.name, place.name))
-                        Toast.makeText(context, context.getString(R.string.place_name_copied), Toast.LENGTH_SHORT).show()
-                    }
+                    copyText(context, place.name, R.string.place_name_copied)
                 }
                 Text(
                     place.name,
@@ -971,17 +971,14 @@ fun PlaceSheet(
             if (isDroppedPin && !snappedToAddress) {
                 val coords = "%.5f, %.5f".format(Locale.US, place.location.lat, place.location.lng)
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp))
+                        .copyOnLongPress(coords, R.string.place_coordinates_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Sym.MyLocation, contentDescription = null, tint = dim, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(coords, style = MaterialTheme.typography.bodyLarge, color = ink, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("coordinates", coords))
-                        Toast.makeText(context, context.getString(R.string.place_coordinates_copied), Toast.LENGTH_SHORT).show()
-                    }) {
+                    IconButton(onClick = { copyText(context, coords, R.string.place_coordinates_copied) }) {
                         Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_coordinates), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1245,17 +1242,14 @@ fun PlaceSheet(
             }
             place.fullAddress()?.let { addr ->
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 14.dp),
+                    Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp))
+                        .copyOnLongPress(addr, R.string.place_address_copied),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Sym.Place, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(addr, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("address", addr))
-                        Toast.makeText(context, context.getString(R.string.place_address_copied), Toast.LENGTH_SHORT).show()
-                    }) {
+                    IconButton(onClick = { copyText(context, addr, R.string.place_address_copied) }) {
                         Icon(Sym.ContentCopy, contentDescription = stringResource(R.string.place_copy_address), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1302,7 +1296,7 @@ fun PlaceSheet(
             place.phone?.let { ph ->
                 InfoDivider(dim)
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(ph, R.string.place_phone_copied) {
                         val dialable = "tel:" + ph.filter { it.isDigit() || it == '+' }
                         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialable))) }
                     }.padding(vertical = 8.dp),
@@ -1316,7 +1310,7 @@ fun PlaceSheet(
             place.website?.takeIf { !app.vela.ui.HideExternalLinks.on.value }?.let { site ->
                 InfoDivider(dim)
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(site, R.string.place_link_copied) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1621,6 +1615,7 @@ fun DirectionsPanel(
     avoidHighways: Boolean = false,
     avoidFerries: Boolean = false,
     onAvoidTolls: (Boolean) -> Unit = {},
+    onAvoidTollsThisTrip: () -> Unit = {},
     onAvoidHighways: (Boolean) -> Unit = {},
     onAvoidFerries: (Boolean) -> Unit = {},
     onSelectRoute: (Int) -> Unit,
@@ -1656,6 +1651,8 @@ fun DirectionsPanel(
     // Keyed to the destination so opening directions for a different place starts
     // expanded again instead of inheriting the previous session's collapsed state.
     val collapsed = remember(destinationName) { mutableStateOf(false) }
+    // Start asks first on a drive with tolls while "Warn before a route with tolls" is on (#909).
+    val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTollsThisTrip, onStartNav)
     // The body height is HAND-DRIVEN, the place/results sheets' exact grammar (user 2026-07-11:
     // the old collapse was a 6px threshold flip - no finger tracking, no inertia): drags move it
     // 1:1, release projects the throw's decay to the nearest end (0 = minimized, bodyMax = open)
@@ -2051,7 +2048,7 @@ fun DirectionsPanel(
                 if (routes.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = onStartNav, modifier = Modifier.weight(1f)) {
+                        Button(onClick = startClick, modifier = Modifier.weight(1f)) {
                             Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                             Text(stringResource(R.string.place_start))
                         }
@@ -2082,7 +2079,7 @@ fun DirectionsPanel(
             // it at the first pixel of travel had two Start buttons on screen mid-drag.
             app.vela.ui.SheetFold(startComposed, { ((160f - dirH.value) / 160f).coerceIn(0f, 1f) }) {
                 Button(
-                    onClick = onStartNav,
+                    onClick = startClick,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp),
                 ) {
                     Icon(Sym.Navigation, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
@@ -2379,16 +2376,16 @@ private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, 
                     )
                 }
             }
-            // The traffic word GRADES with the same thresholds that color the ETA (trafficEtaColor),
+            // The traffic word is the grade that colors the ETA (Route.trafficGrade, trafficEtaColor),
             // so "heavy traffic" in words backs up the red time - color alone isn't readable for
             // everyone. A live route whose typical time is unknown keeps the plain "live traffic".
             // An on-device route says so in the traffic slot (issue #350): the user asked to know
             // which kind of route they are looking at, and "no traffic word" alone did not say.
-            val trafficWord = if (r.offline) stringResource(R.string.place_route_offline) else if (!r.hasLiveTraffic) null else when {
-                r.trafficRatio == null -> stringResource(R.string.place_live_traffic)
-                r.trafficRatio!! > 1.4 -> stringResource(R.string.place_traffic_heavy)
-                r.trafficRatio!! > 1.15 -> stringResource(R.string.place_traffic_moderate)
-                else -> stringResource(R.string.place_traffic_light)
+            val trafficWord = if (r.offline) stringResource(R.string.place_route_offline) else if (!r.hasLiveTraffic) null else when (r.trafficGrade) {
+                null -> stringResource(R.string.place_live_traffic)
+                app.vela.core.model.TrafficGrade.HEAVY -> stringResource(R.string.place_traffic_heavy)
+                app.vela.core.model.TrafficGrade.MODERATE -> stringResource(R.string.place_traffic_moderate)
+                app.vela.core.model.TrafficGrade.LIGHT -> stringResource(R.string.place_traffic_light)
             }
             val sub = listOfNotNull(
                 formatDistance(r.distanceMeters),
@@ -2415,15 +2412,14 @@ private fun RouteOption(r: Route, selected: Boolean, fastestEtaSeconds: Double, 
     }
 }
 
-/** ETA color by congestion when live traffic is known: green free-flowing →
- *  amber → red. Null when there's no live-traffic signal (use the ink color).
+/** ETA color by the route's traffic grade (`Route.trafficGrade`): green when light, amber
+ *  when moderate, red when heavy. Null when there's no live-traffic signal (use the ink color).
  *  Free-flow green is Google's dark pastel (#6ED58B), not the deep traffic value. */
-internal fun trafficEtaColor(r: Route): Color? = r.trafficRatio?.let {
-    when {
-        it > 1.4 -> SheetPalette.TrafficRed
-        it > 1.15 -> SheetPalette.TrafficAmber
-        else -> androidx.compose.ui.graphics.Color(0xFF6ED58B)
-    }
+internal fun trafficEtaColor(r: Route): Color? = when (r.trafficGrade) {
+    null -> null
+    app.vela.core.model.TrafficGrade.HEAVY -> SheetPalette.TrafficRed
+    app.vela.core.model.TrafficGrade.MODERATE -> SheetPalette.TrafficAmber
+    app.vela.core.model.TrafficGrade.LIGHT -> androidx.compose.ui.graphics.Color(0xFF6ED58B)
 }
 
 /** The transit results board — Google's first transit view: a list of departure
@@ -2762,7 +2758,8 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
                             else -> if (list.isEmpty()) {
                                 Text(stringResource(R.string.place_walk), style = MaterialTheme.typography.labelSmall, color = dim)
                             } else list.forEach { instr ->
-                                Text("•  $instr", style = MaterialTheme.typography.labelSmall, color = dim)
+                                // Each line is a D-pad stop, so the keys read the walk line by line.
+                                Text("•  $instr", style = MaterialTheme.typography.labelSmall, color = dim, modifier = Modifier.fillMaxWidth().dpadReadable())
                             }
                         }
                     }
@@ -2806,8 +2803,10 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
                     )
                 }
                 if (stopsOpen) {
+                    // Each stop is a D-pad stop of its own: with only the expanders focusable, Down
+                    // jumped from one to the next and scrolled past the stops (issue #1024).
                     Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        s.intermediateStops.forEach { StopLine(it, ink, dim, emphasize = false) }
+                        s.intermediateStops.forEach { StopLine(it, ink, dim, emphasize = false, modifier = Modifier.fillMaxWidth().dpadReadable()) }
                     }
                 }
             } else if (s.mode == TransitMode.BIKE_SHARE) {
@@ -2824,8 +2823,8 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
 /** One stop in the transit drill-down: its call time, name, and (for board/alight) the agency
  *  stop code + any real-time delay. Emphasized for board/alight, lighter for the intermediate list. */
 @Composable
-private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: Boolean, delay: String? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: Boolean, delay: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         stop.timeText?.let {
             Text(
                 it,
@@ -2936,7 +2935,7 @@ private fun DepartureLineRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (line.label != null) {
-                LinePill(TransitLine(name = line.label!!, mode = line.mode, colorHex = line.colorHex))
+                LinePill(TransitLine(name = line.label!!, mode = line.mode, colorHex = line.colorHex, textColorHex = line.textColorHex))
             } else {
                 Icon(modeIcon(line.mode), contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
             }
@@ -3060,6 +3059,8 @@ fun RouteDetailSheet(
             step?.alightStop?.let { a -> if (mid.none { it.name == a.name } && step.boardStop?.name != a.name) add(a) }
         }
     }
+    // The map draws nothing under the page. Not while it slides away: the map comes back under it.
+    app.vela.ui.map.CoversWholeMap(on = app.vela.ui.LocalSheetActive.current)
     Surface(Modifier.fillMaxSize().coversMap(), color = if (dark) SheetDark else SheetLight) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // Header: back + the route pill + headsign.
@@ -3638,6 +3639,7 @@ private fun PhotoGallery(urls: List<String>, dates: List<String?>, start: Int, o
 @Composable
 private fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start: Int, onDismiss: () -> Unit) {
     if (urls.isEmpty()) return
+    app.vela.ui.map.CoversWholeMap() // the map draws nothing under the viewer
     BackHandler(onBack = onDismiss)
     // The viewer is always black, so force LIGHT status/nav icons while it's up (the map theme
     // may have set them dark); MainActivity's theme effect restores them when this leaves.
@@ -4238,6 +4240,9 @@ private fun FullScreenReviewsContent(featureId: String, place: Place, ink: Color
     // release SPRINGS back instead of snapping.
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
     val pullScope = rememberCoroutineScope()
+    // The map draws nothing under the page, except while a pull shows the map above it.
+    val atRest by remember { derivedStateOf { pull.value == 0f } }
+    app.vela.ui.map.CoversWholeMap(on = atRest)
     Surface(
         Modifier.fillMaxSize().offset { IntOffset(0, pull.value.roundToInt()) },
         color = if (dark) SheetDark else SheetLight,
@@ -4724,26 +4729,18 @@ private fun SharePill(place: Place) {
         open = false
     }
 
-    // Copy the place's Google Maps link straight to the clipboard (a quiet toast confirms). The
+    // Copy the place's Google Maps link straight to the clipboard (copyText confirms it). The
     // same link Open-on-web uses: this used to copy a bare coordinate query, so the recipient got
     // a pin instead of the place (issue #359).
     fun copyLink() {
         val url = sharePlaceUrl(place)
-        runCatching {
-            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(place.name, url))
-            Toast.makeText(context, context.getString(R.string.place_link_copied), Toast.LENGTH_SHORT).show()
-        }
+        copyText(context, url, R.string.place_link_copied)
         open = false
     }
 
     // Copy the bare business name (issue #169) — also the D-pad path for the name's long-press.
     fun copyName() {
-        runCatching {
-            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(place.name, place.name))
-            Toast.makeText(context, context.getString(R.string.place_name_copied), Toast.LENGTH_SHORT).show()
-        }
+        copyText(context, place.name, R.string.place_name_copied)
         open = false
     }
 
@@ -5041,8 +5038,7 @@ private fun HoursSection(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .dpadHighlight(RoundedCornerShape(8.dp))
-                .clickable { expanded = !expanded }
+                .copyOnLongPress(hours.joinToString("\n"), R.string.place_hours_copied) { expanded = !expanded }
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -5205,6 +5201,36 @@ private fun ReviewSummaryCard(place: Place, ink: Color, dim: Color, onOpen: () -
 }
 
 /** Hairline between the place's info rows, inset past the row icons. */
+
+/** Puts [text] on the clipboard. The "copied" toast [copied] shows below Android 13 only: from 13
+ *  the system shows its own preview of what was copied, and a toast would cover it. */
+private fun copyText(context: Context, text: String, copied: Int) {
+    runCatching {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(context.getString(copied), text))
+        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, context.getString(copied), Toast.LENGTH_SHORT).show()
+    }
+}
+
+/**
+ * A long press copies [text]: a tick, and the "copied" toast [copied] where [copyText] shows one. OK held
+ * on a D-pad does the same (`dpadLongClick`). A tap runs [onClick] when the row has one. The row's
+ * focus ring comes with it, in the rows' 8 dp shape.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Modifier.copyOnLongPress(text: String, copied: Int, onClick: (() -> Unit)? = null): Modifier = composed {
+    val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val copy: () -> Unit = {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        copyText(context, text, copied)
+    }
+    val tap: () -> Unit = onClick ?: {}
+    this.dpadHighlight(RoundedCornerShape(8.dp))
+        .dpadLongClick(onClick = tap, onLongClick = copy)
+        .combinedClickable(onClick = tap, onLongClick = copy)
+}
+
 @Composable
 private fun InfoDivider(dim: Color) {
     HorizontalDivider(Modifier.padding(start = 26.dp, top = 4.dp, bottom = 4.dp), thickness = 0.5.dp, color = dim.copy(alpha = 0.25f))

@@ -414,8 +414,6 @@
     <string name="settings_trip_share_summary">Kayıtlı noktaların %1$d tanesi silinir, %2$d tanesi korunur. Başlangıçtan %3$d m ve bitişten %4$d m kırpılır.</string>
     <string name="settings_trip_share_also">Hedef, yolculuk adı, uçlardaki sesli tarifler ve rota çizgisinin başlangıcı da kaldırılır. Saatler yeniden ayarlanarak dosyanın sürüş zamanınızı göstermesi önlenir.</string>
     <string name="settings_trip_share_first">Kalan ilk nokta: %1$s, %2$s. Sizi tanımlayabilecek bir yer olmadığını kontrol edin.</string>
-    <string name="settings_trip_share_trimmed">Kırpılmış izi paylaş</string>
-    <string name="settings_trip_share_full">Tam izi paylaş</string>
     <string name="settings_trip_save_phone">Telefona kaydet</string>
     <string name="settings_trip_saved">Tam iz kaydedildi</string>
     <string name="settings_trip_scrub_short">Bu sürüş kırpma mesafesinden kısa olduğu için paylaşılacak orta kısım kalmadı. Daha küçük mesafe deneyin.</string>
@@ -1400,7 +1398,7 @@
     <string name="settings_zoom_to_turn_floor_far">Uzak</string>
     <string name="settings_zoom_to_turn_floor_hint">Sonraki dönüşü ekranda tutmak için haritanın ne kadar uzaklaşabileceği. Her kademe yaklaşık dört kat daha uzağı gösterir; uzak görünümlerde sokak adları yerine ilerideki yol görünür.</string>
     <string name="settings_road_numbers">Önce yol numaraları</string>
-    <string name="settings_road_numbers_hint">Rota numarası olan yollar, Pearl Harbor Memorial Expressway gibi adları yerine numarasıyla gösterilir. Okun altında, araç ekranında ve sonraki rotanın tariflerinde geçerlidir.</string>
+    <string name="settings_road_numbers_hint">Rota numarası olan yollar, Dwight D. Eisenhower Highway gibi adları yerine numarasıyla gösterilir. Okun altında, araç ekranında ve sonraki rotanın tariflerinde geçerlidir.</string>
     <string name="settings_puck_shape">Navigasyon simgesi</string>
     <string name="settings_puck_shape_arrow">Ok</string>
     <string name="settings_puck_shape_car">Araba</string>

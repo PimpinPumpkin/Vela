@@ -18,10 +18,11 @@ import kotlin.math.cos
  * - The line turns its way ([TURN_DEG] or more, its heading over [LEG_M] after a point against
  *   [LEG_M] before) within [OK_M]: kept.
  * - Else it moves onto the nearest such bend within [MOVE_M] that no other step is on.
- * - Else it is dropped when it names no road and the line does not turn its way even over
- *   [GENTLE_LEG_M] either side (a ramp's gentle curve is a turn too). A turn that names one is
- *   kept. A turn may move past bare turns that are off their bend too, and a bare turn a moved
- *   turn has passed is dropped.
+ * - Else, naming no road, it takes the line's side when the line turns the other way by
+ *   [FLIP_DEG] or more within [OK_M] and no other step is said there; it is dropped when the line
+ *   does not turn its way even over [GENTLE_LEG_M] either side (a ramp's gentle curve is a turn
+ *   too). A turn that names one is kept. A turn may move past bare turns that are off their bend
+ *   too, and a bare turn a moved turn has passed is dropped.
  * - Two turns within [JOG_M] that end within [JOG_STRAIGHT_DEG] of the heading they started on,
  *   neither naming a road, are dropped together.
  * - A turn that names no road, followed within [ONTO_M] by a step that continues onto a named
@@ -32,10 +33,17 @@ import kotlin.math.cos
  * measured.
  */
 object StepFit {
-    class Result(val route: Route, val moved: Int, val dropped: Int, val jogs: Int, val onto: Int) {
-        val changed get() = moved + dropped + jogs + onto > 0
+    class Result(val route: Route, val moved: Int, val dropped: Int, val jogs: Int, val onto: Int, val flipped: Int = 0) {
+        val changed get() = moved + dropped + jogs + onto + flipped > 0
         /** For [Route.made] and the log: counts only. */
-        val note get() = "fit=m${moved}d${dropped}j${jogs}o$onto"
+        val note get() = "fit=m${moved}d${dropped}j${jogs}o$onto" + (if (flipped > 0) "f$flipped" else "")
+    }
+
+    /** A bare turn with no bend its way, on a bend the other way of at least this many degrees
+     *  (dial `fitFlipDeg`; 0 turns the rule off), takes the line's side. */
+    internal fun flipDeg(): Double {
+        val v = app.vela.core.config.CalibrationStore.latest.tune("fitFlipDeg", FLIP_DEG)
+        return if (v <= 0.0) 0.0 else v.coerceIn(TURN_DEG, 179.0)
     }
 
     fun fit(route: Route): Result {
@@ -99,6 +107,8 @@ object StepFit {
         val claims = ArrayList<Double>()
         for (i in steps.indices) if (ok[i] && steps[i].m.type != ManeuverType.DEPART && steps[i].m.type != ManeuverType.ARRIVE) claims += steps[i].at
         val gone = BooleanArray(steps.size)
+        val flip = BooleanArray(steps.size)
+        val flipAt = flipDeg()
         var lo = 0.0 // the last kept step's place: a moved turn stays after it
         for (i in steps.indices) {
             if (ok[i]) { lo = steps[i].at; continue }
@@ -123,8 +133,48 @@ object StepFit {
                 var e = -6.0
                 while (e <= 6.0) { val b = abs(bend(best + e)); if (b > top) { top = b; at = best + e }; e += 1.0 }
                 shift(i, at); claims += at; moved++; lo = at
-            } else if (bare(s.m) && (s.at <= lo || !bendsHisWay(s.at, wantRight, GENTLE_LEG_M))) { gone[i] = true; dropped++ }
+            } else if (bare(s.m) && s.at > lo && flipAt > 0.0 && !bendsHisWay(s.at, wantRight, GENTLE_LEG_M)) flip[i] = true
+            else if (bare(s.m) && (s.at <= lo || !bendsHisWay(s.at, wantRight, GENTLE_LEG_M))) { gone[i] = true; dropped++ }
             else lo = s.at
+        }
+        // A bare turn on no bend its way that sits on a real corner the other way, which no step
+        // has: the steps' side was wrong (a match that turned round past the corner), and dropped,
+        // the corner would go unsaid. It takes the line's side, at the corner's strongest point.
+        // Decided once every move is done, so a turn that moved onto that corner keeps it.
+        var flipped = 0
+        for (i in steps.indices) {
+            if (!flip[i]) continue
+            val s = steps[i]; val wantRight = right(s.m.type)
+            val before = (i - 1 downTo 0).firstOrNull { !gone[it] && steps[it].leg == s.leg }?.let { steps[it].at } ?: 0.0
+            val after = (i + 1 until steps.size).firstOrNull { !gone[it] && steps[it].leg == s.leg }?.let { steps[it].at } ?: total
+            var at = Double.NaN; var top = 0.0
+            var o = -OK_M
+            while (o <= OK_M) {
+                val x = s.at + o
+                if (x > before + 1.0 && x < after - 1.0 && x > END_M && x < total - END_M) {
+                    val b = bend(x)
+                    val other = if (wantRight) -b else b
+                    if (other >= flipAt && other > top) { top = other; at = x }
+                }
+                o += 1.0
+            }
+            // A step already said within CLAIM_M has that corner (a rename's silent continue does not),
+            // and so does a turn its way close enough to be on it (OK_M, and the 2 m the check steps).
+            val lineRight = !wantRight
+            val taken = !at.isNaN() && steps.indices.any { j ->
+                val t = steps[j].m.type
+                j != i && !gone[j] && (j < i || !flip[j]) && t !in UNSAID &&
+                    (abs(steps[j].at - at) <= CLAIM_M || (t in TURNS && right(t) == lineRight && abs(steps[j].at - at) <= OK_M + 2.0))
+            }
+            if (at.isNaN() || taken) { gone[i] = true; dropped++; continue }
+            val b = bend(at)
+            val mod = when {
+                abs(b) >= app.vela.core.data.RouteGeometry.SHARP_TURN_DEG -> if (b > 0) "sharp right" else "sharp left"
+                else -> if (b > 0) "right" else "left"
+            }
+            shift(i, at); flipped++
+            val phrase = app.vela.core.data.RouteGeometry.osrmPhrase("turn", mod, null, null, null, null)
+            steps[i].m = steps[i].m.copy(type = app.vela.core.data.RouteGeometry.osrmType("turn", mod), instruction = phrase, instructionNoRoad = phrase)
         }
         for (i in steps.indices.reversed()) if (gone[i]) drop(i)
 
@@ -168,14 +218,14 @@ object StepFit {
             i++
         }
 
-        val res = Result(route, moved, dropped, jogs, onto)
+        val res = Result(route, moved, dropped, jogs, onto, flipped)
         if (!res.changed) return unchanged
         val legs = route.legs.mapIndexed { li, leg ->
             leg.copy(maneuvers = steps.filter { it.leg == li }.map { if (it.m.distanceMeters < 0 || it.m.durationSeconds < 0) it.m.copy(distanceMeters = it.m.distanceMeters.coerceAtLeast(0.0), durationSeconds = it.m.durationSeconds.coerceAtLeast(0.0)) else it.m })
         }
         return Result(
             route.copy(legs = legs, made = listOf(route.made, res.note).filter { it.isNotBlank() }.joinToString(";")),
-            moved, dropped, jogs, onto,
+            moved, dropped, jogs, onto, flipped,
         )
     }
 
@@ -204,6 +254,7 @@ object StepFit {
     }
 
     private val TURNS = setOf(ManeuverType.TURN_LEFT, ManeuverType.TURN_RIGHT, ManeuverType.SHARP_LEFT, ManeuverType.SHARP_RIGHT)
+    private val UNSAID = setOf(ManeuverType.DEPART, ManeuverType.ARRIVE, ManeuverType.CONTINUE)
 
     /** A turn is on a bend when the line turns its way by this much... */
     const val TURN_DEG = 30.0
@@ -214,6 +265,9 @@ object StepFit {
     /** A bare turn with no bend near is dropped only when the line does not turn its way over this
      *  much either side of it either: a gentle curve's turn is real. */
     const val GENTLE_LEG_M = 25.0
+    /** A bare turn with no bend its way takes the line's side on a bend the other way this sharp
+     *  within [OK_M] (dial `fitFlipDeg`). A gentle curve is not a corner: its phantom turn goes. */
+    const val FLIP_DEG = 60.0
     /** A turn off its bend moves onto one this near at most. */
     const val MOVE_M = 75.0
     /** A bend another step sits within this of is that step's. */

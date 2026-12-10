@@ -19,10 +19,14 @@ import app.vela.core.nav.NavReplay
  * - `META,<label>,<startedAt>,<destLat>,<destLng>` — header (written first)
  * - `RP,<encoded-polyline>` — the navigated route's blue line (optional)
  * - `RD,<distanceM>,<durationS>,<durationInTrafficS?>,<reason>,<flags>` — route totals; reason
- *   (start/start-replan/reroute/faster/heal/stop-added) and flags (provisional;abbreviated;offline;traffic;
+ *   (start/start-replan/reroute/faster/heal/stop-added) and flags (provisional;abbreviated;offline;standIn;traffic;
  *   source=X;steps=N;named=KofN, then how the steps were made, [Route.made]) are appended fields,
  *   absent on older trips
- * - `M,<type>,<lat>,<lng>,<distanceM>,<instruction>` — one per maneuver (instruction last; may hold commas)
+ * - `M,<type>,<lat>,<lng>,<distanceM>,<instruction>`: one per maneuver (instruction last; may hold
+ *   commas), then tab-separated: the road entered, its ref, the step's seconds, and from 2026-12-06
+ *   its lanes ([encodeLanes]), the traffic lights and stop signs before it ([encodeMarks]), the
+ *   arrival's side, the ref's compass letter, Google's lane words and the banned-turn mark; trailing
+ *   empty fields are left off, and a file without them reads back with none
  * - `<lat>,<lng>,<t>,<bearing>,<speed>,<offRoute>,<accuracy>,<provider>,<offRouteHits>,<speedAcc>,
  *   <bearingAcc>,<still>,<signalDbHz>,<satellitesUsed>`: one per recorded GPS fix (all after speed
  *   are appended fields, absent on older trips; speedAcc, bearingAcc and still are what
@@ -43,9 +47,16 @@ import app.vela.core.nav.NavReplay
  * - `RC,<t>,<stage>,<source>,<flags>,<etaS>,<distanceM>,<encoded-polyline>`: one route a router
  *   answered while the drive asked for one (a reroute, a recheck): Google's and the open router's
  *   each, taken or not, so a file says why the route it switched to was the one it got
+ * - `MU,<t>,<step>,<the step as an M line writes it>`: a step of the open block brought up to date
+ *   on the same line (the lights and stop signs marked after it landed, the arrival's side); it
+ *   replaces that step for the whole block ([stepUpdates])
+ * - `C,<t>,<screen>,<step>,<type>,<band>,<flags>,<words>` then tab-separated `<signs>`, `<lanes>`,
+ *   `<then>`, `<cur>`: what a turn card showed, written when it changes ([cardPayload],
+ *   [app.vela.core.nav.CardFace])
  *
- * A shared copy keeps `N` and `W` lines only beside the fixes it keeps and leaves `RC` lines out
- * ([TripScrub], which drops kinds it does not list).
+ * A shared copy keeps `N` and `W` lines only beside the fixes it keeps, keeps a `C` line only near a
+ * kept fix and when the steps it shows were kept, and leaves `RC` lines out ([TripScrub], which
+ * drops kinds it does not list).
  *
  * The line kind is told by the first field, so [parsePoints] naturally ignores the non-fix lines
  * (their first field never parses as a latitude).
@@ -64,6 +75,9 @@ object TripLog {
         val still: Boolean? = null,         // the accelerometer's at-rest flag at this fix (2026-11-17+)
         val signalDbHz: Float? = null,      // the four strongest used satellites' mean C/N0 (2026-11-18+)
         val satellitesUsed: Int? = null,    // satellites used in the fix (2026-11-18+)
+        /** The phone's clock when the fix was recorded, the clock every event line is written on;
+         *  [t] is the fix's own time, the satellites' for a GPS fix (2026-12-07+). */
+        val wallMs: Long? = null,
     ) {
         val latLng: LatLng get() = LatLng(lat, lng)
     }
@@ -136,7 +150,12 @@ object TripLog {
         val segments: List<RouteSegment> = emptyList(),
         /** What the nav engine was handed, in order (empty for a file from before `N` lines). */
         val inputs: List<Input> = emptyList(),
+        /** What the turn cards showed, in order (empty for a file from before `C` lines). */
+        val cards: List<Card> = emptyList(),
     )
+
+    /** A `C` line: what a turn card showed from [t] on, while route block [segment] was driven. */
+    data class Card(val t: Long, val segment: Int, val face: app.vela.core.nav.CardFace)
 
     /** The route block (`RP`/`RD`/`M` lines) appended to a trip after its `META` line. */
     fun encodeRoute(route: Route, reason: String = ""): String = buildString {
@@ -152,6 +171,7 @@ object TripLog {
             if (route.provisional) add("provisional")
             if (route.abbreviatedSteps) add("abbreviated")
             if (route.offline) add("offline")
+            if (route.standIn) add("standIn")
             if (route.hasLiveTraffic) add("traffic")
             if (route.source != app.vela.core.model.RouteSource.UNKNOWN) add("source=" + route.source.name)
             add("steps=${route.maneuvers.size}")
@@ -170,16 +190,151 @@ object TripLog {
         if (route.trafficSpans.isNotEmpty()) {
             append("T,").append(route.trafficSpans.joinToString(";") { "${it.level}:${it.startMeters.toInt()}:${it.lengthMeters.toInt()}" }).append('\n')
         }
-        for (m in route.maneuvers) {
-            val instr = m.instruction.replace('\n', ' ').replace("\r", "").replace('\t', ' ')
-            // The road entered and its ref ride after the text, tab-separated: a replay needs them
-            // for the turn's own road bubble and the shield. They are words the text already
-            // holds, and they leave with the line when a share trims it.
-            // Then the step's own time: the remaining-time figure is the sum of the steps ahead,
-            // so without it a replay's ETA was made of zeros.
-            val names = "\t${m.road.orEmpty().replace('\t', ' ')}\t${m.ref.orEmpty().replace('\t', ' ')}\t${m.durationSeconds}"
-            append("M,${m.type.name},${m.location.lat},${m.location.lng},${m.distanceMeters},$instr$names\n")
+        for (m in route.maneuvers) append("M,").append(stepPayload(m)).append('\n')
+    }
+
+    /** One step as an `M` line holds it, after `M,`. */
+    fun stepPayload(m: Maneuver): String {
+        val instr = m.instruction.replace('\n', ' ').replace("\r", "").replace('\t', ' ')
+        // The road entered and its ref ride after the text, tab-separated: a replay needs them
+        // for the turn's own road bubble and the shield. They are words the text already
+        // holds, and they leave with the line when a share trims it.
+        // Then the step's own time: the remaining-time figure is the sum of the steps ahead,
+        // so without it a replay's ETA was made of zeros.
+        val names = "\t${m.road.orEmpty().replace('\t', ' ')}\t${m.ref.orEmpty().replace('\t', ' ')}\t${m.durationSeconds}"
+        // Then what the card and the voice read off the step: its lanes, the lights and stop
+        // signs before it, the arrival's side, the ref's compass letter, Google's lane words and
+        // the banned-turn mark. Trailing empty fields are left off.
+        val extra = listOf(
+            encodeLanes(m.lanes), encodeMarks(m.lightsBeforeM, m.lightAtTurn), encodeMarks(m.stopsBeforeM, m.stopAtTurn),
+            m.side.orEmpty(), m.refHeading.orEmpty(), m.laneHint.orEmpty(), if (m.mayBeBanned) "1" else "",
+        ).map { it.replace('\t', ' ').replace('\n', ' ').replace("\r", "") }.dropLastWhile { it.isEmpty() }
+        val sb = StringBuilder(160)
+        sb.append(m.type.name).append(',').append(m.location.lat).append(',').append(m.location.lng).append(',')
+            .append(m.distanceMeters).append(',').append(instr).append(names)
+        for (f in extra) sb.append('\t').append(f)
+        return sb.toString()
+    }
+
+    /**
+     * The `MU` payloads (after `MU,<t>,`) that bring a block written for [old] up to [now], the same
+     * line with more on it: the traffic lights and stop signs marked after the route landed, the
+     * arrival's side. One per step whose line differs: `<step>,` and the step as [stepPayload]
+     * writes it. Null when the two do not have the same steps to update, so the caller writes a
+     * whole block instead.
+     */
+    fun stepUpdates(old: Route, now: Route): List<String>? {
+        val a = old.maneuvers
+        val b = now.maneuvers
+        if (a.size != b.size || a.indices.any { a[it].type != b[it].type }) return null
+        val out = ArrayList<String>()
+        for (i in b.indices) {
+            if (a[i] == b[i]) continue
+            val p = stepPayload(b[i])
+            if (p != stepPayload(a[i])) out += "$i,$p"
         }
+        return out
+    }
+
+    /** Each lane indication's code in [encodeLanes]. An indication not here is written as `=` and
+     *  its text with `%`, space and the separators escaped. */
+    private val LANE_CODES = mapOf(
+        "straight" to "s", "none" to "n", "left" to "l", "right" to "r", "slight left" to "sl", "slight right" to "sr",
+        "sharp left" to "hl", "sharp right" to "hr", "uturn" to "u", "merge to left" to "ml", "merge to right" to "mr",
+        "through" to "t", "reverse" to "v",
+    )
+    private val LANE_NAMES = LANE_CODES.entries.associate { (k, v) -> v to k }
+    private val LANE_ESCAPES = listOf("%" to "%25", "|" to "%7C", "+" to "%2B", "*" to "%2A", "~" to "%7E", " " to "%20", ";" to "%3B", "," to "%2C", "\t" to "%09")
+
+    /**
+     * A step's lanes as an `M` line writes them, left to right, split by `|`. A lane is its
+     * indications split by `+` (`-` for none), each as its code (`s` straight, `n` none, `l` left,
+     * `sr` slight right, `hl` sharp left, `u` U-turn, `ml` merge to left), then `*` when it is valid
+     * for the step and `~` when the router marked it valid but it does not lead to the fork after
+     * ([Lane.awayFromNext]). "l*|l*|s|s+r" is two left lanes to use, a straight lane and a
+     * straight-or-right lane. Empty for no lanes.
+     */
+    fun encodeLanes(lanes: List<app.vela.core.model.Lane>): String = lanes.joinToString("|") { lane ->
+        val inds = if (lane.indications.isEmpty()) "-" else lane.indications.joinToString("+") { ind ->
+            LANE_CODES[ind] ?: ("=" + LANE_ESCAPES.fold(ind) { acc, (a, b) -> acc.replace(a, b) })
+        }
+        inds + (if (lane.valid) "*" else "") + (if (lane.awayFromNext) "~" else "")
+    }
+
+    /** [encodeLanes] read back; an unreadable field gives no lanes. */
+    fun decodeLanes(s: String?): List<app.vela.core.model.Lane> {
+        if (s.isNullOrBlank()) return emptyList()
+        return s.split('|').map { tok ->
+            var body = tok
+            var away = false
+            var valid = false
+            while (body.endsWith("~") || body.endsWith("*")) {
+                if (body.endsWith("~")) away = true else valid = true
+                body = body.dropLast(1)
+            }
+            val inds = if (body == "-" || body.isEmpty()) emptyList() else body.split('+').map { code ->
+                if (code.startsWith("=")) LANE_ESCAPES.reversed().fold(code.substring(1)) { acc, (a, b) -> acc.replace(b, a) }
+                else LANE_NAMES[code] ?: code
+            }
+            app.vela.core.model.Lane(inds, valid, away)
+        }
+    }
+
+    /** Lights or stop signs before a step as an `M` line writes them: `at` first when the turn's
+     *  own junction has one, then each one's meters before the step to a tenth, split by `;`. */
+    fun encodeMarks(beforeM: List<Double>, atTurn: Boolean): String = buildString {
+        if (atTurn) append("at")
+        for (d in beforeM) {
+            if (isNotEmpty()) append(';')
+            append(String.format(java.util.Locale.ROOT, "%.1f", d))
+        }
+    }
+
+    /** [encodeMarks] read back: the meters and whether the turn has one of its own. */
+    fun decodeMarks(s: String?): Pair<List<Double>, Boolean> {
+        if (s.isNullOrBlank()) return emptyList<Double>() to false
+        val parts = s.split(';')
+        return parts.mapNotNull { it.toDoubleOrNull() } to (parts.firstOrNull() == "at")
+    }
+
+    /** The distance bands a card line and a replay summary give a distance in, so neither carries a
+     *  measured distance: under 30 m, then 0.1, 0.2, 0.4, 0.8, 1.6, 3.2 and 6.4 km, then far. */
+    val BANDS = listOf("<30m", "<0.1km", "<0.2km", "<0.4km", "<0.8km", "<1.6km", "<3.2km", "<6.4km", "far")
+    private val BAND_EDGES = doubleArrayOf(30.0, 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0)
+
+    /** Which of [BANDS] [m] meters is in. */
+    fun bandIndex(m: Double): Int {
+        for (i in BAND_EDGES.indices) if (m < BAND_EDGES[i]) return i
+        return BAND_EDGES.size
+    }
+
+    /** [m] meters as its band. */
+    fun band(m: Double): String = BANDS[bandIndex(m)]
+
+    /** The payload of a `C` line after its time (the writer adds `C,<t>,`). Text loses its tabs
+     *  and line breaks; signs are split by `;`. */
+    fun cardPayload(f: app.vela.core.nav.CardFace): String {
+        fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ').replace("\r", "")
+        val tail = listOf(
+            clean(f.words), f.signs.joinToString(";") { clean(it).replace(';', ' ') }, clean(f.lanes), clean(f.then), clean(f.cur),
+        ).dropLastWhile { it.isEmpty() }
+        return "${f.screen},${f.step},${f.type.name},${f.band},${f.flags.joinToString(";")}," + tail.joinToString("\t")
+    }
+
+    /** A `C` line read back, or null when it is not one. */
+    fun parseCard(line: String, segment: Int): Card? {
+        val p = line.split(',', limit = 8)
+        if (p.size < 7 || p[0] != "C") return null
+        val t = p[1].toLongOrNull() ?: return null
+        val tail = p.getOrNull(7).orEmpty().split('\t')
+        val face = app.vela.core.nav.CardFace(
+            screen = p[2], step = p[3].toIntOrNull() ?: -1,
+            type = runCatching { ManeuverType.valueOf(p[4]) }.getOrDefault(ManeuverType.UNKNOWN),
+            band = p[5], flags = p[6].split(';').filter { it.isNotEmpty() },
+            words = tail.getOrNull(0).orEmpty(), signs = tail.getOrNull(1).orEmpty().split(';').filter { it.isNotEmpty() },
+            lanes = tail.getOrNull(2).orEmpty(), then = tail.getOrNull(3).orEmpty(), cur = tail.getOrNull(4).orEmpty(),
+        )
+        return Card(t, segment.coerceAtLeast(0), face)
     }
 
     /** Rebuild the FIRST saved [Route] from a trip's lines (null if it has no `RP` line — an older
@@ -240,8 +395,12 @@ object TripLog {
             still = p.getOrNull(11)?.takeIf { it.isNotBlank() }?.let { it == "1" },
             signalDbHz = p.getOrNull(12)?.toFloatOrNull(),
             satellitesUsed = p.getOrNull(13)?.toIntOrNull(),
+            wallMs = p.getOrNull(WALL_FIELD)?.toLongOrNull(),
         )
     }
+
+    /** The fix line's field holding [Point.wallMs]. */
+    const val WALL_FIELD = 14
 
     private val ROAD_IN_TEXT = Regex("(?: onto |^Head out on |^Continue on )([^,:]+?)(?:, | toward |$)")
 
@@ -252,12 +411,21 @@ object TripLog {
         val lat = p[2].toDoubleOrNull() ?: return null
         val lng = p[3].toDoubleOrNull() ?: return null
         val text = p[5].split('\t')
+        val (lights, lightAt) = decodeMarks(text.getOrNull(5))
+        val (stops, stopAt) = decodeMarks(text.getOrNull(6))
         return Maneuver(
             type, text[0], LatLng(lat, lng), p[4].toDoubleOrNull() ?: 0.0, text.getOrNull(3)?.toDoubleOrNull() ?: 0.0,
             // A file from before the names were kept: the English text still says the road
             // ("... onto 1st Street"), which is enough for the replay's road label and callout.
             road = text.getOrNull(1)?.ifBlank { null } ?: if (text.size == 1) ROAD_IN_TEXT.find(text[0])?.groupValues?.get(1)?.trim()?.ifBlank { null } else null,
             ref = text.getOrNull(2)?.ifBlank { null },
+            // What the card and the voice read off the step (2026-12-06 on; absent before).
+            lanes = decodeLanes(text.getOrNull(4)),
+            lightsBeforeM = lights, lightAtTurn = lightAt, stopsBeforeM = stops, stopAtTurn = stopAt,
+            side = text.getOrNull(7)?.ifBlank { null },
+            refHeading = text.getOrNull(8)?.ifBlank { null },
+            laneHint = text.getOrNull(9)?.ifBlank { null },
+            mayBeBanned = text.getOrNull(10) == "1",
         )
     }
 
@@ -277,6 +445,7 @@ object TripLog {
         val segments = ArrayList<RouteSegment>()
         val events = ArrayList<Event>()
         val inputs = ArrayList<Input>()
+        val cards = ArrayList<Card>()
         var rp: String? = null
         var rd: List<String> = emptyList()
         var spans: List<app.vela.core.model.TrafficSpan> = emptyList()
@@ -308,7 +477,7 @@ object TripLog {
                     poly, listOf(RouteLeg(distM, durS, trafficS, steps)), distM, durS, trafficS,
                     trafficSpans = spans,
                     provisional = "provisional" in flagSet, abbreviatedSteps = "abbreviated" in flagSet,
-                    offline = "offline" in flagSet, source = source,
+                    offline = "offline" in flagSet, standIn = "standIn" in flagSet, source = source,
                 ),
                 from,
                 reason,
@@ -333,8 +502,18 @@ object TripLog {
                     if (level != null && start != null && len != null) app.vela.core.model.TrafficSpan(level, start, len) else null
                 }
                 line.startsWith("M,") -> parseManeuver(line)?.let { ms.add(it) }
+                // A step of the open block brought up to date (stepUpdates): it replaces the step for
+                // the whole block.
+                line.startsWith("MU,") -> {
+                    val f = line.split(',', limit = 4)
+                    val i = f.getOrNull(2)?.toIntOrNull()
+                    val m = f.getOrNull(3)?.let { parseManeuver("M,$it") }
+                    if (rp != null && i != null && m != null && i in ms.indices) ms[i] = m
+                }
                 // The block an input ran against is the one open when it was written.
                 line.startsWith("N,") -> parseInput(line, if (rp != null) segments.size else segments.size - 1, points.size - 1)?.let { inputs.add(it) }
+                // A card shows a step of the block open when it was written, as an input runs on it.
+                line.startsWith("C,") -> parseCard(line, if (rp != null) segments.size else segments.size - 1)?.let { cards.add(it) }
                 line.startsWith("RC,") || line.startsWith("W,") -> Unit
                 line.startsWith("S,") || line.startsWith("J,") || line.startsWith("B,") || line.startsWith("K,") -> {
                     val e = line.split(',', limit = 3)
@@ -345,7 +524,7 @@ object TripLog {
             }
         }
         closeBlock()
-        return Parsed(label, startedAt, dest, versionCode, events, segments.firstOrNull()?.route, points, segments, inputs)
+        return Parsed(label, startedAt, dest, versionCode, events, segments.firstOrNull()?.route, points, segments, inputs, cards)
     }
 
     private fun parseInput(line: String, segment: Int, afterFix: Int): Input? {

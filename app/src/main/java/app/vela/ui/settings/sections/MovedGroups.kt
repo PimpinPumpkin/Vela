@@ -122,6 +122,8 @@ internal fun PlacesOnMapGroup() {
             onCheckedChange = { app.vela.ui.MapPoiPrefs.setShowPois(context, it) },
             hint = stringResource(R.string.settings_show_pois_hint),
         )
+        GroupDivider()
+        PinAddressRow()
         if (app.vela.ui.MapPoiPrefs.showPois.value) {
             if (app.vela.ui.MapPoiPrefs.openPlaces) {
                 GroupDivider()
@@ -237,6 +239,10 @@ internal fun PlacesSourceGroup(topRow: Modifier = Modifier, compact: Boolean = f
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            // Without Google the map draws Vela data whatever was picked: that row shows chosen,
+            // the other two are grayed, and the pick is kept for when Google is on (issue #1108).
+            val googleFree = app.vela.ui.GoogleFree.on.value
+            val source = app.vela.ui.MapPoiPrefs.effectiveSource
             listOf(
                 app.vela.ui.MapPoiPrefs.SOURCE_OPEN to R.string.settings_places_source_open,
                 app.vela.ui.MapPoiPrefs.SOURCE_GOOGLE to R.string.settings_places_source_google,
@@ -245,23 +251,26 @@ internal fun PlacesSourceGroup(topRow: Modifier = Modifier, compact: Boolean = f
                 SelectableRow(
                     modifier = if (i == 0) topRow else Modifier,
                     label = stringResource(label),
-                    selected = app.vela.ui.MapPoiPrefs.placesSource.value == id,
-                    onClick = { app.vela.ui.MapPoiPrefs.setPlacesSource(context, id) },
+                    selected = source == id,
+                    onClick = { if (!googleFree) app.vela.ui.MapPoiPrefs.setPlacesSource(context, id) },
+                    enabled = !googleFree || id == app.vela.ui.MapPoiPrefs.SOURCE_OPEN,
                 )
             }
             Hint(
                 stringResource(
-                    when (app.vela.ui.MapPoiPrefs.placesSource.value) {
+                    when (source) {
                         app.vela.ui.MapPoiPrefs.SOURCE_GOOGLE -> R.string.settings_places_source_google_hint
                         app.vela.ui.MapPoiPrefs.SOURCE_BOTH -> R.string.settings_places_source_both_hint
                         else -> R.string.settings_places_source_open_hint
                     },
                 ),
             )
+            if (googleFree) Hint(stringResource(R.string.settings_places_source_no_google))
             // The one-list overview keeps the picker and its one-line cost; the rest is on Places.
             if (!compact) {
                 // Said once, for all three: the choice is about the map's icons, nothing else.
-                Hint(stringResource(R.string.settings_places_source_note))
+                // Without Google, searching and tapping do not ask Google, so the line would be wrong.
+                if (!googleFree) Hint(stringResource(R.string.settings_places_source_note))
                 // The short hints carry what matters; the rest (who maintains the data, where Vela
                 // serves it from, what still touches Google) lives behind Learn more.
                 var placesInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }

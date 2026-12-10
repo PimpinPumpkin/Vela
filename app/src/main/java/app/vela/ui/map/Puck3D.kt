@@ -59,6 +59,7 @@ internal class PuckMesh(private val faces: List<Face>) : PuckModel {
         strokeJoin = Paint.Join.ROUND
     }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadow = ShadowShader()
 
     override fun draw(canvas: Canvas, cx: Float, cy: Float, sizePx: Float, headingDeg: Float, tiltDeg: Float) {
         val s = sizePx * 0.46f / radius
@@ -69,9 +70,7 @@ internal class PuckMesh(private val faces: List<Face>) : PuckModel {
         // Ground shadow: a soft disc under the footprint, flattened by the tilt like the road.
         val r = footprint * s * 1.05f
         if (r > 1f) {
-            shadowPaint.shader = RadialGradient(
-                cx, cy, r, intArrayOf(0x55000000, 0x33000000, 0x00000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP,
-            )
+            shadowPaint.shader = shadow.at(cx, cy, r)
             canvas.save()
             canvas.scale(1f, ct.coerceAtLeast(0.2f), cx, cy)
             canvas.drawCircle(cx, cy, r, shadowPaint)
@@ -128,6 +127,13 @@ internal class PuckMesh(private val faces: List<Face>) : PuckModel {
     }
 
     private val shades = FloatArray(faces.size)
+
+    companion object {
+        /** The step the live icon's heading and tilt are drawn in, so a still model is not redrawn. */
+        const val STEP_DEG = 0.25f
+
+        fun step(deg: Float): Float = Math.round(deg / STEP_DEG) * STEP_DEG
+    }
 
     private fun shade(c: Int, k: Float): Int {
         val r = ((c shr 16 and 0xff) * k).toInt().coerceIn(0, 255)
@@ -228,6 +234,16 @@ internal object PuckModels {
         else -> null
     }
 
+    /** A model of its own for a second screen (the car's map), or null for the flat arrow: the
+     *  duck keeps the last render at one size, and the phone's and the car's sizes differ. */
+    fun create(shape: String, carColor: String): PuckModel? = when (shape) {
+        app.vela.ui.PuckStyle.SHAPE_CAR -> car(carColor)
+        app.vela.ui.PuckStyle.SHAPE_UFO -> ufo()
+        app.vela.ui.PuckStyle.SHAPE_SHIP -> ship()
+        app.vela.ui.PuckStyle.SHAPE_DUCK -> SmoothDuck()
+        else -> null
+    }
+
     fun carBody(colorName: String) = c(
         when (colorName) {
             "blue" -> "#1a46e5"
@@ -314,8 +330,13 @@ internal class SmoothDuck : PuckModel {
     private var bmpTilt = Float.NaN
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadowShader = ShadowShader()
     /** Read in [draw] so a finished render redraws the overlay. */
     private val landed = androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** Called on the main thread when a render lands, for a screen outside Compose (the car's map),
+     *  which draws again only when told. */
+    var onLanded: (() -> Unit)? = null
 
     // Shared with the worker.
     private val lock = Any()
@@ -368,7 +389,7 @@ internal class SmoothDuck : PuckModel {
             if (workerIds.size != j.n * j.n) workerIds = IntArray(j.n * j.n)
             val px = DuckRender.render(j.n, j.n, j.n / 2f, j.n / 2f, scale(j.n), j.heading, j.tilt, IntArray(j.n * j.n), workerIds)
             done.set(Done(j.n, j.heading, j.tilt, px))
-            MAIN.post { landed.intValue++ }
+            MAIN.post { landed.intValue++; onLanded?.invoke() }
         }
     }
 
@@ -384,9 +405,7 @@ internal class SmoothDuck : PuckModel {
     /** A soft disc under the duck, flattened by the tilt like the road (as [PuckMesh] draws it). */
     private fun shadow(canvas: Canvas, cx: Float, cy: Float, n: Int, tiltDeg: Float) {
         val r = DuckRender.FOOTPRINT * scale(n) * 1.05f
-        shadowPaint.shader = RadialGradient(
-            cx, cy, r, intArrayOf(0x55000000, 0x33000000, 0x00000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP,
-        )
+        shadowPaint.shader = shadowShader.at(cx, cy, r)
         canvas.save()
         canvas.scale(1f, cos(Math.toRadians(tiltDeg.toDouble())).toFloat().coerceAtLeast(0.2f), cx, cy)
         canvas.drawCircle(cx, cy, r, shadowPaint)
@@ -404,5 +423,23 @@ internal class SmoothDuck : PuckModel {
             val px = DuckRender.render(sizePx, sizePx, sizePx / 2f, sizePx / 2f, sizePx * 0.56f / DuckRender.radius, 0f, 0f)
             return Bitmap.createBitmap(px, sizePx, sizePx, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
         }
+    }
+}
+
+/** The soft ground shadow under a 3D icon, built once per center and radius: the overlay draws the
+ *  icon every frame the heading or tilt changes, and a new gradient each time was an allocation a
+ *  frame. */
+internal class ShadowShader {
+    private var shader: RadialGradient? = null
+    private var cx = Float.NaN
+    private var cy = Float.NaN
+    private var r = Float.NaN
+
+    fun at(cx: Float, cy: Float, r: Float): RadialGradient {
+        shader?.let { if (cx == this.cx && cy == this.cy && r == this.r) return it }
+        this.cx = cx; this.cy = cy; this.r = r
+        return RadialGradient(
+            cx, cy, r, intArrayOf(0x55000000, 0x33000000, 0x00000000), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP,
+        ).also { shader = it }
     }
 }

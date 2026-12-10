@@ -80,10 +80,7 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
     val room by remember(windowH) { derivedStateOf { sheetTop.value > windowH * 0.35f } }
     if (!landscape && !room) return
     val url = remember(pano, place.svYawDeg) {
-        pano?.let {
-            "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=$it&cb_client=maps_sv.tactile.gps" +
-                "&w=408&h=240&yaw=${place.svYawDeg ?: 0.0}&pitch=0&thumbfov=100"
-        }
+        pano?.let { app.vela.core.config.CalibrationStore.latest.streetViewThumb(it, place.svYawDeg ?: 0.0) }
     }
     // No picture (Google refused it): the window stays, as the tap-to-open kind.
     // Per place, not per picture: two neighbors can share a pano, and the first one's refusal
@@ -107,7 +104,12 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
             .dpadHighlight(shape)
             .clickable(onClickLabel = label) { vm.openStreetView(place) },
     ) {
-        Box(Modifier.clip(shape).background(Color(0xFF3C4043))) {
+        // The tile under the picture, and the 360 button with none: Google's gray in Vela's own
+        // themes, the wallpaper's secondary container with its colors on.
+        val material = app.vela.ui.theme.wallpaperColorsInUse()
+        val tile = if (material) MaterialTheme.colorScheme.secondaryContainer else Color(0xFF3C4043)
+        val tileInk = if (material) MaterialTheme.colorScheme.onSecondaryContainer else Color.White
+        Box(Modifier.clip(shape).background(tile)) {
             if (url != null && !failed) {
                 coil.compose.AsyncImage(
                     model = url,
@@ -124,8 +126,8 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
                     Modifier.align(Alignment.Center).semantics { contentDescription = label },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(Sym.Streetview, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-                    Text("360\u00b0", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Icon(Sym.Streetview, contentDescription = null, tint = tileInk, modifier = Modifier.size(26.dp))
+                    Text("360\u00b0", color = tileInk, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

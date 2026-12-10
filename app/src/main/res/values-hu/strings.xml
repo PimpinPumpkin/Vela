@@ -878,8 +878,6 @@
     <string name="settings_trip_share_summary">A rögzített pontokból %1$d darabot eltávolít, %2$d marad. Ez %3$d m az elejéről és %4$d m a végéről.</string>
     <string name="settings_trip_share_also">A célpont, az út neve, a két végén elhangzott útvonalvezetés és az útvonalvonal eleje szintén törlődik. Az időpontok újraszámolódnak, így a fájl nem árulja el, mikor vezettél.</string>
     <string name="settings_trip_share_first">Első megmaradó pont: %1$s, %2$s. Ellenőrizd, hogy nem olyan helyen van-e, ami azonosít téged.</string>
-    <string name="settings_trip_share_trimmed">Levágott nyomvonal megosztása</string>
-    <string name="settings_trip_share_full">Teljes nyomvonal megosztása</string>
     <string name="settings_trip_scrub_short">Ez az út rövidebb, mint a levágási távolság, így nem marad megosztható közepe. Próbálj kisebbet.</string>
     <string name="settings_trip_rename">Átnevezés</string>
     <string name="settings_trip_rename_title">Nevezd el ezt az utat</string>

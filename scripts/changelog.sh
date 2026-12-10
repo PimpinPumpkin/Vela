@@ -6,7 +6,8 @@
 #   - every file it touches is documentation (*.md, docs/, site/, fdroid/metadata/, LICENSE,
 #     .github/ISSUE_TEMPLATE/), or
 #   - every line it adds or removes in any other file is a comment or blank (a comment sweep), or
-#   - its subject starts with "Docs:".
+#   - its subject starts with "Docs:", or with "Hidden:" (work behind a switch that is off for
+#     everyone; the commit that turns it on is the one users read).
 #
 #   scripts/changelog.sh <rev-range>          e.g. v0.4.1200..HEAD
 #   scripts/changelog.sh -n <count> <rev>     the last <count> user-facing commits up to <rev>
@@ -26,7 +27,7 @@ is_doc_path() {
 
 user_facing() {
   local sha="$1" f code=0
-  git log -1 --format=%s "$sha" | grep -q '^Docs:' && return 1
+  git log -1 --format=%s "$sha" | grep -qE '^(Docs|Hidden):' && return 1
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     is_doc_path "$f" || { code=1; break; }
