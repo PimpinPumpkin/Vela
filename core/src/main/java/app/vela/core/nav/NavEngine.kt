@@ -1896,10 +1896,10 @@ object NavEngine {
     /**
      * How far off straight on [dest] lies past the end of [route]'s line, in degrees, when it lies
      * past the end and more than [SIDE_MIN_OFF_M] from it; null when it is beside or behind the
-     * end. Straight on is the line's last [ARRIVE_DIR_M], after its last corner: a chord over the
-     * last 25 m, across a short stub into a driveway or a lot, put pins abeam of the end 30 to 40
-     * degrees ahead. A corner inside those last meters (a stub shorter than them, bending more than
-     * [SIDE_MAX_BEND_DEG]) leaves no straight on to read: null.
+     * end. Straight on is the chord over the line's last [ARRIVE_DIR_M]: the chord over the last
+     * 25 m, across a short stub into a driveway or a lot, put pins abeam of the end 30 to 40
+     * degrees ahead. When those meters bend more than [SIDE_MAX_BEND_DEG] at their middle (a stub
+     * shorter than them), there is no straight on to read: null.
      */
     internal fun aheadAngle(route: Route, dest: LatLng): Double? {
         val poly = route.polyline

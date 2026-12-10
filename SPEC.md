@@ -3380,10 +3380,10 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   store whose door lay across the lot ahead, a little to the right of the line ending in the lot,
   was "on the right". OSRM's own cone for "straight" at the arrival is 45 degrees; at 35 a pin
   16 m ahead and 16 m to one side of the end (44 degrees) keeps its side. Straight on is
-  the line's last `ARRIVE_DIR_M` (8 m), after its last corner: a chord over the last 25 m, across
-  a short stub into a lot or a driveway, read pins abeam of the end as ahead. A corner inside those
-  8 m (a stub shorter than them, bending more than `SIDE_MAX_BEND_DEG`) leaves no straight on to
-  read, and the side is as before. A pin beside the end or behind it keeps its side, so a shop
+  the chord over the line's last `ARRIVE_DIR_M` (8 m): the chord over the last 25 m, across a
+  short stub into a lot or a driveway, read pins abeam of the end as ahead. When those 8 m bend
+  more than `SIDE_MAX_BEND_DEG` at their middle (a stub shorter than them), the rule is skipped
+  and the side is read as before. A pin beside the end or behind it keeps its side, so a shop
   beside the last aisle of a lot is still on its side. A side the router read against its own
   line (an OSRM, Valhalla or on-phone route) is taken away only within `ARRIVE_AHEAD_ROUTER_DEG`
   (20 degrees): a house 30 m past the end of the street and 12 m to the right stays "on the

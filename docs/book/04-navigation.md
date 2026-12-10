@@ -220,8 +220,8 @@ out at a crawl.
 - A destination that lies ahead past the end of the line, within 35 degrees of straight on (a
   store whose door is across its parking lot), has no side: the approach says "You will arrive at
   your destination" and the arrival "You have arrived". Straight on is the way the line runs over
-  its last 8 m, after its last corner, so a pin beside the end of a short lane into a lot is still
-  on its side. A place beside the end of the line, such as a shop beside the last aisle of a lot,
+  its last 8 m, so a pin beside the end of a short lane into a lot is still on its side; when
+  those 8 m turn a corner, the rule stays out of it. A place beside the end of the line, such as a shop beside the last aisle of a lot,
   keeps its side. A side the router read on its own line goes only within 20 degrees, so a house a
   little past the end of a street stays on its side (dials `arriveAheadDeg`,
   `arriveAheadRouterDeg`).
