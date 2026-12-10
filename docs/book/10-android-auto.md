@@ -562,11 +562,22 @@ the car picks the engine the phone would: the Vela voice when it is installed an
 is chosen. The car's speaker button and the phone's set the same mode, and every line Vela says
 goes through that one switch ([chapter 4](04-navigation.md)).
 
-Gearslip, which stands in for Android Auto on the phone, cannot take another app's navigation
-audio. It reads each turn on Vela's turn card aloud itself, with the phone's text-to-speech, on
-the car's guidance channel. That voice is Gearslip's, and Vela's mute does not reach it: no car
-API carries a mute, so both buttons can show muted while it speaks. Gearslip's own car setting,
-Sound and voice > Spoken directions, turns it off.
+Gearslip, which stands in for Android Auto on the phone, cannot record another app's navigation
+audio. On its own it reads each turn on Vela's turn card aloud itself, with the phone's
+text-to-speech, on its own timing, on the car's guidance channel. That voice is Gearslip's, and
+Vela's mute does not reach it: no car API carries a mute.
+
+A Gearslip that offers its map voice service takes Vela's voice instead. Vela finds the service
+in the app hosting its car screen and binds it (`CarVoiceHandoff`). Once Vela claims the voice,
+at connect and at each drive's start, Gearslip's own spoken turns stay quiet, so Vela's mute
+holds in the car. Each spoken line then goes down a pipe to Gearslip as 16-bit PCM in the car
+channel's format, written at the pace it plays, and Gearslip passes it to the car's directions
+channel as it does a voice Shizuku records. The car ducks the music only while Vela speaks. A
+line Gearslip refuses or stops taking plays on the phone. A system text-to-speech engine plays
+its own audio, which no other app can take, so for the car it renders each line to a file first
+and the file's audio goes over; such a line starts once the whole of it is rendered. The chimes
+go too, one sound at a time, since Gearslip cuts a sound off when the next one arrives. The dial
+`carVoiceHandoff` turns the hand-over off.
 
 ### Android Automotive
 

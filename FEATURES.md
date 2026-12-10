@@ -519,6 +519,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Buttons for the voice and end over the map, plus recenter and overview; pause and the search
   along the route stay on the phone. The voice button steps on, alerts only and off, like the
   phone's.
+- Through a Gearslip that takes map apps' voices, Vela's voice and chimes play on the car's
+  directions channel and Gearslip's own spoken turns stay quiet, so Vela's mute works in the car.
+  A system text-to-speech voice goes too.
 - The car map pans and pinches where the car's screen allows it, with zoom buttons on the
   landing and the route preview. A zoom stays where you put it.
 - Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.

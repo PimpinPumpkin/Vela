@@ -658,6 +658,15 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Car screens
 
+- Vela's voice through the car app (SPEC 10.6, `CarVoiceHandoff`, dial `carVoiceHandoff`): Vela
+  hands each spoken line to a Gearslip that offers the map voice service, and Gearslip's own
+  turns stay quiet, which also makes Vela's mute reach the car (#927). Needs Gearslip's side
+  (`MapVoiceService`), which is in no Gearslip release yet. Seen at the desk with a Gearslip build
+  that records what it is handed in its car preview: a Piper line arrives at play pace (4.8 s of
+  speech in 5.0 s, the tail included), and after Gearslip quits the next line plays on the phone.
+  Not yet heard in a car: the timing of the first line, a line cut off by the next, the music
+  ducking, Bluetooth audio, the chimes, and a system text-to-speech voice rendered to a file first.
+
 - Not yet run on the Desktop Head Unit: a route from the car's search ending at the place's
   entrance (`DestinationPlaces.rememberPlace`); Go starting from a fresh fix with its course while
   rolling (`StartFix`); a drive started on the car with the phone's map open recorded once and
@@ -835,12 +844,6 @@ Found reading everything since 0.4.1912 and not fixed yet.
   before the routing manifest lists them, or their downloads pull the whole state's archives.
 
 ## On the radar
-
-- Vela's mute does not reach Gearslip's own voice, which reads each turn from `updateTrip()`
-  (#927, SPEC 10.6). The car library has no field for a mute, so a fix takes both apps: Gearslip
-  could speak a turn only while the hosted app's own guidance audio plays, which a muted Vela
-  never starts, or read a voice mode Vela publishes to it. Neither has been tried. Until then
-  Gearslip's own Spoken directions switch is the way to silence it.
 
 - "Welcome to" a state or a country when a drive crosses its border. Vela's region outlines are
   cut for downloads and simplified to about 5 km, too rough to say it at the line. A plan: a

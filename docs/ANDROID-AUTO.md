@@ -140,9 +140,16 @@ whether a car will list Vela.
 
 ## Gearslip speaks the turns with its own voice
 
-Gearslip, an app that takes Android Auto's place on the phone, reads each turn aloud in the car
-itself. Vela's mute, on the car screen or the phone, does not reach that voice. To silence it,
-turn off Sound and voice > Spoken directions in Gearslip's car settings.
+Gearslip, an app that takes Android Auto's place on the phone, cannot play another app's spoken
+directions in the car by itself. A Gearslip with the map voice hand-over takes Vela's own voice
+from Vela, plays it on the car's directions channel, and keeps its own voice quiet, so you hear
+Vela's lines on Vela's timing and Vela's mute works in the car. It works with Vela's own voice
+and with a system text-to-speech voice.
+
+With a Gearslip that lacks the hand-over, Gearslip reads each turn aloud itself, and Vela's mute
+does not reach that voice. To hear Vela's voice instead, choose "Through Gearslip with Shizuku"
+in Gearslip's car audio settings. To silence Gearslip's voice, turn off Sound and voice > Spoken
+directions in Gearslip's car settings.
 
 ## The "Connected to your car" notification
 

@@ -10329,12 +10329,30 @@ car does not gray Vela out while in gear.
   elsewhere, and a red number past 3 mph or 5 km/h over.
 - The guidance voice is band-limited by the protocol: the Android Auto guidance stream is 16 kHz
   mono.
-- Gearslip, a separate app that stands in for Android Auto on the phone, cannot take another
-  app's navigation audio. It reads the turn in each `updateTrip()` aloud itself, with the phone's
-  text-to-speech, on the car's guidance channel (its `DirectionsVoice`), and its own car setting
-  Sound and voice > Spoken directions turns that voice off. No car API carries a mute, so Vela's
-  On, Alerts only and Off do not reach it: the car's button and the phone's can both show muted
-  while Gearslip speaks.
+- Gearslip, a separate app that stands in for Android Auto on the phone, cannot record another
+  app's navigation audio. Unless the voice is handed to it, it reads the turn in each
+  `updateTrip()` aloud itself, with the phone's text-to-speech, on the car's guidance channel
+  (its `DirectionsVoice`), and its car setting Sound and voice > Spoken directions turns that
+  voice off. No car API carries a mute, so Vela's On, Alerts only and Off do not reach that voice.
+- Voice through the car app (`CarVoiceHandoff`). When the car screen's host (`CarContext`
+  `hostInfo`) has a service for `app.seb3thehacker.gearslip.action.MAP_VOICE` (Gearslip's
+  `IMapVoice`, copied in `app/src/main/aidl`), the session binds it and claims the voice when the
+  service connects and at each drive's start. The host answers its directions channel's rate and
+  channels, or nothing when it cannot take the voice now, and keeps its own spoken turns quiet for
+  the connection, so Vela's mute and Alerts only hold in the car. Each sound then asks
+  `CarVoice.sink()`: its audio is resampled (`PcmResampler`, linear) to 16-bit PCM in that format
+  and written down a pipe 100 ms ahead of play, with 200 ms of silence after it; closing the pipe
+  early cuts it off. One sound goes at a time (`CarVoice`, a fair lock, `WAIT_MS` 8 s), since the
+  host cuts a sound off when the next arrives. A sound the host refuses, or stops taking, plays
+  on the phone from where it stopped.
+  - The Piper voice hands over its audio as it plays.
+  - A system text-to-speech engine plays its own audio, which no other app can take. While the
+    host takes the voice (`CarVoice.takesNow`), each line is rendered to a file
+    (`synthesizeToFile`) and the file's 16-bit PCM (`WavPcm`) goes over at the guidance volume,
+    capped below clipping. The line starts once the engine has rendered all of it. An
+    interrupting line cuts the one playing and drops the queued ones.
+  - The chimes go the same way.
+  - Dial `carVoiceHandoff` (11.5, on).
 
 The map:
 
@@ -10977,6 +10995,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carLiveMap` | 1 | switch | remote+adb | `CarMapRenderer.kt` | the car screen's map is the live `MapView` (10.6); 0 draws it with snapshots. Read at each new car surface |
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
+| `carVoiceHandoff` | 1 | switch | remote+adb | `CarVoiceHandoff.kt` | the spoken lines and chimes go to a car app that takes them (Gearslip's map voice service) for the car's directions channel, and that app's own spoken turns stay quiet (10.6, Voice through the car app); 0 leaves the car app to speak the turns |
 | `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |
 | `cookieLog` | 0 | switch | adb-only | `CronetTransport.kt` | logs (`VelaCookies`) each Google request's Cookie header by count and bytes, each cookie's name and value length, the reply's status and the cookies it set; never a value (3.6, Sessions) |
 | `crawlFraction` | 0.35 (`CRAWL_FRACTION`) | 0.1 to 0.8 | remote+adb | `RecheckDials.kt` | under this share of the step's own pace is a crawl (4.6) |

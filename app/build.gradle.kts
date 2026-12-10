@@ -207,6 +207,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // IMapVoice, the car app's interface for taking Vela's voice (car/CarVoiceHandoff).
+        aidl = true
     }
     packaging {
         resources {
