@@ -188,7 +188,7 @@ class PauseSessionTest {
         s.setPaused(false)
         val said = lines.drop(before)
         assertEquals("$said", 1, said.size)
-        assertEquals("In 500 meters, Turn left onto Oak Avenue", said.single())
+        assertEquals("In 500 meters, turn left onto Oak Avenue", said.single())
         // Its far line was the resume line: driving on toward the rename says nothing more of it.
         for (x in 21..28) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
         assertTrue("${lines.drop(before)}", lines.drop(before + 1).none { it.contains("Oak Avenue") || it.contains("Russell") })
@@ -287,7 +287,7 @@ class PauseSessionTest {
         val s = session(AtomicInteger(), answerDelayMs = 0, lines = lines)
         s.start(onRamp(), at(2000.0, 0.0), "Davis Depot", from = at(10.0, 2.0), fromCourseDeg = 90.0)
         s.onLocation(at(15.0, 0.0), speedMps = 14.0, accuracyM = 5.0, bearingDeg = 90.0)
-        assertTrue("$lines", lines.size == 1 && lines[0].startsWith("In ") && lines[0].contains("Merge onto I 80 East"))
+        assertTrue("$lines", lines.size == 1 && lines[0].startsWith("In ") && lines[0].contains("Merge onto I 80 East", ignoreCase = true))
         // The merge's own line still comes near it, and nothing else before.
         var x = 15.0
         while (x < 790.0) { x += 14.0; s.onLocation(at(x, 0.0), speedMps = 14.0, accuracyM = 5.0, bearingDeg = 90.0) }

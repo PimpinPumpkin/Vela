@@ -3476,7 +3476,7 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   route" said at speed read as being told to start what the car was already doing.
 - A drive whose start says nothing (a rolling start on a departure that names no road, or an
   English start whose first spoken step is near) says that step on its first fix with its
-  distance ("In half a mile, Merge onto I 80 East"), unless that step's own first line is due
+  distance ("In half a mile, merge onto I 80 East"), unless that step's own first line is due
   within `NavEngine.OPEN_DUE_S` (8 s): its far band, or a merge's near band
   (`NavEngine.openingStepLine`). The line counts as the step's far line. A rolling start on an
   on-ramp said nothing for 27 s, until the merge's line.
@@ -8887,7 +8887,13 @@ Other heads keep their words. A language without its own `cue` gets `spokenSign`
 Every table rounds a spoken distance the same way (`spokenDistance`): under 100 feet to the
 nearest 10, at least 10; under 800 feet to the nearest 50; then miles to a tenth. Under 950 m to
 the nearest 10 m, then kilometers to a tenth. English has its own steps between 800 feet and a
-mile (4.6, Guidance). German's unit words are dative, since `inThen` always frames them ("In 400
+mile (4.6, Guidance). English's `inThen` lowers the instruction's first letter when its first word
+is one a line of Vela's own or a Google step opens with (`EN_LEAD_WORDS`: "Turn", "Take", "At",
+"Your" and the like), so the line is one sentence: "In 500 feet, at the roundabout, take the 2nd
+exit onto Elm Street", "In 500 feet, your destination will be on the left". A route number or a
+name at the start keeps its capital, and a stop's own line keeps its name (`inThenName`: "In 500
+feet, Davis Food Co-op will be on your right"). Dial `lowerAfterDistance` (11.5). The other tables
+join the two as they are. German's unit words are dative, since `inThen` always frames them ("In 400
 Metern"), and one unit is "einem Kilometer" or "einer Meile". German's `thenNext` puts the verb
 straight after "dann", so a destination line reads "dann liegt Ihr Ziel links". Hungarian's
 article before a number follows how the number is said: "az" before a number led by a 5 and
@@ -11158,6 +11164,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `lodScale` | 6 | 1 to 10 | remote+adb | `VelaMapView.kt` | how fast detail drops with distance; higher loads fewer tiles |
 | `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt` | zoom levels the tilted view's tiles are shifted down |
 | `lookPastQuiet` | 1 | switch | remote+adb | `VoiceDials.kt` | a silent step (a straight-on rename) does not hold back the next step's lines, which come at that step's own distances (4.6, Guidance); 0 waits until the car reaches the silent step |
+| `lowerAfterDistance` | 1 | switch | remote+adb | `NavStrings.kt` | English lowers an instruction's opening word after "In 500 feet," ("In 500 feet, turn right") (9.1); 0 keeps it as written ("In 500 feet, Turn right") |
 | `matchKeepsSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a stretch's match whose road pieces did not come keeps its own steps, and the tiles only name its plain turns (4.2, Steps for a stretch); 0 lets the tiles' steps replace it when they have names |
 | `matchTileNameM` | 40 (`StretchNamer.TILE_NAME_M`) | 10 to 100 | remote+adb | `NamingDials.kt` | meters from such a match's bare turn a tile step of the same type may be to name it |
 | `modeEtaBike` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the bike time |

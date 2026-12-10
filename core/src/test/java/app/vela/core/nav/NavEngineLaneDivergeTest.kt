@@ -71,13 +71,13 @@ class NavEngineLaneDivergeTest {
 
     @Test fun `with no ramp before it, or one to the other side or at its own gore, the lane is said at once`() {
         fun firstLine(r: Route) = exitLines(r).first().second
-        assertTrue(firstLine(route()).contains("Use the right lane"))
-        assertTrue(firstLine(route(Diverge(pt(exitAt - 400.0), left = true))).contains("Use the right lane"))
-        assertTrue(firstLine(route(Diverge(pt(exitAt - 40.0), left = false))).contains("Use the right lane"))
+        assertTrue(firstLine(route()).contains("Use the right lane", ignoreCase = true))
+        assertTrue(firstLine(route(Diverge(pt(exitAt - 400.0), left = true))).contains("Use the right lane", ignoreCase = true))
+        assertTrue(firstLine(route(Diverge(pt(exitAt - 40.0), left = false))).contains("Use the right lane", ignoreCase = true))
         // One off the line (where a hybrid's open route went another way) is not on the route.
-        assertTrue(firstLine(route(Diverge(pt(exitAt - 400.0, 60.0), left = false))).contains("Use the right lane"))
+        assertTrue(firstLine(route(Diverge(pt(exitAt - 400.0, 60.0), left = false))).contains("Use the right lane", ignoreCase = true))
         // Behind the car: a ramp it has passed.
-        assertTrue(firstLine(route(Diverge(pt(1000.0), left = false))).contains("Use the right lane"))
+        assertTrue(firstLine(route(Diverge(pt(1000.0), left = false))).contains("Use the right lane", ignoreCase = true))
     }
 
     @Test fun `walking and cycling keep their lanes`() {

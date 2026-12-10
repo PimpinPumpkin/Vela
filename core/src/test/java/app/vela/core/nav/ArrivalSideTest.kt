@@ -48,12 +48,12 @@ class ArrivalSideTest {
 
     @Test fun `the approach says the side the arrival says`() {
         val right = said(NavEngine.withArrivalSide(route(), pt(395.0, -25.0)))
-        assertTrue(right.toString(), right.any { it.endsWith("Your destination will be on the right") })
+        assertTrue(right.toString(), right.any { it.endsWith("your destination will be on the right") })
         assertTrue(right.toString(), right.none { "ahead" in it })
         assertEquals("Your destination is on the right", right.last())
         // No side known: the approach stays "ahead" and the arrival is the plain line.
         val none = said(route())
-        assertTrue(none.toString(), none.any { it.endsWith("You will arrive at your destination") })
+        assertTrue(none.toString(), none.any { it.endsWith("you will arrive at your destination") })
     }
 
     @Test fun `a pin on the road takes its side from where its address stands`() {

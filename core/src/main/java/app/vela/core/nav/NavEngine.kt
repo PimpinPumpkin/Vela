@@ -1119,7 +1119,9 @@ object NavEngine {
             val toStop = stop.atM - traveled
             if (toStop <= nearM && toStop > ARRIVE_RADIUS_M * 2) {
                 val sayM = (if (toStop >= nearM * 0.85) nearM else round10(toStop)).coerceAtLeast(10.0)
-                events += NavEvent.Speak(nav().inThen(spokenDistance(sayM, imperial), nav().stopAhead(stop.label, stopLeft)))
+                // The stop's name opens the line and keeps its capital; "your stop" does not.
+                val cue = nav().stopAhead(stop.label, stopLeft)
+                events += NavEvent.Speak(if (stop.label.isBlank()) nav().inThen(spokenDistance(sayM, imperial), cue) else nav().inThenName(spokenDistance(sayM, imperial), cue))
                 stopCuedAt = stop.atM
             }
         }

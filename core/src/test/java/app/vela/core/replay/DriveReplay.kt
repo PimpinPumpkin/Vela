@@ -262,7 +262,9 @@ object DriveReplay {
             for (s in said) when (s) {
                 is Said.Line -> {
                     val text = mask.text(s.text)
-                    val hit = pool.remove(text)
+                    // Case aside: a drive recorded before English lowered the word after "In 500
+                    // feet," said the same line with a capital.
+                    val hit = pool.indexOfFirst { it.equals(text, ignoreCase = true) }.takeIf { it >= 0 }?.let { pool.removeAt(it); true } == true
                     if (hit) same++
                     if (LANE.containsMatchIn(s.text)) lanes++
                     if (LIGHT.containsMatchIn(s.text)) lights++

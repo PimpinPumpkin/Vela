@@ -310,7 +310,7 @@ class ForkRouteNamesTest {
             st = s
             m += 25.0
         }
-        val fork = said.filter { "Keep right" in it }
+        val fork = said.filter { it.contains("Keep right", ignoreCase = true) }
         assertTrue("$said", fork.size >= 2)
         // The first line says the whole sign, the approach repeat says none of it, and the line at
         // the fork names the route.

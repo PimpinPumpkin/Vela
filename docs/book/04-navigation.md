@@ -274,6 +274,11 @@ changes. The nameless form comes from the same per-language template with the ro
 the word order stays right. Google's short steps have no template, so the voice keeps their full
 text.
 
+In English a line with a distance is one sentence: "In 500 feet, turn right onto Elm Street", "In
+500 feet, at the roundabout, take the 2nd exit". Only the words a line opens with ("Turn", "Take",
+"At", "Your" and the like) lose their capital, so a stop's name or a route number at the start
+keeps it: "In 500 feet, Davis Food Co-op will be on your right" (dial `lowerAfterDistance`).
+
 The directions name an Interstate or a named freeway by its number, as Google's do ("Merge onto
 I 80"), and a US or state route through a town by its street name
 ([chapter 11](11-drive-chrome.md#the-buttons-and-the-road-name), dial `stepsByNumber`).

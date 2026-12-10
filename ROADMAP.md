@@ -490,6 +490,9 @@ Each says what a check would look at. Take one off the list when it has been see
   (`fasterRouteLine`).
 - A speed limit drop (#857): the card, the voice and the road-ahead bar's sign at a real drop,
   and the obf route's own limits (`limit drop:` notes in a trip).
+- An English line with a distance goes on in lower case after it, "In half a mile, turn right"
+  (SPEC 9.1, `lowerAfterDistance`): unit tests. Read a drive's `S` lines, and listen that the
+  voice reads the line the same way with the small letter.
 - Highway numbers spoken: "I 280" as "I two eighty", "CA 113" as "State Route one thirteen"
   (SPEC 9.1, `SpeechText.spokenRouteNumbers`): Whisper transcripts on a desktop only. Listen on a
   phone, and through a phone's own speech engine.
