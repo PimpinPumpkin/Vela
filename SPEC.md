@@ -10966,13 +10966,13 @@ The map:
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
   would touch it.
 - During a drive, with "Road ahead bar" and "Road ahead bar on the car screen" on and the
-  overview off, the road-ahead bar (10.2) runs along the surface's left edge (`drawRouteBar`), on
+  overview off, the road-ahead bar (10.2) runs along the corner area's left edge (`drawRouteBar`), on
   the snapshots and over the live map: the phone's `RouteBar.build` model, from the route's lights,
   stop signs and cameras as the corridor draws them, the bundled plate cameras and the controller's
   limit drops (`CarBridge.limitDrops`). Its sizes are written for 160 dpi and follow the overlay
-  scale over `CarScale.UNIT`. Where the host's cards push the corner area's left edge past the
-  bar's column, it sits in the open band between them, at most from 38 to 78 percent of the
-  surface's height (`CarFraming.routeBarBounds`); else it is centered in the corner area's height.
+  scale over `CarScale.UNIT`. It is centered in the corner area's height
+  (`CarFraming.routeBarBounds`), beside the host's cards, where no card covers it: the band
+  between a turn card and an ETA card along the surface's left wall changes with the cards' heights.
 
 
 ### 10.7 Street View

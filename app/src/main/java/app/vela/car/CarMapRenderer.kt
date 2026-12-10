@@ -2683,7 +2683,7 @@ class CarMapRenderer(
         runCatching { drawRouteBar(canvas) }
     }
 
-    /** The road-ahead bar along the left edge of the car surface: traffic congestion bands, traffic
+    /** The road-ahead bar along the left edge of the corner area: traffic congestion bands, traffic
      *  lights and stop signs on the track, and round icon badges for cameras, rail crossings, humps
      *  and sharp limit drops. */
     private fun drawRouteBar(canvas: Canvas) {
@@ -2712,19 +2712,10 @@ class CarMapRenderer(
         val badgeD = 28f * k
         val badgeR = badgeD * 0.5f
         val miniH = 18f * k
-        // Anchor horizontally to the surface's left edge rather than safeArea().left: in
-        // full-screen Android Auto the turn card (top-left) and ETA card (bottom-left) push
-        // safeArea().left to the right of their column near the middle of the screen, while the
-        // vertical band between them along the left wall is open.
-        val leftX = 12f * k
-        val leftColumn = vis.left > leftX + trackColW + badgeD
-        val (topY, botY) = CarFraming.routeBarBounds(
-            visTop = vis.top.toFloat(),
-            visBottom = vis.bottom.toFloat(),
-            surfaceHeight = height,
-            k = k,
-            leftColumn = leftColumn,
-        ) ?: return
+        // Inside the corner area, beside the host's cards: no card covers it there, whatever
+        // height the turn card grows to ([CarFraming.routeBarBounds]).
+        val leftX = vis.left + 12f * k
+        val (topY, botY) = CarFraming.routeBarBounds(vis.top.toFloat(), vis.bottom.toFloat(), k) ?: return
         val trackCx = leftX + trackColW * 0.5f
         val badgeCx = leftX + trackColW + 3f * k + badgeR
 
@@ -2741,7 +2732,7 @@ class CarMapRenderer(
             val tw = routeBarLabelPaint.measureText(distText)
             val padX = 6f * k
             val pillW = tw + 2f * padX
-            val pillLeft = (trackCx - pillW * 0.5f).coerceAtLeast(4f * k)
+            val pillLeft = (trackCx - pillW * 0.5f).coerceAtLeast(vis.left + 4f * k)
             val pillCx = pillLeft + pillW * 0.5f
             val cy = topY + 12f * k
             routeBarTrackPaint.color = if (night) COLOR_RB_LABEL_BG_NIGHT else COLOR_RB_LABEL_BG_DAY
