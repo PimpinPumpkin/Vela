@@ -11627,6 +11627,14 @@ prints. Text with spaces goes in single quotes inside the one string passed to `
 phone's shell splits it. `scripts/dev-command.sh [-p package] <command> [text]` does the quoting
 and prints the answer.
 
+`scripts/devtools-mcp.py` is a local MCP server (stdio, Python 3 and adb, no other dependency)
+that gives an AI agent these commands, the tuning dials (`debug.vela.tune.<key>`), Gearslip's
+debug-build commands (its `docs/DEBUGGING.md`), a picture of the car screen and taps on it
+(`screencap -d` and `input -d` on the projection display), and logcat for chosen tags:
+`claude mcp add vela-dev -- python3 scripts/devtools-mcp.py`. Nothing in it reaches the network.
+The car screen's picture shows where the phone is, and so does `VelaSpeak`: CLAUDE.md, Location
+hygiene.
+
 The gate: `DevCommandReceiver` is exported with `android:permission="android.permission.DUMP"`,
 which the adb shell holds and an installed app gets only from adb or the system image. It also
 answers nothing and acts on nothing unless `devCommands` is 1 (11.5), a property only adb can
