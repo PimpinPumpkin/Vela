@@ -211,7 +211,10 @@ a fling. A parked car, or a map left alone, draws nothing. The easing is the sna
 share of the gap per 70 ms tick, taken in time so that a 60 Hz frame follows the same curve. A
 jump, such as a zoom button, recenter or a new preview, glides over 350 ms instead of snapping.
 The map runs at the car display's rate, at most 60 frames a second, and at 30 while the phone is
-hot.
+hot. That display is Vela's own, made on the host's surface, and it reports 60 Hz whatever the
+host sends the car. Gearslip over Wi-Fi sends 30 frames a second, so a map drawn at 55 reaches
+the car unevenly. Nothing an app can read tells such a host apart, so the `carFrameCap` dial
+([SPEC 11.5](../../SPEC.md)) holds the map to a lower rate when set, and is unset by default.
 
 If the live map cannot draw, the rest of the session uses snapshots: when building it throws, when
 it has drawn no frame six seconds after it started (longer while the style still loads), or when

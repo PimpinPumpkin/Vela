@@ -144,8 +144,20 @@ internal object CarLiveMath {
     fun frameDue(frameNs: Long, lastNs: Long, capFps: Int): Boolean =
         lastNs == 0L || frameNs - lastNs >= (0.9e9 / capFps.coerceAtLeast(1)).toLong()
 
-    /** The map's frame cap: the car display's rate, at most 60, at least 30. */
-    fun capFor(displayHz: Float): Int = if (displayHz.isNaN() || displayHz <= 0f) 60 else displayHz.toInt().coerceIn(30, 60)
+    /**
+     * The map's frame cap: the car display's rate, at most 60, at least 30. A [tuned] cap above 0
+     * (the `carFrameCap` dial) holds it lower, between [FRAME_CAP_MIN] and 60: a host can send the
+     * car fewer frames than the display it lends reports (Gearslip over Wi-Fi sends 30 of a
+     * display that reports 60), and a map drawn at 55 then reaches the car unevenly.
+     */
+    fun capFor(displayHz: Float, tuned: Double = 0.0): Int {
+        val display = if (displayHz.isNaN() || displayHz <= 0f) 60 else displayHz.toInt().coerceIn(30, 60)
+        if (tuned.isNaN() || tuned <= 0.0) return display
+        return minOf(display, Math.round(tuned).toInt().coerceIn(FRAME_CAP_MIN, 60))
+    }
+
+    /** The least frame cap the dial can set. */
+    const val FRAME_CAP_MIN = 15
 
     /**
      * Where the cut piece starts: [start] while the cut [cutM] is on it with [PIECE_AHEAD_MIN_M]

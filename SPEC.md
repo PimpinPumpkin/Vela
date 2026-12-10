@@ -10443,8 +10443,15 @@ The map:
     the presentation and the display.
 - A frame loop on the main thread's `Choreographer` steps the renderer (`liveFrame`) and moves the
   camera with `moveCamera` when it changed (`CarCam.near`). It steps at no more than the cap, the
-  display's rate held between 30 and 60 (`CarLiveMath.capFor`) and 30 while the phone is hot
-  (`HeatCap`), which also goes to `MapView.setMaximumFps`. It stops after `IDLE_FRAMES` (3) frames
+  display's rate held between 30 and 60 (`CarLiveMath.capFor`), lower when the `carFrameCap`
+  dial (11.5) sets one, and 30 while the phone is hot (`HeatCap`), which also goes to
+  `MapView.setMaximumFps`. The display is Vela's own `VirtualDisplay` on the host's surface, and
+  it reports 60 Hz whatever the host sends the car. Gearslip over Wi-Fi encodes the car's screen
+  at 30 frames a second and hints the rate on the surface it lends (`Surface.setFrameRate`), which
+  no app can read back; the host's package says nothing either, since over a cable it can send
+  60. So no 30 fps host is detected and the cap stays the display's unless the dial sets one: a
+  map drawn at 55 frames a second into a 30 frame stream reaches the car unevenly. The log line
+  at each new display names its rate and the cap. It stops after `IDLE_FRAMES` (3) frames
   with nothing moved, set or gliding; a fix, a state change, a gesture or a new surface wakes it,
   so a parked map draws nothing. The overlay view draws again on a wake, when the arrow moves
   0.3 px or turns 0.3 degrees on the screen, and on each camera move while the preview's bubbles or
@@ -11091,6 +11098,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
 | `carDriveAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | a drive on the car screen with no phone navigation controller gets the speeding and camera alerts along its route from the car's fixes (4.7, Alerts from the fixes); 0 leaves it with none |
+| `carFrameCap` | 0 | 0, or 15 to 60 | remote+adb | `CarLiveMap.kt` | the live car map's frame cap, frames a second (10.6, The map); 0 takes the car display's rate (30 to 60), and a cap below it holds the map there, for a host that sends the car fewer frames than its display reports. Read at each new car surface |
 | `carLiveMap` | 1 | switch | remote+adb | `CarMapRenderer.kt` | the car screen's map is the live `MapView` (10.6); 0 draws it with snapshots. Read at each new car surface |
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |

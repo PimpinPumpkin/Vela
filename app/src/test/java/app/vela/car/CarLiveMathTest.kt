@@ -94,6 +94,16 @@ class CarLiveMathTest {
         assertEquals(60, CarLiveMath.capFor(Float.NaN))
     }
 
+    @Test fun `the dial holds the cap lower, never higher than the display`() {
+        assertEquals(30, CarLiveMath.capFor(60f, 30.0))
+        assertEquals(60, CarLiveMath.capFor(60f, 0.0))
+        assertEquals(30, CarLiveMath.capFor(30f, 45.0))
+        assertEquals(60, CarLiveMath.capFor(60f, 90.0))
+        assertEquals(CarLiveMath.FRAME_CAP_MIN, CarLiveMath.capFor(60f, 5.0))
+        assertEquals(60, CarLiveMath.capFor(60f, -1.0))
+        assertEquals(60, CarLiveMath.capFor(60f, Double.NaN))
+    }
+
     @Test fun `the piece holds while the cut is on it and moves on near its end`() {
         val total = 5_000.0
         val first = CarLiveMath.pieceStart(100.0, Double.NaN, total)

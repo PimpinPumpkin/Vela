@@ -737,6 +737,10 @@ Each says what a check would look at. Take one off the list when it has been see
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the
   left. Not seen with Gearslip's cards along the bottom, on Android Auto, or on a real head unit.
+- The car map's frame cap dial (`carFrameCap`, SPEC 11.5), unset by default: whether 30 makes a
+  drive through Gearslip over Wi-Fi smooth on a real head unit, and whether a cap in step with
+  the encoder needs more than the cap. Checked on an emulator only: the log's cap and the frame
+  rate under it.
 - The phone's 3D icons on the car map (SPEC 10.6, `PuckModels.create`): the car, UFO, ship and duck
   drawn from the tilt on the live map and on snapshots, the duck's late renders drawing the map
   again. Seen in Gearslip's car preview on an emulator. Not seen on snapshots, on a real head

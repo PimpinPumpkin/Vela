@@ -292,11 +292,14 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             ?: error("no virtual display")
         display = vd
         target = s
-        cap = CarLiveMath.capFor(vd.display.refreshRate)
+        // The display reports 60 Hz whatever the host sends the car; the dial holds the map to a
+        // host's real rate (CarLiveMath.capFor).
+        val hz = vd.display.refreshRate
+        cap = CarLiveMath.capFor(hz, app.vela.ui.AppTune.value("carFrameCap", 0.0))
         memory = app.vela.ui.MemoryPressure.register { level ->
             if (app.vela.ui.MemoryPressure.isSevere(level)) runCatching { mapView?.onLowMemory() }
         }
-        Log.i(TAG, "live car map on a ${w}x$h display at $dpi dpi, $cap fps cap")
+        Log.i(TAG, "live car map on a ${w}x$h display at $dpi dpi and ${hz.toInt()} Hz, $cap fps cap")
         buildPresentation(vd)
     }
 
