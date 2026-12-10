@@ -325,7 +325,10 @@ in and out as they show and hide, and a route framed against it would sit under 
 once they came back. The zoom fits the box into that area with a fifth to spare
 (`CarFraming.fitZoom`), from the area's own size, so a small screen with a wide card still shows
 the whole route. When the area changes size, as when the route list replaces its loading state,
-the view is framed again. The preview frames every route offered, not the picked one alone.
+the view is framed again. The preview frames every route offered, not the picked one alone,
+and only while its screen is up: Android Auto calls the route list's selection listener after
+the drive screen has replaced the preview, and acting on it would keep the drive and its arrival
+in the preview's framing.
 Following again, the map takes back the zoom it had before the framing. The speed badge and the
 credit go in the stable area, because on a tall screen the map buttons stack
 over a corner of the visible area. Meters per pixel use MapLibre's 512 px tiles (78271.517 at

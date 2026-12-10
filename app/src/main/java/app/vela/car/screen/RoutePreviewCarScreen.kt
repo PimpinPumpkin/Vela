@@ -55,8 +55,11 @@ class RoutePreviewCarScreen(
         showSelected(renderer)
     }
 
-    /** The selected route framed in blue, the other listed routes in gray under it. */
+    /** The selected route framed in blue, the other listed routes in gray under it, only while this
+     *  screen is started. The host calls the route list's selection listener after the drive screen
+     *  has replaced this one, and a preview set then would hold the drive in its framing. */
     private fun showSelected(renderer: app.vela.car.CarMapRenderer) {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
         val shown = routes.take(3)
         renderer.showPreview(shown.getOrNull(selected), shown.filterIndexed { i, _ -> i != selected })
     }

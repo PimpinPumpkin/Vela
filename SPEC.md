@@ -10150,6 +10150,10 @@ car does not gray Vela out while in gear.
   `RoutingPrefs`, `CarLanes` and `Traffic`). That is six rows, the car library's default list
   limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. The route preview passes
   the `RoutingPrefs` avoids to `directions`.
+- The route preview frames its routes on the map (`showSelected`) only while its screen is
+  started. The host calls the route list's `OnSelectedListener` after the drive screen has
+  replaced the preview; acting on it would hold the drive in the preview's framing, zoomed out
+  and north up, and draw the preview's routes and time bubbles again at the arrival.
 - The landing opens on the map alone, as Google Maps' car screen does: a `NavigationTemplate`
   with no navigation info, its strip Search (titled), a list button, Saved and Settings, its map
   strip recenter and zoom. The renderer is in its landing mode (`setDriveScreen`): the speed badge
