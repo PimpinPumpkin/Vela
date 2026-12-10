@@ -6192,7 +6192,7 @@ when the feature ids match. Two requests at most.
   "pho"); one marked as a store number ("#4521", "Store 12") is not. Davis to Sacramento on I-80, places in the route corridor before and after: without
   that test "boba" kept 2 of 34, "tacos" 7 of 45, "ramen" 10 of 41, "pho" 4 of 15; with it, all of
   them. "Chevron" (13 of 18) and "CVS" (8 of 9) narrow either way. A quick-category chip's query
-  skips the filter (`QuickCategories.isChipQuery`): it is a kind of place by construction.
+  or key skips the filter (`QuickCategories.isChipQuery`): it is a kind of place by construction.
 - A search along a route prices its places (`AlongRouteDetour`, `MapDataSource.detourAlongRoute`):
   one OSRM `table` request on the FOSSGIS car backend for up to `MAX_PLACES` (30) of the places the
   corridor kept. Each place gets two anchors on the route, `ANCHOR_M` (3,000 m) before and after
@@ -6214,12 +6214,15 @@ when the feature ids match. Two requests at most.
   and `all()` what the rows show, the arranged list less the chips switched off
   (`QuickChipsPref`, keys `quick_chips_order` and `quick_chips_hidden` in `vela_settings`). A
   chip is keyed by its English query, never its position; the fuel chip's key is `Gas station`
-  whatever region word its query uses. The order rule is `QuickChipOrder.arrange`: the saved
+  whatever region word its query uses, and the groceries chip's is `Groceries` while it asks
+  "Grocery store", Google's category name. Google ranks "Groceries" across the town whatever the
+  window, and a store beside the user can miss every page, the nearby one included; it ranks
+  "Grocery store" around the window. The order rule is `QuickChipOrder.arrange`: the saved
   keys first, in their order, then every other chip in its default place; a saved key with no
   chip is skipped. With a saved order, a chip that returns (Bars after "Hide adult categories"
   goes off) or arrives with an update takes the end; with no saved order (only switches
-  changed) it sits in its default place. `homeNameHits` tests a typed query against the catalog, so a chip switched off is
-  still a category when typed.
+  changed) it sits in its default place. `homeNameHits` tests a typed query against the catalog's
+  queries and keys (`isChipQuery`), so a chip switched off is still a category when typed.
 - The camera frames the first `SEARCH_FIT_LEAD` (12) results of a search around the area
   searched (`ResultsFit.search`, issue #1030). The anchor is the user's fix when it is inside the
   view, else the view's center. Every result within `NEAR_M` (40 km) or half the view's height of

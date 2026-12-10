@@ -20,7 +20,7 @@ import app.vela.R
 object QuickCategories {
     /** [key] names the chip in the saved order and hidden set: the query, except for the fuel
      *  chip, whose query says "Petrol station" in some regions and would not match its own
-     *  saved key after a language change. */
+     *  saved key after a language change, and the groceries chip ([GROCERIES_KEY]). */
     data class Chip(val label: Int, val query: String, val icon: ImageVector, val key: String = query)
 
     const val FUEL_KEY = "Gas station"
@@ -28,18 +28,23 @@ object QuickCategories {
     /** Every chip, most-used first, long tail at the end. Bars is left out while "Hide adult
      *  categories" is on: that filter drops every bar result, so the chip could only come back
      *  empty. Reading [HideAdult.on] here keeps the rows in step when the setting flips. */
-    /** Whether [query] is a chip's own query: a kind of place by construction, so a search along
-     *  a route never reads it as a name (`QueryNameFilter`). */
+    /** Whether [query] is a chip's own query or key: a kind of place by construction, so a search
+     *  along a route never reads it as a name (`QueryNameFilter`). */
     fun isChipQuery(query: String): Boolean {
         val q = query.trim()
-        return catalog().any { it.query.equals(q, ignoreCase = true) } || q.equals(FUEL_KEY, ignoreCase = true)
+        return catalog().any { it.query.equals(q, ignoreCase = true) || it.key.equals(q, ignoreCase = true) }
     }
+
+    /** The groceries chip's key, from when it asked "Groceries". It asks Google's category name,
+     *  "Grocery store": Google ranks "Groceries" across the town whatever the window, and the
+     *  store beside the user can miss every page (SPEC 5.6). */
+    const val GROCERIES_KEY = "Groceries"
 
     fun catalog(): List<Chip> = listOfNotNull(
         Chip(R.string.cat_restaurants, "Restaurants", Sym.Restaurant),
         Chip(R.string.cat_coffee, "Coffee", Sym.LocalCafe),
         Chip(R.string.cat_gas, CategoryQuery.fuel(), Sym.LocalGasStation, key = FUEL_KEY),
-        Chip(R.string.cat_groceries, "Groceries", Sym.LocalGroceryStore),
+        Chip(R.string.cat_groceries, "Grocery store", Sym.LocalGroceryStore, key = GROCERIES_KEY),
         Chip(R.string.cat_things_to_do, "Things to do", Sym.Attractions),
         Chip(R.string.cat_hotels, "Hotels", Sym.Hotel),
         if (HideAdult.on.value) null else Chip(R.string.cat_bars, "Bars", Sym.LocalBar),

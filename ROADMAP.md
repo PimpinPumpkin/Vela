@@ -685,6 +685,8 @@ Each says what a check would look at. Take one off the list when it has been see
   `dpadReadable`): seen on an emulator in D-pad mode. On a keypad phone, and in the guidance pane.
 - Ending transit guidance right after starting it, which crashed before.
 - UK fuel prices on a phone in the UK.
+- The Groceries chip asking "Grocery store" (#1038, SPEC 5.6): in a dense city on a phone, the
+  store nearest the user near the top, at a close zoom and a wide one.
 
 #### Lists, backups and imports
 

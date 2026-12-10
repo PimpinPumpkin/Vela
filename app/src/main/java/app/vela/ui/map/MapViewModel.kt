@@ -2499,7 +2499,7 @@ class MapViewModel @Inject constructor(
         val query = q.trim()
         if (query.length < 4 || app.vela.core.data.OfflineAddressStore.looksLikeAddress(query)) return emptyList()
         // The whole catalog: a chip switched off the rows is still a category when typed.
-        if (app.vela.ui.QuickCategories.catalog().any { it.query.equals(query, ignoreCase = true) }) return emptyList()
+        if (app.vela.ui.QuickCategories.isChipQuery(query)) return emptyList()
         // The Open now default's wording is only ever a kind of place's (#1027).
         if (_state.value.openNowAuto?.let { openNowAsked(it) == query } == true) return emptyList()
         fun named(p: Place) = app.vela.core.util.PlaceNames.match(p.name, query).let {

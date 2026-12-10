@@ -653,7 +653,7 @@ in-nav search puts Gas and EV charging first (`forDrive`).
 
 Settings > Search > Quick search buttons changes which show and in what order, everywhere at
 once: a switch per chip and a handle to drag it up or down, with Reset to default. The choice is
-stored by the chip's English query (`QuickChipsPref`), so it survives a language change and an
+stored by the chip's fixed English key (`QuickChipsPref`), so it survives a language change and an
 update that adds a chip, which lands at the end of a saved order and in its own place when only
 the switches were changed. On the map the row ends with a More chip that
 lists every chip, the switched-off ones included, and a pick runs that search. A chip switched
@@ -662,7 +662,10 @@ off still works when its words are typed. Custom chips of the user's own are not
 
 Each chip sends a fixed English query, which Google understands in any locale and the offline
 store expands. Only the label is translated. The fuel chip sends "Petrol station" in regions
-whose English says petrol. Bars is removed while "Hide adult categories" is on, since that
+whose English says petrol. The Groceries chip sends "Grocery store", Google's category name, and
+keeps "Groceries" as its stored key: Google ranks the word "Groceries" across the town whatever
+the map shows, and a store a block away can be on none of the pages, while "Grocery store" is
+ranked around the view. Bars is removed while "Hide adult categories" is on, since that
 filter would empty it. A new chip's query must be one the offline store can expand, or the chip
 finds nothing offline.
 
