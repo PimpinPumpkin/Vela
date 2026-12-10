@@ -45,11 +45,14 @@ object SpeechText {
      * synth can splice a short beat there (Piper reads straight through commas otherwise, running
      * "In a quarter mile, turn right" together). Requires the space, so a grouped number like "1,000"
      * (comma-digit, no space) is never split. A `;` is always a break; a `,` is too (nav commas are
-     * clause boundaries). Single-fragment inputs return unchanged.
+     * clause boundaries), except before "toward" while [towardJoin] is on. Single-fragment inputs
+     * return unchanged.
      */
     fun splitClauses(text: String): List<String> {
         if (text.length < 2) return listOf(text)
-        val cuts = CLAUSE_BREAK.findAll(text).map { it.range.last + 1 }.toList()
+        val join = towardJoin()
+        val cuts = CLAUSE_BREAK.findAll(text).map { it.range.last + 1 }
+            .filterNot { join && opensWith(text, it, "toward") }.toList()
         if (cuts.isEmpty()) return listOf(text)
         val parts = ArrayList<String>(cuts.size + 1)
         var start = 0
@@ -57,6 +60,16 @@ object SpeechText {
         parts.add(text.substring(start).trim())
         return parts.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
     }
+
+    /** The comma `expandForSpeech` puts before "toward" stays inside the phrase, so the voice says
+     *  the pause in the same pass. A phrase that opened with "toward" lost its first consonant
+     *  (heard as "Ford", SPEC 9.1). Dial `towardJoin`, off by default: 0 makes "toward ..." a phrase of its own. */
+    fun towardJoin(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("towardJoin", 0.0) >= 0.5
+
+    /** [word] starts at [at] in [text] as a whole word, in any case. */
+    private fun opensWith(text: String, at: Int, word: String): Boolean =
+        text.regionMatches(at, word, 0, word.length, ignoreCase = true) &&
+            text.getOrNull(at + word.length)?.isLetter() != true
 
     /**
      * The speakable fragments of [text], each tagged with the SILENCE (seconds) to splice AFTER it:

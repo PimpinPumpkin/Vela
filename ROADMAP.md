@@ -448,6 +448,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Guidance and the voice
 
+- With the dial `towardJoin` at 1, the neural voice says a sign's "toward" inside the phrase before
+  it, after the comma, instead of as a phrase of its own (SPEC 9.1): on fixture lines Whisper
+  misheard "toward" in 5 of 56 renders against 34 of 56. Off by default. A check: a drive with
+  exits that have signs, `setprop debug.vela.tune.towardJoin 1`, listening for "toward" and for
+  the first word of a line that is not prepared ahead coming late; then decide the default.
 - A freeway exit's two-mile line after a long stretch and its first line at half a mile (SPEC
   4.6, `earlyLine`, `EXIT_FAR_M`): seen on an emulator only.
 - The far line holding its band while the car slows for traffic before a step (SPEC 4.6,

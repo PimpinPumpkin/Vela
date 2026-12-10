@@ -8948,7 +8948,11 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   were misheard with eSpeak and 11 of 57 with CMUdict (Covell fixed, the rest plosives lost).
   "toward" opening the clause `expandForSpeech` splits off was misheard in 12 of 21 renders, and
   CMUdict's "tord" in 20 of 21: the voice softens a fragment's first plosive whatever the
-  phonemes say.
+  phonemes say. Over the seven fixture "toward" lines, eight renders each with the arms taking
+  turns, "toward" was misheard in 34 of 56 renders as a phrase of its own, 5 of 56 with the
+  comma kept inside one phrase (`towardJoin`), and 4 of 56 with no comma, where four renders ran
+  "East toward" together as "eastward". The phrase with the comma keeps the beat: 4.23 s a line
+  on average against 4.33 s split and 3.80 s with no comma.
 - Two threads: the `piper-tts` worker renders (spoken lines and prepared ones, one engine call at
   a time) and `piper-say` plays the spoken lines in the order asked and owns the `AudioTrack`.
   A line whose audio was prepared goes straight to `piper-say` and never waits for the worker; a
@@ -9040,7 +9044,9 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   "zero" ("zero thirty"). A new spoken string with numbers, units or punctuation needs the same
   look, and a test.
 - `expandForSpeech` (English) puts a comma before " toward " and speaks route refs written with
-  a space or a hyphen. Only the spoken text changes: the banner, the road pill and the car
+  a space or a hyphen. With the dial `towardJoin` at 1 the neural voice says that comma inside
+  the phrase (`SpeechText.splitClauses`) instead of starting a phrase at "toward": a phrase that
+  opens with "toward" loses its first consonant ("Ford"). Only the spoken text changes: the banner, the road pill and the car
   screen keep "I 280" and "CA 113". An Interstate is the letter I and its number everywhere, as
   Google says it, written "eye" for the voice ("eye 80", "eye two eighty"): eSpeak reads a lone
   "I" as the unstressed pronoun and "eye" as the stressed letter. Before an Interstate "toward"
@@ -11179,6 +11185,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `takeoutGapMs` | 400 | 250 to 5000 | remote+adb | `MapAskDials.kt` | gap between two Google lookups of a Takeout import |
 | `tileGoogleKeepClearM` | 150 (`LineNamer.GOOGLE_KEEP_CLEAR_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters from every other step of the tiles such a keep must be |
 | `tileGoogleKeeps` | 1 | switch | remote+adb | `NamingDials.kt` | the tiles say Google's keep or slight turn where one highway hands over to another with no link road and too little bend for a turn (4.2, LineNamer); 0 leaves such a split unsaid |
+| `towardJoin` | 0 | switch | remote+adb | `SpeechText.kt` | 1 keeps the comma before "toward" inside the neural voice's phrase; 0 makes "toward ..." a phrase of its own (9.1) |
 | `trafficHeavyDelaySec` | 300 (`TrafficGrade.HEAVY_DELAY_S`) | 0 to 1800, not under `trafficModerateDelaySec` | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.4 times its typical time, for a red time and "heavy traffic" (4.2, Traffic grade) |
 | `trafficHoldM` | 1500 (`TrafficHold.NEAR_M`) | 0 to 5000 | remote+adb | `RecheckDials.kt` | how far ahead of the car a re-check's traffic is held instead of replaced (4.6); 0 turns the hold off |
 | `trafficModerateDelaySec` | 120 (`TrafficGrade.MODERATE_DELAY_S`) | 0 to 900 | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.15 times its typical time, for an amber time and "moderate traffic" (4.2, Traffic grade) |

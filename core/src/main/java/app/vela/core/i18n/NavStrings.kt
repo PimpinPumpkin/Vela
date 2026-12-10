@@ -548,16 +548,14 @@ object EnNavStrings : NavStrings {
         if (app.vela.core.config.CalibrationStore.latest.tune("letterRouteJoin", 1.0) >= 0.5) {
             s = EN_LETTER_ROUTE.replace(s) { it.groupValues[1] + it.groupValues[2] }
         }
-        // Break the maneuver clause off the sign destination with a comma before " toward ":
-        // espeak's G2P is context-sensitive, and on a full "take the ramp toward Woodland" it
-        // mis-voweled "take" to "tyke" — chopping "toward Woodland" made it correct (user
-        // 2026-07-11). The comma is a fragment boundary (see SpeechText.speechFragments), so the
-        // model phonemizes "take the ramp" in isolation, where it's right, and reads the
-        // destination as its own beat (Google pauses there too). "toward" only appears on ramp/
-        // exit/highway-sign steps, so plain turns ("... onto Main St") are untouched. Not before an
-        // Interstate: a clause that opens with "toward" loses its first sound, and the I after it
-        // ran into it ("toward I 80" heard as "or die 80"). Said in one breath with the clause
-        // before it, "toward eye 80" is heard (SPEC 9.1 has the counts).
+        // A comma before " toward " gives the sign destination its own beat, as Google pauses
+        // there, and ends espeak's clause after "take the ramp": read through to the destination,
+        // "take" came out as "tyke". The voice says the comma inside the phrase
+        // (SpeechText.splitClauses, dial towardJoin): a phrase that opens with "toward" loses its
+        // first sound. "toward" only appears on ramp, exit and highway-sign steps, so plain turns
+        // ("... onto Main St") are untouched. Not before an Interstate: the I after the comma ran
+        // into it ("toward I 80" heard as "or die 80"), and "toward eye 80" with no comma is heard
+        // (SPEC 9.1 has the counts).
         s = (if (eye) EN_TOWARD_NOT_INTERSTATE else EN_TOWARD).replace(s, ", toward ")
         // On a UK phone a numbered exit is its junction, as the signs number it and Google's UK
         // steps say it ("At junction 9, exit toward Gatwick").

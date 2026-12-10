@@ -186,6 +186,9 @@ out at a crawl.
   Follow signs for Sacramento and South Lake Tahoe". A fork toward a route keeps it in the line.
 - A turn with no street name right after a short ramp is the ramp splitting, said "Keep right"
   or "Keep left", not "Turn right".
+- With the dial `towardJoin` on, Vela's own voice pauses briefly before a sign's "toward",
+  inside one phrase. Said as a phrase of its own, "toward" lost its first sound and was heard as
+  "Ford" (SPEC 9.1 has the counts).
 - In English an approach repeat for the same step drops the sign's "toward ..." tail. The line
   at a ramp, fork or keep names the first route on its sign again ("Keep right toward US
   50 East"), because that is where the choice is made and the banner shows it.
