@@ -10473,10 +10473,17 @@ car does not gray Vela out while in gear.
   draws its lanes only within the phone's speed-scaled gate (`TurnCard.laneShowM`: `LANE_SHOW_M`,
   800 m, or 30 s of travel at the speed the car map shows, `CarMapRenderer.shownSpeedMps`, about
   1 km at 75 mph), so the two cards in one car change together. The road you are on is a pill the car map
-  draws centered on the bottom of the corner area (the visible part of the stable area, below), level with the speed badge (`drawRoadName`,
-  `CarRoadName`: the phone pill's `roadLabelAt` rule, shortened, white or #303134 by day or night,
-  off when the phone's road label is off; where it would touch the arrow's drawn box it moves to
-  the side of the arrow with more room). Street names can end in an ellipsis. A route number can
+  draws centered on the bottom of the corner area (the visible part of the stable area, below), under the
+  arrow, as Google's car map names the road under its car (`drawRoadName`, `CarRoadName`: the phone
+  pill's `roadLabelAt` rule, shortened, white or #303134 by day or night, off when the phone's road
+  label is off). Its bottom is `PILL_LEVEL` (33 px) times the overlay scale up, level with the speed
+  badge. Where that would touch the arrow's square (`PUCK_PX` at the overlay scale and the Arrow size,
+  centered on the arrow's point: the flat arrow's box at any tilt, and a 3D model's box), it drops
+  to `PILL_GAP` (8 px) under the square, down to `PILL_MIN` (4 px) off the bottom
+  (`CarLiveMath.pillUnderBottom`), and a drive's arrow row leaves it that room (The map, below).
+  Tested against the square, the pill keeps its place while the tilt eases. Where it still does
+  not fit, or the credit would push it back up onto the arrow, and it touches the drawn arrow, it
+  moves to the side of the arrow with more room. Street names can end in an ellipsis. A route number can
   shift left of center, up to the 16 px margin, to fit whole without covering the speed corner.
   At either position the pill can close the gap between a known route prefix and its number,
   then show one complete sign from a list of known signs. A signed direction stays separate
@@ -10860,7 +10867,19 @@ The map:
   sets it again at once when the car is already moving. Heading-up, the camera bearing is the
   heading, the tilt is `CarFraming.NAV_TILT_DEG` (55) and the arrow sits at `PUCK_DOWN` (0.86) of
   the visible area's height, as low as Google Maps keeps its car on the same screen (about 0.9 at
-  1280 by 720, drive and landing alike), so more of the road ahead shows. Otherwise the view is north-up, flat and centered on the arrow.
+  1280 by 720, drive and landing alike), so more of the road ahead shows. In a drive with the road
+  pill on, the arrow rises off that row to leave the pill room under it, down to the corner area's
+  bottom: half the arrow's square, then `PILL_GAP` (8), `PILL_H` (46) and `PILL_LOW` (10) px times
+  the overlay scale (`CarLiveMath.puckRowY`), 68 px at 160 dpi. `PILL_MIN` is 6 px at scale 1
+  below `PILL_LOW`, so an arrow drawn a few pixels below its row keeps the pill under it. The arrow rises
+  no higher than `PUCK_DOWN_MIN` (0.80) of the way down, where Google's car sits on an 800 by 480
+  screen (73 px above the map's bottom at 800 by 480, 1280 by 720 and 1920 by 720 on the Desktop
+  Head Unit at the Davis fixture); on a map shorter than the room over 0.20 (342 px at 160 dpi
+  with the normal arrow, 417 px with the XL one), it keeps its row and the pill goes beside it.
+  On Gearslip's preview the arrow rises 11 px at 800 by 480 and 160 dpi (a 412 px visible area)
+  and 16 px at 1920 by 720 and 240 dpi (618 px); at 1280 by 720 and 160 dpi and 720 by 825 and
+  120 dpi it keeps its row and the pill its level place. The room is kept for the whole drive, whether a road name is known or not, so the arrow
+  does not move when one comes and goes. Otherwise the view is north-up, flat and centered on the arrow.
 - Zoom follows speed whenever the view follows a moving car, drive or not: `CarFraming.navZoom`,
   `ZOOM_NEAR` (17.2) at rest to `ZOOM_FAR` (15.0) at `ZOOM_FAR_KMH` (110) and above, a straight
   line between. In a drive with the phone's "Zoom to the next turn" on, the zoom is the lesser of

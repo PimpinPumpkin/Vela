@@ -81,6 +81,36 @@ internal object CarLiveMath {
         if (right <= credit[0] - gap || left >= credit[2] + gap || bottom <= credit[1] - gap || top >= credit[3] + gap) bottom
         else credit[1] - gap
 
+    /**
+     * The arrow's row, in surface pixels, in a heading-up view of the visible area [visTop] to
+     * [visBottom]: [CarMapRenderer.PUCK_DOWN] of the way down, raised to leave [room] px under it
+     * to [areaBottom], the corner area's bottom, where the road pill goes. It rises no higher than
+     * [CarMapRenderer.PUCK_DOWN_MIN] of the way down: on a map too short for that the arrow keeps
+     * its row and the pill goes beside it. A [room] of 0 is no pill.
+     */
+    fun puckRowY(visTop: Double, visBottom: Double, areaBottom: Double, room: Double): Double {
+        val h = visBottom - visTop
+        val row = visTop + h * CarMapRenderer.PUCK_DOWN
+        if (room <= 0.0) return row
+        val fit = areaBottom - room
+        return when {
+            fit >= row -> row
+            fit >= visTop + h * CarMapRenderer.PUCK_DOWN_MIN -> fit
+            else -> row
+        }
+    }
+
+    /**
+     * The road pill's bottom when it sits under the arrow: [levelBottom], level with the speed
+     * badge, when that leaves [gap] under the arrow's square (centered on [arrowY], [arrowHalf]
+     * each way), else lower, just clear of it. NaN when a pill [pillH] tall would have to go below
+     * [lowBottom] to clear it.
+     */
+    fun pillUnderBottom(arrowY: Float, arrowHalf: Float, gap: Float, pillH: Float, levelBottom: Float, lowBottom: Float): Float {
+        val bottom = maxOf(levelBottom, arrowY + arrowHalf + gap + pillH)
+        return if (bottom <= lowBottom) bottom else Float.NaN
+    }
+
     /** The zoom a pinch is held in. */
     const val PINCH_ZOOM_MIN = 2.0
     const val PINCH_ZOOM_MAX = 20.0

@@ -363,7 +363,9 @@ or moving, and with no route elsewhere once the smoothed speed passes `DRIVE_LAT
 with a course known. The latch holds through a red light and lets go when the follow ends.
 Heading-up, the camera turns onto the arrow's heading, tilts to 55 degrees and puts the arrow
 `PUCK_DOWN` (0.86) of the way down, about where Google Maps keeps its car, so more road shows
-ahead. On the list card, after a pan, with the phone's "Keep north up" on, and with no route
+ahead. In a drive on a short screen the arrow rises just enough to leave the road pill room
+under it, never above 0.80 of the way down, where Google's car sits on an 800 by 480 screen.
+On the list card, after a pan, with the phone's "Keep north up" on, and with no route
 while its "Turn the map as you drive" is off, the view is north up, flat and centered on the
 arrow, which still turns with the car. The camera's bearing and tilt ease in, so the switch rotates the map rather than
 snapping it.
@@ -535,8 +537,11 @@ session's place list is not allowed on that display and crashes the app there.
   at 75 mph). The turn after it shows as "then" only by the phone's rule (`thenShown`): it follows
   within 500 m and the first turn is within that same distance. After a roundabout it is the turn
   past the roundabout's own exit step, which would read as a second roundabout. The road you are
-  on is a pill at the bottom of the car map, by the phone pill's rule. Where it would touch the
-  arrow it moves to the side of the arrow with more room. On a narrow map the pill makes room for
+  on is a pill at the bottom of the car map, under the arrow, by the phone pill's rule; Google's
+  car screen names the road under its car the same way. It sits level with the speed badge where
+  the arrow leaves room, and on a short screen drops toward the bottom edge while the arrow rises
+  a little. Only where that still does not fit (a map under about 340 px tall at 160 dpi with the
+  normal arrow, more with a larger one) does it move to the side of the arrow with more room. On a narrow map the pill makes room for
   a whole route number or leaves it out ([SPEC section 10.6](../../SPEC.md#106-android-auto)).
   Road names on the card are abbreviated as on the phone's pill ("Rhode Island Ave NE"); "Road numbers first" applies here too.
 - The card is Google's car teal (`TURN_CARD`). The host draws an app's card color about 20% darker,

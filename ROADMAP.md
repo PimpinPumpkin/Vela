@@ -731,6 +731,13 @@ Each says what a check would look at. Take one off the list when it has been see
   turn text and the narrow-map text (#851, #1090); the guidance fix feed (`GuidanceFix`); a
   complete route number in the pill on a narrow map; and the gray route ending at the arrow on a
   road driven twice.
+- The road pill under the arrow on a short car screen (#993, SPEC 10.6, `CarLiveMath.puckRowY`,
+  `pillUnderBottom`): the arrow rises a little in a drive and the pill drops toward the bottom
+  edge. Seen on Gearslip's car preview on an emulator, on the simulated Davis to Sacramento drive
+  in town and on I-80, live map and snapshots: under the arrow at 800 by 480 and 160 dpi and at
+  1920 by 720 and 240 dpi, where it had sat beside it, and unchanged at 1280 by 720 and 160 dpi
+  and 720 by 825 and 120 dpi. Not yet seen on the Desktop Head Unit or a real head unit, with
+  the Large or XL arrow or a 3D icon, by day, or through a turn where the tilt flattens.
 - The "Connected to your car" location service (#1099, `NavServiceMode`): under AARE or Gearslip
   with the phone locked, and on Android 10. The Desktop Head Unit cannot show the bug, since
   Google's Android Auto passes its own location access.
