@@ -2535,6 +2535,26 @@ class MapViewModel @Inject constructor(
         // area" makes a new search, so a moved view is taken through that.
         val near = moreSearch?.takeIf { it.first.startsWith(base) || it.first == openNowAsked(base) }?.second?.let { plausibleBias(it) }
             ?: plausibleBias(mapCenter) ?: plausibleBias(s.myLocation)
+        // "Include places opening soon" (#1027): the chip filters the plain answer the list holds,
+        // and Google's open now answer joins it only when too few of its places pass, once per
+        // search. Its places follow the list, which keeps its order: this list can be a name's.
+        if (app.vela.ui.OpenNowDefault.soonMinutes() > 0 && openNowBase == null) {
+            val plain = moreSearch?.takeIf { it.first == base }
+            if (on && plain != null && isOnline() && soonAsked != (base to near) && openSoonFew(s.results)) {
+                val view = narrowedTo
+                searchJob?.cancel()
+                searchJob = viewModelScope.launch {
+                    val have = _state.value.results
+                    _state.update { it.copy(searching = true) }
+                    val joined = openSoonJoin(base, near, plain.third, have) { extra ->
+                        app.vela.core.search.OpenSoon.join(have, extra, view, rank = false)
+                    }
+                    // A list that changed meanwhile ("More results") is left as it is.
+                    _state.update { it.copy(searching = false, results = if (it.results === have) shownFromYou(it, joined.places) else it.results) }
+                }
+            }
+            return
+        }
         if (on) {
             runSearch(base + " " + appContext.getString(R.string.search_open_now_phrase), near, remember = false)
             openNowBase = base
@@ -2560,6 +2580,51 @@ class MapViewModel @Inject constructor(
     private fun startsOpenNow(q: String): Boolean =
         app.vela.ui.OpenNowDefault.on.value && !googleOff() && !app.vela.core.data.google.SearchRefusal.held() && isOnline() && !_state.value.navigating &&
             !openDirectionsOnResult && app.vela.core.search.SearchKind.isKindQuery(q)
+
+    /** Whether fewer of [places] than `openSoonFew` pass the Open now filter with "Include places
+     *  opening soon" on (`OpenSoon.keeps`). */
+    private fun openSoonFew(places: List<Place>): Boolean {
+        val now = java.time.LocalDateTime.now()
+        val w = app.vela.ui.OpenNowDefault.soonMinutes()
+        return places.count { app.vela.core.search.OpenSoon.keeps(it, now, w) } < app.vela.ui.OpenNowDefault.fewBelow()
+    }
+
+    /** [places] for the Open now filter with "Include places opening soon" on, and how many pass. */
+    private class SoonJoin(val places: List<Place>, val kept: Int)
+
+    /**
+     * "Include places opening soon" (#1027) over [listed], what the list shows for Google's plain
+     * answer to [base]: the chip filters it, counting a place that opens within the window. When
+     * fewer than `openSoonFew` of its places pass (late at night most are closed), Google's open
+     * now answer (the words the chip asks without the setting) is asked once for this search and
+     * point ([soonAsked]) and [merge] joins it (`OpenSoon.join`). A failed or refused second
+     * search leaves [listed] as it was.
+     */
+    private suspend fun openSoonJoin(base: String, near: LatLng?, spanM: Double?, listed: List<Place>, merge: (List<Place>) -> List<Place>): SoonJoin {
+        val now = java.time.LocalDateTime.now()
+        val w = app.vela.ui.OpenNowDefault.soonMinutes()
+        fun kept(list: List<Place>) = list.count { app.vela.core.search.OpenSoon.keeps(it, now, w) }
+        val have = kept(listed)
+        if (have >= app.vela.ui.OpenNowDefault.fewBelow() || soonAsked == (base to near)) return SoonJoin(listed, have)
+        val extra = try {
+            dataSource.search(openNowAsked(base), near, spanM, rankFrom = rankBias(near)).places
+                .also { soonAsked = base to near }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val merged = if (extra.isEmpty()) listed else merge(extra)
+        val joined = kept(merged)
+        // Counts only: how many of the plain answer passed, and what the open now answer added.
+        android.util.Log.i("VelaSearch", "open soon: $have of ${listed.size} pass, open now added ${merged.size - listed.size}, $joined pass")
+        return SoonJoin(merged, joined)
+    }
+    /** The search and point whose open now answer a list already joined ([openSoonJoin]); a new
+     *  answer published clears it. */
+    private var soonAsked: Pair<String, LatLng?>? = null
+    /** The view the list a search published was narrowed to ("Search this area"), else null. */
+    private var narrowedTo: DoubleArray? = null
 
     fun searchThisArea() {
         val here = plausibleBias(mapCenter)
@@ -2983,6 +3048,10 @@ class MapViewModel @Inject constructor(
             offlineLatchJob?.cancel()
             _state.update { if (it.offline) it.copy(offline = false) else it }
         }
+        // The Open now default's search with "Include places opening soon" on (#1027): Google's
+        // plain answer, which the chip filters ([openSoonJoin]). The mark stays on while it is
+        // asked, so the chip and the pins hold, and goes when nothing at all passes.
+        var soonFor: String? = null
         if (remember) {
             openNowBase = null // a search of the user's own: the chip's reworded one is over
             recentStore.add(q)
@@ -2990,8 +3059,11 @@ class MapViewModel @Inject constructor(
             // the Open now chip asks it, and the list opens with the chip on. The box and the
             // recents keep the user's words.
             val openNow = kindOpenNow && !MapLinkParser.isShareLink(q) && startsOpenNow(q)
+            val soon = openNow && app.vela.ui.OpenNowDefault.soonMinutes() > 0
             _state.update { it.copy(recents = recentStore.recent(), openNowAuto = if (openNow) q else null) }
-            if (openNow) {
+            if (soon) {
+                soonFor = q
+            } else if (openNow) {
                 openNowBase = q
                 runSearch(openNowAsked(q), near, remember = false, expand = expand)
                 return
@@ -3086,6 +3158,7 @@ class MapViewModel @Inject constructor(
             // the "search does nothing offline" report) and search the on-device OSM index straight away.
             // Empty index = no area downloaded yet, so point the user at the download (issue #3).
             if (!isOnline()) {
+                if (soonFor != null) _state.update { it.copy(openNowAuto = null) } // offline: no chip by default (SPEC 5.6)
                 val (offline, haveArea) = withContext(Dispatchers.IO) {
                     val rawPois = runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near)) }.getOrDefault(emptyList())
                     // A pack POI usually carries no address of its own (OSM tags few), so the rows
@@ -3154,7 +3227,7 @@ class MapViewModel @Inject constructor(
                     null
                 }
                 val plain = if (refused) openNowBase?.takeIf { it != q } else null
-                if (plain != null) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
+                if (plain != null || (refused && soonFor != null)) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
                 if (refused) android.util.Log.i("VelaSearch", "google refused: the open search answers")
                 val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress, bounded = refused) { landmarkTop = it }
                 // A typed house address whose results carry no such house number: the search
@@ -3177,7 +3250,7 @@ class MapViewModel @Inject constructor(
                 // the view is more than RANK_NEAR_M from you and nothing in it carries the typed
                 // name, ask once around YOU; a close name match there replaces the far results.
                 // Category words never trigger it ("coffee" over Tokyo means Tokyo's coffee).
-                val homeHits = if (refused) emptyList() else homeNameHits(q, near, res.places)
+                val homeHits = if (refused || soonFor != null) emptyList() else homeNameHits(q, near, res.places)
                 if (homeHits.isNotEmpty()) {
                     android.util.Log.i("VelaSearch", "far view: ${homeHits.size} name match(es) near you replace ${res.places.size} far result(s)")
                     _state.update {
@@ -3235,6 +3308,18 @@ class MapViewModel @Inject constructor(
                     val shownPlaces = app.vela.core.search.AreaNarrow.inView(res.places, viewBox)
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
                     if (viewBox != null) android.util.Log.i("VelaSearch", "this area: ${shownPlaces.size} of ${res.places.size} result(s) are in the view")
+                    val google = addressFirst(geocoded, shownPlaces, near, ::carries)
+                    val listed = localAddrs + google + shownExtra
+                    // "Include places opening soon": Google's open now answer joins when too few pass,
+                    // inside the view this search was narrowed to, ranked as this answer was.
+                    soonAsked = null
+                    narrowedTo = viewBox
+                    val soon = if (soonFor != null && !refused) openSoonJoin(q, near, spanM, listed) { extra ->
+                        localAddrs + app.vela.core.search.OpenSoon.join(google, extra, viewBox, rank = !res.nameOrder, after = shownExtra)
+                    } else null
+                    if (soon != null && soon.kept == 0) {
+                        android.widget.Toast.makeText(appContext, R.string.search_open_now_none, android.widget.Toast.LENGTH_LONG).show()
+                    }
                     _state.update {
                         // Keep the directions DESTINATION (held in `selected`) while picking an origin/stop —
                         // else typing the origin query wiped the "To" and the panel showed an empty
@@ -3244,7 +3329,9 @@ class MapViewModel @Inject constructor(
                         // `offline` latched until relaunch; seen on-device 2026-07-09).
                         it.copy(
                             // Rows that ARE the typed address come nearest-first, ahead of everything else.
-                            results = shownFromYou(it, localAddrs + addressFirst(geocoded, shownPlaces, near, ::carries) + shownExtra), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false,
+                            results = shownFromYou(it, soon?.places ?: listed), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false,
+                            // The chip opens on unless nothing at all is open or opening soon.
+                            openNowAuto = if (soon == null) it.openNowAuto else q.takeIf { soon.kept > 0 },
                             // Three full pages back = the window holds more; offer the next three.
                             resultsMoreQuery = if (!refused && (res.places.size >= 40 || res.focus != null)) q else null, resultsLoadingMore = false,
                             resultsBranches = res.focus != null, resultsBranchesLoaded = false,
@@ -3271,6 +3358,8 @@ class MapViewModel @Inject constructor(
                         runSearch(auto, near, remember = false, expand = expand)
                         return@launch
                     }
+                    // Nothing to filter: the chip the opening-soon search kept on goes.
+                    if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
                     openDirectionsOnResult = false
                     linkMode = null
                     // Online SUCCEEDED but found nothing. Don't leave a blank screen (the "POI list just
@@ -3291,8 +3380,11 @@ class MapViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer search — don't run the fallback/error update on a dead job
             } catch (e: CalibrationNeededException) {
+                if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
                 _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_needs_recalibration, e.message), searching = false) }
             } catch (e: Exception) {
+                // The opening-soon search failed: what follows is not its answer, so its chip goes.
+                if (soonFor != null) _state.update { it.copy(openNowAuto = null) }
                 // Network/Google failure → fall back to the offline OSM index (POIs + address geocode, same
                 // as the straight-offline branch so an address still resolves when the scrape times out).
                 val offline = offlineSearch(q, near)

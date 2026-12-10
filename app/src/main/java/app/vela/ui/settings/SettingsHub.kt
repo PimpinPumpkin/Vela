@@ -289,9 +289,13 @@ private fun HubRow(
     }
 }
 
-/** The search index without the pages that are not offered ([SettingsSection.offered]). */
-internal fun settingsSearchIndex(carReadiness: Boolean): List<Pair<Int, SettingsSection>> =
-    SEARCH_INDEX.filter { it.second.offered(carReadiness) }
+/** The search index without the pages that are not offered ([SettingsSection.offered]), nor the
+ *  "Include places opening soon" row while the `openSoon` dial hides it. */
+internal fun settingsSearchIndex(
+    carReadiness: Boolean,
+    openSoon: Boolean = app.vela.ui.OpenNowDefault.soonOffered(),
+): List<Pair<Int, SettingsSection>> =
+    SEARCH_INDEX.filter { it.second.offered(carReadiness) && (openSoon || it.first != R.string.settings_open_soon) }
 
 /**
  * The settings-search index: every user-facing row label, mapped to the spoke that hosts it.
@@ -451,6 +455,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_quick_chips to SettingsSection.SEARCH,
     R.string.settings_other_locations_auto to SettingsSection.SEARCH,
     R.string.settings_open_now_default to SettingsSection.SEARCH,
+    R.string.settings_open_soon to SettingsSection.SEARCH,
     R.string.settings_result_tap_zoom to SettingsSection.SEARCH,
     R.string.whatsnew_show_after_updates to SettingsSection.ABOUT,
     R.string.settings_asr_engines_title to SettingsSection.SEARCH,

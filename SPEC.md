@@ -6108,7 +6108,8 @@ when the feature ids match. Two requests at most.
   recents. Off asks the plain search again. Both search around the point the search they reword
   was made around (`moreSearch`), not the map's center, which moved when the results were framed;
   a view moved by hand is searched with "Search this area" first. A saved or imported list, an offline search and
-  Google off keep the local filter only.
+  Google off keep the local filter only. With "Include places opening soon" on, the chip works as
+  the bullets below say.
 - Settings > Search "Open now on by default" (`OpenNowDefault`, pref `open_now_default`, default
   off, #1027) starts a search for a kind of place with Open now on. The kind is read from the words
   alone, before any request (`SearchKind.isKindQuery`): a category word, or words that only describe
@@ -6124,6 +6125,47 @@ when the feature ids match. Two requests at most.
   after a place is opened and closed. "Search this area" keeps Open now while the mark is on. When
   Google answers the open now search with nothing, the plain search runs with the chip off and a
   toast says nothing is open.
+- Settings > Search "Include places opening soon" (`OpenNowDefault.soon`, pref `open_now_soon`,
+  default off, #1027) makes the Open now filter also keep a closed place that opens within
+  `openSoonMin` (30) minutes (`OpenSoon`). Open or closed is the status text (`parseOpenNow`), else
+  the weekly hours. The opening comes from the weekly hours (`OpeningHours.minutesUntilOpen`), which
+  parse English lines and the lines of Vela's own places. Google's lines in another language do not
+  parse there, so for those the status text's opening time counts (`ClosingTime.openingMinuteOfDay`,
+  the last time in it) when today's line holds the same time, or tomorrow's for an opening after
+  midnight. Today's line is the first of the seven Google sends, and only a list of seven says so:
+  a day with no hours is left out of it (`readHours`). A status with a word after its time names
+  another day (`ClosingTime.namesAnotherDay`: "Closed ⋅ Opens 7 AM Tue", "Abre às 12:00 amanhã")
+  and does not pass, whatever the hours say about today; in a language that writes a word after
+  today's time too, nothing passes as opening soon. A status naming a later opening than the
+  hours, a status reading closed while the hours read open, a temporary or permanent closure, and
+  a place with neither a status nor hours do not pass either. A 12 hour time needs AM or PM with
+  no letter after it, so "12:00 amanhã" is noon. The `openSoon` dial (on by default) set to 0
+  hides the setting, leaves it out of the settings search, and turns all of this off.
+- With it on, the Open now default asks Google's plain words and the list opens with the chip on
+  over that answer, in the search's order. The chip stays on while the search is asked (as without
+  the setting), so a second "Search this area" keeps it. Measured on "coffee" over an 8 km window at
+  Davis (2026-12-10, three pages, 60 rows): 57 carried a status text and 57 weekly hours, all of
+  which parsed, and 3 had neither. Of the 58 distinct places the hours had 28 open at 6:45 AM and
+  38 passing with the window, 50 at 10 AM, 11 at 9 PM and 5 at 11:45 PM. The first page asked in
+  French passed as many places at 5:45, 6:45 and 7:15 AM through the status text as the English
+  one through the hours. When fewer than `openSoonFew` (10) pass, Google's open now answer is
+  asked too, at 00:47 3 places where the plain pages held 5 open, and joins the list
+  (`OpenSoon.join`): one entry per place (feature id), only its places inside the view when the
+  search was narrowed to one ("Search this area"), and ordered nearest first by the distances both
+  answers carry from the point they ranked from (`SearchParser.rankByDistance`), which for "pizza
+  near sacramento" is the town. A name's list, which keeps Google's order (`SearchResult.nameOrder`),
+  gets the new places after its own. The nearby places a search appends stay last. When nothing
+  passes after that, the chip goes off and the toast says nothing is open; it goes off too when the
+  search is refused, fails, finds nothing or runs offline.
+- Tapping the chip off shows the whole list with no new request. On again, it filters, and asks
+  Google's open now answer only when too few pass, online, once per search and point
+  (`MapViewModel.soonAsked`); its places follow the list, in the narrowed view if there is one,
+  since the list may be a name's. "More results" pulls the plain words' next pages, which the chip
+  filters.
+- Offline and with Google off the Open now default does not turn the chip on, with the setting or
+  without. Vela's own places carry hours from AllThePlaces and OSM, and none from Overture, so the
+  filter would hide every place known from Overture alone. The chip there filters by the weekly
+  hours, and counts the window when the setting is on.
 - Search along a route (`MapViewModel.searchAlongWindows`): a route up to
   `RouteCorridor.ONE_WINDOW_MAX_M` (25 km) is one `search` at its middle vertex. A longer route gets
   `searchCenters`: a window every `WINDOW_SPACING_M` (20 km) from the start, at most `MAX_WINDOWS`
@@ -11330,6 +11372,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openRouterDown` | 0 | switch | adb-only | `VelaApp.kt` | takes OSRM and Valhalla as down, to try the fallbacks; read at launch |
 | `openRouterOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | what the adb hook `openRouterDown` does: the open router's route for a trip answers nothing, so the route comes from Google or the downloaded region (other OSRM and all Valhalla requests still go out) |
 | `openSearchWaitMs` | 6000 (`OpenSearchWait.WAIT_MS`) | 1000 to 12000 ms | remote+adb | `OpenSearchWait.kt` | the longest a search Google refused, on the phone or the car, or a car search whose Google reply failed, waits for the open search (Photon) before it answers without it (5.6) |
+| `openSoon` | 1 | switch | remote+adb | `PlaceContent.kt` | Settings > Search "Include places opening soon" is offered; 0 hides it and leaves it out of the settings search, and the Open now filter and default go back to open places and Google's open now answer (5.6) |
+| `openSoonFew` | 10 | 0 (never) to 60 | remote+adb | `PlaceContent.kt` | with "Include places opening soon" on, when fewer of Google's plain answer than this pass the Open now filter, Google's open now answer joins it (5.6) |
+| `openSoonMin` | 30 | 5 to 120 | remote+adb | `PlaceContent.kt` | minutes ahead a closed place may open in and still pass the Open now filter with "Include places opening soon" on (5.6) |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |

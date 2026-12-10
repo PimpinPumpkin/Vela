@@ -315,6 +315,25 @@ closed. The search is asked once, as "pizza open now near sacramento", and the l
 chip on. Tapping the chip off shows every result for that search. When nothing is open, the plain
 search runs with the chip off and a toast says so. SPEC 5.6 has the rules.
 
+Settings > Search > "Include places opening soon" (off by default) makes the chip also keep a
+closed place that opens within the next 30 minutes (`OpenSoon`, the `openSoonMin` dial). The status
+text says whether a place is open, read through the word tables. The weekly hours say when it opens:
+English lines and the lines of Vela's own places parse. Google's hours in another language do not,
+so there the time in the status text ("Fermé · Ouvre à 07:00") counts when today's hours line, the
+first of the seven Google sends, holds it. A status with a word after its time names another day
+("Opens 7 AM Tue") and never counts. A place with no status and no hours is left out, as before.
+
+With it on, the Open now default asks Google's plain words and filters that answer itself, in the
+search's order. On "coffee" at Davis, 57 of 60 results carried a status and hours, and at 6:45 AM
+38 of the 58 places passed where 28 were open. When fewer than 10 pass (`openSoonFew`; at Davis 11 passed
+at 9 PM and 7 at 10:30 PM), Google's open now answer is asked too. Its places inside the view a
+"Search this area" kept join the list, and the two are listed nearest first by the distances both
+carry from where they were ranked, the town for "pizza near sacramento". Turning the chip off and
+on again asks Google's open now answer at most once per search, and its places then follow the
+list, which may be a name's in Google's order. Offline and with Google off the default leaves the
+chip off: Overture's places carry no hours, so the filter would hide every place known only from
+Overture. The chip there still filters by hand.
+
 ### Other locations of a business
 
 Google answers a business name with one focused place wherever the map is. It answers a city, a

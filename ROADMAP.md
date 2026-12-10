@@ -640,6 +640,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - Closing a place opened from a list of results returns to the results' view (#1003,
   `ResultCamera`): in portrait, beside the landscape side panel, and with a D-pad.
 - "Open now" on by default for a search for a kind of place (#1027, SPEC 5.6).
+- "Include places opening soon" (#1027, SPEC 5.6, `OpenSoon`): early in the morning, with "Open now
+  on by default" on and off, in English and in another app language; late at night, when Google's
+  open now answer joins the plain one; offline and with Google off, with the chip turned on by hand.
 - Search when Google refuses it (SPEC 5.6, `SearchRefusal`): seen with `searchRefusalSim` on an
   emulator. A real refusal on a phone, and the open search's suggestion rows while refused.
 - A new Google session after HTTP 400 (SPEC 3.6, Sessions, `SessionHeal`): seen with

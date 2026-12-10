@@ -108,6 +108,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Open now" asks Google for the places open now, so a late search finds what is still open.
 - "Open now on by default" starts a search for a kind of place, like coffee or pizza, with Open now
   on. Names and addresses show every result.
+- "Include places opening soon" makes Open now also keep places that open in the next 30 minutes.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
 - "Search this area" after a pan, and "More results" at the end of the list.

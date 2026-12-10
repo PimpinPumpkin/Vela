@@ -24,7 +24,8 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
 - Voice: spoken directions, street names, the voice library, speed and volume.
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
-  whether a tapped result pin zooms in ([chapter 6](06-search.md)), and Quick search buttons, a
+  "Include places opening soon", whether a tapped result pin zooms in
+  ([chapter 6](06-search.md)), and Quick search buttons, a
   page of its own under Search for which category chips show and in what order.
 - Saved places: export and import of places and lists, saved routes, parking history.
 - Offline maps: area and region downloads, automatic updates, storage
