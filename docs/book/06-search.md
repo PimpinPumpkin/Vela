@@ -464,7 +464,10 @@ Places come from two sources, ranked together by `OfflineRank`:
   Vietnamese vowels). A query holding "ss" is also tried with "ß". The pattern is kept off plain
   names because it costs several times what LIKE does per row. The SQL orders whole-phrase name
   matches first and then the nearest rows before its 400-row cap, so a state pack's thousands of
-  cafes cannot push out an exact name or the ones near you.
+  cafes cannot push out an exact name or the ones near you. The area-save index and the packs are
+  read at the same time on three threads, so with several packs a search takes about as long as
+  the largest pack's scan: over Delaware, the District of Columbia and Kentucky, 17 to 32% less
+  time than one after the other on a desktop JVM. With one pack it gains nothing.
 - `PlacesArchiveSearch` reads the downloaded places archives the map draws (Overture,
   AllThePlaces and OpenStreetMap). It reads the deepest zoom in rings of tiles out from the
   search point until it has 60 matches or reaches `MAX_RINGS` (12 rings of z17 tiles, about

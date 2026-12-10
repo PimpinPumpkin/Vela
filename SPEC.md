@@ -8040,9 +8040,13 @@ Tables: `poi(id, name, lat, lng, category, address, phone, website, hours)`,
 `streetpt(sid, lat, lng)`; `PRAGMA user_version` is 2. `sid` is the SHA-1 of the normalized
 street name truncated to a positive 63-bit integer, and a collision fails the build. A counter
 would renumber millions of rows on a rebuild and make the delta as large as the pack.
-`poi(lat)` is indexed, so the around-an-address lookup is a range read. Name search is still a
-scan of each pack; `OfflinePoiStore` runs the scans of the viewport db and every pack in
-parallel (3 threads).
+`poi(lat)` is indexed (`idx_poi_lat`; `PoiPackStore.applyDelta` adds it to a pack baked without
+it), so `OfflinePoiStore.near`, which finds the places at a typed address and a tapped label's
+pack row, is a range read: 0.34 ms a call over the Delaware, District of Columbia and Kentucky
+packs on a desktop JVM, against 16 to 31 ms without it. The index adds about 1% to a pack, zipped
+or not. Name search is still a scan of each pack: `OfflinePoiStore.queryAll` runs the area-save
+db and every pack on a pool of 3 threads and keeps the rows in db order, so a search takes about
+as long as its largest pack's scan, and with one pack it gains nothing.
 `TABLE_COLUMNS` in `PoiPackStore`, `poipack_build.py` and `poipack_delta.py` must stay in step.
 
 #### Archive patches

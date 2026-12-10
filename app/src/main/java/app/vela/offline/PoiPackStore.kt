@@ -180,6 +180,9 @@ class PoiPackStore @Inject constructor(
                 db.execSQL("ATTACH DATABASE '${tmp.absolutePath.replace("'", "''")}' AS d")
                 db.beginTransaction()
                 try {
+                    // A pack baked before poi(lat) was indexed gets the index here: a delta carries
+                    // rows only, and nearly every update is a delta.
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_poi_lat ON poi(lat)")
                     // Delete by full-row match (rows have no surrogate keys; a row's identity is its
                     // tuple). The join drives through each table's existing index; IS handles NULLs.
                     for ((table, cols) in TABLE_COLUMNS) {
