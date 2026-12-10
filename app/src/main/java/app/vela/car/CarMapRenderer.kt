@@ -321,14 +321,21 @@ class CarMapRenderer(
 
     /** The drive's line as the car draws it ([CarLine]: the phone's drawn line, on the roads'
      *  middle), once per route. */
-    internal fun lineFor(route: Route): CarLine = routeLine?.takeIf { it.route === route } ?: CarLine.of(route).also { routeLine = it }
+    internal fun lineFor(route: Route): CarLine {
+        val held = routeLine
+        if (held != null && held.route === route) return held
+        // A re-check's copy with new traffic keeps the line: smoothing a whole route is main-thread work.
+        val next = if (held != null && CarLine.sameGeometry(held.route, route)) held.withRoute(route) else CarLine.of(route)
+        routeLine = next
+        return next
+    }
 
     /** The guidance line's running length, once per route. */
     private fun cumulative(route: Route): DoubleArray = routeCum?.takeIf { it.first === route }?.second
         ?: (route to RouteProjection.cumulative(route.polyline)).also { routeCum = it }.second
 
     // The preview's routes as drawn, once per preview.
-    private var previewLines: Map<Route, List<LatLng>> = emptyMap()
+    private var previewLines: Map<Route, List<LatLng>> = java.util.IdentityHashMap()
 
     /** [route]'s drawn line ([CarLine.drawn]) while it is in the preview. */
     internal fun previewLine(route: Route): List<LatLng> = previewLines[route] ?: CarLine.drawn(route)
@@ -430,7 +437,9 @@ class CarMapRenderer(
         flingVx = 0.0; flingVy = 0.0
         previewRoute = route
         previewOthers = others
-        previewLines = (listOfNotNull(route) + others).associateWith { CarLine.drawn(it) }
+        previewLines = java.util.IdentityHashMap<Route, List<LatLng>>().apply {
+            for (r in listOfNotNull(route) + others) put(r, CarLine.drawn(r))
+        }
         previewBubbles = previewBubblesFor(route, others)
         resultPins = emptyList()
         following = false
@@ -1019,6 +1028,8 @@ class CarMapRenderer(
             .withLogo(false)
         themed = false
         trafficShown = null; fuelOnlyShown = null
+        // A new snapshotter loads a fresh style with the basemap's shields showing.
+        shieldsHidden = null
         snapshotter = runCatching { QuietSnapshotter(carContext, opts) }
             .onFailure { android.util.Log.w("VelaCar", "snapshotter failed: ${it.javaClass.simpleName}") }
             .getOrNull()?.also { s2 ->
@@ -1101,7 +1112,8 @@ class CarMapRenderer(
         snapshotter = null
         snapWidth = 0; snapHeight = 0
         rendering = false; dirty = false
-        surface?.let { snapshotSurface(SurfaceContainer(it, width, height, carContext.resources.displayMetrics.densityDpi)) }
+        // The surface's own density, not the phone's: the overlays are sized by it (CarScale).
+        surface?.let { snapshotSurface(SurfaceContainer(it, width, height, mapDpi())) }
     }
 
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
@@ -1501,7 +1513,7 @@ class CarMapRenderer(
 
     /** The road number shields along [route], as the phone puts them on its route line. */
     internal fun routeShields(route: Route): List<app.vela.core.nav.RouteShields.Shield> =
-        shieldsFor?.takeIf { it.first === route }?.second
+        shieldsFor?.takeIf { it.first === route || CarLine.sameGeometry(it.first, route) }?.second
             ?: (route to runCatching { app.vela.core.nav.RouteShields.points(route) }.getOrDefault(emptyList())).also { shieldsFor = it }.second
 
     /** The density the shield images are drawn at: the overlay scale ([CarScale]) as a density, 1 at 160 dpi. */
@@ -1975,8 +1987,8 @@ class CarMapRenderer(
     /** The ODbL credit, ours and only ours: the library's own overlay ([QuietSnapshotter]) printed
      *  every source's attribution string, which on this basemap is a line of tile-provider names
      *  (user 2026-09-21, "the watermark is wrong and says way more than just OpenStreetMap"). The
-     *  phone map shows the same single line. Drawn inside [safeArea]: the host's stable area first,
-     *  the visible area only when no usable stable area was reported. */
+     *  phone map shows the same single line. Drawn in the corner area ([CarLiveMath.cornerArea]): the
+     *  host's stable area where it is visible now, so a host's own cards don't cover it. */
     private fun drawAttribution(canvas: Canvas) {
         val box = placeCredit()
         canvas.drawText(ATTRIBUTION, box[0], box[3] - attributionPaint.fontMetrics.descent, attributionPaint)
@@ -2072,8 +2084,8 @@ class CarMapRenderer(
         val v = if (imperial) speedMps * 2.236936 else speedMps * 3.6
         val num = v.roundToInt().coerceAtLeast(0)
         val unit = if (imperial) "mph" else "km/h"
-        // Inside [safeArea] (the host's STABLE area first, then the visible area), not the
-        // surface's corner: the template's map action strip (overview, zoom) sits over the
+        // Inside the corner area (CarLiveMath.cornerArea: the stable area where it is visible),
+        // not the surface's corner: the template's map action strip (overview, zoom) sits over the
         // surface's bottom right, and the badge drew under it (user 2026-09-22, stock Pixel 9). Scaled like the puck so a small unit keeps room.
         val vis = safeArea()
         // Sized by the overlay scale (CarScale), text and the limit sign included, as the host

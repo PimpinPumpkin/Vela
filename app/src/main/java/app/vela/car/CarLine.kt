@@ -23,7 +23,16 @@ internal class CarLine private constructor(val route: Route, val poly: List<LatL
         else route.trafficSpans.map { TrafficSpan(it.level, it.startMeters * scale, it.lengthMeters * scale) }
     }
 
+    /** This line for [other], a copy of its route with new traffic or lights: the geometry is kept,
+     *  only the spans follow [other]. */
+    fun withRoute(other: Route): CarLine = CarLine(other, poly, cum, scale)
+
     companion object {
+        /** Whether [a] and [b] draw the same line and shields: a re-check that swaps in a copy with
+         *  new traffic or lights keeps the lists, so this is identity, not a comparison. */
+        fun sameGeometry(a: Route?, b: Route): Boolean =
+            a != null && a.polyline === b.polyline && a.drawPolyline === b.drawPolyline && a.legs === b.legs
+
         /** The line [route] is drawn along: the phone's drawn line, smoothed as the phone smooths it. */
         fun drawn(route: Route): List<LatLng> {
             val raw = route.drawPolyline?.takeIf { it.size >= 2 } ?: route.polyline

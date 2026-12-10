@@ -373,7 +373,7 @@ too low. `CarFraming.targetOffset` solves MapLibre's perspective for the ground 
 the arrow on the wanted row, from the camera's distance to its target (half the height over the
 tangent of half the field of view, 36.87 degrees).
 
-The arrow is the phone's puck bitmap, sized like the rest of the overlays (below) times the
+The arrow is the phone's puck bitmap, sized like the rest of the overlays (above) times the
 Arrow size setting. On the tilted drive map it lies on the road, squashed by the tilt as the phone's arrow
 is. The car, UFO, pirate ship and duck icons are the phone's 3D models instead, drawn from the
 camera's tilt and the heading, so they stand on the road as on the phone rather than lie flat on

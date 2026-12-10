@@ -164,6 +164,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             create(s)
             return
         }
+        readCap(vd)
         if (resized) {
             vd.resize(w, h, dpi)
             vd.surface = s
@@ -286,6 +287,11 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         main.postDelayed(retryProbe, PROBE_RETRY_MS)
     }
 
+    /** The frame cap for [vd]: its rate, held to the dial `carFrameCap` (read at each new surface). */
+    private fun readCap(vd: VirtualDisplay) {
+        cap = CarLiveMath.capFor(vd.display.refreshRate, app.vela.ui.AppTune.value("carFrameCap", 0.0))
+    }
+
     private fun create(s: Surface) {
         val dm = carContext.getSystemService(DisplayManager::class.java) ?: error("no display manager")
         val vd = dm.createVirtualDisplay(DISPLAY_NAME, w, h, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
@@ -295,7 +301,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         // The display reports 60 Hz whatever the host sends the car; the dial holds the map to a
         // host's real rate (CarLiveMath.capFor).
         val hz = vd.display.refreshRate
-        cap = CarLiveMath.capFor(hz, app.vela.ui.AppTune.value("carFrameCap", 0.0))
+        readCap(vd)
         memory = app.vela.ui.MemoryPressure.register { level ->
             if (app.vela.ui.MemoryPressure.isSevere(level)) runCatching { mapView?.onLowMemory() }
         }
@@ -869,6 +875,19 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         addStringProperty("c", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and color))
     }
 
+    /** The drive's whole line, its end and its road number shields. */
+    private fun uploadRoute(rt: Route, line: CarLine) {
+        set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(line.poly)))
+        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(line.poly.last())))
+        set(SRC_SHIELDS, FeatureCollection.fromFeatures(r.routeShields(rt).map { sh ->
+            pointFeature(sh.at).apply {
+                addStringProperty("icon", app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text))
+                addStringProperty("text", sh.text)
+                addBooleanProperty("light", app.vela.ui.map.RoadShields.lightText(sh.type))
+            }
+        }))
+    }
+
     private fun drive(sc: CarMapRenderer.LiveScene): Boolean {
         val rt = sc.route ?: return false
         val line = sc.line ?: return false
@@ -876,17 +895,12 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         val cut = sc.cut ?: return false
         var changed = false
         if (rt !== route) {
+            val sameLine = CarLine.sameGeometry(route, rt)
             route = rt
             levels = CarLiveMath.segmentLevels(cum, line.spans)
-            set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(line.poly)))
-            set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(line.poly.last())))
-            set(SRC_SHIELDS, FeatureCollection.fromFeatures(r.routeShields(rt).map { sh ->
-                pointFeature(sh.at).apply {
-                    addStringProperty("icon", app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text))
-                    addStringProperty("text", sh.text)
-                    addBooleanProperty("light", app.vela.ui.map.RoadShields.lightText(sh.type))
-                }
-            }))
+            // A re-check's copy with new traffic keeps its line, end and shields: uploading them
+            // again would place every shield symbol again.
+            if (!sameLine) uploadRoute(rt, line)
             pieceStart = Double.NaN
             changed = true
         }

@@ -8,6 +8,8 @@ import app.vela.core.model.distanceTo
 import app.vela.core.nav.NavState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /** The car draws the phone's drawn line, on the roads' middle, and carries guidance onto it. */
@@ -42,5 +44,18 @@ class CarLineTest {
         val cut = CarRouteCut.at(line.poly, line.cum, shown, NavState(traveledM = 600.0), line.scale)
         assertEquals(606.0, cut.meters, 0.5)
         assertTrue(cut.point.distanceTo(start.destinationPoint(606.0, 90.0)) < 0.5)
+    }
+
+    @Test fun `a copy with new traffic keeps the line and takes the new spans`() {
+        val first = route(road, listOf(TrafficSpan(2, 400.0, 100.0)))
+        val line = CarLine.of(first)
+        val swapped = first.copy(trafficSpans = listOf(TrafficSpan(3, 100.0, 50.0)))
+        assertTrue(CarLine.sameGeometry(first, swapped))
+        val next = line.withRoute(swapped)
+        assertSame(line.poly, next.poly)
+        assertEquals(3, next.spans.single().level)
+        assertEquals(100.0 * line.scale, next.spans.single().startMeters, 1e-9)
+        assertFalse(CarLine.sameGeometry(first, route(null)))
+        assertFalse(CarLine.sameGeometry(null, first))
     }
 }

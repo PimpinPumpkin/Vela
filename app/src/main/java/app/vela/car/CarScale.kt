@@ -15,7 +15,7 @@ package app.vela.car
  */
 internal object CarScale {
     /** The scale at 160 dpi. The road pill and the limit sign come out near Google's car screen
-     *  there (a 26 px pill, a 42 by 46 px sign at 160 dpi). */
+     *  there (a 25 px pill, a 42 by 46 px sign at 160 dpi). */
     const val UNIT = 0.6f
 
     /** The short side, in dp, under which the overlays shrink with the screen. */

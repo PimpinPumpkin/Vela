@@ -7412,9 +7412,9 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   its base sits `TURN_ARROW_HEAD_TUCK_DP` (1 dp) behind the shaft's end, so no dark line crosses
   the joint. Empty outside a drive.
 - The car map draws the same arrows on its canvas (`CarMapRenderer.drawTurnArrows`) for the next
-  `CAR_ARROWS` (3) turns, cut from `route.polyline` (the line it draws) and kept until the route
-  or the step changes: a 15 px indigo edge and an 11 px white body inside the 20 px route line,
-  scaled with the speed badge, and a 74 degree head 22 px across. Drawn before the corridor
+  `CAR_ARROWS` (3) turns, cut from the line it draws (`CarLine`) and kept until the route or the
+  step changes: a 13 px indigo edge and a 9.5 px white body inside the route line, and a head 19
+  px across, in surface pixels like the line. Drawn before the corridor
   glyphs, as the phone stacks them, so a turn's light or stop sign shows on top of its arrow.
 
 #### Rasters
@@ -10340,8 +10340,10 @@ car does not gray Vela out while in gear.
   spans and the turn arrows (`TurnArrowGeometry.arrows` on the drawn line) go onto the drawn line
   by the ratio of the two lengths (`CarLine.scale`), as the phone maps its traffic. The arrow
   snaps to the drawn line (`snapToRoute`), so the camera follows it too; its heading still comes
-  from the guidance line. Drawn on the router's line, the car's route sat as far off the road's
-  middle as Google's line does (a median 0.8 m and up to 3.4 m on the captured town route in 4.8).
+  from the guidance line. The router's line sits off the road's middle as Google's does (a median
+  0.8 m and up to 3.4 m on the captured town route in 4.8). A route a re-check swaps for a copy with
+  new traffic or lights keeps its drawn line and shields (`CarLine.sameGeometry`), so a re-check
+  does not smooth the whole line again on the main thread.
 - Each frame splits the current route at the displayed arrow's projection inside its segment. On repeated road, `NavState.traveledM` selects the pass. The arrow is drawn
   at that point, and the driven stroke (with the trail on) ends and the ahead stroke starts there. The remaining part of that segment keeps
   its full segment's traffic grade (first span containing the midpoint, end exclusive), or
@@ -10533,9 +10535,9 @@ The map:
   with a 6.5 px ring and a 7.5 px center, the credit's text `CREDIT_PX` (18, at least 8 px), a
   corridor dot's radius `DOT_R` (9, held between 3 and 12 px), the time bubbles' 24 px text, and
   the stop sign below. The route line, its turn arrows (a 13 px indigo edge, a 9.5 px white body
-  and a 19 px head) and the basemap stay in surface pixels: the map's pixel ratio is 1. Scaled by
-  the screen's short side in pixels, the pill and the sign drew larger than the host's cards on
-  a 120 dpi surface and smaller on a 240 dpi one.
+  and a 19 px head) and the basemap stay in surface pixels: the map's pixel ratio is 1. Sized by
+  density, the overlays keep the host's cards' proportions at any dpi; sized by the screen's short
+  side in pixels they drew larger than the cards on a 120 dpi surface and smaller on a 240 dpi one.
 - The live map falls back to snapshots for the rest of the session when building or attaching it
   throws, when it has drawn no frame `FIRST_FRAME_MS` (6 s) after it started (a style still
   loading gets up to `STYLE_WAIT_MS`, 20 s), or when MapLibre reports a render error or a failed
@@ -10730,7 +10732,8 @@ The map:
   alone. The car makes its own instance (`PuckModels.create`) when the icon changes: the duck
   keeps its last render at one size, and the phone's and the car's sizes differ. The duck renders
   on its worker thread, and a render that lands draws the car map again (`SmoothDuck.onLanded`).
-  Squashed by the tilt, a top-down car or duck read as flattened on the road.
+  A top-down picture squashed by the tilt reads as flattened on the road, so only the plain arrow
+  is squashed.
 - A pan moves the center by the finger's travel in meters (`shiftCenter`). Reading the new center
   off the last snapshot's `latLngForPixel` adds the visible-area offset to every scroll event. A
   pinch keeps the point under the fingers in place. A fling decays exponentially (`FLING_TAU_S`
