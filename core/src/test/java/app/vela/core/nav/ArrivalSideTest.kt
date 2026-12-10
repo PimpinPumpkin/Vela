@@ -6,6 +6,8 @@ import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
+import app.vela.core.config.TuneOverride
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -22,6 +24,7 @@ class ArrivalSideTest {
     private fun pt(e: Double, n: Double) = LatLng(lat0 + n / 111_320.0, lng0 + e / mPerDegLng)
 
     @Before fun english() = NavStringsRegistry.setLocale(Locale.US)
+    @After fun reset() { TuneOverride.reader = null }
 
     // Due east for 400 m, ending in a bare arrival, as the on-phone router and Google's named line build it.
     private fun route(side: String? = null): Route {
@@ -212,5 +215,54 @@ class ArrivalSideTest {
         val r = Route(poly, listOf(RouteLeg(400.0, 50.0, null, ms)), 400.0, 50.0, null)
         // The place stands north of the aisle's end: left of the car heading east, across from the right turn.
         assertEquals("left", NavEngine.withArrivalSide(r, pt(338.0, 75.0)).maneuvers.last().side)
+    }
+
+    // A big-box store on a Davis fixture street: east along the street 300 m, left into the lot's
+    // entrance drive, and the line ends [lotM] into the lot, with an aisle turn [aisleM] long when
+    // given. The store's door is across the lot.
+    private fun intoLot(lotM: Double, aisleM: Double = 0.0, side: String? = null): Route {
+        val poly = (0..30).map { pt(it * 10.0, 0.0) } + (1..(lotM / 10.0).toInt()).map { pt(300.0, it * 10.0) } +
+            (1..(aisleM / 10.0).toInt()).map { pt(300.0 + it * 10.0, lotM) }
+        val total = 300.0 + lotM + aisleM
+        val ms = listOfNotNull(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), 300.0, 30.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left into the parking lot", pt(300.0, 0.0), lotM, 10.0),
+            if (aisleM > 0) Maneuver(ManeuverType.TURN_RIGHT, "Turn right", pt(300.0, lotM), aisleM, 10.0) else null,
+            Maneuver(ManeuverType.ARRIVE, "You have arrived", poly.last(), 0.0, 0.0, side = side),
+        )
+        return Route(poly, listOf(RouteLeg(total, total / 10.0, null, ms)), total, total / 10.0, null)
+    }
+
+    @Test fun `a store whose door is ahead across its lot is ahead, not on a side`() {
+        // North up the entrance drive 60 m; the door 90 m on and 20 m east, 13 degrees off straight.
+        val r = NavEngine.withArrivalSide(intoLot(60.0), pt(320.0, 150.0))
+        assertNull(r.maneuvers.last().side)
+        val said = drive(r, (0..30).map { doubleArrayOf(it * 10.0, 0.0, 10.0, 90.0) } + (1..6).map { doubleArrayOf(300.0, it * 10.0, 4.0, 0.0) })
+        assertTrue(said.toString(), said.any { it.endsWith("you will arrive at your destination") })
+        assertTrue(said.toString(), said.none { "on the" in it })
+        assertEquals("You have arrived", said.last())
+    }
+
+    @Test fun `a store ahead past an aisle turn is ahead too`() {
+        // Into the lot 40 m, right along an aisle 100 m; the door 80 m on and 35 m right, 24 degrees off.
+        val r = NavEngine.withArrivalSide(intoLot(40.0, 100.0), pt(480.0, 5.0))
+        assertNull(r.maneuvers.last().side)
+        // The router's own side goes too.
+        val sided = NavEngine.withArrivalSide(intoLot(40.0, 100.0, side = "right"), pt(480.0, 5.0))
+        assertNull(sided.maneuvers.last().side)
+        assertEquals("Arrive at your destination", sided.maneuvers.last().instruction)
+    }
+
+    @Test fun `a shop beside the last aisle keeps its side`() {
+        // The aisle ends 60 m east of the entrance drive. 20 m back from its end and 30 m north of
+        // it: on the left.
+        assertEquals("left", NavEngine.withArrivalSide(intoLot(40.0, 60.0), pt(340.0, 70.0)).maneuvers.last().side)
+        // Ahead but 50 degrees off straight on: a side still.
+        assertEquals("right", NavEngine.withArrivalSide(intoLot(40.0, 60.0), pt(380.0, 16.0)).maneuvers.last().side)
+    }
+
+    @Test fun `with the dial off a pin ahead gets the side of its offset`() {
+        TuneOverride.reader = { key -> if (key == "arriveAheadDeg") 0.0 else null }
+        assertEquals("right", NavEngine.withArrivalSide(intoLot(60.0), pt(320.0, 150.0)).maneuvers.last().side)
     }
 }

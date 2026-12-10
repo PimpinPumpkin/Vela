@@ -3362,6 +3362,17 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   the same way: for a point on the road it said the side the house is on. With neither, or an
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
   and Valhalla (`street_side_tolerance`) use the same 5 m.
+- A destination pin more than `SIDE_MIN_OFF_M` past the end of the line and within
+  `ARRIVE_AHEAD_DEG` (45 degrees) of straight on, the line's direction over its last
+  `SIDE_SPAN_M`, has no side (`NavEngine.arrivesAhead`), whatever the router gave: the car drives
+  toward it, so the approach says "You will arrive at your destination" and the arrival "You have
+  arrived". The side test alone read only the sign of the pin's offset, and a big-box store whose
+  door lay across the lot ahead, a little to the right of the line ending in the lot, was "on the
+  right". 45 degrees is OSRM's own cone for "straight" at the arrival. A pin beside the end or
+  behind it keeps its side, so a shop beside the last aisle of a lot is still on its side. On a
+  Davis fixture lot: a door 90 m on and 20 m across from the end of the entrance drive, or 80 m on
+  and 35 m across past an aisle turn, is ahead; a shop 30 m beside the last aisle is on the left.
+  `ArrivalSideTest`. Dial `arriveAheadDeg` (0 turns it off).
 - A trip whose last turn is a left or right onto a way with no name or ref, `DRIVEWAY_MAX_M`
   (150 m, the reach of `ARRIVE_THEN_M`) or less from the end, ends up a driveway
   (`NavEngine.endsDownDriveway`). When its side, the router's or the pin's, is against that turn
@@ -11152,6 +11163,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientSlimRefetch` | 1 | switch | remote+adb | `FanoutDials.kt` | the one refetch of a cold session's stripped pool |
 | `ambientTerms` | 15 | 1 to 15 | remote+adb | `FanoutDials.kt` | cap on the nearby-places fan-out's category searches; keeps places, school, park first (cap 8 = the lean set) |
 | `ambientZoomDelta` | 0.8 | 0.3 to 3 | remote+adb | `MapAskDials.kt` | a zoom change this large asks again |
+| `arriveAheadDeg` | 45 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
 | `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to, of Re-center with nothing open, and of a fly to a place with its sheet up |

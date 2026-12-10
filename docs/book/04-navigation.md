@@ -217,6 +217,11 @@ out at a crawl.
   approach says "You will arrive at your destination" and the arrival is "You have arrived". On
   a drive a destination within 150 m of the last turn is said on that turn's near line instead:
   "Turn right onto Kadema Drive. Then your destination will be on the left."
+- A destination that lies ahead past the end of the line, within 45 degrees of straight on (a
+  store whose door is across its parking lot, a house at the end of the road), has no side,
+  whatever the router says: the approach says "You will arrive at your destination" and the
+  arrival "You have arrived". A place beside the end of the line, such as a shop beside the last
+  aisle of a lot, keeps its side (dial `arriveAheadDeg`).
 - A trip that ends up a driveway (its last turn onto a way with no name or number, at most 150 m
   from the end) says no side when the side would be against the turn: read from the driveway's
   end it places the house against the driveway, while the driver hears it on the street as the

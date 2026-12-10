@@ -1212,6 +1212,9 @@ object NavEngine {
     private const val SIDE_MIN_OFF_M = 5.0
     /** The line is read this far either side of the stop's mark for the side test. */
     private const val SIDE_SPAN_M = 25.0
+    /** A destination within this many degrees of straight on past the end of the line is ahead,
+     *  not on a side ([arrivesAhead], dial `arriveAheadDeg`). */
+    const val ARRIVE_AHEAD_DEG = 45.0
     /** More bend than this through the mark and the side is not said (a corner, a U-turn). */
     private const val SIDE_MAX_BEND_DEG = 45.0
     /** A trip that ends this close past its last turn, on a way with no name, ends down a driveway
@@ -1826,17 +1829,58 @@ object NavEngine {
     fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
         if (last.type != ManeuverType.ARRIVE || route.legs.isEmpty()) return route
+        // A destination mostly straight on past the end of the line (a store across its parking
+        // lot, a house at the end of the road) is ahead, whichever side the router gave.
+        if (dest != null && arrivesAhead(route, dest)) return if (last.side == null) route else arriveSaying(route, null)
         val side = last.side ?: dest?.let { d ->
             val total = geomFor(route).cum.lastOrNull() ?: return route
             stopSide(route, d, total) ?: addressAt?.let { stopSide(route, it, total) }
         } ?: return route
         val said = side.takeUnless { drivewaySideContradicts(route, it) }
         if (said == last.side) return route
-        val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", said, null, null, null, null)
-        val arrive = last.copy(side = said, instruction = text, instructionNoRoad = text)
+        return arriveSaying(route, said)
+    }
+
+    /** [route] with its arrive step saying [side] ("left", "right" or null), in its words too. */
+    private fun arriveSaying(route: Route, side: String?): Route {
+        val last = route.maneuvers.last()
+        val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", side, null, null, null, null)
+        val arrive = last.copy(side = side, instruction = text, instructionNoRoad = text)
         val leg = route.legs.last()
         return route.copy(legs = route.legs.dropLast(1) + leg.copy(maneuvers = leg.maneuvers.dropLast(1) + arrive))
     }
+
+    /**
+     * True when [dest] lies more than [SIDE_MIN_OFF_M] past the end of [route]'s line and within
+     * [arriveAheadDeg] of straight on, the line's direction over its last [SIDE_SPAN_M]: the car
+     * drives toward it, so it has no side, however little it lies off the line. 45 degrees is
+     * OSRM's own cone for "straight" at the arrival. A pin beside the end, or behind it, keeps its
+     * side.
+     */
+    internal fun arrivesAhead(route: Route, dest: LatLng): Boolean {
+        val deg = arriveAheadDeg()
+        val poly = route.polyline
+        if (deg <= 0.0 || poly.size < 2) return false
+        val cum = geomFor(route).cum
+        val total = cum.last()
+        val p = RouteProjection.pointAt(poly, cum, total)
+        if (p.distanceTo(dest) < SIDE_MIN_OFF_M) return false
+        val a = RouteProjection.pointAt(poly, cum, (total - SIDE_SPAN_M).coerceAtLeast(0.0))
+        val kx = 111_320.0 * cos(Math.toRadians(p.lat))
+        val hx = (p.lng - a.lng) * kx
+        val hy = (p.lat - a.lat) * 111_320.0
+        val len = hypot(hx, hy)
+        if (len < 3.0) return false
+        val px = (dest.lng - p.lng) * kx
+        val py = (dest.lat - p.lat) * 111_320.0
+        val ahead = (px * hx + py * hy) / len
+        val across = kotlin.math.abs(hx * py - hy * px) / len
+        return ahead > 0.0 && Math.toDegrees(kotlin.math.atan2(across, ahead)) < deg
+    }
+
+    /** [ARRIVE_AHEAD_DEG], dial `arriveAheadDeg`: 0 turns the rule off, else up to 80. */
+    internal fun arriveAheadDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("arriveAheadDeg", ARRIVE_AHEAD_DEG).takeIf { it.isFinite() }?.coerceIn(0.0, 80.0) ?: ARRIVE_AHEAD_DEG
 
     /** The turns that can take a trip off its street into a driveway for [endsDownDriveway]. */
     private val DRIVEWAY_TURNS = setOf(

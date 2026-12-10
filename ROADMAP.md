@@ -481,6 +481,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - A fork said as the "then" of a fork 45 m before it is not said again (`CHAIN_REPEAT_S`): a
   freeway interchange.
 - On a short step, the approach prompt not said twice, and the first line dropping its sign tail.
+- A destination ahead past the end of the line, such as a store across its lot, says no side
+  (SPEC 4.6, Guidance, `arriveAheadDeg`): unit tests on a Davis fixture lot and a recorded drive.
+  Check an arrival at a big-box store and one at a shop beside a lot's aisle.
 - Arrivals: "You have arrived" with no side when the car was last off the line in the
   destination zone (`NavState.endOffLine`); a side from the address when the router gives none,
   with the approach prompt saying it; arrival short of the last turn only after 10 stopped fixes.
