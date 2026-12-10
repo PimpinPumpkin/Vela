@@ -88,6 +88,23 @@ None of these phones runs GrapheneOS. A Mitsubishi Mirage 2023 did not connect t
 at all, with any app; that is the car, not Vela. Some head units take Android Auto over a cable
 only.
 
+On Android 17 the install record has two fields that count: the installer and the app that
+started the install. `adb install -i com.android.vending` and `pm install -i` set only the
+installer, and Android Auto still left Vela out. With root, an install session that the Play
+Store's own user id creates and commits records the Play Store in both, and the car listed Vela
+(issue #1118):
+
+```
+su <play uid> -c "pm install-create -r -i com.android.vending --user 0 -S <apk size in bytes>"
+su -c "pm install-write -S <apk size in bytes> <session id> app.apk < /path/to/vela.apk"
+su <play uid> -c "pm install-commit <session id>"
+```
+
+The Play Store's user id is the `userId` in `dumpsys package com.android.vending`, and
+`install-create` prints the session id. Write the APK as root: as the Play Store's user id the
+write is refused, and as the shell the session is not yours. An in-app update undoes this, as
+it undoes the other routes.
+
 The Desktop Head Unit (Google's car simulator) does not run the ownership check at all: on a
 stock phone with no Google account, a plain sideloaded Vela was listed and ran, and the log
 shows no ownership lookup. It is useful for trying the car screens, and proves nothing about
