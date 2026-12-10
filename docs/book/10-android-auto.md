@@ -156,6 +156,12 @@ The method goes wrong three ways, and the live map is built around each:
   the map. The live map takes the display off the surface and pauses, and is released only when
   the car session ends.
 
+The car app library makes a display of its own for every session: the session's `CarContext` is
+built on an empty virtual display named `CarAppService`, sized as the car's screen, so its
+resources measure the car. Before 1.8.0-beta01 the library never released it, and each connection
+left one behind until Vela's process ended. Vela takes a version that releases it when the session
+ends ([SPEC 10.6](../../SPEC.md)).
+
 A Vela process that dies while the car is connected (an update, a crash, a low-memory kill) can
 leave the host's surface connected to it, and a display put on that surface draws nothing and
 reports nothing. So a surface with no display on it is probed first: a copy of the `Surface` object

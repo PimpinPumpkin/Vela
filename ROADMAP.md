@@ -804,6 +804,12 @@ Each says what a check would look at. Take one off the list when it has been see
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the
   arrow in about 350 screenshots. Not seen: traffic colors on the piece, the setting changed during
   a drive, and a real head unit.
+- The car app library at 1.8.0-rc01, up from 1.4.0, which releases each session's display (SPEC
+  10.6). With Gearslip's car preview on the alyo_phone emulator, nine connections ended by Back
+  or by force-stopping Gearslip left no Vela display, where 1.4.0 left one per connection; car
+  API level 8 is agreed with Gearslip, and the landing map, the place list, the route preview and
+  a drive drew. Not yet seen in Android Auto, on the Desktop Head Unit, in a car with
+  an instrument cluster or on Android Automotive.
 
 #### Recording and replay
 

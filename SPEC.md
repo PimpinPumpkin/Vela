@@ -10238,6 +10238,14 @@ car does not gray Vela out while in gear.
 - A car with an instrument cluster opens a second session (`DISPLAY_TYPE_CLUSTER`). It gets
   `ClusterSession`, one bare `NavigationTemplate`, because that display rejects the place-list
   template. Its content comes from `updateTrip()`.
+- Each session's `CarContext`, the cluster's too, is built on a virtual display named
+  `CarAppService` that the car app library makes when the host creates the session: no surface,
+  the host's screen size in dp at its dpi, so the context's resources measure the car's screen.
+  The library releases it when the session ends from 1.8.0-beta01 on. Earlier versions, 1.7.0
+  included, never did, and each connection left one display until Vela's process ended
+  (`CarSessionDisplayTest`). A host that disconnects and a host that dies both unbind, which ends
+  the session. While a session is up Vela owns that display and, while the live map draws, the
+  live map's `vela-car-map` (below). It owns none once the session ends.
 - `VelaCarSession` runs its own AOSP location feed into the shared `NavSession` (GPS fixes at 50
   m accuracy or better, or the simulated position), so navigation runs with the phone UI closed.
   Its fixes go through the same position filter as the phone's (`GuidanceFix`, one
