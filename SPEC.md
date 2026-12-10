@@ -8330,6 +8330,12 @@ The Transitous address, an off switch and the dials named below are in the remot
 | Bike-share stations | Transitous `/api/v1/rentals` from z15, behind the "Bike share" layer, off by default. A tapped station opens a sheet with its counts. |
 | Bike-share trips | Transitous `/api/v1/plan` with `RENTAL`, on the Bike tab above the bike routes, behind its "Bike share" chip, off by default. |
 
+A clock time in Google's itinerary is a tuple `[epochSec, "Area/City", text, utcOffsetSec]`. It is
+shown at Google's offset, and at the zone's rules only when the tuple has no offset
+(`TransitParser.clock`): a phone without time zone updates keeps a zone's old rules, and a region
+that changed its daylight time showed every time an hour off. Transitous gives a time in UTC and
+the stop's zone name, so its boards follow the phone's rules for that zone.
+
 #### Lines on the map
 
 "Highlight transit lines" draws a plain highlight from the basemap's `transportation` layer
