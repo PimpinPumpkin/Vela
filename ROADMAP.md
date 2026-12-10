@@ -757,6 +757,12 @@ Each says what a check would look at. Take one off the list when it has been see
   sign, the pins, the bubbles, the glyphs and the credit at 0.6 times the surface's density. Seen
   in Gearslip's car preview on an emulator at 720 by 825 and 120 dpi, 800 by 480 and 160 dpi, and
   1920 by 720 and 240 dpi. Not seen on a real head unit or on the Desktop Head Unit.
+- The floor for the car arrow and the speed badge and limit sign (`CarScale.glance`, dial
+  `carGlanceMin`, SPEC 10.6): under 160 dpi they keep their 160 dpi size. Seen in Gearslip's car
+  preview on an emulator on I-80 at the Davis fixture: at 720 by 825 and 120 dpi they grow from
+  0.45 to 0.6, and at 800 by 480 and 160 dpi and 1920 by 720 and 240 dpi they do not change. Not
+  seen on a real head unit: a check would look at whether the sign reads at a glance on a 120 dpi
+  screen and whether the arrow and sign crowd the host's cards.
 - The car map's corner pieces in the visible part of the stable area (SPEC 10.6,
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the

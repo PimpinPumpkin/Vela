@@ -10645,6 +10645,15 @@ The map:
   and a 19 px head) and the basemap stay in surface pixels: the map's pixel ratio is 1. Sized by
   density, the overlays keep the host's cards' proportions at any dpi; sized by the screen's short
   side in pixels they drew larger than the cards on a 120 dpi surface and smaller on a 240 dpi one.
+- The arrow and the speed badge and limit sign, the two things read at a glance, take
+  `CarScale.glance`: the same rule on a surface taken to be at least 160 dpi. Dial `carGlanceMin`
+  sets the least scale, `GLANCE_MIN` (0.6), and 0 turns the floor off. The short side still
+  shrinks them, so they never take more of the screen than of an 800 by 480 screen at 160 dpi.
+  0.6 is the largest floor that leaves every surface at 160 dpi or more as it is, and the size at
+  which both are near Google's: its car is about 37 by 44 px at 160 dpi, measured as its sign on
+  I-80 at the Davis fixture. A 720 by 825 surface at 120 dpi draws them at 0.6 against 0.45: the
+  arrow's square is 60 px against 45 (its disc 44 px across) and the US sign 41 by 53 px against
+  31 by 40. The road pill's room leaves the speed corner at that scale.
 - The live map falls back to snapshots for the rest of the session when building or attaching it
   throws, when it has drawn no frame `FIRST_FRAME_MS` (6 s) after it started (a style still
   loading gets up to `STYLE_WAIT_MS`, 20 s), or when MapLibre reports a render error or a failed
@@ -10860,7 +10869,7 @@ The map:
   as the phone scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 10 and 64 px; a
   light is `LIGHT_TALL` (1.4) times that tall.
 - The speed badge and the limit sign draw during a drive and on the map-only landing
-  (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the overlay scale (issue #817):
+  (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the glance scale (issue #817):
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
   would touch it.
@@ -11213,6 +11222,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
 | `carDriveAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | a drive on the car screen with no phone navigation controller gets the speeding and camera alerts along its route from the car's fixes (4.7, Alerts from the fixes); 0 leaves it with none |
 | `carFrameCap` | 0 | 0, or 15 to 60 | remote+adb | `CarLiveMap.kt` | the live car map's frame cap, frames a second (10.6, The map); 0 takes the car display's rate (30 to 60), and a cap below it holds the map there, for a host that sends the car fewer frames than its display reports. Read at each new car surface |
+| `carGlanceMin` | 0.6 | 0 to 1.5 | remote+adb | `CarMapRenderer.kt` | the least overlay scale for the car map's arrow and speed badge and limit sign (`CarScale.glance`, 10.6): they are drawn as on a surface of at least this over 0.6 times 160 dpi, never taking more of the screen than of an 800 by 480 screen at 160 dpi; 0.6 changes nothing at 160 dpi and above, and 0 turns the floor off |
 | `carLiveMap` | 1 | switch | remote+adb | `CarMapRenderer.kt` | the car screen's map is the live `MapView` (10.6); 0 draws it with snapshots. Read at each new car surface |
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |

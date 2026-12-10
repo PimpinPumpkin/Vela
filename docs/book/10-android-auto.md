@@ -354,7 +354,11 @@ has one size rule, `CarScale`: 0.6 times the surface's density, the way the host
 follow it. A host that lends a 120 dpi surface gets them at three quarters of their 160 dpi size,
 as its cards are. At one density the screen's size changes nothing, except that a screen under
 480 dp on its short side takes them smaller in proportion. At 160 dpi the pill and the limit
-sign come out near Google's. The route line, its turn arrows and the map itself stay in surface
+sign come out near Google's. The arrow and the speed badge and limit sign, the things read at a
+glance, have a floor: on a surface under 160 dpi they are drawn as at 160 dpi, so a 120 dpi host
+gets them at their 160 dpi size while its cards and the rest shrink. They still never take more
+of the screen than of an 800 by 480 screen at 160 dpi. The floor is the dial `carGlanceMin`
+(SPEC 10.6), and 0 turns it off. The route line, its turn arrows and the map itself stay in surface
 pixels. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
 zoom 0). The 256 px figure doubles the offset and drops the arrow off the bottom edge.
 

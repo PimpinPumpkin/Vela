@@ -308,9 +308,16 @@ class CarMapRenderer(
             .take(200)
     }
 
-    /** The overlay scale on this surface ([CarScale]): the arrow, the badge and sign, the pill,
-     *  the pins, the bubbles, the glyphs and the credit are drawn at it. */
+    /** The overlay scale on this surface ([CarScale]): the pill, the pins, the bubbles, the glyphs
+     *  and the credit are drawn at it. */
     internal fun scale(): Float = CarScale.of(width, height, mapDpi())
+
+    /** The arrow's and the speed badge and limit sign's scale ([CarScale.glance]): [scale] with the
+     *  floor the dial `carGlanceMin` sets, held between 0 (no floor) and [CarScale.MAX]. */
+    internal fun glanceScale(): Float = CarScale.glance(
+        width, height, mapDpi(),
+        app.vela.ui.AppTune.value("carGlanceMin", CarScale.GLANCE_MIN.toDouble()).toFloat().coerceIn(0f, CarScale.MAX),
+    )
 
     private fun navigating() = navSession.state.value.navigating
 
@@ -2000,9 +2007,9 @@ class CarMapRenderer(
         val pt = project(proj, here) ?: return
         // The phone's puck bitmap (disc, shadow, chevron), turned by the heading against the
         // camera's bearing: straight up in heading-up nav, by the course in a north-up view.
-        // PUCK_PX at the overlay scale (CarScale, 60 px at 160 dpi), times Settings > Navigation
-        // > Puck size (PuckStyle), as on the phone.
-        val px = (PUCK_PX * scale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
+        // PUCK_PX at the glance scale (CarScale.glance, 60 px at 160 dpi and on a 720 by 825 surface
+        // at 120 dpi), times Settings > Navigation > Puck size (PuckStyle), as on the phone.
+        val px = (PUCK_PX * glanceScale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
         val key = app.vela.ui.PuckStyle.key()
         // The car, UFO, ship and duck stand on the road as the phone's do: its 3D models, drawn
         // from the camera's tilt and the heading against the camera's bearing. Only the flat arrow
@@ -2088,9 +2095,10 @@ class CarMapRenderer(
         // not the surface's corner: the template's map action strip (overview, zoom) sits over the
         // surface's bottom right, and the badge drew under it (user 2026-09-22, stock Pixel 9). Scaled like the puck so a small unit keeps room.
         val vis = safeArea()
-        // Sized by the overlay scale (CarScale), text and the limit sign included, as the host
-        // sizes its own cards (issue #817).
-        val k = scale()
+        // Sized by the glance scale (CarScale.glance), text and the limit sign included: the
+        // overlay scale, as the host sizes its own cards (issue #817), with a floor for a
+        // low-density surface.
+        val k = glanceScale()
         val rad = 46f * k
         badgeNum.textSize = 42f * k; badgeUnit.textSize = 18f * k
         limitNum.textSize = 36f * k; limitWord.textSize = 13f * k
@@ -2155,8 +2163,9 @@ class CarMapRenderer(
         val k = scale()
         roadText.textSize = 26f * k
         val padX = 18f * k
-        // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at k = 1.
-        val reserve = 227f * k
+        // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at scale
+        // 1, drawn at the glance scale.
+        val reserve = 227f * glanceScale()
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
         val minX = vis.left + 27f * k
