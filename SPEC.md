@@ -2592,7 +2592,7 @@ Memory and highway hierarchy (HH):
 - The bake adds OsmAnd's precomputed shortcuts to each region file (`bake_obf_hh` in
   `scripts/bake-lib.sh`: `hh-routing-prepare`, `hh-routing-shortcuts`, then `BinaryInspector -c`
   combines the section into the file). The manifest row carries `hh: true`. A region the step
-  fails on ships without it (`hh: false`).
+  fails on ships without it (`hh: false`), except where the bake requires HH (the routing file bake).
 - `ObfRouteEngine` calls `setDefaultHHRoutingConfig()` for DRIVE and BICYCLE. The router falls
   back to the plain search when a file has no HH, when the trip spans two files, or when the HH
   answer is not correct.
@@ -7812,8 +7812,11 @@ Download all does not fetch the state twice.
 `scripts/build-obf-region.sh` indexes a roads-only extract (`bake_obf_filter`: highway ways,
 ferry and shuttle-train routes, turn restrictions, route relations) with `VelaObfShim` at
 `JAVA_HEAP` 12g, the most a 16 GB runner allows. It then adds the highway hierarchy
-(`bake_obf_hh`, 4.5). A region where that step fails ships without it. The file is served raw,
-so `sizeMb` equals `installedMb`.
+(`bake_obf_hh`, 4.5). Shortcut preparation uses at most four workers by default;
+`VELA_OBF_HH_THREADS` overrides that limit. New Zealand applies a pinned MapCreator workaround
+for an unresolved long road during HH preparation. If HH is enabled and still fails there,
+the bake stops before upload. Other regions where HH fails ship without it. The file is served
+raw, so `sizeMb` equals `installedMb`.
 
 Indexing holds every node of its input at once. A roads-only extract over `OBF_SPLIT_MB`
 (250 MB) is cut into strips of at most that size across its longer side with
