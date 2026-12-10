@@ -11410,6 +11410,7 @@ set; a broadcast without it prints no `data=`. The answer is never logged. Every
 | `end` | ends the drive, the simulated drive or the arrival card, with no confirm |
 | `notice <json>`, `notice clear` | shows a notice as `notices` in calibration would push it (11), in the app's language, over the pushed ones; `clear` removes them. Nothing is saved, and dismissing one records nothing. `scripts/dev-command.sh notice @file.json` sends a file |
 | `sim <lat,lng>`, `sim off` | Simulate my location at that point, the map moved there, or off |
+| `trip`, `trip <n>` | copies the newest recorded trip (or the nth newest) whole, its full trace untrimmed, to `files/dev/trip-<id>.csv` in the app's external folder and answers with its path, fix count and length, never its label. Other apps cannot read that folder; `adb pull` it, then `adb shell rm` it. Answers an error when no trip is recorded |
 
 `route` and `start` act on the map whether or not it is on screen. No command brings the app to
 the front; `state` says where it is (`app=`). A new command is one entry in

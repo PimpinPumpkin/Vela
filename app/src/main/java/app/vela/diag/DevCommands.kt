@@ -78,6 +78,9 @@ object DevCommands {
             m.vm.simulateLocationAt(at)
             "ok: simulated location on"
         },
+        Command("trip", "trip [n]", "copy the newest recorded trip (n: the nth newest) whole, untrimmed, into the app's own files folder for adb pull") { m, a ->
+            m.copyTrip(a.toIntOrNull() ?: 1)
+        },
     )
 
     /**
@@ -157,6 +160,7 @@ class DevCommandReceiver : BroadcastReceiver() {
 internal interface DevCommandsEntry {
     fun voice(): VoiceGuide
     fun navSession(): NavSession
+    fun tripStore(): app.vela.replay.TripStore
 }
 
 /** What a command acts on: the map's view model, the guidance voice and the drive. */
@@ -164,6 +168,24 @@ class DevMap(private val context: Context, val vm: MapViewModel) {
     private val entry = dagger.hilt.android.EntryPointAccessors.fromApplication(context, DevCommandsEntry::class.java)
     val voice: VoiceGuide = entry.voice()
     val session: NavSession = entry.navSession()
+    private val trips: app.vela.replay.TripStore = entry.tripStore()
+
+    /**
+     * The [n]th newest recorded trip, copied whole (the full trace, nothing trimmed) to
+     * `files/dev/` in the app's external folder, which adb can pull and other apps cannot read.
+     * The answer names the file by the trip's id, never its label.
+     */
+    fun copyTrip(n: Int): String {
+        val list = vm.recordedTrips()
+        if (list.isEmpty()) return "error: no recorded trips (Settings > Diagnostics, record trips)"
+        val t = list.getOrNull(n - 1) ?: return "error: ${list.size} trip(s) recorded; n is 1 to ${list.size}"
+        val csv = trips.rawCsv(t.id) ?: return "error: that trip could not be read"
+        val dir = java.io.File(context.getExternalFilesDir(null) ?: return "error: no app files folder", "dev")
+        dir.mkdirs()
+        val f = java.io.File(dir, "trip-${t.id}.csv")
+        f.writeText(csv)
+        return "ok: ${f.absolutePath} (${t.fixCount} fixes, ${(t.distanceM / 100).toInt() / 10.0} km); remove it when done"
+    }
 
     fun preciseLocation(): Boolean = androidx.core.content.ContextCompat.checkSelfPermission(
         context, android.Manifest.permission.ACCESS_FINE_LOCATION,
