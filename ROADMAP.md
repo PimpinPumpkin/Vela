@@ -530,6 +530,9 @@ Each says what a check would look at. Take one off the list when it has been see
   `StartJoin`): unit tests and a session test on a Davis fixture lot. Check a start in a lot: the
   `start:` notes, no reroute before the street, and a start out the lot's far exit that does
   reroute.
+- A reroute before the car has been on its route, such as a start pressed rolling on a road
+  away from it, plans again with no "Rerouting" (SPEC 4.6, Rerouting, `startQuiet`): a session
+  test. Check a start pressed while driving off the route.
 - A reroute asked again past a first step the car cannot make: a ramp, exit or fork out of reach
   in 5 s (`PLACED_STEPS`), a turn too close at the car's speed, and one whose lights land first
   (`followLate`).

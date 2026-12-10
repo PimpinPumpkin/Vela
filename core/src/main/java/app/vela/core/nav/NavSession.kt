@@ -211,6 +211,12 @@ class NavSession @Inject constructor(
      *  is: no chime, no "Rerouting", no turn prompts for the old line, and the opener is said for
      *  the route that lands (or for the old one if none does). */
     @Volatile private var quietStart = false
+    /** The car has not been on its route since the drive started (or since a start's replan
+     *  landed): a reroute asked meanwhile plans again quietly ([StartJoin.quietReplan]). */
+    @Volatile private var startNeverOnRoute = false
+    /** The quiet replan in hand was asked by the drive, after its opener was said: a failed one
+     *  says no opener again ([openQuietStart]). */
+    @Volatile private var quietFromDrive = false
     /** The drive's start said nothing: its first fix may open it ([NavEngine.openingStepLine]). */
     @Volatile private var openPending = false
 
@@ -371,6 +377,8 @@ class NavSession @Inject constructor(
         // Nor do the last drive's reroute timers: a cooldown from it would skip this start's replan.
         rerouteStartedMs = 0L; lastRerouteAdoptMs = 0L; lastRerouteSpokeMs = 0L
         quietStart = false
+        quietFromDrive = false
+        startNeverOnRoute = mode == TravelMode.DRIVE
         openPending = false
         // The last drive's road and course say nothing about this one.
         synchronized(trackLock) { track.clear() }
@@ -798,6 +806,7 @@ class NavSession @Inject constructor(
         val (engineNext, engineEvents) = NavEngine.update(route, nav, loc, imperial, speedMps, movingFloor, offRoute, farOff, course, stopAhead, headingMinMps(),
             trackRide = shortBands(route), cornerQuiet = mode == TravelMode.DRIVE,
             headingRule = !(mode == TravelMode.WALK && WalkDials.distanceOnly()))
+        if (engineNext.onRouteStreak >= 1) startNeverOnRoute = false
         // A drive started off its line (StartJoin): when that began, and how it ended.
         if (nav.joinPending && nav.joinFixes == 0 && engineNext.joinPending) {
             note("start: off the route's line, no reroute until the car reaches it")
@@ -962,7 +971,10 @@ class NavSession @Inject constructor(
                 }
                 NavEvent.RerouteNeeded -> if (!app.vela.core.data.TrackRide.isTrack(route)) {
                     diag.record("nav", "off-route → rerouting from ${loc.lat},${loc.lng} heading ${departCourse?.toInt()}"); onNote?.invoke("off-route -> rerouting, heading ${departCourse?.toInt() ?: "not pinned"}")
-                    reroute(loc, departCourse)
+                    // Before the car has been on its route, a reroute plans again from it quietly, as a
+                    // start away from the route does: no chime, no "Rerouting".
+                    reroute(loc, departCourse, quiet = startNeverOnRoute && mode == TravelMode.DRIVE &&
+                        SystemClock.elapsedRealtime() - tripStartMs <= StartJoin.graceFixes() * 1000L && StartJoin.quietReplan())
                 }
             }
         }
@@ -1842,7 +1854,7 @@ class NavSession @Inject constructor(
         return if (unjoined) REROUTE_COOLDOWN_UNJOINED_MS else REROUTE_COOLDOWN_MS
     }
 
-    private fun reroute(loc: LatLng, headingDeg: Double? = null) {
+    private fun reroute(loc: LatLng, headingDeg: Double? = null, quiet: Boolean = false) {
         // A GPX track ride follows the track: off it, no fetch, no chime, no voice. Guidance resumes
         // where the rider reaches the line (the engine re-acquires progress ahead). The off-route
         // event is ignored for a track before it gets here; this covers resume and skipped stops.
@@ -1881,6 +1893,11 @@ class NavSession @Inject constructor(
             RerouteGate.START -> Unit
         }
         lateJob?.cancel() // this reroute asks from where the car is now
+        if (quiet && !quietStart) {
+            quietStart = true
+            quietFromDrive = true
+            note("start: the car has not been on the route, planning again from here quietly")
+        }
         // Announce sparsely: the first attempt of a burst speaks, silent retries don't re-announce.
         if (!quietStart && now - lastRerouteSpokeMs > REROUTE_SPEAK_MIN_MS) {
             lastRerouteSpokeMs = now
@@ -2040,7 +2057,7 @@ class NavSession @Inject constructor(
             val forSkippedStop = synchronized(stopLock) { skipHoldRoute != null && skipHoldRoute === fromRoute }
             if (!forSkippedStop && _state.value.route === fromRoute && !backNav.offRoute && backNav.onRouteStreak >= BACK_ON_COURSE_HITS) {
                 note("reroute discarded — driver solidly back on the original route (streak ${backNav.onRouteStreak})")
-                openQuietStart(fromRoute)
+                openQuietStart(fromRoute, adopted = false)
                 return@launch
             }
             if (_state.value.paused) {
@@ -2059,7 +2076,7 @@ class NavSession @Inject constructor(
                 val why = if (timedOut) "deadline ${attempt.timeoutMs / 1000} s" else "nothing usable"
                 note("reroute FAILED (streak $rerouteFailStreak, $why after $tookMs ms), will retry while off-route")
                 pendingLatchClear.set(true)
-                openQuietStart(fromRoute)
+                openQuietStart(fromRoute, adopted = false)
                 return@launch
             }
             // New route starts here → recompute the marks, reset the counter. Unlike the faster-route
@@ -2098,6 +2115,8 @@ class NavSession @Inject constructor(
             lastAdoptQuick = quick
             val startReplan = quietStart
             lastSwapReason = if (startReplan) "start-replan" else "reroute"
+            // A start's replan: the car may still be off the route it brings, in the lot it left.
+            if (startReplan) startNeverOnRoute = mode == TravelMode.DRIVE
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
             etaScale = 1.0 // the fresh route carries fresh traffic
@@ -2239,9 +2258,13 @@ class NavSession @Inject constructor(
 
     /** The drive's opener, for a start that was planning again ([quietStart]): said once, for the
      *  route the drive now has. */
-    private fun openQuietStart(route: Route?) {
+    private fun openQuietStart(route: Route?, adopted: Boolean = true) {
         if (!quietStart) return
         quietStart = false
+        // A replan the drive asked after its opener was said: the route it had stays, said already.
+        val fromDrive = quietFromDrive
+        quietFromDrive = false
+        if (fromDrive && !adopted) return
         route?.let { r -> openerFor(r)?.let { voice.speakOpener(it) } }
     }
 

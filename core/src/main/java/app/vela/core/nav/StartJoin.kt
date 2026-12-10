@@ -33,6 +33,11 @@ object StartJoin {
     /** The rule. Dial `startJoin`, a switch, on by default. */
     fun on(c: Calibration = CalibrationStore.latest): Boolean = c.dial("startJoin", 1.0) >= 0.5
 
+    /** A reroute asked before the car has been on its route, within [GRACE_S] of the start, plans
+     *  again quietly, as a start away from the route does (`NavSession.reroute`). Dial
+     *  `startQuiet`, a switch, on by default. */
+    fun quietReplan(c: Calibration = CalibrationStore.latest): Boolean = c.dial("startQuiet", 1.0) >= 0.5
+
     /** [JOIN_M]. Dial `startJoinM`, 5 to 60. */
     fun joinM(c: Calibration = CalibrationStore.latest): Double = c.dial("startJoinM", JOIN_M).coerceIn(5.0, 60.0)
 

@@ -182,15 +182,17 @@ class StartJoinTest {
         override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     }
 
-    /** North from [from], then east to [dest]'s street: a reroute's answer. */
+    /** On from [from] 200 m the way the car goes (north of the street north, south of it south),
+     *  then east and back to [dest]'s street: a reroute's answer. */
     private fun answer(from: LatLng): Route {
         val fy = (from.lat - lat) * 111_320.0
         val fx = (from.lng - lng0) * mPerDegLng
-        val poly = listOf(from, at(fx, fy + 200.0), at(2000.0, fy + 200.0), dest)
+        val dy = if (fy >= 0.0) 200.0 else -200.0
+        val poly = listOf(from, at(fx, fy + dy), at(2000.0, fy + dy), dest)
         val ms = listOf(
-            Maneuver(ManeuverType.DEPART, "Head north", from, 200.0, 20.0),
-            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Russell Boulevard", poly[1], 2000.0 - fx, 100.0, road = "Russell Boulevard"),
-            Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Anderson Road", poly[2], fy + 200.0, 20.0, road = "Anderson Road"),
+            Maneuver(ManeuverType.DEPART, if (dy > 0) "Head north" else "Head south", from, 200.0, 20.0),
+            Maneuver(if (dy > 0) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT, "Turn onto Russell Boulevard", poly[1], 2000.0 - fx, 100.0, road = "Russell Boulevard"),
+            Maneuver(if (dy > 0) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT, "Turn onto Anderson Road", poly[2], kotlin.math.abs(fy + dy), 20.0, road = "Anderson Road"),
             Maneuver(ManeuverType.ARRIVE, "Arrive", dest, 0.0, 0.0),
         )
         val d = ms.sumOf { it.distanceMeters }
@@ -235,6 +237,39 @@ class StartJoinTest {
         assertEquals("$notes", 1, asks.get())
         assertTrue("$lines", lines.any { it == "Rerouting" })
         s.stop()
+    }
+
+    @Test fun `a drive started rolling away from its route plans again without Rerouting`() {
+        val asks = AtomicInteger()
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(asks, lines)
+        s.onNote = { notes += it }
+        // Start pressed at 20 m/s on a road 130 m south of the route's start, going away from it.
+        s.start(route(), dest, "Davis Depot", from = at(-50.0, -120.0), fromCourseDeg = 180.0)
+        NavSession::class.java.getDeclaredField("lastRerouteAdoptMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_COOLDOWN_MS * 10)
+        NavSession::class.java.getDeclaredField("lastRerouteSpokeMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_SPEAK_MIN_MS * 10)
+        var y = -120.0
+        while (asks.get() == 0 && y > -400.0) { y -= 20.0; s.onLocation(at(-50.0, y), speedMps = 20.0, accuracyM = 5.0, bearingDeg = 180.0); Thread.sleep(20) }
+        assertEquals("$notes", 1, asks.get())
+        var waited = 0
+        while (s.state.value.route?.maneuvers?.firstOrNull()?.instruction != "Head south" && waited < 150) { Thread.sleep(20); waited++ }
+        assertEquals("Head south", s.state.value.route?.maneuvers?.firstOrNull()?.instruction)
+        assertTrue("$lines", lines.none { it == "Rerouting" })
+        assertTrue("$notes", notes.any { it == "start: the car has not been on the route, planning again from here quietly" })
+        // Off with the dial: the same start says it.
+        s.stop()
+        TuneOverride.reader = { key -> if (key == "startQuiet") 0.0 else null }
+        val asks2 = AtomicInteger()
+        val lines2 = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s2 = session(asks2, lines2)
+        s2.start(route(), dest, "Davis Depot", from = at(-50.0, -120.0), fromCourseDeg = 180.0)
+        NavSession::class.java.getDeclaredField("lastRerouteAdoptMs").apply { isAccessible = true }.setLong(s2, -NavSession.REROUTE_COOLDOWN_MS * 10)
+        NavSession::class.java.getDeclaredField("lastRerouteSpokeMs").apply { isAccessible = true }.setLong(s2, -NavSession.REROUTE_SPEAK_MIN_MS * 10)
+        y = -120.0
+        while (asks2.get() == 0 && y > -400.0) { y -= 20.0; s2.onLocation(at(-50.0, y), speedMps = 20.0, accuracyM = 5.0, bearingDeg = 180.0); Thread.sleep(20) }
+        assertTrue("$lines2", lines2.any { it == "Rerouting" })
+        s2.stop()
     }
 
     @Test fun `a drive started on the street starts on its route`() {

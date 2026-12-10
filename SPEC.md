@@ -3511,6 +3511,16 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   car reaches it`, then `start: on the route's line, off-route rules on` or `start: away from the
   route's line, off-route rules on`. Dials `startJoin`, `startJoinM`, `startJoinS`,
   `startJoinAwayM`, `startJoinMps`, `startJoinGainM` (11.5). `StartJoinTest`.
+- A reroute asked before the car has been on its route since the start (the engine's on-route
+  streak never reached 1), within `StartJoin.GRACE_S` (90 s) of it, plans again quietly, as a
+  start away from the route does: `reroute` sets `quietStart`, so there is no chime, no
+  "Rerouting" and no buzz, the adopted block's reason is `start-replan`, and the opener is said
+  for the route that lands. A failed or discarded one says nothing, since the drive's own opener
+  was said. On a Davis fixture, a car started 130 m from the route's start at 20 m/s, going away
+  from it, was off route on its second fix and heard "Rerouting" first (`StartJoinTest`); a start
+  pressed farther than `START_REPLAN_M` plans again this way already. Once the car has been on its route, leaving
+  it says "Rerouting" as before. The trip notes `start: the car has not been on the route,
+  planning again from here quietly`. Dial `startQuiet` (11.5).
 - Start while already rolling along the route: within `START_ROLLING_M` (40 m) of the line and
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names
@@ -11288,6 +11298,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `startJoinM` | 20 (`StartJoin.JOIN_M`) | 5 to 60 | remote+adb | `StartJoin.kt` | a first fix farther than this from the line starts the drive unjoined; within it, moving the line's way, the car has reached the route |
 | `startJoinMps` | 8 (`StartJoin.AWAY_MPS`) | 3 to 30 | remote+adb | `StartJoin.kt` | road speed: a first fix this fast starts on the route, and a car this fast `startJoinGainM` farther from the line than its nearest has gone another way |
 | `startJoinS` | 90 (`StartJoin.GRACE_S`) | 10 to 300 | remote+adb | `StartJoin.kt` | fixes (a second each) the car has to reach the line before the off-route rules come back |
+| `startQuiet` | 1 | switch | remote+adb | `StartJoin.kt` | a reroute asked before the car has been on its route, in the first `startJoinS` seconds of a drive, plans again quietly: no chime, no "Rerouting" (4.6, Rerouting); 0 announces it |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |

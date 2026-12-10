@@ -507,6 +507,12 @@ road speed, is on its route from the first fix, so one pointing the wrong way is
 before. Each number is a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`,
 `startJoinMps`, `startJoinGainM`).
 
+Until the car has been on its route, a reroute in the first 90 seconds is a quiet replan, as for a
+start far from the route: no chime and no "Rerouting", only the new route's first instruction. A
+car already rolling when Start was pressed, on a road away from a route planned a moment before,
+gets its new route without being told it is rerouting. Once it has been on the route, leaving it
+says "Rerouting" (dial `startQuiet`).
+
 Going off route asks for a reroute. `NavSession.rerouteGate` decides whether it starts:
 
 - One fetch runs at a time. A request while one is out is dropped.
