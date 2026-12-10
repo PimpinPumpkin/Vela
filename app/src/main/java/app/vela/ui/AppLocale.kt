@@ -22,6 +22,11 @@ object AppLocale {
     /** "" = follow the system; otherwise a language code ("en", "fr", "de", …). */
     val language = mutableStateOf("")
 
+    /** The locale the screen's own strings are in, set by MainActivity each time it is created. A
+     *  language picked for Vela in the system settings changes it and not [effective]. Null before
+     *  the first screen. */
+    val shown = mutableStateOf<Locale?>(null)
+
     /** The directions language: "" = the same as the app; otherwise a code from [SUPPORTED].
      *  It drives the generated nav text and the voice, so the menus can stay in one language
      *  while turns are shown and spoken in another (issue 701). */
@@ -33,12 +38,12 @@ object AppLocale {
     // "he" is the modern Hebrew code the picker + NavStrings use; the Android RESOURCES live in the
     // legacy-qualifier folder res/values-iw (AAPT's Hebrew qualifier), and the platform maps a "he"
     // locale onto values-iw, so the two agree. (Same legacy-pair handling as id/in, yi/ji.)
-    val SUPPORTED = listOf("en", "fr", "de", "es", "it", "pt", "pt-BR", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "et", "zh", "zh-TW", "ja", "th", "he", "fa")
+    val SUPPORTED = listOf("en", "fr", "de", "es", "it", "pt", "pt-BR", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "et", "mt", "zh", "zh-TW", "ja", "th", "he", "fa")
 
     private val ENDONYMS = mapOf(
         "en" to "English", "fr" to "Français", "de" to "Deutsch", "es" to "Español",
         "it" to "Italiano", "pt" to "Português (Portugal)", "pt-BR" to "Português (Brasil)", "nl" to "Nederlands", "ru" to "Русский",
-        "pl" to "Polski", "sv" to "Svenska", "uk" to "Українська", "hu" to "Magyar", "ro" to "Română", "et" to "Eesti",
+        "pl" to "Polski", "sv" to "Svenska", "uk" to "Українська", "hu" to "Magyar", "ro" to "Română", "et" to "Eesti", "mt" to "Malti",
         "zh" to "简体中文", "zh-TW" to "繁體中文（台灣）", "ja" to "日本語", "th" to "ไทย", "he" to "עברית", "fa" to "فارسی",
     )
 

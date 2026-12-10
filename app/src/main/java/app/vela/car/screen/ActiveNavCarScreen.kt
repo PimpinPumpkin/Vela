@@ -17,13 +17,18 @@ import app.vela.car.CarMapRenderer
 import app.vela.car.ManeuverMapper
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** The active-guidance car screen: renders [NavSession] state into a [NavigationTemplate]
  *  (route map surface + next-maneuver card + destination ETA). Voice already speaks from NavSession.
  *  The action strip is icon-only: the voice button, which steps on, alerts only and off (its slot
  *  goes to a titled "Faster -N min" offer when one is pending), and a red end button that stops
- *  the session. */
+ *  the session.
+ *
+ *  When the drive arrives, at the moment the phone's arrival card shows (the session's arrival,
+ *  SPEC 4.6), the screen stays as the arrival card: "You've arrived" with the destination's name
+ *  and address in the card's place, a Save parking button that saves the car's position as the
+ *  phone's arrival card does, and Done, which ends the arrival on the phone too. Done on the phone
+ *  ends it here. */
 class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     Screen(carContext), DefaultLifecycleObserver {
 
@@ -39,23 +44,49 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     private var lastTripKey = ""
     private var lastTripMs = 0L
     private var callbackSet = false
+    // The last width rule the turn card took, logged when it changes.
+    private var lastNarrow: Boolean? = null
+    // The drive arrived: the arrival card, until Done here or on the phone, or a new drive.
+    private var arrival: Arrival? = null
+
+    /** What the arrival card shows: the destination, and whether Save parking was tapped. */
+    private class Arrival(val name: String, val address: String) {
+        var parked = false
+    }
 
     init {
         lifecycle.addObserver(this)
-        // Re-render on each nav-state change (state emits ~1 Hz during guidance); pop when the trip
-        // ends. Voice already announces the arrival, so returning to the landing screen is enough.
+        // Re-render on each nav-state change (state emits ~1 Hz during guidance). An arrival turns
+        // the screen into the arrival card; the end of the drive or of the arrival pops it.
         lifecycleScope.launch {
             deps.navSession.state.collect { s ->
                 // The host can be gone a moment before this screen is (a car disconnecting). Its
                 // calls then throw, and a throw here ended the app on the phone.
                 try {
-                    if (!left && (s.arrived || !s.navigating)) {
-                        left = true
-                        endNavDeclaration()
-                        screenManager.pop()
-                    } else {
-                        declareNavStartedIfNeeded()
-                        invalidate()
+                    when {
+                        left -> Unit
+                        s.arrived -> if (arrival == null) {
+                            arrival = Arrival(s.destinationLabel, s.destinationAddress)
+                            endNavDeclaration()
+                            // The map follows the car as on the landing, with the limit sign.
+                            deps.mapRenderer(carContext).setDriveScreen(true)
+                            android.util.Log.i("VelaCar", "arrived: the arrival card")
+                            invalidate()
+                        }
+                        !s.navigating -> {
+                            left = true
+                            endNavDeclaration()
+                            screenManager.pop()
+                        }
+                        else -> {
+                            // A new drive while the arrival card was up: back to guidance.
+                            if (arrival != null) {
+                                arrival = null
+                                deps.mapRenderer(carContext).setDriveScreen(false)
+                            }
+                            declareNavStartedIfNeeded()
+                            invalidate()
+                        }
                     }
                 } catch (e: androidx.car.app.HostException) {
                     android.util.Log.i("VelaCar", "car host call failed: ${e.message}")
@@ -104,6 +135,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // here would race the next screen's start); VelaCarSession stops it on destroy.
         val renderer = deps.mapRenderer(carContext)
         renderer.follow() // nav mode: draws from NavSession.navigating
+        if (arrival != null) renderer.setDriveScreen(true)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         // Declare navigation to the host now (nav is active by the time this screen shows) so the
@@ -120,19 +152,47 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     }
 
     override fun onGetTemplate(): Template {
+        arrival?.let { return arrivalTemplate(it) }
         val s = deps.navSession.state.value
         val imperial = app.vela.ui.Units.imperial.value
-        val next = s.route?.maneuvers?.getOrNull(s.nav.stepIndex)
-        val then = s.route?.maneuvers?.getOrNull(s.nav.stepIndex + 1) // "then …" junction preview
+        val mans = s.route?.maneuvers
+        // Off the route (rerouting, or no signal to reroute with) the card says so, as the phone's
+        // does, and the missed turn shows nowhere: not on the card, nor in the cluster's trip.
+        // Away from a GPX track the card is the way to it at the distance to it (shownStep).
+        val off = app.vela.core.nav.CardSteps.offLine(s.nav)
+        val toTrack = s.nav.toTrackM >= 0.0 && off == null
+        val shown = ManeuverMapper.shownStep(s.nav, mans, s.maneuverText)
+        val next = shown?.first
+        val toNextM = shown?.second ?: s.nav.distanceToNextManeuver
+        // The "then …" junction preview: the step after, past a roundabout's own exit step.
+        val then = if (toTrack) null else mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, s.nav.stepIndex)) }
+        val thenGap = mans?.let { app.vela.core.nav.CardSteps.gapM(it, s.nav.stepIndex) } ?: 0.0
 
         // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
         val currentRoad = app.vela.car.CarRoadName.of(s)
+        // Shorter texts for each step's cue (car API 2), and on a narrow map the card leads with the
+        // place: in split screen the host cuts the cue rather than pick a shorter one (issue #1090).
+        val variants = carContext.carAppApiLevel >= 2
+        val mapDp = deps.mapRenderer(carContext).visibleWidthDp()
+        // Lanes and the "then" step from the phone's speed-scaled distance (about 1 km at highway
+        // speed), so the two cards in one car change together.
+        val laneShow = app.vela.core.nav.TurnCard.laneShowM(deps.mapRenderer(carContext).shownSpeedMps())
+        val narrow = ManeuverMapper.narrowCue(mapDp)
+        if (narrow != lastNarrow) {
+            lastNarrow = narrow
+            android.util.Log.i("VelaCar", "turn card for a $mapDp dp map leads with ${if (narrow) "the place" else "the sentence"}")
+        }
         val info: androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo =
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.car_paused)).build()
-            else ManeuverMapper.routingInfo(next, then, s.nav.distanceToNextManeuver, imperial)
+            else if (off != null) offLineInfo(off, s.nav.backToRoute)
+            else ManeuverMapper.routingInfo(next, then, toNextM, imperial, variants, narrow, thenGap, laneShow)
+        // What the car's card shows, for the recorded drive (TripLog `C`), when it changes.
+        if (next != null && !toTrack) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, s.nav.distanceToNextManeuver, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap, laneShow)
+        // The grade of the trip ahead, as the phone's bar takes it (TripTraffic).
+        val tripGrade = s.tripTraffic(android.os.SystemClock.elapsedRealtime(), deps.navSession.trafficStale).grade
         val estimate = ManeuverMapper.destinationEstimate(
             s.remainingDistance, s.remainingDuration, System.currentTimeMillis(), imperial,
-            trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
+            traffic = tripGrade,
         )
         // With a stop ahead the estimate on screen is the stop's, as on the phone's bar, named
         // where the host can show a line with it (car API 5).
@@ -143,7 +203,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             ManeuverMapper.destinationEstimate(
                 it.distanceM, it.seconds, System.currentTimeMillis(), imperial,
                 tripText = if (carContext.carAppApiLevel >= 5) carContext.getString(app.vela.R.string.nav_bar_to_stop, stopName) else null,
-                trafficRatio = s.route?.trafficRatio?.takeUnless { deps.navSession.trafficStale },
+                traffic = tripGrade,
             )
         } ?: estimate
 
@@ -154,22 +214,26 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Sent when what it shows has changed, and at most about once a second: the host drops
         // faster updates ("Rate limiting turn event message"), and the template is rebuilt on
         // every navigation state, which can be several times a second.
-        val shownStep = ManeuverMapper.carDistance(s.nav.distanceToNextManeuver, imperial)
-        val tripKey = "${s.nav.stepIndex}|${shownStep.displayDistance}|${shownStep.displayUnit}|" +
+        val shownStep = ManeuverMapper.carDistance(toNextM, imperial)
+        val tripKey = "$off|$toTrack|${s.nav.stepIndex}|${shownStep.displayDistance}|${shownStep.displayUnit}|" +
             "${(s.remainingDuration / 60).toInt()}|${(s.remainingDistance / 100).toInt()}|" +
             "${toStop?.let { (it.seconds / 60).toInt() }}|${toStop?.let { (it.distanceM / 100).toInt() }}|${toStop?.label}|$currentRoad"
         val nowMs = android.os.SystemClock.elapsedRealtime()
-        if (navDeclared && next != null && tripKey != lastTripKey && nowMs - lastTripMs >= TRIP_MIN_GAP_MS) {
+        if (navDeclared && (next != null || off != null) && tripKey != lastTripKey && nowMs - lastTripMs >= TRIP_MIN_GAP_MS) {
             lastTripKey = tripKey
             lastTripMs = nowMs
             runCatching {
                 val secsToStep = if (s.remainingDistance > 0.0)
-                    s.remainingDuration * (s.nav.distanceToNextManeuver / s.remainingDistance) else 0.0
+                    s.remainingDuration * (toNextM / s.remainingDistance) else 0.0
                 val trip = androidx.car.app.navigation.model.Trip.Builder()
-                    .addStep(
-                        ManeuverMapper.carStep(next, lanes = s.nav.distanceToNextManeuver <= app.vela.ui.nav.LANE_SHOW_M),
-                        ManeuverMapper.stepEstimate(s.nav.distanceToNextManeuver, secsToStep, System.currentTimeMillis(), imperial),
-                    )
+                    .apply {
+                        // Off the route the trip is loading: a loading trip carries no step.
+                        if (next == null) setLoading(true)
+                        else addStep(
+                            ManeuverMapper.carStep(next, lanes = toNextM <= laneShow, variants = variants),
+                            ManeuverMapper.stepEstimate(toNextM, secsToStep, System.currentTimeMillis(), imperial),
+                        )
+                    }
                     .apply { currentRoad?.let { setCurrentRoad(it) } }
                     // Destinations go in order of arrival: the next stop, then the trip's end.
                     .apply {
@@ -194,7 +258,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // voice button, not in its place: while an offer stood, the car had no way to mute (#927).
         val faster = s.fasterRoute
         if (faster != null && s.fasterSavingSeconds >= 60) {
-            val mins = (s.fasterSavingSeconds / 60).roundToInt().coerceAtLeast(1)
+            val mins = app.vela.core.nav.NavSession.savedMinutes(s.fasterSavingSeconds)
             strip.addAction(
                 Action.Builder()
                     .setTitle(carContext.getString(app.vela.R.string.car_faster_route, mins))
@@ -247,6 +311,82 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             .build()
     }
 
+    /**
+     * The arrival card: the phone card's "You've arrived" with the destination's name and its
+     * address when that adds anything, the flag the turn card showed for the arrival, Save
+     * parking (only after a drive, with the phone's parking button on, as the phone offers it)
+     * and Done. The host draws a titled action as a text pill; Done is the primary one. The map's
+     * strip is the landing's: recenter and zoom.
+     */
+    private fun arrivalTemplate(a: Arrival): Template {
+        val lines = arrivalLines(a.name, a.address)
+        val info = androidx.car.app.navigation.model.MessageInfo.Builder(carContext.getString(app.vela.R.string.nav_arrived))
+            .apply { if (lines.isNotEmpty()) setText(lines.joinToString("\n")) }
+            .apply { ManeuverMapper.arrivalIcon()?.let { setImage(it) } }
+            .build()
+        val strip = ActionStrip.Builder()
+        if (app.vela.ui.ParkingButton.on.value && deps.navSession.travelMode == app.vela.core.model.TravelMode.DRIVE) {
+            strip.addAction(
+                Action.Builder()
+                    .setTitle(carContext.getString(if (a.parked) app.vela.R.string.car_parking_saved else app.vela.R.string.car_save_parking))
+                    .setOnClickListener { saveParking(a) }
+                    .build(),
+            )
+        }
+        strip.addAction(
+            Action.Builder()
+                .setTitle(carContext.getString(app.vela.R.string.nav_done))
+                .setFlags(Action.FLAG_PRIMARY)
+                .setOnClickListener { finishArrival() }
+                .build(),
+        )
+        val renderer = deps.mapRenderer(carContext)
+        val mapStrip = ActionStrip.Builder()
+            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { renderer.follow() })
+            .addAction(carAction(app.vela.R.drawable.ic_car_zoom_in) { renderer.zoomBy(1.0) })
+            .addAction(carAction(app.vela.R.drawable.ic_car_zoom_out) { renderer.zoomBy(-1.0) })
+            .build()
+        return NavigationTemplate.Builder()
+            .setNavigationInfo(info)
+            .setBackgroundColor(ManeuverMapper.TURN_CARD)
+            .setActionStrip(strip.build())
+            .setMapActionStrip(mapStrip)
+            .build()
+    }
+
+    /** Save parking: the car's own position as the parking spot, the phone's arrival card's save
+     *  ([app.vela.car.CarParking]). Once saved, the button says so and does nothing more. */
+    private fun saveParking(a: Arrival) {
+        if (a.parked) return
+        val at = deps.mapRenderer(carContext).lastFix() ?: deps.locationProvider.startFix()?.at
+        if (at == null) {
+            runCatching { androidx.car.app.CarToast.makeText(carContext, app.vela.R.string.map_parking_no_fix, androidx.car.app.CarToast.LENGTH_SHORT).show() }
+            return
+        }
+        app.vela.car.CarParking.save(carContext.applicationContext, at)
+        a.parked = true
+        runCatching { androidx.car.app.CarToast.makeText(carContext, app.vela.R.string.map_parking_saved, androidx.car.app.CarToast.LENGTH_SHORT).show() }
+        invalidate()
+    }
+
+    /** Done: the arrival ends, here and on the phone, as the phone card's Done ends it. The
+     *  session's state then pops this screen. */
+    private fun finishArrival() {
+        deps.navSession.stop()
+        runCatching { NavigationService.stop(carContext.applicationContext) }
+    }
+
+    /** The card off the route: the phone card's "Rerouting" or "No signal", the latter with where
+     *  the route is. */
+    private fun offLineInfo(off: app.vela.core.nav.CardSteps.OffLine, back: app.vela.core.nav.BackToRoute?): androidx.car.app.navigation.model.MessageInfo {
+        val title = carContext.getString(
+            if (off == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL) app.vela.R.string.nav_no_signal else app.vela.R.string.nav_rerouting,
+        ).replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+        return androidx.car.app.navigation.model.MessageInfo.Builder(title)
+            .apply { back?.let { setText(carContext.getString(app.vela.ui.nav.backToRouteRes(it.side), app.vela.ui.formatDistance(it.meters))) } }
+            .build()
+    }
+
     private fun carIcon(iconRes: Int): androidx.car.app.model.CarIcon =
         androidx.car.app.model.CarIcon.Builder(
             androidx.core.graphics.drawable.IconCompat.createWithResource(carContext, iconRes),
@@ -261,8 +401,15 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         runCatching { NavigationService.stop(carContext.applicationContext) }
     }
 
-    private companion object {
+    internal companion object {
         /** The least time between two trip updates. Android Auto drops them faster than this. */
         const val TRIP_MIN_GAP_MS = 1_000L
+
+        /** The arrival card's lines under "You've arrived": the destination's name, and its address
+         *  when that is not the name again, as the phone's arrival card shows them. */
+        fun arrivalLines(name: String, address: String): List<String> = listOfNotNull(
+            name.takeIf { it.isNotBlank() },
+            address.takeIf { it.isNotBlank() && !it.equals(name, ignoreCase = true) },
+        )
     }
 }

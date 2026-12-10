@@ -95,6 +95,11 @@ class RoadFeaturesTsvTest(unittest.TestCase):
         side = way("residential", [JCT, NORTH])
         self.assertEqual(90, self.bearing(JCT, [side, main], kind="S"))
 
+    def test_a_signal_that_guards_a_level_crossing_is_a_crossing(self):
+        self.assertEqual("S", rf.kind_of({"highway": "traffic_signals"}))
+        self.assertEqual("R", rf.kind_of({"highway": "traffic_signals", "traffic_signals": "level_crossing"}))
+        self.assertEqual("R", rf.kind_of({"railway": "level_crossing"}))
+
     def test_the_whole_script_writes_the_column(self):
         ways = self.write("ways.geojsonseq", [
             way("footway", [(-121.7652, STOP[1]), STOP, (-121.7648, STOP[1])], footway="crossing"),

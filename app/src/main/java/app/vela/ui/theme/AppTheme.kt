@@ -172,6 +172,24 @@ fun isAppInDarkTheme(): Boolean {
     }
 }
 
+/**
+ * The container of the cards that float in the top-of-map stack (downloads, the update card,
+ * notices, the faster-route offer). In dark mode it sits [MAP_CARD_LIFT] of the way from
+ * secondaryContainer to its on-color, so the card stands off a dark map (2.0:1 against it, from
+ * 1.5:1) while its text keeps 6:1. Under Material You it mixes the wallpaper's own pair.
+ */
+@Composable
+fun mapCardContainer(): androidx.compose.ui.graphics.Color {
+    val c = androidx.compose.material3.MaterialTheme.colorScheme
+    return if (isAppInDarkTheme()) {
+        androidx.compose.ui.graphics.lerp(c.secondaryContainer, c.onSecondaryContainer, MAP_CARD_LIFT)
+    } else {
+        c.secondaryContainer
+    }
+}
+
+private const val MAP_CARD_LIFT = 0.10f
+
 /** Is the MAP dark right now: the nav day/night override first (it is about the map), then the
  *  map's own mode, then whatever the app is. */
 @Composable

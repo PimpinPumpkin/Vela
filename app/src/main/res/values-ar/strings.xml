@@ -434,8 +434,6 @@
     <string name="settings_trip_share_summary">يزيل %1$d من النقاط المسجّلة ويُبقي %2$d. أي %3$d م من البداية و%4$d م من النهاية.</string>
     <string name="settings_trip_share_also">كما تُحذف الوجهة واسم الرحلة والإرشادات الصوتية عند الطرفين وبداية خط المسار. وتُعاد قاعدة الأوقات حتى لا يدل الملف على وقت قيادتك.</string>
     <string name="settings_trip_share_first">أول نقطة متبقية: %1$s، %2$s. تأكد أنها ليست في مكان يكشف هويتك.</string>
-    <string name="settings_trip_share_trimmed">مشاركة النسخة المقتطعة</string>
-    <string name="settings_trip_share_full">مشاركة الأثر الكامل</string>
     <string name="settings_trip_save_phone">حفظ على الهاتف</string>
     <string name="settings_trip_saved">تم حفظ الأثر الكامل</string>
     <string name="settings_trip_scrub_short">هذه الرحلة أقصر من مسافة الاقتطاع، فلا يتبقى وسط للمشاركة. جرّب مسافة أصغر.</string>

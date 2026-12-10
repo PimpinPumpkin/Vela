@@ -12,10 +12,12 @@ import app.vela.core.model.DayBusyness
 import app.vela.core.model.Department
 import app.vela.core.model.HourBusyness
 import app.vela.core.model.LatLng
+import app.vela.core.model.isAreaOrAddress
 import app.vela.core.model.Place
 import app.vela.core.model.PopularTimes
 import app.vela.core.model.SearchResult
 import app.vela.core.model.SimilarPlace
+import app.vela.core.util.PlaceNames
 import app.vela.core.model.distanceTo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -38,17 +40,21 @@ object SearchParser {
         root: JsonElement,
         near: LatLng? = null,
         paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS,
+        /** Sort nearest first ([NEAREST]). Off keeps Google's order and still measures distances. */
+        rank: Boolean = true,
     ): SearchResult {
         // A fundamentally wrong envelope (consent wall, error page) is a real
         // calibration problem; an otherwise-valid response with no matches is just
         // "no results" and must NOT be reported as a calibration error.
         if (root !is JsonArray) throw CalibrationNeededException("search: response not a JSON array")
+        val corrected = root.atPath(pathOf(paths, "echo")).str()?.trim()
+            ?.takeIf { it.isNotEmpty() && PlaceNames.normalized(it) != PlaceNames.normalized(query) }
         val entries: List<JsonElement> =
             root.atPath(pathOf(paths, "results")).arr()?.takeIf { it.isNotEmpty() }
                 ?: atThisPlaceEntries(root, paths) // an address → the business AT it
                 ?: singleResultEntry(root, paths)
                 ?: findResultsArray(root, paths)
-                ?: return SearchResult(query, emptyList())
+                ?: return SearchResult(query, emptyList(), corrected = corrected)
 
         val focused = root.atPath(pathOf(paths, "results")).arr().isNullOrEmpty()
         val places = entries.mapNotNull { entry -> toPlace(entry, near, paths) }
@@ -63,7 +69,9 @@ object SearchParser {
         // branches sit in its "People also search for" row under their own names ("Khao Peeyo",
         // "Khao peeyo Restaurant & Banquet Hall"). Those whose name carries the whole query join the
         // results; the rest stay in the row.
-        val also = if (focused && places.size == 1)
+        // An area or an address (Place.isAreaOrAddress) has no branches, and Google's site shows it
+        // alone ("paris" opens the city, without bakeries named for it).
+        val also = if (focused && places.size == 1 && !places[0].isAreaOrAddress())
             root.atPath(pathOf(paths, "alsoSearched")).arr()?.mapNotNull { e -> if (e is JsonArray) toPlace(e, near, paths) else null }.orEmpty()
         else emptyList()
         val withSimilar = if (also.isNotEmpty()) withSimilar0 + otherBranches(query, also, places[0]) else withSimilar0
@@ -75,17 +83,50 @@ object SearchParser {
         // bucket and the whole list would re-sort by review count — but callers without a bias point
         // (PopularTimesParser's focused name+address lookup) rely on Google's RESPONSE ORDER, where the
         // FIRST entry is the focused result; re-ranking grafted a busier neighbor's data onto it.
-        val ranked = if (near == null) withSimilar else withSimilar.sortedWith(
-            compareBy<Place>(
-                { it.distanceMeters?.let { d -> (d / 120.0).toLong() } ?: Long.MAX_VALUE }, // 120 m distance buckets
-                { -(it.reviewCount ?: 0) },                                                 // within a bucket: more reviews first
-                { it.distanceMeters ?: Double.MAX_VALUE },                                   // then exact distance
-            ),
-        )
+        val ranked = if (near == null || !rank) withSimilar else withSimilar.sortedWith(NEAREST)
         val stripped = focused && places.size == 1 && root.at(0, 1, 0, 14, 99).arr() == null
         return SearchResult(query, ranked, strippedFocus = stripped, focusedSingle = focused && places.size == 1,
-            focus = places.firstOrNull().takeIf { focused && places.size == 1 })
+            focus = places.firstOrNull().takeIf { focused && places.size == 1 }, corrected = corrected)
     }
+
+    /** Nearest first in 120 m buckets, more reviews first within a bucket, then exact distance.
+     *  Reads [Place.distanceMeters]; a place without one sorts last. */
+    private val NEAREST = compareBy<Place>(
+        { it.distanceMeters?.let { d -> (d / 120.0).toLong() } ?: Long.MAX_VALUE },
+        { -(it.reviewCount ?: 0) },
+        { it.distanceMeters ?: Double.MAX_VALUE },
+    )
+
+    /** [places] with their distance measured from [from], ordered by [NEAREST]. The branch list
+     *  merges pages ranked from different points, so it is measured again from one. */
+    fun rankNearest(places: List<Place>, from: LatLng): List<Place> =
+        places.map { it.copy(distanceMeters = from.distanceTo(it.location)) }.sortedWith(NEAREST)
+
+    /** Where a name search asks for the other branches of the place Google focused. The focus
+     *  itself when it is inside the searched window (half of [spanMeters], at least half of
+     *  [branchSpanMeters], around [anchor]); otherwise [anchor], so a focus Google picked far
+     *  away does not move the whole list there. */
+    fun branchCenter(focus: LatLng, anchor: LatLng, spanMeters: Double?, branchSpanMeters: Double): LatLng {
+        return if (anchor.distanceTo(focus) <= searchReach(spanMeters, branchSpanMeters)) focus else anchor
+    }
+
+    /** Whether [rows] hold a branch of [focus] near [anchor]: a place with exactly its name, more
+     *  than 50 m from it and within [reachM] of [anchor]. A second entry for a landmark under the
+     *  same name ("Golden Gate Bridge") is far from the user too, and is no such branch. */
+    fun hasBranchNear(focus: Place, rows: List<Place>, anchor: LatLng, reachM: Double): Boolean =
+        rows.any { nameKey(it.name) == nameKey(focus.name) && it.location.distanceTo(focus.location) > 50.0 && it.location.distanceTo(anchor) <= reachM }
+
+    /** How far from the user (or the view) a search reaches: half its window, at least half of [branchSpanMeters]. */
+    fun searchReach(spanMeters: Double?, branchSpanMeters: Double): Double = maxOf((spanMeters ?: branchSpanMeters) / 2, branchSpanMeters / 2)
+
+    /** [rows] with [focus] first: the row that is it (its feature id, or its name within 50 m). */
+    fun focusFirst(focus: Place, rows: List<Place>): List<Place> {
+        val i = rows.indexOfFirst { (focus.featureId != null && it.featureId == focus.featureId) || (nameKey(it.name) == nameKey(focus.name) && it.location.distanceTo(focus.location) < 50.0) }
+        return if (i <= 0) rows else listOf(rows[i]) + rows.filterIndexed { j, _ -> j != i }
+    }
+
+    /** [places] ordered by [NEAREST], from the distances they already carry. */
+    fun rankByDistance(places: List<Place>): List<Place> = places.sortedWith(NEAREST)
 
     private fun nameKey(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
 
@@ -148,6 +189,20 @@ object SearchParser {
         return entries.ifEmpty { null }
     }
 
+    private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
+
+    /** The fuel price at [88][0], for a gas station only. Other places put other text there: a
+     *  vacation rental its guest count ("Sleeps 6"), a UK station a fuel label. With no type in
+     *  the reply the text needs a currency sign. A digit and 24 letters at most either way. */
+    internal fun fuelPriceOf(text: String?, placeType: String?): String? {
+        val t = text?.trim()?.takeIf { it.any(Char::isDigit) && it.length <= 24 } ?: return null
+        return when (placeType) {
+            null -> t.takeIf { s -> s.any { Character.getType(it) == Character.CURRENCY_SYMBOL.toInt() } }
+            app.vela.core.data.FuelGb.GAS_STATION_TYPE -> t
+            else -> null
+        }
+    }
+
     private fun toPlace(entry: JsonElement, near: LatLng?, paths: Map<String, List<Int>>): Place? {
         fun field(key: String): JsonElement? = entry.atPath(pathOf(paths, key))
         val name = field("name").str() ?: return null
@@ -188,12 +243,11 @@ object SearchParser {
             // label (its lower bound, or the count of '$' for the "$$" symbol style) — the
             // price filter has nothing to compare against otherwise.
             priceLevel = priceLevelOf(field("priceText").str()),
-            // Gas stations carry a live fuel price ("$5.34/Regular"); sanity-gate on a digit so
-            // a shape drift can never put a stray label where the UI expects a price.
-            fuelPrice = field("fuelPrice").str()?.trim()?.takeIf { it.any(Char::isDigit) && it.length <= 24 },
+            // Gas stations carry a live fuel price ("$5.34/Regular") ([fuelPriceOf]).
+            fuelPrice = fuelPriceOf(field("fuelPrice").str(), placeTypeOf(field("placeType"))),
             // The reply's own type and country (SPEC 5.8): the same in every app language, so a
             // UK gas station is found as one whatever its category reads.
-            placeType = field("placeType").str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 },
+            placeType = placeTypeOf(field("placeType")),
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
             website = field("website").str(),
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a

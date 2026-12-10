@@ -131,6 +131,44 @@ class SpeechTextTest {
         assertEquals("Head east on Main Street", num("Head east on Main Street"))
     }
 
+    // --- Route numbers (I 280 → "I two eighty") ---
+
+    private fun route(t: String) = SpeechText.spokenRouteNumbers(t)
+
+    @Test fun `three-digit route numbers are read in pairs`() {
+        assertEquals("I five oh five", route("I 505"))
+        assertEquals("US one oh one", route("US 101"))
+        assertEquals("I two eighty", route("I 280"))
+        assertEquals("eye two eighty", route("eye 280")) // the spoken Interstate (expandForSpeech)
+        assertEquals("I six eighty", route("I 680"))
+        assertEquals("State Route one thirteen", route("State Route 113"))
+        assertEquals("Interstate two eighty", route("Interstate 280"))
+        assertEquals("Highway one oh one", route("Highway 101"))
+        assertEquals("I five hundred", route("I 500")) // a made-up ref: a round hundred
+    }
+
+    @Test fun `four-digit route numbers are read in pairs too`() {
+        // Made-up refs: no Interstate has four digits.
+        assertEquals("I eleven fifty", route("I 1150"))
+        assertEquals("I eleven hundred", route("I 1100"))
+        assertEquals("I twenty oh five", route("I 2005"))
+        assertEquals("I two thousand", route("I 2000"))
+    }
+
+    @Test fun `only a number after a route word is a route number`() {
+        assertEquals("I 80", route("I 80"))
+        assertEquals("I 5 North", route("I 5 North"))
+        assertEquals("US 50", route("US 50"))
+        assertEquals("take the 101 exit", route("take the 101 exit"))
+        assertEquals("In 500 feet, turn right", route("In 500 feet, turn right"))
+        assertEquals("1451 W Covell Blvd", route("1451 W Covell Blvd"))
+        assertEquals("Continue for 280 miles", route("Continue for 280 miles"))
+        assertEquals("128th Street", route("128th Street"))
+        assertEquals("I 505B", route("I 505B"))
+        assertEquals("Route 505.5", route("Route 505.5"))
+        assertEquals("I 12345", route("I 12345"))
+    }
+
     @Test fun `four-digit numbers are untouched`() {
         assertEquals("1280th", num("1280th"))
     }
@@ -153,6 +191,26 @@ class SpeechTextTest {
 
     @Test fun `no comma returns one clause`() {
         assertEquals(listOf("Turn right onto Main Street"), clauses("Turn right onto Main Street"))
+    }
+
+    @Test fun `with towardJoin on the comma before toward stays inside the phrase`() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "towardJoin") 1.0 else null }
+        try {
+            val spoken = app.vela.core.i18n.EnNavStrings.expandForSpeech("Take exit 72B toward Richards Blvd")
+            assertEquals("take the 72B exit, toward Richards Boulevard", spoken)
+            assertEquals(listOf(spoken), clauses(spoken))
+            assertEquals(
+                listOf("In 1 mile,", "take the 72B exit, toward Richards Boulevard"),
+                clauses("In 1 mile, take the 72B exit, toward Richards Boulevard"),
+            )
+            assertEquals(listOf("Head west,", "towards the river"), clauses("Head west, towards the river"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
+    @Test fun `by default toward starts a phrase of its own`() {
+        assertEquals(listOf("take the 72B exit,", "toward Richards Boulevard"), clauses("take the 72B exit, toward Richards Boulevard"))
     }
 
     @Test fun `speechFragments tags a firm pause at periods and a short one at commas`() {
@@ -232,6 +290,33 @@ class SpeechTextTest {
         assertEquals("twelve oh five", SpeechText.spokenClock("12:05"))
         assertEquals("seventeen oh nine", SpeechText.spokenClock("17:09"))
         assertEquals("ten thirty AM", SpeechText.spokenClock("10:30 AM"))
+    }
+
+    @Test fun `an exit number of three or four digits is read in pairs`() {
+        assertEquals("take the one eighty six exit", SpeechText.spokenExitNumbers("take the 186 exit"))
+        assertEquals("Exit five 19B toward Sacramento", SpeechText.spokenExitNumbers("Exit 519B toward Sacramento"))
+        assertEquals("take the one hundred exit", SpeechText.spokenExitNumbers("take the 100 exit"))
+        assertEquals("take the eleven oh five exit", SpeechText.spokenExitNumbers("take the 1105 exit"))
+        assertEquals("take the five oh 5A exit", SpeechText.spokenExitNumbers("take the 505A exit"))
+        // A round hundred with a letter keeps its digits: "one hundred A".
+        assertEquals("take the 100A exit", SpeechText.spokenExitNumbers("take the 100A exit"))
+        // One and two digits, a distance, and other numbers keep the phonemizer's reading.
+        assertEquals("take the 72B exit", SpeechText.spokenExitNumbers("take the 72B exit"))
+        assertEquals("Exit 4A", SpeechText.spokenExitNumbers("Exit 4A"))
+        assertEquals("the exit 300 feet ahead", SpeechText.spokenExitNumbers("the exit 300 feet ahead"))
+        assertEquals("You've reached 1451 West Covell Boulevard", SpeechText.spokenExitNumbers("You've reached 1451 West Covell Boulevard"))
+    }
+
+    @Test fun `a 24-hour time on the hour and at midnight keeps its hour`() {
+        // With no AM or PM, the hour alone read as a count, and hour 0 read as nothing.
+        assertEquals("twenty one hundred", SpeechText.spokenClock("21:00"))
+        assertEquals("oh nine hundred", SpeechText.spokenClock("09:00"))
+        assertEquals("midnight", SpeechText.spokenClock("00:00"))
+        assertEquals("zero thirty", SpeechText.spokenClock("00:30"))
+        assertEquals("zero oh five", SpeechText.spokenClock("00:05"))
+        assertEquals("twelve thirty AM", SpeechText.spokenClock("0:30 AM"))
+        assertEquals("Davis Food Co-op closes at midnight and you arrive around twenty three forty",
+            SpeechText.spokenClock("Davis Food Co-op closes at 00:00 and you arrive around 23:40"))
     }
 
     @Test fun `it only rewrites what is actually a clock`() {

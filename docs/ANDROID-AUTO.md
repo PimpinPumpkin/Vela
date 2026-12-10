@@ -72,7 +72,7 @@ template app, gets `PlayGearheadService app.vela, app owners empty`, and then lo
 were denied the same way. The check reads Play's own install record, so setting the installer
 fields on the phone does not pass it, and Unknown sources did not cover it on that phone.
 
-What has been seen to work, from reports on issue #179 (October 2026):
+What has been seen to work, from reports on issue #179 (October to December 2026):
 
 | Car | Phone | How Vela was installed |
 |---|---|---|
@@ -83,10 +83,33 @@ What has been seen to work, from reports on issue #179 (October 2026):
 | Renault Zoe, built-in screen | Samsung Galaxy A53, Android 16 | King Installer, "Shizuku" method, Unknown sources on |
 | A car with an instrument-cluster display, over AAWireless | not stated | Shizuku, Unknown sources on; needs 0.5.2426 or newer, where the cluster screen is handled |
 | A motorcycle aftermarket unit | Sony Xperia 1 VII, Android 16 | King Installer, ADB method, Unknown sources on |
+| Honda Civic 2023 | Samsung Galaxy S23 | King Installer |
+| An ATOTO aftermarket unit | Pixel 8, Android 17 | King Installer 2.4, "Shizuku" method |
+| BMW i5 2026 | Pixel 8, Android 17 | the same |
+| Audi A5 2019 | Pixel 9 Pro XL, Android 17 beta | King Installer, "Shizuku" method |
 
 None of these phones runs GrapheneOS. A Mitsubishi Mirage 2023 did not connect to Android Auto
 at all, with any app; that is the car, not Vela. Some head units take Android Auto over a cable
-only.
+only. On Android 17 the King Installer method that works is not the same on every phone: if
+Android Auto does not list Vela after one, install again with the other ("Shizuku" or "Google
+installer").
+
+On Android 17 the install record has two fields that count: the installer and the app that
+started the install. `adb install -i com.android.vending` and `pm install -i` set only the
+installer, and Android Auto still left Vela out. With root, an install session that the Play
+Store's own user id creates and commits records the Play Store in both, and the car listed Vela
+(issue #1118):
+
+```
+su <play uid> -c "pm install-create -r -i com.android.vending --user 0 -S <apk size in bytes>"
+su -c "pm install-write -S <apk size in bytes> <session id> app.apk < /path/to/vela.apk"
+su <play uid> -c "pm install-commit <session id>"
+```
+
+The Play Store's user id is the `userId` in `dumpsys package com.android.vending`, and
+`install-create` prints the session id. Write the APK as root: as the Play Store's user id the
+write is refused, and as the shell the session is not yours. An in-app update undoes this, as
+it undoes the other routes.
 
 The Desktop Head Unit (Google's car simulator) does not run the ownership check at all: on a
 stock phone with no Google account, a plain sideloaded Vela was listed and ran, and the log
@@ -123,9 +146,32 @@ whether a car will list Vela.
 
 ## Gearslip speaks the turns with its own voice
 
-Gearslip, an app that takes Android Auto's place on the phone, reads each turn aloud in the car
-itself. Vela's mute, on the car screen or the phone, does not reach that voice. To silence it,
-turn off Sound and voice > Spoken directions in Gearslip's car settings.
+Gearslip, an app that takes Android Auto's place on the phone, cannot play another app's spoken
+directions in the car by itself. A Gearslip with the map voice hand-over takes Vela's own voice
+from Vela, plays it on the car's directions channel, and keeps its own voice quiet, so you hear
+Vela's lines on Vela's timing and Vela's mute works in the car. It works with Vela's own voice
+and with a system text-to-speech voice.
+
+With a Gearslip that lacks the hand-over, Gearslip reads each turn aloud itself, and Vela's mute
+does not reach that voice. To hear Vela's voice instead, choose "Through Gearslip with Shizuku"
+in Gearslip's car audio settings. To silence Gearslip's voice, turn off Sound and voice > Spoken
+directions in Gearslip's car settings.
+
+## The "Connected to your car" notification
+
+While a car shows Vela and no drive runs, Vela keeps a quiet "Connected to your car"
+notification, on its own silent channel, "Car connection". A drive turns it into the drive's
+notification, and the drive's end, or an arrival with the car still connected, turns it back. It
+goes away when the car disconnects. The two are one notification, so there is never one of each.
+
+It is what keeps the car map's position moving with the phone locked under a replacement for
+Android Auto, such as Gearslip or AARE. Android stops location for an app shown only on the car's
+screen once the phone locks, unless the app runs a notification like this one. Google's Android
+Auto passes on its own location access, so there the car map keeps its position either way.
+
+If the car connects while the phone is locked, Android 11 and later may not let Vela read the
+location until you open Vela on the phone once, unless Vela may use location all the time and its
+battery use is unrestricted. After that the car keeps its position with the phone locked.
 
 ## Why Vela will not bundle the old Android Auto SDK
 
@@ -161,7 +207,16 @@ lenient aftermarket unit, or a Play listing all need no proprietary code at all.
 ## Known rough edge: de-Googled and sandboxed-Play ROMs
 
 Android Auto is part of Google Play services, so it works on a de-Googled ROM only where
-sandboxed Google Play is set up and Android Auto is talking to it. The ownership check above is
-what stops sideloaded navigation apps there, Vela included, and nothing inside the app can
-answer it. A listing on Google Play, a head unit running full Android, or a car running Android
-natively are the ways around it.
+sandboxed Google Play is set up and Android Auto is talking to it. There it lists only apps
+installed from the Play Store
+([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)), so no sideloaded
+navigation app is listed, Vela included: it checks the install source, and `adb install -i` and
+King Installer do not get past it.
+[Gearslip](https://github.com/twinksoftware/Gearslip), free and open source and made alongside
+Vela, can show Vela in the car instead. So can [AARE](https://github.com/prototux/AARE), which
+can fetch the certificate that many cars from about 2020 on ask for, and two Gearslip forks,
+[Graphene Auto](https://github.com/psychobarge/graphene-auto) and
+[myCar](https://github.com/SirioNero/MyCar). All are made by other people. A VW Golf 8 (2023)
+with a phone on GrapheneOS worked through myCar, and through Gearslip once the car's CarService
+certificate was imported into Gearslip as a .p12 file (issue #179). A listing on Google Play, a head unit running
+full Android, or a car running Android natively are the other ways around it.

@@ -30,6 +30,24 @@ object PlacesArchiveSearch {
     fun search(files: List<File>, near: LatLng, query: String, want: Int = 60): List<Place> =
         files.flatMap { f -> runCatching { PmtilesReader.Archive.file(f).use { search(it, near, query, want, MAX_RINGS) } }.getOrDefault(emptyList()) }
 
+    /**
+     * Vela's places matching [query] around [near]: the downloaded archives there, or with none and
+     * [stream], the archive the map streams there, read over HTTP range requests through [http] (one
+     * index fetch, cached, then a few ranges of neighboring tiles). The phone's search without
+     * Google and the car's open search read it.
+     */
+    suspend fun around(store: PlacesTileStore, http: okhttp3.OkHttpClient, query: String, near: LatLng, stream: Boolean): List<Place> {
+        val files = store.archivesAt(near)
+        if (files.isNotEmpty() || !stream) {
+            return runCatching { search(files, near, query) }.getOrDefault(emptyList())
+        }
+        val url = runCatching { store.sourcesFor(near, app.vela.core.config.VelaLinks.placesManifest()).uris }.getOrDefault(emptyList())
+            .firstOrNull()?.removePrefix("pmtiles://")?.takeIf { it.startsWith("https://") } ?: return emptyList()
+        return runCatching {
+            PmtilesReader.Archive.http(http, url).use { search(it, near, query, maxRings = MAX_RINGS_STREAMED) }
+        }.getOrDefault(emptyList())
+    }
+
     /** Rings of tiles out from [near] in one archive, a file or streamed. The first read takes
      *  rings 0-[MIN_RINGS] together and each later ring is one batch, so a streamed archive costs
      *  one index fetch (cached after the first search) and a few range requests. */

@@ -790,8 +790,6 @@
     <string name="settings_trip_share_summary">Видаляє %1$d із записаних точок, залишаючи %2$d. Це %3$d м від початку та %4$d м від кінця.</string>
     <string name="settings_trip_share_also">Пункт призначення, назва поїздки, голосові вказівки на обох кінцях і початок лінії маршруту теж зникнуть. Час зміщується, щоб файл не показував, коли ви їхали.</string>
     <string name="settings_trip_share_first">Перша збережена точка: %1$s, %2$s. Перевірте, чи це не місце, за яким вас можна впізнати.</string>
-    <string name="settings_trip_share_trimmed">Поділитися обрізаним</string>
-    <string name="settings_trip_share_full">Поділитися повним треком</string>
     <string name="settings_trip_scrub_short">Ця поїздка коротша за відстань обрізання, тож середини, якою можна поділитися, не залишилося. Спробуйте меншу.</string>
     <string name="settings_trip_rename">Перейменувати</string>
     <string name="settings_trip_rename_title">Назвіть цю поїздку</string>

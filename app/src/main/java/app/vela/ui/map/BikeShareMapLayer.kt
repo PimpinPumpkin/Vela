@@ -111,7 +111,7 @@ internal object BikeShareMapLayer {
                     PropertyFactory.textHaloWidth(1.3f),
                 )
             }
-            if (below != null && style.getLayer(below) != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+            style.place(layer, MapLayerOrder.bikeShare(StyleStack(style), below))
         } else {
             style.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(fc)
         }

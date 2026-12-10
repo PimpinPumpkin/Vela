@@ -86,6 +86,7 @@ class TransitBoardCache(private val context: Context) {
                     .put("mode", l.mode.name)
                     .putOpt("headsign", l.headsign)
                     .putOpt("color", l.colorHex)
+                    .putOpt("textColor", l.textColorHex)
                     .putOpt("headway", l.headwayText)
                     .put("upcoming", JSONArray().apply {
                         l.upcoming.forEach { d ->
@@ -116,6 +117,7 @@ class TransitBoardCache(private val context: Context) {
                 mode = runCatching { TransitMode.valueOf(l.optString("mode")) }.getOrDefault(TransitMode.GENERIC),
                 headsign = l.optString("headsign").takeIf { l.has("headsign") },
                 colorHex = l.optString("color").takeIf { l.has("color") },
+                textColorHex = l.optString("textColor").takeIf { l.has("textColor") },
                 headwayText = l.optString("headway").takeIf { l.has("headway") },
                 upcoming = ups,
             ))

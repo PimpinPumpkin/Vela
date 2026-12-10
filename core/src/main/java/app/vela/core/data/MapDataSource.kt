@@ -41,6 +41,10 @@ interface MapDataSource {
      *  the tap resolve uses it for a label written in another script. Null = the app's. */
     suspend fun search(query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null): SearchResult
 
+    /** The open search: what [search] answers with Google off, and what the app asks while Google
+     *  refuses search ([app.vela.core.data.google.SearchRefusal]). Empty when the source has none. */
+    suspend fun searchOpen(query: String, near: LatLng? = null, rankFrom: LatLng? = null): SearchResult = SearchResult(query, emptyList())
+
     /** The NEXT [pages] result pages of the same query, starting at page [fromPage] (zero-based;
      *  [search] itself covers pages 0..2). Empty when the source cannot page. */
     /** The other branches of the business a name search focused ([SearchResult.focus]), merged
@@ -97,9 +101,11 @@ interface MapDataSource {
      *  (`streetviewpixels-pa.googleapis.com/v1/tile`, referer-gated). */
     suspend fun streetViewTile(panoId: String, x: Int, y: Int, zoom: Int): ByteArray? = null
 
-    /** Reverse-geocode a tapped point to an address (drop-a-pin / tap-a-building).
-     *  Best-effort — returns null if nothing is found. */
-    suspend fun reverseGeocode(location: LatLng): Place? = null
+    /** Reverse-geocode a tapped point to an address (drop-a-pin / tap-a-building): earlier answers
+     *  kept on the phone, Google's dropped-pin lookup, the downloaded address packs, then
+     *  Nominatim. [packs] false skips the packs, for a caller that has just asked them.
+     *  Best-effort: null if nothing is found. */
+    suspend fun reverseGeocode(location: LatLng, packs: Boolean = true): Place? = null
 
     /** Full user reviews for a place, by Google feature id ("0x..:0x..").
      *  Best-effort — returns empty if unavailable. */
@@ -167,10 +173,19 @@ interface MapDataSource {
         turnRound: TurnRoundVerdict? = null,
     ): List<Route>
 
-    /** Name a PROVISIONAL alternate ([Route.provisional]) — the user picked it to drive, so turn its
-     *  polyline into real named turn-by-turn (map-matched on-device where the region's downloaded, else
-     *  snapped through OSRM). Returns the named route, or the input unchanged if it's already named /
-     *  can't be named. Default: no-op (Mock). */
+    /** The time the chooser's Drive tab would show for a trip (the fastest route's, in traffic
+     *  when known), for a travel-mode chip: one Google request when Google answers, the whole
+     *  route chain only when it does not. Null when nothing answered. Default: the whole chain. */
+    suspend fun driveEta(
+        origin: LatLng, destination: LatLng, waypoints: List<LatLng> = emptyList(),
+        avoidTolls: Boolean = false, avoidHighways: Boolean = false, avoidFerries: Boolean = false,
+    ): Double? = directions(origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries)
+        .minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+
+    /** Name a PROVISIONAL alternate ([Route.provisional]): the user picked it to drive, or it leads
+     *  a drive's own answer, so its line gets real named turn-by-turn, built the way the top route
+     *  is. Returns the named route, or the input unchanged if it's already named / can't be named.
+     *  Default: no-op (Mock). */
     suspend fun nameRoute(
         route: Route,
         origin: LatLng,
@@ -182,6 +197,8 @@ interface MapDataSource {
         // A reroute's departure heading: the snap starts the way the car points, as every other
         // reroute fetch does. Null for a pick made while planning.
         departBearingDeg: Double? = null,
+        // A reroute naming inside its deadline: the shorter waits an urgent fetch has.
+        urgent: Boolean = false,
     ): Route = route
 }
 

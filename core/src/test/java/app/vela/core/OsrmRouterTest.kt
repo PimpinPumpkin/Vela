@@ -6,6 +6,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -152,6 +153,41 @@ class OsrmRouterTest {
         assertTrue("a light at the stop line is the turn's own", t2.lightAtTurn && t2.lightsBeforeM.isEmpty())
     }
 
+    @Test fun aSignalThatGuardsALevelCrossingIsNotALightToPass() {
+        // East 314 m to a left turn at a light (its stop line 15 m before the junction). A junction
+        // with a light 200 m before the turn, and a railway crossing 70 m before it with its own
+        // road signal at the stop line, 10 m before the tracks.
+        fun at(m: Double) = LatLng(38.5, -121.7 + m / 87_150.0)
+        val poly = (0..18).map { LatLng(38.5, -121.7 + it * 0.0002) }
+        val turnM = 0.0036 * 87_150.0
+        val route = Route(
+            poly,
+            listOf(RouteLeg(turnM, 0.0, null, listOf(
+                app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head east", poly[0], turnM, 0.0),
+                app.vela.core.model.Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Main Street", poly[18], 0.0, 0.0),
+            ))),
+            turnM, 0.0, null,
+        )
+        val signals = listOf(at(turnM - 200.0), at(turnM - 80.0), at(turnM - 15.0))
+        val crossing = at(turnM - 70.0)
+        fun turn(crossings: List<LatLng>) = RouteGeometry.enrichWithLights(route, signals, emptyList(), crossings).legs[0].maneuvers.last()
+        // Counted, the crossing's signal made "Go past this light, then at the next one".
+        assertEquals(2, turn(emptyList()).lightsBeforeM.size)
+        val t = turn(listOf(crossing))
+        assertEquals("only the junction 200 m out is a light to pass: ${t.lightsBeforeM}", 1, t.lightsBeforeM.size)
+        assertEquals(200.0, t.lightsBeforeM.single(), 15.0)
+        assertTrue(t.lightAtTurn)
+        // A crossing 50 m from every signal leaves them all.
+        assertEquals(2, turn(listOf(at(turnM - 130.0))).lightsBeforeM.size)
+        // A crossing beside the turn's own junction does not take its light.
+        assertTrue(turn(listOf(at(turnM - 25.0))).lightAtTurn)
+        // One off the driven line (a track beside a parallel street) guards nothing on it.
+        assertEquals(2, turn(listOf(LatLng(38.5008, -121.7 + (turnM - 75.0) / 87_150.0))).lightsBeforeM.size)
+        // A signal mapped as the crossing's own is a crossing.
+        assertEquals(TrafficControl.Kind.RAIL_CROSSING, app.vela.core.data.OverpassTrafficSignals.kindOf(mapOf("highway" to "traffic_signals", "traffic_signals" to "level_crossing")))
+        assertEquals(TrafficControl.Kind.SIGNAL, app.vela.core.data.OverpassTrafficSignals.kindOf(mapOf("highway" to "traffic_signals")))
+    }
+
     @Test fun aTurnAtALightSaysAtTheLightNearTheTurnWhateverComesFirst() {
         val near = app.vela.core.nav.NavEngine.CueLine.NEAR
         val far = app.vela.core.nav.NavEngine.CueLine.FAR
@@ -164,6 +200,57 @@ class OsrmRouterTest {
         assertEquals("Go past this light. Then, at the next one, turn left onto Main Street", lead(400.0, far))
         assertEquals("At the light, turn left onto Main Street", lead(30.0, app.vela.core.nav.NavEngine.CueLine.NOW))
         assertEquals("At the light, turn left onto Main Street", lead(200.0, app.vela.core.nav.NavEngine.CueLine.THEN))
+    }
+
+    /** A road OpenStreetMap numbers twice and names not at all is said by its first number, the
+     *  one on its shield. Sacramento fixture: US 50 and I 80 Business share the freeway. */
+    @Test fun anUnnamedRoadWithTwoNumbersIsSaidByTheFirst() {
+        val poly = (0..40).map { cornerPt(it * 10.0, 0.0) }
+        fun step(type: String, mod: String?, at: LatLng, dist: Double, name: String, ref: String? = null) =
+            """{"maneuver":{"type":"$type",${mod?.let { "\"modifier\":\"$it\"," } ?: ""}"location":[${at.lng},${at.lat}]},"name":"$name",""" +
+                (ref?.let { """"ref":"$it",""" } ?: "") + """"distance":$dist,"duration":${dist / 10},"intersections":[{}]}"""
+        val json = """{"distance":400.0,"duration":40.0,"geometry":"${app.vela.core.data.google.PolylineCodec.encode(poly, 6).replace("\\", "\\\\")}","legs":[{"steps":[
+            ${step("depart", null, poly[0], 200.0, "Capitol Mall")},
+            ${step("merge", "slight right", poly[20], 200.0, "", "US 50;I 80 Business")},
+            ${step("arrive", null, poly.last(), 0.0, "")}]}]}"""
+        val ms = RouteGeometry.parseOsrmRoute(kotlinx.serialization.json.Json.parseToJsonElement(json).jsonObject)!!.maneuvers
+        val merge = ms.single { it.type == ManeuverType.MERGE }
+        assertEquals("Merge onto US 50", merge.instruction)
+        assertEquals("US 50", merge.ref)
+    }
+
+    /** An Interstate OpenStreetMap names for a person is said by its number, as Google's steps
+     *  say it. Davis fixture: the ramp onto I 80, named Dwight D. Eisenhower Highway. */
+    @Test fun aMergeOntoANamedInterstateSaysItsNumber() {
+        val poly = (0..40).map { cornerPt(it * 10.0, 0.0) }
+        fun step(type: String, mod: String?, at: LatLng, dist: Double, name: String, ref: String? = null) =
+            """{"maneuver":{"type":"$type",${mod?.let { "\"modifier\":\"$it\"," } ?: ""}"location":[${at.lng},${at.lat}]},"name":"$name",""" +
+                (ref?.let { """"ref":"$it",""" } ?: "") + """"distance":$dist,"duration":${dist / 10},"intersections":[{}]}"""
+        val json = """{"distance":400.0,"duration":40.0,"geometry":"${app.vela.core.data.google.PolylineCodec.encode(poly, 6).replace("\\", "\\\\")}","legs":[{"steps":[
+            ${step("depart", null, poly[0], 200.0, "Richards Boulevard")},
+            ${step("merge", "slight left", poly[20], 200.0, "Dwight D. Eisenhower Highway", "I 80")},
+            ${step("arrive", null, poly.last(), 0.0, "")}]}]}"""
+        val ms = RouteGeometry.parseOsrmRoute(kotlinx.serialization.json.Json.parseToJsonElement(json).jsonObject)!!.maneuvers
+        val merge = ms.single { it.type == ManeuverType.MERGE }
+        assertEquals("Merge onto I 80", merge.instruction)
+        assertEquals("I 80", merge.road)
+        assertEquals("I 80", merge.ref)
+    }
+
+    /** North 600 m, a U-turn, back south along the same road 400 m, then right: the light at 300 m
+     *  north is on both passes, and the turn's own pass has it 100 m before the turn. */
+    @Test fun anOutAndBackRouteKeepsItsLightOnTheWayBack() {
+        val poly = (0..60).map { cornerPt(0.0, it * 10.0) } + (1..40).map { cornerPt(0.0, 600.0 - it * 10.0) } + (1..20).map { cornerPt(-it * 10.0, 200.0) }
+        val mans = listOf(
+            app.vela.core.model.Maneuver(ManeuverType.DEPART, "Head north", poly[0], 600.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.UTURN, "Make a U-turn", poly[60], 400.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto Oak Street", poly[100], 200.0, 0.0),
+            app.vela.core.model.Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        val route = Route(poly, listOf(RouteLeg(1200.0, 0.0, null, mans)), 1200.0, 0.0, null)
+        val turn = RouteGeometry.enrichWithLights(route, listOf(cornerPt(0.0, 300.0))).legs[0].maneuvers[2]
+        assertEquals(1, turn.lightsBeforeM.size)
+        assertEquals(100.0, turn.lightsBeforeM.single(), 1.0)
     }
 
     /** East 300 m to a left turn, then north 200 m, a point every 10 m. */
@@ -377,9 +464,31 @@ class OsrmRouterTest {
             RouteGeometry.disambiguateDest("Take the ramp toward CA-99 West, CA-99 East", "Keep left"))
         assertEquals("Take the ramp toward Downtown",
             RouteGeometry.disambiguateDest("Take the ramp toward Downtown", "Keep left toward CA-99 West"))
-        // Directionless parts (city names) survive alongside the matching direction.
-        assertEquals("Take the exit toward I-80 E, Downtown",
+        // The fork's own sign is the ramp's from here: a town listed beside both directions could
+        // belong to either.
+        assertEquals("Take the exit toward I-80 East",
             RouteGeometry.disambiguateDest("Take the exit toward I-80 E, I-80 W, Downtown", "Keep right toward I-80 East"))
+    }
+
+    /** Exit 4A's sign names both directions of I 5 and a town for each. The fork past it picks one:
+     *  the exit keeps its number and says that direction with its own town. */
+    @Test fun aTwoWayExitTakesTheForksDirectionAndTown() {
+        val sign = "Take exit 4A toward I 5 North, I 5 South: Redding, Los Angeles"
+        assertEquals("Take exit 4A toward I 5 South: Los Angeles",
+            RouteGeometry.disambiguateDest(sign, "Keep left toward I 5 South: Los Angeles"))
+        assertEquals("Take exit 4A toward I 5 North: Redding",
+            RouteGeometry.disambiguateDest(sign, "Keep right toward I 5 North: Redding"))
+        // A merge that names the direction but has no sign of its own: the towns cannot be told apart.
+        assertEquals("Take exit 4A toward I 5 South", RouteGeometry.disambiguateDest(sign, "Merge onto I 5 South"))
+        // A branch that names both, or neither, leaves the sign alone.
+        assertEquals(sign, RouteGeometry.disambiguateDest(sign, "Keep left toward I 5 North, I 5 South"))
+        assertEquals(sign, RouteGeometry.disambiguateDest(sign, "Keep left toward Redding"))
+        // Through consolidateExits, the ramp and its nameless form both.
+        val ramp = app.vela.core.model.Maneuver(ManeuverType.RAMP_RIGHT, sign, LatLng(0.0, 0.0), 120.0, 0.0, instructionNoRoad = sign)
+        val fork = app.vela.core.model.Maneuver(ManeuverType.FORK_LEFT, "Keep left toward I 5 South: Los Angeles", LatLng(0.0, 0.0), 300.0, 0.0, ref = "I 5")
+        val out = RouteGeometry.consolidateExits(listOf(ramp, fork, man(ManeuverType.ARRIVE, 0.0)))
+        assertEquals("Take exit 4A toward I 5 South: Los Angeles", out[0].instruction)
+        assertEquals("Take exit 4A toward I 5 South: Los Angeles", out[0].instructionNoRoad)
     }
 
     @Test fun isolatedRampAndFarForkAreNotFolded() {
@@ -421,5 +530,21 @@ class OsrmRouterTest {
         assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp(sign, 1500.0), ramp(sign, 300.0))).size)
         assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp("Take the exit", 300.0), ramp("Take the exit", 300.0))).size)
         assertEquals(2, RouteGeometry.foldRepeatedExits(listOf(ramp(sign, 300.0), ramp(sign, 300.0, ManeuverType.RAMP_LEFT))).size)
+    }
+
+    /** The exit lane carries no road and the ramp past it carries the one it merges onto: the one
+     *  exit left after the fold still leads there, for the road pill and "Continue on". */
+    @Test fun aRepeatedExitKeepsTheRoadTheSecondRampLeadsTo() {
+        val sign = "Take exit 71 toward CA 113 North: Woodland"
+        val lane = app.vela.core.model.Maneuver(ManeuverType.RAMP_RIGHT, sign, LatLng(0.0, 0.0), 400.0, 16.0)
+        val ramp = lane.copy(distanceMeters = 600.0, durationSeconds = 24.0, road = "CA 113", ref = "CA 113")
+        val one = RouteGeometry.foldRepeatedExits(listOf(lane, ramp)).single()
+        assertEquals("CA 113" to "CA 113", one.road to one.ref)
+        assertEquals("CA 113" to "CA 113", one.roadAt(700.0))
+        // A first ramp with a road of its own keeps it; the second's begins where the second did.
+        val named = lane.copy(road = "Russell Boulevard")
+        val two = RouteGeometry.foldRepeatedExits(listOf(named, ramp)).single()
+        assertEquals("Russell Boulevard", two.roadAt(100.0).first)
+        assertEquals("CA 113" to "CA 113", two.roadAt(700.0))
     }
 }

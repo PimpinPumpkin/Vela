@@ -27,6 +27,13 @@ class SpokenPiecesTest {
         }
     }
 
+    @Test fun `a freeway exit's two-mile clause is kept`() {
+        app.vela.core.i18n.NavStringsRegistry.setLocale(java.util.Locale.US)
+        val line = NavEngine.earlyText(app.vela.core.model.Maneuver(app.vela.core.model.ManeuverType.RAMP_RIGHT, "Take exit 4", app.vela.core.model.LatLng(38.5449, -121.7405), 0.0, 0.0), null, true)
+        assertTrue(line, firstPhrase(line) in SpokenPieces.forDrive(imperial = true, words = EnNavStrings))
+        assertTrue("In 3 kilometers," in SpokenPieces.forDrive(imperial = false, words = EnNavStrings))
+    }
+
     @Test fun `metric keeps the fifties and the first kilometers`() {
         val kept = SpokenPieces.forDrive(imperial = false, words = EnNavStrings)
         assertTrue("In 450 meters," in kept)

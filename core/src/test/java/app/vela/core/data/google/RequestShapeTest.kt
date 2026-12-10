@@ -21,12 +21,6 @@ class RequestShapeTest {
         assertEquals(a + 1, RequestShape.nextEch())
     }
 
-    @Test fun `callback names look like the Maps JavaScript ones and differ`() {
-        val a = RequestShape.callbackName()
-        assertTrue(Regex("""_xdc_\._[a-z0-9]{6}""").matches(a))
-        assertFalse((1..20).all { RequestShape.callbackName() == a })
-    }
-
     @Test fun `batch urls get a live reqid, an encoded source path and a gl`() {
         val u = RequestShape.batchUrl(Calibration.DEFAULT.photosEndpoint)
         assertFalse(u.contains("_reqid=1&"))

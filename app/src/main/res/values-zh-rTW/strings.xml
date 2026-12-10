@@ -841,8 +841,6 @@
     <string name="settings_trip_share_summary">會移除已記錄的 %1$d 個定位點，保留 %2$d 個。也就是起點去掉 %3$d 公尺、終點去掉 %4$d 公尺。</string>
     <string name="settings_trip_share_also">目的地、行程名稱、頭尾的語音指引和路線起始線段也會一併移除。時間會重新校準，檔案不會透露你何時開的車。</string>
     <string name="settings_trip_share_first">保留的第一個定位點：%1$s、%2$s。請確認該處不會洩漏你的身分。</string>
-    <string name="settings_trip_share_trimmed">分享修剪後的版本</string>
-    <string name="settings_trip_share_full">分享完整軌跡</string>
     <string name="settings_trip_scrub_short">這趟行程比修剪距離還短，沒有中段可以分享。請改用較小的距離。</string>
     <string name="settings_trip_rename">重新命名</string>
     <string name="settings_trip_rename_title">為這筆行程命名</string>

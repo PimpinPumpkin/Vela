@@ -25,7 +25,7 @@ data class Maneuver(
                                   // (OSRM's arrive modifier); null = unknown/straight ahead
     val lanes: List<Lane> = emptyList(), // per-lane turn guidance (from OSRM) for the Google-style diagram
     val roundabout: RoundaboutGeometry? = null, // ROUNDABOUT/EXIT_ROUNDABOUT only: how to draw the glyph
-    val roundaboutExit: Int? = null, // ROUNDABOUT only: which exit to take (1 = first); every router phrases it, the car needs it as a number
+    val roundaboutExit: Int? = null, // ROUNDABOUT and its exit step: which exit to take (1 = first); every router phrases it, the car needs it as a number
     // Where the road you are on changes its NAME with no turn, along this maneuver's leg: the
     // "new name" steps foldRenames folded into it (a road that is called one thing here and
     // another a mile on). Ascending by [RoadRename.atMeters] from this maneuver. The banner and
@@ -101,9 +101,20 @@ data class Maneuver(
  *  which side it leaves on ([left]; null when Google's icon does not say). */
 data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val left: Boolean? = null)
 
+/** A road leaving a freeway the route stays on, where the route does not take it: the ramp or
+ *  fork branch's point ([at]) and side ([left]). Read from the open router's junctions between
+ *  steps (`RouteGeometry.parseOsrmRoute`), for `NavEngine`'s lane advice. */
+data class Diverge(val at: LatLng, val left: Boolean)
+
 /** One of Google's steps: its point ([at]), the street it goes onto ([road], as Google writes it,
- *  "E 8th St"), and the side it turns ([left]; null when the step does not say). */
-data class StepName(val at: LatLng, val road: String?, val left: Boolean?)
+ *  "E 8th St"), the side it turns ([left]; null when the step does not say), what its words say it
+ *  does ([kind]; null for a plain turn or none), and whether they keep the road it is on
+ *  ([stays]: "Keep right to stay on I-80 W"). */
+data class StepName(val at: LatLng, val road: String?, val left: Boolean?, val kind: StepKind? = null, val stays: Boolean = false)
+
+/** What one of Google's steps does, by its words: "Keep left" ([KEEP]), "Turn slightly right" or
+ *  "Slight left" ([SLIGHT]), or a step onto a ramp ([RAMP]). */
+enum class StepKind { KEEP, SLIGHT, RAMP }
 
 /** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref].
  *  [refHeading] is the compass letter Google signs [ref] with from there (HybridRoute.headRefs). */
@@ -129,8 +140,11 @@ data class RoundaboutGeometry(val exitAngleDeg: Double, val clockwise: Boolean)
 
 /** One approach lane's turn guidance: the arrow directions it permits ([indications], OSRM's set —
  *  "straight", "left", "slight right", "sharp left", "uturn", "none", …) and whether it's a valid lane
- *  for THIS maneuver ([valid] → drawn bright/highlighted; the others dimmed). */
-data class Lane(val indications: List<String>, val valid: Boolean)
+ *  for THIS maneuver ([valid] → drawn bright/highlighted; the others dimmed). [awayFromNext]: the
+ *  router marks the lane valid, but by position it does not lead to the lanes of the fork right
+ *  after this maneuver ([app.vela.core.data.RouteGeometry.lanesToNextFork]), so [valid] is false.
+ *  The pass reads it to start again from the router's own flags. */
+data class Lane(val indications: List<String>, val valid: Boolean, val awayFromNext: Boolean = false)
 
 /** Which side of the roadway the lanes to use are on (for spoken/written lane guidance). */
 enum class LaneSide { LEFT, RIGHT, CENTER }
@@ -301,6 +315,11 @@ data class Route(
     // not honor). The picker says so instead of a traffic word: an offline route has no live
     // traffic and the user should know which kind they are looking at (issue #350).
     val offline: Boolean = false,
+    /** The open router's route a reroute took in place of Google's line: Google was not back in
+     *  time, its best route goes another way that could not be named within the reroute's wait,
+     *  or this route loops off its road and back (`RouteGeometry.loopsBack`). A re-check's Google
+     *  line replaces it as it does a route planned on the phone (`RouteHeal.standIn`). */
+    val standIn: Boolean = false,
     /** The ORDERED waypoint list this route was built through when the chooser's camera pass
      *  added side-street detour points to the user's stops (issue #600): the user's stops plus the
      *  invisible detour vias, in travel order. Empty for every ordinary route. Nav starts a drive on
@@ -335,6 +354,11 @@ data class Route(
      *  drive re-checks such a route on the fast interval and swaps in the same course once it
      *  comes back named ([app.vela.core.nav.RouteHeal]). */
     val namesShort: Boolean = false,
+    /** Lane detail was skipped to meet a reroute's deadline: the stretches of Google's line named
+     *  by the map matcher carry no lane arrows, which a planning fetch would have asked the open
+     *  router for. The drive re-checks such a route on the fast interval and swaps in the same
+     *  course built at leisure ([app.vela.core.nav.RouteHeal]). */
+    val lanesShort: Boolean = false,
     /** The legs of a trip through stops, each with its own time, in trip order: Google answers a
      *  waypointed request with one per leg (read by `DirectionsParser`), and the on-device chain
      *  keeps each leg's. The steps stay in [legs] as one leg; this is only the figures, so the
@@ -350,12 +374,25 @@ data class Route(
      *  by `DirectionsParser`). A turn the map tiles leave unnamed takes the street of the one at
      *  its corner (`LineNamer`). Empty for every other router. */
     val stepNames: List<StepName> = emptyList(),
+    /** The point of every one of Google's steps along [polyline] (read by `DirectionsParser`), for
+     *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
+     *  other router. */
+    val stepPoints: List<LatLng> = emptyList(),
     /** The posted limits along [polyline], when the router read them from its own data (the
      *  on-device obf router). Empty for every other source: the drive samples those ahead of the
      *  car instead ([app.vela.core.nav.LimitDrops.sample]). */
     val limitSpans: List<LimitSpan> = emptyList(),
+    /** The ramps and fork branches that leave a freeway along [polyline] where the route goes on,
+     *  from the open router's junctions ([Diverge]). Empty for a route with none or a router that
+     *  gives no junctions. A lane phrase is not spoken while one to the same side lies between
+     *  the car and its step (`NavEngine.divergeBefore`). */
+    val diverges: List<Diverge> = emptyList(),
 ) {
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
+
+    /** The congestion stretches the car at [traveledM] along the line has not yet passed, the one
+     *  in it included: the count the trip notes give. */
+    fun stretchesAhead(traveledM: Double): Int = trafficSpans.count { it.startMeters + it.lengthMeters > traveledM }
 
     /** The plain turns of this route: lefts, rights and U-turns. Ramps, exits, merges, forks and
      *  roundabouts are not counted: a sign names them, and no fallback produces them bare. */
@@ -390,4 +427,15 @@ data class Route(
      *  drives the route line's congestion color. */
     val trafficRatio: Double?
         get() = durationInTrafficSeconds?.let { t -> if (durationSeconds > 0) t / durationSeconds else null }
+
+    /** The seconds the live traffic adds: the live time less the typical one. Null when no live
+     *  traffic is known. */
+    val trafficDelaySeconds: Double?
+        get() = durationInTrafficSeconds?.let { it - durationSeconds }
+
+    /** How heavy the traffic is ([TrafficGrade.of], from [trafficRatio] and
+     *  [trafficDelaySeconds]): what colors this route's time and names its traffic. Null when no
+     *  live traffic is known. */
+    val trafficGrade: TrafficGrade?
+        get() = TrafficGrade.of(trafficRatio, trafficDelaySeconds)
 }

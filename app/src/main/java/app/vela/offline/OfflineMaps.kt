@@ -131,7 +131,8 @@ object OfflineMaps {
      * draw without one: Google keeps the map along its route the same way. The first
      * [STRIP_MAX_M] of [line], at zooms [STRIP_MIN_Z] to [STRIP_MAX_Z] (the basemap's tiles stop
      * at 14; the drive camera draws closer from them). One strip at a time: a new route's strip
-     * replaces the last. Tiles already in the cache are not fetched again. Not with Data Saver on.
+     * replaces the last, and an older one that finishes after it is deleted ([stripDone]). Tiles
+     * already in the cache are not fetched again. Not with Data Saver on.
      */
     fun saveRouteStrip(context: Context, styleUrl: String, line: List<app.vela.core.model.LatLng>) {
         if (!routeStrip.value || styleUrl.isBlank() || line.size < 2) return
@@ -175,10 +176,9 @@ object OfflineMaps {
                         fun finish(line: String) {
                             if (done) return
                             done = true
-                            stripLine = kept
                             region.setDownloadState(OfflineRegion.STATE_INACTIVE)
                             android.util.Log.i("VelaOffline", line)
-                            deleteRouteStrip(context, keep = region.id) {}
+                            stripDone(context, region.id, kept)
                         }
                         override fun onStatusChanged(status: OfflineRegionStatus) {
                             if (status.isComplete) {
@@ -201,6 +201,30 @@ object OfflineMaps {
         android.util.Log.i("VelaOffline", "route strip: ${points.size} points, ${(along / 1000).toInt()} km")
     }
 
+    /** Strip [id] finished: every strip but the newest goes. When [id] is the newest, its [line]
+     *  is the one saved; when a newer route's strip started while it downloaded (a reroute), it
+     *  goes itself and the newer one stays. */
+    private fun stripDone(context: Context, id: Long, line: List<app.vela.core.model.LatLng>) {
+        all(context) { regions ->
+            val strips = regions.filter(::isRouteStrip)
+            val drop = stripsToDelete(id, strips.map { it.id })
+            if (id !in drop) stripLine = line
+            strips.filter { it.id in drop }.forEach { r ->
+                r.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                delete(r) {}
+            }
+        }
+    }
+
+    /** Of the route strips [strips] (region ids), the ones to delete when strip [done] finishes:
+     *  every one but the newest. MapLibre numbers regions in the order they are made and never
+     *  reuses a number (`AUTOINCREMENT`), so the newest has the largest id. */
+    internal fun stripsToDelete(done: Long, strips: List<Long>): List<Long> {
+        val all = (strips + done).distinct()
+        val newest = all.max()
+        return all.filter { it != newest }
+    }
+
     /** The line of the last strip saved this run, null before one is done or after it is deleted. */
     @Volatile private var stripLine: List<app.vela.core.model.LatLng>? = null
 
@@ -213,12 +237,12 @@ object OfflineMaps {
         return app.vela.core.nav.RouteProjection.alongMeters(line, cum, p, STRIP_COVER_M) != null
     }
 
-    /** Remove the map along the route, all but region [keep], then [onDone]. */
-    fun deleteRouteStrip(context: Context, keep: Long? = null, onDone: () -> Unit) {
+    /** Remove the map along the route, then [onDone]. */
+    fun deleteRouteStrip(context: Context, onDone: () -> Unit) {
         all(context) { regions ->
-            val strips = regions.filter { isRouteStrip(it) && it.id != keep }
+            val strips = regions.filter(::isRouteStrip)
             var left = strips.size
-            if (keep == null) stripLine = null
+            stripLine = null
             if (left == 0) { onDone(); return@all }
             strips.forEach { r ->
                 r.setDownloadState(OfflineRegion.STATE_INACTIVE)

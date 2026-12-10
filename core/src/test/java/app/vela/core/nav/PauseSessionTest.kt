@@ -13,6 +13,7 @@ import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteLeg
 import app.vela.core.voice.VoiceGuide
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -167,6 +168,94 @@ class PauseSessionTest {
         s.stop()
     }
 
+    @Test fun `a drive resumed before a rename says the turn after it, not the rename`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 0, lines)
+        // East on Covell Boulevard, renamed Russell Boulevard at 300 m, left onto Oak Avenue at 700 m.
+        val poly = (0..70).map { at(it * 10.0, 0.0) } + (1..40).map { at(700.0, it * 10.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), 300.0, 30.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.STRAIGHT, "Continue onto Russell Boulevard", at(300.0, 0.0), 400.0, 40.0, road = "Russell Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Oak Avenue", at(700.0, 0.0), 400.0, 40.0, road = "Oak Avenue"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        s.start(Route(poly, listOf(RouteLeg(1100.0, 110.0, null, ms)), 1100.0, 110.0, null), poly.last(), "Davis Depot")
+        for (x in 0..5) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        s.setPaused(true)
+        for (x in 6..20) s.onLocation(at(x * 10.0, 0.0), speedMps = 0.0, accuracyM = 5.0, bearingDeg = 90.0)
+        val before = lines.size
+        s.setPaused(false)
+        val said = lines.drop(before)
+        assertEquals("$said", 1, said.size)
+        assertEquals("In 500 meters, turn left onto Oak Avenue", said.single())
+        // Its far line was the resume line: driving on toward the rename says nothing more of it.
+        for (x in 21..28) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("${lines.drop(before)}", lines.drop(before + 1).none { it.contains("Oak Avenue") || it.contains("Russell") })
+        s.stop()
+    }
+
+    @Test fun `a drive resumed with only the arrival ahead says where the destination will be`() {
+        NavStringsRegistry.setLocale(Locale.FRENCH)
+        try {
+            val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+            val s = session(AtomicInteger(), answerDelayMs = 0, lines)
+            val poly = (0..100).map { at(it * 10.0, 0.0) }
+            val ms = listOf(
+                Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), 1000.0, 100.0, road = "Covell Boulevard"),
+                Maneuver(ManeuverType.ARRIVE, "Vous êtes arrivé à destination", poly.last(), 0.0, 0.0, side = "right"),
+            )
+            s.start(Route(poly, listOf(RouteLeg(1000.0, 100.0, null, ms)), 1000.0, 100.0, null), poly.last(), "Davis Depot")
+            for (x in 0..5) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+            s.setPaused(true)
+            for (x in 6..70) s.onLocation(at(x * 10.0, 0.0), speedMps = 0.0, accuracyM = 5.0, bearingDeg = 90.0)
+            val before = lines.size
+            s.setPaused(false)
+            val said = lines.drop(before)
+            assertEquals("$said", 1, said.size)
+            assertTrue(said.single(), said.single().endsWith("Votre destination sera sur votre droite"))
+            assertFalse(said.single(), said.single().contains("arrivé"))
+            s.stop()
+        } finally {
+            NavStringsRegistry.setLocale(Locale.ENGLISH)
+        }
+    }
+
+    @Test fun `a start planned again from away from the route speaks after a pause drops that replan`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 1500, lines = lines)
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        s.onNote = { notes += it }
+        // Start 400 m south of the route: it plans again from there, quietly, and the answer is slow.
+        s.start(turns(), at(700.0, 1000.0), "Davis Depot", from = at(0.0, -400.0), fromCourseDeg = 90.0)
+        s.setPaused(true)
+        s.setPaused(false)
+        for (x in 0..29) s.onLocation(at(x * 10.0, 0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("$lines $notes", lines.any { it.contains("Oak Avenue") })
+        s.stop()
+    }
+
+    @Test fun `a faster-route offer nobody answers expires and re-checks go on`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val s = session(AtomicInteger(), answerDelayMs = 0)
+        s.start(turns(), at(700.0, 1000.0), "Davis Depot")
+        assertFalse(s.fasterOfferExpired(1_000_000L))
+        // Put an offer up, made at t = 10 s.
+        @Suppress("UNCHECKED_CAST")
+        val st = NavSession::class.java.getDeclaredField("_state").apply { isAccessible = true }.get(s) as kotlinx.coroutines.flow.MutableStateFlow<NavSession.State>
+        st.value = st.value.copy(fasterRoute = planned(), fasterSavingSeconds = 240.0)
+        NavSession::class.java.getDeclaredField("fasterOfferedAtMs").apply { isAccessible = true }.setLong(s, 10_000L)
+        val ttl = NavSession.fasterOfferTtlMs()
+        assertTrue(ttl == 45_000L)
+        assertFalse(s.fasterOfferExpired(10_000L + ttl - 1))
+        assertTrue(s.fasterOfferExpired(10_000L + ttl + 1))
+        s.dismissFasterRoute()
+        assertTrue(s.state.value.fasterRoute == null)
+        assertFalse(s.fasterOfferExpired(10_000L + ttl + 1))
+        s.stop()
+    }
+
     @Test fun `a drive started while already rolling along its route says to continue on its road`() {
         NavStringsRegistry.setLocale(Locale.ENGLISH)
         val s = session(AtomicInteger(), answerDelayMs = 0)
@@ -179,5 +268,38 @@ class PauseSessionTest {
         // A departure that names no road: nothing at the start.
         val bare = plan.copy(legs = plan.legs.map { leg -> leg.copy(maneuvers = leg.maneuvers.mapIndexed { i, m -> if (i == 0) m.copy(road = null, instruction = "Start your route") else m }) })
         assertTrue(s.rollingOpener(bare, at(100.0, 3.0), 90.0, false) == "")
+    }
+
+    /** East 800 m on a ramp that names no road, then a merge onto I 80 East for 1.2 km. */
+    private fun onRamp(): Route {
+        val poly = (0..200).map { at(it * 10.0, 0.0) }
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Start your route", poly.first(), 800.0, 60.0),
+            Maneuver(ManeuverType.MERGE, "Merge onto I 80 East", poly[80], 1200.0, 50.0, road = "I 80 East", ref = "I 80"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(2000.0, 110.0, null, ms)), 2000.0, 110.0, null)
+    }
+
+    @Test fun `a drive started rolling on a ramp says the merge ahead with its distance at once`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(AtomicInteger(), answerDelayMs = 0, lines = lines)
+        s.start(onRamp(), at(2000.0, 0.0), "Davis Depot", from = at(10.0, 2.0), fromCourseDeg = 90.0)
+        s.onLocation(at(15.0, 0.0), speedMps = 14.0, accuracyM = 5.0, bearingDeg = 90.0)
+        assertTrue("$lines", lines.size == 1 && lines[0].startsWith("In ") && lines[0].contains("Merge onto I 80 East", ignoreCase = true))
+        // The merge's own line still comes near it, and nothing else before.
+        var x = 15.0
+        while (x < 790.0) { x += 14.0; s.onLocation(at(x, 0.0), speedMps = 14.0, accuracyM = 5.0, bearingDeg = 90.0) }
+        assertTrue("$lines", lines.size == 2)
+        s.stop()
+    }
+
+    @Test fun `a drive whose first step is said soon anyway opens with that step's own line`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val r = onRamp()
+        // 150 m from the merge at 14 m/s: its own line is due now, so no opening line of its own.
+        assertTrue(NavEngine.openingStepLine(r, 650.0, 14.0, false) == null)
+        assertTrue(NavEngine.openingStepLine(r, 0.0, 14.0, false)?.second == 1)
     }
 }

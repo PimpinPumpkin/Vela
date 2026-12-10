@@ -56,6 +56,7 @@ All in `app/src/main/java/app/vela/ui/DpadFocus.kt`.
 | `DpadRingBox(shape)` | Rings a Material button or chip at its visible height. `dpadHighlight` on the control itself rings its padded 48 dp box |
 | `VelaSwitch` | A `Switch` whose ring hugs the track |
 | `Modifier.dpadFieldEscape()` | Up and down leave a text field for the control above or below |
+| `Modifier.dpadReadable(shape)` | Makes a line of text a focus stop with a ring in key-driven input, so Down reads a list one line at a time and the scroll follows. Plain text under touch |
 | `Modifier.dpadSwallowHorizontal()`, `Modifier.dpadContainVertical()` | Consume a left or right press that no child handled, and stop up and down from leaving a scroll container |
 | `Modifier.dpadRowSibling(requesters, index)` | Left and right across a row of siblings by `requestFocus` |
 | `rememberDpadFocusKeeper()`, `Modifier.dpadFocusKept`, `DpadFocusHandoff` | Keep focus on a row whose control replaces itself (Download, then progress, then Delete) |
@@ -145,6 +146,7 @@ new view. The native moves never report camera idle, so the controller reports i
 | Tap the speaker button (`NavVoiceButton`, Pause in the bar) | OK slides the same three choices out; Left, Right and OK as above |
 | Photo viewer swipe | Left and right |
 | Long press on a suggestion row | The trailing overflow button opens the same menu |
+| Long press a place's address, phone, website, coordinates or hours to copy it | Hold OK on the row |
 | Drag to reorder stops (`StopsEditorSheet`) | Up and down buttons on each row in D-pad mode |
 | Swipe a list row to delete or edit, drag its handle to reorder (`ListsSheet`) | Right from the row reaches its handle and Left returns. On the handle, Up and Down move the list and OK opens the editor, which has Delete. Down from the row goes to the next row |
 | Drag a chip's handle to reorder (Settings > Search > Quick search buttons) | Right from the row's switch reaches its handle and Left returns. On the handle, Up and Down move the chip and OK flips the switch. Down from the switch goes to the next row's switch |
@@ -277,11 +279,14 @@ adb:
 | Search overlay | The armed field. Down reaches the rows | Back |
 | Results sheet | The search bar keeps focus. Down reaches the filter chips and rows | Back clears the search |
 | Place sheet | The drag handle | Back |
-| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`) | Back |
+| Route chooser (`GoogleStyleDirectionsPanel`, the default) and the classic panel (`DirectionsPanel`) | The Drive tab. On the Transit tab each trip card's summary is a stop, and OK opens it; an open card's Start button and each step that expands are stops of their own below it (`TransitRow`), and so is each stop of an open stop list and each line of an open walk (`dpadReadable`) | Back |
 | Choose on map | The map target, engaged | OK confirms, Back cancels |
+| The ruler (`MeasureBar`) | The map target, engaged: OK adds a point. Back disengages, and the arrows reach Undo and Done | Done, or Back once disengaged (it takes a point off, then leaves) |
+| Drawing (`DrawBar`) | No focus is placed: it lands on the search bar. OK on the map target engages it and then adds a point; Back disengages, and the arrows reach the bar | Back once disengaged (it takes a point off, then leaves) |
 | Step list | The first step, or the current step during a drive | Back |
 | Transit route detail (`RouteDetailSheet`) | The back arrow | Back |
 | Navigation | The map stays primary. The banner, bar handle and buttons are focus stops | Back asks to end the drive |
+| The phone's card while a car screen is up (`CarPhoneCard`) | Show map here | During a drive Back asks to end it, as in Navigation. With no drive Back goes to the system, as on the bare map |
 | Driving mode (`DrivingChrome`) | As the bare map. The bar's X, the locate and voice buttons and the credit are focus stops | Back, as on the bare map; OK on the X leaves the mode |
 | Search along the route (`NavSearchChips`) | The close button | Back |
 | Photo viewer | The viewer | Back |

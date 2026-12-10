@@ -39,21 +39,41 @@ data class Calibration(
     val rpcContext: String = DEFAULT_RPC_CONTEXT,
     /** The review feed (`qv9Egd`) inner proto: {FID} the feature id, {TOKEN} the page token. */
     val reviewFeedProto: String = DEFAULT_REVIEW_FEED_PROTO,
-    // Street View metadata: the keyless `GeoPhotoService.SingleImageSearch` the JS Maps API uses
-    // (no API key - authorized by referer, like the rest of the scrape). `{LAT}`/`{LNG}` are the
-    // query point; the response carries the nearest pano's id, tile pyramid, and true heading.
-    // The equirect TILES come from a fixed template (streetviewpixels-pa) that needs no calibration.
-    val streetViewMetaUrl: String = DEFAULT_STREETVIEW_META,
-    // Since 2026-10-05 Google answers that URL "decommissioned and turned off". The lookup its own
-    // web library makes now is a POST of this JSON body ({LAT}/{LNG} the point, {RADIUS} meters)
-    // to [STREETVIEW_SEARCH_URL]; the reply is the same pano node with no callback wrapper. It asks
-    // for Google's own imagery only ([2,1,2]): with user photo spheres allowed ([10,1,2]) the nearest
-    // answer beside a store was often one of those, which the tile loader cannot show.
+    // Street View metadata by location: a POST of this JSON body ({LAT}/{LNG} the point, {RADIUS}
+    // meters) to [streetViewSearchUrl], the lookup Google's own web library makes. The reply is the
+    // nearest pano's node (id, tile pyramid, true heading). It asks for Google's own imagery only
+    // ([2,1,2]): with user photo spheres allowed ([10,1,2]) the nearest answer beside a store was
+    // often one of those, which the tile loader cannot show.
+    val streetViewSearchUrl: String = DEFAULT_STREETVIEW_SEARCH_URL,
     val streetViewSearchBody: String = DEFAULT_STREETVIEW_SEARCH_BODY,
     // Street View metadata BY PANO ID (walking to a neighbor / a historical capture): the
     // consumer photometa/v1 RPC, keyless. `{PANOID}` is the target pano; returns the SAME node
     // shape as the lat/lng search (nested one level deeper, )]}' guarded - the parser handles both).
     val streetViewPanoUrl: String = DEFAULT_STREETVIEW_PANO,
+    // Street View equirect tiles ({PANOID} {X} {Y} {ZOOM}) and the map's preview picture of an open
+    // place ({PANOID} {YAW}). Both keyless; the thumbnail answers only with the full parameter set.
+    val streetViewTileUrl: String = DEFAULT_STREETVIEW_TILE,
+    val streetViewThumbUrl: String = DEFAULT_STREETVIEW_THUMB,
+    // The review feed (`qv9Egd`) batchexecute URL. `_reqid` is replaced per call and `hl` localized,
+    // as for [photosEndpoint].
+    val reviewFeedEndpoint: String = DEFAULT_REVIEW_FEED_ENDPOINT,
+    // Raster tiles MapLibre fills itself ({z} {x} {y}): the live traffic overlay (phone and car
+    // map) and the satellite close-ups past Esri's last level.
+    val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
+    val satelliteTileUrl: String = DEFAULT_SATELLITE_TILES,
+    // Pages the hidden WebViews load. [transitPageUrl]: Google's transit directions ({ORIGIN} and
+    // {DESTINATION} as "lat,lng", {DATA} the `!4m` block, {HL}). [placePageUrl]: a place's own page
+    // ({CID} {HL}) for photos, reviews and departure boards. [cidPageUrl]: the page a `?cid=` link
+    // opens to learn its place. [homeWarmUrl] and [photoWarmUrl]: the first page of the details and
+    // photo pages' warm-up.
+    val transitPageUrl: String = DEFAULT_TRANSIT_PAGE,
+    val placePageUrl: String = DEFAULT_PLACE_PAGE,
+    val cidPageUrl: String = DEFAULT_CID_PAGE,
+    val homeWarmUrl: String = DEFAULT_HOME_WARM,
+    val photoWarmUrl: String = DEFAULT_PHOTO_WARM,
+    // A shared My Maps map ({MID}, URL-encoded): its KML and the viewer page that names its icons.
+    val myMapsKmlUrl: String = DEFAULT_MY_MAPS_KML,
+    val myMapsViewerUrl: String = DEFAULT_MY_MAPS_VIEWER,
     // Phase 2: the positional field-index paths the search parser reads. A missing
     // key falls back to [DEFAULT_PATHS], so a remote file can override just the one
     // that drifted. Paths are relative to a result entry (whose place node is [1]),
@@ -95,11 +115,8 @@ data class Calibration(
     val classicRoutePicker: Boolean = false,
     // Fleet-tunable NUMBERS: a flat name -> value map so a new dial is a config edit, never a
     // schema change. Read through [tune]; a missing key means the compiled default passed at the
-    // call site, so an old bundle can never break a new app (and vice versa). Current dials:
-    // browseZoom (the ~1000 ft standard fly-to), browseZoomWide (plain recenter, no sheet),
-    // browseZoomFocus (recenter with a place sheet up), overlayCoverFrac (the MS-building-overlay
-    // hide threshold), ambientFanoutPermits (parallel scrape parses; restart-applied),
-    // ambientCapMin / ambientCapMax (the zoom-tiered on-screen POI cap).
+    // call site, so an old bundle can never break a new app (and vice versa). SPEC 11.5 lists
+    // every dial; `TuningDialsTest` keeps that table and the code in step.
     val tuning: Map<String, Double> = emptyMap(),
     // Remote overrides for the LANGUAGE-KEYWORD tables - the one part of the localized scrape that
     // reads localized TEXT to make a decision, so a bad or missing word in some language is exactly
@@ -121,6 +138,9 @@ data class Calibration(
     // contains "station", and boards now fetch by proximity, so a fuel stop next to a bus stop
     // showed that stop's departures (device report 2026-07-13). Multilingual like the gate itself.
     val transitExcludeWords: List<String>? = null,
+    // Category words of a transit stop that is not a station (bus, coach, ferry): its board comes
+    // from the nearest stop of its own kind, never a station beside it. Multilingual like the gate.
+    val transitNotStationWords: List<String>? = null,
     // Bike-share operators never drawn as stations, by provider id or group name
     // (`Transitous.bikeShareSkip`): the escape hatch for a free-floating operator whose parking
     // spots get past the spacing and return rules. Absent or empty: none.
@@ -129,6 +149,10 @@ data class Calibration(
     // (`QueryNameFilter`): "boba" or "pho" there is a kind of place, never a brand to narrow to.
     // A present list REPLACES the compiled one; singular forms, any language.
     val nameFilterFoodWords: List<String>? = null,
+    // Colors for transit lines whose feed has none (`LineColors`, SPEC 8): agency name, then line
+    // name (`*` for the agency's other lines), then "rrggbb" or "rrggbb/rrggbb" (fill, then text).
+    // A remote agency replaces that agency's compiled lines; the others stay.
+    val transitLineColors: Map<String, Map<String, String>> = DEFAULT_TRANSIT_LINE_COLORS,
     // Field-index paths of the DIRECTIONS response (2026-09-13): the route list, the per-route
     // summary and its distance / typical / in-traffic / typical-range / endpoint fields, and
     // the congestion spans. Remote keys merge over [DEFAULT_DIRECTIONS_PATHS] one at a time, like
@@ -141,6 +165,13 @@ data class Calibration(
     val suggestEndpoint: String = DEFAULT_SUGGEST_ENDPOINT,
     val suggestPb: String = DEFAULT_SUGGEST_PB,
     val suggestPaths: Map<String, List<Int>> = DEFAULT_SUGGEST_PATHS,
+    // The address at a point, the request Google Maps' dropped-pin card makes (2026-12-05): the
+    // endpoint (everything before `&pb=`), the pb template ({SPAN} the view's span in meters, {VLNG}
+    // {VLAT} its center, {W} {H} the window, {LNG} {LAT} the point) and the positions RevealParser
+    // reads. Remote paths merge over [DEFAULT_REVEAL_PATHS] one key at a time.
+    val revealEndpoint: String = DEFAULT_REVEAL_ENDPOINT,
+    val revealPb: String = DEFAULT_REVEAL_PB,
+    val revealPaths: Map<String, List<Int>> = DEFAULT_REVEAL_PATHS,
     // The review scrape's two levers that Google actually moves (2026-09-13): the WORD
     // alternations that find the reviews tab ("review") and the more-reviews button ("more"),
     // and the CSS SELECTORS of the review card and its parts ("card", "id", "moreToggle",
@@ -153,6 +184,17 @@ data class Calibration(
     // `VelaLinks` knows, so a renamed account or a moved repository reaches installed apps
     // through the signed channel. Https only; an unknown name or another scheme rejects the bundle.
     val links: Map<String, String> = emptyMap(),
+    // The Android Auto replacements Settings > Android Auto names and links, in order (SPEC 10.6).
+    // Remote because these apps are forks that come and go. Missing in the bundle: the compiled
+    // [CarApp.DEFAULTS].
+    val carApps: List<CarApp> = CarApp.DEFAULTS,
+    // The community services' addresses (SPEC 11, Community services), so a moved or refusing
+    // server is a push, not a release. Https only; a bad entry is dropped and the compiled value
+    // stands. Overpass mirrors are tried in order, at most eight.
+    val overpassMirrors: List<String> = app.vela.core.data.OverpassEndpoints.ENDPOINTS,
+    val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
+    val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
+    val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:
@@ -167,8 +209,44 @@ data class Calibration(
     /** Full Chrome build for the client hints; see VelaConfig.CHROME_FULL_VERSION. */
     val chromeFullVersion: String = app.vela.core.VelaConfig.CHROME_FULL_VERSION,
 ) {
-    /** A fleet tuning dial: the remote value when the bundle carries [key], else [def]. */
-    fun tune(key: String, def: Double): Double = tuning[key] ?: def
+    /** A fleet tuning dial (SPEC 11.5): the phone's adb override ([TuneOverride]) first, then the
+     *  bundle's value, then [def]. A value that is not a finite number is skipped. */
+    fun tune(key: String, def: Double): Double =
+        TuneOverride.reader?.invoke(key)?.takeIf { it.isFinite() }
+            ?: tuning[key]?.takeIf { it.isFinite() }
+            ?: def
+
+    /** Every request URL and URL template in the bundle. [CalibrationStore.isAllowed] checks each
+     *  one's host, so a new URL field goes in this list. */
+    val requestUrls: List<String>
+        get() = listOf(
+            searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
+            reviewFeedEndpoint, streetViewSearchUrl, streetViewPanoUrl, streetViewTileUrl, streetViewThumbUrl,
+            trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl, cidPageUrl, homeWarmUrl, photoWarmUrl,
+            myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
+        )
+
+    // The fills below put the numbers in before the ids, so an id is never scanned for a placeholder.
+    fun streetViewTile(panoId: String, x: Int, y: Int, zoom: Int): String =
+        streetViewTileUrl.replace("{X}", x.toString()).replace("{Y}", y.toString()).replace("{ZOOM}", zoom.toString())
+            .replace("{PANOID}", panoId)
+
+    fun streetViewThumb(panoId: String, yawDeg: Double): String =
+        streetViewThumbUrl.replace("{YAW}", yawDeg.toString()).replace("{PANOID}", panoId)
+
+    /** [origin] and [destination] as "lat,lng"; [data] the `!4m` block. */
+    fun transitPage(origin: String, destination: String, data: String, hl: String): String =
+        transitPageUrl.replace("{ORIGIN}", origin).replace("{DESTINATION}", destination).replace("{HL}", hl)
+            .replace("{DATA}", data)
+
+    fun placePage(cid: String, hl: String): String = placePageUrl.replace("{HL}", hl).replace("{CID}", cid)
+
+    fun cidPage(cid: String): String = cidPageUrl.replace("{CID}", cid)
+
+    /** [mid] already URL-encoded. */
+    fun myMapsKml(mid: String): String = myMapsKmlUrl.replace("{MID}", mid)
+
+    fun myMapsViewer(mid: String): String = myMapsViewerUrl.replace("{MID}", mid)
 
     companion object {
         // libritts_r speaker 14 — picked by ear as the clearest default (2026-07-02).
@@ -188,17 +266,48 @@ data class Calibration(
         const val DEFAULT_PHOTOS_ENDPOINT =
             "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=hspqX&source-path=/maps&hl=en&_reqid=1&rt=c"
 
-        // Street View nearest-pano search. The `pb` is the JS Maps API's own form (verified keyless
-        // 2026-07-15): !2m4!1m2!3d{LAT}!4d{LNG} is the query point, !2d50 the search radius (m).
-        const val STREETVIEW_SEARCH_URL =
+        // Street View nearest-pano search (MapsJsInternalService/SingleImageSearch).
+        const val DEFAULT_STREETVIEW_SEARCH_URL =
             "https://maps.googleapis.com/\$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch"
         const val DEFAULT_STREETVIEW_SEARCH_BODY =
             "[[\"apiv3\",null,null,null,\"US\",null,null,null,null,null,[[0]]],[[null,null,{LAT},{LNG}],{RADIUS}]," +
                 "[null,[\"en\",\"US\"],null,null,null,null,null,null,[2],null,[[[2,1,2]]]],[[1,2,3,4,8,6]]]"
-        const val DEFAULT_STREETVIEW_META =
-            "https://maps.googleapis.com/maps/api/js/GeoPhotoService.SingleImageSearch?pb=" +
-                "!1m5!1sapiv3!5sUS!11m2!1m1!1b0!2m4!1m2!3d{LAT}!4d{LNG}!2d50!3m10!2m2!1sen!2sUS" +
-                "!9m1!1e2!11m4!1m3!1e2!2b1!3e2!4m10!1e1!1e2!1e3!1e4!1e8!1e6!5m1!1e2!6m1!1e2&callback=cb"
+        const val DEFAULT_STREETVIEW_TILE =
+            "https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=maps_sv.tactile&panoid={PANOID}&x={X}&y={Y}&zoom={ZOOM}&nbt=1&fover=2"
+        const val DEFAULT_STREETVIEW_THUMB =
+            "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid={PANOID}&cb_client=maps_sv.tactile.gps" +
+                "&w=408&h=240&yaw={YAW}&pitch=0&thumbfov=100"
+        const val DEFAULT_REVIEW_FEED_ENDPOINT =
+            "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us&_reqid=1&rt=c"
+        // The web map's own `/maps/vt` traffic tile, trimmed: no map version epoch, so it does not
+        // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile.
+        const val DEFAULT_TRAFFIC_TILES =
+            "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
+                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
+        const val DEFAULT_SATELLITE_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+        const val DEFAULT_TRANSIT_PAGE = "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}&gl=us"
+        const val DEFAULT_PLACE_PAGE = "https://www.google.com/maps?cid={CID}&hl={HL}&gl=us"
+        const val DEFAULT_CID_PAGE = "https://www.google.com/maps?cid={CID}&hl=en"
+        const val DEFAULT_HOME_WARM = "https://www.google.com/?hl=en&gl=us"
+        const val DEFAULT_PHOTO_WARM = "https://www.google.com/maps?hl=en"
+        const val DEFAULT_MY_MAPS_KML = "https://www.google.com/maps/d/kml?mid={MID}&forcekml=1"
+        const val DEFAULT_MY_MAPS_VIEWER = "https://www.google.com/maps/d/viewer?mid={MID}"
+
+        /** The placeholders the code fills in each URL or pb template. A pushed template missing one
+         *  keeps the compiled value (`CalibrationStore.parseBundle`). */
+        val TEMPLATE_PLACEHOLDERS: Map<String, List<String>> = mapOf(
+            "revealPb" to listOf("{SPAN}", "{VLNG}", "{VLAT}", "{LNG}", "{LAT}"),
+            "streetViewPanoUrl" to listOf("{PANOID}"),
+            "streetViewTileUrl" to listOf("{PANOID}", "{X}", "{Y}", "{ZOOM}"),
+            "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
+            "trafficTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "satelliteTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "transitPageUrl" to listOf("{ORIGIN}", "{DESTINATION}", "{DATA}", "{HL}"),
+            "placePageUrl" to listOf("{CID}", "{HL}"),
+            "cidPageUrl" to listOf("{CID}"),
+            "myMapsKmlUrl" to listOf("{MID}"),
+            "myMapsViewerUrl" to listOf("{MID}"),
+        )
 
         // By-panoid metadata (photometa/v1). `!3m3!1m2!1e2!2s{PANOID}` selects the pano.
         const val DEFAULT_STREETVIEW_PANO =
@@ -237,6 +346,8 @@ data class Calibration(
             "end" to listOf(7, 3, 3),
             "summaryText" to listOf(1),
             "spans" to listOf(3, 5, 0),
+            // The summary's notes ("This route has tolls."), each with its icon (DirectionsParser.tolls).
+            "advisories" to listOf(9),
         )
 
         const val DEFAULT_SUGGEST_ENDPOINT = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us"
@@ -254,10 +365,34 @@ data class Calibration(
             "lat2" to listOf(13, 0, 3, 2),
             "lng2" to listOf(13, 0, 3, 3),
             "featureId" to listOf(13, 0, 0),
+            "kind" to listOf(3),
+        )
+
+        const val DEFAULT_REVEAL_ENDPOINT = "https://www.google.com/maps/preview/reveal?authuser=0&hl=en&gl=us"
+        // Google's own request also carries `!4m2!1s<token>!7e81` after the point; the answers
+        // were the same without it.
+        const val DEFAULT_REVEAL_PB = "!2m9!1m3!1d{SPAN}!2d{VLNG}!3d{VLAT}!2m0!3m2!1i{W}!2i{H}!4f13.1" +
+            "!3m2!2d{LNG}!3d{LAT}!5m5!2m4!1i800!2i600!3i1!4i8"
+        /** Reveal response anchors (see RevealParser's header). Relative to the response root, except
+         *  "parts", which is relative to the value under the key "partsKey" (a number, written as a
+         *  one-element path) of the first JSON object found under "details", and "street", which
+         *  is relative to the parts list. */
+        val DEFAULT_REVEAL_PATHS: Map<String, List<Int>> = mapOf(
+            "line1" to listOf(0, 0),
+            "line2" to listOf(0, 1),
+            "address" to listOf(1, 0),
+            "lat" to listOf(1, 2, 2),
+            "lng" to listOf(1, 2, 3),
+            "details" to listOf(2),
+            "partsKey" to listOf(184),
+            "parts" to listOf(1),
+            "street" to listOf(1),
         )
 
         val DEFAULT_PATHS: Map<String, List<Int>> = mapOf(
             "results" to listOf(64),
+            // The query as Google read it: "neptune oyster" for "nepture oyster" (SearchResult.corrected).
+            "echo" to listOf(0, 0),
             "single" to listOf(0, 1, 0, 14),
             // "At this place": the business(es) Google lists at a searched ADDRESS
             // (a sub-field of the single geocoded node). Lets an address snap to the
@@ -343,6 +478,44 @@ data class Calibration(
             "alsoSearched" to listOf(0, 1, 0, 14, 99, 0, 0, 1),
         )
 
+        /**
+         * London's lines in TfL's own colors, for the feeds that leave them out (#1025): the RGB
+         * values of TfL's color standard, Issue 11 (August 2026, content.tfl.gov.uk). Keyed by the
+         * agency names Transitous gives: the UK bus and light rail feed has no color for the
+         * Underground, the DLR, Tramlink or the cable car. The Overground and the Elizabeth line
+         * come from the national rail feed with colors of their own and are here in case it drops
+         * them. The standard names no text colors, so `LineColors.textOn` picks black or white, except
+         * on the Bakerloo, where the two are nearly tied and TfL's signs use white.
+         */
+        val DEFAULT_TRANSIT_LINE_COLORS: Map<String, Map<String, String>> = mapOf(
+            "London Underground (TfL)" to mapOf(
+                "Bakerloo" to "b26300/ffffff",
+                "Central" to "dc241f",
+                "Circle" to "ffc80a",
+                "District" to "007d32",
+                "Hammersmith & City" to "f589a6",
+                "Jubilee" to "838d93",
+                "Metropolitan" to "9b0058",
+                "Northern" to "000000",
+                "Piccadilly" to "0019a8",
+                "Victoria" to "039be5",
+                "Waterloo & City" to "76d0bd",
+            ),
+            "London Overground" to mapOf(
+                "Liberty" to "5d6061",
+                "Lioness" to "faa61a",
+                "Mildmay" to "0077ad",
+                "Suffragette" to "5bbd72",
+                "Weaver" to "823a62",
+                "Windrush" to "ed1b00",
+                "*" to "fa7b05",
+            ),
+            "Elizabeth line" to mapOf("*" to "60399e"),
+            "London Docklands Light Railway - TfL" to mapOf("*" to "00afad"),
+            "London Tramlink" to mapOf("*" to "5fb526"),
+            "IFS Cloud Cable Car" to mapOf("*" to "dc241f"),
+        )
+
         val DEFAULT = Calibration(
             version = 1,
             searchEndpoint = "https://www.google.com/search?tbm=map&authuser=0&hl=en&gl=us",
@@ -354,10 +527,18 @@ data class Calibration(
             sessionWarmUrl = "https://www.google.com/maps?hl=en&gl=us",
             photosEndpoint = DEFAULT_PHOTOS_ENDPOINT,
             photosProto = DEFAULT_PHOTOS_PROTO,
-            streetViewMetaUrl = DEFAULT_STREETVIEW_META,
             streetViewPanoUrl = DEFAULT_STREETVIEW_PANO,
             paths = DEFAULT_PATHS,
             directionsPaths = DEFAULT_DIRECTIONS_PATHS,
         )
     }
+}
+
+/**
+ * The per-phone override every [Calibration.tune] read takes first, in `:core` as in `:app`.
+ * The app installs its `adb shell setprop debug.vela.tune.<key> <n>` reader (`AppTune.install`)
+ * before anything is injected. Null in unit tests: a dial then reads the bundle, then its default.
+ */
+object TuneOverride {
+    @Volatile var reader: ((String) -> Double?)? = null
 }

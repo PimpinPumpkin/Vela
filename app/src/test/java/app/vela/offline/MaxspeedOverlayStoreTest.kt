@@ -42,60 +42,6 @@ class MaxspeedOverlayStoreTest {
     }
 
     @Test
-    fun sourceRefreshUpdatesImmediatelyWithCachedManifestAndHonorsRetryDelayOnFailure() {
-        // Without a cached manifest, failed discovery waits the full 60 s retry window even when prevCenter moved.
-        assertTrue(
-            MaxspeedOverlayStore.shouldQuerySources(
-                manifestReady = false,
-                prevCenter = null,
-                here = davis,
-                lastTryMs = 0L,
-                nowMs = 1_000L,
-            ),
-        )
-        val movedWithinRetry = LatLng(38.58, -121.49) // Sacramento, inside Davis/Sacramento fixture box
-        assertFalse(
-            MaxspeedOverlayStore.shouldQuerySources(
-                manifestReady = false,
-                prevCenter = davis,
-                here = movedWithinRetry,
-                lastTryMs = 1_000L,
-                nowMs = 60_999L,
-            ),
-        )
-        assertTrue(
-            MaxspeedOverlayStore.shouldQuerySources(
-                manifestReady = false,
-                prevCenter = davis,
-                here = movedWithinRetry,
-                lastTryMs = 1_000L,
-                nowMs = 61_000L,
-            ),
-        )
-
-        // Once the manifest is cached in memory, moving to another fix refreshes immediately (no 5 km threshold).
-        val shortMove = LatLng(38.551, -121.740)
-        assertTrue(
-            MaxspeedOverlayStore.shouldQuerySources(
-                manifestReady = true,
-                prevCenter = davis,
-                here = shortMove,
-                lastTryMs = 1_000L,
-                nowMs = 1_500L,
-            ),
-        )
-        assertFalse(
-            MaxspeedOverlayStore.shouldQuerySources(
-                manifestReady = true,
-                prevCenter = davis,
-                here = davis,
-                lastTryMs = 1_000L,
-                nowMs = 1_500L,
-            ),
-        )
-    }
-
-    @Test
     fun cachedManifestDropsSourcesImmediatelyWhenCrossingOutOfCoverage() = runBlocking {
         val requests = AtomicInteger(0)
         val json = """{"regions":[{"id":"custom/davis","name":"Davis","url":"https://example.com/davis.pmtiles","sizeMb":1,"bbox":[38.50,-121.85,38.60,-121.65]}]}"""
@@ -112,10 +58,7 @@ class MaxspeedOverlayStoreTest {
             })
             .build()
         val store = MaxspeedOverlayStore(ContextWrapper(null), http)
-        assertFalse(store.hasManifest)
-
         val coveredUris = store.sourcesFor(davis, "https://example.com/manifest.json")
-        assertTrue(store.hasManifest)
         assertEquals(listOf("pmtiles://https://example.com/davis.pmtiles"), coveredUris)
 
         val outsideSubBox = LatLng(38.5816, -121.4944) // Sacramento

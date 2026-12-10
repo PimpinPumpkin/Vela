@@ -116,4 +116,96 @@ class StepFitTest {
         assertEquals(300.0, ms[1].distanceMeters, 0.01)
         assertTrue(f.route.made.contains("fit="))
     }
+
+    /** East [eastM], then left (north) [northM], a vertex every 10 m. */
+    private fun leftTurnLine(eastM: Double = 400.0, northM: Double = 300.0) =
+        (0..(eastM / 10).toInt()).map { at(it * 10.0, 0.0) } + (1..(northM / 10).toInt()).map { at(eastM, it * 10.0) }
+
+    @Test fun `a bare turn on a corner the other way takes the line's side`() {
+        val r = route(leftTurnLine(), listOf(
+            m(ManeuverType.DEPART, at(0.0, 0.0), 400.0, "Head east on Elm Street", "Elm Street"),
+            m(ManeuverType.TURN_RIGHT, at(400.0, 0.0), 300.0, "Turn right"),
+            m(ManeuverType.ARRIVE, at(400.0, 300.0), 0.0, "Arrive"),
+        ))
+        val f = StepFit.fit(r)
+        assertEquals(1, f.flipped)
+        assertEquals(0, f.dropped)
+        val ms = f.route.maneuvers
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), ms.map { it.type })
+        assertEquals("Turn left", ms[1].instruction)
+        assertEquals("Turn left", ms[1].instructionNoRoad)
+        val cum = RouteProjection.cumulative(r.polyline)
+        assertEquals(400.0, NavEngine.placeSteps(f.route, cum)[1], 4.0)
+        assertEquals(700.0, ms.sumOf { it.distanceMeters }, 0.01)
+        assertTrue(f.route.made, f.route.made.contains("f1"))
+    }
+
+    @Test fun `with fitFlipDeg at 0 a bare turn on a corner the other way is dropped`() {
+        app.vela.core.config.TuneOverride.reader = { k -> if (k == "fitFlipDeg") 0.0 else null }
+        try {
+            val r = route(leftTurnLine(), listOf(
+                m(ManeuverType.DEPART, at(0.0, 0.0), 400.0, "Head east on Elm Street", "Elm Street"),
+                m(ManeuverType.TURN_RIGHT, at(400.0, 0.0), 300.0, "Turn right"),
+                m(ManeuverType.ARRIVE, at(400.0, 300.0), 0.0, "Arrive"),
+            ))
+            val f = StepFit.fit(r)
+            assertEquals(0, f.flipped)
+            assertEquals(1, f.dropped)
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
+    @Test fun `a bare turn on a gentle curve the other way is still dropped`() {
+        // East, then a 40 degree curve to the left over 100 m, then on: no corner anywhere.
+        val line = ArrayList<LatLng>()
+        var x = 0.0; var y = 0.0; var h = 90.0
+        line += at(x, y)
+        repeat(70) { k ->
+            if (k in 30 until 40) h -= 4.0
+            x += 10.0 * Math.sin(Math.toRadians(h)); y += 10.0 * Math.cos(Math.toRadians(h))
+            line += at(x, y)
+        }
+        val cum = RouteProjection.cumulative(line)
+        fun p(a: Double) = RouteProjection.pointAt(line, cum, a)
+        val r = route(line, listOf(
+            m(ManeuverType.DEPART, p(0.0), 350.0, "Head east on Elm Street", "Elm Street"),
+            m(ManeuverType.TURN_RIGHT, p(350.0), 350.0, "Turn right"),
+            m(ManeuverType.ARRIVE, p(700.0), 0.0, "Arrive"),
+        ))
+        val f = StepFit.fit(r)
+        assertEquals(0, f.flipped)
+        assertEquals(1, f.dropped)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.ARRIVE), f.route.maneuvers.map { it.type })
+    }
+
+    @Test fun `a bare turn the other way beside a turn already said on that corner is dropped`() {
+        val r = route(leftTurnLine(), listOf(
+            m(ManeuverType.DEPART, at(0.0, 0.0), 395.0, "Head east on Elm Street", "Elm Street"),
+            m(ManeuverType.TURN_RIGHT, at(395.0, 0.0), 8.0, "Turn right"),
+            m(ManeuverType.TURN_LEFT, at(400.0, 3.0), 297.0, "Turn left onto Oak Avenue", "Oak Avenue"),
+            m(ManeuverType.ARRIVE, at(400.0, 300.0), 0.0, "Arrive"),
+        ))
+        val f = StepFit.fit(r)
+        assertEquals(0, f.flipped)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), f.route.maneuvers.map { it.type })
+        assertEquals("Oak Avenue", f.route.maneuvers[1].road)
+    }
+
+    @Test fun `a bare turn the other way is dropped where a turn its way is on that corner`() {
+        // The left 20 m past the corner is on it (StepFit keeps it there); the bare right 10 m past
+        // it would say the same corner twice.
+        val line = leftTurnLine()
+        val cum = RouteProjection.cumulative(line)
+        fun p(a: Double) = RouteProjection.pointAt(line, cum, a)
+        val r = route(line, listOf(
+            m(ManeuverType.DEPART, p(0.0), 410.0, "Head east on Elm Street", "Elm Street"),
+            m(ManeuverType.TURN_RIGHT, p(410.0), 10.5, "Turn right"),
+            m(ManeuverType.TURN_LEFT, p(420.5), 279.5, "Turn left"),
+            m(ManeuverType.ARRIVE, p(700.0), 0.0, "Arrive"),
+        ))
+        val f = StepFit.fit(r)
+        assertEquals(0, f.flipped)
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE), f.route.maneuvers.map { it.type })
+    }
 }

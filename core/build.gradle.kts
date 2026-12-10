@@ -66,8 +66,13 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaObf")?.let { systemProperty("velaObf", it) }
     System.getProperty("velaCells")?.let { systemProperty("velaCells", it) }
     System.getProperty("velaLive")?.let { systemProperty("velaLive", it) }
+    System.getProperty("velaChecks")?.let { systemProperty("velaChecks", it) }
     System.getProperty("velaGpx")?.let { systemProperty("velaGpx", it) }
     System.getProperty("velaTrips")?.let { systemProperty("velaTrips", it) }
+    // DriveReplayTest: every recorded drive against the accepted summaries (folders outside the repo).
+    System.getProperty("velaDrives")?.let { systemProperty("velaDrives", it) }
+    System.getProperty("velaDrivesOut")?.let { systemProperty("velaDrivesOut", it) }
+    System.getProperty("velaDrivesAccept")?.let { systemProperty("velaDrivesAccept", it) }
     System.getProperty("velaStudy")?.let { systemProperty("velaStudy", it) }
     System.getProperty("velaOne")?.let { systemProperty("velaOne", it) }
     System.getProperty("velaLines")?.let { systemProperty("velaLines", it) }
@@ -75,6 +80,15 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaCensus")?.let { systemProperty("velaCensus", it) }
     System.getProperty("velaNoSteps")?.let { systemProperty("velaNoSteps", it) }
     System.getProperty("velaFeedProbe")?.let { systemProperty("velaFeedProbe", it) }
+    System.getProperty("velaParity")?.let { systemProperty("velaParity", it) }
+    System.getProperty("velaParityCase")?.let { systemProperty("velaParityCase", it) }
+    // OpenSoonProbeTest: the folder its Google replies are saved in and read from.
+    System.getProperty("velaOpenSoon")?.let { systemProperty("velaOpenSoon", it) }
+    // World lines (WorldLinesTest, WorldDrivesTest): capture, the live replay, its answer cache.
+    System.getProperty("velaCapture")?.let { systemProperty("velaCapture", it) }
+    System.getProperty("velaWorld")?.let { systemProperty("velaWorld", it) }
+    System.getProperty("velaWorldOnly")?.let { systemProperty("velaWorldOnly", it) }
+    System.getProperty("velaWorldCache")?.let { systemProperty("velaWorldCache", it) }
     // Painted-roads bake (PaintedRoadsBakeTest): a whole state's streets need a big heap.
     System.getProperty("velaPaintIn")?.let { systemProperty("velaPaintIn", it); maxHeapSize = "20g" }
     System.getProperty("velaPaintOut")?.let { systemProperty("velaPaintOut", it) }

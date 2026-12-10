@@ -22,10 +22,11 @@ object SpokenPieces {
     /** Meters in fifties, then the first kilometers. */
     private val METRIC_M = (50..900 step 50).map { it.toDouble() } + listOf(1000.0, 1500.0, 2000.0)
 
-    /** The rerouting line, then the distance clauses, nearest first. */
+    /** The rerouting line, then the distance clauses, nearest first, and last the clause of a
+     *  freeway exit's two-mile line ("In 2 miles,", [NavEngine.earlyText]). */
     fun forDrive(imperial: Boolean, words: NavStrings = NavStringsRegistry.current()): List<String> =
-        listOf(words.rerouting()) + (if (imperial) IMPERIAL_M else METRIC_M)
-            .map { words.spokenDistance(it, imperial) }
+        listOf(words.rerouting()) + ((if (imperial) IMPERIAL_M else METRIC_M).map { words.spokenDistance(it, imperial) } +
+            words.spokenLength(VoiceDials.exitEarlyM(), imperial))
             .distinct()
             .mapNotNull { distanceClause(words, it) }
 

@@ -27,6 +27,7 @@ object VelaLinks {
     const val PAGES = "pages"
     const val DONATE = "donate"
     const val PRIVACY = "privacy"
+    const val ANDROID_AUTO_GUIDE = "androidAutoGuide"
     const val CALIBRATION = "calibration"
     const val CALIBRATION_MIRROR = "calibrationMirror"
     const val OBF_MANIFEST = "obfManifest"
@@ -63,6 +64,8 @@ object VelaLinks {
     /** Key to (base key, path appended to the base). */
     private val DERIVED: Map<String, Pair<String, String>> = mapOf(
         PRIVACY to (REPO to "/blob/main/PRIVACY.md"),
+        // docs/ANDROID-AUTO.md on the docs site, opened from Settings > Android Auto.
+        ANDROID_AUTO_GUIDE to (PAGES to "/docs/android-auto/"),
         CALIBRATION to (RAW to "/calibration.json"),
         // The same file and signature on the website, off GitHub, for when GitHub does not answer.
         CALIBRATION_MIRROR to (SITE to "/calibration.json"),
@@ -120,6 +123,7 @@ object VelaLinks {
     fun pages(): String = get(PAGES)
     fun donate(): String = get(DONATE)
     fun privacy(): String = get(PRIVACY)
+    fun androidAutoGuide(): String = get(ANDROID_AUTO_GUIDE)
     fun calibration(): String = get(CALIBRATION)
     fun calibrationSig(): String = calibration() + ".sig"
     fun calibrationMirror(): String = get(CALIBRATION_MIRROR)

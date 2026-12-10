@@ -69,7 +69,22 @@ object PoiIcons {
      *  through this flag; ensureResultIcon's on-demand pins pick it up live too. */
     @Volatile var satellite: Boolean = false
 
-    private fun backing(): Int = Color.parseColor(if (satellite) "#FFFFFF" else "#9AA0A6")
+    private fun backing(onImagery: Boolean = satellite): Int = Color.parseColor(if (onImagery) "#FFFFFF" else "#9AA0A6")
+
+    /**
+     * The `vela-poi-<group>` markers for a map drawn at [densityDpi] that is not the phone's (the
+     * car's): as large as the phone's map draws them, in dp, and drawn at that density, so they
+     * stand beside the labels as on the phone and are not a phone-sized bitmap scaled down. Gray
+     * backed, since that map shows no imagery. Empty when the icon font is missing.
+     */
+    fun mapMarkers(context: Context, densityDpi: Int): Map<String, Bitmap> {
+        val tf = typeface(context) ?: return emptyMap()
+        // The phone's markers are MARKER_W px at the phone's own density (a new bitmap's).
+        val scale = densityDpi.toFloat() / android.util.DisplayMetrics.DENSITY_DEVICE_STABLE
+        return GROUPS.associate { (key, codepoint, color) ->
+            "vela-poi-$key" to marker(tf, codepoint, color, scale, onImagery = false).apply { density = densityDpi }
+        }
+    }
 
     fun addTo(context: Context, style: Style) {
         val tf = typeface(context) ?: return
@@ -787,15 +802,24 @@ object PoiIcons {
         return bmp
     }
 
-    private fun marker(tf: Typeface, codepoint: Int, colorHex: String): Bitmap {
+    private const val MARKER_W = 100
+    private const val MARKER_H = 92
+
+    private fun marker(tf: Typeface, codepoint: Int, colorHex: String, scale: Float = 1f, onImagery: Boolean = satellite): Bitmap {
         // Google-style POI: a category-colored dot with a white glyph sitting in front of a
         // muted-gray TEARDROP/pin backing whose point extends below the dot (NO white ring), with a
         // soft drop shadow. The dot is the BITMAP CENTER — so with the layer's default center anchor
         // the dot marks the place and the gray teardrop reads as a pin behind it (no placement shift).
-        val w = 100
-        val h = 92
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // [scale] draws the same marker on a bitmap that many times the size.
+        val w = MARKER_W
+        val h = MARKER_H
+        val bmp = Bitmap.createBitmap(
+            kotlin.math.ceil(w * scale).toInt().coerceAtLeast(1),
+            kotlin.math.ceil(h * scale).toInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888,
+        )
         val canvas = Canvas(bmp)
+        if (scale != 1f) canvas.scale(scale, scale)
         val cx = w / 2f
         val bodyCy = h / 2f          // gray body + colored dot centered → the dot IS the anchor point
         val bodyR = w * 0.32f        // gray teardrop body radius
@@ -826,7 +850,7 @@ object PoiIcons {
         })
         canvas.restore()
         // Gray teardrop backing.
-        canvas.drawPath(teardrop, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = backing() })
+        canvas.drawPath(teardrop, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = backing(onImagery) })
         // Category-colored dot.
         canvas.drawCircle(cx, bodyCy, dotR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(colorHex) })
         // White Material glyph centered on the dot.

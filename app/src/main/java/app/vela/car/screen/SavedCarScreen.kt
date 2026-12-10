@@ -50,7 +50,7 @@ class SavedCarScreen(carContext: CarContext, private val deps: CarDeps) : Screen
             .setTitle(name)
             .apply { address?.takeIf { it.isNotBlank() }?.let { addText(it) } }
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, name, dest)) }
+            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, name, dest, address = address)) }
             .build()
 
     private companion object {

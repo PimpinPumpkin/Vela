@@ -37,6 +37,13 @@ internal data class SearchGates(
          *  [of] on every pass; a same-value write invalidates nothing. */
         val drivingChromeLive = androidx.compose.runtime.mutableStateOf(false)
 
+        /** The search page lists the rows for what is typed (the user's own matches, Google's
+         *  places and query rows) only while the box holds text. Starting a drive, picking a stop
+         *  and opening the parked car empty the box and keep the lists, which would otherwise
+         *  stand in for Home, Work and the recents under an empty box. */
+        fun typedRows(s: MapUiState): Boolean = s.query.isNotBlank() &&
+            (s.localSuggestions.isNotEmpty() || s.suggestions.isNotEmpty() || s.querySuggestions.isNotEmpty())
+
         fun of(
             s: MapUiState,
             searchExpanded: Boolean,

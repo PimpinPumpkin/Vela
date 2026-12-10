@@ -90,9 +90,12 @@ interface ResettableCookieJar : CookieJar {
  * are unaffected. Best-effort and the lightest-touch bypass — if Google overwrites
  * `CONSENT` with a `PENDING` value, a consent-redirect could still occur; the full
  * form-POST handshake is the follow-up if reports show the wall persisting.
+ *
+ * One cookie per name and host. A cookie whose expiry has passed is no longer sent, and a
+ * `Set-Cookie` that has already expired removes the cookie of that name, as a browser does.
  */
-private class InMemoryCookieJar : ResettableCookieJar {
-    private val store = HashMap<String, List<Cookie>>()
+internal class InMemoryCookieJar(private val clock: () -> Long = System::currentTimeMillis) : ResettableCookieJar {
+    private val store = HashMap<String, LinkedHashMap<String, Cookie>>()
 
     init { seedConsent() }
 
@@ -109,19 +112,26 @@ private class InMemoryCookieJar : ResettableCookieJar {
             Cookie.Builder().domain("google.com").name("CONSENT").value("YES+").path("/").build(),
         )
         for (host in listOf("www.google.com", "google.com", "consent.google.com")) {
-            store[host] = consent
+            store[host] = LinkedHashMap(consent.associateBy { it.name })
         }
     }
 
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        // Don't let Google downgrade our pre-seeded consent to a PENDING value.
-        val incoming = cookies.filterNot { it.name == "CONSENT" && !it.value.startsWith("YES") }
-        val merged = (store[url.host].orEmpty().associateBy { it.name } +
-            incoming.associateBy { it.name }).values.toList()
-        store[url.host] = merged
+        val now = clock()
+        val held = store.getOrPut(url.host) { LinkedHashMap() }
+        for (c in cookies) {
+            // Don't let Google downgrade our pre-seeded consent to a PENDING value.
+            if (c.name == "CONSENT" && !c.value.startsWith("YES")) continue
+            if (c.expiresAt <= now) held.remove(c.name) else held[c.name] = c
+        }
     }
 
     @Synchronized
-    override fun loadForRequest(url: HttpUrl): List<Cookie> = store[url.host].orEmpty()
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val held = store[url.host] ?: return emptyList()
+        val now = clock()
+        held.values.removeAll { it.expiresAt <= now }
+        return held.values.toList()
+    }
 }

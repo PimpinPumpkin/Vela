@@ -90,7 +90,7 @@ internal class BikeShareTripSearch(
 
     private suspend fun groups(origin: LatLng, dest: LatLng): List<String>? {
         val key = areaKey(origin, dest)
-        if (key == keptKey && clock() - keptAt < GROUPS_TTL_MS) return keptGroups
+        if (key == keptKey && clock() - keptAt < app.vela.core.data.OpenServiceDials.bikeShareGroupsMs()) return keptGroups
         val got = runCatching { groupsOf(origin, dest) }.getOrNull()
         if (got == null) {
             Log.i(TAG, "bike share: the systems lookup failed")
@@ -103,8 +103,9 @@ internal class BikeShareTripSearch(
     }
 
     companion object {
-        /** How long the systems found around a trip are kept. */
-        const val GROUPS_TTL_MS = 10 * 60_000L
+        /** How long the systems found around a trip are kept. Compiled; the dial
+         *  `bikeShareGroupsMin` sets it (`OpenServiceDials`). */
+        const val GROUPS_TTL_MS = app.vela.core.data.OpenServiceDials.BIKE_SHARE_GROUPS_MS
         private const val TAG = "VelaTransit"
 
         /** A trip's two ends on a 0.01 degree grid (about 1 km), in either order. The lookup pads

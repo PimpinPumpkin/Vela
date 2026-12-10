@@ -184,6 +184,8 @@ class OfflinePoiStore @Inject constructor(
             "petrol station" to listOf("fuel"),
             "charging" to listOf("charging station"),
             "ev charging" to listOf("charging station"),
+            "ev charging station" to listOf("charging station"),
+            "charging station" to listOf("charging station"),
             "coffee" to listOf("cafe", "coffee"),
             "cafe" to listOf("cafe"),
             "food" to listOf("restaurant", "fast food"),
@@ -192,6 +194,7 @@ class OfflinePoiStore @Inject constructor(
             "fast food" to listOf("fast food"),
             "groceries" to listOf("supermarket", "convenience", "greengrocer", "grocery"),
             "grocery" to listOf("supermarket", "convenience", "grocery"), // "grocery": the places archives' "Grocery store"
+            "grocery store" to listOf("supermarket", "convenience", "greengrocer", "grocery"), // the groceries chip
             "supermarket" to listOf("supermarket"),
             "store" to listOf("supermarket", "convenience", "department store"),
             "pharmacy" to listOf("pharmacy", "chemist"),

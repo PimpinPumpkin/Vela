@@ -38,9 +38,6 @@ class MaxspeedOverlayStore @Inject constructor(
 
     @Volatile private var cached: List<Region>? = null
 
-    /** True once the overlay catalog has been fetched and cached in memory for this process. */
-    val hasManifest: Boolean get() = cached != null
-
     /** Fetch + cache the overlay catalog (once per process). Empty on any failure. */
     suspend fun manifest(manifestUrl: String): List<Region> {
         cached?.let { return it }
@@ -74,23 +71,6 @@ class MaxspeedOverlayStore @Inject constructor(
     )
 
     internal companion object {
-
-        /** True when streamed overlay source discovery should run for [here]: every fix transition
-         *  once the manifest is cached in memory (no network I/O), or every [retryMs] while manifest
-         *  discovery has not succeeded yet. */
-        fun shouldQuerySources(
-            manifestReady: Boolean,
-            prevCenter: LatLng?,
-            here: LatLng,
-            lastTryMs: Long,
-            nowMs: Long,
-            retryMs: Long = 60_000L,
-        ): Boolean = if (manifestReady) {
-            prevCenter == null || prevCenter != here
-        } else {
-            lastTryMs == 0L || nowMs - lastTryMs >= retryMs
-        }
-
         /** Resolve the effective limit and retention anchor against [latestHere], rejecting delayed
          *  samples already past [forgetM] and expiring previous hits beyond [forgetM]. */
         fun resolveLimitSample(

@@ -430,27 +430,40 @@ class PiperSynth @Inject constructor(
             Log.i(TAG, "speak: waited $waited ms, ${if (line.fromPrepared) "prepared" else "first audio after $firstAudio ms, all rendered in ${line.renderMs.coerceAtLeast(firstAudio)} ms, ${line.storedPhrases} phrases stored"}, ${line.text.length} chars")
             app.vela.diag.TripNote.add("voice: waited $waited ms, ${if (line.fromPrepared) "ready ahead" else "first sound after $firstAudio ms"}, ${line.text.length} letters")
             val rate = line.sampleRate
-            val at = ensureTrack(rate)
-            val written = play(at, rate, line.queue) { line.aborted() }
-            // DRAIN before finishing: the last write returns while the track buffer's tail (~1 s:
-            // bufferSize is sampleRate*4 bytes = 1 s of float mono) is still PLAYING, and the NEXT
-            // line's pause+flush would chop it, the "spoken directions partially stacking" bug.
-            // Wait until the audio truly ends, then leave a short breath between prompts. An
-            // interrupting speak bumps [generation] and this loop bails within ~30 ms; the urgent
-            // prompt then flushes the tail. onDone (audio-focus release) fires at the real end.
-            val deadline = android.os.SystemClock.elapsedRealtime() + 2000L
-            while (!line.aborted() &&
-                runCatching { at.playbackHeadPosition.toLong() }.getOrDefault(written) < written &&
-                android.os.SystemClock.elapsedRealtime() < deadline
-            ) {
-                Thread.sleep(30)
+            // A car app that takes Vela's voice plays the line on the car's directions channel
+            // (CarVoiceHandoff); what it stops taking plays here.
+            val sink = app.vela.core.voice.CarVoice.sink()
+            val left = if (sink != null) playTo(sink, rate, line.queue) { line.aborted() } else NONE
+            if (left == null) {
+                if (!line.aborted()) Thread.sleep(INTER_PROMPT_GAP_MS)
+            } else {
+                val at = ensureTrack(rate)
+                val written = play(at, rate, line.queue, left) { line.aborted() }
+                // DRAIN before finishing: the last write returns while the track buffer's tail (~1 s:
+                // bufferSize is sampleRate*4 bytes = 1 s of float mono) is still PLAYING, and the NEXT
+                // line's pause+flush would chop it, the "spoken directions partially stacking" bug.
+                // Wait until the audio truly ends, then leave a short breath between prompts. An
+                // interrupting speak bumps [generation] and this loop bails within ~30 ms; the urgent
+                // prompt then flushes the tail. onDone (audio-focus release) fires at the real end.
+                val deadline = android.os.SystemClock.elapsedRealtime() + 2000L
+                while (!line.aborted() &&
+                    runCatching { at.playbackHeadPosition.toLong() }.getOrDefault(written) < written &&
+                    android.os.SystemClock.elapsedRealtime() < deadline
+                ) {
+                    Thread.sleep(30)
+                }
+                if (!line.aborted()) Thread.sleep(INTER_PROMPT_GAP_MS)
+                // Played out: pause the track, so the audio output can go to standby between prompts
+                // instead of holding a PLAYING stream (the next prompt plays it again).
+                if (!line.aborted()) runCatching { at.pause() }
             }
-            if (!line.aborted()) Thread.sleep(INTER_PROMPT_GAP_MS)
-            // Played out: pause the track, so the audio output can go to standby between prompts
-            // instead of holding a PLAYING stream (the next prompt plays it again).
-            if (!line.aborted()) runCatching { at.pause() }
             val starvedMs = starvedFrames * 1000 / rate
-            Log.i(TAG, "spoke ${"%.1f".format(line.made / rate.toFloat())}s audio (${if (line.fromPrepared) "prepared" else "streamed"}) in ${line.renderMs.coerceAtLeast(0)}ms, waited for audio $starvedMs ms mid-line")
+            val where = when {
+                sink == null -> ""
+                left == null -> ", through the car app"
+                else -> ", the car app stopped taking it mid-line"
+            }
+            Log.i(TAG, "spoke ${"%.1f".format(line.made / rate.toFloat())}s audio (${if (line.fromPrepared) "prepared" else "streamed"}) in ${line.renderMs.coerceAtLeast(0)}ms, waited for audio $starvedMs ms mid-line$where")
             // A shared trip shows a line that stopped mid-way for its next phrase (#795).
             if (starvedMs >= STARVE_NOTE_MS) app.vela.diag.TripNote.add("voice: paused $starvedMs ms mid-line waiting for its next phrase")
             // Derived from the voice itself, so it is not in the backup rules.
@@ -516,8 +529,8 @@ class PiperSynth @Inject constructor(
      *  buffered tail so the urgent prompt is not preceded by stale audio. When the next phrase is
      *  not rendered yet it writes [STARVE_MS] of silence, so the stream never underruns (a
      *  starved stream was the SIGABRT of the first streaming attempt). */
-    private fun play(at: AudioTrack, sampleRate: Int, queue: java.util.concurrent.BlockingQueue<FloatArray>, aborted: () -> Boolean): Long {
-        starvedFrames = 0L
+    private fun play(at: AudioTrack, sampleRate: Int, queue: java.util.concurrent.BlockingQueue<FloatArray>, first: FloatArray, aborted: () -> Boolean): Long {
+        if (first === NONE) starvedFrames = 0L
         runCatching { at.pause(); at.flush(); at.play() }
         val writeChunk = sampleRate / 5
         val silence = FloatArray(sampleRate * STARVE_MS / 1000)
@@ -528,6 +541,8 @@ class PiperSynth @Inject constructor(
         // plays while the sink wakes, so the words begin once it is listening.
         val lead = FloatArray((sampleRate * app.vela.core.voice.SpeechLeadIn.ms(context) / 1000).toInt())
         at.write(lead, 0, lead.size, AudioTrack.WRITE_BLOCKING); written += lead.size
+        // What the car app stopped taking ([playTo]) plays first.
+        if (first.isNotEmpty()) { at.write(first, 0, first.size, AudioTrack.WRITE_BLOCKING); written += first.size }
         while (true) {
             if (aborted()) { runCatching { at.pause(); at.flush() }; return written }
             val chunk = queue.poll(STARVE_MS.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
@@ -547,9 +562,40 @@ class PiperSynth @Inject constructor(
         }
     }
 
+    /** Plays queued audio through the car app (CarVoiceHandoff) until [END], in the same pieces
+     *  and with the same abort checks as [play]. Null when the line is done there or cut off;
+     *  otherwise the car app stopped taking it, and the answer is the audio it did not take, for
+     *  [play] to start the rest of the queue with. */
+    private fun playTo(sink: app.vela.core.voice.GuidanceSink, sampleRate: Int, queue: java.util.concurrent.BlockingQueue<FloatArray>, aborted: () -> Boolean): FloatArray? {
+        starvedFrames = 0L
+        val writeChunk = sampleRate / 5
+        val silence = FloatArray(sampleRate * STARVE_MS / 1000)
+        while (true) {
+            if (aborted()) { sink.abort(); return null }
+            val chunk = queue.poll(STARVE_MS.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
+            if (chunk === END) { sink.finish(); return null }
+            if (chunk == null) {
+                if (!sink.write(silence, 0, silence.size, sampleRate)) return EMPTY_LEFT
+                starvedFrames += silence.size
+                continue
+            }
+            var off = 0
+            while (off < chunk.size) {
+                if (aborted()) { sink.abort(); return null }
+                val n = minOf(writeChunk, chunk.size - off)
+                if (!sink.write(chunk, off, n, sampleRate)) return chunk.copyOfRange(off, chunk.size)
+                off += n
+            }
+        }
+    }
+
     /** Silence [play] wrote because the next phrase was not rendered yet, for the log. */
     @Volatile private var starvedFrames = 0L
     private val END = FloatArray(0)
+    /** [play]'s first audio when the line never went to the car app. */
+    private val NONE = FloatArray(0)
+    /** The car app stopped taking a line between pieces: nothing of it is left over. */
+    private val EMPTY_LEFT = FloatArray(0)
 
     /** Synthesize [text] now, at background priority, and keep the audio for the next [speak] of
      *  exactly this line with the same voice and speed (a few lines at most). */
@@ -641,7 +687,10 @@ class PiperSynth @Inject constructor(
     private val pieces = LinkedHashMap<String, Piece>(64, 0.75f, true)
     private val kept = HashSet<String>()
 
-    private fun pieceKey(frag: String, sid: Int, spd: Float) = "$loadedVoiceId|$sid|$spd|$frag"
+    // A phrase's first letter is not part of its key: after "In 500 feet," English says "turn
+    // right onto Elm Street" (NavStrings.inThen), and the near line "Turn right onto Elm Street",
+    // which the voice says the same way and plays from the same stored phrase.
+    private fun pieceKey(frag: String, sid: Int, spd: Float) = "$loadedVoiceId|$sid|$spd|${frag.replaceFirstChar { it.lowercaseChar() }}"
 
     /** A stored phrase as fresh float audio (feeding levels it in place); marks it used. */
     private fun storedPiece(key: String): Pair<FloatArray, Int>? {

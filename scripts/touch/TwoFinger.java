@@ -14,6 +14,9 @@ import java.lang.reflect.Method;
  *
  * With [cycles], one run plays a sweep that many times: the gesture [repeat] times, then its
  * reverse [repeat] times. A frame rate test uses this so no new process starts mid-measurement.
+ *
+ * With VELA_DISPLAY set to a display id, the events go to that display: Android Auto's projected
+ * display on the phone, for the Desktop Head Unit, whose console sends taps only.
  */
 public class TwoFinger {
     static Object im; static Method inject;
@@ -61,6 +64,8 @@ public class TwoFinger {
             pc[i] = new MotionEvent.PointerCoords(); pc[i].x = i == 0 ? x1 : x2; pc[i].y = i == 0 ? y1 : y2; pc[i].pressure = 1f; pc[i].size = 1f;
         }
         MotionEvent ev = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, count, pp, pc, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        String display = System.getenv("VELA_DISPLAY");
+        if (display != null && !display.isEmpty()) MotionEvent.class.getMethod("setDisplayId", int.class).invoke(ev, Integer.parseInt(display));
         inject.invoke(im, ev, 2);
     }
 }

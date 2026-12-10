@@ -120,6 +120,8 @@ fun StreetViewScreen(
     }
     // Back backs out of full screen first, then closes the viewer.
     BackHandler(onBack = { if (full) full = false else onClose() })
+    // At full screen the pano covers the whole map, which then draws nothing under it.
+    app.vela.ui.map.CoversWholeMap(on = full)
     BoxWithConstraints(
         Modifier.fillMaxWidth().fillMaxHeight(if (full) 1f else 0.55f).coversMap().background(Color.Black),
     ) {

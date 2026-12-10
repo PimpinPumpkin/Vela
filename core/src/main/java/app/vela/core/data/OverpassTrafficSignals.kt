@@ -57,9 +57,12 @@ object OverpassTrafficSignals {
             "node[\"railway\"=\"level_crossing\"]$where;" +
             "node[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"]$where;"
 
-    private fun kindOf(tags: Map<String, String>?): TrafficControl.Kind = when {
+    /** A node's kind by its tags. A signal tagged `traffic_signals=level_crossing` guards a railway
+     *  crossing and is one, as the road-features bake writes it (`scripts/road_features_tsv.py`). */
+    internal fun kindOf(tags: Map<String, String>?): TrafficControl.Kind = when {
         tags?.get("highway") == "stop" -> TrafficControl.Kind.STOP
         tags?.get("railway") == "level_crossing" -> TrafficControl.Kind.RAIL_CROSSING
+        tags?.get("highway") == "traffic_signals" && tags["traffic_signals"] == "level_crossing" -> TrafficControl.Kind.RAIL_CROSSING
         tags?.get("traffic_calming") != null -> TrafficControl.Kind.SPEED_HUMP
         else -> TrafficControl.Kind.SIGNAL
     }
@@ -125,21 +128,24 @@ object OverpassTrafficSignals {
         return (0 until maxPts).map { polyline[Math.round(it * stride).toInt().coerceAtMost(polyline.size - 1)] }
     }
 
-    /** Traffic-signal node coordinates within the route's bounding box (padded a little). */
+    /** Traffic signals and railway level crossings within the route's bounding box (padded a
+     *  little), for the lights before a turn (`RouteGeometry.enrichWithLights`, which leaves out a
+     *  signal that guards a crossing). */
     @OptIn(ExperimentalSerializationApi::class)
-    fun fetchAlong(http: OkHttpClient, polyline: List<LatLng>, limit: Int = 4000): List<LatLng> {
+    fun fetchAlong(http: OkHttpClient, polyline: List<LatLng>, limit: Int = 4000): List<TrafficControl> {
         if (polyline.size < 2) return emptyList()
         val pad = 0.003 // ~300 m, so a signal just off the sampled line still lands in the box
         val s = polyline.minOf { it.lat } - pad
         val n = polyline.maxOf { it.lat } + pad
         val w = polyline.minOf { it.lng } - pad
         val e = polyline.maxOf { it.lng } + pad
-        val query = "[out:json][timeout:25];node[\"highway\"=\"traffic_signals\"]($s,$w,$n,$e);out $limit;"
+        val box = "($s,$w,$n,$e)"
+        val query = "[out:json][timeout:25];(node[\"highway\"=\"traffic_signals\"]$box;node[\"railway\"=\"level_crossing\"]$box;);out $limit;"
         return OverpassEndpoints.run(http, query) { body ->
             json.decodeFromStream<SignalsResp>(body.byteStream()).elements.mapNotNull { node ->
                 val lat = node.lat ?: return@mapNotNull null
                 val lng = node.lon ?: return@mapNotNull null
-                LatLng(lat, lng)
+                TrafficControl(LatLng(lat, lng), kindOf(node.tags))
             }
         } ?: emptyList()
     }

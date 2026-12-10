@@ -2,6 +2,7 @@ package app.vela.core.data.google
 
 import app.vela.core.config.CalibrationStore
 import app.vela.core.data.google.BrowserHeaders.browserHeaders
+import app.vela.core.di.ResettableCookieJar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -19,6 +20,9 @@ import javax.inject.Singleton
  * logged-out browser. No API key, no extracted token — that's what keeps Vela
  * on the NewPipe footing.
  *
+ * The GET is made once per session: at the first request after launch, and again after a new
+ * session starts ([SessionHeal.epoch]: Settings > Privacy "Start a new session now", or a 400).
+ *
  * In consent-gated regions (much of the EU) a cookieless GET would redirect to a
  * consent wall; the shared cookie jar (CoreModule's InMemoryCookieJar) pre-seeds
  * SOCS + CONSENT so it does not. Posting the consent form is left for the case
@@ -29,12 +33,22 @@ class GoogleSession @Inject constructor(
     private val http: OkHttpClient,
     private val calibration: CalibrationStore,
 ) {
+    /** The [SessionHeal.epoch] the start page was last opened for; -1 before the first. */
     @Volatile
-    private var warmed = false
+    private var warmedOn = -1
+    private val lock = Any()
 
     suspend fun ensure() {
-        if (warmed) return
-        withContext(Dispatchers.IO) {
+        if (warmedOn == SessionHeal.epoch()) return
+        withContext(Dispatchers.IO) { warm() }
+    }
+
+    /** [ensure] on the calling thread, which may block on the network. A request that waits for
+     *  one already under way does not send its own. */
+    fun warm() {
+        synchronized(lock) {
+            val epoch = SessionHeal.epoch()
+            if (warmedOn == epoch) return
             runCatching {
                 val cal = calibration.current()
                 // A real first navigation to maps.google.com: document dest, no Referer,
@@ -45,11 +59,13 @@ class GoogleSession @Inject constructor(
                     .build()
                 http.newCall(req).execute().use { it.body?.string() }
             }
-            warmed = true
+            warmedOn = epoch
         }
     }
 
-    fun invalidate() {
-        warmed = false
+    /** Empties the app's cookie jar, for a new session when the app has set no
+     *  [SessionHeal.startNew]. */
+    fun emptyJar() {
+        (http.cookieJar as? ResettableCookieJar)?.reset()
     }
 }

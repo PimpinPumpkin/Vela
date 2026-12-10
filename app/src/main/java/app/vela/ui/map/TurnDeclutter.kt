@@ -57,7 +57,7 @@ internal class TurnDeclutter {
         hiddenOn = style
         runCatching {
             for (layer in style.layers) {
-                if (layer !is SymbolLayer || KEEP.any { layer.id.startsWith(it) }) continue
+                if (layer !is SymbolLayer || keeps(layer.id)) continue
                 if (layer.visibility.value == Property.NONE) continue
                 layer.setProperties(PropertyFactory.visibility(Property.NONE))
                 hidden += layer.id
@@ -77,11 +77,16 @@ internal class TurnDeclutter {
         const val SETTLE_MS = 1_000L
         /** Swing frames in a row before the hide: one spiking frame never flips the map. */
         const val ARM_FRAMES = 3
-        /** Street names stay: the basemap's road names and shields, exit numbers, the nav callouts
-         *  (cross streets, the turn's street, the exit), and the arrow itself. */
+        /** Street names stay: the basemap's road names and shields under every look's ids
+         *  (Liberty's, Bright's, Fiord's and Black's), exit numbers, the nav callouts (cross
+         *  streets, the turn's street, the exit), the arrow, and the turn arrows' heads, whose
+         *  shafts are lines and stay anyway. */
         private val KEEP = listOf(
-            "highway-name-major", "highway-name-minor", "road_shield", "vela-exit-shield",
-            "vela-nav-", "vela-me",
+            "highway-name-", "highway_name_", "road_shield", "highway-shield", "highway_ref", "vela-exit-shield",
+            "vela-nav-", "vela-me", "vela-turn-arrows",
         )
+
+        /** Whether the layer [id] stays through a turn. */
+        fun keeps(id: String): Boolean = KEEP.any { id.startsWith(it) }
     }
 }

@@ -31,7 +31,7 @@ fun VelaProgressBar(
 /**
  * The same, taking the value as a lambda so an animating bar is read in the draw phase instead of
  * recomposing whatever draws it. A download reports a new percent a few times a second and either
- * form is fine; a countdown runs at frame rate and needs this one.
+ * form is fine; a value that moves every frame needs this one.
  */
 @Composable
 fun VelaProgressBarOf(

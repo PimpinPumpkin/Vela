@@ -38,6 +38,21 @@ class CarStyleTest {
         assertEquals(CarStyle.LIGHT_INTENSITY, o.getJSONObject("light").getDouble("intensity"), 1e-9)
     }
 
+    @Test fun `the road numbers repeat twice as far apart as the style has them`() {
+        val withShields = style.replace(
+            """{"id":"poi_r1",""",
+            """{"id":"road_shield_us","type":"symbol","source":"openmaptiles","source-layer":"transportation_name","layout":{"symbol-spacing":200}},
+          {"id":"highway-shield-non-us","type":"symbol","source":"openmaptiles","source-layer":"transportation_name"},
+          {"id":"poi_r1",""",
+        )
+        val layers = org.json.JSONObject(CarStyle.inject(withShields, "https://t/{z}/{x}/{y}.png")).getJSONArray("layers")
+        val byId = (0 until layers.length()).associate { layers.getJSONObject(it).getString("id") to layers.getJSONObject(it) }
+        for (id in listOf("road_shield_us", "highway-shield-non-us")) {
+            assertEquals(CarStyle.SHIELD_SPACING_PX, byId.getValue(id).getJSONObject("layout").getInt("symbol-spacing"))
+        }
+        assertTrue(byId.getValue("poi_r1").optJSONObject("layout")?.has("symbol-spacing") != true)
+    }
+
     @Test fun `a second pass changes nothing`() {
         val once = CarStyle.inject(style, "https://t/{z}/{x}/{y}.png")
         assertEquals(once, CarStyle.inject(once, "https://t/{z}/{x}/{y}.png"))

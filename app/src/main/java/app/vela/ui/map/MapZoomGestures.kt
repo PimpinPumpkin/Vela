@@ -153,7 +153,7 @@ internal class MapZoomGestures(
                 quickArmed = zoomAllowed() &&
                     ev.eventTime - tapUpMs <= ViewConfiguration.getDoubleTapTimeout() &&
                     hypot(ev.x - tapX, ev.y - tapY) <= doubleTapSlop
-                if (quickArmed) quickDeadPx = (AppTune.value("quickZoomDeadDp", QUICK_DEAD_DP.toDouble()).toFloat() * density).roundToInt().toFloat()
+                if (quickArmed) quickDeadPx = (AppTune.value("quickZoomDeadDp", QUICK_DEAD_DP.toDouble()).coerceIn(0.0, 80.0).toFloat() * density).roundToInt().toFloat()
                 return false
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -241,7 +241,7 @@ internal class MapZoomGestures(
 
     private fun zoomAllowed() = map.uiSettings.isZoomGesturesEnabled
 
-    private fun quickLevelsPerHeight() = AppTune.value("quickZoomPerHeight", QUICK_LEVELS_PER_HEIGHT)
+    private fun quickLevelsPerHeight() = AppTune.value("quickZoomPerHeight", QUICK_LEVELS_PER_HEIGHT).coerceIn(1.0, 10.0)
 
     private fun pinchMove(ev: MotionEvent) {
         if (mode == Mode.QUICK) return
@@ -266,7 +266,7 @@ internal class MapZoomGestures(
     /** A pinch starts after [PINCH_START_INCH] of span change, twice that while the map is turning. */
     private fun pinchStartPx(): Float {
         val dm = view.resources.displayMetrics
-        val inch = AppTune.value("pinchStartInch", PINCH_START_INCH.toDouble()).toFloat()
+        val inch = AppTune.value("pinchStartInch", PINCH_START_INCH.toDouble()).coerceIn(0.02, 0.5).toFloat()
         return inch * (dm.xdpi + dm.ydpi) / 2f * if (gestures.rotateGestureDetector.isInProgress) 2f else 1f
     }
 

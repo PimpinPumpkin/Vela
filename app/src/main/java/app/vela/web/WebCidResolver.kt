@@ -23,7 +23,7 @@ class WebCidResolver @Inject constructor(
     suspend fun resolve(cid: String): String? {
         if (cid.isEmpty() || cid.length > 24 || !cid.all(Char::isDigit)) return null
         return session {
-            request(TIMEOUT_MS) { id -> load("https://www.google.com/maps?cid=$cid&hl=en", id) }
+            request(TIMEOUT_MS) { id -> load(app.vela.core.config.CalibrationStore.latest.cidPage(cid), id) }
         }?.takeIf { PLACE_PATH in it }
     }
 

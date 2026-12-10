@@ -5,8 +5,10 @@ import android.os.Build
 import android.view.InputDevice
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -393,6 +395,20 @@ fun Modifier.dpadHighlight(
  */
 fun Modifier.dpadRingWhen(active: Boolean, shape: Shape): Modifier =
     if (active) this.border(3.dp, DpadFocusRing, shape) else this
+
+/**
+ * A line in a list that keys read one at a time, such as an open transit stop list (issue #1024).
+ * While input is key-driven it is a focus stop with the ring and a little room inside it, so Down
+ * moves onto it and the scroll container brings it into view; text between two focus stops is
+ * otherwise jumped over. Under touch it is plain text, laid out as before.
+ */
+fun Modifier.dpadReadable(shape: Shape = RoundedCornerShape(6.dp)): Modifier = composed {
+    if (rememberDpadMode()) {
+        Modifier.dpadHighlight(shape).focusable().padding(horizontal = 6.dp, vertical = 3.dp)
+    } else {
+        Modifier
+    }
+}
 
 /**
  * `clickable` that drops Material's FOCUS state layer while a key user is driving, keeping the

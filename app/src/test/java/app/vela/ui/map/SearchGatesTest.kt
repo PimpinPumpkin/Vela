@@ -34,6 +34,18 @@ class SearchGatesTest {
         assertFalse(typing.pickingResults); assertFalse(typing.resultsShown)
     }
 
+    @Test fun `an empty box shows the entry page even with rows left from an earlier query`() {
+        // What a coordinate search leaves once a drive's start empties the box: a place row and
+        // the query row of the coordinate itself.
+        val left = MapUiState(suggestions = listOf(place), querySuggestions = listOf("38.5449 -121.7405"))
+        assertFalse(SearchGates.typedRows(left))
+        assertFalse(SearchGates.typedRows(left.copy(query = "  ")))
+        assertTrue(SearchGates.typedRows(left.copy(query = "38.5449 -121.7405")))
+        assertTrue(SearchGates.typedRows(MapUiState(query = "Somewhere", querySuggestions = listOf("Somewhere"))))
+        // Text with nothing found yet keeps the entry page, as before.
+        assertFalse(SearchGates.typedRows(MapUiState(query = "Somewhere")))
+    }
+
     @Test fun `street view keeps the results list off the mini map`() {
         val sv = SearchGates.of(MapUiState(results = results, streetViewLoading = true), false, false)
         assertFalse(sv.resultsShown); assertFalse(sv.fabChromeOk)

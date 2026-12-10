@@ -41,6 +41,8 @@ class ValhallaRouterTest {
         assertEquals(listOf(1, 2), rbs.map { it.roundaboutExit })
         assertTrue(rbs[1].instruction, rbs[1].instruction.contains("2nd"))
         assertEquals(2, r.maneuvers.count { it.type == ManeuverType.EXIT_ROUNDABOUT })
+        // Each exit step carries its entry's number, for the car's arrow.
+        assertEquals(listOf(1, 2), r.maneuvers.filter { it.type == ManeuverType.EXIT_ROUNDABOUT }.map { it.roundaboutExit })
     }
 
     @Test
@@ -107,6 +109,29 @@ class ValhallaRouterTest {
         // What the road is called on the map decides this, told or not: it is the road curving.
         val piece = ValhallaRouter.parse(cornerTrip(9), null, departSaid = false).single().maneuvers
         assertTrue(piece.none { it.type == ManeuverType.SLIGHT_RIGHT })
+    }
+
+    // East on A Road, onto a straight link with [sign] (or none), on as B Road, then right onto C Road.
+    private fun linkTrip(sign: String?): String {
+        val pts = listOf(LatLng(38.5450, -121.7430), LatLng(38.5450, -121.7407), LatLng(38.5450, -121.7395), LatLng(38.5442, -121.7395))
+        val shape = app.vela.core.data.google.PolylineCodec.encode(pts, 6).replace("\\", "\\\\").replace("\"", "\\\"")
+        val signed = sign?.let { ""","sign":{"exit_branch_elements":[{"text":"$it"}]}""" } ?: ""
+        return """{"trip":{"summary":{"length":0.39,"time":50.0},"legs":[{"shape":"$shape","maneuvers":[
+            {"type":1,"instruction":"Drive east on A Road.","street_names":["A Road"],"length":0.2,"time":20.0,"begin_shape_index":0,"end_shape_index":1},
+            {"type":17,"instruction":"Take the ramp straight ahead."$signed,"length":0.1,"time":10.0,"begin_shape_index":1,"end_shape_index":2},
+            {"type":10,"instruction":"Turn right onto C Road.","street_names":["C Road"],"length":0.09,"time":20.0,"begin_shape_index":2,"end_shape_index":3},
+            {"type":4,"instruction":"You have arrived.","length":0.0,"time":0.0,"begin_shape_index":3,"end_shape_index":3}]}]}}"""
+    }
+
+    @Test
+    fun `a straight link with no sign is no ramp, as the open router's`() {
+        val bare = ValhallaRouter.parse(linkTrip(null), null).single().maneuvers
+        assertEquals(listOf(ManeuverType.DEPART, ManeuverType.TURN_RIGHT, ManeuverType.ARRIVE), bare.map { it.type })
+        assertEquals(300.0, bare[0].distanceMeters, 0.5)
+        // A signed one is a ramp toward its sign.
+        val signed = ValhallaRouter.parse(linkTrip("I 80 East"), null).single().maneuvers
+        assertEquals(ManeuverType.RAMP_RIGHT, signed[1].type)
+        assertEquals("Take the ramp toward I 80 East", signed[1].instruction)
     }
 
     @Test

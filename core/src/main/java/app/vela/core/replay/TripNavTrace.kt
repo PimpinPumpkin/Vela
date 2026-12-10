@@ -57,7 +57,8 @@ object TripNavTrace {
 
     /**
      * The part of [trace] that may go out with a trimmed trip. [startedAt] is the trip's start
-     * (its `META` time) and [keptFixTimes] the raw times of the fixes [TripScrub] kept, in order.
+     * (its `META` time) and [keptFixTimes] the times of the fixes [TripScrub] kept on the phone's
+     * clock, the one this trace is written on, sorted ([TripScrub.Report.keptFixTimes]).
      *
      * A row is kept only between the first and last kept fix and within
      * [TripScrub.EVENT_NEAR_MS] of one, the rule for a walk's steps: a Home or Work zone passed

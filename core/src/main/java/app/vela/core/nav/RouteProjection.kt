@@ -159,15 +159,20 @@ object RouteProjection {
 
     /**
      * How far along the route [p] sits, or null when it is further than [maxOffRouteM] from the
-     * line - i.e. near the road but not on it.
+     * line. With [anchorM], use the navigation engine's choice of pass on a road the route revisits.
      */
     fun alongMeters(
         poly: List<LatLng>,
         cum: DoubleArray,
         p: LatLng,
         maxOffRouteM: Double = 40.0,
+        anchorM: Double? = null,
     ): Double? {
         if (poly.size < 2) return null
+        if (anchorM != null) {
+            val (along, off) = NavEngine.projectNearAnchor(poly, cum, p, anchorM)
+            return along.takeIf { off <= maxOffRouteM }
+        }
         var bestD = Double.MAX_VALUE
         var bestAlong = 0.0
         // One cosine per POINT, not per segment: the route bar projects thousands of corridor

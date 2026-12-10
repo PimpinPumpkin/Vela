@@ -32,6 +32,13 @@ class BottomOverlayTest {
         assertEquals(BottomOverlay.PLACE, overlay(state.copy(directionsOpen = false)))
     }
 
+    @Test fun `the offline area picker hides a sheet left open and gives it back`() {
+        val state = MapUiState(selected = place, areaPicking = true)
+        assertEquals(BottomOverlay.NONE, overlay(state))
+        assertEquals(BottomOverlay.NONE, overlay(state.copy(directionsOpen = true)))
+        assertEquals(BottomOverlay.PLACE, overlay(state.copy(areaPicking = false)))
+    }
+
     @Test fun `search and street view hide sheets without dropping model data`() {
         val state = MapUiState(selected = place)
         assertEquals(BottomOverlay.NONE, overlay(state, search = true))

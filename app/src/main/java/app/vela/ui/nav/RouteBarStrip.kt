@@ -42,8 +42,8 @@ import app.vela.ui.formatDistance
  * unreadable in practice (user 2026-09-04).
  */
 @Composable
-fun RouteBarStrip(model: RouteBar.Model, modifier: Modifier = Modifier) {
-    if (model.isEmpty) return
+fun RouteBarStrip(model: RouteBar.Model, hideEmpty: Boolean, modifier: Modifier = Modifier) {
+    if (!model.shown(hideEmpty)) return
     val track = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
     val chip = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
@@ -91,17 +91,17 @@ fun RouteBarStrip(model: RouteBar.Model, modifier: Modifier = Modifier) {
                             modifier = Modifier.size(MINI.dp).span(p.at, p.at, kind = ROLE_DOT),
                         )
                         // A speed limit drop (issue #857) is the new limit's sign, drawn like the
-                        // speed badge: a red-ring disc in km/h, a black-edged rectangle in mph.
+                        // speed badge: a black-edged rectangle in the US, a red-ring disc elsewhere.
                         RouteBar.Mark.LIMIT_DROP -> {
-                            val imperial = app.vela.ui.Units.imperial.value
-                            val shape = if (imperial) RoundedCornerShape(4.dp) else CircleShape
+                            val rectangle = app.vela.core.nav.RegionRules.rectangleSpeedSign(app.vela.ui.Units.region, app.vela.ui.Units.imperial.value)
+                            val shape = if (rectangle) RoundedCornerShape(4.dp) else CircleShape
                             Box(
                                 Modifier
                                     .size(BADGE.dp)
                                     .shadow(2.dp, shape)
                                     .clip(shape)
                                     .background(Color.White)
-                                    .border(if (imperial) 2.dp else 3.dp, if (imperial) Color.Black else pinColor(p.kind), shape)
+                                    .border(if (rectangle) 2.dp else 3.dp, if (rectangle) Color.Black else pinColor(p.kind), shape)
                                     .span(p.at, p.at, kind = ROLE_BADGE),
                                 contentAlignment = Alignment.Center,
                             ) {

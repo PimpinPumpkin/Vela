@@ -4,14 +4,16 @@
 
 Settings > Offline maps has two ways to put data on the phone. **Download an area** puts a
 frame over the map. Pan and pinch until it covers what you want, and the card under it shows
-the size before anything downloads. **Entire states & countries** is the catalog. One tap on
-a state, province or country downloads everything Vela needs there under one progress card,
-and one message says whether the region is ready or only partly there.
+the size before anything downloads. A place, a route or a results list left open is hidden while
+the frame is up and comes back when it closes. **Entire states & countries** is the catalog. One
+tap on a state, province or country downloads everything Vela needs there under one progress
+card, and one message says whether the region is ready or only partly there.
 
 With that data and no connection, the map draws streets, names and buildings, businesses show
-as pins, search finds places and typed addresses, and a route can be planned and driven with
-spoken turns and the posted speed limit. A globe with a slash and a gray "Offline" in the
-search bar are the only sign. Tapping the globe checks the connection again.
+as pins, search finds places and typed addresses, a dropped pin gets an address, and a route
+can be planned and driven with spoken turns and the posted speed limit. A globe with a slash
+and a gray "Offline" in the search bar are the only sign. Tapping the globe checks the
+connection again.
 
 Anything only Google or a live feed can answer is absent, with no error shown: traffic,
 reviews, photos, current opening status, transit directions, live departures. A transit stop
@@ -20,27 +22,30 @@ shows the last board seen there, with the time it was fetched.
 The page runs top to bottom: the area download and its settings, Keep viewed places for
 offline, Storage, Downloaded, then the catalog as one alphabetical tree. The tree reads its
 hierarchy from the parentheses in the catalog names (`regionTree`), and a parent row
-downloads its pieces one after another. California and Texas are offered in parts, listed
-under United States with the other states; a whole-state file from before the split is listed
-only on a phone that has it. Sizes are installed sizes, shown on each row.
+downloads its pieces one after another. A state the routing catalog lists in parts (California,
+Texas) is offered as those parts, listed under United States with the other states; its
+whole-state file is listed only on a phone that has it. Sizes are installed sizes, shown on
+each row.
 
 ## Where the data comes from
 
 Every file is baked by this repository and hosted on GitHub releases
-([chapter 2](02-data-and-rebakes.md)). [SPEC section 7](../../SPEC.md) lists every manifest,
-rule and constant.
+([chapter 2](02-data-and-rebakes.md)). [SPEC 7](../../SPEC.md#7-offline-data) lists every
+manifest, rule and constant.
 
 | Piece | On the phone | Format | Delaware |
 | --- | --- | --- | --- |
 | Routing | `obf/<id>.obf` | OsmAnd `.obf`, served raw | 8 MB |
-| Place pack | `poipacks/<id>.db` | SQLite, zipped for the download | 23 MB (10 MB zipped) |
-| Places archive | `places/<id>.pmtiles` | PMTiles of the open places layer | 58 MB |
-| Basemap | `basemap/<id>.pmtiles` | PMTiles, OpenMapTiles schema | usually the largest piece |
+| Place pack | `poipacks/<id>.db` | SQLite, zipped for the download | 23 MB (11 MB zipped) |
+| Places archive | `places/<id>.pmtiles` | PMTiles of the open places layer | 45 MB |
+| Basemap | `basemap/<id>.pmtiles` | PMTiles, OpenMapTiles schema | 21 MB |
 | World floor | `basemap/world.pmtiles` | PMTiles, z0 to z7, no roads | about 11 MB, once |
 | Glyph pack | `glyphs/` | the `map-fonts` zip, unpacked | about 200 MB on disk, once |
 
-The folders sit under the storage root, internal or the SD card. The region that holds the
-Bay Area installs at about 800 MB.
+The folders sit under the storage root, internal or the SD card. Northern California, the
+region that holds Davis and the Bay Area, installs at about 1.2 GB: routing 141 MB, the place
+pack 401 MB, places and basemap archives 643 MB. In a large region the basemap is the largest
+piece.
 
 Road features (traffic lights, stop signs, crossings, speed humps, speed cameras) are one
 small file per region in `files/roadfeatures`. The app fetches the file for the region it is
@@ -83,7 +88,9 @@ Tiles alone give a map with no routing or search. The card offers one of two add
 
 - The region's grid cells the frame touches. This is the default where cells are baked.
 - The whole region: the download above plus the region's building overlay
-  (`overlays/<id>.pmtiles`).
+  (`overlays/<id>.pmtiles`). The card gives the region the size the routing offer and the
+  Offline maps list give it, and the overlay's size apart ("plus about 662 MB of building
+  outlines") while the overlay is not on the phone.
 
 Where no place pack covers the area, the whole-region choice fetches places and addresses
 from OpenStreetMap live, padded by `GEOCODE_PAD_DEG` (0.09 degrees, about 10 km each way).
@@ -93,25 +100,25 @@ from OpenStreetMap live, padded by `GEOCODE_PAD_DEG` (0.09 degrees, about 10 km 
 Cells are square tiles of one global grid, 0.5 degrees unless the region needs larger ones to
 fit one release, clipped to the region. A tile that only touches the region at an edge or a
 corner is not a cell. A re-bake keeps the region's cell size, so installed cells keep their ids
-and keep updating. Each is a zip of its
-routing file, its place pack and its slice of the region's places tiles
-([SPEC 7.6](../../SPEC.md)). `CellStore` installs the parts under the cell's id into the
-stores a region download fills, so routing, search and the places layer read them with no
-code of their own.
+and keep updating. Each is a zip of its routing file, its place pack and its slice of the
+region's places tiles ([SPEC 7.6](../../SPEC.md#76-grid-cell-downloads)). `CellStore` installs
+the parts under the cell's id into the stores a region download fills, so routing, search and
+the places layer read them with no code of their own.
 
 Cells download one after another under the region card, and a cancel keeps the ones already
 down. Downloaded lists them as one row per region. Downloading the whole region afterwards
 removes its cells, or search would list each place twice. An update pulls the zip again.
 
-Delaware is 10 cells and 37.7 MB against 75.6 MB for the whole region. Four trips across cell
-edges route within 2% of the distance over the region file (`ObfCellsProbeTest`). In the region that holds
-the Bay Area the largest cell is 93 MB.
+Delaware is 10 cells and 48 MB installed, against 76 MB for the region's routing file, place
+pack and places archive. Four trips across cell edges route within 2% of the distance over the
+region file (`ObfCellsProbeTest`). Northern California is 150 cells; the largest is an 85 MB
+download, 138 MB installed.
 
 ### Which region a point is in
 
 A region's box is a rectangle and the region is not, so a neighbor's box often covers a point
 its data does not reach. Vela ships the real boundary of every catalog region
-(`assets/region_polys.json`, Geofabrik's polygons simplified to a few kilometers, 340 KB).
+(`assets/region_polys.json`, Geofabrik's polygons simplified to about 5 km, 350 KB).
 `RoutingRegion.covers` asks `RegionPolys` first and uses the box only for a region with no
 polygon. Among covering regions the smallest box wins.
 
@@ -154,11 +161,11 @@ map's source:
   (`PmtilesReader.hasRoads` at `COVERAGE_PROBE_Z`, 12), because every archive has water and
   land cover tiles across its whole box.
 - An archive is mounted, and the mounted one kept, while its roads reach the center tile, one
-  of the eight around it, or a corner of the screen. Requiring every corner dropped a whole
-  downloaded state to the world floor when one corner sat over a lake.
+  of the eight around it, or a corner of the screen. One corner is enough, so a downloaded state
+  stays drawn when another corner sits over a lake.
 - The mounted one gives way when the center tile has none of its roads and another downloaded
-  region's roads are there. Otherwise a neighboring region the screen was centered on stayed
-  blank until no corner of the screen was left over the first one.
+  region's roads are there, so the region centered on screen is drawn while part of the view is
+  still over the one the map came from.
 - One archive draws at a time, so past the edge of the mounted region the map is blank even
   where a neighbor is downloaded.
 - Where nothing qualifies the world floor draws coastlines, borders and place names at low
@@ -169,9 +176,24 @@ map's source:
 Labels need the glyph pack on the phone, because a labeled tile never completes while a
 remote font host fails to answer.
 
+The car screen makes the same pick but cannot mount the file. It keeps the style's own tile
+source and points it at an address that `LocalBasemapTiles` answers from the files: the region
+whose boundary holds the tile, else the picked file, else the world floor, else an empty tile.
+Inside the downloaded regions' boundaries that draws a neighbor too. [Chapter 10](10-android-auto.md)
+has the rest.
+
 The places layer (`PmtilesRegionStore.sourcesFor`) mounts every installed archive whose box
 touches the view, nearest first, at most `MAX_MOUNTED` (8), minus any nested inside another,
 which would draw the overlap twice.
+
+A drive that starts with signal also saves the map along its route
+(`OfflineMaps.saveRouteStrip`): the streamed tiles under the line at zooms 11 to 14, for the
+first 150 km, and again for a new route at most once a minute. Only the newest strip is kept,
+and it is not listed with the saved areas. Offline on that drive, while the view is within
+600 m of the strip, the map keeps the streamed tiles, and so the strip, over a shallow
+downloaded basemap (one baked a zoom short of 14), which draws no streets that close. Nothing
+is saved on a metered network with Data Saver on. Settings > Offline maps > Save the map along
+the route (on by default) turns it off and deletes the strip.
 
 ### Routing with no signal
 
@@ -188,6 +210,11 @@ installed `.obf` files.
   Delaware takes 0.7 s and 71 MB on a Pixel 4a. Without it the plain search runs inside
   `MEMORY_MB` (256) and fails somewhere between 60 and 150 km on a dense network.
 - One route, no alternates, no traffic. The arrival time is free-flow.
+
+A drive on Google's route that leaves it with no signal is rerouted on the phone back onto that
+route, to its first step about 3 km (`REJOIN_AHEAD_M`) past where the car left it, and keeps
+Google's steps from there (`RouteRejoin`). When nothing can be planned the banner says "No
+signal" and where the route is ([chapter 11](11-drive-chrome.md)).
 
 The same files answer the posted speed limit under the puck (`currentRoadLimit`), from the
 nearest road within `LIMIT_SNAP_M` (25 m). A derestricted or untagged road reads as blank.
@@ -233,6 +260,11 @@ was loaded for it (`PlaceCache`, 400 places for 30 days), and offline the sheet 
 that copy. Nothing is saved while Use Vela without Google is on. Viewed Street View panoramas
 are kept the same way, up to 150 MB.
 
+A dropped pin, a tapped house number or a building takes its address from the phone's earlier
+lookups (`PinAddressCache`, 30 days), else the downloaded address packs: a mapped house within
+60 m, else a number estimated between two mapped houses on the street, else the street alone
+([chapter 6](06-search.md#where-the-data-comes-from)).
+
 A transit stop shows the last board fetched there (`TransitBoardCache`, the newest 48 stops)
 with its fetch time. Stop icons come from the last 24 areas viewed online
 (`TransitStopCache`). [Chapter 9](09-transit.md) has the details.
@@ -251,7 +283,8 @@ With an SD card mounted, the page offers to store downloads on it (`StorageLocat
 move carries the folders in `FOLDERS` and MapLibre's database, checks each file's length, and
 deletes the source only when every file has copied. Voices, speech models, road features and
 caches stay internal. With the card chosen and missing, the app uses internal storage and the
-page says so.
+page says so. A settings backup leaves the storage choice out, so importing one never points
+the stores at a volume that does not hold the files.
 
 Deleting a region removes its routing file, its cells, its places and basemap archives, and
 its place pack unless another installed piece shares it. Delete all offline data removes
@@ -278,17 +311,23 @@ patch was 4.4 MB against a 183 MB archive. The patch is applied in place, with t
 written last, so an interrupted apply leaves the old archive intact. A fingerprint over every
 tile must then equal that of a fresh download, or the region is downloaded whole. The tiles a
 patch replaced stay behind as dead bytes. Past a fifth of the file `PmtilesCompact` rewrites
-the archive without them, with no network. [SPEC 7.3](../../SPEC.md) has the format.
+the archive without them, with no network. [SPEC 7.3](../../SPEC.md#archive-patches) has the
+format.
 
 Update downloaded regions sets what happens unasked: Never on its own, On Wi-Fi (the
 default), or On Wi-Fi and mobile data, where "Wi-Fi" means a network the system calls
 unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours
-and when a working network appears, at most once in 20 hours. It applies every published
-patch that fits an installed archive or place pack and pulls newer grid cells. It never
-downloads a region whole and it skips a drive in progress. Under the same heading, "Update
-all" with the count does every region that has an update, one after another, the same as
-each row's own Update button. Each installed region's row ends with the date of its newest
-installed bake.
+and when a working network appears, at most once in 20 hours, and skips a drive in progress.
+It brings every installed places archive, basemap archive, place pack and routing file with a
+newer bake up to date, and pulls newer grid cells. A file takes its patch when one fits.
+Otherwise it downloads whole, the same way Update does, and only on Wi-Fi: on mobile data the
+file waits for the next pass on Wi-Fi. A bake publishes no patch over a third of the archive,
+which a rebake after a change to the bake script usually is. A whole download needs 1.3 times
+the file's size free, shows the download card with its Cancel, and after a failure is tried
+again a day later, then 2, 4 and at most 7 days apart until a newer bake comes out. Under the
+same heading, "Update all" with the count does every region that has an update, one after
+another, the same as each row's own Update button. Each installed region's row ends with the
+date of its newest installed bake.
 
 The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a process that
 lives for days still sees a new revision. The routing catalog is also written to disk on
@@ -299,8 +338,10 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
 - Transit directions need Google's page or the Transitous planner, so there are none
   offline.
 - The highway hierarchy is not used for a trip across two region files, a trip over grid
-  cells, a walk, or a file downloaded before it was baked. Those use the plain search, which
-  fails on long routes. Updating the region fixes the last case.
+  cells, a walk, a file downloaded before it was baked, or a region where the bake could not
+  add it (18 of the 447 routing files baked in October 2026, Mexico, Poland and Turkey among
+  them). Those use the plain search, which fails on long routes. Updating the region fixes the
+  fourth case.
 - Offline steps have no lane diagram. Lane guidance comes from the online router.
 - Road features need an online visit, so a region never looked at or driven in while online
   has no traffic lights or stop signs. The list that maps a point to its file is held in
@@ -308,6 +349,9 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
   phone. Bundling the file with the region download would fix both.
 - Address interpolation takes the nearest house numbers on any street of that name in the
   pack, so where several towns share a street name the estimate can land in the wrong town.
+- A dropped pin's estimated number needs the street's own centerline within 250 m, under the
+  name its houses carry. The packs hold no OSM interpolation lines, so a block mapped only by
+  one gets no estimate unless its two end houses qualify.
 - A borrowed city and ZIP is a vote. A place just across a town or ZIP line from most of its
   neighbors can be given theirs.
 - The Storage rows do not count the small place and address indexes an area save fills where
@@ -315,6 +359,6 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
 - Deleting a region leaves its building overlay and road features. Only Delete all offline
   data removes those.
 - House numbers from the address overlay are streamed only, so they are missing offline.
-- Only patches and grid cells update on their own. A region's places are rebaked about once a week, and an archive
-  with no patch from its installed revision waits for a tap on Update.
+- Automatic updates refresh installed files only. A region download cut short before its map
+  or places arrived waits for a tap on Update.
 - A phone that has never fetched the catalog shows an empty catalog offline.

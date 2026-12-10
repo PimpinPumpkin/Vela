@@ -113,6 +113,37 @@ class StopReachedTest {
         s.stop()
     }
 
+    @Test fun `a stop off every road is reached by coming near its pin`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val s = session()
+        val reached = mutableListOf<String>()
+        s.onStopReached = { reached += it }
+        val r = route()
+        // 150 m north of the road: too far for a mark, within reach of the pin.
+        val park = LatLng(lat + 150.0 / 111_320.0, lng0 + 1000.0 / mPerDegLng)
+        s.start(r, east(2000.0), "Davis Depot", stops = listOf(NavSession.NavStop(park, "Central Park")))
+        drive(s, r)
+        assertEquals(listOf("Central Park"), reached)
+        s.stop()
+    }
+
+    @Test fun `a stop a reroute could not fit is not reached by driving past near it`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val s = session()
+        val reached = mutableListOf<String>()
+        s.onStopReached = { reached += it }
+        val r = route()
+        // On the road at 1600 m: it has a mark on this route.
+        s.start(r, east(2000.0), "Davis Depot", stops = listOf(NavSession.NavStop(east(1600.0), "Davis Food Co-op")))
+        s.onLocation(east(0.0), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0)
+        // A reroute that could not fit the stop keeps it with no mark (as the reroute does).
+        NavSession::class.java.getDeclaredField("stopMarks").apply { isAccessible = true }.set(s, listOf<Double?>(null))
+        var m = 10.0
+        while (m <= 1500.0) { s.onLocation(east(m), speedMps = 10.0, accuracyM = 5.0, bearingDeg = 90.0); m += 10.0 }
+        assertTrue("passing within 250 m of its pin is not reaching it: $reached", reached.isEmpty())
+        s.stop()
+    }
+
     @Test fun `a replay running through fixes to reach a moment shows no card`() {
         NavStringsRegistry.setLocale(Locale.ENGLISH)
         val s = session()

@@ -238,12 +238,10 @@ internal object NavFraming {
         if (turnZoom.isNaN()) speedZoom else min(speedZoom, max(turnZoom, floor))
 
     /** The floor in use: the user's pick under Navigation (`ZoomToTurn.floor`), else the
-     *  `turnZoomMin` dial (`debug.vela.tune.turnZoomMin` on a test phone, else calibration's),
-     *  [ZOOM_TURN_MIN] without either. */
+     *  `turnZoomMin` dial (8 to [ZOOM_FLOOR]), [ZOOM_TURN_MIN] without either. Read every frame. */
     fun turnFloor(): Double =
         app.vela.ui.ZoomToTurn.floor.value.takeIf { it > 0.0 }
-            ?: app.vela.ui.AppTune.local("turnZoomMin")
-            ?: app.vela.core.config.CalibrationStore.latest.tune("turnZoomMin", ZOOM_TURN_MIN)
+            ?: app.vela.ui.AppTune.value("turnZoomMin", ZOOM_TURN_MIN).coerceIn(8.0, ZOOM_FLOOR)
 
     /** The camera turns toward the maneuver it frames by at most this, off the heading (#781): a
      *  turn anywhere ahead of the car can be brought to the top of the frame. A cap of 45 left a

@@ -22,6 +22,7 @@ data class StopDepartureLine(
     val mode: TransitMode = TransitMode.GENERIC,
     val headsign: String? = null,     // direction / destination, "34 St-Hudson Yards"
     val colorHex: String? = null,     // line fill when present
+    val textColorHex: String? = null, // text on that fill when the feed or LineColors gives one
     val headwayText: String? = null,  // running frequency, "20 min" (Google-localized)
     val upcoming: List<StopDeparture> = emptyList(),
 )

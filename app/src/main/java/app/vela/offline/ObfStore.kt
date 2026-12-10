@@ -54,15 +54,6 @@ class ObfStore @Inject constructor(
     fun installedIds(): Set<String> =
         readIndex().keys.filter { File(root, "$it.obf").let { f -> f.exists() && f.length() > 0 } }.toSet()
 
-    /** Whether an installed `.obf` file's real boundary ([RegionPolys], else bbox) covers ([lat],[lng]). */
-    fun coversPoint(lat: Double, lng: Double): Boolean {
-        RegionPolys.ensureLoaded(context)
-        return readIndex().any { (id, b) ->
-            File(root, "$id.obf").let { f -> f.exists() && f.length() > 0 } &&
-                (RegionPolys.covers(id, lat, lng) ?: RegionPolys.boxCovers(b[0], b[1], b[2], b[3], lat, lng))
-        }
-    }
-
     /** Download [region]'s obf to `obf/<id>.obf` and register it. 0..100 progress. [active]
      *  false mid-stream aborts quietly (the cancel button's hook, same contract as
      *  the old graph download). */
@@ -98,8 +89,8 @@ class ObfStore @Inject constructor(
             // is size + the reader opening it, which the engine does lazily. Guard the obvious:
             // a truncated/error body must not register as a region.
             check(tmp.length() > 1024) { "downloaded obf is implausibly small" }
-            dest.delete()
-            check(tmp.renameTo(dest)) { "could not install obf (rename failed)" }
+            // The installed file is moved aside, not deleted, until the new one is in place.
+            check(app.vela.core.util.AtomicFiles.replace(tmp, dest)) { "could not install obf (rename failed)" }
             synchronized(indexLock) { writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e))) }
             onProgress(100)
             true
