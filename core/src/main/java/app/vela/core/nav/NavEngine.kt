@@ -1241,7 +1241,7 @@ object NavEngine {
     private const val SIDE_SPAN_M = 25.0
     /** A destination within this many degrees of straight on past the end of the line is ahead,
      *  not on a side ([aheadAngle], dial `arriveAheadDeg`). */
-    const val ARRIVE_AHEAD_DEG = 45.0
+    const val ARRIVE_AHEAD_DEG = 35.0
     /** A side the router gave is taken away only within this many degrees of straight on
      *  ([aheadAngle], dial `arriveAheadRouterDeg`): the router read it against its own line. */
     const val ARRIVE_AHEAD_ROUTER_DEG = 20.0
@@ -2739,7 +2739,7 @@ object NavEngine {
 
     /** [AGAINST_PASS_FIXES], dial `againstPassFixes`: 1 to 5. */
     internal fun againstPassFixes(): Int =
-        app.vela.core.config.CalibrationStore.latest.tune("againstPassFixes", AGAINST_PASS_FIXES.toDouble()).takeIf { it.isFinite() }?.toInt()?.coerceIn(1, 5) ?: AGAINST_PASS_FIXES
+        app.vela.core.config.CalibrationStore.latest.tune("againstPassFixes", AGAINST_PASS_FIXES.toDouble()).takeIf { it.isFinite() }?.toInt()?.coerceIn(1, 2) ?: AGAINST_PASS_FIXES
 
     /** [AGAINST_PASS_M], dial `againstPassM`: 0 turns the rule off, else up to 100. */
     internal fun againstPassM(): Double =

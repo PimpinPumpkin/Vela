@@ -483,7 +483,7 @@ Each says what a check would look at. Take one off the list when it has been see
 - On a short step, the approach prompt not said twice, and the first line dropping its sign tail.
 - A destination ahead past the end of the line, such as a store across its lot, says no side
   (SPEC 4.6, Guidance, `arriveAheadDeg`, `arriveAheadRouterDeg`): unit tests on a Davis fixture
-  lot and the replay of the recorded drives (two of 75 arrivals lose a side). Check an arrival at
+  lot and the replay of the recorded drives (one of 75 arrivals loses a side). Check an arrival at
   a big-box store, one at a shop beside a lot's aisle and one up a short lane into a lot.
 - Arrivals: "You have arrived" with no side when the car was last off the line in the
   destination zone (`NavState.endOffLine`); a side from the address when the router gives none,

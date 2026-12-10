@@ -262,7 +262,7 @@ class ArrivalSideTest {
     @Test fun `a house past the end of the street keeps the router's side`() {
         // Due east 400 m; the house 30 m on and 12 m right, 22 degrees, and the router says right.
         assertEquals("right", NavEngine.withArrivalSide(route(side = "right").copy(source = RouteSource.OSRM), pt(430.0, -12.0)).maneuvers.last().side)
-        // With no side from the router, the pin within 45 degrees ahead has none.
+        // With no side from the router, the pin within 35 degrees ahead has none.
         assertNull(NavEngine.withArrivalSide(route(), pt(430.0, -12.0)).maneuvers.last().side)
     }
 

@@ -3374,11 +3374,12 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
   and Valhalla (`street_side_tolerance`) use the same 5 m.
 - A destination pin more than `SIDE_MIN_OFF_M` past the end of the line and within
-  `ARRIVE_AHEAD_DEG` (45 degrees) of straight on has no side (`NavEngine.aheadAngle`): the car
+  `ARRIVE_AHEAD_DEG` (35 degrees) of straight on has no side (`NavEngine.aheadAngle`): the car
   drives toward it, so the approach says "You will arrive at your destination" and the arrival
   "You have arrived". The side test alone read only the sign of the pin's offset, and a big-box
   store whose door lay across the lot ahead, a little to the right of the line ending in the lot,
-  was "on the right". 45 degrees is OSRM's own cone for "straight" at the arrival. Straight on is
+  was "on the right". OSRM's own cone for "straight" at the arrival is 45 degrees; at 35 a pin
+  16 m ahead and 16 m to one side of the end (44 degrees) keeps its side. Straight on is
   the line's last `ARRIVE_DIR_M` (8 m), after its last corner: a chord over the last 25 m, across
   a short stub into a lot or a driveway, read pins abeam of the end as ahead. A corner inside those
   8 m (a stub shorter than them, bending more than `SIDE_MAX_BEND_DEG`) leaves no straight on to
@@ -3387,11 +3388,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   line (an OSRM, Valhalla or on-phone route) is taken away only within `ARRIVE_AHEAD_ROUTER_DEG`
   (20 degrees): a house 30 m past the end of the street and 12 m to the right stays "on the
   right". On Google's line the arrive step can carry the open router's side, read at the end of
-  the open router's own line, and the 45 degrees stand. On a Davis fixture lot: a door 90 m on and
+  the open router's own line, and the 35 degrees stand. On a Davis fixture lot: a door 90 m on and
   20 m across from the end of the entrance drive, or 80 m on and 35 m across past an aisle turn,
   is ahead; a shop 30 m beside the last aisle is on the left; a pin 15 m beside the end of a 12 m
-  stub is on its right. `ArrivalSideTest`. Of the 75 recorded drives (`DriveReplayTest`), two
-  arrivals lose a side. Dials `arriveAheadDeg` (0 turns it off) and `arriveAheadRouterDeg`.
+  stub is on its right. `ArrivalSideTest`. Of the 75 recorded drives (`DriveReplayTest`), one
+  arrival loses a side (a pin 19 m ahead and 3 m across). Dials `arriveAheadDeg` (0 turns it off) and `arriveAheadRouterDeg`.
 - A trip whose last turn is a left or right onto a way with no name or ref, `DRIVEWAY_MAX_M`
   (150 m, the reach of `ARRIVE_THEN_M`) or less from the end, ends up a driveway
   (`NavEngine.endsDownDriveway`). When its side, the router's or the pin's, is against that turn
@@ -11184,7 +11185,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 
 | Key | Default | Clamp | Reach | Read in | What it does |
 | --- | --- | --- | --- | --- | --- |
-| `againstPassFixes` | 2 (`NavEngine.AGAINST_PASS_FIXES`) | 1 to 5 | remote+adb | `NavEngine.kt` | fixes in a row a match that rule moves more than 80 m ahead must hold for before progress takes it |
+| `againstPassFixes` | 2 (`NavEngine.AGAINST_PASS_FIXES`) | 1 to 2: with 3 the car collects the reroute's hits first | remote+adb | `NavEngine.kt` | fixes in a row a match that rule moves more than 80 m ahead must hold for before progress takes it |
 | `againstPassM` | 20 (`NavEngine.AGAINST_PASS_M`) | 0 turns it off, else up to 100 | remote+adb | `NavEngine.kt` | on a drive at 5 m/s or more, meters added to a match on a pass of the line running more than 120 degrees against the car's course, so on a route that drives a road twice the car is placed on the pass going its way (4.6, Progress and off route) |
 | `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
 | `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
@@ -11200,7 +11201,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientSlimRefetch` | 1 | switch | remote+adb | `FanoutDials.kt` | the one refetch of a cold session's stripped pool |
 | `ambientTerms` | 15 | 1 to 15 | remote+adb | `FanoutDials.kt` | cap on the nearby-places fan-out's category searches; keeps places, school, park first (cap 8 = the lean set) |
 | `ambientZoomDelta` | 0.8 | 0.3 to 3 | remote+adb | `MapAskDials.kt` | a zoom change this large asks again |
-| `arriveAheadDeg` | 45 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line, its direction over the last 8 m, has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
+| `arriveAheadDeg` | 35 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line, its direction over the last 8 m, has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
 | `arriveAheadRouterDeg` | 20 (`NavEngine.ARRIVE_AHEAD_ROUTER_DEG`) | 0 keeps every such side, else up to `arriveAheadDeg` | remote+adb | `NavEngine.kt` | the same for a side the router read against its own line (an OSRM, Valhalla or on-phone route): taken away only this near straight on |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |

@@ -217,7 +217,7 @@ out at a crawl.
   approach says "You will arrive at your destination" and the arrival is "You have arrived". On
   a drive a destination within 150 m of the last turn is said on that turn's near line instead:
   "Turn right onto Kadema Drive. Then your destination will be on the left."
-- A destination that lies ahead past the end of the line, within 45 degrees of straight on (a
+- A destination that lies ahead past the end of the line, within 35 degrees of straight on (a
   store whose door is across its parking lot), has no side: the approach says "You will arrive at
   your destination" and the arrival "You have arrived". Straight on is the way the line runs over
   its last 8 m, after its last corner, so a pin beside the end of a short lane into a lot is still
