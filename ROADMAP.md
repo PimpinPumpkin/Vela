@@ -522,6 +522,9 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Reroutes and re-checks
 
+- A car that turns round on a route that comes back along its own road is placed on the pass back
+  going its way, with no reroute (SPEC 4.6, Progress and off route, `againstPassM`): unit tests
+  and the recorded drives. Check a reroute out of a lot whose route doubles back.
 - A drive started in a parking lot off its route says no "Rerouting" on its way out and counts
   off-route fixes once it has reached the street or gone another way (SPEC 4.6, Rerouting,
   `StartJoin`): unit tests and a session test on a Davis fixture lot. Check a start in a lot: the

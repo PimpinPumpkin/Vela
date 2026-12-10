@@ -72,6 +72,15 @@ object NavEngine {
     private const val JUMP_COURSE_M = 80.0
     private const val JUMP_COURSE_DEG = 60.0
     private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
+    /** A pass of the line running more than this against the car's course is the other way of a
+     *  road the route drives twice ([projectAlong], [AGAINST_PASS_M]). */
+    private const val AGAINST_PASS_DEG = 120.0
+    /** Meters added to the score of such a pass (dial `againstPassM`). A route that comes back along
+     *  the road it went out on lies on itself: the car on the pass back, going its way, was held on
+     *  the pass out by the 2 cm a meter anchor rule, read as driving against the route and
+     *  rerouted. 20 m is the anchor rule's 1,000 m: the pass the car's way wins anywhere in the
+     *  600 m window, and a pass the other way still wins where it is the only one. */
+    const val AGAINST_PASS_M = 20.0
     private const val REACQUIRE_JUMP_M = 1_500.0 // a global re-acquire jumping farther than this needs persistence
     private const val DEFAULT_ACC_M = 12.0    // assumed GPS accuracy when a fix carries none (dead-reckoning)
     private const val HEADING_OFF_DEG = 60.0  // moving this far AGAINST the route's local direction counts
@@ -2588,6 +2597,8 @@ object NavEngine {
         var bestAlong = loM.coerceIn(0.0, total)
         val mPerDegLat = 111_320.0
         val mPerDegLng = 111_320.0 * cos(Math.toRadians(p.lat))
+        // A pass the other way of a road the route drives twice scores worse ([AGAINST_PASS_M]).
+        val againstM = if (courseDeg != null && anchorM != null) againstPassM() else 0.0
         for (i in 0 until path.size - 1) {
             if (cum[i + 1] < loM || cum[i] > hiM) continue // segment entirely outside the window
             if (cum[i] >= capM) continue
@@ -2603,15 +2614,17 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
-            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0) {
+            val offCourse = if (courseDeg != null && len2 >= 4.0) {
                 val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
-                if (kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0) > JUMP_COURSE_DEG) continue
-            }
+                kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0)
+            } else 0.0
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0 && offCourse > JUMP_COURSE_DEG) continue
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on
             // lies on itself inside it.
-            val score = if (anchorM == null) d else d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)
+            val score = (if (anchorM == null) d else d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)) +
+                (if (offCourse > AGAINST_PASS_DEG) againstM else 0.0)
             if (score < bestScore) {
                 bestScore = score
                 bestD = d
@@ -2620,6 +2633,10 @@ object NavEngine {
         }
         return bestAlong to bestD
     }
+
+    /** [AGAINST_PASS_M], dial `againstPassM`: 0 turns the rule off, else up to 100. */
+    internal fun againstPassM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("againstPassM", AGAINST_PASS_M).takeIf { it.isFinite() }?.coerceIn(0.0, 100.0) ?: AGAINST_PASS_M
 
     /** Global projection of [p] onto [path], scored by perpendicular distance PLUS a small
      *  penalty (2 cm per meter) of along-route distance from [anchorM] — so where the route

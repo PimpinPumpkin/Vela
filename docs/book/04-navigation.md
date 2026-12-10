@@ -462,6 +462,11 @@ Each fix changes a hit count:
   Past the corner the fix projects onto the corner, where the road behind runs the car's way, so
   the heading rule above cannot see it; this rule reroutes about two fixes after the corner. A
   turn taken late from a stop has already swung more than 12 degrees and does not count.
+- A route can drive a road twice, out and back after a U-turn ahead. A car that turns round early
+  and drives the way of the pass back is on that pass, not driving against the pass out: a pass
+  of the line that runs against the car's course counts 20 m farther off than it is (dial
+  `againstPassM`). A road the route drives only once has no other pass, so turning round on it
+  still counts.
 - Off the route, until a new route lands, the map draws the car where it is, the way it does with
   no route, and the camera keeps its angle. When a route is back the arrow takes it from the fix
   already in hand, so the

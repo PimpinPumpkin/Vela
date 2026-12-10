@@ -2809,7 +2809,15 @@ Moving with a bearing to trust (at `headingMinMps` or faster, a fix rated `HEADI
 A loop ramp passes back beside its own entrance: without this its far side, 3 m from the fix
 while the ramp the car is on is 10 m off, scores better, progress jumps 346 m, and the car reads
 as driving against the route and is rerouted on the ramp it was told to take. A far match the
-car's way, as after a GPS gap, is still taken.
+car's way, as after a GPS gap, is still taken. A window match on a pass of the line running more
+than `AGAINST_PASS_DEG` (120 degrees) against that course scores `AGAINST_PASS_M` (20 m) worse
+(`projectAlong`), so on a route that drives a road twice (a U-turn ahead and back, as a reroute
+out of a lot can give) a car going the way of the pass back is placed on it, anywhere in the
+window: the anchor rule alone held it on the pass out, where it read as driving against the route
+and was rerouted. A pass the other way still wins where it is the only one, so a car that turns
+round on a road the route drives once reads as against it as before. On a Davis fixture route
+out 300 m, back 500 m and right, a car that turns round 100 m out and drives back is on the route
+at the pass back with no reroute (`AgainstPassTest`). Dial `againstPassM` (0 turns it off).
 
 A route whose start lies within `ARRIVE_PROX_M` (40 m) of its end, and under a third of its
 length from it, is a round trip (`NavEngine.loopGuardM`). Until progress is a third of the way
@@ -11119,6 +11127,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 
 | Key | Default | Clamp | Reach | Read in | What it does |
 | --- | --- | --- | --- | --- | --- |
+| `againstPassM` | 20 (`NavEngine.AGAINST_PASS_M`) | 0 turns it off, else up to 100 | remote+adb | `NavEngine.kt` | meters added to a match on a pass of the line running more than 120 degrees against the car's course, so on a route that drives a road twice the car is placed on the pass going its way (4.6, Progress and off route) |
 | `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
 | `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
 | `ambientBothSettleMs` | 1500 | 300 to 5000 | remote+adb | `MapAskDials.kt` | the same wait in Both mode |
