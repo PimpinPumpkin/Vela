@@ -220,7 +220,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   list grades its times and traffic words the same way.
 - Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. A walk
   reroutes only when you leave its line: walking it the other way is not a wrong turn. Start
-  pressed away from the route plans again from where you are, quietly.
+  pressed away from the route plans again from where you are, quietly, and so does any reroute
+  before you have been on the route; a drive started in a parking lot is not rerouted while it
+  finds its way out to the street.
 - A reroute that could not use Google's route in time, or whose route loops off the road and
   back, switches to Google's route at the next traffic re-check, unless Google's route goes
   another way just ahead, where it waits until you are past. A swapped-in route does not say
