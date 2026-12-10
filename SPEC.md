@@ -10716,6 +10716,14 @@ The map:
   vertical by the cosine of the camera's tilt (`CarLiveMath.puckSquash`, never under 0.2), after
   a turn chosen so that, squashed, it points along the projected heading
   (`turnBeforeSquash`). The live map's overlay draws again when the tilt moves 0.3 degrees.
+- The car, UFO, pirate ship and duck icons (`PuckStyle.shape`) are the phone's 3D models, not
+  the flat top-down bitmaps: on both paths `drawPuck` draws the model in the arrow's square at
+  the camera's tilt and the heading against the camera's bearing, each in `PuckMesh.STEP_DEG`
+  (0.25 degree) steps, as the phone's follow overlay does, and the squash is for the plain arrow
+  alone. The car makes its own instance (`PuckModels.create`) when the icon changes: the duck
+  keeps its last render at one size, and the phone's and the car's sizes differ. The duck renders
+  on its worker thread, and a render that lands draws the car map again (`SmoothDuck.onLanded`).
+  Squashed by the tilt, a top-down car or duck read as flattened on the road.
 - A pan moves the center by the finger's travel in meters (`shiftCenter`). Reading the new center
   off the last snapshot's `latLngForPixel` adds the visible-area offset to every scroll event. A
   pinch keeps the point under the fingers in place. A fling decays exponentially (`FLING_TAU_S`

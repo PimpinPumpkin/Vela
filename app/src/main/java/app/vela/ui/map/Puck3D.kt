@@ -234,6 +234,16 @@ internal object PuckModels {
         else -> null
     }
 
+    /** A model of its own for a second screen (the car's map), or null for the flat arrow: the
+     *  duck keeps the last render at one size, and the phone's and the car's sizes differ. */
+    fun create(shape: String, carColor: String): PuckModel? = when (shape) {
+        app.vela.ui.PuckStyle.SHAPE_CAR -> car(carColor)
+        app.vela.ui.PuckStyle.SHAPE_UFO -> ufo()
+        app.vela.ui.PuckStyle.SHAPE_SHIP -> ship()
+        app.vela.ui.PuckStyle.SHAPE_DUCK -> SmoothDuck()
+        else -> null
+    }
+
     fun carBody(colorName: String) = c(
         when (colorName) {
             "blue" -> "#1a46e5"
@@ -324,6 +334,10 @@ internal class SmoothDuck : PuckModel {
     /** Read in [draw] so a finished render redraws the overlay. */
     private val landed = androidx.compose.runtime.mutableIntStateOf(0)
 
+    /** Called on the main thread when a render lands, for a screen outside Compose (the car's map),
+     *  which draws again only when told. */
+    var onLanded: (() -> Unit)? = null
+
     // Shared with the worker.
     private val lock = Any()
     private var running = false
@@ -375,7 +389,7 @@ internal class SmoothDuck : PuckModel {
             if (workerIds.size != j.n * j.n) workerIds = IntArray(j.n * j.n)
             val px = DuckRender.render(j.n, j.n, j.n / 2f, j.n / 2f, scale(j.n), j.heading, j.tilt, IntArray(j.n * j.n), workerIds)
             done.set(Done(j.n, j.heading, j.tilt, px))
-            MAIN.post { landed.intValue++ }
+            MAIN.post { landed.intValue++; onLanded?.invoke() }
         }
     }
 

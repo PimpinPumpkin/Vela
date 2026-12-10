@@ -146,6 +146,10 @@ class CarMapRenderer(
     private var puckBitmap: android.graphics.Bitmap? = null
     private var puckBitmapPx = 0
     private var puckBitmapKey = "" // PuckStyle.key(): the icon can change mid-drive (PuckPicker)
+    // The car, UFO, ship and duck as the phone's 3D models (Puck3D), the car's own instance,
+    // for the icon in PuckStyle.key(); none for the arrow.
+    private var puckModel: app.vela.ui.map.PuckModel? = null
+    private var puckModelKey: String? = null
 
     // Preview mode: draw this route framed (no puck-follow) — used by the route-preview screen.
     @Volatile private var previewRoute: Route? = null
@@ -1988,6 +1992,17 @@ class CarMapRenderer(
         // > Puck size (PuckStyle), as on the phone.
         val px = (PUCK_PX * scale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
         val key = app.vela.ui.PuckStyle.key()
+        // The car, UFO, ship and duck stand on the road as the phone's do: its 3D models, drawn
+        // from the camera's tilt and the heading against the camera's bearing. Only the flat arrow
+        // lies on the road, squashed by the tilt (below).
+        val model = modelFor(key)
+        if (model != null) {
+            val rel = CarLiveMath.normalize(heading - camUsed).toFloat()
+            model.draw(canvas, pt.x, pt.y, px.toFloat(), app.vela.ui.map.PuckMesh.step(rel), app.vela.ui.map.PuckMesh.step(tiltDeg.toFloat()))
+            puckBox.set(pt.x - px / 2f, pt.y - px / 2f, pt.x + px / 2f, pt.y + px / 2f)
+            puckDrawn = true
+            return
+        }
         val bmp = puckBitmap?.takeIf { puckBitmapPx == px && puckBitmapKey == key } ?: android.graphics.Bitmap.createScaledBitmap(
             app.vela.ui.map.navPuckBitmap(scale = 1f), px, px, true,
         ).also { puckBitmap = it; puckBitmapPx = px; puckBitmapKey = key }
@@ -2005,6 +2020,17 @@ class CarMapRenderer(
         val halfH = px * squash.toFloat() / 2f
         puckBox.set(pt.x - px / 2f, pt.y - halfH, pt.x + px / 2f, pt.y + halfH)
         puckDrawn = true
+    }
+
+    /** The 3D model for the icon [key] names ([app.vela.ui.PuckStyle.key]), the car's own, or null
+     *  for the arrow. A duck's render that lands draws the map again. */
+    private fun modelFor(key: String): app.vela.ui.map.PuckModel? {
+        if (key != puckModelKey) {
+            puckModelKey = key
+            puckModel = app.vela.ui.map.PuckModels.create(app.vela.ui.PuckStyle.shape.value, app.vela.ui.PuckStyle.carColor.value)
+            (puckModel as? app.vela.ui.map.SmoothDuck)?.onLanded = { requestRender() }
+        }
+        return puckModel
     }
 
     /** The arrow's turn on the screen, degrees clockwise from up, drawn at [pt]: a point a
