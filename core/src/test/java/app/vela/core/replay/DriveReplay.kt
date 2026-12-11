@@ -262,7 +262,9 @@ object DriveReplay {
             for (s in said) when (s) {
                 is Said.Line -> {
                     val text = mask.text(s.text)
-                    val hit = pool.remove(text)
+                    // Case aside: a drive recorded before English lowered the word after "In 500
+                    // feet," said the same line with a capital.
+                    val hit = pool.indexOfFirst { it.equals(text, ignoreCase = true) }.takeIf { it >= 0 }?.let { pool.removeAt(it); true } == true
                     if (hit) same++
                     if (LANE.containsMatchIn(s.text)) lanes++
                     if (LIGHT.containsMatchIn(s.text)) lights++
@@ -466,6 +468,8 @@ object DriveReplay {
             remainingDistance = route.distanceMeters,
             remainingDuration = route.durationInTrafficSeconds ?: route.durationSeconds,
             startContinue = starts || reason == "reroute",
+            // NavSession seeds a drive's start the same way (StartJoin).
+            joinPending = drive && starts,
         )
         val car = prev?.third ?: feeds.firstOrNull()?.loc
         if (prev != null && car != null && (reason == "heal" || reason == "stand-in" || reason == "faster")) {
@@ -491,7 +495,7 @@ object DriveReplay {
             val course = f.bearing.takeIf { f.acc == null || f.acc <= NavEngine.HEADING_MAX_ACC_M }
             val (engineNext, engineEvents) = NavEngine.update(
                 route, st, f.loc, imperial, f.speed, movingFloor, offRoute, farOff, course, null, headingMin,
-                trackRide = false, cornerQuiet = drive,
+                trackRide = false, cornerQuiet = drive, accuracyM = f.acc,
             )
             var next = engineNext
             var events: List<NavEvent> = engineEvents

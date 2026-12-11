@@ -57,7 +57,7 @@ class NavEngineChainTest {
     @Test fun `a turn a block after another rides on its lines`() {
         val said = drive(route(80.0), 80.0)
         val first = said.first { "Elm Street" in it }
-        assertTrue("$said", first.endsWith("Turn right onto Elm Street, then turn left onto Oak Avenue"))
+        assertTrue("$said", first.endsWith("turn right onto Elm Street, then turn left onto Oak Avenue", ignoreCase = true))
         val atTurn = said.first { it.startsWith("Turn right") }
         assertEquals("$said", "Turn right onto Elm Street, then turn left onto Oak Avenue", atTurn)
     }

@@ -10,7 +10,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
-  Google, or Both.
+  Google, or Both. Without Google it draws Vela data and keeps the pick for when Google is back.
 - Vela data shows a business listed at several points once, and leaves out a business that only
   one bulk data supplier lists and no second source confirms.
 - "Show places", "Parks, schools and civic places", "Transit stops" and "Place icon size" control
@@ -99,6 +99,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A name keeps Google's order of results, while kinds of places and chains list nearest first.
   "Pizza near Sacramento" searches Sacramento, and a city, a country, a postal code or an address
   shows alone, as on Google's site.
+- Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
+  two numbers.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns.
@@ -108,6 +110,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Open now" asks Google for the places open now, so a late search finds what is still open.
 - "Open now on by default" starts a search for a kind of place, like coffee or pizza, with Open now
   on. Names and addresses show every result.
+- "Include places opening soon" makes Open now also keep places that open in the next 30 minutes.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
 - "Search this area" after a pan, and "More results" at the end of the list.
@@ -179,7 +182,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   rejoin it.
 - A step list before you start. Tap a step to see it on the map.
 - "Save this route" keeps a route and offers it as "Your route" for the same trip, named
-  "<start> to <end>" when the trip was planned from a place.
+  "<start> to <end>" when the trip was planned from a place. Opened again, it starts from that
+  place.
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
 - A warning when the destination or a stop closes around your arrival.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.
@@ -220,7 +224,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   list grades its times and traffic words the same way.
 - Off the route, or driving against it, Vela reroutes with a chime, a buzz and a banner. A walk
   reroutes only when you leave its line: walking it the other way is not a wrong turn. Start
-  pressed away from the route plans again from where you are, quietly.
+  pressed away from the route plans again from where you are, quietly, and so does any reroute
+  before you have been on the route; a drive started in a parking lot is not rerouted while it
+  finds its way out to the street.
 - A reroute that could not use Google's route in time, or whose route loops off the road and
   back, switches to Google's route at the next traffic re-check, unless Google's route goes
   another way just ahead, where it waits until you are past. A swapped-in route does not say
@@ -280,7 +286,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   during a drive, with the turn in large type on black; a tap or the power button brings back the
   map.
 - A notification, a picture-in-picture mini map and, on Android 16, a live update carry the drive in
-  the background. The mini map does not open while a car screen shows Vela.
+  the background. The mini map does not open while a car screen shows Vela, and one already open
+  shows the next turn in place of its map.
 - "Turn card in the mini map" sets the mini map's layout.
 - If the app is closed mid-drive, the next launch offers to resume. The resumed drive keeps its
   stops and records into the same trip.
@@ -392,7 +399,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   included. Otherwise the voice reads it romanized, except kanji and kana.
 - 22 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian, Estonian and
   Maltese are partly translated; Romanian has spoken directions and a voice.
-- "Follow system language", or pick one for Vela alone.
+- "Follow system language", or pick one for Vela alone. A new pick applies at once, in the
+  drive's notification and on the car screen too, with no restart.
 - "Directions language": turns shown and spoken in another language than the menus, such as
   English menus with Dutch directions. "Same as app language" by default.
 - "Units" for miles or kilometers. "Clock" for 12-hour or 24-hour time.
@@ -514,6 +522,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The car map has the phone's place icons and its parking lot, plaza, field and trail fills, and
   shows the traffic layer when it is on.
 - With no internet, the car map draws a downloaded region, as the phone's map does.
+- The car map's route line runs down the middle of the road, the phone's drawn line.
+- The car, UFO, pirate ship and duck icons stand on the car map's tilted road in 3D, as on the
+  phone; the plain arrow lies flat on it.
 - On the car map the line ends at the arrow and the rest of the road keeps its traffic color. The
   road already driven disappears, or stays gray with "Road behind you" on, as on the phone.
 - Buttons for the voice and end over the map, plus recenter and overview; pause and the search
@@ -524,7 +535,13 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   A system text-to-speech voice goes too.
 - The car map pans and pinches where the car's screen allows it, with zoom buttons on the
   landing and the route preview. A zoom stays where you put it.
-- Traffic lights and stop signs on the car map are the phone's glyphs, sized to the screen.
+- Traffic lights and stop signs on the car map are the phone's glyphs.
+- The car map's OpenStreetMap credit stays in view, clear of the car's cards and of Vela's own
+  road name and limit sign.
+- In a drive the car map shows the driven road's number along the route about once a mile, as
+  the phone does, in place of a number on every road in view.
+- The arrow, the road name, the limit sign, the pins and the credit on the car map follow the
+  car screen's density, as the car's own cards and buttons do.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - With no route, the car map shows the plate cameras in view, and the speeding, speed camera and
   plate camera alerts run as in driving mode, with the phone locked and Vela never opened on it.
@@ -551,6 +568,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   layout" puts them on 1 to 9, with 5 selecting what is under a crosshair in the middle of the map.
   Zoom, pan and rotation repeat while their key is held.
 - Each gesture has a key path, including the step list, the banner's look-ahead and Street View.
+- An open transit stop list or walk is read one line at a time, scrolling along.
 - [docs/dpad.md](docs/dpad.md) has the details.
 
 ## Updates and install

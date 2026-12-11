@@ -50,6 +50,67 @@ internal object CarLiveMath {
         return Math.toDegrees(kotlin.math.atan2(squash * kotlin.math.sin(a), kotlin.math.cos(a)))
     }
 
+    /**
+     * The part of a [w] by [h] surface the corner pieces go in (the speed badge and sign, the road
+     * pill, the credit), as left, top, right, bottom: the host's [stable] area where it is
+     * [visible] now. A host can keep a card column inside its stable area (Gearslip does, so an
+     * app sizes its overlays from the whole map), and a piece in the stable area alone sat under
+     * its cards. With no usable overlap, the stable area, else the visible area, else the surface.
+     * An area is usable when it is more than [MIN_AREA_PX] each way.
+     */
+    fun cornerArea(visible: IntArray?, stable: IntArray?, w: Int, h: Int): IntArray {
+        fun usable(r: IntArray?) = r != null && r[2] - r[0] > MIN_AREA_PX && r[3] - r[1] > MIN_AREA_PX
+        val s = stable?.takeIf { usable(it) }
+        val v = visible?.takeIf { r -> r[2] > r[0] && r[3] > r[1] }
+        if (s != null && v != null) {
+            val both = intArrayOf(maxOf(s[0], v[0]), maxOf(s[1], v[1]), minOf(s[2], v[2]), minOf(s[3], v[3]))
+            if (usable(both)) return both
+        }
+        return s ?: v ?: intArrayOf(0, 0, w, h)
+    }
+
+    /** An area narrower or shorter than this is no place for the corner pieces. */
+    const val MIN_AREA_PX = 40
+
+    /**
+     * Where a piece [top] to [bottom] tall and [left] to [right] wide goes so it stays clear of the
+     * credit's box ([credit], left, top, right, bottom) with [gap] between: where it is when they do
+     * not meet, else moved up by as much as it takes. Returns the new bottom.
+     */
+    fun clearOfCredit(left: Float, top: Float, right: Float, bottom: Float, credit: FloatArray, gap: Float): Float =
+        if (right <= credit[0] - gap || left >= credit[2] + gap || bottom <= credit[1] - gap || top >= credit[3] + gap) bottom
+        else credit[1] - gap
+
+    /**
+     * The arrow's row, in surface pixels, in a heading-up view of the visible area [visTop] to
+     * [visBottom]: [CarMapRenderer.PUCK_DOWN] of the way down, raised to leave [room] px under it
+     * to [areaBottom], the corner area's bottom, where the road pill goes. It rises no higher than
+     * [CarMapRenderer.PUCK_DOWN_MIN] of the way down: on a map too short for that the arrow keeps
+     * its row and the pill goes beside it. A [room] of 0 is no pill.
+     */
+    fun puckRowY(visTop: Double, visBottom: Double, areaBottom: Double, room: Double): Double {
+        val h = visBottom - visTop
+        val row = visTop + h * CarMapRenderer.PUCK_DOWN
+        if (room <= 0.0) return row
+        val fit = areaBottom - room
+        return when {
+            fit >= row -> row
+            fit >= visTop + h * CarMapRenderer.PUCK_DOWN_MIN -> fit
+            else -> row
+        }
+    }
+
+    /**
+     * The road pill's bottom when it sits under the arrow: [levelBottom], level with the speed
+     * badge, when that leaves [gap] under the arrow's square (centered on [arrowY], [arrowHalf]
+     * each way), else lower, just clear of it. NaN when a pill [pillH] tall would have to go below
+     * [lowBottom] to clear it.
+     */
+    fun pillUnderBottom(arrowY: Float, arrowHalf: Float, gap: Float, pillH: Float, levelBottom: Float, lowBottom: Float): Float {
+        val bottom = maxOf(levelBottom, arrowY + arrowHalf + gap + pillH)
+        return if (bottom <= lowBottom) bottom else Float.NaN
+    }
+
     /** The zoom a pinch is held in. */
     const val PINCH_ZOOM_MIN = 2.0
     const val PINCH_ZOOM_MAX = 20.0
@@ -113,8 +174,20 @@ internal object CarLiveMath {
     fun frameDue(frameNs: Long, lastNs: Long, capFps: Int): Boolean =
         lastNs == 0L || frameNs - lastNs >= (0.9e9 / capFps.coerceAtLeast(1)).toLong()
 
-    /** The map's frame cap: the car display's rate, at most 60, at least 30. */
-    fun capFor(displayHz: Float): Int = if (displayHz.isNaN() || displayHz <= 0f) 60 else displayHz.toInt().coerceIn(30, 60)
+    /**
+     * The map's frame cap: the car display's rate, at most 60, at least 30. A [tuned] cap above 0
+     * (the `carFrameCap` dial) holds it lower, between [FRAME_CAP_MIN] and 60: a host can send the
+     * car fewer frames than the display it lends reports (Gearslip over Wi-Fi sends 30 of a
+     * display that reports 60), and a map drawn at 55 then reaches the car unevenly.
+     */
+    fun capFor(displayHz: Float, tuned: Double = 0.0): Int {
+        val display = if (displayHz.isNaN() || displayHz <= 0f) 60 else displayHz.toInt().coerceIn(30, 60)
+        if (tuned.isNaN() || tuned <= 0.0) return display
+        return minOf(display, Math.round(tuned).toInt().coerceIn(FRAME_CAP_MIN, 60))
+    }
+
+    /** The least frame cap the dial can set. */
+    const val FRAME_CAP_MIN = 15
 
     /**
      * Where the cut piece starts: [start] while the cut [cutM] is on it with [PIECE_AHEAD_MIN_M]
@@ -239,11 +312,11 @@ internal object CarLiveMath {
         return out
     }
 
-    /** Zoom stops for a glyph's icon size: [CarMapRenderer.controlGlyphPx] on a screen whose short
-     *  side is [shortSidePx], times [tall], over the bitmap's [bitmapPx] height. */
-    fun glyphSizeStops(shortSidePx: Int, bitmapPx: Int, tall: Float = 1f): List<Pair<Float, Float>> =
+    /** Zoom stops for a glyph's icon size: [CarMapRenderer.controlGlyphPx] at the overlay scale
+     *  [scale] ([CarScale]), times [tall], over the bitmap's [bitmapPx] height. */
+    fun glyphSizeStops(scale: Float, bitmapPx: Int, tall: Float = 1f): List<Pair<Float, Float>> =
         (27..36).map { it / 2.0 }.map { z ->
-            z.toFloat() to CarMapRenderer.controlGlyphPx(shortSidePx, z) * tall / bitmapPx.coerceAtLeast(1)
+            z.toFloat() to CarMapRenderer.controlGlyphPx(scale, z) * tall / bitmapPx.coerceAtLeast(1)
         }
 }
 

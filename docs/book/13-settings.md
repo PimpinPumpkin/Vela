@@ -24,7 +24,8 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
 - Voice: spoken directions, street names, the voice library, speed and volume.
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
-  whether a tapped result pin zooms in ([chapter 6](06-search.md)), and Quick search buttons, a
+  "Include places opening soon", whether a tapped result pin zooms in
+  ([chapter 6](06-search.md)), and Quick search buttons, a
   page of its own under Search for which category chips show and in what order.
 - Saved places: export and import of places and lists, saved routes, parking history.
 - Offline maps: area and region downloads, automatic updates, storage
@@ -144,6 +145,19 @@ whatever the choice.
 The view the map was left on is saved when Vela leaves the screen. It is kept with the last
 known position, outside Android backup. The choice and the picked view are in `vela_settings`.
 [SPEC 4.7](../../SPEC.md#where-the-map-opens) has the rules.
+
+### Language
+
+Settings > Appearance > Language follows the phone, or picks one of 22 languages for Vela alone.
+A new pick takes effect at once. The screen is drawn again in it, and everything Vela writes away
+from the screen switches at the same moment: status lines, the drive's notification and its
+buttons, spoken alerts and the car screen. A drive keeps running through the change. Turns already
+planned keep the language they were made in until the next route.
+
+Android hands Vela's screen, its services and the car screen each their own context, and only the
+screen's is re-created. So all the others read one set of resources in Vela's language
+(`AppLocale.appResources`), and a change replaces it. The car screen is in Vela's language too,
+whatever the head unit's is. [SPEC 9.4](../../SPEC.md#94-interface-language) has the rules.
 
 ### Motion
 

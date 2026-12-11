@@ -534,7 +534,8 @@ Off the route both say "Rerouting", or "No signal" and where the route is, as th
 and show no turn. The compass and all gestures are off in the window, because the system's
 taps on it reach the map as gestures and detach the camera. While a car screen is connected
 there is no mini map: the car already shows the drive, and a second map would cost the phone
-its battery for nothing.
+its battery for nothing. A mini map already open when the car connects shows the next turn in
+place of the map, as the phone does ([chapter 10](10-android-auto.md#the-phone-while-a-car-is-connected)).
 
 ### The notification and pause
 

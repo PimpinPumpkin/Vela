@@ -19,6 +19,7 @@ class OfflineCategoryKeywordsTest {
             "Gas station" to "fuel",
             "Petrol station" to "fuel",
             "Groceries" to "supermarket",
+            "Grocery store" to "supermarket",
             "Things to do" to "museum",
             "Hotels" to "hotel",
             "Bars" to "bar",
@@ -41,6 +42,9 @@ class OfflineCategoryKeywordsTest {
         assertEquals(listOf("camp site", "caravan site"), kw("campground"))
         assertEquals(listOf("post office"), kw("post offices"))
         assertTrue(kw("Things to do").containsAll(listOf("attraction", "viewpoint", "theme park", "zoo")))
+        // The groceries chip's words, whole: split, "store" would bring department stores.
+        assertEquals(kw("groceries"), kw("Grocery store"))
+        assertEquals(emptyList<String>(), OfflineRank.queryWords("Grocery store"))
     }
 
     @Test fun pluralFallback() {

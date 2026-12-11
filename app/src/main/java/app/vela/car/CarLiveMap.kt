@@ -164,6 +164,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             create(s)
             return
         }
+        readCap(vd)
         if (resized) {
             vd.resize(w, h, dpi)
             vd.surface = s
@@ -286,17 +287,25 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         main.postDelayed(retryProbe, PROBE_RETRY_MS)
     }
 
+    /** The frame cap for [vd]: its rate, held to the dial `carFrameCap` (read at each new surface). */
+    private fun readCap(vd: VirtualDisplay) {
+        cap = CarLiveMath.capFor(vd.display.refreshRate, app.vela.ui.AppTune.value("carFrameCap", 0.0))
+    }
+
     private fun create(s: Surface) {
         val dm = carContext.getSystemService(DisplayManager::class.java) ?: error("no display manager")
         val vd = dm.createVirtualDisplay(DISPLAY_NAME, w, h, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
             ?: error("no virtual display")
         display = vd
         target = s
-        cap = CarLiveMath.capFor(vd.display.refreshRate)
+        // The display reports 60 Hz whatever the host sends the car; the dial holds the map to a
+        // host's real rate (CarLiveMath.capFor).
+        val hz = vd.display.refreshRate
+        readCap(vd)
         memory = app.vela.ui.MemoryPressure.register { level ->
             if (app.vela.ui.MemoryPressure.isSevere(level)) runCatching { mapView?.onLowMemory() }
         }
-        Log.i(TAG, "live car map on a ${w}x$h display at $dpi dpi, $cap fps cap")
+        Log.i(TAG, "live car map on a ${w}x$h display at $dpi dpi and ${hz.toInt()} Hz, $cap fps cap")
         buildPresentation(vd)
     }
 
@@ -651,6 +660,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val SRC_ARROW_HEADS = P + "arrow-heads-src"
         const val SRC_DEST = P + "dest-src"
         const val SRC_CORRIDOR = P + "corridor-src"
+        const val SRC_SHIELDS = P + "shields-src"
         // Layer ids in full, so MapLayerOrderTest's scan of the code reads them.
         const val L_OTHERS = "vela-car-others"
         const val L_PREVIEW = "vela-car-preview"
@@ -670,6 +680,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val L_STOPS = "vela-car-stops"
         const val L_DEST_RING = "vela-car-dest-ring"
         const val L_DEST_DOT = "vela-car-dest-dot"
+        const val L_SHIELDS = "vela-car-shields"
         const val IMG_HEAD = P + "arrow-head-img"
         const val IMG_HEAD_EDGE = P + "arrow-head-edge-img"
         const val IMG_LIGHT = P + "light-img"
@@ -677,9 +688,6 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         const val ARROW_EDGE = "#1A1470"
         const val TEXELS = 256
         const val HEAD_PAD = 2
-        const val DEST_R = 13f
-        const val DEST_RING = 4f
-        const val DEST_DOT = 4.5f
 
         val COPIES = listOf(L_AHEAD, L_AHEAD_B, L_PIECE, L_PIECE_B)
         val AHEAD_LAYERS = listOf(L_AHEAD, L_AHEAD_B)
@@ -692,8 +700,8 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         val DEST = listOf(L_DEST_RING, L_DEST_DOT)
     }
 
-    private val k = r.badgeScale()
-    private val shortSide = minOf(r.surfaceWidth(), r.surfaceHeight())
+    // The overlay scale ([CarScale]) for the marks: the dots, the glyphs and the destination.
+    private val k = r.scale()
 
     // What is up, by identity.
     private var mode = -1 // 0 none, 1 drive, 2 preview
@@ -725,7 +733,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
     var ground: () -> CarViewBox? = { null }
 
     fun install() {
-        listOf(SRC_OTHERS, SRC_PREVIEW, SRC_FULL, SRC_AHEAD, SRC_AHEAD_B, SRC_ARROW_LINES, SRC_ARROW_HEADS, SRC_DEST, SRC_CORRIDOR)
+        listOf(SRC_OTHERS, SRC_PREVIEW, SRC_FULL, SRC_AHEAD, SRC_AHEAD_B, SRC_ARROW_LINES, SRC_ARROW_HEADS, SRC_DEST, SRC_CORRIDOR, SRC_SHIELDS)
             .forEach { style.addSource(GeoJsonSource(it)) }
         for (src in PIECE_SRCS) style.addSource(GeoJsonSource(src, GeoJsonOptions().withLineMetrics(true)))
         style.addImage(IMG_HEAD, headBitmap(edge = false))
@@ -735,9 +743,14 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         // The basemap's place markers, which the palette points the place layers at
         // (PoiIcons.applyToLiberty): without them the places are names alone.
         r.poiMarkers().forEach { (id, b) -> style.addImage(id, b) }
+        // The drive's road numbers: the phone's shield images at the overlay scale.
+        r.shieldImages().forEach { (id, b) -> style.addImage(id, atOneX(b)) }
+        val shieldD = r.shieldDensity()
 
         fun hidden(l: Layer) = l.apply { setProperties(PropertyFactory.visibility(Property.NONE)) }
-        val dotR = (shortSide / 90f).coerceIn(4f, 9f)
+        val dotR = (CarMapRenderer.DOT_R * k).coerceIn(3f, 12f)
+        val destR = CarMapRenderer.DEST_R * k
+        val destRing = CarMapRenderer.DEST_RING * k
         val made: Map<String, Layer> = mapOf(
             L_OTHERS to line(L_OTHERS, SRC_OTHERS, CarMapRenderer.OTHER_ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.OTHER_GRAY)),
             L_PREVIEW to line(L_PREVIEW, SRC_PREVIEW, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(CarMapRenderer.ROUTE_BLUE)),
@@ -746,9 +759,9 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             L_AHEAD_B to line(L_AHEAD_B, SRC_AHEAD_B, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineColor(trafficColor())),
             L_PIECE to line(L_PIECE, SRC_PIECE, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(gradient(listOf(CarLiveMath.PieceStep(0.0, 0))))),
             L_PIECE_B to line(L_PIECE_B, SRC_PIECE_B, CarMapRenderer.ROUTE_PX).withProperties(PropertyFactory.lineGradient(gradient(listOf(CarLiveMath.PieceStep(0.0, 0))))),
-            L_ARROW_EDGE to line(L_ARROW_EDGE, SRC_ARROW_LINES, CarMapRenderer.ARROW_EDGE_PX * k).withProperties(PropertyFactory.lineColor(ARROW_EDGE)),
-            L_ARROW_HEAD_EDGE to head(L_ARROW_HEAD_EDGE, IMG_HEAD_EDGE, CarMapRenderer.ARROW_HEAD_GROW_PX * k + HEAD_PAD),
-            L_ARROW_BODY to line(L_ARROW_BODY, SRC_ARROW_LINES, CarMapRenderer.ARROW_BODY_PX * k).withProperties(PropertyFactory.lineColor("#FFFFFF")),
+            L_ARROW_EDGE to line(L_ARROW_EDGE, SRC_ARROW_LINES, CarMapRenderer.ARROW_EDGE_PX).withProperties(PropertyFactory.lineColor(ARROW_EDGE)),
+            L_ARROW_HEAD_EDGE to head(L_ARROW_HEAD_EDGE, IMG_HEAD_EDGE, CarMapRenderer.ARROW_HEAD_GROW_PX + HEAD_PAD),
+            L_ARROW_BODY to line(L_ARROW_BODY, SRC_ARROW_LINES, CarMapRenderer.ARROW_BODY_PX).withProperties(PropertyFactory.lineColor("#FFFFFF")),
             L_ARROW_HEAD to head(L_ARROW_HEAD, IMG_HEAD, HEAD_PAD.toFloat()),
             L_CORRIDOR_DOTS to CircleLayer(L_CORRIDOR_DOTS, SRC_CORRIDOR).withProperties(
                 PropertyFactory.circleRadius(dotR),
@@ -762,15 +775,40 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             L_LIGHTS to glyph(L_LIGHTS, CarMapRenderer.KIND_LIGHT, IMG_LIGHT, r.lightBitmap().height, CarMapRenderer.LIGHT_TALL),
             // The destination: a red dot with a white ring and a white center, the ring centered on its edge.
             L_DEST_RING to CircleLayer(L_DEST_RING, SRC_DEST).withProperties(
-                PropertyFactory.circleRadius(DEST_R - DEST_RING / 2f),
+                PropertyFactory.circleRadius(destR - destRing / 2f),
                 PropertyFactory.circleColor("#ea4335"),
                 PropertyFactory.circleStrokeColor("#FFFFFF"),
-                PropertyFactory.circleStrokeWidth(DEST_RING),
+                PropertyFactory.circleStrokeWidth(destRing),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
             ),
+            // The drive's road numbers, upright, as the phone's route shield layer.
+            L_SHIELDS to SymbolLayer(L_SHIELDS, SRC_SHIELDS).withProperties(
+                PropertyFactory.iconImage(Expression.get("icon")),
+                PropertyFactory.iconSize(1f),
+                PropertyFactory.textField(Expression.get("text")),
+                PropertyFactory.textSize(app.vela.ui.map.RoadShields.TEXT_DP * shieldD),
+                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                PropertyFactory.textHaloWidth(0f),
+                PropertyFactory.textColor(
+                    Expression.switchCase(Expression.get("light"), Expression.color(Color.WHITE), Expression.color(0xFF202124.toInt())),
+                ),
+                PropertyFactory.textOffset(
+                    Expression.switchCase(
+                        Expression.get("light"), Expression.literal(arrayOf(0f, app.vela.ui.map.RoadShields.INTERSTATE_TEXT_DROP)),
+                        Expression.literal(arrayOf(0f, 0f)),
+                    ),
+                ),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconPadding(6f * shieldD),
+                PropertyFactory.iconOptional(false),
+                PropertyFactory.textOptional(false),
+            ).also { it.minZoom = CarMapRenderer.SHIELD_MIN_ZOOM.toFloat() },
             L_DEST_DOT to CircleLayer(L_DEST_DOT, SRC_DEST).withProperties(
-                PropertyFactory.circleRadius(DEST_DOT),
+                PropertyFactory.circleRadius(CarMapRenderer.DEST_DOT * k),
                 PropertyFactory.circleColor("#FFFFFF"),
                 PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.circlePitchScale(Property.CIRCLE_PITCH_SCALE_VIEWPORT),
@@ -780,11 +818,11 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         // the line at every swap.
         for (id in COPIES) (made.getValue(id) as LineLayer).lineOpacityTransition = org.maplibre.android.style.layers.TransitionOptions(0, 0)
         val order = app.vela.ui.map.MapLayerOrder
-        check(made.keys == (order.CAR_ROUTE + order.CAR_ARROWS + order.CAR_MARKS).toSet()) { "car layers and the order table differ" }
-        // The route lines and the arrows under every label, each above the one before, where the
-        // phone seats its route (MapLayerOrder.route); the marks over everything.
+        check(made.keys == (order.CAR_ROUTE + order.CAR_ARROWS + order.CAR_SHIELDS + order.CAR_MARKS).toSet()) { "car layers and the order table differ" }
+        // The route lines, the arrows and the drive's shields under every label, each above the
+        // one before, where the phone seats its route (MapLayerOrder.route); the marks over everything.
         var slot = order.route(app.vela.ui.map.StyleStack(style))
-        for (id in order.CAR_ROUTE + order.CAR_ARROWS) {
+        for (id in order.CAR_ROUTE + order.CAR_ARROWS + order.CAR_SHIELDS) {
             style.place(hidden(made.getValue(id)), slot)
             if (slot is app.vela.ui.map.MapLayerOrder.Slot.Above) slot = app.vela.ui.map.MapLayerOrder.Slot.Above(id)
         }
@@ -801,6 +839,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
             show(CORRIDOR, want != 2)
             show(PREVIEW, want == 2)
             show(DEST, want != 0)
+            show(listOf(L_SHIELDS), want == 1)
             show(ARROWS, false)
             show(listOf(L_DRIVEN), false) // the drive shows it by the trail setting
             // Both copies hidden and emptied: the next drive's first piece shows at once.
@@ -836,16 +875,32 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         addStringProperty("c", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and color))
     }
 
+    /** The drive's whole line, its end and its road number shields. */
+    private fun uploadRoute(rt: Route, line: CarLine) {
+        set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(line.poly)))
+        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(line.poly.last())))
+        set(SRC_SHIELDS, FeatureCollection.fromFeatures(r.routeShields(rt).map { sh ->
+            pointFeature(sh.at).apply {
+                addStringProperty("icon", app.vela.ui.map.RoadShields.routeIcon(sh.type, sh.text))
+                addStringProperty("text", sh.text)
+                addBooleanProperty("light", app.vela.ui.map.RoadShields.lightText(sh.type))
+            }
+        }))
+    }
+
     private fun drive(sc: CarMapRenderer.LiveScene): Boolean {
         val rt = sc.route ?: return false
-        val cum = sc.cum ?: return false
+        val line = sc.line ?: return false
+        val cum = line.cum
         val cut = sc.cut ?: return false
         var changed = false
         if (rt !== route) {
+            val sameLine = CarLine.sameGeometry(route, rt)
             route = rt
-            levels = CarLiveMath.segmentLevels(cum, rt.trafficSpans)
-            set(SRC_FULL, FeatureCollection.fromFeature(lineFeature(rt.polyline)))
-            set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(rt.polyline.last())))
+            levels = CarLiveMath.segmentLevels(cum, line.spans)
+            // A re-check's copy with new traffic keeps its line, end and shields: uploading them
+            // again would place every shield symbol again.
+            if (!sameLine) uploadRoute(rt, line)
             pieceStart = Double.NaN
             changed = true
         }
@@ -854,7 +909,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         if (start != pieceStart) {
             pieceStart = start
             pieceEnd = minOf(total, start + CarLiveMath.PIECE_M)
-            upload(slots.move(start, pieceEnd, rt), rt, cum)
+            upload(slots.move(start, pieceEnd, rt), line)
             changed = true
         }
         // A waiting copy is shown once its tiles hold its upload, the other copy hidden and
@@ -934,21 +989,22 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
      *  generation. A copy on screen at once (the first piece) is shown at full opacity; one that
      *  waits for its tiles is drawn at [CarPieceSlots.PENDING_OPACITY]. Its gradient is painted
      *  the same frame ([CarPieceSlots.Copy.texel] is reset). */
-    private fun upload(s: Int, rt: Route, cum: DoubleArray) {
+    private fun upload(s: Int, line: CarLine) {
+        val cum = line.cum
         val c = slots.copies[s]
         val gen = c.gen
         val total = cum.last()
         // The line ahead starts where the piece ends: the piece draws its own colors, so with
         // the trail off nothing is under its clear part.
         val ahead = CarLiveMath.runs(cum, levels, c.end, total).mapNotNull { run ->
-            CarLiveMath.slice(rt.polyline, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
+            CarLiveMath.slice(line.poly, cum, run.fromM, run.toM).takeIf { it.size >= 2 }
                 ?.let { lineFeature(it).apply { addNumberProperty("lvl", run.level); addNumberProperty(GEN, gen) } }
         }
         aheadEmpty[s] = ahead.isEmpty()
-        aheadStart[s] = app.vela.core.nav.RouteProjection.pointAt(rt.polyline, cum, c.end)
+        aheadStart[s] = app.vela.core.nav.RouteProjection.pointAt(line.poly, cum, c.end)
         set(AHEAD_SRCS[s], FeatureCollection.fromFeatures(ahead))
         copyRuns[s] = CarLiveMath.runs(cum, levels, c.start, c.end)
-        val piece = CarLiveMath.slice(rt.polyline, cum, c.start, c.end)
+        val piece = CarLiveMath.slice(line.poly, cum, c.start, c.end)
         copyBox[s] = piece.takeIf { it.isNotEmpty() }?.let { CarLiveMath.box(it) }
         set(PIECE_SRCS[s], if (piece.size >= 2) FeatureCollection.fromFeature(lineFeature(piece).apply { addNumberProperty(GEN, gen) })
             else FeatureCollection.fromFeatures(emptyList<Feature>()))
@@ -987,9 +1043,10 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         if (p === preview && sc.others === others) return false
         preview = p
         others = sc.others
-        set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(p.polyline)))
-        set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.filter { it.polyline.size >= 2 }.map { lineFeature(it.polyline) }))
-        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(p.polyline.last())))
+        val drawn = r.previewLine(p)
+        set(SRC_PREVIEW, FeatureCollection.fromFeature(lineFeature(drawn)))
+        set(SRC_OTHERS, FeatureCollection.fromFeatures(sc.others.map { r.previewLine(it) }.filter { it.size >= 2 }.map { lineFeature(it) }))
+        set(SRC_DEST, FeatureCollection.fromFeature(pointFeature(drawn.last())))
         return true
     }
 
@@ -1019,7 +1076,7 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         PropertyFactory.iconImage(img),
         PropertyFactory.iconSize(Expression.interpolate(
             Expression.linear(), Expression.zoom(),
-            *CarLiveMath.glyphSizeStops(shortSide, bitmapPx, tall).map { (z, s) -> Expression.stop(z, s) }.toTypedArray(),
+            *CarLiveMath.glyphSizeStops(k, bitmapPx, tall).map { (z, s) -> Expression.stop(z, s) }.toTypedArray(),
         )),
         PropertyFactory.iconAllowOverlap(true),
         PropertyFactory.iconIgnorePlacement(true),
@@ -1082,8 +1139,8 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
      * and set back by as much (the layer's offset).
      */
     private fun headBitmap(edge: Boolean): android.graphics.Bitmap {
-        val wBody = CarMapRenderer.ARROW_HEAD_PX * k
-        val grow = if (edge) CarMapRenderer.ARROW_HEAD_GROW_PX * k else 0f
+        val wBody = CarMapRenderer.ARROW_HEAD_PX
+        val grow = if (edge) CarMapRenderer.ARROW_HEAD_GROW_PX else 0f
         val half = wBody / 2f + grow
         val tall = (wBody / 2f) / kotlin.math.tan(Math.toRadians(37.0)).toFloat() + grow * 1.6f
         val bw = kotlin.math.ceil(2 * half + 2 * HEAD_PAD).toInt()

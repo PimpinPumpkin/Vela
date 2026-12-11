@@ -209,8 +209,11 @@ cursor at the end.
 `search()` biases to the viewport center, or to your position before the map has one. The text
 first goes to the intent parser (below). If that declines, `runSearch` checks three shapes
 before searching. A pasted Google Maps address, such as a place or a trip planned on a desktop,
-opens the way the same link opens from another app. Pasted coordinates drop a pin. A pasted Google Maps share link opens the place it
-points to, imports a shared list as results with a Save offer, or imports a My Maps custom map.
+opens the way the same link opens from another app. Pasted coordinates drop a pin: two numbers
+with decimal points and a comma or spaces between them, optionally followed by a name in
+parentheses ("38.5449, -121.7405", "38.5449 -121.7405 (Davis)"). A pasted Google Maps share link
+opens the place it points to, imports a shared list as results with a Save offer, or imports a
+My Maps custom map.
 With Google off, list and custom map imports are refused, and a short link is resolved only
 while "Open shared Google Maps links" is on.
 
@@ -314,6 +317,25 @@ words that only describe a business count ("coffee", "thai food", "pizza near sa
 closed. The search is asked once, as "pizza open now near sacramento", and the list opens with the
 chip on. Tapping the chip off shows every result for that search. When nothing is open, the plain
 search runs with the chip off and a toast says so. SPEC 5.6 has the rules.
+
+Settings > Search > "Include places opening soon" (off by default) makes the chip also keep a
+closed place that opens within the next 30 minutes (`OpenSoon`, the `openSoonMin` dial). The status
+text says whether a place is open, read through the word tables. The weekly hours say when it opens:
+English lines and the lines of Vela's own places parse. Google's hours in another language do not,
+so there the time in the status text ("Fermé · Ouvre à 07:00") counts when today's hours line, the
+first of the seven Google sends, holds it. A status with a word after its time names another day
+("Opens 7 AM Tue") and never counts. A place with no status and no hours is left out, as before.
+
+With it on, the Open now default asks Google's plain words and filters that answer itself, in the
+search's order. On "coffee" at Davis, 57 of 60 results carried a status and hours, and at 6:45 AM
+38 of the 58 places passed where 28 were open. When fewer than 10 pass (`openSoonFew`; at Davis 11 passed
+at 9 PM and 7 at 10:30 PM), Google's open now answer is asked too. Its places inside the view a
+"Search this area" kept join the list, and the two are listed nearest first by the distances both
+carry from where they were ranked, the town for "pizza near sacramento". Turning the chip off and
+on again asks Google's open now answer at most once per search, and its places then follow the
+list, which may be a name's in Google's order. Offline and with Google off the default leaves the
+chip off: Overture's places carry no hours, so the filter would hide every place known only from
+Overture. The chip there still filters by hand.
 
 ### Other locations of a business
 
@@ -530,9 +552,10 @@ Photon knows names and addresses, not categories. Categories come from Vela's da
 A link that asks for directions opens the route chooser on its destination. `MapLinkParser`
 reads four shapes: `maps?saddr=..&daddr=..` (the last of several places is the destination),
 `maps/dir/?api=1&destination=..&origin=..&travelmode=..`, `maps/dir/A/B/`, and the
-`google.navigation:` intent. A coordinate becomes a pin with its address looked up. A name runs
-a search and takes the top hit. The link's travel mode applies to that trip only. A start within
-150 m of you, "Current Location" or a blank start means from here.
+`google.navigation:` intent. A coordinate, with a comma or a space between its numbers, becomes
+a pin with its address looked up. A name runs a search and takes the top hit. The link's travel
+mode applies to that trip only. A start within 150 m of you, "Current Location" or a blank start
+means from here.
 
 A Street View link opens Vela's own Street View at that spot, on the panorama the link names
 when it names one, facing the way the link looks. Google's web map, its documented
@@ -565,7 +588,9 @@ nothing last ("Choose a start" or "Start where I am"). The card keeps one line, 
 found", with "Fix" to open the dialog again. A destination that finds nothing has no trip to show, so
 the chooser closes and the status says which name failed.
 
-A plain location link (a `geo:` link, a shared place) shows the place. Settings > Navigation >
+A plain location link (a `geo:` link, a shared place) shows the place. A link that gives a name
+at a point searches the name there and opens the result of that exact name within 100 m of the
+point, so a chain's other branches stay in the list behind it. Settings > Navigation >
 "Links from other apps" changes that. "Open directions" sends location links to the route
 chooser too. "Start navigation" starts the drive for both kinds once a route exists, after the
 same checks the Start button makes (precise location, the notification permission). It suits
@@ -634,7 +659,7 @@ in-nav search puts Gas and EV charging first (`forDrive`).
 
 Settings > Search > Quick search buttons changes which show and in what order, everywhere at
 once: a switch per chip and a handle to drag it up or down, with Reset to default. The choice is
-stored by the chip's English query (`QuickChipsPref`), so it survives a language change and an
+stored by the chip's fixed English key (`QuickChipsPref`), so it survives a language change and an
 update that adds a chip, which lands at the end of a saved order and in its own place when only
 the switches were changed. On the map the row ends with a More chip that
 lists every chip, the switched-off ones included, and a pick runs that search. A chip switched
@@ -643,7 +668,10 @@ off still works when its words are typed. Custom chips of the user's own are not
 
 Each chip sends a fixed English query, which Google understands in any locale and the offline
 store expands. Only the label is translated. The fuel chip sends "Petrol station" in regions
-whose English says petrol. Bars is removed while "Hide adult categories" is on, since that
+whose English says petrol. The Groceries chip sends "Grocery store", Google's category name, and
+keeps "Groceries" as its stored key: Google ranks the word "Groceries" across the town whatever
+the map shows, and a store a block away can be on none of the pages, while "Grocery store" is
+ranked around the view. Bars is removed while "Hide adult categories" is on, since that
 filter would empty it. A new chip's query must be one the offline store can expand, or the chip
 finds nothing offline.
 

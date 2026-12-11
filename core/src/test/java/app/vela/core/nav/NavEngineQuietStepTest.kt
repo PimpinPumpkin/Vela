@@ -97,6 +97,7 @@ class NavEngineQuietStepTest {
 
     @Test fun `an exit with a rename in its last two miles keeps its two-mile line`() {
         val exitWords = "Take exit 4 toward Covell Blvd"
+        val exitSaid = "take exit 4 toward Covell Blvd"
         val exitAt = 9800.0
         val end = exitAt + 1000.0
         val ms = listOf(
@@ -107,7 +108,7 @@ class NavEngineQuietStepTest {
             Maneuver(ManeuverType.ARRIVE, "Arrive", pt(end), 0.0, 0.0),
         )
         val said = drive(route(end, ms), exitAt, 30.0).filter { "exit 4" in it.second }
-        assertEquals("$said", listOf("In 2 miles, $exitWords", "In half a mile, $exitWords", "Take exit 4"), said.map { it.second })
+        assertEquals("$said", listOf("In 2 miles, $exitSaid", "In half a mile, $exitSaid", "Take exit 4"), said.map { it.second })
         assertTrue("$said", said[0].first in 3170.0..3200.0)
         assertTrue("$said", said[1].first in 820.0..850.0)
     }

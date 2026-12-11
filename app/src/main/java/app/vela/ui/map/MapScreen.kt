@@ -2970,14 +2970,15 @@ private fun SearchResults(
     // the multi-result response often omits the status string, and dropping those places made the
     // filter read as broken ("open places disappear"); the place sheet already computes the same
     // fallback. A place with no status AND no parseable hours still drops (can't confirm open).
-    val nowForHours = remember(openOnly) { java.time.LocalDateTime.now() }
+    // With Settings > Search "Include places opening soon" on, a place that opens within the
+    // window passes too (`OpenSoon`, #1027).
+    val nowForHours = remember(openOnly, results) { java.time.LocalDateTime.now() }
+    val soonMin = app.vela.ui.OpenNowDefault.soonMinutes()
     // Names that occur more than once (a chain's branches): those cards keep their address.
     val repeatedNames = remember(results) { results.groupingBy { it.name.trim().lowercase() }.eachCount().filterValues { it > 1 }.keys }
     val shown = results
         .let { list ->
-            if (!openOnly) list else list.filter { p ->
-                p.openNow ?: (app.vela.core.util.OpeningHours.statusAt(p.hours, nowForHours)?.open == true)
-            }
+            if (!openOnly) list else list.filter { p -> app.vela.core.search.OpenSoon.keeps(p, nowForHours, soonMin) }
         }
         .let { list -> if (minRating > 0.0) list.filter { (it.rating ?: 0.0) >= minRating } else list }
         .let { list -> if (priceMax > 0) list.filter { (it.priceLevel ?: Int.MAX_VALUE) <= priceMax } else list }
@@ -2990,7 +2991,7 @@ private fun SearchResults(
             }
         }
     // Tell the map which pins survived (sort doesn't change membership, so it isn't a key).
-    LaunchedEffect(openOnly, minRating, priceMax, accessibleOnly, results) {
+    LaunchedEffect(openOnly, soonMin, minRating, priceMax, accessibleOnly, results) {
         onShownChange(
             if (!openOnly && minRating == 0.0 && priceMax == 0 && !accessibleOnly) null
             else shown.mapTo(HashSet()) { it.id },

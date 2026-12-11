@@ -94,6 +94,16 @@ class CarLiveMathTest {
         assertEquals(60, CarLiveMath.capFor(Float.NaN))
     }
 
+    @Test fun `the dial holds the cap lower, never higher than the display`() {
+        assertEquals(30, CarLiveMath.capFor(60f, 30.0))
+        assertEquals(60, CarLiveMath.capFor(60f, 0.0))
+        assertEquals(30, CarLiveMath.capFor(30f, 45.0))
+        assertEquals(60, CarLiveMath.capFor(60f, 90.0))
+        assertEquals(CarLiveMath.FRAME_CAP_MIN, CarLiveMath.capFor(60f, 5.0))
+        assertEquals(60, CarLiveMath.capFor(60f, -1.0))
+        assertEquals(60, CarLiveMath.capFor(60f, Double.NaN))
+    }
+
     @Test fun `the piece holds while the cut is on it and moves on near its end`() {
         val total = 5_000.0
         val first = CarLiveMath.pieceStart(100.0, Double.NaN, total)
@@ -304,11 +314,91 @@ class CarLiveMathTest {
     }
 
     @Test fun `glyph sizes follow the snapshot's sign size by zoom`() {
-        val stops = CarLiveMath.glyphSizeStops(720, 46)
+        val stops = CarLiveMath.glyphSizeStops(0.6f, 46)
         assertEquals(13.5f, stops.first().first, 0f)
         assertEquals(18.0f, stops.last().first, 0f)
-        for ((z, size) in stops) assertEquals(CarMapRenderer.controlGlyphPx(720, z.toDouble()) / 46f, size, 1e-6f)
-        val tall = CarLiveMath.glyphSizeStops(720, 60, CarMapRenderer.LIGHT_TALL)
-        assertEquals(CarMapRenderer.controlGlyphPx(720, 15.5) * CarMapRenderer.LIGHT_TALL / 60f, tall.first { it.first == 15.5f }.second, 1e-6f)
+        for ((z, size) in stops) assertEquals(CarMapRenderer.controlGlyphPx(0.6f, z.toDouble()) / 46f, size, 1e-6f)
+        val tall = CarLiveMath.glyphSizeStops(0.6f, 60, CarMapRenderer.LIGHT_TALL)
+        assertEquals(CarMapRenderer.controlGlyphPx(0.6f, 15.5) * CarMapRenderer.LIGHT_TALL / 60f, tall.first { it.first == 15.5f }.second, 1e-6f)
+    }
+
+    @Test fun `the corner pieces go where the stable area is visible`() {
+        // Gearslip at 720 by 825: its card column on the left is in the stable area, not the visible one.
+        val a = CarLiveMath.cornerArea(intArrayOf(272, 0, 654, 757), intArrayOf(0, 0, 654, 757), 720, 825)
+        assertArrayEquals(intArrayOf(272, 0, 654, 757), a)
+        // Its cards along the bottom.
+        val b = CarLiveMath.cornerArea(intArrayOf(0, 0, 670, 369), intArrayOf(0, 0, 670, 774), 720, 825)
+        assertArrayEquals(intArrayOf(0, 0, 670, 369), b)
+        // A stable area inside the visible one (the map buttons over a corner) is kept as it is.
+        val c = CarLiveMath.cornerArea(intArrayOf(0, 0, 1280, 720), intArrayOf(0, 0, 1180, 700), 1280, 720)
+        assertArrayEquals(intArrayOf(0, 0, 1180, 700), c)
+    }
+
+    @Test fun `with no usable overlap the stable area, then the visible area, then the surface`() {
+        assertArrayEquals(intArrayOf(0, 0, 300, 700), CarLiveMath.cornerArea(intArrayOf(310, 0, 600, 700), intArrayOf(0, 0, 300, 700), 600, 700))
+        assertArrayEquals(intArrayOf(10, 10, 600, 700), CarLiveMath.cornerArea(intArrayOf(10, 10, 600, 700), intArrayOf(0, 0, 30, 30), 600, 700))
+        assertArrayEquals(intArrayOf(0, 0, 800, 480), CarLiveMath.cornerArea(null, null, 800, 480))
+    }
+
+    /** The room a drive's arrow row leaves under the arrow for the road pill, at overlay scale [k]. */
+    private fun pillRoom(k: Float, puckScale: Float = 1f): Double =
+        Math.round(CarMapRenderer.PUCK_PX * k * puckScale) / 2.0 +
+            (CarMapRenderer.PILL_GAP + CarMapRenderer.PILL_H + CarMapRenderer.PILL_LOW) * k
+
+    @Test fun `the arrow keeps its row with no pill and where the pill already fits under it`() {
+        assertEquals(412 * CarMapRenderer.PUCK_DOWN, CarLiveMath.puckRowY(0.0, 412.0, 412.0, 0.0), 1e-9)
+        // Gearslip's 1280 by 720 at 160 dpi: the visible area is 652 px tall.
+        val k = CarScale.of(1280, 720, 160)
+        assertEquals(652 * CarMapRenderer.PUCK_DOWN, CarLiveMath.puckRowY(0.0, 652.0, 652.0, pillRoom(k)), 1e-9)
+    }
+
+    @Test fun `on a short map the arrow rises just enough for the pill, and no higher than PUCK_DOWN_MIN`() {
+        // Gearslip's 800 by 480 at 160 dpi: the visible area is 412 px tall, and 0.86 leaves 58 px.
+        val k = CarScale.of(800, 480, 160)
+        val row = CarLiveMath.puckRowY(0.0, 412.0, 412.0, pillRoom(k))
+        assertEquals(412 - pillRoom(k), row, 1e-9)
+        assertTrue(row > 412 * CarMapRenderer.PUCK_DOWN_MIN && row < 412 * CarMapRenderer.PUCK_DOWN)
+        // The XL arrow would have to go above 0.80 there: it keeps its row, and the pill goes beside.
+        assertEquals(412 * CarMapRenderer.PUCK_DOWN, CarLiveMath.puckRowY(0.0, 412.0, 412.0, pillRoom(k, 1.5f)), 1e-9)
+        // The row is measured in the visible area, the room to the corner area's bottom.
+        assertEquals(420 - pillRoom(k), CarLiveMath.puckRowY(20.0, 432.0, 420.0, pillRoom(k)), 1e-9)
+    }
+
+    @Test fun `the pill sits level with the badge, drops under a low arrow, and gives up where it cannot clear it`() {
+        // Level: the arrow's square ends at 340, and the pill's top at 372 leaves the gap.
+        assertEquals(400f, CarLiveMath.pillUnderBottom(310f, 30f, 5f, 28f, 400f, 416f), 0f)
+        // Lower, just under the square.
+        assertEquals(410f, CarLiveMath.pillUnderBottom(347f, 30f, 5f, 28f, 400f, 416f), 1e-4f)
+        // Down to the low edge and no further.
+        assertEquals(416f, CarLiveMath.pillUnderBottom(353f, 30f, 5f, 28f, 400f, 416f), 1e-4f)
+        assertTrue(CarLiveMath.pillUnderBottom(354f, 30f, 5f, 28f, 400f, 416f).isNaN())
+    }
+
+    @Test fun `in a drive the road pill goes under the arrow at the four checked car sizes`() {
+        // Gearslip's visible areas on its preview: 800 by 480 at 160 dpi, 1280 by 720 at 160,
+        // 1920 by 720 at 240 and 720 by 825 at 120, each with the arrow centered over the pill.
+        for ((size, visBottom) in listOf(Triple(800, 480, 160) to 412.0, Triple(1280, 720, 160) to 652.0, Triple(1920, 720, 240) to 618.0, Triple(720, 825, 120) to 773.0)) {
+            val k = CarScale.of(size.first, size.second, size.third)
+            val half = Math.round(CarMapRenderer.PUCK_PX * k) / 2f
+            val row = CarLiveMath.puckRowY(0.0, visBottom, visBottom, pillRoom(k)).toFloat()
+            val bottom = CarLiveMath.pillUnderBottom(
+                row, half, CarMapRenderer.PILL_GAP * k, CarMapRenderer.PILL_H * k,
+                visBottom.toFloat() - CarMapRenderer.PILL_LEVEL * k, visBottom.toFloat() - CarMapRenderer.PILL_MIN * k,
+            )
+            assertFalse("$size: no room under the arrow", bottom.isNaN())
+            // An arrow drawn a pixel below its row keeps the pill under it.
+            val drift = CarLiveMath.pillUnderBottom(
+                row + 1f, half, CarMapRenderer.PILL_GAP * k, CarMapRenderer.PILL_H * k,
+                visBottom.toFloat() - CarMapRenderer.PILL_LEVEL * k, visBottom.toFloat() - CarMapRenderer.PILL_MIN * k,
+            )
+            assertFalse("$size: a pixel of drift moved the pill", drift.isNaN())
+        }
+    }
+
+    @Test fun `a piece on the credit moves up off it, and one clear of it stays`() {
+        val credit = floatArrayOf(280f, 732f, 370f, 750f)
+        assertEquals(724f, CarLiveMath.clearOfCredit(300f, 710f, 400f, 745f, credit, 8f), 0f)
+        assertEquals(745f, CarLiveMath.clearOfCredit(400f, 710f, 500f, 745f, credit, 8f), 0f)
+        assertEquals(720f, CarLiveMath.clearOfCredit(300f, 690f, 400f, 720f, credit, 8f), 0f)
     }
 }

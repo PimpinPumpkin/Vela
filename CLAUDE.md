@@ -320,6 +320,10 @@ signed file the app fetches at launch (SPEC 11).
 - `Locale("zh-TW")` makes a bogus language. Use `Locale.forLanguageTag`.
 - Read the device locale from `Resources.getSystem()`. `Locale.getDefault()` is the in-app
   language once `AppLocale.wrap` has run.
+- `createConfigurationContext` takes an override: a `Configuration()` with only the fields to
+  change. A full copy holds the window size, density and orientation the Activity was created
+  with for its whole life (it handles rotation and picture-in-picture itself), and a context made
+  from another configuration context drops the first one's override.
 - The 12 or 24 hour clock is a device setting, not the locale. Use `Clock24` / `ClockFormat`.
 - `InputStream.readNBytes` is API 33. minSdk is 26.
 - An early `return@forEachIndexed` inside a composable lambda can crash the Compose compiler.
@@ -576,6 +580,10 @@ signed file the app fetches at launch (SPEC 11).
 - A string for a feature still behind a switch is not `translatable="false"`. That flag is
   for the app name and the map credits.
 - A count that can be 1 is a `<plurals>` with the right categories per language.
+- Text made away from the screen reads `AppLocale.appResources`, which a language change replaces.
+  A service's own context is in the phone's language and the car context in the head unit's: a
+  new Service overrides `getResources` with it, and car text goes through `CarContext.appString`.
+  `AppTextLanguageTest` checks both.
 - Names, addresses and reviews are data and are never translated.
 - Text that decides something (open or closed, transit categories, review page labels) is
   matched against per-language word tables that calibration can replace. When a language
@@ -598,7 +606,7 @@ signed file the app fetches at launch (SPEC 11).
 - A fixed time of day for transit and opening hours: `setprop debug.vela.tune.demoClock 720`
   (minutes after midnight). Clear it afterward.
 - Any tuning dial (SPEC 11.5 lists them): `setprop debug.vela.tune.<key> <n>`.
-- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward.
+- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward. `scripts/devtools-mcp.py` gives an agent the same commands, the dials, Gearslip's debug commands and the car screen as MCP tools.
 - A route without the map matcher (tile names, the nudged line): `setprop debug.vela.tune.noMatch 1`,
   then restart the app. `VelaDirections` logs how each stretch was named and the meters nudged.
 - Low-memory path: `setprop debug.vela.lowram true`.

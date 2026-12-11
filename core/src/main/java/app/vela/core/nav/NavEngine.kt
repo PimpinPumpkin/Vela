@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
+import app.vela.core.model.RouteSource
 import app.vela.core.model.TravelMode
 import app.vela.core.model.distanceTo
 import kotlin.math.cos
@@ -72,6 +73,18 @@ object NavEngine {
     private const val JUMP_COURSE_M = 80.0
     private const val JUMP_COURSE_DEG = 60.0
     private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
+    /** A pass of the line running more than this against the car's course is the other way of a
+     *  road the route drives twice ([projectAlong], [AGAINST_PASS_M]). */
+    private const val AGAINST_PASS_DEG = 120.0
+    /** Meters added to the score of such a pass (dial `againstPassM`). A route that comes back along
+     *  the road it went out on lies on itself: the car on the pass back, going its way, was held on
+     *  the pass out by the 2 cm a meter anchor rule, read as driving against the route and
+     *  rerouted. 20 m is the anchor rule's 1,000 m: the pass the car's way wins anywhere in the
+     *  600 m window, and a pass the other way still wins where it is the only one. */
+    const val AGAINST_PASS_M = 20.0
+    /** Fixes in a row a match the against-pass rule moves more than [JUMP_COURSE_M] ahead must
+     *  hold for before it is taken (dial `againstPassFixes`). */
+    const val AGAINST_PASS_FIXES = 2
     private const val REACQUIRE_JUMP_M = 1_500.0 // a global re-acquire jumping farther than this needs persistence
     private const val DEFAULT_ACC_M = 12.0    // assumed GPS accuracy when a fix carries none (dead-reckoning)
     private const val HEADING_OFF_DEG = 60.0  // moving this far AGAINST the route's local direction counts
@@ -313,8 +326,11 @@ object NavEngine {
         trackRide: Boolean = false,
         cornerQuiet: Boolean = false,
         headingRule: Boolean = true,
+        // The fix's reported accuracy, meters; null is a good fix. A drive started off its line
+        // judges whether it starts on it from a good fix only ([StartJoin]).
+        accuracyM: Double? = null,
     ): Pair<NavState, List<NavEvent>> {
-        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet, headingRule)
+        fun pass(st: NavState) = stepUpdate(route, st, loc, imperial, speedMps, movingFloorMps, offRouteM, farOffM, bearingDeg, stop, headingMinMps, trackRide, cornerQuiet, headingRule, accuracyM)
         val (s, events) = pass(state)
         val ms = route.maneuvers
         val k = s.stepIndex
@@ -396,6 +412,7 @@ object NavEngine {
         // turns). False on a walk (NavSession, switch `walkDistanceOnly`): a walk leaves its route
         // by distance only.
         headingRule: Boolean = true,
+        accuracyM: Double? = null,
     ): Pair<NavState, List<NavEvent>> {
         val events = mutableListOf<NavEvent>()
         val maneuvers = route.maneuvers
@@ -414,6 +431,7 @@ object NavEngine {
         val cum = geom.cum
         val total = cum.lastOrNull() ?: 0.0
         var reacquireHits = state.reacquireHits
+        var passHits = 0
         val traveled: Double
         val offDist: Double
         if (route.polyline.size < 2) {
@@ -432,7 +450,21 @@ object NavEngine {
             val guardM = loopGuardM(route.polyline, total)
             val capM = if (guardM > 0.0 && state.traveledM < guardM) total - guardM else Double.POSITIVE_INFINITY
             val course = bearingDeg?.takeIf { (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) }
-            val (wM, wD) = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
+            val plain = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
+            // On a drive at the heading term's own speed, a pass of a road the route drives twice
+            // that runs against the car's course scores worse ([AGAINST_PASS_M]). A match that
+            // rule moves more than JUMP_COURSE_M ahead is taken only once it has held for
+            // [againstPassFixes] fixes: one bad course must not skip a stretch, since progress only
+            // goes forward.
+            val passCourse = course?.takeIf { cornerQuiet && !trackRide && (speedMps ?: 0.0) >= HEADING_MIN_MPS }
+            val byPass = passCourse?.let { projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course, passCourseDeg = it) }
+            val jumps = byPass != null && kotlin.math.abs(byPass.first - plain.first) > 1.0 && byPass.first - state.traveledM > JUMP_COURSE_M
+            passHits = if (jumps) state.passHits + 1 else 0
+            val (wM, wD) = when {
+                byPass == null -> plain
+                jumps && passHits < againstPassFixes() -> plain
+                else -> byPass
+            }
             if (wD <= ON_ROUTE_M && state.traveledM <= total) {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
@@ -510,7 +542,20 @@ object NavEngine {
                 kotlin.math.abs(((bearingDeg!! - rb + 540.0) % 360.0) - 180.0) <= STRAIGHT_ON_DEG
             } == true && against(minOf(total, traveled + HEADING_NEAR_M)) == true &&
             aheadAlong(RouteProjection.pointAt(route.polyline, cum, traveled), loc, behindBearing!!) >= STRAIGHT_AHEAD_SHARE * offDist
+        // A DRIVE THAT STARTED OFF ITS LINE (a parking lot, a driveway) has not reached the route
+        // yet: no hits, so no "Rerouting", until it is on the line moving its way, or has gone
+        // another way ([StartJoin]). A car leaving a lot drives its aisles every way at once.
+        val withLine = bearingDeg != null && (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) && against(traveled) == false
+        val offLineDeg = if (bearingDeg != null && (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps)) {
+            routeBearingAt(route.polyline, cum, traveled)?.let { rb -> kotlin.math.abs(((bearingDeg - rb + 540.0) % 360.0) - 180.0) }
+        } else null
+        val joined = if (!state.joinPending) state else StartJoin.next(
+            state, offDist, accuracyM, withLine, speedMps, route.polyline.firstOrNull()?.let { loc.distanceTo(it) } ?: 0.0,
+            offLineDeg = offLineDeg, corridorM = offRouteM,
+        )
+        val joinPending = joined.joinPending
         val offHits = when {
+            joinPending -> 0
             offDist <= offRouteM && !headingOff && !(straightPast && offDist > offRouteM * 0.25) -> 0
             !moving && offDist <= farOffM -> state.offRouteHits
             // Moving AND unambiguously far: no jitter reaches the far distance at speed, so escalate -
@@ -890,7 +935,9 @@ object NavEngine {
                     // three more times in declining counts (real-drive report, 2026-07-17).
                     (target.type != ManeuverType.MERGE || slot == 1)
             }
-            if (due.isNotEmpty()) {
+            // A roundabout's or U-turn's late far line waits for its near line ([farNearHold]).
+            val holdFar = due.isNotEmpty() && due.last().index == 0 && farNearHold(maneuvers, idxCur, cornerQuiet, trackRide, dtn, bands, v)
+            if (due.isNotEmpty() && !holdFar) {
                 val firstForStep = spoken.isEmpty()
                 val spokenBefore = spoken
                 val marks = chainMarks()
@@ -1119,7 +1166,9 @@ object NavEngine {
             val toStop = stop.atM - traveled
             if (toStop <= nearM && toStop > ARRIVE_RADIUS_M * 2) {
                 val sayM = (if (toStop >= nearM * 0.85) nearM else round10(toStop)).coerceAtLeast(10.0)
-                events += NavEvent.Speak(nav().inThen(spokenDistance(sayM, imperial), nav().stopAhead(stop.label, stopLeft)))
+                // The stop's name opens the line and keeps its capital; "your stop" does not.
+                val cue = nav().stopAhead(stop.label, stopLeft)
+                events += NavEvent.Speak(if (stop.label.isBlank()) nav().inThen(spokenDistance(sayM, imperial), cue) else nav().inThenName(spokenDistance(sayM, imperial), cue))
                 stopCuedAt = stop.atM
             }
         }
@@ -1154,6 +1203,14 @@ object NavEngine {
             stillFixes = stillFixes,
             endOffLine = endOffLine,
             endOffFixes = endOffFixes,
+            joinPending = joinPending,
+            joinFixes = joined.joinFixes,
+            joinOffM = joined.joinOffM,
+            joinStartM = joined.joinStartM,
+            joinJudged = joined.joinJudged,
+            joinOnStreet = joined.joinOnStreet,
+            joinWrong = joined.joinWrong,
+            passHits = passHits,
             chainedStep = if (chainedNow) chainedIdx else state.chainedStep,
             continuedStep = continuedStep,
             startContinue = startContinue,
@@ -1187,6 +1244,16 @@ object NavEngine {
     private const val SIDE_MIN_OFF_M = 5.0
     /** The line is read this far either side of the stop's mark for the side test. */
     private const val SIDE_SPAN_M = 25.0
+    /** A destination within this many degrees of straight on past the end of the line is ahead,
+     *  not on a side ([aheadAngle], dial `arriveAheadDeg`). */
+    const val ARRIVE_AHEAD_DEG = 35.0
+    /** A side the router gave is taken away only within this many degrees of straight on
+     *  ([aheadAngle], dial `arriveAheadRouterDeg`): the router read it against its own line. */
+    const val ARRIVE_AHEAD_ROUTER_DEG = 20.0
+    /** The routes whose line is the router's own, so a side on their arrive step was read against it. */
+    private val ROUTER_OWN_LINE = setOf(RouteSource.OSRM, RouteSource.OSRM_VIA_SNAP, RouteSource.VALHALLA, RouteSource.OBF, RouteSource.GRAPHHOPPER)
+    /** Straight on past the end of the line is its direction over this last stretch ([aheadAngle]). */
+    private const val ARRIVE_DIR_M = 8.0
     /** More bend than this through the mark and the side is not said (a corner, a U-turn). */
     private const val SIDE_MAX_BEND_DEG = 45.0
     /** A trip that ends this close past its last turn, on a way with no name, ends down a driveway
@@ -1212,6 +1279,29 @@ object NavEngine {
      *  an exit, a fork or a keep, at any speed. U-turns, roundabouts and merges keep their own. */
     internal fun driveQuiet(ms: List<Maneuver>, i: Int): Boolean =
         i in ms.indices && (ms[i].type in TOWN_TURN_TYPES || (SpokenDetail.exitLike(ms[i].type) && ms[i].type != ManeuverType.UTURN))
+
+    /**
+     * On a drive, whether step [i]'s far line, due [dtn] meters out, waits for its near line: the
+     * step is a roundabout or a U-turn, whose near line keeps its distance, and the car would reach
+     * the near band (the second of [bands]) under [VoiceDials.farNearGapS] seconds from here at
+     * [v], or at [TOWN_PACE_MPS] when slower. Said both, the two lines had the same words and
+     * distances a few seconds apart: "In 800 feet, at the roundabout, take the 1st exit" and 9 s
+     * later "In 500 feet, at the roundabout, take the 1st exit". The near line is then the step's
+     * first, with its lanes. The pace is never under town speed: a car pulling away from the corner
+     * before the step reads slow on the fix the far line comes due, and at its own speed the gap
+     * looked long enough. Under [TOWN_PACE_MPS] the rule is the step's length against its bands,
+     * so [upcomingPrompts] prepares what [update] says at any town speed. This takes the place of
+     * [BAND_MERGE_S] for such a step, whose far line, rounded to 10 m, still left the near line to
+     * come.
+     */
+    internal fun farNearHold(ms: List<Maneuver>, i: Int, cornerQuiet: Boolean, trackRide: Boolean, dtn: Double, bands: List<Double>, v: Double): Boolean {
+        if (!cornerQuiet || trackRide || i !in ms.indices) return false
+        if (ms[i].type != ManeuverType.ROUNDABOUT && ms[i].type != ManeuverType.UTURN) return false
+        val gapS = VoiceDials.farNearGapS()
+        val near = bands.getOrNull(1) ?: return false
+        if (gapS <= 0.0 || near >= dtn) return false
+        return (dtn - near) / maxOf(v, TOWN_PACE_MPS) < gapS
+    }
 
     /** A fork or keep whose sign names places only, said as Google's two sentences: the head with
      *  its lanes, then "Follow signs for A and B" ([NavStrings.followSigns]). Null for any other
@@ -1464,6 +1554,11 @@ object NavEngine {
      *  quarters of a mile" from 29 m/s. Google said it 800 to 900 m out on the Sacramento fixture
      *  drive. */
     const val EXIT_FAR_M = 850.0
+    /** A drive's roundabout or U-turn whose near line would follow its far line within this many
+     *  seconds, at [TOWN_PACE_MPS] or the car's speed when faster, says the near line only
+     *  ([farNearHold], dial `farNearGapS`). In town that is a far line due less than 180 m before
+     *  the near band, which only a step shorter than its far band has: the bands are 250 m apart. */
+    const val FAR_NEAR_GAP_S = 12.0
     /** Where a freeway exit's two-mile line is said, meters before the exit ([earlyLine], dial
      *  `exitEarlyM`; two miles is 3219 m). Google said "In 2 miles" 3.1 to 3.2 km out. */
     const val EXIT_EARLY_M = 3200.0
@@ -1776,17 +1871,77 @@ object NavEngine {
     fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
         if (last.type != ManeuverType.ARRIVE || route.legs.isEmpty()) return route
+        // A destination mostly straight on past the end of the line (a store across its parking
+        // lot, a house at the end of the road) is ahead, whichever side the router gave.
+        // A side the router read against this very line stands unless the pin is clearly straight
+        // on ([arriveAheadRouterDeg]). On Google's line the arrive step can carry the open router's
+        // side, read at the end of its own line, another place in a lot.
+        val aheadDeg = dest?.let { aheadAngle(route, it) }
+        val ownSide = last.side != null && route.source in ROUTER_OWN_LINE
+        val cone = if (ownSide) arriveAheadRouterDeg() else arriveAheadDeg()
+        if (aheadDeg != null && aheadDeg < cone) return if (last.side == null) route else arriveSaying(route, null)
         val side = last.side ?: dest?.let { d ->
             val total = geomFor(route).cum.lastOrNull() ?: return route
             stopSide(route, d, total) ?: addressAt?.let { stopSide(route, it, total) }
         } ?: return route
         val said = side.takeUnless { drivewaySideContradicts(route, it) }
         if (said == last.side) return route
-        val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", said, null, null, null, null)
-        val arrive = last.copy(side = said, instruction = text, instructionNoRoad = text)
+        return arriveSaying(route, said)
+    }
+
+    /** [route] with its arrive step saying [side] ("left", "right" or null), in its words too. */
+    private fun arriveSaying(route: Route, side: String?): Route {
+        val last = route.maneuvers.last()
+        val text = app.vela.core.data.RouteGeometry.osrmPhrase("arrive", side, null, null, null, null)
+        val arrive = last.copy(side = side, instruction = text, instructionNoRoad = text)
         val leg = route.legs.last()
         return route.copy(legs = route.legs.dropLast(1) + leg.copy(maneuvers = leg.maneuvers.dropLast(1) + arrive))
     }
+
+    /**
+     * How far off straight on [dest] lies past the end of [route]'s line, in degrees, when it lies
+     * past the end and more than [SIDE_MIN_OFF_M] from it; null when it is beside or behind the
+     * end. Straight on is the chord over the line's last [ARRIVE_DIR_M]: the chord over the last
+     * 25 m, across a short stub into a driveway or a lot, put pins abeam of the end 30 to 40
+     * degrees ahead. When those meters bend more than [SIDE_MAX_BEND_DEG] at their middle (a stub
+     * shorter than them), there is no straight on to read: null.
+     */
+    internal fun aheadAngle(route: Route, dest: LatLng): Double? {
+        val poly = route.polyline
+        if (poly.size < 2) return null
+        val cum = geomFor(route).cum
+        val total = cum.last()
+        val p = RouteProjection.pointAt(poly, cum, total)
+        if (p.distanceTo(dest) < SIDE_MIN_OFF_M) return null
+        val m = RouteProjection.pointAt(poly, cum, (total - ARRIVE_DIR_M).coerceAtLeast(0.0))
+        val q = RouteProjection.pointAt(poly, cum, (total - ARRIVE_DIR_M / 2.0).coerceAtLeast(0.0))
+        val kx = 111_320.0 * cos(Math.toRadians(p.lat))
+        fun dx(u: LatLng, w: LatLng) = (w.lng - u.lng) * kx
+        fun dy(u: LatLng, w: LatLng) = (w.lat - u.lat) * 111_320.0
+        val hx = dx(m, p)
+        val hy = dy(m, p)
+        val len = hypot(hx, hy)
+        if (len < 3.0) return null
+        // A corner inside that last stretch (a stub shorter than it): no straight on to read.
+        if (hypot(dx(m, q), dy(m, q)) >= 1.0 && hypot(dx(q, p), dy(q, p)) >= 1.0) {
+            val bend = Math.toDegrees(kotlin.math.atan2(dx(m, q) * dy(q, p) - dy(m, q) * dx(q, p), dx(m, q) * dx(q, p) + dy(m, q) * dy(q, p)))
+            if (kotlin.math.abs(bend) > SIDE_MAX_BEND_DEG) return null
+        }
+        val px = dx(p, dest)
+        val py = dy(p, dest)
+        val ahead = (px * hx + py * hy) / len
+        if (ahead <= 0.0) return null
+        return Math.toDegrees(kotlin.math.atan2(kotlin.math.abs(hx * py - hy * px) / len, ahead))
+    }
+
+    /** [ARRIVE_AHEAD_ROUTER_DEG], dial `arriveAheadRouterDeg`: 0 keeps every side a router gave,
+     *  else up to [arriveAheadDeg]. */
+    internal fun arriveAheadRouterDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("arriveAheadRouterDeg", ARRIVE_AHEAD_ROUTER_DEG).takeIf { it.isFinite() }?.coerceIn(0.0, arriveAheadDeg()) ?: ARRIVE_AHEAD_ROUTER_DEG
+
+    /** [ARRIVE_AHEAD_DEG], dial `arriveAheadDeg`: 0 turns the rule off, else up to 80. */
+    internal fun arriveAheadDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("arriveAheadDeg", ARRIVE_AHEAD_DEG).takeIf { it.isFinite() }?.coerceIn(0.0, 80.0) ?: ARRIVE_AHEAD_DEG
 
     /** The turns that can take a trip off its street into a driveway for [endsDownDriveway]. */
     private val DRIVEWAY_TURNS = setOf(
@@ -2061,6 +2216,7 @@ object NavEngine {
                 fun at(d: Double) {
                     val due = bands.withIndex().filter { (slot, b) -> d <= b && slot !in sp && (m.type != ManeuverType.MERGE || slot == 1) }
                     if (due.isEmpty()) return
+                    if (due.last().index == 0 && farNearHold(ms, i, cornerQuiet, trackRide, d, bands, speedMps)) return
                     val first = sp.isEmpty()
                     sp += due.map { it.index }
                     val sayM = sayAt(d, due.last().value)
@@ -2539,6 +2695,9 @@ object NavEngine {
         // 10 m off, won the window, progress jumped 346 m and the drive rerouted on the ramp it
         // was told to take, against a road it was not on (user drive 2026-12-02).
         courseDeg: Double? = null,
+        // The course the against-pass rule reads ([AGAINST_PASS_M]): a drive's, at the heading
+        // term's speed (stepUpdate). Null leaves every pass scored alike.
+        passCourseDeg: Double? = null,
     ): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
@@ -2546,6 +2705,8 @@ object NavEngine {
         var bestAlong = loM.coerceIn(0.0, total)
         val mPerDegLat = 111_320.0
         val mPerDegLng = 111_320.0 * cos(Math.toRadians(p.lat))
+        // A pass the other way of a road the route drives twice scores worse ([AGAINST_PASS_M]).
+        val againstM = if (passCourseDeg != null && anchorM != null) againstPassM() else 0.0
         for (i in 0 until path.size - 1) {
             if (cum[i + 1] < loM || cum[i] > hiM) continue // segment entirely outside the window
             if (cum[i] >= capM) continue
@@ -2561,15 +2722,17 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
-            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0) {
+            fun offOf(c: Double?) = if (c != null && len2 >= 4.0) {
                 val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
-                if (kotlin.math.abs(((courseDeg - segDeg + 540.0) % 360.0) - 180.0) > JUMP_COURSE_DEG) continue
-            }
+                kotlin.math.abs(((c - segDeg + 540.0) % 360.0) - 180.0)
+            } else 0.0
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0 && offOf(courseDeg) > JUMP_COURSE_DEG) continue
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on
             // lies on itself inside it.
-            val score = if (anchorM == null) d else d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)
+            val score = (if (anchorM == null) d else d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)) +
+                (if (againstM > 0.0 && offOf(passCourseDeg) > AGAINST_PASS_DEG) againstM else 0.0)
             if (score < bestScore) {
                 bestScore = score
                 bestD = d
@@ -2578,6 +2741,14 @@ object NavEngine {
         }
         return bestAlong to bestD
     }
+
+    /** [AGAINST_PASS_FIXES], dial `againstPassFixes`: 1 to 5. */
+    internal fun againstPassFixes(): Int =
+        app.vela.core.config.CalibrationStore.latest.tune("againstPassFixes", AGAINST_PASS_FIXES.toDouble()).takeIf { it.isFinite() }?.toInt()?.coerceIn(1, 2) ?: AGAINST_PASS_FIXES
+
+    /** [AGAINST_PASS_M], dial `againstPassM`: 0 turns the rule off, else up to 100. */
+    internal fun againstPassM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("againstPassM", AGAINST_PASS_M).takeIf { it.isFinite() }?.coerceIn(0.0, 100.0) ?: AGAINST_PASS_M
 
     /** Global projection of [p] onto [path], scored by perpendicular distance PLUS a small
      *  penalty (2 cm per meter) of along-route distance from [anchorM] — so where the route

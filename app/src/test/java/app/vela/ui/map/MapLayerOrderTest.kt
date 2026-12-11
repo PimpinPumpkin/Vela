@@ -343,6 +343,7 @@ class MapLayerOrderTest {
             m.place(L(id, if (id.endsWith("head") || id.endsWith("head-edge")) "symbol" else "line"), slot)
             if (slot is MapLayerOrder.Slot.Above) slot = MapLayerOrder.Slot.Above(id)
         }
+        m.place(L(MapLayerOrder.CAR_SHIELDS, "symbol"), slot)
         for (id in MapLayerOrder.CAR_MARKS) m.top(id, if (id.endsWith("dots") || id.startsWith("vela-car-dest")) "circle" else "symbol")
         return m.ids()
     }
@@ -350,7 +351,7 @@ class MapLayerOrderTest {
     @Test fun `the car map's style agrees with the table, apart from what KNOWN lists`() {
         for ((look, layers) in looks) {
             val ids = carStack(look, layers)
-            assertTrue("car $look: the live map's layers missing", ids.containsAll(MapLayerOrder.CAR_ROUTE + MapLayerOrder.CAR_ARROWS + MapLayerOrder.CAR_MARKS))
+            assertTrue("car $look: the live map's layers missing", ids.containsAll(MapLayerOrder.CAR_ROUTE + MapLayerOrder.CAR_ARROWS + MapLayerOrder.CAR_SHIELDS + MapLayerOrder.CAR_MARKS))
             val report = MapLayerOrder.check(ids)
             assertTrue("car $look: in no group: ${report.unknown}", report.unknown.isEmpty())
             val problems = report.groupPairs().filter { (pair, _) ->

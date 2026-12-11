@@ -186,6 +186,9 @@ out at a crawl.
   Follow signs for Sacramento and South Lake Tahoe". A fork toward a route keeps it in the line.
 - A turn with no street name right after a short ramp is the ramp splitting, said "Keep right"
   or "Keep left", not "Turn right".
+- With the dial `towardJoin` on, Vela's own voice pauses briefly before a sign's "toward",
+  inside one phrase. Said as a phrase of its own, "toward" lost its first sound and was heard as
+  "Ford" (SPEC 9.1 has the counts).
 - In English an approach repeat for the same step drops the sign's "toward ..." tail. The line
   at a ramp, fork or keep names the first route on its sign again ("Keep right toward US
   50 East"), because that is where the choice is made and the banner shows it.
@@ -214,6 +217,14 @@ out at a crawl.
   approach says "You will arrive at your destination" and the arrival is "You have arrived". On
   a drive a destination within 150 m of the last turn is said on that turn's near line instead:
   "Turn right onto Kadema Drive. Then your destination will be on the left."
+- A destination that lies ahead past the end of the line, within 35 degrees of straight on (a
+  store whose door is across its parking lot), has no side: the approach says "You will arrive at
+  your destination" and the arrival "You have arrived". Straight on is the way the line runs over
+  its last 8 m, so a pin beside the end of a short lane into a lot is still on its side; when
+  those 8 m turn a corner, the rule stays out of it. A place beside the end of the line, such as a shop beside the last aisle of a lot,
+  keeps its side. A side the router read on its own line goes only within 20 degrees, so a house a
+  little past the end of a street stays on its side (dials `arriveAheadDeg`,
+  `arriveAheadRouterDeg`).
 - A trip that ends up a driveway (its last turn onto a way with no name or number, at most 150 m
   from the end) says no side when the side would be against the turn: read from the driveway's
   end it places the house against the driveway, while the driver hears it on the street as the
@@ -238,7 +249,12 @@ out at a crawl.
   when it carries what follows the roundabout, such as the next roundabout. A roundabout just
   after a town turn is that turn's "then" and has its own approach line after the corner, and
   nothing at its entry. Its own exit step right after the entry says nothing and is never the
-  "then" of a chained line.
+  "then" of a chained line. On a drive a roundabout or U-turn close after the step before it,
+  whose far prompt would come less than 12 s before its near one, says only the near one: both
+  carry the distance, and "In 800 feet, at the roundabout, take the 1st exit" followed 9 s later
+  by "In 500 feet, at the roundabout, take the 1st exit" said nothing new. The seconds are counted
+  at town speed at least, so a car pulling away from the corner before it is judged as it will be
+  going (dial `farNearGapS`).
 - Two steps close together are said on one line ("Keep left, then keep right").
   The second one's own line at its turn is left out when it would come within 5 seconds and say
   the same words; it still buzzes.
@@ -270,6 +286,11 @@ Off, it says "Turn left" where it would say "Turn left onto Maple Street". Nothi
 changes. The nameless form comes from the same per-language template with the road left out, so
 the word order stays right. Google's short steps have no template, so the voice keeps their full
 text.
+
+In English a line with a distance is one sentence: "In 500 feet, turn right onto Elm Street", "In
+500 feet, at the roundabout, take the 2nd exit". Only the words a line opens with ("Turn", "Take",
+"At", "Your" and the like) lose their capital, so a stop's name or a route number at the start
+keeps it: "In 500 feet, Davis Food Co-op will be on your right" (dial `lowerAfterDistance`).
 
 The directions name an Interstate or a named freeway by its number, as Google's do ("Merge onto
 I 80"), and a US or state route through a town by its street name
@@ -451,6 +472,12 @@ Each fix changes a hit count:
   Past the corner the fix projects onto the corner, where the road behind runs the car's way, so
   the heading rule above cannot see it; this rule reroutes about two fixes after the corner. A
   turn taken late from a stop has already swung more than 12 degrees and does not count.
+- A route can drive a road twice, out and back after a U-turn ahead. A car that turns round early
+  and drives the way of the pass back is on that pass, not driving against the pass out: on a
+  drive at 5 m/s or more, a pass of the line that runs against the car's course counts 20 m
+  farther off than it is, and a jump ahead to the pass back is taken on its second fix in a row,
+  so one course reading turned round skips nothing (dials `againstPassM`, `againstPassFixes`). A
+  road the route drives only once has no other pass, so turning round on it still counts.
 - Off the route, until a new route lands, the map draws the car where it is, the way it does with
   no route, and the camera keeps its angle. When a route is back the arrow takes it from the fix
   already in hand, so the
@@ -458,7 +485,8 @@ Each fix changes a hit count:
   points, and the arrow from the car's course, rather than jumping back to where they pointed
   before the reroute.
 - Stationary: the count holds, unless the fix is past the far distance. A red light cannot cause
-  a reroute. Creeping out of a parking lot still can.
+  a reroute. Creeping out of a parking lot still can, unless the drive started there (see
+  Rerouting below).
 
 ### Rerouting
 
@@ -478,6 +506,32 @@ car moved off or from an old fix, plans again from where the car is before sayin
 is no chime and no "Rerouting": the drive opens with the new route's first instruction, the way
 Google's Start does. A pause or a stops edit drops that replan, and the stops edit plans again
 itself, so the drive is never left silent.
+
+A drive started in a parking lot or up a driveway, more than 20 m from the route's line, is on
+its way to the route, not off it (`StartJoin`). Until the car is on the line moving its way,
+nothing counts as off route: no "Rerouting" while it winds through the aisles, which go every way
+at once, or while it waits at the exit to turn out. The usual rules come back once it is on the
+line, on the street at 5 m/s or more for two fixes whichever way it points (the wrong way along
+the route's own street is a wrong way, not a lot), or once it has clearly gone another way: 90
+seconds without reaching it, 300 m farther from where the route starts than where it started, or
+40 m farther from the line than it had come at 8 m/s (18 mph) or more, or 90 m farther at any
+speed. A car started on the street itself, or already rolling at road speed, is on its route
+from the first fix, so one pointing the wrong way is rerouted as before; a first fix too wide to
+place (over 20 m) decides nothing, so a car at the curb is not taken for one in a lot, and only
+the first five fixes are taken as where the car started. A car driving the other way along a
+road beside the route's street, inside the off-route corridor at 5 m/s or more, is on a wrong way
+after two fixes; a lot's exit lane meets the street square on and does not count. Each number is
+a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps`,
+`startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`, `startJoinFirstFixes`,
+`startJoinWrongFixes`, `startJoinWrongDeg`).
+
+Until the car has been on its route, a reroute in the first 100 fixes or so is a quiet replan, as
+for a start far from the route: no chime, no "Rerouting" and no buzz. The new route opens the way
+a rolling start does: "Continue on" the road, or the next turn with its distance, never the
+drive's opener again. A car already rolling when Start was pressed, on a road away from a route
+planned a moment before, gets its new route without being told it is rerouting. A start gets one
+such replan, with no fresh grace: a car still off the route it gave hears "Rerouting" next. Once
+it has been on the route, leaving it says "Rerouting" (dial `startQuiet`).
 
 Going off route asks for a reroute. `NavSession.rerouteGate` decides whether it starts:
 

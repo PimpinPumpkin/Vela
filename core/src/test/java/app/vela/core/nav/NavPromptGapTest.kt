@@ -43,7 +43,7 @@ class NavPromptGapTest {
         val (s1, e1) = NavEngine.update(route, state, north(b, -170.0), speedMps = 13.0)
         state = s1
         assertEquals(1, spoken(e1).size)
-        assertTrue(spoken(e1)[0].text, spoken(e1)[0].text.startsWith("In 170 meters, Turn left"))
+        assertTrue(spoken(e1)[0].text, spoken(e1)[0].text.startsWith("In 170 meters, turn left"))
         // 150 m, the near band, 1.5 s later: nothing, the line just said covers it.
         val (s2, e2) = NavEngine.update(route, state, north(b, -150.0), speedMps = 13.0)
         state = s2

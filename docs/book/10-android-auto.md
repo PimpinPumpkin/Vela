@@ -168,6 +168,11 @@ Back on the map the host builds a new surface and the map draws again.
 The live map draws the route, the turn arrows, the destination and the lights and stop signs as
 style layers, so they move with the map in the same frame:
 
+- The line is the phone's drawn line: the open map's roads where the route follows them, and
+  Google's line moved onto the roads' middle elsewhere
+  ([chapter 5](05-routing.md#joining-the-pieces)). Guidance still runs on the router's line, and
+  its progress, the traffic colors and the turn arrows are carried onto the drawn one by the
+  ratio of the two lengths, as on the phone.
 - The line ends under the arrow. The road already driven follows the phone's "Road behind you":
   off, the default, it disappears behind the car, as on the phone and on Google's car map; on, it
   stays gray. Moving that cut every frame is a paint change on a 400 m piece of the line, not new
@@ -185,7 +190,11 @@ style layers, so they move with the map in the same frame:
   `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
   under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of its
   arrow. Settings > Navigation "Turn arrows" turns them off here too.
-- From zoom 13.5, lights and stop signs as the phone's glyphs, sized to the screen and the zoom,
+- During a drive, the driven road's number along the route, one a mile apart, as the phone draws
+  it. The basemap's own road numbers are off in a drive: every numbered road in view carried them,
+  the other carriageway's too, and the tilted map packed them together toward the horizon. With
+  no route they show, twice as far apart as the style has them.
+- From zoom 13.5, lights and stop signs as the phone's glyphs, sized by the car's density and the zoom,
   and dots for level crossings, speed humps and cameras. With no route, the plate cameras in view
   when "Surveillance cameras" is on, read for an area larger than the view and read again as the
   view leaves it, as the phone's map does.
@@ -195,14 +204,17 @@ result pins and one credit line, `© OpenStreetMap`, are a view over the map, pa
 canvas code the snapshots use. The library's own logo and attribution are off. The limit sign
 shows while navigating and on the map-only landing, and the speed badge beside it when "Your
 speed on the car screen" is on, unless Settings > Navigation "Show speed and speed limit" is off.
-Both scale with the screen.
+All of them are sized by the car's density ([Framing and following](#framing-and-following)).
 
 The map moves on a frame loop that runs only while something moves: the car, an easing camera,
 a fling. A parked car, or a map left alone, draws nothing. The easing is the snapshot loop's, a
 share of the gap per 70 ms tick, taken in time so that a 60 Hz frame follows the same curve. A
 jump, such as a zoom button, recenter or a new preview, glides over 350 ms instead of snapping.
 The map runs at the car display's rate, at most 60 frames a second, and at 30 while the phone is
-hot.
+hot. That display is Vela's own, made on the host's surface, and it reports 60 Hz whatever the
+host sends the car. Gearslip over Wi-Fi sends 30 frames a second, so a map drawn at 55 reaches
+the car unevenly. Nothing an app can read tells such a host apart, so the `carFrameCap` dial
+([SPEC 11.5](../../SPEC.md)) holds the map to a lower rate when set, and is unset by default.
 
 If the live map cannot draw, the rest of the session uses snapshots: when building it throws, when
 it has drawn no frame six seconds after it started (longer while the style still loads), or when
@@ -232,6 +244,12 @@ to the track. The map screen's saved state is kept for its return, and the map
 itself loads again as at a launch, when the car disconnects or on "Show map here". That choice
 lasts for the session (`CarBridge.session` counts them). With the map screen gone, the drive's
 keep-screen-on flag goes too, and the phone's screen times out as usual.
+
+Vela opens no mini map while a car is connected, but one opened by the drive before the car
+connected stays open. The whole card does not fit that window, and a tap on it reaches the
+system's window controls, never the card's button. So there the card is compact: the car glyph,
+then the next turn's glyph, its distance and the road it enters, as the mini map names it, with no
+button. Opening the window brings back the whole card.
 
 On a Pixel 4a through the Desktop Head Unit, on a demo drive from Davis to Sacramento with the
 phone's screen on, the car's live map held a median 57 frames a second with the card up, against
@@ -329,9 +347,21 @@ the view is framed again. The preview frames every route offered, not the picked
 and only while its screen is up: Android Auto calls the route list's selection listener after
 the drive screen has replaced the preview, and acting on it would keep the drive and its arrival
 in the preview's framing.
-Following again, the map takes back the zoom it had before the framing. The speed badge and the
-credit go in the stable area, because on a tall screen the map buttons stack
-over a corner of the visible area. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
+Following again, the map takes back the zoom it had before the framing. The speed badge, the road
+pill and the credit go in the part of the stable area that is visible now. The stable area keeps
+them off the map buttons, which on a tall screen stack over a corner of the visible area; the
+visible part of it keeps them off a host's cards, since Gearslip keeps its card column inside
+the stable area. The credit goes in the bottom left and is drawn last, and the badge and the pill
+move up off it.
+
+What Vela draws over the map (the arrow, the road pill, the limit sign and speed badge, the
+result pins and destination, the time bubbles, the light and stop-sign glyphs and the credit)
+has one size rule, `CarScale`: 0.6 times the surface's density, the way the host's own cards
+follow it. A host that lends a 120 dpi surface gets them at three quarters of their 160 dpi size,
+as its cards are. At one density the screen's size changes nothing, except that a screen under
+480 dp on its short side takes them smaller in proportion. At 160 dpi the pill and the limit
+sign come out near Google's. The route line, its turn arrows and the map itself stay in surface
+pixels. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
 zoom 0). The 256 px figure doubles the offset and drops the arrow off the bottom edge.
 
 The view is heading-up when it follows the car: during a drive, on the map-only landing parked
@@ -339,7 +369,9 @@ or moving, and with no route elsewhere once the smoothed speed passes `DRIVE_LAT
 with a course known. The latch holds through a red light and lets go when the follow ends.
 Heading-up, the camera turns onto the arrow's heading, tilts to 55 degrees and puts the arrow
 `PUCK_DOWN` (0.86) of the way down, about where Google Maps keeps its car, so more road shows
-ahead. On the list card, after a pan, with the phone's "Keep north up" on, and with no route
+ahead. In a drive on a short screen the arrow rises just enough to leave the road pill room
+under it, never above 0.80 of the way down, where Google's car sits on an 800 by 480 screen.
+On the list card, after a pan, with the phone's "Keep north up" on, and with no route
 while its "Turn the map as you drive" is off, the view is north up, flat and centered on the
 arrow, which still turns with the car. The camera's bearing and tilt ease in, so the switch rotates the map rather than
 snapping it.
@@ -349,9 +381,11 @@ too low. `CarFraming.targetOffset` solves MapLibre's perspective for the ground 
 the arrow on the wanted row, from the camera's distance to its target (half the height over the
 tangent of half the field of view, 36.87 degrees).
 
-The arrow is the phone's puck bitmap, an eighth of the screen's short side times the Arrow size
-setting. On the tilted drive map it lies on the road, squashed by the tilt as the phone's arrow
-is. It rides the phone's between-fix estimator (`FollowEstimator`) and snaps to the route
+The arrow is the phone's puck bitmap, sized like the rest of the overlays (above) times the
+Arrow size setting. On the tilted drive map it lies on the road, squashed by the tilt as the phone's arrow
+is. The car, UFO, pirate ship and duck icons are the phone's 3D models instead, drawn from the
+camera's tilt and the heading, so they stand on the road as on the phone rather than lie flat on
+it. It rides the phone's between-fix estimator (`FollowEstimator`) and snaps to the route
 when a fix is within `SNAP_MAX_M` (40 m) of it. Heading is the GPS course when you move faster
 than `STOPPED_MPS` (1 m/s) and the bearing accuracy is 45 degrees or better; a fix wider than
 30 m counts its course only from 3 m/s. Otherwise, while moving or before any heading is known,
@@ -406,6 +440,13 @@ palettes do not each set what the other sets: the night palettes color every lab
 and the day palette leaves Liberty's own. So the renderer reads the style's paint before the
 first palette (`PaletteBaseline`) and puts it back before every later one, and a day map after a
 night one looks as a day map loaded fresh.
+
+### Language
+
+The car screen's text is in the language picked in Vela, whatever the head unit's is. The car context
+takes the head unit's configuration, language included, so car text is read from the app's own
+resources (`CarContext.appString`). A language picked on the phone while the car is connected
+redraws the screen on top in it ([SPEC 9.4](../../SPEC.md#94-interface-language)).
 
 ### The screens
 
@@ -509,8 +550,11 @@ session's place list is not allowed on that display and crashes the app there.
   at 75 mph). The turn after it shows as "then" only by the phone's rule (`thenShown`): it follows
   within 500 m and the first turn is within that same distance. After a roundabout it is the turn
   past the roundabout's own exit step, which would read as a second roundabout. The road you are
-  on is a pill at the bottom of the car map, by the phone pill's rule. Where it would touch the
-  arrow it moves to the side of the arrow with more room. On a narrow map the pill makes room for
+  on is a pill at the bottom of the car map, under the arrow, by the phone pill's rule; Google's
+  car screen names the road under its car the same way. It sits level with the speed badge where
+  the arrow leaves room, and on a short screen drops toward the bottom edge while the arrow rises
+  a little. Only where that still does not fit (a map under about 340 px tall at 160 dpi with the
+  normal arrow, more with a larger one) does it move to the side of the arrow with more room. On a narrow map the pill makes room for
   a whole route number or leaves it out ([SPEC section 10.6](../../SPEC.md#106-android-auto)).
   Road names on the card are abbreviated as on the phone's pill ("Rhode Island Ave NE"); "Road numbers first" applies here too.
 - The card is Google's car teal (`TURN_CARD`). The host draws an app's card color about 20% darker,

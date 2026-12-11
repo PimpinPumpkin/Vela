@@ -68,6 +68,16 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
             onCheckedChange = { app.vela.ui.OpenNowDefault.set(context, it) },
             hint = stringResource(R.string.settings_open_now_default_hint),
         )
+        // The Open now filter also keeps a place that opens within the window (#1027).
+        if (app.vela.ui.OpenNowDefault.soonOffered()) {
+            val soonMin = app.vela.ui.OpenNowDefault.windowMinutes()
+            ToggleRow(
+                label = stringResource(R.string.settings_open_soon),
+                checked = app.vela.ui.OpenNowDefault.soon.value,
+                onCheckedChange = { app.vela.ui.OpenNowDefault.setSoon(context, it) },
+                hint = androidx.compose.ui.res.pluralStringResource(R.plurals.settings_open_soon_hint, soonMin, soonMin),
+            )
+        }
         ToggleRow(
             label = stringResource(R.string.settings_result_tap_zoom),
             checked = app.vela.ui.ResultTapZoom.on.value,

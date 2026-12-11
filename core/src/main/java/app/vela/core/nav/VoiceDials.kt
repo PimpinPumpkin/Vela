@@ -35,6 +35,12 @@ object VoiceDials {
      *  lines ([NavEngine.update]). Dial `lookPastQuiet`, a switch, on by default. */
     fun lookPastQuiet(c: Calibration = CalibrationStore.latest): Boolean = c.dial("lookPastQuiet", 1.0) >= 0.5
 
+    /** On a drive, a roundabout's or U-turn's far line that would come less than this many
+     *  seconds before its near line is not said; the near line is the step's first
+     *  ([NavEngine.farNearHold]). Dial `farNearGapS`: 0 turns the rule off, else 1 to 30. */
+    fun farNearGapS(c: Calibration = CalibrationStore.latest): Double =
+        c.dial("farNearGapS", NavEngine.FAR_NEAR_GAP_S).let { if (it <= 0.0) 0.0 else it.coerceIn(1.0, 30.0) }
+
     /** The farthest out a freeway exit's first approach line comes, in meters. Dial `exitFarM`: 0
      *  turns the rule off (the speed's far band, held), else 400 to [NavEngine.FAR_HOLD_MAX_M]. */
     fun exitFarM(c: Calibration = CalibrationStore.latest): Double =

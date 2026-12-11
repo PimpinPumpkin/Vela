@@ -967,7 +967,7 @@ internal class NavController(
                 fun swapTo(seg: Int, at: Int) {
                     if (live || seg <= curSeg || !replayOwnsNav) return
                     val chime = (curSeg + 1..seg).any { (segments.getOrNull(it)?.reason ?: "reroute") == "reroute" } && at >= startAt
-                    segments.getOrNull(seg)?.let { navSession.replaySetRoute(it.route, chime = chime) }
+                    segments.getOrNull(seg)?.let { navSession.replaySetRoute(it.route, chime = chime, startReplan = it.reason == "start-replan") }
                     curSeg = seg
                 }
                 // The paced stream: every fix, and in an exact file each dead-reckoned input at its
