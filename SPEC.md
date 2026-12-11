@@ -11974,7 +11974,7 @@ carries `<prefix>-arm64.apk`, `-armv7.apk`, `-x86.apk`, `-x86_64.apk` and `<pref
   `armv7` as the Android chip names; an older Obtainium shows every file, the all-in-one first.
   Its x86 match also takes `x86_64` names, so a 32-bit x86 phone may be offered the x86_64 file.
 - The single APK leaves out Cronet's x86 libraries (108.4 MB). A per-chip build keeps them:
-  arm64 68.7 MB, armv7 27.4, x86 33.1, x86_64 34.6, all-in-one 118.2 (v0.5.3222).
+  arm64 68.8 MB, armv7 27.4, x86 33.2, x86_64 34.6, all-in-one 118.3 (v0.5.3222).
 
 #### In-app updater
 
