@@ -19,12 +19,12 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   names show, what a place page loads.
 - Navigation: the screen during a drive (kept on, over the lock screen, woken before turns),
   route picker, tolls (a transponder, a warning before a route with tolls), turn arrows,
-  road-ahead bar, the arrow, the road name and the route line's thickness, speed limit (and
-  upcoming speed limit changes) and its warnings (over the limit, a sharp drop ahead), lane
-  guidance on the car screen, road numbers first, map keys, faster routes taken automatically
-  (the least saving, and whether smaller ones are still offered), what a link from another app
-  does, bridge openings, cameras ([chapter 3](03-cameras.md)) and FreeFused
-  ([chapter 4](04-navigation.md)).
+  road-ahead bar, the written directions on the turn card, the arrow, the road name and the
+  route line's thickness, speed limit (and upcoming speed limit changes) and its warnings (over
+  the limit, a sharp drop ahead), lane guidance on the car screen, road numbers first, map keys,
+  faster routes taken automatically (the least saving, and whether smaller ones are still
+  offered), what a link from another app does, bridge openings, cameras
+  ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
 - Voice: spoken directions, street names, the voice library, speed and volume.
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
   "Include places opening soon", whether a tapped result pin zooms in

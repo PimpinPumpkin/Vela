@@ -659,6 +659,9 @@ Each says what a check would look at. Take one off the list when it has been see
   `LimitDrops.nextChange`, `CarBridge.upcomingSpeedLimit`; SPEC 4.7, 10.6): unit-tested only.
   Not yet driven on a road or head unit to verify the badge layout and car road-name pill
   clearance.
+- Written directions on the turn card off (#1008): on a phone drive, the card with the arrow, distance,
+  shields and lanes alone, the "Then" tab with its arrow alone, an arrival, a roundabout, and
+  TalkBack reading each arrow.
 
 #### Position and the dot
 
