@@ -917,6 +917,10 @@ Each says what a check would look at. Take one off the list when it has been see
 - The project's links from one place (`VelaLinks`, SPEC 11.4): no `links` push yet, so a move has
   not been rehearsed.
 - The remote limits of the open services (SPEC 11, Community services): no bundle sets any yet.
+- Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
+  row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
+  phone with Google's verifier, where the notice should come on its own, nor after an update
+  Android really blocked.
 
 #### Parking
 
@@ -979,6 +983,11 @@ Found reading everything since 0.4.1912 and not fixed yet.
   Google's English names with the archive's local names. Over Tokyo on an English phone 38%
   link (65% under `hl=ja`), so open icons draw beside their Google twin. Options: run the
   ambient fan-out in the region's language, or bake a romanized name into the archive.
+- Why an update did not install (#1128). The updater hands the APK to the installer with
+  `ACTION_VIEW` and gets nothing back, so "The update didn't install" cannot tell Android's block
+  from a cancel. Installing through a `PackageInstaller` session would return the reason
+  (`EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`, Android 16 QPR2 and later). Whether Vela
+  registers with Google is open; the notice and the guide work either way.
 - Departure-time ETAs. Parked until someone captures one directions request from the Android
   Google Maps app with "Depart at" set. The history file lists what was tried.
 - Ideas from the October interface round, none built: a thumbnail or a review line on result

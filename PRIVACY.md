@@ -206,6 +206,9 @@ cell towers by asking a server run by the phone's maker or location service, is 
 until the GPS has a good fix and again when the GPS has had none for 5 seconds (indoors, in a
 tunnel). Vela sends your position to no one for this.
 
+**Google's install verifier.** Vela checks whether the phone has Google's developer verifier,
+to decide whether to show the "Keep Vela updating" notice. The answer stays on the phone.
+
 **Saving where you park (off by default).** With Settings > Map > "Save where I park" on, the
 phone works out where the car was left from the location fixes Vela already gets during a drive
 and keeps the spot on the phone, like the P button does. Nothing is sent anywhere. Its option
