@@ -1767,8 +1767,8 @@ class CarMapRenderer(
             // With no route, the plate cameras in view, as the phone's map shows them with no route.
             if (!state.navigating && preview == null) runCatching { drawPlatesInView(canvas, proj) }
             if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
-            runCatching { drawPuck(canvas, proj, camUsed, tiltUsed, here) }
             drawRouteBarIfOn(canvas, state)
+            runCatching { drawPuck(canvas, proj, camUsed, tiltUsed, here) }
             // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
             // "Show speed and speed limit" is off (issue #625).
             if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
@@ -1789,8 +1789,8 @@ class CarMapRenderer(
         val state = navSession.state.value
         if (!state.navigating && previewRoute != null) for (b in previewBubbles) runCatching { drawTimeBubble(canvas, proj, b) }
         if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
-        runCatching { drawPuck(canvas, proj, cam.bearing, cam.tilt, here) }
         drawRouteBarIfOn(canvas, state)
+        runCatching { drawPuck(canvas, proj, cam.bearing, cam.tilt, here) }
         if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
         if (state.navigating) runCatching { drawRoadName(canvas) }
         runCatching { drawAttribution(canvas) }
