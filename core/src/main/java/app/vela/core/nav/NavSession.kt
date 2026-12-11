@@ -91,6 +91,10 @@ class NavSession @Inject constructor(
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    // The voice says the drive's route's own Latin names (Route.roadNamesLatin) whatever screen is
+    // open: with none on the phone, nothing else hands them over.
+    init { voice.routeNameLatin = { _state.value.route?.roadNamesLatin.orEmpty() } }
+
     // Parked near the destination and walking off counts as arriving ([WalkAwayArrival]). The
     // flag says when the step sensor is wanted; the nav service runs it and calls [onWalkStep].
     private val walkAway = WalkAwayArrival()

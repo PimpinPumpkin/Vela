@@ -1280,7 +1280,8 @@ this, an exit whose ramp runs within `TIGHT_M` of the open route's freeway up to
 ramp got a stretch that began at the fork, and the exit itself was never said. The hybrid's own
 steps are checked the same way after the stitch:
 `Route.made` gets `gUnsaid=<n>` and the `VelaDirections` line the count of Google's exits,
-turns and keeps still with no step. `HybridRouteTest`.
+turns and keeps still with no step. `HybridRouteTest`. It gets `latin=<n>` too, the streets that
+took Google's Latin name (LineNamer, below), which `VelaSteps` lists at DEBUG.
 
 #### Steps for a stretch
 
@@ -1574,7 +1575,7 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   is no roundabout's: its words do not say "roundabout", take a numbered exit ("At Gatwick
   Interchange, take the 2nd exit onto M23", a roundabout named for its place) or leave a
   parking lot ("Exit the parking lot toward West St"). Switch `googleRingNotExit` leaves the last
-  two in; on the 20 world lines (`google_lines/world`) they were 7 of 44 exits, each a false
+  two in; on the world lines (`google_lines/world`) they were 7 of 44 exits, each a false
   one. The words before each name say what it is: after "exit" or "junction"
   the number, after "toward", "signs for" or "ramp to" a sign, after "for" or "onto" the road.
   Signs are written as the open router's are: route numbers, a colon, places ("I-5 N:
@@ -1639,6 +1640,30 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
     dropped, in lenient mode 1 curve dropped. The other 32 lines are unchanged. A Davis to El
     Macero reply outside the set also had a corner said twice ("Turn right", then "Turn right
     onto Mace Boulevard" 32 m on), now said once.
+- A street the map names in a script other than Latin takes Google's name for it as its Latin form
+  (`GoogleLatinNames`, switch `googleLatinNames`). Google's reply is `hl=en`, so where it names a
+  street it names it the way an English reader sees it. Google's steps whose street
+  (`StepName.road`) is in Latin letters only are placed on the route's line (within 40 m of it),
+  and the route's own steps at the sum of the step lengths before each. A step onto a street whose
+  name has a letter outside Latin pairs with the nearest such Google step from `BEFORE_M` (120 m,
+  dial `googleLatinBeforeM`) before it to `AFTER_M` (40 m, dial `googleLatinAfterM`) after it that
+  turns the same way or gives no side (a continue only with a step that bears), when no other step
+  is nearer that Google step: a bare turn at Google's corner keeps its name from a named turn
+  further on. Google puts a turn where it begins, at the start of a slip lane: on
+  `google_lines/world/riyadh-1` its "Turn right onto King Fahd Branch Rd" sits 82 m before the open
+  router's step and 92 m before the corner the tiles find. The pair goes into
+  `Route.roadNamesLatin` (9.2); the steps keep the map's name. Departures and arrivals are left
+  out: Google's first step names the street it heads toward ("Head toward Al Urubah Rd" where the
+  open router starts on "طريق العروبة"). A Google step that stays on its road ("Sharp left to stay
+  on X") counts only when the open router's street before the step is the same name. A silent name
+  change (`RoadRename`) pairs at its point with a Google step that gives no side or bears. A local
+  name Google calls two different things (case aside) is left out, and a name the route already has
+  (an obf route's `name:en`) keeps its form. It runs on every hybrid (`hybridOn`), on every route
+  `applyTraffic` puts on Google's times, and on a drive named whole from the tiles
+  (`LineNamer.name`); `StopLegs.join` keeps each leg's pairs. Of the stored lines only
+  `world/riyadh-1` pairs a name, one street, in both of `tileStepCensus`'s modes and in
+  `replayCapturedLines` (each prints a pair as a `latin` line), and no step's words change.
+  `GoogleLatinNamesTest`.
 - Walking ignores the name of a road bridge of tertiary class or higher, marked from
   `transportation` bridge segments within 6 m, since `transportation_name` has no bridge flag.
 - Under `MIN_NAMED_SHARE` (60%) of the line named, or `MIN_NAMED_SHARE_WALK` (50%), the result
@@ -2085,13 +2110,14 @@ step's source. `log.tag.VelaCapture DEBUG` logs Google's line for a trip. Captur
 `core/src/test/resources/google_lines/`, and `NamingStudyTest.replayCapturedLines` rebuilds and
 checks the route from each.
 
-Twenty lines outside the US are in `google_lines/world`, each with Google's exits and step names
-and every step's words and point (`google.steps`): Dublin, Sydney, Auckland, Mumbai, two in
+Twenty-one lines outside the US are in `google_lines/world`, each with Google's exits and step
+names and every step's words and point (`google.steps`): Dublin, Sydney, Auckland, Mumbai, two in
 Johannesburg, the M25 and Birmingham with left-hand traffic; Berlin, Munich, Lyon, Paris,
-Amsterdam, Madrid, Rome, Toronto, Mexico City, Sao Paulo, Stockholm and Warsaw. They run between
-airports, stations and city centers. `WorldLinesTest.captureWorldLines` (`-DvelaCapture=<folder>`)
-asks for them the way the app does. Google gives no driving route in South Korea, so a trip in
-Seoul is the open router's alone.
+Amsterdam, Madrid, Rome, Toronto, Mexico City, Sao Paulo, Stockholm, Warsaw and Riyadh. They run
+between airports, stations and city centers; the Riyadh line is a short trip in the center, where
+the map names the streets in Arabic and Google in English. `WorldLinesTest.captureWorldLines`
+(`-DvelaCapture=<folder>`) asks for them the way the app does. Google gives no driving route in
+South Korea, so a trip in Seoul is the open router's alone.
 
 `WorldDrivesTest` (`-DvelaWorld=1`) runs those lines and the older ones outside the US through
 `GoogleMapsDataSource.directions`, with Google's reply rebuilt from the capture and the open
@@ -2103,8 +2129,9 @@ Interstate wording outside the US, on miles or feet where the signs are metric a
 feet or a numbered exit said on a UK phone, and on a roundabout drawn going round the wrong way
 for the side of the road. It lists where the steps differ from Google's: a roundabout exit
 counted differently, a turn the other way, a step missing, an exit without its number, Google's
-"junction" wording, a street named differently. `WorldRulesTest` holds the country rules that need
-no network: shields, units, roundabout direction and English route numbers abroad.
+"junction" wording, a street named differently (as an English reader sees it, with the route's
+Latin names swapped in). `WorldRulesTest` holds the country rules that need no network: shields,
+units, roundabout direction and English route numbers abroad.
 
 ### 4.3 Avoids, walking and cycling
 
@@ -9602,10 +9629,20 @@ A road name can be in a different script than the guidance language.
   never romanizes CJK, because it reads Han as pinyin. The dictionary's real name does replace a
   CJK name for a reader of another script (Google's English directions keep Japanese road names
   in kanji); a Han reader (Chinese, Japanese) keeps kanji and kana.
-- `SpokenScript.forDisplay` does the same for the banner and step list with no ICU fallback: a
-  vowel-less skeleton reads as broken, so an unmapped name keeps its local script.
+- `SpokenScript.forDisplay` does the same for the banner, the step list, the picture-in-picture
+  cards, the card the phone shows while the car has the map, the lock screen's glance and the
+  drive's notification, with no ICU fallback: a vowel-less skeleton reads as broken, so an
+  unmapped name keeps its local script.
 - The dictionary is the basemap's `name:en` and `name:latin` per road, collected by the pass that
-  places the crossing labels, plus `Route.roadNamesLatin` from the obf route.
+  places the crossing labels, plus `Route.roadNamesLatin`: an obf route's `name:en`, and Google's
+  English name for a street the open router or the tiles name in another script (4.2, LineNamer,
+  `GoogleLatinNames`). A route's names go in when the route is on screen, in the preview as in the
+  drive (`MapViewModel.onRouteRoadLatin`), and win over the tiles' (Google's "King Fahd Branch Rd"
+  over a machine romanization of the Arabic). The route chooser's step list reads the shown
+  route's own names. The voice lays the driven route's names over the phone's dictionary at each
+  line (`VoiceGuide.routeNameLatin`, set by `NavSession`), and so do the car (10.6) and the
+  drive's notification (`DriveNames`), so a drive started from the car with no phone screen has
+  them too. The dictionary empties when the drive ends.
 - The dictionary query re-runs every 2 s until three passes in a row add nothing, because a
   drive starts with low-zoom tiles that carry major roads only. It is a synchronous
   render-thread round trip that materializes every loaded road name on the main thread (Pixel 4a
@@ -10747,7 +10784,11 @@ car does not gray Vela out while in gear.
   glyph as the icon (`NavGlyphs.bitmap`), and reads the roundabout direction and exit number
   from the route's geometry. A roundabout's exit step carries its entry's exit number
   (`Maneuver.roundaboutExit`; Valhalla gives it on the entry only), so the arrow shown while in the
-  ring has the right exit. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
+  ring has the right exit. A street name in a script the app's language cannot read is first
+  swapped for its Latin form, as on the phone's card (`DriveNames`, `SpokenScript.forDisplay` on the
+  step, 9.2), on the turn card, the "then" strip, the road pill and `Trip.currentRoad`: the
+  phone's dictionary with the driven route's `roadNamesLatin` over it. A Persian interface, which
+  reads the Arabic script, keeps the Arabic. A step's cue is its short form (`NavStrings.cue`, 9.1) with street
   words abbreviated (`RoadNameShort`) on the turn card, the "then" strip and the cluster: the
   host cuts it to two lines and one. `TurnCard.carCueTexts` lists the cue's texts, longest
   first: the cue, then the text from the road's name on, then the name alone ("Turn right onto
@@ -11720,6 +11761,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleKeepSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a keep or slight turn of Google's off onto another road needs a step where the line does not bend, in the exit's window (4.2, Stretches); 0 counts only Google's turns that bend 45 degrees |
+| `googleLatinAfterM` | 40 (`GoogleLatinNames.AFTER_M`) | 0 to 150 | remote+adb | `NamingDials.kt` | meters after a step along the line that Google's step naming its street in Latin letters may sit and still give it its Latin name (4.2, LineNamer) |
+| `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer) |
+| `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin records Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |

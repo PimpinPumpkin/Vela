@@ -70,6 +70,8 @@ class CarMapRenderer(
     private val basemapStore: app.vela.offline.BasemapTileStore? = null,
     // The shared client, for the route's lights and cameras on a drive no phone controller serves.
     private val http: okhttp3.OkHttpClient? = null,
+    // The phone's road-name dictionary, for the pill's Latin names (DriveNames).
+    private val voice: app.vela.core.voice.VoiceGuide? = null,
 ) : SurfaceCallback {
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
@@ -2318,7 +2320,9 @@ class CarMapRenderer(
      *  cut to fit there, and is left out when neither side has room for a short name. */
     private fun drawRoadName(canvas: Canvas) {
         if (app.vela.ui.RoadLabel.mode.value == app.vela.ui.RoadLabel.OFF) return
-        val road = CarRoadName.forPill(navSession.state.value) ?: return
+        val ns = navSession.state.value
+        val latin = app.vela.ui.nav.DriveNames.dict(voice?.roadNameLatin.orEmpty(), ns.route)
+        val road = CarRoadName.forPill(ns) { app.vela.ui.nav.DriveNames.text(it, latin) } ?: return
         val vis = safeArea()
         val k = scale()
         roadText.textSize = 26f * k

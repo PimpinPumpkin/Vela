@@ -470,6 +470,8 @@ class NamingStudyTest {
             println("LINES $tag ${len.toInt()} m, ${st.size} stretch(es), ${hybrid.maneuvers.size} steps | ${a.summary()} | drive suspects ${rep.suspects.size}")
             // Every step, for diffing two runs.
             hybrid.maneuvers.fold(0.0) { m0, m -> println("STEP $tag ${m0.toInt()} ${m.type} lanes=${laneMask(m.lanes)} | ${m.instruction}"); m0 + m.distanceMeters }
+            // Google's Latin names for the streets in another script (GoogleLatinNames), as hybridOn adds them.
+            GoogleLatinNames.pairs(hybrid, google.stepNames).forEach { (local, latin) -> println("STEP $tag latin | $local -> $latin") }
             if (System.getProperty("velaOne") != null) rep.summary().lines().forEach { println("LINES    $it") }
             if (System.getProperty("velaOne") != null) {
                 var stN = app.vela.core.nav.NavState()
@@ -657,6 +659,8 @@ class NamingStudyTest {
                     val named = LineNamer.name(r, lines, TravelMode.DRIVE, strict = strict) ?: run { sb.append("${f.name} s=$strict null\n"); null } ?: continue
                     var at = 0.0
                     for (m in named.maneuvers) { sb.append("${f.name} s=$strict ${at.toInt()} ${m.type} | ${m.instruction}\n"); at += m.distanceMeters }
+                    // Google's Latin names for the streets the tiles name in another script (GoogleLatinNames).
+                    for ((local, latin) in named.roadNamesLatin.entries.sortedBy { it.key }) sb.append("${f.name} s=$strict latin | $local -> $latin\n")
                 }
             }
         } finally {

@@ -372,6 +372,8 @@ object StopLegs {
             namesShort = legs.any { it.namesShort },
             lanesShort = legs.any { it.lanesShort },
             made = made,
+            // Each leg's Latin names for its streets (GoogleLatinNames), an earlier leg's first.
+            roadNamesLatin = legs.foldRight(google.roadNamesLatin) { r, acc -> acc + r.roadNamesLatin },
         )
     }
 

@@ -412,6 +412,12 @@ Each says what a check would look at. Take one off the list when it has been see
   onto a new name or a bend that keeps its route number) and a replay of a recorded drive whose
   steps now match Google's. Not yet heard on a drive: listen for silence where a street curves
   into another, and for the turn still said at a real corner.
+- A street the map names in a script the app language cannot read takes the English name Google's
+  step gives it, on the step list, the turn cards, the car screen and in the voice (SPEC 4.2,
+  LineNamer; 9.2; switch `googleLatinNames`): unit tests, the naming studies (only the Riyadh
+  world line pairs a name) and the Riyadh trip on an emulator and the car preview. Not yet seen on
+  a drive in such a region: look for a street given the wrong English name where Google and the
+  map disagree about which street a turn goes onto.
 - The speed limit sign follows the phone's region: the red ring in the UK in mph, the "SPEED
   LIMIT" rectangle only in the US (SPEC 4.7, the speed box, dial `speedSignByRegion`): unit tests
   and a compile. Not yet seen on a phone, a car screen or the route bar with the region set to GB.

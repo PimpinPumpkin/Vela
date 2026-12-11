@@ -164,14 +164,18 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val off = app.vela.core.nav.CardSteps.offLine(s.nav)
         val toTrack = s.nav.toTrackM >= 0.0 && off == null
         val shown = ManeuverMapper.shownStep(s.nav, mans, s.maneuverText)
-        val next = shown?.first
+        // A street in a script the app's language cannot read shows its Latin name, as on the
+        // phone's card (DriveNames): on the card, the "then" step, the pill and the cluster.
+        val latin = app.vela.ui.nav.DriveNames.dict(deps.voiceGuide.roadNameLatin, s.route)
+        val next = shown?.first?.let { app.vela.ui.nav.DriveNames.step(it, latin) }
         val toNextM = shown?.second ?: s.nav.distanceToNextManeuver
         // The "then …" junction preview: the step after, past a roundabout's own exit step.
         val then = if (toTrack) null else mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, s.nav.stepIndex)) }
+            ?.let { app.vela.ui.nav.DriveNames.step(it, latin) }
         val thenGap = mans?.let { app.vela.core.nav.CardSteps.gapM(it, s.nav.stepIndex) } ?: 0.0
 
         // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
-        val currentRoad = app.vela.car.CarRoadName.of(s)
+        val currentRoad = app.vela.car.CarRoadName.of(s) { app.vela.ui.nav.DriveNames.text(it, latin) }
         // Shorter texts for each step's cue (car API 2), and on a narrow map the card leads with the
         // place: in split screen the host cuts the cue rather than pick a shorter one (issue #1090).
         val variants = carContext.carAppApiLevel >= 2
@@ -180,7 +184,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // speed), so the two cards in one car change together.
         val laneShow = app.vela.core.nav.TurnCard.laneShowM(deps.mapRenderer(carContext).shownSpeedMps())
         // Keyed by identity: a route's equals would compare every point once a second.
-        val narrow = narrowLatch.of(System.identityHashCode(s.route) to System.identityHashCode(next), ManeuverMapper.narrowCue(mapDp))
+        val narrow = narrowLatch.of(System.identityHashCode(s.route) to System.identityHashCode(shown?.first), ManeuverMapper.narrowCue(mapDp))
         if (narrow != lastNarrow) {
             lastNarrow = narrow
             android.util.Log.i("VelaCar", "turn card for a $mapDp dp map leads with ${if (narrow) "the place" else "the sentence"}")

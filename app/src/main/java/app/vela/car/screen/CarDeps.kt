@@ -42,6 +42,6 @@ data class CarDeps(
     // (set as the callback in each onStart) and just switch its mode (browse / preview / nav).
     private var sharedRenderer: CarMapRenderer? = null
     fun mapRenderer(ctx: CarContext): CarMapRenderer =
-        sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, basemapStore, http).also { sharedRenderer = it }
+        sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, basemapStore, http, voiceGuide).also { sharedRenderer = it }
     fun stopMapRenderer() { sharedRenderer?.stop() }
 }

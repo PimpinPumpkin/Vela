@@ -487,6 +487,15 @@ class VoiceGuide @Inject constructor(
      *  foreign street; empty by default so nothing changes without it (issue #184). */
     @Volatile var roadNameLatin: Map<String, String> = emptyMap()
 
+    /** The drive's route's own Latin names (`Route.roadNamesLatin`), read at each line and laid
+     *  over [roadNameLatin]: `NavSession` sets it, so a drive with no phone screen open (one started
+     *  from the car) says them too. */
+    @Volatile var routeNameLatin: () -> Map<String, String> = { emptyMap() }
+    private val latinMerge = SpokenScript.Merged()
+
+    /** The dictionary a line is said with: [roadNameLatin] with the route's names on top. */
+    private fun latin(): Map<String, String> = latinMerge.of(roadNameLatin, routeNameLatin())
+
     // Bumped by stop()/a new opener so a deferred nav-start opener (see speakOpener) that is still
     // waiting for its road name to romanize gets canceled instead of speaking into a dead session.
     @Volatile private var openerToken = 0
@@ -540,7 +549,7 @@ class VoiceGuide @Inject constructor(
     fun prepare(text: String, onDone: () -> Unit = {}) {
         val n = preparer() ?: run { onDone(); return }
         logPrepare(text)
-        n.prepare(forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: targetLang(), roadNameLatin)), onDone)
+        n.prepare(forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: targetLang(), latin())), onDone)
     }
 
     /** [prepare] the drive's next [lines], most needed first, replacing the ones still waiting
@@ -549,7 +558,7 @@ class VoiceGuide @Inject constructor(
         val n = preparer() ?: return
         lines.forEach(::logPrepare)
         val lang = n.voiceLanguage ?: targetLang()
-        val spoken = { t: String -> forSpeech(SpokenScript.forVoice(t, lang, roadNameLatin)) }
+        val spoken = { t: String -> forSpeech(SpokenScript.forVoice(t, lang, latin())) }
         n.prepareAll(lines.map(spoken), keep.map(spoken))
     }
 
@@ -584,7 +593,7 @@ class VoiceGuide @Inject constructor(
             if (token != openerToken) return // a newer start / a stop superseded this opener
             // Only a name in a script the speaking voice cannot read waits: a Russian voice reads
             // a Cyrillic street as it is, and waited the whole 2.5 s for a romanization it never uses.
-            val ready = !SpokenScript.waitsForLatin(text, speakingLang(), roadNameLatin) || SystemClock.elapsedRealtime() >= deadline
+            val ready = !SpokenScript.waitsForLatin(text, speakingLang(), latin()) || SystemClock.elapsedRealtime() >= deadline
             // Urgent: nothing is playing at a start, and it must not wait for the voice to load at
             // background priority or behind prepare-ahead work (9 s on a cold start, 4a 2026-10-03).
             // A line the drive said while the opener waited is not cut off: the opener follows it.
@@ -617,7 +626,7 @@ class VoiceGuide @Inject constructor(
             val fresh = acquireFocus()
             // Romanize any foreign-script name for this (Latin) neural voice so it isn't dropped
             // (issue #184); the on-screen banner keeps the real local-script name.
-            val spoken = forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: t, roadNameLatin))
+            val spoken = forSpeech(SpokenScript.forVoice(text, n.voiceLanguage ?: t, latin()))
             afterFocusLead(fresh) { n.speak(spoken, interrupt) { releaseFocus() } }
             return
         }
@@ -679,7 +688,7 @@ class VoiceGuide @Inject constructor(
         // Bluetooth head unit above all, dropped the first syllables. Longer on Bluetooth
         // ([SpeechLeadIn]); the neural voice does the same in its player.
         engine.playSilentUtterance(SpeechLeadIn.ms(context), mode, "$LEAD_ID${text.hashCode()}")
-        val result = engine.speak(forSpeech(SpokenScript.forVoice(text, t, roadNameLatin)), TextToSpeech.QUEUE_ADD, params, "vela-${text.hashCode()}")
+        val result = engine.speak(forSpeech(SpokenScript.forVoice(text, t, latin())), TextToSpeech.QUEUE_ADD, params, "vela-${text.hashCode()}")
         if (result == TextToSpeech.ERROR) {
             // The utterance was never enqueued, so NONE of the onDone/onStop/onError callbacks that
             // release focus will ever fire for it — roll back the acquire here or music stays ducked
@@ -710,7 +719,7 @@ class VoiceGuide @Inject constructor(
         val file = java.io.File(context.cacheDir, "car-voice-$n.wav")
         carLines[id] = CarLine(file, text, t, carGen)
         val result = runCatching {
-            engine.synthesizeToFile(forSpeech(SpokenScript.forVoice(text, t, roadNameLatin)), android.os.Bundle(), file, id)
+            engine.synthesizeToFile(forSpeech(SpokenScript.forVoice(text, t, latin())), android.os.Bundle(), file, id)
         }.getOrDefault(TextToSpeech.ERROR)
         if (result == TextToSpeech.ERROR) {
             carLines.remove(id)
@@ -769,7 +778,7 @@ class VoiceGuide @Inject constructor(
         if (line.gen != carGen) return
         acquireFocus()
         val r = runCatching {
-            engine.speak(forSpeech(SpokenScript.forVoice(line.text, line.lang, roadNameLatin)), TextToSpeech.QUEUE_ADD, android.os.Bundle(), "vela-${line.text.hashCode()}")
+            engine.speak(forSpeech(SpokenScript.forVoice(line.text, line.lang, latin())), TextToSpeech.QUEUE_ADD, android.os.Bundle(), "vela-${line.text.hashCode()}")
         }.getOrDefault(TextToSpeech.ERROR)
         if (r == TextToSpeech.ERROR) releaseFocus()
     }

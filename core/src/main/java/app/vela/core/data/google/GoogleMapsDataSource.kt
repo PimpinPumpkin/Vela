@@ -1986,9 +1986,12 @@ class GoogleMapsDataSource @Inject constructor(
             null
         }
         var namedInTime = false
-        val hybridBuilt = if (hybridStretches.isEmpty() && !whole) null else
+        val hybridBuilt = (if (hybridStretches.isEmpty() && !whole) null else
             kotlinx.coroutines.withTimeoutOrNull(if (urgent) HYBRID_WAIT_URGENT_MS else HYBRID_WAIT_MS) { hybridOrNull(online = true).also { namedInTime = true } }
-                ?: hybridOrNull(online = false)
+                ?: hybridOrNull(online = false))
+            // A street the map names in a script other than Latin takes Google's Latin name for a
+            // reader who cannot read it (GoogleLatinNames).
+            ?.let { app.vela.core.data.naming.GoogleLatinNames.add(it, g.stepNames) }
         for (st in hybridStretches) {
             val r = namer.result(st) ?: continue
             when (r.source) {
@@ -2011,6 +2014,8 @@ class GoogleMapsDataSource @Inject constructor(
                 g.polyline, g.exitSigns, g.stepNames,
             ).size
         } ?: 0
+        // Streets in another script that took Google's Latin name (GoogleLatinNames).
+        val latinN = hybridBuilt?.roadNamesLatin?.size ?: 0
         // How the steps were made rides on the route into the trip file (Route.made): which
         // source named each stretch, how long it took, and whether the deadline passed first.
         val hybrid = hybridBuilt?.copy(
@@ -2021,6 +2026,7 @@ class GoogleMapsDataSource @Inject constructor(
                 "matched=${stretchSource[0]}", "tiled=${stretchSource[1]}", "bare=${stretchSource[2]}", "lanes=${stretchSource[3]}",
                 "unchecked=${stretchNames[3]}".takeIf { stretchNames[3] > 0 },
                 "gUnsaid=$googleUnsaid".takeIf { googleUnsaid > 0 },
+                "latin=$latinN".takeIf { latinN > 0 },
                 "naming=${System.currentTimeMillis() - tHybrid}ms",
                 "nudged=${nudgedM.get()}m".takeIf { nudgedM.get() > 0 },
                 "namingLate".takeIf { !namedInTime },
@@ -2036,7 +2042,7 @@ class GoogleMapsDataSource @Inject constructor(
         if (hybridStretches.isNotEmpty() || (whole && hybrid != null)) runCatching {
             android.util.Log.i("VelaDirections", "$logAs: ${hybridStretches.size} stretch(es) off the open route, " +
                 "${hybridStretches.sumOf { it.toM - it.fromM }.toInt()} m of ${gLineM.toInt()} m (Google states ${statedM?.toInt()} m), " +
-                (if (hybrid != null) "hybrid ${hybrid.maneuvers.size} steps (open ${open.maneuvers.size}); stretches matched ${stretchSource[0]} (${stretchSource[3]} with lane detail), from tiles ${stretchSource[1]}, bare ${stretchSource[2]}; their turn names kept ${stretchNames[0]} renamed ${stretchNames[1]} dropped ${stretchNames[2]}, no edges for ${stretchNames[3]}, off the line in ${untrusted.size} place(s), ${nudgedM.get()} m drawn on the roads' middle, Google's exits and turns with no step $googleUnsaid" else "NOT placed, older path") +
+                (if (hybrid != null) "hybrid ${hybrid.maneuvers.size} steps (open ${open.maneuvers.size}); stretches matched ${stretchSource[0]} (${stretchSource[3]} with lane detail), from tiles ${stretchSource[1]}, bare ${stretchSource[2]}; their turn names kept ${stretchNames[0]} renamed ${stretchNames[1]} dropped ${stretchNames[2]}, no edges for ${stretchNames[3]}, off the line in ${untrusted.size} place(s), ${nudgedM.get()} m drawn on the roads' middle, Google's exits and turns with no step $googleUnsaid, Latin names from Google's steps $latinN" else "NOT placed, older path") +
                 " in ${System.currentTimeMillis() - tHybrid} ms")
             // Do the steps describe Google's line? Counts only (StepAudit).
             if (hybrid != null) {
@@ -2052,6 +2058,7 @@ class GoogleMapsDataSource @Inject constructor(
                         at += m.distanceMeters
                     }
                     hybridStretches.forEach { android.util.Log.d("VelaSteps", "stretch ${it.fromM.toInt()}..${it.toM.toInt()} m") }
+                    hybrid.roadNamesLatin.forEach { (local, latin) -> android.util.Log.d("VelaSteps", "latin: $local -> $latin") }
                     audit.findings.forEach { android.util.Log.d("VelaSteps", "audit ${it.atM.toInt()} m: ${it.what}") }
                 }
             }
@@ -2392,7 +2399,10 @@ class GoogleMapsDataSource @Inject constructor(
         // And an exit step with no number takes Google's at the same place (numberRoute), as it
         // does on a hybrid: the same exit said its number on one route and not on the other.
         val signed = app.vela.core.data.naming.HybridRoute.numberRoute(calibrated, g.exitSigns)
-        return app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames).copy(
+        // And a street the map names in a script other than Latin takes Google's Latin name for
+        // a reader who cannot read it (GoogleLatinNames).
+        val headed = app.vela.core.data.naming.GoogleLatinNames.add(app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames), g.stepNames)
+        return headed.copy(
             durationInTrafficSeconds = calibrated.durationSeconds * factor,
             // Google's per-leg times belong to its course too, stretched like its typical.
             legTimes = if (sameCourse && g.legTimes.isNotEmpty()) g.legTimes.map {

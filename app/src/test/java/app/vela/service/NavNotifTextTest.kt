@@ -57,4 +57,16 @@ class NavNotifTextTest {
         assertEquals("no signal · route left(90 m)", NavNotifText.title(lost, str, dist))
         assertNull(NavNotifText.chipMeters(lost))
     }
+
+    @Test fun `a street in a script the app language cannot read takes its latin name`() {
+        // Riyadh (google_lines/world/riyadh-1): the route carries Google's name for the street.
+        val branch = "طريق الملك فهد الفرعي"
+        val riyadh = onRoute.copy(
+            route = route.copy(roadNamesLatin = mapOf(branch to "King Fahd Branch Rd")),
+            maneuverText = "Turn right onto $branch",
+        )
+        fun shown(lang: String): (String) -> String = { app.vela.ui.nav.DriveNames.text(it, app.vela.ui.nav.DriveNames.dict(emptyMap(), riyadh.route), lang) }
+        assertEquals("in(300 m,Turn right onto King Fahd Branch Rd)", NavNotifText.title(riyadh, str, dist, shown("en")))
+        assertEquals("in(300 m,Turn right onto $branch)", NavNotifText.title(riyadh, str, dist, shown("ar")))
+    }
 }

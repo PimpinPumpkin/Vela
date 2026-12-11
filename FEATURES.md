@@ -407,8 +407,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The voice follows the directions language. Vela offers a download when a language has no
   voice, and a voice of another language says so on its row.
 - English voices say about 3,500 place names the local way. A street name in another script takes
-  OpenStreetMap's English name where it has one, on screen and aloud, Japanese and Chinese
-  included. Otherwise the voice reads it romanized, except kanji and kana.
+  the English name Google's directions give it, else OpenStreetMap's, on screen, on the car and
+  aloud, Japanese and Chinese included. Otherwise the voice reads it romanized, except kanji and
+  kana.
 - 22 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian, Estonian and
   Maltese are partly translated; Romanian has spoken directions and a voice.
 - "Follow system language", or pick one for Vela alone. A new pick applies at once, in the

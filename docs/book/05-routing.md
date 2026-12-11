@@ -330,6 +330,21 @@ a pair of turns 30 to 60 m from the corners the line actually turns at; the pass
 on each corner. When the lot is the destination's, the turn that enters it then reads "Turn left
 into the parking lot".
 
+### Street names in another script
+
+The open router and the map tiles name a street as OpenStreetMap's `name` does, in the local
+script: in Riyadh, "طريق الملك فهد الفرعي". Google's reply is always in English and calls the same
+street "King Fahd Branch Rd". Where a step goes onto a street whose name is in a script other than
+Latin, and Google's step at the same turn names its street in Latin letters and turns the same way,
+the route keeps the pair (`Route.roadNamesLatin`). Google puts a turn where it begins, so its step
+can sit up to 120 m before the open router's, at the start of a slip lane. The step keeps the map's
+name. The step list, the turn card, the car's card and the voice show and say Google's name to a
+reader whose app language cannot read the script; a Persian interface keeps the Arabic. The
+departure is not paired: Google's first step names the street it heads toward, not the one it
+starts on. A Google step that stays on its road pairs only where the open router's street does not
+change there either, and a local name Google calls two different things is left out
+([SPEC 4.2](../../SPEC.md#linenamer), switch `googleLatinNames`).
+
 ### When a source does not answer
 
 - Google does not answer: the open router's routes, with free-flow times, no traffic colors
@@ -854,8 +869,8 @@ steps, then on a few real trips with the step list read by hand
   `NamingStudyTest.replayCapturedLines` builds the route for each the way the app does and checks
   its steps, and `tileStepCensus` counts the tiles' steps before and after a change to the
   naming. The figures in this chapter that say "on the 46 stored lines" come from these.
-- Twenty more lines outside the US, such as Dublin, Sydney, Mumbai, Berlin, Paris, Toronto and Sao
-  Paulo, carry every one of Google's steps. `WorldDrivesTest` runs them through the app's route
+- Twenty-one more lines outside the US, such as Dublin, Sydney, Mumbai, Berlin, Paris, Toronto,
+  Sao Paulo and Riyadh, carry every one of Google's steps. `WorldDrivesTest` runs them through the app's route
   building and a simulated drive, in English and in the country's language, with the phone's
   region set to the country. It fails on Interstate wording abroad, miles where the signs are
   metric, feet or a numbered exit on a UK phone, and a roundabout drawn going round the wrong way

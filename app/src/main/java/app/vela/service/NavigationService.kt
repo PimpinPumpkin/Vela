@@ -263,8 +263,10 @@ class NavigationService : Service() {
     }
 
     /** The notification's title ([NavNotifText.title]). */
-    private fun notifTitle(s: NavSession.State): String =
-        NavNotifText.title(s, { id, args -> getString(id, *args) }, ::formatDistance)
+    private fun notifTitle(s: NavSession.State): String {
+        val latin = app.vela.ui.nav.DriveNames.dict(voice.roadNameLatin, s.route)
+        return NavNotifText.title(s, { id, args -> getString(id, *args) }, ::formatDistance) { app.vela.ui.nav.DriveNames.text(it, latin) }
+    }
 
     /** Off when the user turned the turn channel off: the drive's card would vanish while on it. */
     private fun turnChannelOn(): Boolean =

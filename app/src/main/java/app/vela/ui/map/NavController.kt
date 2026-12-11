@@ -74,6 +74,9 @@ internal class NavController(
         fun sanePosition(here: LatLng, prev: LatLng?, lastSpeed: Float?, dt: Double, outlierStreak: IntArray): LatLng
         fun gateMeasuredSpeed(raw: Float, dt: Double): Float?
         fun onNavRoadLatin(map: Map<String, String>)
+        /** A route's own Latin names (`Route.roadNamesLatin`), which win over the tiles'. */
+        fun onRouteRoadLatin(map: Map<String, String>)
+        fun clearRouteLatin()
         /** Drop saved drives past their days, when that setting is on. */
         fun pruneOldTrips()
         /** A drive is starting: stop a running location test and close its trip, so the drive
@@ -225,9 +228,10 @@ internal class NavController(
                     lastRecordedRoute = nsRoute
                     // Never in a recorded-trip replay (no live lookups); a simulated drive is a drive.
                     if (!_state.value.replaying || _state.value.demoDriving) lightCues(nsRoute, first)
-                    // An obf route brings its roads' Latin aliases along; the tile path adds more as
-                    // nav tiles load, and nav end resets the dictionary to the offline base.
-                    if (nsRoute.roadNamesLatin.isNotEmpty()) host.onNavRoadLatin(nsRoute.roadNamesLatin)
+                    // A route brings its roads' Latin aliases along (an obf route's name:en, Google's
+                    // names for streets in another script); the tile path adds more as nav tiles
+                    // load, and nav end resets the dictionary.
+                    if (nsRoute.roadNamesLatin.isNotEmpty()) host.onRouteRoadLatin(nsRoute.roadNamesLatin)
                     // Controls (lights/stop signs) for the WHOLE route in one corridor fetch (issue
                     // #248) - never during a recorded-trip replay (hermetic, no live fetches), but a
                     // DEMO drive keeps it: demoDriving ⟹ replaying under the hood, yet it's presented
@@ -795,6 +799,7 @@ internal class NavController(
             )
         }
         voice.roadNameLatin = emptyMap()
+        host.clearRouteLatin()
     }
 
     /** User panned the map during navigation → detach the follow-camera so they

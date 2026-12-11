@@ -607,6 +607,8 @@ class MapViewModel @Inject constructor(
             this@MapViewModel.sanePosition(here, prev, lastSpeed, dt, outlierStreak)
         override fun gateMeasuredSpeed(raw: Float, dt: Double): Float? = this@MapViewModel.gateMeasuredSpeed(raw, dt)
         override fun onNavRoadLatin(map: Map<String, String>) = this@MapViewModel.onNavRoadLatin(map)
+        override fun onRouteRoadLatin(map: Map<String, String>) = this@MapViewModel.onRouteRoadLatin(map)
+        override fun clearRouteLatin() = this@MapViewModel.clearRouteLatin()
         override suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? = this@MapViewModel.roadLimitLookup(near)
     }
     private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
@@ -631,7 +633,20 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    /** The Latin names the routes shown and driven brought (`Route.roadNamesLatin`: an obf route's
+     *  `name:en`, Google's names for streets the map has in another script). They win over the
+     *  tiles' aliases in [MapUiState.roadNameLatin], and go at the drive's end. Above init: its
+     *  collector below adds to it. */
+    private var routeLatin: Map<String, String> = emptyMap()
+
     init {
+        // The route on screen brings its Latin names, in the preview as on the drive, so the step
+        // list, the card and the prepared opener show and say them from the start.
+        viewModelScope.launch {
+            _state.map { it.activeRoute?.roadNamesLatin.orEmpty() }
+                .distinctUntilChanged { a, b -> a === b }
+                .collect { onRouteRoadLatin(it) }
+        }
         // The drive's opening line is synthesized while its route preview is up (settled for
         // 1.5 s), so Start plays it instead of synthesizing during the fly-in: two voice threads
         // on the 4a's fast cores held the map to 5-7 fps in seconds 3-4 of every drive start.
@@ -8405,16 +8420,30 @@ class MapViewModel @Inject constructor(
 
     /** VelaMapView reports romanized road names (local -> basemap Latin) as nav tiles load (issue
      *  #184). Merge them into state (banner/steps consult it) and hand the full map to VoiceGuide so
-     *  guidance SAYS "Rehov Herzl" instead of the ICU skeleton. Only grows during a drive;
-     *  reset on nav end. */
+     *  guidance SAYS "Rehov Herzl" instead of the ICU skeleton. A route's own name for a road
+     *  ([routeLatin]) stays over the tiles'. Only grows during a drive; reset on nav end. */
     fun onNavRoadLatin(map: Map<String, String>) {
         if (map.isEmpty()) return
-        val merged = if (_state.value.roadNameLatin.isEmpty()) map
-        else _state.value.roadNameLatin + map
+        val merged = if (_state.value.roadNameLatin.isEmpty() && routeLatin.isEmpty()) map
+        else _state.value.roadNameLatin + map + routeLatin
         if (merged.size == _state.value.roadNameLatin.size) return
         voice.roadNameLatin = merged
         _state.update { it.copy(roadNameLatin = merged) }
     }
+
+    /** A route shown or driven brings its own Latin names (`Route.roadNamesLatin`): merged over the
+     *  tiles' (Google's "King Fahd Branch Rd" over a machine romanization of the Arabic). */
+    fun onRouteRoadLatin(map: Map<String, String>) {
+        if (map.isEmpty() || map.all { (k, v) -> routeLatin[k] == v }) return
+        routeLatin = routeLatin + map
+        val merged = _state.value.roadNameLatin + routeLatin
+        if (merged == _state.value.roadNameLatin) return
+        voice.roadNameLatin = merged
+        _state.update { it.copy(roadNameLatin = merged) }
+    }
+
+    /** The drive is over: the next one starts with no route names ([routeLatin]). */
+    fun clearRouteLatin() { routeLatin = emptyMap() }
 
     /** Mute / unmute spoken guidance (the in-nav speaker button). Persisted. */
     /** Hold the drive where it is, or let it go again (the nav Pause button). The route, the

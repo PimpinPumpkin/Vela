@@ -89,15 +89,17 @@ internal data class CarPhoneTurn(val lead: CardSteps.Lead, val maneuver: Maneuve
     }
 }
 
-/** What the card shows for [s]: nothing outside a drive. */
+/** What the card shows for [s]: nothing outside a drive. A street in a script the app's language
+ *  cannot read shows its Latin name, as on the turn card ([app.vela.ui.nav.DriveNames]). */
 internal fun carPhoneTurn(s: MapUiState): CarPhoneTurn? {
     if (!s.navigating) return null
     val lead = CardSteps.lead(s.nav)
-    val m = if (lead is CardSteps.Lead.Step) s.activeRoute?.maneuvers?.getOrNull(s.nav.stepIndex) else null
+    val m = if (lead is CardSteps.Lead.Step) s.activeRoute?.maneuvers?.getOrNull(s.nav.stepIndex)?.let { app.vela.ui.nav.DriveNames.step(it, s.roadNameLatin) } else null
+    val said = app.vela.ui.nav.DriveNames.text(s.maneuverText, s.roadNameLatin)
     val text = when (lead) {
         is CardSteps.Lead.Off -> ""
-        is CardSteps.Lead.ToTrack -> s.maneuverText
-        is CardSteps.Lead.Step -> app.vela.core.util.RoadNameShort.inText(s.maneuverText, m?.road)
+        is CardSteps.Lead.ToTrack -> said
+        is CardSteps.Lead.Step -> app.vela.core.util.RoadNameShort.inText(said, m?.road)
     }
     return CarPhoneTurn(lead, m, text)
 }

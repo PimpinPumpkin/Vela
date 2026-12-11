@@ -577,7 +577,9 @@ object LineNamer {
         )
         // Google's steps sign a route number with its direction ("Turn left onto CA-1 N"); the
         // tiles have the number alone. A step on the same number takes the letter.
-        return if (drive) HybridRoute.headRoute(done, route.stepNames) else done
+        // A street the tiles name in a script other than Latin takes Google's Latin name for a
+        // reader who cannot read it (GoogleLatinNames).
+        return if (drive) GoogleLatinNames.add(HybridRoute.headRoute(done, route.stepNames), route.stepNames) else done
     }
 
     private enum class LinkKind { ON, OFF, STAY }

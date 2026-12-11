@@ -423,13 +423,16 @@ of a mile". A numbered exit is said as its junction, "At junction 9, take the ex
 American phone hears "Take exit 9". The turn card and the car screen show yards too, and the
 written step keeps "Take exit 9" (switch `ukEnglish`).
 
-A road named in a script the voice cannot read is said by its English or Latin name from the
-map, where OpenStreetMap has one, and otherwise transliterated into Latin letters a whole word at
-a time. Chinese characters are never transliterated, since the rule would read them as Mandarin:
-a Chinese or Japanese voice reads them as written, and any other voice takes the map's English
-name where there is one. The banner and the step list take the map's name too, and keep the local
-script where there is none. When the first road is in such a script, the drive's opener waits up
-to 2.5 s for the map's names to load ([SPEC 9.2](../../SPEC.md#92-foreign-scripts)).
+A road named in a script the voice cannot read is said by the name Google's directions give it at
+the same step, or by its English or Latin name from the map, where OpenStreetMap has one, and
+otherwise transliterated into Latin letters a whole word at a time
+([chapter 5](05-routing.md#street-names-in-another-script)). Chinese characters are never
+transliterated, since the rule would read them as Mandarin: a Chinese or Japanese voice reads them
+as written, and any other voice takes the English name where there is one. The banner, the step
+list, the mini window, the lock screen glance, the notification and the car's card take the same
+name too, and keep the local script where there is none; a reader of that script keeps it
+everywhere. When the first road is in such a script, the drive's opener waits up to 2.5 s for the
+map's names to load ([SPEC 9.2](../../SPEC.md#92-foreign-scripts)).
 
 ### From the line to the speaker
 

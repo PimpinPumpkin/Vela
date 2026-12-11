@@ -333,11 +333,13 @@ data class Route(
     val tolls: TollNote? = null,
     // See [RouteSource]. Stamped by every constructor; UNKNOWN only for old trip files.
     val source: RouteSource = RouteSource.UNKNOWN,
-    /** Local road name -> its Latin alias (OSM `name:en`, else a Latin `name:latin`) for the roads this
-     *  route drives, from data the router had in hand (the obf carries the tags natively). Empty for
-     *  every online route: the tiles supply those names as they load. Merged into the drive's
-     *  romanized-name dictionary when the route is adopted, so offline guidance in a non-Latin
-     *  region says and shows real names instead of the ICU skeleton (issue #184). */
+    /** Local road name -> its Latin alias for the roads this route drives, from data the router had
+     *  in hand: OSM `name:en`, else a Latin `name:latin`, on an obf route (the obf carries the tags
+     *  natively), and Google's own name for the street at the same step on a route built against
+     *  Google's reply ([app.vela.core.data.naming.GoogleLatinNames]). The tiles supply more as
+     *  they load. Merged into the romanized-name dictionary when the route is shown or adopted, so
+     *  guidance in a non-Latin region says and shows real names instead of the local script or
+     *  the ICU skeleton (issue #184). */
     val roadNamesLatin: Map<String, String> = emptyMap(),
     /** The line to DRAW, when it is not [polyline] (2026-10-03): a route that follows Google's line
      *  is drawn on OpenStreetMap's geometry instead (the open router's line where the two agree,

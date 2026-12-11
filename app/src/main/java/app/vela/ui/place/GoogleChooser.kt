@@ -524,11 +524,16 @@ fun GoogleStyleDirectionsPanel(
                                     color = ink,
                                     modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp),
                                 )
+                                // A street in a script the app's language cannot read shows the
+                                // Latin name the route brought for it (Route.roadNamesLatin, SPEC 9.2).
+                                val uiLang = app.vela.ui.AppLocale.effective().language
+                                val latin = route.roadNamesLatin
                                 Column(Modifier.padding(start = 20.dp, end = 8.dp)) {
                                     route.maneuvers.forEachIndexed { i, m ->
                                         legStarts.firstOrNull { it.first == i }?.let { (_, name) -> StopDividerRow(name) }
                                         StepRow(
-                                            m = m, active = false, highlighted = false, romanize = { it },
+                                            m = m, active = false, highlighted = false,
+                                            romanize = { s -> if (s.isEmpty() || latin.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, latin) },
                                             destName = destName, destAddress = destAddress,
                                             // The list drops to the summary, or it covers the map
                                             // the step is shown on. Keys go back to the Drive tab.

@@ -48,8 +48,9 @@ fun TurnGlance(vm: MapViewModel) {
     val mans = state.activeRoute?.maneuvers
     val step = state.nav.stepIndex
     val off = app.vela.core.nav.CardSteps.offLine(state.nav)
-    // Off the route the old route's next turn is stale: no turn, lanes or "then".
-    val m = if (off != null) null else mans?.getOrNull(step)
+    // Off the route the old route's next turn is stale: no turn, lanes or "then". A street in a
+    // script the app's language cannot read shows its Latin name, as on the turn card (DriveNames).
+    val m = if (off != null) null else mans?.getOrNull(step)?.let { DriveNames.step(it, state.roadNameLatin) }
     // The step after it, past a roundabout's own exit step (CardSteps), as on the turn card.
     val next = mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, step)) }
     val white = Color.White
@@ -94,7 +95,7 @@ fun TurnGlance(vm: MapViewModel) {
             val line = when {
                 back != null -> stringResource(backToRouteRes(back.side), formatDistance(back.meters))
                 off != null -> ""
-                else -> app.vela.core.util.RoadNameShort.inText(state.maneuverText, m?.road)
+                else -> app.vela.core.util.RoadNameShort.inText(DriveNames.text(state.maneuverText, state.roadNameLatin), m?.road)
             }
             if (line.isNotEmpty()) Text(
                 line,

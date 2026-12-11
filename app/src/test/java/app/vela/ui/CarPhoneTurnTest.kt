@@ -52,4 +52,18 @@ class CarPhoneTurnTest {
     @Test fun `outside a drive there is no card turn`() {
         assertNull(carPhoneTurn(MapUiState()))
     }
+
+    @Test fun `a street in a script the app language cannot read shows its latin name`() {
+        // Riyadh (google_lines/world/riyadh-1): the drive's dictionary has Google's name for the street.
+        val branch = "طريق الملك فهد الفرعي"
+        val turn = Maneuver(ManeuverType.TURN_RIGHT, "Turn right onto $branch", LatLng(24.7126, 46.6730), 1800.0, 180.0, road = branch)
+        val riyadh = Route(listOf(LatLng(24.7136, 46.6753), LatLng(24.7230, 46.6650)), listOf(RouteLeg(2142.0, 220.0, null, listOf(mans[0], turn, mans[2]))), 2142.0, 220.0, null)
+        val s = MapUiState(
+            navigating = true, activeRoute = riyadh, nav = NavState(stepIndex = 1, distanceToNextManeuver = 300.0),
+            maneuverText = "Turn right onto $branch", roadNameLatin = mapOf(branch to "King Fahd Branch Rd"),
+        )
+        val t = carPhoneTurn(s)!!
+        assertEquals("Turn right onto King Fahd Branch Rd", t.text)
+        assertEquals("King Fahd Branch Rd", t.maneuver?.road)
+    }
 }

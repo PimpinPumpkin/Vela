@@ -4185,7 +4185,7 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         val lead = app.vela.core.nav.CardSteps.lead(state.nav)
         val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
         val next = if (lead !is app.vela.core.nav.CardSteps.Lead.Step) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
-        val roadOnly = next?.let(::pipRoad)
+        val roadOnly = next?.let { pipRoad(pipShown(it, state)) }
         val secs = state.nav.remainingDuration
         androidx.compose.material3.Surface(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
@@ -4205,7 +4205,7 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
                     }
                 }
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
-                    val head = if (off != null) pipOffTitle(off) else roadOnly ?: state.maneuverText
+                    val head = if (off != null) pipOffTitle(off) else roadOnly ?: pipShown(state.maneuverText, state)
                     val bold = off != null || roadOnly != null
                     Text(
                         head,
@@ -4252,6 +4252,13 @@ private fun pipOffTitle(off: app.vela.core.nav.CardSteps.Lead.Off): String =
 internal fun pipRoad(m: app.vela.core.model.Maneuver): String? =
     m.road?.takeIf { it.isNotBlank() }?.let(app.vela.core.util.RoadNameShort::shorten) ?: m.ref?.takeIf { it.isNotBlank() }
 
+/** [m], or the drive's words, with a street in a script the app's language cannot read by its Latin
+ *  name, as on the full turn card (SPEC 9.2). */
+private fun pipShown(m: app.vela.core.model.Maneuver, state: MapUiState): app.vela.core.model.Maneuver =
+    app.vela.ui.nav.DriveNames.step(m, state.roadNameLatin)
+
+private fun pipShown(s: String, state: MapUiState): String = app.vela.ui.nav.DriveNames.text(s, state.roadNameLatin)
+
 /** The older picture-in-picture layout, kept as a setting (`PipTurnCard`): a turn card across the
  *  top, the trip's time left and arrival along the bottom. */
 @Composable
@@ -4293,9 +4300,9 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                     )
                     // The road the turn enters, not the whole sentence: "Turn left o..." said
                     // nothing at the mini map's width; "County Rte E8" does.
-                    val roadOnly = next?.let(::pipRoad)
+                    val roadOnly = next?.let { pipRoad(pipShown(it, state)) }
                     val under = if (off != null) off.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) }
-                        else roadOnly ?: state.maneuverText
+                        else roadOnly ?: pipShown(state.maneuverText, state)
                     if (under != null) Text(
                         under,
                         style = if (roadOnly != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
