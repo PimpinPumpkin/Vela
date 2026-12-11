@@ -829,9 +829,29 @@ internal class CarLiveLayers(private val style: Style, private val r: CarMapRend
         for (id in order.CAR_MARKS) style.addLayer(hidden(made.getValue(id)))
     }
 
+    // The route line thickness the layers are drawn at ([syncLineWidth]); [install] makes them at 1.
+    private var lineFactor = 1f
+
+    /** Widens the route lines and the arrows to the phone's Route line thickness
+     *  ([app.vela.ui.RouteLineWidth]) when it differs from what they show. True when it did. */
+    private fun syncLineWidth(): Boolean {
+        val f = app.vela.ui.RouteLineWidth.factor().toFloat()
+        if (f == lineFactor) return false
+        lineFactor = f
+        fun width(id: String, px: Float) = layer(id)?.setProperties(PropertyFactory.lineWidth(px * f))
+        width(L_OTHERS, CarMapRenderer.OTHER_ROUTE_PX)
+        width(L_DRIVEN, CarMapRenderer.DRIVEN_PX)
+        for (id in listOf(L_PREVIEW) + COPIES) width(id, CarMapRenderer.ROUTE_PX)
+        width(L_ARROW_EDGE, CarMapRenderer.ARROW_EDGE_PX)
+        width(L_ARROW_BODY, CarMapRenderer.ARROW_BODY_PX)
+        // The heads are bitmaps at Normal: the icon size scales them and their offsets with them.
+        for (id in listOf(L_ARROW_HEAD_EDGE, L_ARROW_HEAD)) layer(id)?.setProperties(PropertyFactory.iconSize(f))
+        return true
+    }
+
     /** Brings the layers up to [sc]. True when anything was set. */
     fun update(sc: CarMapRenderer.LiveScene): Boolean {
-        var changed = false
+        var changed = syncLineWidth()
         val want = when { sc.route != null -> 1; sc.preview != null -> 2; else -> 0 }
         if (want != mode) {
             mode = want

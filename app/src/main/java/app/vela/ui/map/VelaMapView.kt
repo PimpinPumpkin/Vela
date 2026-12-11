@@ -86,7 +86,7 @@ private const val ROUTE_LAYER = MapLayerOrder.ROUTE
 // every zoom and read THIN at nav zooms next to Google's fat stripe (user 2026-07-15). Values are
 // Google-eyeballed: browse ~unchanged, street-level noticeably wider. Widened again at street zoom
 // with the roads (2026-10-03): at the old 11-17 px it sat inside a real-width street like a pencil line.
-private fun routeWidth(): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP)
+private fun routeWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f)
 private val ROUTE_BASE_STOPS = floatArrayOf(10f, 7f, 14f, 11.2f, 15f, 11.5f, 16f, 11f, 17.5f, 17f, 18.5f, 20.4f)
 // The stripe in meters from street zoom in (2026-10-03, "the blue line is thinner than the road"):
 // at the old pixel curve it was half a real-width arterial at nav zoom. 8.5 m (10 m until the owner
@@ -96,20 +96,23 @@ private val ROUTE_BASE_STOPS = floatArrayOf(10f, 7f, 14f, 11.2f, 15f, 11.5f, 16f
 // line is pixels there, not meters, and narrowing it only made the picker's lines read thin.
 private const val ROUTE_REAL_M = 8.5
 private const val ROUTE_CAP_DP = 32.0
+/** Settings > Navigation > Route line thickness ([app.vela.ui.RouteLineWidth]): every route width
+ *  curve, the outline, the alternates and the turn arrows included, is multiplied by it at every zoom. */
+private fun routeLineScale(): Double = app.vela.ui.RouteLineWidth.factor()
 // Alternates draw nearly as wide as the selected route (2026-10-01, discussion #639): at the old
 // 4 to 8 px they were no wider than the streets under them at city zooms and read as roads.
-private fun altRouteWidth(): Expression = realWidthCurve(ALT_BASE_STOPS, ALT_REAL_M, ALT_CAP_DP)
+private fun altRouteWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ALT_BASE_STOPS, ALT_REAL_M, ALT_CAP_DP, scale = f)
 private val ALT_BASE_STOPS = floatArrayOf(10f, 6.3f, 14f, 9.8f, 15f, 10.2f, 16f, 10.2f, 17.5f, 15.3f, 18.5f, 18.7f)
 private const val ALT_REAL_M = 7.65
 private const val ALT_CAP_DP = 30.0
 // The alternate's outline sits INSIDE its width (the gap is the width less both edges), so an
 // alternate with its outline is never wider than the selected route (discussion #639).
-private val ALT_ROUTE_EDGE_WIDTH = Expression.interpolate(
+private fun altRouteEdgeWidth(f: Double = routeLineScale()): Expression = Expression.interpolate(
     Expression.linear(), Expression.zoom(),
-    Expression.stop(10, 1f), Expression.stop(14, 1.5f), Expression.stop(16, 2f),
+    Expression.stop(10, 1f * f.toFloat()), Expression.stop(14, 1.5f * f.toFloat()), Expression.stop(16, 2f * f.toFloat()),
 )
-private fun altRouteEdgeGap(): Expression = realWidthCurve(ALT_BASE_STOPS, ALT_REAL_M, ALT_CAP_DP) { z ->
-    // the edge's own width each side: 1 dp at z10, 1.5 at z14, 2 from z16 (ALT_ROUTE_EDGE_WIDTH)
+private fun altRouteEdgeGap(f: Double = routeLineScale()): Expression = realWidthCurve(ALT_BASE_STOPS, ALT_REAL_M, ALT_CAP_DP, scale = f) { z ->
+    // the edge's own width each side: 1 dp at z10, 1.5 at z14, 2 from z16 (altRouteEdgeWidth)
     2 * when { z <= 10 -> 1.0; z <= 14 -> 1.0 + (z - 10) / 8; z <= 16 -> 1.5 + (z - 14) / 4; else -> 2.0 }
 }
 // A second line on the SAME route source, drawn dashed (Google-style for walking/biking).
@@ -2813,6 +2816,7 @@ fun VelaMapView(
             runCatching { turnArrowCut.showPending(style) }
         }
     }
+    RouteLineWidthSync(styleRef)
     LaunchedEffect(shapeDraft, drawDots, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureShapeDraft(style, shapeDraft, drawDots.orEmpty()) }.onFailure { android.util.Log.w("VelaShapes", "draft: ${it.message}") }
@@ -6785,7 +6789,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // same weight (discussion #639).
         val edge = LineLayer(ALT_ROUTE_EDGE_LAYER, ALT_ROUTE_SRC).withProperties(
             PropertyFactory.lineColor("#4C7FD6"),
-            PropertyFactory.lineWidth(ALT_ROUTE_EDGE_WIDTH),
+            PropertyFactory.lineWidth(altRouteEdgeWidth()),
             PropertyFactory.lineGapWidth(altRouteEdgeGap()),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -8524,12 +8528,12 @@ private const val TURN_ARROW_HEAD_PAD_DP = 1f
 private const val TURN_ARROW_HEAD_TUCK_DP = 1f
 
 private fun turnArrowScaled(f: Double) = FloatArray(ROUTE_BASE_STOPS.size) { i -> if (i % 2 == 1) (ROUTE_BASE_STOPS[i] * f).toFloat() else ROUTE_BASE_STOPS[i] }
-private fun turnArrowCasingWidth() = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE)
-private fun turnArrowBodyWidth() = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE)
+private fun turnArrowCasingWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, scale = f)
+private fun turnArrowBodyWidth(f: Double = routeLineScale()) = realWidthCurve(turnArrowScaled(TURN_ARROW_BODY_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_BODY_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_BODY_OF_ROUTE, scale = f)
 /** The head's icon size by zoom: the shaft's dark width over [TURN_ARROW_REF_DP], so the head keeps its proportions. */
-private fun turnArrowHeadSize(): Expression {
+private fun turnArrowHeadSize(f: Double = routeLineScale()): Expression {
     val stops = (28..40).map { it / 2.0 }.map { z ->
-        val c = realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
+        val c = f * realWidthDp(turnArrowScaled(TURN_ARROW_CASING_OF_ROUTE), ROUTE_REAL_M * TURN_ARROW_CASING_OF_ROUTE, ROUTE_CAP_DP * TURN_ARROW_CASING_OF_ROUTE, z)
         Expression.stop(z.toFloat(), (c / TURN_ARROW_REF_DP).toFloat())
     }.toTypedArray()
     return Expression.interpolate(Expression.linear(), Expression.zoom(), *stops)
@@ -8720,6 +8724,46 @@ private fun ensureTurnArrows(style: Style, arrows: List<app.vela.core.nav.TurnAr
     val shared = cut.rest + (0 until TURN_ARROW_NEAR).filter { cut.pending[it] }.mapNotNull { cut.arrows[it] }
     (style.getSource(TURN_ARROW_SRC) as? GeoJsonSource)?.setGeoJson(turnArrowFeatures(shared))
     android.util.Log.i("VelaTurnArrows", "set ${arrows.size} arrow(s), seated ${if (reseat) "now" else "before"}")
+}
+
+/**
+ * Puts the route line's thickness (Settings > Navigation > Route line thickness, [app.vela.ui.RouteLineWidth])
+ * on [style]'s route layers when the pick or the style changes. Layers made later read the pick
+ * themselves. Keyed on the setting alone, never on drive progress. A composable of its own, so
+ * VelaMapView carries one call for it.
+ */
+@Composable
+private fun RouteLineWidthSync(style: Style?) {
+    val f = app.vela.ui.RouteLineWidth.factor()
+    LaunchedEffect(f, style) {
+        val st = style ?: return@LaunchedEffect
+        runCatching { applyRouteLineWidth(st, f) }.onFailure { android.util.Log.w("VelaMap", "route line width: ${it.message}") }
+    }
+}
+
+/** Sets every route width for thickness [f] on the layers [style] has: the route pieces and their
+ *  outlines, the preview's traffic stretches, the alternates and their edge, and the turn arrows.
+ *  A line's width is paint; the arrowheads' icon size is layout, set only here. */
+private fun applyRouteLineWidth(style: Style, f: Double) {
+    val pieces = arrayOf(ROUTE_LAYER, ROUTE_TAIL_LAYER, ROUTE_TAIL_LAYER_B, ROUTE_AHEAD_LAYER, ROUTE_AHEAD_LAYER_B, ROUTE_CUT_LAYER, ROUTE_CUT_LAYER_B)
+    val fill = routeWidth(f)
+    val outline = routeOutlineWidth(f)
+    for (id in pieces) {
+        style.getLayer(id)?.setProperties(PropertyFactory.lineWidth(fill))
+        style.getLayer(id + ROUTE_OUTLINE_SUFFIX)?.setProperties(PropertyFactory.lineWidth(outline))
+    }
+    style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.lineWidth(fill))
+    style.getLayer(ALT_ROUTE_LAYER)?.setProperties(PropertyFactory.lineWidth(altRouteWidth(f)))
+    style.getLayer(ALT_ROUTE_EDGE_LAYER)?.setProperties(PropertyFactory.lineWidth(altRouteEdgeWidth(f)), PropertyFactory.lineGapWidth(altRouteEdgeGap(f)))
+    val near = (0 until TURN_ARROW_NEAR).map { turnArrowNearIds(it) }
+    val casing = turnArrowCasingWidth(f)
+    val body = turnArrowBodyWidth(f)
+    val head = turnArrowHeadSize(f)
+    for (id in listOf(TURN_ARROW_CASING_LAYER) + near.map { it[0] }) style.getLayer(id)?.setProperties(PropertyFactory.lineWidth(casing))
+    for (id in listOf(TURN_ARROW_LAYER) + near.map { it[2] }) style.getLayer(id)?.setProperties(PropertyFactory.lineWidth(body))
+    for (id in listOf(TURN_ARROW_HEAD_CASING_LAYER, TURN_ARROW_HEAD_LAYER) + near.flatMap { listOf(it[1], it[3]) }) {
+        style.getLayer(id)?.setProperties(PropertyFactory.iconSize(head))
+    }
 }
 
 /** The head's dark edge at icon size 1, in dp: the shaft's own, half the gap between its dark and white widths. */
@@ -9525,10 +9569,11 @@ private const val ROAD_NAME_SPACING_PX = 140.0
 private fun roadWidthScale(): Double = app.vela.ui.AppTune.value("roadWidthScale", 1.0).coerceIn(0.0, 3.0)
 
 /** A line's width by zoom: the wider of [base] (dp stops, exponential 1.5) and [realM] meters at
- *  [roadWidthScale], capped at [capDp], less [minus] (dp) at each zoom. Stops every half level. */
-private fun realWidthCurve(base: FloatArray, realM: Double, capDp: Double, minus: (Double) -> Double = { 0.0 }): Expression {
+ *  [roadWidthScale], capped at [capDp], less [minus] (dp) at each zoom, all times [scale] (the
+ *  route line's thickness setting). Stops every half level. */
+private fun realWidthCurve(base: FloatArray, realM: Double, capDp: Double, scale: Double = 1.0, minus: (Double) -> Double = { 0.0 }): Expression {
     val stops = (10..40).map { it / 2.0 }.map { z ->
-        Expression.stop(z.toFloat(), (realWidthDp(base, realM, capDp, z) - minus(z)).coerceAtLeast(0.0).toFloat())
+        Expression.stop(z.toFloat(), ((realWidthDp(base, realM, capDp, z) - minus(z)) * scale).coerceAtLeast(0.0).toFloat())
     }.toTypedArray()
     return Expression.interpolate(Expression.linear(), Expression.zoom(), *stops)
 }
@@ -12407,7 +12452,7 @@ private const val ROUTE_OUTLINE_LIGHT = "#0e326a"
 private const val ROUTE_OUTLINE_DARK = "#061a45"
 /** Each side of the outline, dp. */
 private const val ROUTE_OUTLINE_DP = 1.25
-private fun routeOutlineWidth(): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP) { z ->
+private fun routeOutlineWidth(f: Double = routeLineScale()): Expression = realWidthCurve(ROUTE_BASE_STOPS, ROUTE_REAL_M, ROUTE_CAP_DP, scale = f) { z ->
     -2.0 * ROUTE_OUTLINE_DP * ((z - 9.0) / 5.0).coerceIn(0.4, 1.0)
 }
 /** Transparent before [p] (the driven part), the outline color after it. */

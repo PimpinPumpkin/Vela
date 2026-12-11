@@ -398,6 +398,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_route_bar to SettingsSection.NAVIGATION,
     R.string.settings_route_bar_hide_empty to SettingsSection.NAVIGATION,
     R.string.settings_route_trail to SettingsSection.NAVIGATION,
+    R.string.settings_route_line_width to SettingsSection.NAVIGATION,
     R.string.settings_turn_declutter to SettingsSection.PERFORMANCE,
     R.string.settings_category_chips to SettingsSection.MAP,
     R.string.settings_road_label to SettingsSection.NAVIGATION,
