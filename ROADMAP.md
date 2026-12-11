@@ -392,8 +392,6 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
     dispatched by hand.
   - A look on a phone with the switch on in London, Paris, Berlin, München, Prague, the District of
     Columbia and Philadelphia: the icons, their names and their boards.
-  - The table in the offline region download, which today fetches it only when the stop icons
-    need it.
   - Measuring the grouping on a Pixel 4a: on a desktop JVM a box took up to 11 ms with the
     table, two to six times the feed rules alone.
 - One row per run on a station board that two feeds list (dial `departureTwins`, off; SPEC 8,

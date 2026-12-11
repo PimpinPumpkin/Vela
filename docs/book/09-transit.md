@@ -333,8 +333,9 @@ small station table as well: every railway, metro, light rail and tram station w
 every language OSM has, the codes feeds put in their stop ids (UIC numbers, German and Austrian
 DHIDs, British NaPTAN codes, Amtrak's and WMATA's station codes), and an outline made of the
 station and the platforms of its stop area. Greater London's is 37 KB for 670 stations, and a
-region whose table fails still gets its road features. The phone downloads the table of the region it is
-looking at, the first time the stop icons need it.
+region whose table fails still gets its road features. A region's offline download brings its
+table and removing the region removes it. Elsewhere the phone downloads the table of the region
+it is looking at, the first time the stop icons need it.
 
 Each station stop then looks for its OSM station: first by a code it shares, then by an outline
 that holds it and a name that fits, then by name alone within 250 m, then by the outline or the

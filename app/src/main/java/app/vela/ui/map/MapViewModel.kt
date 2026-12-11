@@ -10072,10 +10072,12 @@ class MapViewModel @Inject constructor(
         OfflineStorage(
             // MapLibre keeps saved areas AND the browsing cache in one database (.mapbox);
             // the downloaded building/address overlays are map data too, and so are the label
-            // glyph pack the offline basemap needs (~200 MB) and the baked road features.
+            // glyph pack the offline basemap needs (~200 MB), the baked road features and the
+            // station tables.
             mapsMb = mbOf(java.io.File(files, ".mapbox")) + mbOf(java.io.File(files, "mbgl-offline.db")) +
                 mbOf(java.io.File(data, "overlays")) + mbOf(java.io.File(data, "basemap")) +
-                mbOf(java.io.File(data, "glyphs")) + mbOf(java.io.File(files, "roadfeatures")),
+                mbOf(java.io.File(data, "glyphs")) + mbOf(java.io.File(files, "roadfeatures")) +
+                mbOf(java.io.File(data, "stations")),
             routingMb = mbOf(java.io.File(data, "obf")),
             // The packs AND the places archives a region download pulls: both are the place data
             // behind the map's businesses, and leaving the archives out of the only storage screen
@@ -10087,8 +10089,8 @@ class MapViewModel @Inject constructor(
 
     /** Everything downloaded for offline use, gone (issue #601): every saved area, every region's
      *  routing, place pack, places and basemap archives, the building and address overlays (which
-     *  ride along with an area save and had NO delete path of their own), the road features, any
-     *  legacy graph tree, the basemap's label glyph pack, and the browsing cache; then MapLibre's database is PACKED so the file
+     *  ride along with an area save and had NO delete path of their own), the road features and
+     *  station tables, any legacy graph tree, the basemap's label glyph pack, and the browsing cache; then MapLibre's database is PACKED so the file
      *  actually shrinks. Files a per-region delete could not reach (an archive whose id left the
      *  catalog when a country was re-split) go too: after the stores have deleted what they know,
      *  every remaining file under their folders is swept, keeping only the index files. Voices and
@@ -10192,6 +10194,7 @@ class MapViewModel @Inject constructor(
                 // back with the next basemap download (and heals itself if one is ever installed
                 // without it).
                 runCatching { app.vela.offline.GlyphPackStore.delete(appContext) }
+                runCatching { app.vela.data.OsmStationFiles.forgetAll() }
             }
             (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown()
             kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
@@ -10527,16 +10530,17 @@ class MapViewModel @Inject constructor(
     }
 
     /** What a region download adds on top of the routing file and place pack: the places archive
-     *  (when that setting is on) and the offline map, in MB, per routing region id. The Offline
-     *  page and the routing offer add it to their size, which used to show routing and search only
+     *  (when that setting is on), the offline map and the station table, in MB, per routing region
+     *  id. The Offline page and the routing offer add it to their size, which used to show routing and search only
      *  (a Northern California download read 126 MB and installed about 800). */
     private suspend fun regionExtrasMb(routing: List<app.vela.offline.RoutingRegion>): Map<String, Int> {
         val places = if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value) {
             runCatching { placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()) }.getOrDefault(emptyList())
         } else emptyList()
         val maps = runCatching { basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrDefault(emptyList())
+        val stationsKb = runCatching { app.vela.data.OsmStationFiles.sizesKb(appContext) }.getOrDefault(emptyMap())
         return routing.associate { r ->
-            r.id to ((archivesFor(r, places) + archivesFor(r, maps)).sumOf { it.sizeMb }).toInt()
+            r.id to ((archivesFor(r, places) + archivesFor(r, maps)).sumOf { it.sizeMb } + (stationsKb[r.id] ?: 0) / 1024.0).toInt()
         }
     }
 
@@ -11542,6 +11546,9 @@ class MapViewModel @Inject constructor(
                 val placesOk = !app.vela.ui.MapPoiPrefs.placesWithDownloads.value ||
                     (!regionCancel.get() && fetchRegionArchives(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1).also { if (it) refreshPlacesOverlays() })
                 val mapOk = !regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2)
+                // The region's station table (SPEC 8, Stations from OSM), a few KB, comes along
+                // whatever dial osmStations says. It does not decide "ready".
+                if (!regionCancel.get()) runCatching { app.vela.data.OsmStationFiles.download(appContext, region.id) }
                 android.util.Log.i("VelaRegion", "${region.id}: pack=$packOk places=$placesOk map=$mapOk canceled=${regionCancel.get()}")
                 // The whole region now holds everything its grid cells did (SPEC 7.6.5): drop them,
                 // or offline search answers from both packs and lists every place twice.
@@ -11835,6 +11842,8 @@ class MapViewModel @Inject constructor(
                 }
                 refreshBasemapArchive()
             }
+            // The station table when it is missing or rebaked. It is no reason to offer an update.
+            if (!regionCancel.get()) runCatching { app.vela.data.OsmStationFiles.download(appContext, region.id) }
             if ("routing" in kinds && !regionCancel.get()) replaceRoutingFile(region)
           } finally {
             // In an Update all the next region's id follows at once; the run's own end clears it.
@@ -11897,6 +11906,7 @@ class MapViewModel @Inject constructor(
         }
         if (!stillUsed) poiPackStore.delete(packId)
         runCatching { cellStore.deleteRegion(id) } // and any grid cells of it (their places slices sit inside its box anyway)
+        runCatching { app.vela.data.OsmStationFiles.delete(appContext, id) } // and its station table
         // The open places archives that came with this region go too: any whose bbox center sits
         // inside the region's box, plus a same-id archive.
         runCatching {

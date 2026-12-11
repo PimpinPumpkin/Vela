@@ -7742,7 +7742,10 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 3. The places archive, `places/<id>.pmtiles`, when `MapPoiPrefs.placesWithDownloads` is on
    (default on).
 4. The basemap archive, `basemap/<id>.pmtiles`.
-5. After the basemap archive: the glyph pack and the world low-zoom basemap, if missing.
+5. The station table, `stations/<id>.bin` with its stamp `<id>.updated` (8, Stations from OSM),
+   whatever dial `osmStations` says, so the dial needs no download where a region is installed.
+   It counts for neither "ready" nor "incomplete".
+6. After the basemap archive: the glyph pack and the world low-zoom basemap, if missing.
 
 The status says "ready" once, after the last piece, or "incomplete" when one failed. A places
 or basemap piece that never arrived shows as an update on the region's row (7.3).
@@ -7750,8 +7753,9 @@ or basemap piece that never arrived shows as an update on the region's row (7.3)
 Saving an area with the whole-region box checked runs the same download for the region
 `RegionPick` names for the area's center (7.2) and also pulls the smallest covering building
 overlay (`downloadRoutingForArea`). Address and maxspeed overlays are only streamed. Road features
-download per region the first time the map or a route needs them (4.9), and station tables the
-first time the stop icons need them with dial `osmStations` on (8, Stations from OSM).
+download per region the first time the map or a route needs them (4.9). With dial `osmStations`
+on, a station table also downloads the first time the stop icons need one where no installed
+table covers them (8, Stations from OSM).
 
 GraphHopper graphs are retired. `LegacyGraphs.purge` deletes `filesDir/graphs` at launch when it
 exists and shows one status line asking the user to download those regions again.
@@ -7765,7 +7769,7 @@ exists and shows one status line asking the user to download those regions again
 | World low-zoom basemap | `world-lowzoom.yml` | `basemap-tiles`, asset `basemap-world.pmtiles` | none (`WORLD_BASEMAP_URL`) | on dispatch | `basemap/world.pmtiles` |
 | Grid cells (7.6) | `grid-cells.yml`, `scripts/build-cells-region.sh` | `cells-<region>` | `cells-manifest.json` on `grid-cells` | 30 days | parts in `obf/`, `poipacks/`, `places/` |
 | Road features | `road-features.yml`, `scripts/build-road-features.sh`, `road_features_tsv.py` | `road-features` | `road-features-manifest.json` | 30 days | `filesDir/roadfeatures/` |
-| Station tables (8) | `road-features.yml` (with the road features), `scripts/build-osm-stations.sh`, `osm_stations.py` | `osm-stations` | `osm-stations-manifest.json`, derived from the release (`scripts/repair-osm-stations-manifest.sh`) | 30 days | `stations/` |
+| Station tables (8) | `road-features.yml` (with the road features), `scripts/build-osm-stations.sh`, `osm_stations.py` | `osm-stations` | `osm-stations-manifest.json`, derived from the release (`scripts/repair-osm-stations-manifest.sh`) | 30 days | `stations/`, with the region download |
 | Building overlay | `building-overlays.yml`, `scripts/build-overlay-region.sh` | `building-overlays` | `building-overlay-manifest.json` | 90 days | `overlays/`, or streamed |
 | Address overlay | `address-overlays.yml`, `scripts/build-address-region.sh` | `address-overlays` | `address-overlay-manifest.json` | 90 days | streamed |
 | Maxspeed overlay | `maxspeed-overlays.yml`, `scripts/build-maxspeed-region.sh` | `maxspeed-overlays` | `maxspeed-overlay-manifest.json` | 90 days | streamed |
@@ -7898,20 +7902,21 @@ deletes the strip.
 #### Deleting
 
 - A region (`deleteRoutingGraph`): the routing file, the pack unless another installed piece
-  uses it, the region's cells, the places and basemap archives of the same id, and any archive
-  whose box center lies inside the box `routingRegionBox(id)` returns.
+  uses it, the region's cells, its station table, the places and basemap archives of the same
+  id, and any archive whose box center lies inside the box `routingRegionBox(id)` returns.
 - A saved area: MapLibre removes the area's rows, then `OfflineMaps.packDatabase`
   (`OfflineManager.packDatabase`, a VACUUM) runs. MapLibre keeps saved areas and the browsing
   cache in one SQLite file, and a delete alone frees no bytes. Clear map cache packs too.
 - "Delete all offline data" (`deleteAllOfflineData`, behind a confirm naming the total): every
   saved area, routing file, pack, places and basemap archive, building overlay, cell, the road
-  features, the UK fuel price file, the glyph pack and any legacy graph folder. It then sweeps the store folders for
+  features, the station tables, the UK fuel price file, the glyph pack and any legacy graph
+  folder. It then sweeps the store folders for
   files no index reaches (keeping `index.json`, `revs.json`, `dead.json`), clears the browsing,
   place and Street View caches and packs the database. Voices and speech models stay.
 
 Settings > Offline maps reports storage through `offlineStorageBreakdown`. The map figure
-counts MapLibre's database, `overlays/`, `basemap/`, `glyphs/` and `roadfeatures/`. "Offline
-places" counts `poipacks/` and `places/`.
+counts MapLibre's database, `overlays/`, `basemap/`, `glyphs/`, `roadfeatures/` and
+`stations/`. "Offline places" counts `poipacks/` and `places/`.
 
 ### 7.2 Catalog and selection
 
@@ -8117,15 +8122,16 @@ limit on the phone.
 
 A manifest row's `rev` is an integer that only grows. The obf, basemap, places and cells bakes
 stamp the UTC bake date as `YYYYMMDD`. Place packs count up, one past the live manifest's rev
-for that region, which is the `fromRev` their deltas key on. A road-features file is
-downloaded again when the manifest's `updatedAt` differs from the stored stamp, and the UK fuel
-price file when the manifest's `fileSha256` differs from the stored manifest's (5.8).
+for that region, which is the `fromRev` their deltas key on. A road-features file or a station
+table is downloaded again when the manifest's `updatedAt` differs from the stored stamp, and the
+UK fuel price file when the manifest's `fileSha256` differs from the stored manifest's (5.8).
 
 `MapViewModel.refreshRegionUpdates` lists each installed region's update kinds: `routing` (a
 newer rev than the installed one), `places` and `map` (a newer archive whose box center lies
 inside the region, or one the region should have and lacks). The row's Update button
 (`updateRegion`) refreshes the pack when its rev is newer, then the places and basemap
-archives, then the routing file. Routing files have no patches and download whole. "Update
+archives, then the station table when it is missing or rebaked, then the routing file. A rebaked
+station table alone offers no update. Routing files have no patches and download whole. "Update
 all" under Update downloaded regions (`updateAllRegions`, shown with the count when any row
 has one, issue #801) runs the same for every such region in turn, under one download card;
 Cancel stops after the region in hand. An installed region's row ends with "updated <date>"
@@ -8312,8 +8318,8 @@ job's next cycle. `PBF_GEOFABRIK=<base>` replaces Geofabrik's host, for a test.
 - Whole-parent downloads queue their pieces (`regionQueue`) and run one at a time. Cancel
   clears the queue.
 - Sizes shown are installed sizes: the manifest's `installedMb`, else the download size for an
-  obf and the zip times 2.35 for a pack, plus the region's places and basemap archives
-  (`regionExtrasMb`). The row states that size, and Download starts at once.
+  obf and the zip times 2.35 for a pack, plus the region's places and basemap archives and its
+  station table (`regionExtrasMb`). The row states that size, and Download starts at once.
 
 #### Offline detection
 
@@ -8867,10 +8873,13 @@ OpenStreetMap's own station objects decide.
   26 KB; Pennsylvania 629 rows, 22 KB; Northern California 539 rows, 22 KB; the District of
   Columbia 52 rows, 2 KB: 46 bytes a row on average, half the rows stop areas with no station
   object (687 of Praha's 808). Each bake reads an extract in 1 to 6 s.
-- On the phone `OsmStationFiles` downloads the table of the smallest region holding the stop
-  view's middle (`RegionPolys`), keeps it in `stations/` under the storage root, downloads it
-  again when the manifest's `updatedAt` changes, and hands it to `OsmStations`, which holds 4
-  regions at most. No table, no manifest or a failed download leaves the feed rules alone.
+- On the phone a region's offline download brings its table (7.1), its Update refreshes it, and
+  removing the region removes it. With the dial on, `OsmStationFiles.ensure` hands `OsmStations`
+  (4 regions at most) the table of an installed region holding the stop view's middle
+  (`RegionPolys`, else the box the stamp keeps), which needs no network, else downloads the
+  smallest manifest region there. Either is downloaded again when the manifest's `updatedAt`
+  changes. Tables live in `stations/` under the storage root. No table, or no manifest and no
+  installed table, leaves the feed rules alone.
 - Each station stop joins one station within 1 km (`OsmStations.assign`); a bus stop joins none:
   1. the station the override file pins its id or its parent's to;
   2. a station with one of its codes (`codesOf`: `stationCodes`, the stop's and parent's ids, and
