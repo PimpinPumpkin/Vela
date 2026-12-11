@@ -390,6 +390,8 @@ fun StepsSheet(
                     }
                     if (cur != null) steps(0 until cur)
                     if (stopsRow != null) item(key = "stops") { stopsRow() }
+                    // Drive options under the stops row (issue #1121); Settings closes the list first.
+                    if (navForm) item(key = "options") { DriveOptions(onSettings = dismiss) }
                     steps((cur ?: 0) until maneuvers.size)
                     if (navForm) item(key = "tail") {
                         Spacer(Modifier.height(with(LocalDensity.current) { (if (tailPx < 0) capPx else tailPx).toDp() }))
@@ -401,7 +403,7 @@ fun StepsSheet(
 }
 
 /** The rows the nav bar's drag well shows under the figures: exactly what [StepsSheet] opens on in
- *  the nav form (stops row, then the current step and those after it, dividers included), so the
+ *  the nav form (stops row, Drive options, then the current step and those after it, dividers included), so the
  *  handover from the bar to the sheet moves nothing. Passed steps are left out: the well does not
  *  scroll, and the sheet opens with them scrolled out of view above. */
 @Composable
@@ -417,6 +419,7 @@ fun NavStepsPreview(
 ) {
     CompositionLocalProvider(LocalStepsOnDark provides navBarLook().onDark) {
         stopsRow?.invoke()
+        DriveOptions(onSettings = {}, interactive = false)
         val from = currentStep.coerceIn(0, (maneuvers.size - 1).coerceAtLeast(0))
         for (i in from until minOf(maneuvers.size, from + maxRows)) {
             legStarts.firstOrNull { it.first == i }?.let { (_, name) -> StopDividerRow(name) }

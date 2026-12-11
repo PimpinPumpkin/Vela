@@ -156,6 +156,15 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.ZoomToTurn.set(context, it) },
             hint = stringResource(R.string.settings_zoom_to_turn_hint),
         )
+        // The old turn toward a far turn (#1122), off by default: heading-up matches Google.
+        if (app.vela.ui.ZoomToTurn.on.value) {
+            ToggleRow(
+                label = stringResource(R.string.settings_zoom_to_turn_yaw),
+                checked = app.vela.ui.ZoomToTurn.turn.value,
+                onCheckedChange = { app.vela.ui.ZoomToTurn.setTurn(context, it) },
+                hint = stringResource(R.string.settings_zoom_to_turn_yaw_hint),
+            )
+        }
         // How far out it may go (issue #781): three floors as chips, the pick kept on its own.
         if (app.vela.ui.ZoomToTurn.on.value) {
             androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

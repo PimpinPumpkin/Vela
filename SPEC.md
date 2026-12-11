@@ -1063,6 +1063,7 @@ the page fills it after load, and a small stub sits beside it.
 | Appearance > Map | `AppTheme.mapMode`, `theme_map_mode`, `FOLLOW` | the map's light or dark apart from the app: the app's, Light, Dark, or Day and night by the sun under any app theme (`AUTO`, issue #874); 6.2 has the order of the rules |
 | Appearance > Map buttons | `MapButtonShape.mode`, `map_button_shape`, `round` | the locate and parking buttons round, or with 16 dp corners (`square`); the FABs read it through `mapButtonShape`, a getter in place of `CircleShape`'s, so `MapScreen` grows no bytecode |
 | Navigation > Road numbers first | `RoadNumbers`, `road_numbers`, off | mirrored into `core/nav/RoadNumbers.preferred`: `roadLabel` and `instructionRoad` put the number on every road that has one (issue #836) |
+| Navigation > Turn toward the next turn | `ZoomToTurn.turn`, `zoom_to_turn_yaw`, off | shown under Zoom to the next turn while it is on: the drive camera turns toward the turn it frames, up to 90 degrees, instead of staying heading-up with the side fit (4.7, Framing) |
 | Navigation > Zoom out as far as | `ZoomToTurn.floor`, `zoom_to_turn_floor`, 0 | the floor of Zoom to the next turn, 12, 10 or 8 (Town, Region, Far); 0 is no pick, and the `turnZoomMin` dial decides (4.7, Framing) |
 | Navigation > FreeFused | `FreeFused.on`, `fused_position`, true | guidance steers by `PositionFilter`'s position; off, by the fix as it came, and the dot takes the low-pass while navigating (4.6, Fixes). The `freeFusedOff` dial turns it off for every install |
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
@@ -2595,6 +2596,37 @@ minutes after arrival, or before it, is spoken. A stop's arrival (`stopArrivals`
 time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the
 trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
 drive is checked on the replanned route, waited for up to 20 s.
+
+#### Drive options
+
+Under the stops row the step sheet carries `DriveOptions` (`ui/nav/DriveOptions.kt`, issue #1121;
+its layout is in 10.2, Drive chrome). It reaches the view model through `DriveActions`, which
+`MapViewModel` fills, because MapScreen takes no new parameter.
+
+- The avoid chips are the route picker's row (`AvoidChipsRow`): Tolls, Highways, Ferries and
+  Cameras, showing what the drive's fetches use (`RoutingPrefs.avoidTollsNow`,
+  `avoidHighwaysNow`, `avoidFerriesNow`, and `tripCameras` over `FlockRouteAlert`). A tap calls
+  `setDriveAvoid`, which asks one replan from the car at once (`NavSession.replanForOptions`):
+  the stops edit's user-ordered replan (`setStops`, swap reason `options-changed`) through the
+  stops still ahead. That fetch and every reroute and recheck after it read the new flags, so a
+  recheck never offers back what the drive now avoids.
+- "Remember for next time" (`DriveRemember`, pref `drive_options_remember`, off by default).
+  Off, a chip sets this drive's own choice (`RoutingPrefs.tripTolls`, `tripHighways`,
+  `tripFerries`, `tripCameras`), which wins over the saved toggle either way, over "Avoid tolls
+  this trip" too, and ends with the drive (`RoutingPrefs.clearTrip` in `NavSession.stop`). On, a
+  chip saves as the route picker's does (`avoid_tolls`, `avoid_highways`, `avoid_ferries`,
+  `FlockRouteAlert`), and turning the switch on saves the drive's four as they stand, with no
+  replan. Google's help sends a driver to the drive's Settings to avoid toll roads and does not
+  say whether the change outlasts the trip, so a change holds for the trip unless the switch is
+  on. A drive resumed after its process died follows the saved toggles.
+- With Avoid cameras on for the drive, the replan's answers are ordered by `DriveCameraRank`
+  before the first drivable one is taken. It is the route picker's rule (`CameraDetour.choose`,
+  4.9): the answer past the fewest mapped cameras leads when it adds at most the lesser of
+  `driveCameraShare` (0.25) of the fastest answer's time and `driveCameraMaxS` (600 s), ties to
+  the faster. Dial `driveCameraRank` turns it off. The silent camera-detour vias still ahead are
+  kept while cameras are avoided and dropped when not. Reroutes and rechecks after it do not
+  weigh cameras, as on any drive.
+- The map tiles, the guidance volume and Settings act at once and need no replan (10.2).
 
 ### 4.5 Offline routing
 
@@ -4408,18 +4440,28 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   (the road-name pass runs from z14.6), lights and stop signs (z15.4) do not draw that far out,
   which the option accepts. Lower would load a region's tiles at each step and show nothing a
   drive needs.
-- The camera turns toward the maneuver it frames (`NavFraming.turnYaw`): the bearing's target is
-  the heading plus the angle from the heading to the point, at most `TURN_YAW_MAX_DEG` (90,
-  so any turn ahead of the car can be brought to the top of the frame; 45 left a turn farther
-  round off the side of the screen on a curving road) either way, scaled from nothing while
-  the speed zoom governs to all of it once the turn's
+- The camera stays heading-up, as Google's does, and the zoom also fits the turn to the side
+  (`NavFraming.sideZoom`, `withSide`): no closer than the zoom at which the point lands the map's
+  half width less `TURN_SIDE_MARGIN_DP` (48 dp, half the callout and a gap) across from the
+  arrow's column. Tilted `p`, a point `g` ground dp beyond the view's center is `d + g sin p` from
+  the camera along its axis, so a ground offset `l` across the heading is drawn `l d / (d + g sin
+  p)` dp from the column; that is solved for the meters per dp. A lower zoom lies flatter and
+  draws the side wider, so the fit is iterated to its fixed point (at most 12 rounds). On the
+  fixture the half width is 157.7 dp: a turn 1 km out frames at z15.8 straight ahead, z15.2 at
+  20 degrees off and z14.0 at 40; 3 km out, z12.8 at 20 degrees and z12.3 at 40, flat.
+- "Turn toward the next turn" (`ZoomToTurn.turn`, under Zoom to the next turn, off by default;
+  issue #1122) turns the camera toward the maneuver instead, with no side fit
+  (`NavFraming.turnYaw`): the bearing's target is the heading plus the angle from the heading to
+  the point, at most `TURN_YAW_MAX_DEG` (90, so any turn ahead of the car can be brought to the
+  top of the frame; 45 left a turn farther round off the side of the screen on a curving road)
+  either way, scaled from nothing while the speed zoom governs to all of it once the turn's
   unfloored zoom is `TURN_YAW_BLEND_LEVELS` (1) under the speed's, so the yaw fades out over the
   last stretch before the turn and the view is heading-up through it. The bearing eases as for a
   turn, and the arrow is drawn turned off vertical by the yaw. North-up and under a pinch there
   is no yaw.
-- The car screen runs the same zoom and yaw on the phone's switch and floor (10.6), from the
-  arrow's row to `TURN_MARGIN_PX` (40) under the top of the visible area, and its tilt flattens
-  with the zoom as the phone's does (`tiltAt`).
+- The car screen runs the same zoom, side fit and yaw on the phone's switches and floor (10.6),
+  from the arrow's row to `TURN_MARGIN_PX` (40) under the top of the visible area and inside its
+  sides by the same 40 px, and its tilt flattens with the zoom as the phone's does (`tiltAt`).
 - The pre-engage camera (the car not yet on the line, a reroute) takes the same zoom, so a
   reroute does not zoom in and back out. It turns with the GPS course at `PRE_ENGAGE_COURSE_MPS`
   (2 m/s) or more and holds its last heading below that, where the course is noise.
@@ -10161,6 +10203,22 @@ or last chip scrolls the row all the way to that end.
   column over a dimmed map in landscape, where a tap on the dimmed part closes it. It has a
   search field, `QuickCategories.forDrive()` as tiles three to a row with fuel and charging
   first, and the six most recent searches. It is drawn last in `MapScreen`.
+- The step list in a drive opens on the stops row and Drive options (4.4, Drive options), then
+  the current step. The block is a child of `StepsSheet` and of the bar's drag preview
+  (`NavStepsPreview`, drawn with `interactive` false), so the handover from the bar moves
+  nothing. It is one row, "Drive options" with a chevron, that a tap or OK opens in place and
+  closes again (`DriveOptionsOpen`); it starts each drive closed and stays as left for the rest of
+  that drive. Closed, the row's second line names what differs from the defaults in one line
+  (`driveSummary`: "Avoiding: Tolls, Ferries", a look other than Vela or Satellite, Traffic, a
+  volume other than Normal, joined by " · "), and shows nothing when all are at their defaults.
+  Open, in order: the avoid row, which scrolls sideways when it does not fit; "Remember for next time" (the layers panel's `SwitchRow`); the layers panel's
+  map type tiles and Traffic (`DriveLayerTiles`, four to a row: the five looks and Satellite, one
+  chosen, then Traffic), the rest of the panel left out; "Guidance volume" with Softer, Normal
+  and Louder, the 0.6, 1.0 and 1.6 that Settings > Voice writes (`setVoiceVolume`; its Loudest,
+  2.2, shows as Louder), whose sample waits behind a line being spoken; and a Settings row, which
+  closes the list and opens Settings > Navigation over the hub
+  (`DriveActions.openNavigationSettings`, set by `VelaRoot`), so Back twice returns to the drive.
+  Every control is a D-pad stop with a focus ring.
 - The drive buttons and the speed box use `Modifier.popIn()` (a short scale and fade) when they
   return after the step list closes.
 
@@ -11157,8 +11215,9 @@ The map:
   `ZOOM_NEAR` (17.2) at rest to `ZOOM_FAR` (15.0) at `ZOOM_FAR_KMH` (110) and above, a straight
   line between. In a drive with the phone's "Zoom to the next turn" on, the zoom is the lesser of
   that and the zoom that frames the next maneuver `TURN_MARGIN_PX` (40) under the top of the
-  visible area, with the phone's floor, the camera turns toward the maneuver by
-  `NavFraming.turnYaw`, and the tilt flattens with the zoom (4.7, Framing). The maneuver is
+  visible area and inside its sides (`NavFraming.sideZoom`), with the phone's floor; with
+  the phone's "Turn toward the next turn" on, the camera turns toward the maneuver by
+  `NavFraming.turnYaw` instead of the side fit. The tilt flattens with the zoom (4.7, Framing). The maneuver is
   `NavTurnTarget.pointFor` on the session's route and step, cached per step. Otherwise the zoom
   is the user's. A zoom button, a pinch and a framing (`framePoints`) set the eased target
   (`zoomTarget`) with the zoom, so one made while a snapshot is out holds instead of easing back
@@ -11615,6 +11674,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `divergeBackM` | 500 | 100 to 5000 | remote+adb | `DirectionsDials.kt` | meters a point of the open route may be from Google's line before the two go different ways |
 | `divergeBackStepM` | 100 | 25 to 1000 | remote+adb | `DirectionsDials.kt` | the open route is read every this many meters for `divergeBack` |
 | `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
+| `driveCameraMaxS` | 600 | 0 to 3600 | remote+adb | `DriveOptions.kt` | the most seconds a Drive options camera replan's pick may add over the fastest answer (4.4, Drive options) |
+| `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
+| `driveCameraShare` | 0.25 | 0 to 1 | remote+adb | `DriveOptions.kt` | the most a Drive options camera replan's pick may add, as a share of the fastest answer's time; the lesser of this and `driveCameraMaxS` counts |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
 | `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
 | `exitEarlyM` | 3200 (`EXIT_EARLY_M`) | 1600 to 5000 | remote+adb | `VoiceDials.kt` | meters before the exit the two-mile line is said |
