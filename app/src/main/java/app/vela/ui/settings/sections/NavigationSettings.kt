@@ -137,12 +137,6 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 onCheckedChange = { vm.setRouteBarHideEmpty(it) },
                 hint = stringResource(R.string.settings_route_bar_hide_empty_hint),
             )
-            ToggleRow(
-                label = stringResource(R.string.settings_car_route_bar),
-                checked = app.vela.ui.RouteBarPref.carOn.value,
-                onCheckedChange = { app.vela.ui.RouteBarPref.setCar(context, it) },
-                hint = stringResource(R.string.settings_car_route_bar_hint),
-            )
         }
         GroupDivider()
         ToggleRow(

@@ -1068,7 +1068,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
-| Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false; `RouteBarPref.carOn`, `car_route_bar_on`, true | the road-ahead strip on the phone, and on the car screen when "Road ahead bar on the car screen" is on |
+| Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone and on the car screen, one switch for both |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
@@ -10184,9 +10184,8 @@ or last chip scrolls the row all the way to that end.
   safe edge. The speed box and the Re-center pill sit just right of the bar's measured right edge
   (`navBarRightPx`). The step list's height floor is 64 dp (200 dp in portrait), so it stops
   under the banner.
-- The route bar (`RouteBarStrip`) draws in portrait only and never in PiP; on the car screen,
-  with "Road ahead bar on the car screen" (`RouteBarPref.carOn`) on too, the car map draws it
-  along its left edge (10.6, The map). With "Hide when
+- The route bar (`RouteBarStrip`) draws in portrait only and never in PiP. The same switch draws
+  it on the car screen, beside the car's cards (10.6, The map). With "Hide when
   nothing is ahead" on (pref `route_bar_hide_empty`, `RouteBarPref.hideEmpty`, off by default;
   issue #1058) it also hides, on both,
   while its window holds no congestion and no mark (`RouteBar.Model.shown`); off, the empty track
@@ -11294,8 +11293,7 @@ The map:
   route (4.9, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
   with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the glance scale wide.
   The road pill's reserve for the speed corner grows by the same width while it shows.
-- During a drive, with "Road ahead bar" and "Road ahead bar on the car screen" on and the
-  overview off, the road-ahead bar (10.2) runs along the corner area's left edge (`drawRouteBar`), on
+- During a drive, with "Road ahead bar" on and the overview off, the road-ahead bar (10.2) runs along the corner area's left edge (`drawRouteBar`), on
   the snapshots and over the live map: the phone's `RouteBar.build` model, from the route's lights,
   stop signs and cameras as the corridor draws them, the bundled plate cameras and the controller's
   limit drops (`CarBridge.limitDrops`). Its sizes are written for 160 dpi and follow the overlay

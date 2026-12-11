@@ -272,8 +272,8 @@ yield in a collision. The white ones yield to cameras, lights, stop signs and pl
 ### The road-ahead bar
 
 "Road ahead bar" (Settings > Navigation, off by default) draws the next `WINDOW_M = 5_000` m of
-the route as a strip on the left edge (`RouteBarStrip`; on the car screen
-`CarMapRenderer.drawRouteBar`, with "Road ahead bar on the car screen" on). Scaled to a whole long trip, everything
+the route as a strip on the left edge (`RouteBarStrip`), and the same switch draws it on the car
+screen beside the cards (`CarMapRenderer.drawRouteBar`). Scaled to a whole long trip, everything
 nearby lands in one pixel. With under 400 m left the bar holds nothing. Once on, it stays up for
 the whole drive, an empty track included, so a bar the driver turned on never looks broken.
 "Hide when nothing is ahead" under it (off by default) hides it while the next 5 km hold no

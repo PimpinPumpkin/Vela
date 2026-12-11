@@ -1580,8 +1580,6 @@
     <string name="settings_route_bar_hint">A strip beside the map showing traffic and what is coming up on the rest of your route. Shows only what Vela actually knows: congestion, lights, stop signs, level crossings, speed bumps and surveillance cameras. On the phone, portrait only.</string>
     <string name="settings_route_bar_hide_empty">Hide when nothing is ahead</string>
     <string name="settings_route_bar_hide_empty_hint">Hides the bar while the next 5 km have none of those.</string>
-    <string name="settings_car_route_bar">Road ahead bar on the car screen</string>
-    <string name="settings_car_route_bar_hint">Also show the road ahead bar on Android Auto; off, it shows only on the phone.</string>
     <string name="settings_font">Font</string>
     <string name="settings_font_system">System font</string>
     <string name="settings_font_choose">Choose a font file…</string>
