@@ -10454,7 +10454,8 @@ car does not gray Vela out while in gear.
   strip recenter and zoom. The renderer is in its landing mode (`setDriveScreen`): the speed badge
   and limit sign, and tilted heading-up from the start, standing still too, with the phone's
   "Turn the map as you drive" on and "Keep north up" off. The list button shows the destinations
-  card in place (`PlaceListNavigationTemplate`, north-up like the other list screens) and a car
+  card in place (`PlaceListNavigationTemplate`, north-up while parked like the other list
+  screens, heading-up once the free-drive latch takes hold) and a car
   button on it puts the card away (issue #899). Without the location permission the card stays,
   since its first row asks for it.
 - `SearchCarScreen` with nothing typed lists the destinations (`MainCarScreen.destinations`:
@@ -10523,8 +10524,8 @@ car does not gray Vela out while in gear.
   With a stop ahead the stop's time takes the same color: it describes the route, as the line
   does.
 - Every distance on the car (the turn card, the cluster's step, the time-left estimates, the
-  nearby rows and the route preview rows) is `ManeuverMapper.carDistance`: feet under 1,000 ft or
-  meters under 1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the
+  nearby rows and the route preview rows) is `ManeuverMapper.carDistance`: feet under 1,000 ft
+  (yards on a phone set to the UK, `RegionRules.ukEnglish`) or meters under 1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the
   turn; then miles or kilometers to a tenth, sent as `UNIT_MILES_P1` and `UNIT_KILOMETERS_P1`,
   which always show the tenth. A host may draw a plain `UNIT_MILES` without its decimal, and a
   turn a quarter mile off read "0 mi" (issue #1091).
