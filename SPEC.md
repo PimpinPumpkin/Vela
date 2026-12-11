@@ -672,13 +672,17 @@ OkHttp (no GREASE, ECH or ALPS)
   reply that needs longer is asked through a client with a set deadline
   (`GoogleMapsDataSource.largeReplyHttp`).
 - The library is Chromium's own prebuilt Release build for the Chrome for Android stable
-  version pinned in `gradle.properties` `vela.cronetVersion`, the same major the UA claims.
-  Bump the two together. `scripts/check-chrome-ua.py` fails while the pin's major is more than
-  one behind the claimed major (`CRONET_LAG`). Maven's `cronet-embedded` stopped at 143.
+  version pinned in `gradle.properties` `vela.cronetVersion`. `cronet-build.yml` moves the pin
+  on canary to the newest build that has been Android stable for 7 days (section 15, Other
+  workflows), so the pin runs a week or more behind Android stable and can be a major behind or
+  ahead of the claimed UA. `scripts/check-chrome-ua.py` fails while the pin's major is more than
+  one behind the claimed major (`CRONET_LAG`); a pin ahead passes. Maven's `cronet-embedded`
+  stopped at 143.
 - `scripts/build-cronet-aar.sh` packs the jars, the four ABIs' libraries, Chromium's ProGuard
   rules and its LICENSE from `storage.googleapis.com/chromium-cronet/android/<v>/Release/cronet/`
-  into `app/libs/cronet-<v>.aar` (gitignored). `cronet-build.yml` publishes it weekly to the
-  `cronet-runtime` release; CI fetches the pinned one from there, else packs it. The jars are
+  into `app/libs/cronet-<v>.aar` (gitignored). `cronet-build.yml` publishes the newest Android
+  stable build daily to the `cronet-runtime` release; CI fetches the pinned one from there, else
+  packs it. The jars are
   Java 25 class files, which AGP 9.4's R8 reads and AGP 8.10's does not. Protobuf is shaded
   inside them (`org.chromium.net.internal`), so it does not clash with OsmAnd's. A platform class
   newer than compileSdk that Cronet only touches on devices that have it gets a `-dontwarn` in the
@@ -11449,7 +11453,9 @@ mails the maintainer. Nothing is posted.
   `true,[true]`) is `BLOCKED`.
 - `scripts/check-chrome-ua.py` fails the workflow when the claimed Chrome major is behind a
   Windows stable major that has been out 7 days, or ahead of stable, or when the Cronet pin
-  (`vela.cronetVersion`) is more than one major behind the claimed major.
+  (`vela.cronetVersion`) is more than one major behind the claimed major. A pin ahead of the
+  claim passes. The check reads main, so a pin that has moved on canary counts once canary
+  reaches main.
 
 Locally: `./gradlew :core:testDebugUnitTest --tests '*GoogleHealthProbeTest' -DvelaLive=true --rerun-tasks`.
 `-DvelaChecks=reverse,suggest` runs only the checks named.
@@ -12241,6 +12247,25 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
   issue when their source stops updating.
 - `tolls.yml` rebuilds the toll price file on Mondays on its own cron (section 4.3) and publishes
   it only when it changed.
+- `cronet-build.yml` publishes the newest Chrome for Android stable build to the `cronet-runtime`
+  release daily at 06:20 UTC, and moves the app's Cronet pin (`vela.cronetVersion`, section 3.6)
+  on canary. It never commits to main.
+  - The soak: the pin goes to the newest build on the release that has been Android stable, by
+    chromiumdash's release time, for `SOAK_DAYS` (7, a constant in the workflow). A new major is
+    never pinned the week it ships, and a bad build has that week to be replaced. A version on
+    the release that was never Android stable (one typed into a dispatch) is never pinned, and
+    the pin never moves back.
+  - Before committing, the job checks the file CI will fetch: its SHA-256 against GitHub's digest
+    of the asset (and the packed file's when the same run packed it), and the jars, rules and
+    `libcronet` for all four ABIs, each an ELF file for its chip (`scripts/cronet-bump.py`). Then
+    it builds canary's release APK with the new pin, which runs R8. A failed check or build ends
+    the run red, prints R8's `missing_rules.txt`, and commits nothing.
+  - The commit, as `github-actions[bot]`, changes that one line. Its subject is the changelog line
+    ("Google requests now run on the Cronet from Chrome 160 instead of 159") and its body names
+    the version it replaces, so going back is one line.
+  - Like the startup profile's commit, it is pushed only from a run on main, fetches canary again
+    and retries when canary moved, and starts no workflow: canary's CI build takes it with the
+    next push there. From another branch every check runs and nothing is pushed.
 - `old-android-smoke.yml` installs a release build on Android 8.0 (API 26, the minimum) and
   Android 9 emulators and checks that it starts, loads Cronet, runs a search and opens a place
   without a crash. It runs every Sunday, the day before the weekly promotion to stable, from the

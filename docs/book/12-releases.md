@@ -83,6 +83,14 @@ first launch. `baseline-profile.yml` records it again on an emulator from `main`
 2nd at 07:15 UTC or on dispatch. A run whose profile never reached the map fails. A changed
 profile is committed to `canary`, the working branch, and reaches `main` with it.
 
+`cronet-build.yml` also commits to `canary`, never to `main`. Daily, it moves the Cronet pin
+(`vela.cronetVersion`) to the newest build that has been Chrome for Android stable for 7 days
+(`SOAK_DAYS`), once that build's file checks out and a release build of canary passes R8 with it
+([SPEC 15](../../SPEC.md#other-workflows)). The subject is the changelog line, and the body names
+the version it replaces. Both workflows push with their own token, which starts no other
+workflow, so canary's CI build takes their commit with the next push there. Fetch canary before
+pushing to it.
+
 ### Version names and codes
 
 `ci.yml` derives both from `github.run_number`:

@@ -159,8 +159,12 @@ stable major. Moving it is a calibration push.
 
 The handshake comes from the Cronet library the app ships: Chromium's own prebuilt Cronet for
 one Chrome for Android stable version, pinned in `gradle.properties` (`vela.cronetVersion`),
-packed by `scripts/build-cronet-aar.sh` and hosted on the `cronet-runtime` release. Moving it
-takes an app release, so it can trail the major the user agent claims (see Limits).
+packed by `scripts/build-cronet-aar.sh` and hosted on the `cronet-runtime` release.
+`cronet-build.yml` moves the pin on canary to the newest build that has been Android stable for
+7 days, once its file checks out and a release build passes R8 with it
+([SPEC 15](../../SPEC.md#other-workflows)). The week's soak keeps a new major off until Chrome's
+own users have run it. The pin reaches people with the next release, so the handshake can be a
+Chrome major behind or ahead of the one the user agent claims (see Limits).
 
 A pushed `userAgent`, `secChUa`, `chromeFullVersion` or `rpcContext` passes through
 `BrowserHeaders.sanitize`. OkHttp throws on a control character in a header value, inside
@@ -584,10 +588,11 @@ carry the right string.
 - The handshake is Chrome's only while Cronet carries the request. After a Cronet failure, and
   on an x86 phone running a build made without the per-chip split (a local build), Google
   requests go over OkHttp with OkHttp's handshake.
-- The Cronet build is pinned apart from the claimed version and moves only with an app release,
-  so the handshake can be an older Chrome's than the user agent names, by one major at most
-  before the daily check fails. Cronet also strips `zstd` from `Accept-Encoding`, which Chrome
-  offers.
+- The Cronet build is pinned apart from the claimed version. It follows Android stable a week
+  late on canary and reaches people with a release, so the handshake can be another Chrome
+  major's than the user agent names: one behind at most before the daily check fails, or one
+  ahead in the days before the claim moves. Cronet also strips `zstd` from `Accept-Encoding`,
+  which Chrome offers.
 - Chrome sends `X-Client-Data` and four `x-browser-*` headers to Google, and Vela sends none of
   them. A made-up `X-Client-Data` would be the same on every install, and
   `x-browser-validation` is a hash that needs Chrome's own key.

@@ -188,6 +188,9 @@ screen silently stops recomposing.
 - `canary` is the working branch. Pushing it replaces the one rolling `canary` release. The
   release's tag is also named `canary`, so the bare name is ambiguous to git: push with
   `git push origin HEAD:refs/heads/canary`, and name the local branch something else.
+- Two workflows commit to `canary` as `github-actions[bot]`: `baseline-profile.yml` (the startup
+  profile, monthly) and `cronet-build.yml` (the Cronet pin, after its 7-day soak). Fetch and
+  rebase before pushing canary. A forced push drops their commits.
 - `main` builds and tests on push. A daily job (10:30 UTC) cuts a nightly prerelease
   `v0.5.<run>` when main has moved. Mondays 16:00 UTC the newest nightly is promoted to stable.
   Do not dispatch CI per merge.
