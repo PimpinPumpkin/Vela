@@ -386,6 +386,12 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Steps and names
 
+- A road that bends into a new name with no other road there, or eases onto one with nothing
+  going on ahead, is not said as a turn (SPEC 4.2, dials `renameCurveOnly`, `renameSlightQuiet`):
+  unit tests, the naming study on the stored Google lines (seven steps change, each a slight bend
+  onto a new name or a bend that keeps its route number) and a replay of a recorded drive whose
+  steps now match Google's. Not yet heard on a drive: listen for silence where a street curves
+  into another, and for the turn still said at a real corner.
 - The speed limit sign follows the phone's region: the red ring in the UK in mph, the "SPEED
   LIMIT" rectangle only in the US (SPEC 4.7, the speed box, dial `speedSignByRegion`): unit tests
   and a compile. Not yet seen on a phone, a car screen or the route bar with the region set to GB.
