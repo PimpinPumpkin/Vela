@@ -1,8 +1,9 @@
 name: CI
 
-# Three channels (2026-08-07). Pushes to main and canary BUILD + TEST only (the APK
-# rides as a workflow artifact) - a push no longer mints a release, so a burst of
-# pushes can never spam the release page again. The NIGHTLY prerelease is cut once
+# Three channels (2026-08-07). Pushes to main and canary BUILD + TEST (the APK rides as
+# a workflow artifact) and mint no release: a push to canary updates the one rolling
+# `canary` release in place, so a burst of pushes never fills the release page or the
+# GitHub feed. The NIGHTLY prerelease is cut once
 # a day by the cron below (skipped when main has not moved since the last nightly),
 # or on demand via workflow_dispatch when a fix genuinely cannot wait for the cron.
 # The weekly promote-stable workflow still flips the newest nightly to stable.
@@ -220,10 +221,10 @@ jobs:
           subject-path: app/build/outputs/apk/release/*.apk
 
       - name: Publish canary build (rolling release)
-        # The canary CHANNEL: every push to the canary branch replaces the single APK on the
-        # fixed-tag `canary` release. Not a v0.* tag on purpose - the nightly/stable queries,
-        # the prune and the F-Droid build all bound to v0.* and never see it, and the in-app
-        # updater reads the versionCode line out of the release notes instead of the tag.
+        # The canary CHANNEL: every push to the canary branch puts its APKs on the one fixed-tag
+        # `canary` release. Not a v0.* tag on purpose - the nightly/stable queries, the prune and
+        # the F-Droid build all bound to v0.* and never see it, and the in-app updater reads the
+        # versionCode line out of the release notes instead of the tag.
         if: github.event_name == 'push' && github.ref == 'refs/heads/canary'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -238,32 +239,78 @@ jobs:
           # The in-app What's new dialog shows this body verbatim, so the first line is a label,
           # not a warning paragraph (user 2026-09-15).
           NOTES="$(printf 'Canary branch.\n\nversionName: %s\nversionCode: %s\n\nLatest change: %s\n' "$VER" "$CODE" "$SUBJ")"
-          # RECREATED on every push, not edited (2026-09-22): GitHub lists releases by creation
-          # date, so an edited-in-place release created in August sat fifteen rows down, under
-          # every nightly and every data release, and "where is canary 1753" was the question.
-          # Deleting and recreating moves it to the top, names it after the build, and moves the
-          # tag to the pushed commit; the download URL (releases/download/canary/...) and the
-          # updater's releases/tags/canary lookup are unchanged, with a few seconds of 404
-          # during the swap that the updater reads as "nothing newer".
-          # Retried as a pair (scripts/gh-retry.sh): a create refused by the API limit after the
-          # delete had gone through left users with no canary release until the next push.
+          # UPDATED IN PLACE, never recreated (discussion #1136). Every newly published release is
+          # an item in the GitHub home feed of everyone who stars or follows the repository;
+          # moving a tag and editing a release are not. GitHub lists releases by the date of the
+          # tag's commit, newest first, and by tag name within one UTC day, not by when a release
+          # was made. Moving the tag to the pushed commit keeps canary at the top, under only that
+          # day's nightly. (Edited with its tag left on its first commit, as before 2026-09-22, it
+          # sank under every release on a newer commit.)
+          # The order keeps a phone from reading new version lines over the old APK: the tag
+          # first, then the files (each `--clobber` file is gone for the seconds its replacement
+          # uploads), then one edit for the title, the notes and `target_commitish`, the commit
+          # the updater's canaryPick compares with the nightly. published_at stays the first
+          # publish date, so the release page shows that date; the title names the build.
           # A build that a newer push has overtaken leaves the release to that newer build.
           # Published late it would put an older APK on the channel, and when the newer push
-          # changed a workflow file GitHub refuses this run's tag: every retry answered HTTP 403
-          # for half an hour and the run ended red, ten times in ten days.
+          # changed a workflow file GitHub refuses this run's tag with HTTP 403 on every retry.
           overtaken() {
             local tip
             tip="$(git ls-remote origin refs/heads/canary 2>/dev/null | cut -f1)"
             [ -n "$tip" ] && [ "$tip" != "$GITHUB_SHA" ]
           }
           source scripts/gh-retry.sh
+          # Delete and create: one new item in every follower's feed. Used when there is no
+          # canary release, and with a warning when the in-place path is refused. Retried as a
+          # pair: a create refused by the API limit after the delete left no canary release.
+          recreate_canary() {
+            gh release delete canary --yes --cleanup-tag 2>/dev/null || true
+            gh release create canary --prerelease --target "$GITHUB_SHA" --title "Vela $VER" --notes "$NOTES" "${APKS[@]}"
+          }
+          # gh_retry runs this inside a condition, where `set -e` does not apply: every step
+          # returns on failure, and gh_retry runs the whole sequence again (each step repeats safely).
           publish_canary() {
+            local view err id target name f keep
+            local -a old
             if overtaken; then
               echo "canary has moved past ${GITHUB_SHA:0:9}: the newer build publishes."
               return 0
             fi
-            gh release delete canary --yes --cleanup-tag 2>/dev/null || true
-            gh release create canary --prerelease --target "$GITHUB_SHA" --title "Vela $VER" --notes "$NOTES" "${APKS[@]}"
+            # Line 1 the release id, line 2 whether it is a draft (what GitHub makes of a release
+            # whose tag was deleted), then the file names.
+            if ! view="$(gh release view canary --json databaseId,isDraft,assets \
+                --jq '.databaseId, .isDraft, .assets[].name' 2>"$RUNNER_TEMP/canary-view.err")"; then
+              if grep -q "release not found" "$RUNNER_TEMP/canary-view.err"; then
+                recreate_canary; return
+              fi
+              cat "$RUNNER_TEMP/canary-view.err" >&2; return 1
+            fi
+            id="$(printf '%s\n' "$view" | sed -n 1p)"
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "unreadable canary release: $view" >&2; return 1; }
+            if [ "$(printf '%s\n' "$view" | sed -n 2p)" != "false" ]; then
+              recreate_canary; return
+            fi
+            mapfile -t old < <(printf '%s\n' "$view" | sed 1,2d)
+            if ! err="$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/canary" -f sha="$GITHUB_SHA" -F force=true 2>&1 >/dev/null)"; then
+              case "$err" in
+                *"rate limit"*) echo "$err" >&2; return 1 ;;
+              esac
+              echo "::warning::The canary tag could not be moved to ${GITHUB_SHA:0:9} ($err). The release is made again, which shows in followers' feeds."
+              recreate_canary; return
+            fi
+            gh release upload canary "${APKS[@]}" --clobber || return 1
+            # A file this build does not make (ABI_SPLITS switched) would offer an older APK.
+            for name in "${old[@]}"; do
+              keep=0
+              for f in "${APKS[@]}"; do [ "$name" = "$f" ] && keep=1; done
+              [ "$keep" = 1 ] || gh release delete-asset canary "$name" --yes || return 1
+            done
+            target="$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -f name="Vela $VER" -f body="$NOTES" \
+              -f target_commitish="$GITHUB_SHA" -F prerelease=true --jq .target_commitish)" || return 1
+            if [ "$target" != "$GITHUB_SHA" ]; then
+              echo "::warning::The canary release kept target_commitish ${target:0:9}, which the updater compares with the nightly. The release is made again."
+              recreate_canary; return
+            fi
           }
           gh_retry publish_canary
 

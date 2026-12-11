@@ -8574,10 +8574,10 @@ which the obf and pack bakes also source.
 
 One release per region, tag `cells-<region>`, holds the zips and the fragment
 `cells-<region>.json`. It is created with `--target` the repository's root commit
-(`CELLS_RELEASE_TARGET` in `scripts/bake-lib.sh`). GitHub sorts releases by the target commit's
-date and Obtainium reads only the first 100, so hundreds of data releases created on HEAD
-would push the app's releases off that page. `ci.yml`, `promote-stable.yml` and
-`fdroid-repo.yml` read the whole list through `scripts/app-releases.sh` (GraphQL, three fields a
+(`CELLS_RELEASE_TARGET` in `scripts/bake-lib.sh`). GitHub lists releases by the UTC date of the
+tag's commit, then by tag name, and Obtainium reads only the first 100, so hundreds of data
+releases created on HEAD would push the app's releases off that page. `ci.yml`,
+`promote-stable.yml` and `fdroid-repo.yml` read the whole list through `scripts/app-releases.sh` (GraphQL, three fields a
 release; the REST listing carries every asset and a page of 100 takes 9 s). `cells-manifest.json` on the `grid-cells` release indexes every region:
 
 ```json
@@ -8993,7 +8993,8 @@ OpenStreetMap's own station objects decide.
 - The table (`scripts/osm_stations.py`, format in its header) is baked per catalog region by
   `scripts/build-osm-stations.sh` inside each region job of `road-features.yml` (conductor jobs
   `roads-a` and `roads-b`, every 30 days), from the extract that job has already fetched
-  (`scripts/fetch-pbf.sh`), and uploaded to the `osm-stations` release. A region whose table
+  (`scripts/fetch-pbf.sh`), and uploaded to the `osm-stations` release, which is created on the
+  root commit when missing (`CELLS_RELEASE_TARGET`). A region whose table
   fails gets a `::warning::` and its road features still publish. The merge job derives
   `osm-stations-manifest.json` from the tables on the release
   (`scripts/repair-osm-stations-manifest.sh`): size and `updatedAt` from the release asset, the
@@ -12379,9 +12380,18 @@ and in `location-guard.yml`.
   run on `main` publishes: a dispatch from another branch builds and cuts nothing), titled
   `Vela <version> nightly` with notes that open "Nightly build." `promote-stable.yml` (Mondays
   16:00 UTC) promotes the newest nightly to stable: same tag, same signed APK, no rebuild,
-  retitled `Vela <version>` with the notes regenerated. Each push to `canary` replaces the one
-  release on the fixed tag `canary`, which is not a `v0.*` tag. Its notes carry the
-  `versionCode:` line the updater reads.
+  retitled `Vela <version>` with the notes regenerated. Each push to `canary` updates the one
+  release on the fixed tag `canary`, which is not a `v0.*` tag, in place: the tag moves to the
+  pushed commit (`git/refs`, forced), the APKs are uploaded with `--clobber` and a file the
+  build no longer makes is deleted, and one edit sets the title, the notes and
+  `target_commitish`. Its notes carry the `versionCode:` line the
+  updater reads. A newly published release is an item in the GitHub feed of everyone who stars
+  or follows the repository; an edit or a moved tag is not. GitHub lists releases by the UTC
+  date of the tag's commit, then by tag name, so the moved tag keeps canary at the top, under
+  that day's nightly. The release keeps its first `published_at`. With no canary release, a
+  draft one, a tag that cannot be moved (other than for the API limit) or a `target_commitish`
+  that GitHub does not take, the step deletes and creates the release, with a warning for the
+  last two.
 - Build provenance. On the runs that can publish (a push to `canary`, the nightly schedule, a
   dispatch), `ci.yml` attests every release APK with `actions/attest-build-provenance`, which
   needs `id-token: write` and `attestations: write`. A stable is its nightly's file, so it

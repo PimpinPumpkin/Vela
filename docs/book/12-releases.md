@@ -21,7 +21,7 @@ repository. There is no update server.
 
 | Channel | Release | Tag | Cut by |
 | --- | --- | --- | --- |
-| Canary | One prerelease, replaced on each push | `canary` | `ci.yml`, on a push to the `canary` branch |
+| Canary | One prerelease, updated in place on each push | `canary` | `ci.yml`, on a push to the `canary` branch |
 | Nightly | One prerelease a day when `main` has moved | `v0.5.<run>` | `ci.yml`, daily at 10:30 UTC or on dispatch |
 | Stable | The newest nightly, made a full release | The nightly's tag | `promote-stable.yml`, Mondays 16:00 UTC or on dispatch |
 
@@ -44,12 +44,18 @@ A push to `main` or `canary` builds, tests and uploads the APK as a workflow art
 changes only docs paths (`paths-ignore` in `ci.yml`) starts no run. A push to `main` never makes a
 release.
 
-`canary` is the working branch. Each push deletes the `canary` release and creates it again on the
-pushed commit, which keeps it at the top of the releases page. The download URL and the updater's
-lookup do not change, and the few seconds of 404 during the swap read as nothing newer. A build
-that a newer push to `canary` has overtaken does not publish: the newer build does. The tag is
-not a `v0.*` tag, so the nightly, stable, prune and F-Droid queries never see it. It never changes
-either, so the version is in the notes:
+`canary` is the working branch. Each push updates the one `canary` release in place: the tag moves
+to the pushed commit, the APKs are replaced, and then the title, the notes and the commit the
+updater compares are rewritten, in that order, so a phone never reads the new version over the old
+APK. The release is not deleted and made again: every new release is an item in the GitHub feed
+of everyone who stars or follows the repository, and an edit or a moved tag is not. GitHub lists
+releases by the date of the tag's commit, then by tag name within one UTC day, so the moved tag
+keeps canary at the top, under only that day's nightly. The release page shows the date canary
+was first published; the title names the build. When the tag cannot be moved, or GitHub keeps the
+old commit on the release, the step falls back to deleting and creating it, with a warning in the
+run. A build that a newer push to `canary` has overtaken does not publish: the newer build does.
+The tag is not a `v0.*` tag, so the nightly, stable, prune and F-Droid queries never see it. Its
+name never changes either, so the version is in the notes:
 
 ```
 Canary branch.
@@ -182,9 +188,9 @@ its switch (`self_update_check`) and runs at most once in 20 hours.
   check is one `compare/<nightly commit>...<canary commit>` request, made only when the
   nightly's code is higher, and it counts when the answer is `behind` or `identical`. It asks for page 2 at one
   commit a page, which leaves out the file list: about 10 KB, where page 1 for a canary ahead of
-  `main` carried its whole diff (450 KB measured). A failed compare keeps canary, and so does a
-  canary release that cannot be read, which offers nothing: each push deletes it before making
-  the new one.
+  `main` carried its whole diff (450 KB measured). A failed compare keeps canary, and a canary
+  release that cannot be read offers nothing. The canary commit is the release's
+  `target_commitish`, which each push rewrites with the notes.
 
 The updater never fetches the releases list. The data releases carry about 450 assets each, and a
 check that listed them downloaded 4 to 9 MB. A stable check with nothing newer is one request, a
@@ -264,7 +270,11 @@ fetch leaves the version unseen, and the next launch tries again.
 
 Obtainium follows the GitHub releases: the latest full release by default, which is the weekly
 stable, and nightlies with "include prereleases" on. It reads the version from the tag, and the
-canary tag never changes, so canary users take the in-app updater or download the APK.
+canary tag never changes, so canary users take the in-app updater or download the APK. An
+Obtainium set up for canary anyway (prereleases on, a release title filter `canary`) sees each
+build with "Release title as version", because the title names the build. The release keeps its
+first publish date, so "Use release date as version" sees a new build only with "Use latest asset
+date as release date" on as well.
 
 Obtainium reads only the first hundred releases. The per-region data releases are therefore
 created where GitHub sorts them last
@@ -345,7 +355,7 @@ under `VelaUpdate`.
   stable means getting a fixed one out before the promotion.
 - Moving from canary or nightly to stable offers nothing until stable passes the installed build.
   The updater never offers a lower code.
-- A canary build's What's new can describe a newer canary, because the release it reads is replaced
+- A canary build's What's new can describe a newer canary, because the release it reads is rewritten
   on every push. A nightly pruned before its first launch has no release, so its dialog never
   shows and the app asks again at each launch.
 - The notes of skipped releases cover the newest 8 tags in the gap, counted before the other

@@ -969,6 +969,10 @@ Each says what a check would look at. Take one off the list when it has been see
   and a drive with no region.
 - One APK per chip type (`ABI_SPLITS`, #680): a release updated through Obtainium, the F-Droid
   repo and the in-app updater.
+- The canary release updated in place (discussion #1136, SPEC 15): no canary push has run it yet.
+  To check on the first one: no new item in a follower's feed, the tag on the pushed commit,
+  canary still near the top of the releases page, `target_commitish` the pushed commit, no
+  fallback warning in the run, and the in-app updater offering the build.
 - After a reroute only the newest route's map strip is kept (SPEC 7.1a, `stripsToDelete`).
 - Automatic updates download a whole file when no patch fits (#1105, SPEC 7.3, `AutoUpdate`): a
   region with an out-of-date basemap and no patch replaced on Wi-Fi, a pass on mobile data with

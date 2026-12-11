@@ -102,9 +102,12 @@ jobs:
                 --notes "Baked per-region road features (traffic lights, stop signs, level crossings, speed humps, speed cameras) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
           }
           gh_retry ensure_release
+          # On the root commit like the cells-<region> set: created on HEAD it sorts above the
+          # app's releases on the releases page.
+          source scripts/bake-lib.sh # CELLS_RELEASE_TARGET
           ensure_stations_release() {
             gh release view osm-stations --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-              gh release create osm-stations --repo "$GITHUB_REPOSITORY" --prerelease \
+              gh release create osm-stations --repo "$GITHUB_REPOSITORY" --prerelease --target "$CELLS_RELEASE_TARGET" \
                 --title "Station tables" \
                 --notes "Baked per-region station tables (railway, metro, light rail and tram stations with their names, codes and outlines) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
           }

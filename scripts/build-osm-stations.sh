@@ -48,9 +48,10 @@ echo "→ stations: $ID: $COUNT stations, ${SIZE_KB} KB, bbox $BBOX"
 if [ "${STATIONS_UPLOAD:-1}" != "0" ]; then
   source "$ROOT/scripts/gh-retry.sh"
   if [ "${STATIONS_RELEASE_READY:-0}" != "1" ]; then
+    source "$ROOT/scripts/bake-lib.sh" # CELLS_RELEASE_TARGET: data releases sit on the root commit
     ensure_release() {
       gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
-        gh release create "$TAG" --repo "$REPO" --prerelease --title "Station tables" \
+        gh release create "$TAG" --repo "$REPO" --prerelease --target "$CELLS_RELEASE_TARGET" --title "Station tables" \
           --notes "Baked per-region station tables (railway, metro, light rail and tram stations with their names, codes and outlines) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
     }
     gh_retry ensure_release

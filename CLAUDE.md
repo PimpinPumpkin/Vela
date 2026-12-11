@@ -186,9 +186,14 @@ screen silently stops recomposing.
 
 ## Releases
 
-- `canary` is the working branch. Pushing it replaces the one rolling `canary` release. The
-  release's tag is also named `canary`, so the bare name is ambiguous to git: push with
+- `canary` is the working branch. Pushing it updates the one rolling `canary` release in place:
+  its tag moves to the pushed commit and its files and notes are replaced. The release's tag is
+  also named `canary`, so the bare name is ambiguous to git: push with
   `git push origin HEAD:refs/heads/canary`, and name the local branch something else.
+- Refresh a release in place, never by deleting and creating it again. Each newly published
+  release is an item in the GitHub feed of everyone who stars or follows the repository; an edit
+  or a moved tag is not. GitHub lists releases by the UTC date of the tag's commit, then by tag
+  name, so moving the tag is what moves a release up the list.
 - Two workflows commit to `canary` as `github-actions[bot]`: `baseline-profile.yml` (the startup
   profile, monthly) and `cronet-build.yml` (the Cronet pin, after its 7-day soak). Fetch and
   rebase before pushing canary. A forced push drops their commits.
@@ -232,8 +237,9 @@ map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist
 - A workflow lists the app's releases with `scripts/app-releases.sh`. The REST release listing
   returns every asset of every release: a page of 100 is 25 MB and takes 9 s, and a promotion
   failed on HTTP 504.
-- A release that is one of many (the `cells-<region>` set) is created on the root commit.
-  GitHub sorts by the target commit's date and Obtainium reads the first hundred.
+- A new data release, and each of the `cells-<region>` set, is created on the root commit
+  (`CELLS_RELEASE_TARGET`). Made on HEAD, it sorts above the app's releases, and Obtainium reads
+  the first hundred.
 - The Actions token has 1,000 API requests an hour for the whole repository. GitHub calls in
   a workflow go through `scripts/gh-retry.sh`, and a bake leaves 200 for everything else.
 - Bakes have no schedules of their own. `bake-conductor.yml` starts one at a time from
