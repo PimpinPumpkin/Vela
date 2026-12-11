@@ -120,6 +120,7 @@ object DirectionsParser {
             typicalHighSeconds = typicalHigh,
             exitSigns = runCatching { exitSigns(route) }.getOrDefault(emptyList()),
             stepNames = runCatching { stepNames(route) }.getOrDefault(emptyList()),
+            stepHeads = runCatching { stepHeads(route) }.getOrDefault(emptyList()),
             stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
         )
@@ -458,10 +459,50 @@ object DirectionsParser {
         ArrayList<StepText>().also { out ->
             forEachStep(route) { st, left ->
                 val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
-                val text = stepParts(st).joinToString("") { if (it.name) "{${it.text}}" else it.text }.replace(WS, " ").trim()
+                val text = braced(st)
                 if (lat != null && lng != null && text.isNotEmpty()) out += StepText(LatLng(lat, lng), text, left)
             }
         }
+
+    /** A step's whole instruction with each name in braces ([StepText.text]). */
+    private fun braced(step: JsonArray): String =
+        stepParts(step).joinToString("") { if (it.name) "{${it.text}}" else it.text }.replace(WS, " ").trim()
+
+    /** Every departure of [route] ("Head west on {M1}"), one per leg, that names a street
+     *  ([headOf]). Same parts as [stepNames]. */
+    internal fun stepHeads(route: JsonElement): List<app.vela.core.model.StepHead> =
+        ArrayList<app.vela.core.model.StepHead>().also { out ->
+            forEachStep(route) { st, _ ->
+                val lat = st.at(7, 2, 2).dbl(); val lng = st.at(7, 2, 3).dbl()
+                if (lat != null && lng != null) headOf(LatLng(lat, lng), braced(st))?.let { out += it }
+            }
+        }
+
+    /** A departure at [at] from its words with each name in braces ([StepText.text]): the street
+     *  after " on " is the one it starts on and the one after "toward " where it heads ("Head
+     *  {northwest} on {Corballis Rd S}", "Head toward {Al Urubah Rd}"). Null for any other step and
+     *  for a departure that names neither ("Head {west}"). */
+    internal fun headOf(at: LatLng, text: String): app.vela.core.model.StepHead? {
+        if (!text.startsWith("Head ")) return null
+        var on: String? = null
+        var toward: String? = null
+        // Each name and the words just before it.
+        var from = 0
+        while (true) {
+            val open = text.indexOf('{', from).takeIf { it >= 0 } ?: break
+            val close = text.indexOf('}', open + 1).takeIf { it >= 0 } ?: break
+            val before = text.substring(from, open).lowercase()
+            val name = text.substring(open + 1, close).trim()
+            from = close + 1
+            if (name.isEmpty()) continue
+            when {
+                on == null && toward == null && (before.endsWith(" on ") || before.endsWith(" on the ")) -> on = name
+                toward == null && (before.endsWith("toward ") || before.endsWith("toward the ")) -> toward = name
+            }
+        }
+        if (on == null && toward == null) return null
+        return app.vela.core.model.StepHead(at, on, toward)
+    }
 
     /** One step of a route: its instruction parts at `[14]` and its point at `[7][2]`. */
     private fun isStep(n: JsonElement?): Boolean {

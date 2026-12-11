@@ -84,7 +84,7 @@ object StopLegs {
 
     /**
      * [google] cut at [cuts] (meters along its line): each leg its slice of the line, measured in
-     * line meters; the Google steps on that slice (its exits, its named steps and its step points);
+     * line meters; the Google steps on that slice (its exits, named steps, departures and step points);
      * its traffic spans, from the leg's start; and its own time, from Google's leg times when the
      * reply has one per leg, else its share of the trip's by length. Each leg is a route to
      * build a single-destination hybrid on.
@@ -98,6 +98,7 @@ object StopLegs {
         val k = if (google.distanceMeters > 0.0) total / google.distanceMeters else 1.0
         val exitsAt = inOrder(line, cum, google.exitSigns.map { it.at })
         val namesAt = inOrder(line, cum, google.stepNames.map { it.at })
+        val headsAt = inOrder(line, cum, google.stepHeads.map { it.at })
         val pointsAt = inOrder(line, cum, google.stepPoints)
         fun <T> on(items: List<T>, at: List<Double?>, a: Double, b: Double) = items.filterIndexed { i, _ -> at[i]?.let { it >= a - 1.0 && it <= b + 1.0 } == true }
         return bounds(cuts, total).mapIndexed { j, (a, b) ->
@@ -120,6 +121,7 @@ object StopLegs {
                 legTimes = emptyList(),
                 exitSigns = on(google.exitSigns, exitsAt, a, b),
                 stepNames = on(google.stepNames, namesAt, a, b),
+                stepHeads = on(google.stepHeads, headsAt, a, b),
                 stepPoints = on(google.stepPoints, pointsAt, a, b),
                 drawPolyline = null,
                 made = "",

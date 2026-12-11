@@ -124,6 +124,27 @@ class DirectionsExitSignsTest {
         )
     }
 
+    /** Google's departures: the street after " on " is the one it starts on, the one after
+     *  "toward " where it heads; one that names neither, and every other step, is none. */
+    @Test fun aDepartureGivesTheStreetItStartsOnAndTheOneItHeadsToward() {
+        val heads = DirectionsParser.stepHeads(arr(arr(*listOf(
+            Triple("Head [northwest] on [Corballis Rd S]", a, null),
+            Triple("Head toward [Al Urubah Rd]", b, null),
+            Triple("Head [north] on [Anderson Rd] toward [W 8th St]", a, null),
+            Triple("Head [west]", b, null),
+            Triple("Turn [right] onto [E 8th St]", a, "dir-tt-turn-right"),
+            Triple("Continue on [I St] toward [Capitol Mall]", b, null),
+        ).map { (t, at, icon) -> stepOf(t, at, icon) }.toTypedArray())))
+        assertEquals(
+            listOf(
+                app.vela.core.model.StepHead(a, "Corballis Rd S", null),
+                app.vela.core.model.StepHead(b, null, "Al Urubah Rd"),
+                app.vela.core.model.StepHead(a, "Anderson Rd", "W 8th St"),
+            ),
+            heads,
+        )
+    }
+
     /** What a step does, from its words: a keep, a slight turn or a ramp, and whether it stays on
      *  the road. A road's own name does not count ("Ramp Rd"). */
     @Test fun aStepsWordsSayWhetherItIsAKeepASlightTurnOrARamp() {

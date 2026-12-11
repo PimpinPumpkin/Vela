@@ -1622,11 +1622,14 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   "becomes ", and the side from a name that is "left" or "right". The words outside the names
   also give what the step does (`StepName.kind`): "keep left" or "keep right" a `KEEP`, "slight"
   or "slightly" before a side a `SLIGHT`, "ramp" a `RAMP`; and "stay on" sets `stays`. A `.names`
-  file beside a captured line carries both as two more columns. A plain turn with no name
-  (strict mode leaves the short middle of a grid jog bare, since the street does not run
-  `STRICT_RUN_M` past it) takes the street of the nearest unused step within `STEP_NAME_M`
-  (25 m) that turns the same way or says no side. The route number then comes from the tiles
-  only when they have the same street there.
+  file beside a captured line carries both as two more columns. A departure ("Head {northwest} on
+  {Corballis Rd S}", "Head toward {Al Urubah Rd}") gives the street after " on " and the one after
+  "toward " instead (`Route.stepHeads`, `DirectionsParser.stepHeads`), read only for Latin names
+  (`GoogleLatinNames`, below); the studies read it from a world line's `google.steps`. A plain
+  turn with no name (strict mode leaves the short middle of a grid jog bare, since the street
+  does not run `STRICT_RUN_M` past it) takes the street of the nearest unused step within
+  `STEP_NAME_M` (25 m) that turns the same way or says no side. The route number then comes from
+  the tiles only when they have the same street there.
   - A bare bend under 55 degrees with no step within `CURVE_STEP_M` (40 m), where the nearest
     street within 30 m a turn window either side has the same name (or none), is the road
     curving and is dropped. Google's silence alone is not enough: from Trafalgar Square its
@@ -1652,18 +1655,36 @@ are its steps' street names for turns the tiles leave bare (`Route.stepNames`, b
   further on. Google puts a turn where it begins, at the start of a slip lane: on
   `google_lines/world/riyadh-1` its "Turn right onto King Fahd Branch Rd" sits 82 m before the open
   router's step and 92 m before the corner the tiles find. The pair goes into
-  `Route.roadNamesLatin` (9.2); the steps keep the map's name. Departures and arrivals are left
-  out: Google's first step names the street it heads toward ("Head toward Al Urubah Rd" where the
-  open router starts on "طريق العروبة"). A Google step that stays on its road ("Sharp left to stay
-  on X") counts only when the open router's street before the step is the same name. A silent name
-  change (`RoadRename`) pairs at its point with a Google step that gives no side or bears. A local
-  name Google calls two different things (case aside) is left out, and a name the route already has
-  (an obf route's `name:en`) keeps its form. It runs on every hybrid (`hybridOn`), on every route
-  `applyTraffic` puts on Google's times, and on a drive named whole from the tiles
-  (`LineNamer.name`); `StopLegs.join` keeps each leg's pairs. Of the stored lines only
-  `world/riyadh-1` pairs a name, one street, in both of `tileStepCensus`'s modes and in
-  `replayCapturedLines` (each prints a pair as a `latin` line), and no step's words change.
-  `GoogleLatinNamesTest`.
+  `Route.roadNamesLatin` (9.2); the steps keep the map's name. A Google step that stays on its road
+  ("Sharp left to stay on X") counts only when the open router's street before the step is the same
+  name. A silent name change (`RoadRename`) pairs at its point with a Google step that gives no side
+  or bears. A local name Google calls two different things (case aside) is left out, and a name the
+  route already has (an obf route's `name:en`) keeps its form.
+  - The departure's street pairs by the line: both routes follow it, so where the departure and a
+    street Google names cover the same meters of it, they are one road. The departure covers the
+    line from the start to its first step or name change, less the last `BEFORE_M` before that
+    step, where Google may put the turn early (the whole of it when that step is the arrival).
+    Google's departure (`Route.stepHeads`, `DirectionsParser.stepHeads`, one per leg, within 40 m
+    of the line's start) that starts on a street ("Head west on X") covers the line to Google's
+    next step. One that names only where it heads ("Head toward X") covers the same when Google's
+    next step is the departure's own first step (within the turn window) and does not turn onto X:
+    X is then the road the line joins without a step. Google words a start that only crosses X the
+    same way, and nothing here tells the two apart. When that step turns onto X, the departure is on
+    a street Google does not name and keeps the map's name. Each of Google's named steps covers
+    the line from its point to Google's next step (`Route.stepPoints`). A name that shares at least
+    `DEPART_M` (100 m, dial `googleLatinDepartM`) of the departure's stretch is its Latin form; two
+    such names leave it out. On `riyadh-1` Google heads toward Al Urubah Rd and turns right at
+    260 m, the open router's first step is at 342 m, and the 222 m they share give "طريق العروبة"
+    the name "Al Urubah Rd".
+  - The arrival gets no rule of its own: its words name no street, and the last street is a turn's,
+    which the turn rule pairs. A stretch rule there would undo that rule's guard for a bare turn at
+    Google's corner.
+  - It runs on every hybrid (`hybridOn`), on every route `applyTraffic` puts on Google's times, and
+    on a drive named whole from the tiles (`LineNamer.name`); `StopLegs.join` keeps each leg's
+    pairs. Of the stored lines only `world/riyadh-1` pairs names, its first street and the right
+    turn's street, in both of `tileStepCensus`'s modes, in `replayCapturedLines` (each prints a
+    pair as a `latin` line) and in `WorldDrivesTest`, and no step's words change.
+    `GoogleLatinNamesTest`.
 - Walking ignores the name of a road bridge of tertiary class or higher, marked from
   `transportation` bridge segments within 6 m, since `transportation_name` has no bridge flag.
 - Under `MIN_NAMED_SHARE` (60%) of the line named, or `MIN_NAMED_SHARE_WALK` (50%), the result
@@ -11823,8 +11844,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleKeepSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a keep or slight turn of Google's off onto another road needs a step where the line does not bend, in the exit's window (4.2, Stretches); 0 counts only Google's turns that bend 45 degrees |
 | `googleLatinAfterM` | 40 (`GoogleLatinNames.AFTER_M`) | 0 to 150 | remote+adb | `NamingDials.kt` | meters after a step along the line that Google's step naming its street in Latin letters may sit and still give it its Latin name (4.2, LineNamer) |
-| `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer) |
-| `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin records Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
+| `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer); also the end of the departure's stretch left out for the same reason |
+| `googleLatinDepartM` | 100 (`GoogleLatinNames.DEPART_M`) | 30 to 1000 | remote+adb | `NamingDials.kt` | meters of line the departure's street must share with a street Google names, by its departure or a step, to take that street's Latin name (4.2, LineNamer) |
+| `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin, and the departure's street, record Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |

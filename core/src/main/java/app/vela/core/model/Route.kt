@@ -116,6 +116,11 @@ data class StepName(val at: LatLng, val road: String?, val left: Boolean?, val k
  *  "Slight left" ([SLIGHT]), or a step onto a ramp ([RAMP]). */
 enum class StepKind { KEEP, SLIGHT, RAMP }
 
+/** One of Google's departures ("Head west on M1 toward A4"): its point ([at]), the street it
+ *  starts on ([on]; null when its words name none, "Head toward Al Urubah Rd") and the one named
+ *  after "toward" ([toward]). */
+data class StepHead(val at: LatLng, val on: String?, val toward: String?)
+
 /** A name change along a maneuver's leg: [atMeters] past the maneuver the road becomes [road] / [ref].
  *  [refHeading] is the compass letter Google signs [ref] with from there (HybridRoute.headRefs). */
 data class RoadRename(val atMeters: Double, val road: String?, val ref: String?, val refHeading: String? = null)
@@ -376,6 +381,10 @@ data class Route(
      *  by `DirectionsParser`). A turn the map tiles leave unnamed takes the street of the one at
      *  its corner (`LineNamer`). Empty for every other router. */
     val stepNames: List<StepName> = emptyList(),
+    /** Google's departures along [polyline] that name a street, one per leg (read by
+     *  `DirectionsParser`). The route's first street takes its Latin name from them
+     *  (`GoogleLatinNames`). Empty for every other router. */
+    val stepHeads: List<StepHead> = emptyList(),
     /** The point of every one of Google's steps along [polyline] (read by `DirectionsParser`), for
      *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
      *  other router. */

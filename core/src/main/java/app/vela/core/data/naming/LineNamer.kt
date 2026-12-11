@@ -579,7 +579,7 @@ object LineNamer {
         // tiles have the number alone. A step on the same number takes the letter.
         // A street the tiles name in a script other than Latin takes Google's Latin name for a
         // reader who cannot read it (GoogleLatinNames).
-        return if (drive) GoogleLatinNames.add(HybridRoute.headRoute(done, route.stepNames), route.stepNames) else done
+        return if (drive) GoogleLatinNames.add(HybridRoute.headRoute(done, route.stepNames), route) else done
     }
 
     private enum class LinkKind { ON, OFF, STAY }

@@ -1991,7 +1991,7 @@ class GoogleMapsDataSource @Inject constructor(
                 ?: hybridOrNull(online = false))
             // A street the map names in a script other than Latin takes Google's Latin name for a
             // reader who cannot read it (GoogleLatinNames).
-            ?.let { app.vela.core.data.naming.GoogleLatinNames.add(it, g.stepNames) }
+            ?.let { app.vela.core.data.naming.GoogleLatinNames.add(it, g) }
         for (st in hybridStretches) {
             val r = namer.result(st) ?: continue
             when (r.source) {
@@ -2401,7 +2401,7 @@ class GoogleMapsDataSource @Inject constructor(
         val signed = app.vela.core.data.naming.HybridRoute.numberRoute(calibrated, g.exitSigns)
         // And a street the map names in a script other than Latin takes Google's Latin name for
         // a reader who cannot read it (GoogleLatinNames).
-        val headed = app.vela.core.data.naming.GoogleLatinNames.add(app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames), g.stepNames)
+        val headed = app.vela.core.data.naming.GoogleLatinNames.add(app.vela.core.data.naming.HybridRoute.headRoute(signed, g.stepNames), g)
         return headed.copy(
             durationInTrafficSeconds = calibrated.durationSeconds * factor,
             // Google's per-leg times belong to its course too, stretched like its typical.

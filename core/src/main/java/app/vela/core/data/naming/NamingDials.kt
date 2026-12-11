@@ -38,7 +38,8 @@ object NamingDials {
         c.dial("tileGoogleKeepClearM", LineNamer.GOOGLE_KEEP_CLEAR_M).coerceIn(30.0, 400.0)
 
     /** A step onto a street named in a script other than Latin takes the Latin name of Google's
-     *  step at the same corner for a reader who cannot read that script ([GoogleLatinNames]).
+     *  step at the same corner, and the departure's street the name of the street Google gives the
+     *  same stretch of line, for a reader who cannot read that script ([GoogleLatinNames]).
      *  Switch `googleLatinNames`, on by default. */
     fun googleLatinNames(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleLatinNames", 1.0) >= 0.5
 
@@ -50,4 +51,9 @@ object NamingDials {
     /** How far after the step Google's step may sit, in meters. Dial `googleLatinAfterM`, 0 to 150. */
     fun googleLatinAfterM(c: Calibration = CalibrationStore.latest): Double =
         c.dial("googleLatinAfterM", GoogleLatinNames.AFTER_M).coerceIn(0.0, 150.0)
+
+    /** How many meters of line the departure's street must share with a street Google names
+     *  before it takes that name. Dial `googleLatinDepartM`, 30 to 1000. */
+    fun googleLatinDepartM(c: Calibration = CalibrationStore.latest): Double =
+        c.dial("googleLatinDepartM", GoogleLatinNames.DEPART_M).coerceIn(30.0, 1000.0)
 }

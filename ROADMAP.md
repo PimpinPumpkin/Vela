@@ -418,6 +418,11 @@ Each says what a check would look at. Take one off the list when it has been see
   world line pairs a name) and the Riyadh trip on an emulator and the car preview. Not yet seen on
   a drive in such a region: look for a street given the wrong English name where Google and the
   map disagree about which street a turn goes onto.
+- The street a route starts on takes the same English name, from Google's "Head on" or "Head
+  toward" step and the stretch of line both routes share (SPEC 4.2, LineNamer; dial
+  `googleLatinDepartM`): unit tests and the Riyadh line in the naming studies and the world
+  drives. Not yet seen on a phone or a drive: look at the preview's first line on a trip starting
+  on an Arabic-named street, and for a start street given the name of a street Google only crosses.
 - The speed limit sign follows the phone's region: the red ring in the UK in mph, the "SPEED
   LIMIT" rectangle only in the US (SPEC 4.7, the speed box, dial `speedSignByRegion`): unit tests
   and a compile. Not yet seen on a phone, a car screen or the route bar with the region set to GB.

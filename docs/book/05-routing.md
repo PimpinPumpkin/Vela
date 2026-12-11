@@ -339,10 +339,22 @@ Latin, and Google's step at the same turn names its street in Latin letters and 
 the route keeps the pair (`Route.roadNamesLatin`). Google puts a turn where it begins, so its step
 can sit up to 120 m before the open router's, at the start of a slip lane. The step keeps the map's
 name. The step list, the turn card, the car's card and the voice show and say Google's name to a
-reader whose app language cannot read the script; a Persian interface keeps the Arabic. The
-departure is not paired: Google's first step names the street it heads toward, not the one it
-starts on. A Google step that stays on its road pairs only where the open router's street does not
-change there either, and a local name Google calls two different things is left out
+reader whose app language cannot read the script; a Persian interface keeps the Arabic. A Google
+step that stays on its road pairs only where the open router's street does not change there either,
+and a local name Google calls two different things is left out.
+
+The street the route starts on has no turn to pair at, so it pairs by the line instead. Both routes
+follow one line, so the stretch the open router's first street covers and a stretch Google gives a
+name are the same road where they overlap. If two of Google's names each overlap enough, the street
+keeps the map's name. Google's first step says "Head west on X" when
+it starts on a named street, and "Head toward X" when it starts on a bit of road it has no name for.
+"Head toward X" counts only when Google's next step is at the open router's first corner and does
+not turn onto X, so that X is the road the line joined without a turn. The last 120 m before that
+corner are left out, since Google may put its turn there, and the overlap must reach 100 m (dial
+`googleLatinDepartM`). On the Riyadh line Google heads toward Al Urubah Rd and turns at 260 m, the
+open router's first corner is at 342 m, and the 222 m they share make "طريق العروبة" "Al Urubah Rd",
+so the preview's first line reads "Head out on Al Urubah Rd" to an English reader. The arrival has
+no rule of its own: its words name no street, and the street it ends on is a turn's
 ([SPEC 4.2](../../SPEC.md#linenamer), switch `googleLatinNames`).
 
 ### When a source does not answer
