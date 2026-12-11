@@ -556,6 +556,7 @@ class MapViewModel @Inject constructor(
                                                        // the snap is only re-run after moving ~a road-segment
     @Volatile private var lastLimitHitLoc: LatLng? = null // last fix that RESOLVED a limit — drives the
                                                           // "forget a stale limit after driving far off it" clear
+    @Volatile private var lastOverlayLimitHitLoc: LatLng? = null
     private var limitJob: Job? = null // single-flight the off-thread maxspeed snap
     private val noticePrefs = appContext.getSharedPreferences("vela_notices", Context.MODE_PRIVATE)
     // Notices shown by the adb `notice` command (DevCommands), to see one before it is pushed. Never
@@ -8400,6 +8401,7 @@ class MapViewModel @Inject constructor(
         limitJob?.cancel()
         lastLimitLoc = null
         lastLimitHitLoc = null
+        lastOverlayLimitHitLoc = null
     }
 
     /** VelaMapView reports romanized road names (local -> basemap Latin) as nav tiles load (issue
@@ -10840,6 +10842,13 @@ class MapViewModel @Inject constructor(
     }
 
     private fun refreshMaxspeedOverlay(center: LatLng? = mapCenter ?: _state.value.myLocation) {
+        if (_state.value.replaying && !_state.value.demoDriving) {
+            if (_state.value.maxspeedOverlays.isNotEmpty() || _state.value.speedLimitOverlayKmh != null) {
+                lastOverlayLimitHitLoc = null
+                _state.update { it.copy(maxspeedOverlays = emptyList(), speedLimitOverlayKmh = null) }
+            }
+            return
+        }
         val c = center ?: return
         viewModelScope.launch {
             // A downloaded region answers the limit from the phone (the badge reads it first), so
@@ -10848,16 +10857,45 @@ class MapViewModel @Inject constructor(
             // the map was being dragged (Pixel 9 log, 2026-10-05).
             val onDevice = limitsOnPhone(c)
             val uris = if (onDevice) emptyList() else runCatching { maxspeedStore.sourcesFor(c, app.vela.core.config.VelaLinks.maxspeedManifest()) }.getOrDefault(emptyList())
-            if (uris != _state.value.maxspeedOverlays) _state.update { it.copy(maxspeedOverlays = uris) }
+            if (_state.value.replaying && !_state.value.demoDriving) return@launch
+            if (uris != _state.value.maxspeedOverlays || (uris.isEmpty() && _state.value.speedLimitOverlayKmh != null)) {
+                if (uris.isEmpty()) lastOverlayLimitHitLoc = null
+                _state.update {
+                    if (it.replaying && !it.demoDriving) return@update it
+                    it.copy(
+                        maxspeedOverlays = uris,
+                        speedLimitOverlayKmh = if (uris.isEmpty()) null else it.speedLimitOverlayKmh,
+                    )
+                }
+            }
         }
     }
 
-    /** The map reports the posted limit (km/h, or null) it read from the streaming overlay layer under the
-     *  puck. Only the online source; the offline graph fills [speedLimitKmh] directly. */
-    fun onOverlayRoadLimit(kmh: Double?) {
-        if (kmh != _state.value.speedLimitOverlayKmh) {
-            android.util.Log.i("VelaSpeedB", "overlay maxspeed=$kmh km/h (offline=${_state.value.speedLimitKmh})")
-            _state.update { it.copy(speedLimitOverlayKmh = kmh) }
+    /** The map reports the posted limit (km/h, or null) it read from the streaming overlay layer at
+     *  [sampledAt]. Only the online source; the offline graph fills [speedLimitKmh] directly. */
+    fun onOverlayRoadLimit(kmh: Double?, sampledAt: LatLng? = null) {
+        val before = _state.value
+        if (before.replaying && !before.demoDriving) return
+        val here = before.myLocation
+        val resolved = if (before.maxspeedOverlays.isEmpty()) {
+            app.vela.offline.MaxspeedOverlayStore.ResolvedLimit(null, null)
+        } else {
+            val keepAllowed = before.navigating || app.vela.ui.DrivingMode.on.value || (before.mySpeed ?: 0f) >= 1.5f
+            app.vela.offline.MaxspeedOverlayStore.resolveLimitSample(
+                sampledKmh = kmh,
+                sampledAt = sampledAt,
+                latestHere = here,
+                prevKmh = before.speedLimitOverlayKmh,
+                prevHitAt = lastOverlayLimitHitLoc,
+                keepForGapAllowed = keepAllowed,
+                forgetM = app.vela.data.RoadLimit.STREAMED_FORGET_M,
+            )
+        }
+        lastOverlayLimitHitLoc = resolved.hitLoc
+        val effectiveKmh = resolved.kmh
+        if (effectiveKmh != before.speedLimitOverlayKmh) {
+            android.util.Log.i("VelaSpeedB", "overlay maxspeed=$effectiveKmh km/h (offline=${before.speedLimitKmh})")
+            _state.update { it.copy(speedLimitOverlayKmh = effectiveKmh) }
         }
     }
 
