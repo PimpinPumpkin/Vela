@@ -57,7 +57,8 @@ The tracker is a work queue for one maintainer. The rules keep every open issue 
 can be acted on.
 
 - **One problem or one request per issue.** A report that bundles several is closed and you
-  are asked to split it.
+  are asked to split it. The same goes for replies: a new request in a comment is not answered
+  there. Open its own issue.
 - **A bug report must be reproducible from what is written in it:** the steps in order, the
   version (Settings > About), and for anything about routes, places or the map, the start, the
   destination or the place. If you would rather not say where you were, use the location
