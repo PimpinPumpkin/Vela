@@ -6378,7 +6378,9 @@ when the feature ids match. Two requests at most.
 #### Suggestions and addresses
 
 - Network suggestions come from Google's search-as-you-type request (`MapDataSource.suggest`,
-  the keyless `/s?tbm=map&suggest=p` call biased to the viewport). It goes out once typing has
+  the keyless `/s?tbm=map&suggest=p` call biased to the viewport). Its pb's leading `!2i` is the
+  cursor's place in the text and is always the text's length (`SuggestPb`): Google suggests for
+  the text up to the cursor, so a shorter one suggests for the wrong words. It goes out once typing has
   paused for `suggestDebounceMs` (320 ms, 150 to 1,500) and only from `suggestMinChars`
   characters (2, 2 to 5) (`SuggestDials`). A newer keystroke cancels a pending one, and so does
   a search of any kind (`runSearch`, a typed coordinate or a Google Maps address included), so a
@@ -11459,7 +11461,7 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
 
 - Requests: endpoint URLs, pb templates, `photosProto`, `reviewFeedProto`,
   `streetViewSearchBody`, the search-as-you-type request (`suggestEndpoint`, `suggestPb` with
-  `{SPAN} {LNG} {LAT} {W} {H}`), the dropped-pin request (`revealEndpoint`, `revealPb` with
+  `{CURSOR} {SPAN} {LNG} {LAT} {W} {H}`), the dropped-pin request (`revealEndpoint`, `revealPb` with
   `{SPAN} {VLNG} {VLAT} {W} {H} {LNG} {LAT}`, all but the window required) and the RPC header
   value `rpcContext`.
 - Other Google addresses: `reviewFeedEndpoint`, `streetViewSearchUrl`, `streetViewPanoUrl`

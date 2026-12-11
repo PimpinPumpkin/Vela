@@ -98,8 +98,9 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md#56-search-and
 4. If the text looks like an address, two lookups start in parallel: Photon when it starts with
    a house number and a word (`PhotonGeocoder.looksLikeAddress`), and the on-device geocoder
    when it starts with a digit or names a street type (`OfflineAddressStore.looksLikeAddress`).
-5. It asks Google's autocomplete (`MapDataSource.suggest`). If that returns any row, those are
-   the suggestions and Photon's call is canceled. The autocomplete ranks a street address by its
+5. It asks Google's autocomplete (`MapDataSource.suggest`), with the cursor at the end of the
+   text as a browser sends it (`SuggestPb`). Google suggests for the text up to the cursor. If
+   that returns any row, those are the suggestions and Photon's call is canceled. The autocomplete ranks a street address by its
    words more than by the view, and can list only houses in other towns. So when the text is a
    house address and neither an autocomplete row nor an exact on-device hit is that address
    within `SUGGEST_NEAR_M` (80 km) of the view, the search endpoint is asked once over the

@@ -445,8 +445,7 @@ class GoogleMapsDataSource @Inject constructor(
         val at = near ?: DEFAULT_VIEWPORT
         val span = RequestShape.span((spanMeters ?: SUGGEST_SPAN_M).coerceIn(2_000.0, 500_000.0))
         val cal = calibration.current()
-        val pb = cal.suggestPb.replace("{SPAN}", span.toString()).replace("{LNG}", at.lng.toString()).replace("{LAT}", at.lat.toString())
-            .replace("{W}", BrowserViewport.width.toString()).replace("{H}", BrowserViewport.height.toString())
+        val pb = SuggestPb.build(cal.suggestPb, query, at, span, BrowserViewport.width, BrowserViewport.height)
         val url = "${cal.suggestEndpoint}&pb=${pb.enc()}&q=${query.enc()}&tch=1&ech=${RequestShape.nextEch()}".localized(lang)
         val raw = try { searchGet(url, heal = "suggestions") } catch (e: Exception) {
             android.util.Log.w("VelaSuggest", "${query.length} chars: ${e.javaClass.simpleName} ${e.message}")

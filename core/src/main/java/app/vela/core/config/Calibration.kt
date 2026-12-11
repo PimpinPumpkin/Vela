@@ -351,7 +351,7 @@ data class Calibration(
         )
 
         const val DEFAULT_SUGGEST_ENDPOINT = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us"
-        const val DEFAULT_SUGGEST_PB = "!2i5!4m12!1m3!1d{SPAN}!2d{LNG}!3d{LAT}!2m3!1f0!2f0!3f0!3m2!1i{W}!2i{H}!4f13.1" +
+        const val DEFAULT_SUGGEST_PB = "!2i{CURSOR}!4m12!1m3!1d{SPAN}!2d{LNG}!3d{LAT}!2m3!1f0!2f0!3f0!3m2!1i{W}!2i{H}!4f13.1" +
             "!7i20!10b1!12m6!1m2!18b1!30b1!2m2!1i203!2i100!19m4!1m3!1i1!2i1!3i1!20m1!1e1"
         /** Suggest response anchors (see SuggestParser's header). "lat2"/"lng2" are the fallback
          *  position inside the place node when the row has no top-level one. */

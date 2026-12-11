@@ -214,8 +214,7 @@ class SearchParityProbeTest {
 
     /** Google's suggestion rows for [c], place rows in Google's order (what the dropdown lists). */
     private fun googleSuggest(cal: Calibration, c: Case): List<Place> {
-        val pb = cal.suggestPb.replace("{SPAN}", c.spanM.toString()).replace("{LNG}", c.view.lng.toString()).replace("{LAT}", c.view.lat.toString())
-            .replace("{W}", BrowserViewport.width.toString()).replace("{H}", BrowserViewport.height.toString())
+        val pb = SuggestPb.build(cal.suggestPb, c.query, c.view, c.spanM.toString(), BrowserViewport.width, BrowserViewport.height)
         val url = "${cal.suggestEndpoint}&pb=${enc(pb)}&q=${enc(c.query)}&tch=1&ech=${RequestShape.nextEch()}"
         val req = Request.Builder().url(url).browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER).build()
         val raw = http.newCall(req).execute().use { r -> check(r.isSuccessful) { "Google refused: HTTP ${r.code}" }; r.body?.string().orEmpty() }
