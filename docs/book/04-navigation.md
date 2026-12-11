@@ -1152,7 +1152,7 @@ to 70 to 50 over a few hundred meters is one drop of 50.
 off by default) reuses the same route limits (`LimitDrops.nextChange`) to show the next limit
 change (up or down) and its distance beside the speed-limit sign within a configurable look-ahead
 distance (100 m to 1 km, default 300 m) on the phone and car screen.
-[SPEC section 4.6](../../SPEC.md#46-the-navigation-loop) holds the constants and rules.
+[SPEC section 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts) holds the constants and rules.
 
 ### Bridge openings
 

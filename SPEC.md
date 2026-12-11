@@ -11201,7 +11201,7 @@ The map:
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
   would touch it. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
-  route (4.7, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
+  route (4.9, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
   with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the overlay scale wide.
   The road pill's reserve for the speed corner grows by the same width while it shows.
 
