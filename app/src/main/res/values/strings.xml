@@ -1070,8 +1070,8 @@
     <string name="car_setting_lanes">Lane guidance</string>
     <string name="car_location_title">Allow location</string>
     <string name="car_location_body">Vela needs it to show where you are and give directions</string>
-    <string name="car_all_time_row_title">Allow location all the time</string>
-    <string name="car_all_time_row_body">With the phone locked, Android hides your location from Vela</string>
+    <string name="car_all_time_row_title">Location all the time</string>
+    <string name="car_all_time_row_body">Needed with the phone locked</string>
     <string name="car_all_time_row_toast">Choose \"Allow all the time\" on your phone</string>
     <string name="car_location_denied">Location is off. Turn it on for Vela in your phone\'s settings.</string>
     <string name="car_no_route">No route available. Check your location.</string>

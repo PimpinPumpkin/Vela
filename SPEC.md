@@ -10778,7 +10778,7 @@ car does not gray Vela out while in gear.
   shows a toast saying what it costs. A grant restarts the car
   card through `holdForCar`. On the car, the landing screen watches for a fix: none
   `ALL_TIME_WAIT_MS` (10 s) after it starts, with the same permission state, shows the card
-  (`lockedOut`) with an "Allow location all the time" first row, checked again every
+  (`lockedOut`) with a "Location all the time" first row, checked again every
   `ALL_TIME_POLL_MS` (2 s) and cleared at the first fix. The row's request opens the same
   settings page on the phone, and opening it puts Vela on the phone's screen, which gives this
   drive its location either way.

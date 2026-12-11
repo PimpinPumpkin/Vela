@@ -148,8 +148,8 @@ phone locked. Android 10 has neither limit.
 Vela asks for location all the time where it matters, not at setup, since most people never
 connect a car. While the car is up and location is allowed only while in use, the car notification
 asks for it, and a tap explains why before Android's settings page opens. If the car's landing
-screen has no fix 10 seconds in with that permission state, the car shows its card with an "Allow
-location all the time" row first, until a fix arrives.
+screen has no fix 10 seconds in with that permission state, the car shows its card with a "Location
+all the time" row first, until a fix arrives.
 
 ### The map is a live map
 
