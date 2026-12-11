@@ -400,9 +400,10 @@ the timeline shows the one lap whose pass is nearest in time to the tapped depar
 
 Google's boards carry no run ids. For those, and when the trip request fails, Vela geocodes the
 headsign near the stop, asks for transit directions there, and takes the ride on the tapped line
-that boards nearest. The label must equal the line's name or its first token, so "1" does not
-match "10". With no ride on that line it takes the ride that boards nearest within 500 m, else
-the first ride. This list has no earlier stops and no canceled flags.
+that boards nearest (`BoardRide.pick`). The label must equal the line's name or its first token,
+so "1" does not match "10". With no ride on that line, or no label on the board, there is no list:
+another line's stops under the tapped line's name would be wrong. This list has no earlier stops
+and no canceled flags.
 
 The list is a page that fills the screen. The map's own buttons and the Street View preview are
 drawn under it, and a map link opened while it is up closes it. While it covers the map, the map
@@ -598,10 +599,9 @@ again on the way. Its notification names the same two stations, with no "next st
 - Google's boards do not refresh, count down from the timetable time, and are always fetched in
   English because the parser finds departures by their 12-hour clock text.
 - Rail with no published path draws straight between stops.
-- The stop list built from directions fails when the headsign does not geocode or Google
-  proposes no ride at all. The sheet then says "Route details unavailable". When Google proposes
-  rides but none on the tapped line, the list shows another line's stops under the tapped line's
-  name.
+- The stop list built from directions fails when the headsign does not geocode, the board line
+  has no label, or Google proposes no ride on the tapped line. The sheet then says "Route details
+  unavailable".
 - Transitous's Korean feed gives Seoul's bus stops the mode TRAM, so they draw and group as tram
   stops. That is for the feed to fix.
 - The transit time on the mode chip, fetched in the background from another mode, ignores
