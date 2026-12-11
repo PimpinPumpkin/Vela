@@ -85,13 +85,6 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 hint = stringResource(R.string.settings_wake_for_turns_hint),
             )
         }
-        GroupDivider()
-        ToggleRow(
-            label = stringResource(R.string.settings_turn_instruction_text),
-            checked = app.vela.ui.TurnInstructionText.show.value,
-            onCheckedChange = { app.vela.ui.TurnInstructionText.set(context, it) },
-            hint = stringResource(R.string.settings_turn_instruction_text_hint),
-        )
 
         // Which route chooser Directions opens. The Google-style picker graduated from an
         // experiment to the default on 2026-09-18; the classic panel stays one toggle away.
@@ -285,6 +278,14 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         SettingsGroup {
+        // The words on the drive's turn card (#1008), on by default. The voice is separate.
+        ToggleRow(
+            label = stringResource(R.string.settings_turn_instruction_text),
+            checked = app.vela.ui.TurnInstructionText.show.value,
+            onCheckedChange = { app.vela.ui.TurnInstructionText.set(context, it) },
+            hint = stringResource(R.string.settings_turn_instruction_text_hint),
+        )
+        GroupDivider()
         Text(
             stringResource(R.string.settings_road_label),
             style = MaterialTheme.typography.titleMedium,

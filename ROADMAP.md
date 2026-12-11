@@ -655,7 +655,7 @@ Each says what a check would look at. Take one off the list when it has been see
   screen, which was not shown.
 - The turn card's Then line wrapping to a second line (#799): a compound turn onto a long name.
 - TalkBack on the turn card (#851, `TurnCardText`): read from a UI dump only.
-- Show written turn instructions off (#1008): on a phone drive, the card with the arrow, distance,
+- Written directions on the turn card off (#1008): on a phone drive, the card with the arrow, distance,
   shields and lanes alone, the "Then" tab with its arrow alone, an arrival, a roundabout, and
   TalkBack reading each arrow.
 

@@ -197,8 +197,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   drivers do ("I two eighty", "US one oh one").
 - Short turn text where there is little room: Android Auto's turn card and next-step strip and the
   phone's "Then" tab say "Exit 72B toward CA 113 N". English for now.
-- "Show written turn instructions" (on by default): off, the turn card keeps its arrow, distance,
-  shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks every turn.
+- "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
+  distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
+  every turn.
 - With a large display size or large text the turn card stays within a third of the screen, the
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
