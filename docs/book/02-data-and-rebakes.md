@@ -241,6 +241,10 @@ crossing: it guards the tracks, not a junction, so it never counts as a light be
 How the drive reads the file is in
 [SPEC 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts).
 
+Each region job of the bake also writes the region's station table from the extract it has
+already downloaded ([chapter 9](09-transit.md#stations-from-osm)). A table that fails is a
+warning, and the region's road features still publish.
+
 ### Toll prices
 
 `tolls.yml` runs `scripts/build-tolls.py` over `tools/tolls/roads.json`, which lists each priced
