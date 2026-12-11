@@ -1,22 +1,37 @@
 name: Issue triage
 
-# First look at a newly opened issue, before the maintainer reads it: a comment listing earlier
-# issues that share its wording, and on a bug report from a build older than the current stable,
-# the `incomplete` label with a note to update. Plain text matching in scripts/issue-triage.py;
-# no model and no outside service. It never closes an issue.
+# The issue bot, scripts/issue-triage.py: plain text matching, no model and no outside service.
 #
-# The title and body are untrusted input. They reach the script only through the event file
+# - A new issue gets a comment listing earlier issues that share its wording. A bug report or
+#   feature request whose "Vela version" field names no exact build, or a bug report from a build
+#   older than the current stable, gets the `incomplete` label and a note that it closes in 7 days.
+# - An edit that fixes the field takes the label off. Nothing is posted.
+# - A reply from the reporter that names a good build reopens an issue issue-close-incomplete.yml
+#   closed, without the label. A reply with no build changes nothing.
+#
+# The `if:` drops every other edit and comment before a machine starts. The title, body and
+# comment are untrusted input. They reach the script only through the event file
 # ($GITHUB_EVENT_PATH), never through a ${{ }} expression in a shell line.
 
 on:
   issues:
-    types: [ opened ]
+    types: [ opened, edited ]
+  issue_comment:
+    types: [ created ]
 
 permissions:
   contents: read
 
 jobs:
   triage:
+    if: >-
+      github.event.action == 'opened' ||
+      (github.event.action == 'edited' && github.event.changes.body &&
+       contains(github.event.issue.labels.*.name, 'incomplete')) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+       github.event.issue.state == 'closed' &&
+       github.event.comment.user.login == github.event.issue.user.login &&
+       contains(github.event.issue.labels.*.name, 'incomplete'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

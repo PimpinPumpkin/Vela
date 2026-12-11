@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Vela version
-      description: Open Vela, go to Settings, then About. Use the exact number.
+      description: Open Vela, go to Settings, then About. Use the exact number, not "latest" or "canary".
       placeholder: "0.5.2420"
     validations:
       required: true

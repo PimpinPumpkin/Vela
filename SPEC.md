@@ -12431,9 +12431,32 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
   "Ready for review" is when it gets reviewed, so the maintainer can tell a finished one from one
   still being pushed to. The maintainer's, collaborators', Weblate's and Dependabot's are left
   alone. It runs from the pull request's base branch.
-- `issue-triage.yml` comments on a new issue with earlier ones that share its wording and labels
-  a bug report from an outdated build `incomplete`. It never closes one. Refused for the
-  repository's API rate limit, it ends green with a warning and the issue goes untriaged.
+- `issue-triage.yml` and `issue-close-incomplete.yml` run the issue bot,
+  `scripts/issue-triage.py`. Refused for the repository's API rate limit, a run ends green with a
+  warning and does nothing more.
+  - A new issue gets a comment listing earlier ones that share its wording.
+  - A new bug report or feature request whose "Vela version" field names no exact build gets the
+    `incomplete` label and one comment asking for the number in Settings > About, saying it
+    closes in 7 days without it. An exact build is `0.<minor>.<run>` with a run of three digits
+    or more (`0.5.3244`, `v0.5.3244-canary`) or a version code of 20000 or more (`52442`, run
+    `code / 10 - 2000`). "Latest", "canary", a date, `0.5x` and `0.5.24.25` are not. A bug report
+    naming a run older than the current stable gets the same label and a note naming the stable,
+    unless that stable is under 3 days old. The maintainer's, collaborators' and bots' own
+    issues are skipped.
+  - An edit to the body of a labeled issue takes the label off once the field is fixed: an exact
+    build, at least the stable the note named. It reopens the issue if the bot closed it, and
+    posts nothing. Only a label the bot added is taken off.
+  - Daily at 15:47 UTC `issue-close-incomplete.yml` lists the open `incomplete` issues in one call
+    and reads the timeline of each one opened 7 or more days ago. It closes one as not planned,
+    with one comment, when the bot added the label 7 or more days ago and neither the field nor a
+    reply from the reporter since names a good build. A reply without one does not keep it open. It skips pull requests, the maintainer's,
+    collaborators' and bots' issues, a label someone else added, and issues labeled `pinned`,
+    `planned`, `fixed on canary`, `added` or `help wanted`. A field fixed by then, or a reply with a
+    good build, loses the label instead.
+  - A reply from the reporter on a closed issue that still carries the label, when the bot closed
+    it, reopens it and takes the label off if it names a good build. Any other reply changes
+    nothing. The workflow's `if:` drops every other comment and
+    edit before a machine starts.
 - `download-stats.yml` snapshots release download counts, repository traffic and per-region
   asset counts weekly into `docs/stats` (`scripts/download-stats.sh`). They are byproducts of
   hosting and they expire. `docs/stats/README.md` says how to read them.

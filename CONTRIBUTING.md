@@ -83,8 +83,12 @@ can be acted on.
   lists what will not be built.
 - **A new issue gets an automatic first look.** A workflow compares it with earlier issues and
   comments with the closest few by shared wording. If one is the same thing, add your detail
-  there. A bug report naming a build older than the current stable is labeled `incomplete`.
-  This is plain text matching (`scripts/issue-triage.py`), and it never closes anything.
+  there. This is plain text matching (`scripts/issue-triage.py`).
+- **Bug reports and feature requests give the exact version** from Settings > About, such as
+  0.5.3244. "Latest", "canary" or a date is not a version. Without one, or with a bug report on
+  a build older than the current stable, the issue is labeled `incomplete` and closes after 7
+  days. Edit the version in, or reply with it, and the label comes off. A reply with the version
+  reopens it after it closed.
 - **Incomplete issues are closed without further explanation** and labeled `incomplete`. Fill
   in the template and it will be read.
 
