@@ -1,5 +1,6 @@
 package app.vela.ui.map
 
+import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import kotlin.math.abs
 import kotlin.math.atan
@@ -76,6 +77,10 @@ internal object NavFraming {
      *  stands there, which 24 dp did not hold
      *  (it sat half under the card on a drive, #781). */
     const val TURN_MARGIN_DP = 72.0
+
+    /** Heading-up with the camera not turned toward the turn, the turn is kept this far in from
+     *  the map's side edge: half the turn callout's width and a gap. */
+    const val TURN_SIDE_MARGIN_DP = 48.0
 
     /** MapLibre's world at z0 is 512 px wide; the equator in meters. Zoom, latitude and meters
      *  per dp relate through these two. */
@@ -208,6 +213,54 @@ internal object NavFraming {
         if (!g.isFinite() || g <= 0.0) return Double.NaN
         return log2(EARTH_CIRCUMFERENCE_M * cos(Math.toRadians(latDeg)) * g / (WORLD_PX_Z0 * groundM))
     }
+
+    /**
+     * The zoom at which a point [groundM] meters from the arrow and [offDeg] off its heading sits
+     * [halfWidthDp] to the side of the arrow's column: the side fit of a heading-up camera that
+     * is not turned toward the turn ("Turn toward the next turn" off, issue #1122). Tilted
+     * [tiltDeg], a point g ground dp beyond the view's center is `d + g sin p` from the camera
+     * along its axis, so a ground offset l across it is drawn `l d / (d + g sin p)` dp from the
+     * column, `d` being [cameraDistanceDp]; [belowCenterDp] is the arrow under the center, as in
+     * [groundAhead]. Solved for the meters per dp. NaN when the point fits at any zoom (straight
+     * ahead, or far enough up a tilted view) or there is no room.
+     */
+    fun sideZoom(groundM: Double, offDeg: Double, halfWidthDp: Double, tiltDeg: Double, heightDp: Double, latDeg: Double, belowCenterDp: Double = 0.0): Double {
+        val off = Math.toRadians(offDeg)
+        val side = groundM * abs(sin(off))
+        if (side < 1.0 || halfWidthDp <= 0.0 || heightDp <= 0.0) return Double.NaN
+        val aheadM = max(0.0, groundM * cos(off))
+        val sp = sin(Math.toRadians(tiltDeg.coerceIn(0.0, 89.0)))
+        val d = cameraDistanceDp(heightDp)
+        // Ground dp from the arrow up to the view's center: none on the phone.
+        val c = if (belowCenterDp == 0.0) 0.0 else if (tiltDeg <= 0.0) belowCenterDp else app.vela.car.CarFraming.targetOffset(belowCenterDp, 0.0, tiltDeg, heightDp).first
+        val room = halfWidthDp * (d - c * sp)
+        if (room <= 0.0) return Double.NaN
+        val mPerDp = (side * d - halfWidthDp * aheadM * sp) / room
+        if (mPerDp <= 0.0) return Double.NaN
+        return log2(EARTH_CIRCUMFERENCE_M * cos(Math.toRadians(latDeg)) / (WORLD_PX_Z0 * mPerDp))
+    }
+
+    /**
+     * [aheadZoom] (the turn's zoom from [turnZoomFlattening]) with the side fit: no closer than
+     * [sideZoom] at the tilt the camera has at the answer ([tiltAt]). A lower zoom lies flatter
+     * and draws the side wider, so the fit is iterated down to its fixed point. NaN when there is
+     * nothing ahead to frame.
+     */
+    fun withSide(aheadZoom: Double, groundM: Double, offDeg: Double, halfWidthDp: Double, tiltWantedDeg: Double, heightDp: Double, latDeg: Double, belowCenterDp: Double = 0.0): Double {
+        if (aheadZoom.isNaN()) return aheadZoom
+        var z = aheadZoom
+        repeat(SIDE_FIT_ROUNDS) {
+            val side = sideZoom(groundM, offDeg, halfWidthDp, tiltAt(z, tiltWantedDeg), heightDp, latDeg, belowCenterDp)
+            val next = if (side.isNaN()) aheadZoom else min(aheadZoom, side)
+            if (abs(next - z) < 1e-4) return next
+            z = next
+        }
+        return z
+    }
+
+    /** At most this many rounds for [withSide]'s fixed point; it moves one way only and settles
+     *  inside a few. */
+    private const val SIDE_FIT_ROUNDS = 12
 
     /** The tilt the drive camera takes at [zoom] when it wants [wantedDeg]: flatter below
      *  `NAV_TILT_FULL_ZOOM` (`navTiltCap`), whether a pinch or the zoom to the next turn took it there. */
@@ -396,18 +449,24 @@ internal class NavFramer {
     /**
      * The zoom that puts the next maneuver ([NavTurnTarget]) [NavFraming.TURN_MARGIN_DP] under the
      * top chrome this frame was taken with (the top of the map when nothing is there), seen from
-     * the arrow at [from] with the camera wanting [tiltDeg]. NaN with no maneuver ahead or no
-     * room. Per frame, no allocation; the floor and the speed zoom are applied by
+     * the arrow at [from] with the camera wanting [tiltDeg]. With [headingDeg] (the camera is not
+     * turned toward the turn) it also stays [NavFraming.TURN_SIDE_MARGIN_DP] in from the side of a
+     * map [mapWidthPx] wide ([NavFraming.sideZoom]); NaN leaves that out. NaN with no maneuver
+     * ahead or no room. Per frame, no allocation; the floor and the speed zoom are applied by
      * [NavFraming.withTurn].
      */
-    fun turnZoom(context: android.content.Context, mapHeightPx: Int, from: app.vela.core.model.LatLng, tiltDeg: Double): Double {
+    fun turnZoom(context: android.content.Context, mapWidthPx: Int, mapHeightPx: Int, from: app.vela.core.model.LatLng, tiltDeg: Double, headingDeg: Double): Double {
         val target = NavTurnTarget.point ?: return Double.NaN
         val d = context.resources.displayMetrics.density
         if (d <= 0f || mapHeightPx <= 0) return Double.NaN
         val groundM = from.distanceTo(target)
         val arrowY = mapHeightPx * (1 + pad) / 2
         val upDp = (arrowY - chromeTopPx) / d - NavFraming.TURN_MARGIN_DP
-        return NavFraming.turnZoomFlattening(groundM, upDp, mapHeightPx / d.toDouble(), tiltDeg, from.lat)
+        val heightDp = mapHeightPx / d.toDouble()
+        val ahead = NavFraming.turnZoomFlattening(groundM, upDp, heightDp, tiltDeg, from.lat)
+        if (headingDeg.isNaN()) return ahead
+        val halfDp = mapWidthPx / 2.0 / d - NavFraming.TURN_SIDE_MARGIN_DP
+        return NavFraming.withSide(ahead, groundM, from.bearingTo(target) - headingDeg, halfDp, tiltDeg, heightDp, from.lat)
     }
 
     /** Reads the measured chrome and calls [update]. In landscape (the chrome is a left column) and

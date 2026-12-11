@@ -169,4 +169,42 @@ class ZoomToTurnTest {
         assertEquals(end, NavTurnTarget.point)
         NavTurnTarget.update(null, 0)
     }
+
+    /** Heading-up with "Turn toward the next turn" off (#1122): the zoom also keeps a turn off to
+     *  the side inside the map's half width less [NavFraming.TURN_SIDE_MARGIN_DP]. */
+    @Test fun `a turn off to the side is kept inside the sides`() {
+        val halfDp = 1080 / 2.625 / 2 - NavFraming.TURN_SIDE_MARGIN_DP
+        val d = NavFraming.cameraDistanceDp(heightDp)
+        /** Where the point lands across the screen from the arrow's column at [zoom], in dp. */
+        fun across(groundM: Double, offDeg: Double, zoom: Double): Double {
+            val m = NavFraming.metersPerDp(zoom, lat)
+            val l = groundM * Math.abs(Math.sin(Math.toRadians(offDeg))) / m
+            val f = groundM * Math.cos(Math.toRadians(offDeg)) / m
+            val p = Math.toRadians(NavFraming.tiltAt(zoom, 55.0))
+            return l * d / (d + f * Math.sin(p))
+        }
+        // Flat, the center's scale: 3 km out 40 degrees off sits on the half width at z12.29.
+        val flat = NavFraming.sideZoom(3000.0, 40.0, halfDp, 0.0, heightDp, lat)
+        assertEquals(3000.0 * Math.sin(Math.toRadians(40.0)), NavFraming.metersPerDp(flat, lat) * halfDp, 1e-6)
+        // Either side, and past behind, the same.
+        assertEquals(flat, NavFraming.sideZoom(3000.0, -40.0, halfDp, 0.0, heightDp, lat), 1e-9)
+        assertEquals(flat, NavFraming.sideZoom(3000.0, 140.0, halfDp, 0.0, heightDp, lat), 1e-9)
+        // Straight ahead there is nothing to fit.
+        assertTrue(NavFraming.sideZoom(3000.0, 0.0, halfDp, 55.0, heightDp, lat).isNaN())
+        // The fit lands the point on the half width, the tilt that zoom has included.
+        for ((g, off, want) in listOf(Triple(1000.0, 20.0, 15.23), Triple(1000.0, 40.0, 13.99), Triple(3000.0, 40.0, 12.29), Triple(5000.0, 60.0, 11.12))) {
+            val ahead = NavFraming.turnZoomFlattening(g, upDp, heightDp, 55.0, lat)
+            val z = NavFraming.withSide(ahead, g, off, halfDp, 55.0, heightDp, lat)
+            assertEquals("$g m $off deg", want, z, 0.01)
+            assertEquals("$g m $off deg", halfDp, across(g, off, z), 0.05)
+        }
+        // A turn 20 degrees off 2 or 3 km out fits ahead before it reaches a side.
+        for (g in listOf(2000.0, 3000.0)) {
+            val ahead = NavFraming.turnZoomFlattening(g, upDp, heightDp, 55.0, lat)
+            assertEquals(ahead, NavFraming.withSide(ahead, g, 20.0, halfDp, 55.0, heightDp, lat), 1e-12)
+            assertTrue(across(g, 20.0, ahead) < halfDp)
+        }
+        // Nothing ahead to frame stays nothing.
+        assertTrue(NavFraming.withSide(Double.NaN, 3000.0, 40.0, halfDp, 55.0, heightDp, lat).isNaN())
+    }
 }

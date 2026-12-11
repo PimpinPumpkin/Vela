@@ -99,6 +99,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A name keeps Google's order of results, while kinds of places and chains list nearest first.
   "Pizza near Sacramento" searches Sacramento, and a city, a country, a postal code or an address
   shows alone, as on Google's site.
+- Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
+  two numbers.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns.
@@ -180,7 +182,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   rejoin it.
 - A step list before you start. Tap a step to see it on the map.
 - "Save this route" keeps a route and offers it as "Your route" for the same trip, named
-  "<start> to <end>" when the trip was planned from a place.
+  "<start> to <end>" when the trip was planned from a place. Opened again, it starts from that
+  place.
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
 - A warning when the destination or a stop closes around your arrival.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.
@@ -194,12 +197,16 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   drivers do ("I two eighty", "US one oh one").
 - Short turn text where there is little room: Android Auto's turn card and next-step strip and the
   phone's "Then" tab say "Exit 72B toward CA 113 N". English for now.
+- "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
+  distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
+  every turn.
 - With a large display size or large text the turn card stays within a third of the screen, the
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
-  turns the camera toward a turn off to the side, and back in as you near it. Off by default.
-  On the car screen too.
-  "Zoom out as far as" sets how far out it may go: a town, a region or far.
+  and back in as you near it. The map stays heading-up, and a turn off to the side is kept on
+  screen. Off by default. On the car screen too.
+  "Zoom out as far as" sets how far out it may go: a town, a region or far. "Turn toward the
+  next turn", off by default, turns the map toward a far turn off to the side instead.
 - Spoken directions with street names and lanes. "Say street names" off shortens them.
 - Two turns a block apart are said together: "Turn right onto Elm Street, then turn left onto Oak
   Avenue". When there is little time before the second turn, the street names are left out so
@@ -215,6 +222,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
+- Drive options at the top of the step list, one row that opens on a tap and names what is set:
+  avoid tolls, highways, ferries or cameras, which replans at once (for this drive, or saved with
+  "Remember for next time"), the map look, satellite, traffic, the guidance volume, and a way into
+  Settings > Navigation and back.
 - The time left is green, amber or red by the traffic on the trip still ahead: amber when
   traffic adds more than 15% and at least 2 minutes, red more than 40% and at least 5 minutes, so
   a short trip a few seconds slow stays green, and a jam already behind you does not count. The route
@@ -250,9 +261,12 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The route line curves through a turn the way a car does instead of folding at the corner.
 - The route line is drawn down the middle of the map's roads, where Google's own line would sit a
   lane to one side.
+- "Route line thickness" draws the route line Thick or Extra thick at every zoom, on the phone and
+  the car screen.
 - Your speed and the posted limit. The limit's sign is the "SPEED LIMIT" rectangle when the phone
   is set to the US, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
-  hides them.
+  hides them. "Show upcoming speed limit changes" shows the next limit on your route and how far
+  ahead it starts (looking 100 m to 1 km ahead), on the phone and the car screen.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
   only for now.
 - "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
@@ -284,7 +298,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   during a drive, with the turn in large type on black; a tap or the power button brings back the
   map.
 - A notification, a picture-in-picture mini map and, on Android 16, a live update carry the drive in
-  the background. The mini map does not open while a car screen shows Vela.
+  the background. The mini map does not open while a car screen shows Vela, and one already open
+  shows the next turn in place of its map.
 - "Turn card in the mini map" sets the mini map's layout.
 - If the app is closed mid-drive, the next launch offers to resume. The resumed drive keeps its
   stops and records into the same trip.
@@ -319,8 +334,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Tap a stop on the map for its departure board, with a countdown, a Live mark and each run's stop
   list.
 - A station served by several transit feeds, or listed one platform per direction, is one icon
-  whose board has every line. A bus or tram stop in the street beside it keeps its own icon and
-  its own departures.
+  whose board has every line, and a train two feeds both list shows once. A bus or tram stop in
+  the street beside it keeps its own icon and its own departures.
 - Lines show in their agency's colors. London's Underground, DLR, tram and cable car lines take
   TfL's colors, which their open feed leaves out.
 - Offline, a stop shows the last board you saw there.
@@ -396,7 +411,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   included. Otherwise the voice reads it romanized, except kanji and kana.
 - 22 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian, Estonian and
   Maltese are partly translated; Romanian has spoken directions and a voice.
-- "Follow system language", or pick one for Vela alone.
+- "Follow system language", or pick one for Vela alone. A new pick applies at once, in the
+  drive's notification and on the car screen too, with no restart.
 - "Directions language": turns shown and spoken in another language than the menus, such as
   English menus with Dutch directions. "Same as app language" by default.
 - "Units" for miles or kilometers. "Clock" for 12-hour or 24-hour time.
@@ -501,9 +517,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   so, or says search is not working right now, waiting at most 6 seconds for the open search.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
-  limit, from a downloaded region or streamed as on the phone; your speed too if you switch it
-  on, since the car has its own speedometer. The map turns
-  with the car, tilts and zooms out with speed. The current road's route number stays whole.
+  limit, from a downloaded region or streamed as on the phone, with the next limit change when
+  that is on; your speed too if you switch it on, since the car has its own speedometer. The map
+  turns with the car, tilts and zooms out with speed. The current road's route number stays whole.
 - At the destination the car says "You've arrived" with the place's name and address, offers Save
   parking and Done, and Done ends the arrival on the phone too.
 - On a narrow car map, such as the map beside media in split screen, the turn card shows where
@@ -539,7 +555,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - In a drive the car map shows the driven road's number along the route about once a mile, as
   the phone does, in place of a number on every road in view.
 - The arrow, the road name, the limit sign, the pins and the credit on the car map follow the
-  car screen's density, as the car's own cards and buttons do.
+  car screen's density, as the car's own cards and buttons do. On a screen under 160 dpi the arrow
+  and the limit sign keep their 160 dpi size, so they still read at a glance.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - With no route, the car map shows the plate cameras in view, and the speeding, speed camera and
   plate camera alerts run as in driving mode, with the phone locked and Vela never opened on it.
@@ -579,6 +596,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The update card lists each skipped release's changes. "Show what's new after updates" shows them
   afterward.
 - About shows the version and which app installed Vela.
+- On a phone with Google's verifier, a notice says once that Android will start blocking updates
+  of apps like Vela in 2027 unless a setting is on, and links a guide. Settings > About > "Keep
+  Vela updating" opens the guide and Developer options. An update that did not install is
+  mentioned at the next launch.
 - Project notices, such as "search is down", reach the map without an app update, in the app's language when the notice has it.
 - "Support Vela" opens the donation page. The app asks once, after a week.
 

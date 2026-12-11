@@ -101,6 +101,7 @@ class CarMapRenderer(
     @Volatile private var targetPuck: LatLng? = null
     @Volatile private var speedMps: Double = 0.0
     @Volatile private var speedLimitKmh: Double? = null
+    private val speedRect = RectF()
     private var center: LatLng? = null
     private var zoom = 16.5
     private var showingWorld = false // the no-location placeholder view is up
@@ -293,7 +294,11 @@ class CarMapRenderer(
         const val PILL_LOW = 10f
         const val PILL_MIN = 4f
         const val PILL_GAP = 8f
-        /** The route line: the phone's blue ahead, gray where driven, gray alternates, px. */
+        /** The next limit change beside the limit sign at overlay scale 1: its gap, the smaller sign
+         *  and the distance pill under it. */
+        const val UPCOMING_W = 72f
+        /** The route line: the phone's blue ahead, gray where driven, gray alternates, px at
+         *  Normal; the phone's Route line thickness multiplies these and the arrows' sizes. */
         const val ROUTE_PX = 20f
         const val DRIVEN_PX = 18f
         const val OTHER_ROUTE_PX = 14f
@@ -340,11 +345,25 @@ class CarMapRenderer(
             .take(200)
     }
 
-    /** The overlay scale on this surface ([CarScale]): the arrow, the badge and sign, the pill,
-     *  the pins, the bubbles, the glyphs and the credit are drawn at it. */
+    /** The overlay scale on this surface ([CarScale]): the pill, the pins, the bubbles, the glyphs
+     *  and the credit are drawn at it. */
     internal fun scale(): Float = CarScale.of(width, height, mapDpi())
 
+    /** The arrow's and the speed badge and limit sign's scale ([CarScale.glance]): [scale] with the
+     *  floor the dial `carGlanceMin` sets, held between 0 (no floor) and [CarScale.MAX]. */
+    internal fun glanceScale(): Float = CarScale.glance(
+        width, height, mapDpi(),
+        app.vela.ui.AppTune.value("carGlanceMin", CarScale.GLANCE_MIN.toDouble()).toFloat().coerceIn(0f, CarScale.MAX),
+    )
+
     private fun navigating() = navSession.state.value.navigating
+
+    /** The phone's next limit change on the route being driven, `(kmh, meters ahead)`, or null. */
+    private fun carUpcomingLimit(): Pair<Double, Double>? {
+        val st = navSession.state.value
+        val route = st.route ?: return null
+        return if (st.navigating) app.vela.car.CarBridge.upcomingFor(route.polyline, st.nav.traveledM) else null
+    }
 
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
@@ -516,6 +535,23 @@ class CarMapRenderer(
         canvas.drawRoundRect(r, 9f * k, 9f * k, bubbleEdge)
         val fm = bubbleText.fontMetrics
         canvas.drawText(b.label, pt.x, pt.y - (fm.ascent + fm.descent) / 2f, bubbleText)
+    }
+
+    /** The phone's route line thickness ([app.vela.ui.RouteLineWidth]): the factor the line
+     *  paints were last widened by. Every route and arrow width here is times it. */
+    private var lineFactor = 1f
+
+    /** Brings the line paints to the thickness setting when it has changed since the last frame. */
+    private fun syncLineWidth() {
+        val f = app.vela.ui.RouteLineWidth.factor().toFloat()
+        if (f == lineFactor) return
+        lineFactor = f
+        drivenPaint.strokeWidth = DRIVEN_PX * f
+        otherRoutePaint.strokeWidth = OTHER_ROUTE_PX * f
+        pausedPaint.strokeWidth = ROUTE_PX * f
+        for (p in trafficPaints.values) p.strokeWidth = ROUTE_PX * f
+        arrowEdge.strokeWidth = ARROW_EDGE_PX * f
+        arrowBody.strokeWidth = ARROW_BODY_PX * f
     }
 
     private val drivenPaint = strokePaint(DRIVEN_GRAY, DRIVEN_PX)
@@ -1294,7 +1330,8 @@ class CarMapRenderer(
      * The following zoom: the speed's, or in a drive heading-up with the phone's "Zoom to the next
      * turn" on, the lesser of that and the zoom that puts the next maneuver [TURN_MARGIN_PX] under
      * the top of the visible area, never below the phone's floor (NavFraming, SPEC 4.7 Framing).
-     * Sets [turnYaw], the camera's turn toward that maneuver, zero when the speed's zoom governs.
+     * Sets [turnYaw], the camera's turn toward that maneuver, zero when the speed's zoom governs or
+     * the phone's "Turn toward the next turn" is off.
      */
     private fun followZoom(nav: Boolean): Double {
         val speed = navZoom()
@@ -1321,8 +1358,15 @@ class CarMapRenderer(
         val raw = if (!solved.isNaN() && tilt < app.vela.ui.map.NavFraming.tiltAt(solved, CarFraming.NAV_TILT_DEG) - TILT_FRAME_SLACK_DEG) {
             app.vela.ui.map.NavFraming.turnZoom(ground, upPx, height.toDouble(), tilt, from.lat, belowPx)
         } else solved
-        turnYaw = app.vela.ui.map.NavFraming.turnYaw(heading, from.bearingTo(target), speed, raw)
-        val out = app.vela.ui.map.NavFraming.withTurn(speed, raw, app.vela.ui.map.NavFraming.turnFloor())
+        // "Turn toward the next turn" (#1122) on: the camera turns toward the maneuver. Off, it
+        // stays heading-up and the zoom also keeps the maneuver inside the area's sides.
+        val toward = app.vela.ui.ZoomToTurn.turn.value
+        turnYaw = if (toward) app.vela.ui.map.NavFraming.turnYaw(heading, from.bearingTo(target), speed, raw) else 0.0
+        val framed = if (toward) raw else app.vela.ui.map.NavFraming.withSide(
+            raw, ground, from.bearingTo(target) - heading, area.width() / 2.0 - TURN_MARGIN_PX,
+            minOf(CarFraming.NAV_TILT_DEG, tilt), height.toDouble(), from.lat, belowPx,
+        )
+        val out = app.vela.ui.map.NavFraming.withTurn(speed, framed, app.vela.ui.map.NavFraming.turnFloor())
         // The live map asks every display frame: the line goes out once a second there.
         val logNow = android.os.SystemClock.elapsedRealtime()
         val logIt = (live == null || logNow - turnLoggedMs >= 1_000L) && android.util.Log.isLoggable("VelaCar", android.util.Log.DEBUG)
@@ -1652,6 +1696,7 @@ class CarMapRenderer(
      *  is the ground that camera can show. */
     private fun draw(snap: MapSnapshot, camUsed: Double, tiltUsed: Double, clip: FrontClip) {
         frontClip = clip
+        syncLineWidth()
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
         val bmp = runCatching { snap.bitmap }.getOrNull()
@@ -1951,8 +1996,8 @@ class CarMapRenderer(
             canvas.drawPath(path, arrowEdge)
             val end = project(proj, a.points.last()) ?: run { canvas.drawPath(path, arrowBody); continue }
             val back = project(proj, a.points.last().destinationPoint(app.vela.core.nav.TurnArrowGeometry.HEAD_CHORD_M, a.endBearingDeg + 180.0))
-            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX) }
-            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX, grow = ARROW_HEAD_GROW_PX) }
+            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX * lineFactor) }
+            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX * lineFactor, grow = ARROW_HEAD_GROW_PX * lineFactor) }
             headOut?.let { canvas.drawPath(it, headEdge) }
             canvas.drawPath(path, arrowBody)
             head?.let { canvas.drawPath(it, headBody) }
@@ -2054,8 +2099,8 @@ class CarMapRenderer(
         val pt = project(proj, here) ?: return
         // The phone's puck bitmap (disc, shadow, chevron), turned by the heading against the
         // camera's bearing: straight up in heading-up nav, by the course in a north-up view.
-        // PUCK_PX at the overlay scale (CarScale, 60 px at 160 dpi), times Settings > Navigation
-        // > Puck size (PuckStyle), as on the phone.
+        // PUCK_PX at the glance scale (CarScale.glance, 60 px at 160 dpi and on a 720 by 825 surface
+        // at 120 dpi), times Settings > Navigation > Puck size (PuckStyle), as on the phone.
         val px = puckPx()
         val key = app.vela.ui.PuckStyle.key()
         // The car, UFO, ship and duck stand on the road as the phone's do: its 3D models, drawn
@@ -2088,8 +2133,8 @@ class CarMapRenderer(
         puckDrawn = true
     }
 
-    /** The arrow's square side in surface pixels: [PUCK_PX] at the overlay scale times the puck size setting. */
-    private fun puckPx(): Int = (PUCK_PX * scale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
+    /** The arrow's square side in surface pixels: [PUCK_PX] at the glance scale times the puck size setting. */
+    private fun puckPx(): Int = (PUCK_PX * glanceScale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
 
     /** The 3D model for the icon [key] names ([app.vela.ui.PuckStyle.key]), the car's own, or null
      *  for the arrow. A duck's render that lands draws the map again. */
@@ -2135,7 +2180,9 @@ class CarMapRenderer(
      *  to its left when it is known: the US "SPEED LIMIT" sign in miles, the round red-ring sign
      *  in kilometers, the same choice the phone makes. The number turns red past the limit. Drawn
      *  after the arrow, and kept clear of it: where the corner would touch the arrow (a short or
-     *  narrow map with the arrow low and to the right), it moves up above the arrow. */
+     *  narrow map with the arrow low and to the right), it moves up above the arrow. During a drive
+     *  with "Show upcoming speed limit changes" on, the next change and its distance sit left of
+     *  the sign ([drawUpcoming]). */
     private fun drawSpeed(canvas: Canvas) {
         val imperial = app.vela.ui.Units.imperial.value
         val v = if (imperial) speedMps * 2.236936 else speedMps * 3.6
@@ -2145,9 +2192,10 @@ class CarMapRenderer(
         // not the surface's corner: the template's map action strip (overview, zoom) sits over the
         // surface's bottom right, and the badge drew under it (user 2026-09-22, stock Pixel 9). Scaled like the puck so a small unit keeps room.
         val vis = safeArea()
-        // Sized by the overlay scale (CarScale), text and the limit sign included, as the host
-        // sizes its own cards (issue #817).
-        val k = scale()
+        // Sized by the glance scale (CarScale.glance), text and the limit sign included: the
+        // overlay scale, as the host sizes its own cards (issue #817), with a floor for a
+        // low-density surface.
+        val k = glanceScale()
         val rad = 46f * k
         badgeNum.textSize = 42f * k; badgeUnit.textSize = 18f * k
         limitNum.textSize = 36f * k; limitWord.textSize = 13f * k
@@ -2162,8 +2210,10 @@ class CarMapRenderer(
         val hh = if (rectSign) 44f * k else 42f * k
         val cx = vis.right - rad - 27f * k
         val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 27f * k - hw
-        val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f)
-        val left = if (limit != null) lx - hw else cx - rad
+        // The next limit change, left of the sign, widens the corner and reaches its bottom.
+        val up = upcomingShown(limit, imperial)
+        val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f, if (up != null) 44f * k else 0f)
+        val left = if (limit != null) lx - hw - (if (up != null) UPCOMING_W * k else 0f) else cx - rad
         var cy = vis.bottom - rad - 33f * k
         val gap = 8f * k
         if (puckDrawn && left < puckBox.right + gap && vis.right > puckBox.left - gap &&
@@ -2173,16 +2223,17 @@ class CarMapRenderer(
         val right = if (badge) cx + rad else lx + hw
         cy = minOf(cy, CarLiveMath.clearOfCredit(left, cy - half, right, cy + half, placeCredit(), gap) - half)
         if (badge) {
-            canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
+            speedRect.set(cx - rad, cy - rad, cx + rad, cy + rad)
+            canvas.drawRoundRect(speedRect, 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
             canvas.drawText(unit, cx, cy + 30f * k, badgeUnit)
         }
         if (limit == null) return
         limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
         if (rectSign) {
-            val sign = RectF(lx - hw, cy - hh, lx + hw, cy + hh)
-            canvas.drawRoundRect(sign, 9f * k, 9f * k, limitDisc)
-            canvas.drawRoundRect(sign, 9f * k, 9f * k, limitEdge)
+            speedRect.set(lx - hw, cy - hh, lx + hw, cy + hh)
+            canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitDisc)
+            canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitEdge)
             canvas.drawText("SPEED", lx, cy - 24f * k, limitWord)
             canvas.drawText("LIMIT", lx, cy - 10f * k, limitWord)
             canvas.drawText(limit.toString(), lx, cy + 30f * k, limitNum)
@@ -2191,6 +2242,50 @@ class CarMapRenderer(
             canvas.drawCircle(lx, cy, hw, limitRing)
             canvas.drawText(limit.toString(), lx, cy + 14f * k, limitNum)
         }
+        if (up != null) drawUpcoming(canvas, lx - hw, cy, up, rectSign, k)
+    }
+
+    /** The next limit change to show beside the sign, `(limit in the shown unit, meters ahead)`:
+     *  with "Show upcoming speed limit changes" on, during a drive, when it differs from [limit]. */
+    private fun upcomingShown(limit: Int?, imperial: Boolean): Pair<Int, Double>? {
+        if (limit == null || !app.vela.ui.SpeedDisplay.upcomingOn.value) return null
+        val up = carUpcomingLimit() ?: return null
+        val shown = (if (imperial) up.first / 1.609344 else up.first).roundToInt()
+        return if (shown > 0 && shown != limit && up.second > 0.0) shown to up.second else null
+    }
+
+    /** The next limit change left of the sign's left edge [signLeft]: a smaller sign of the same
+     *  shape, with the distance to it in a pill under it ([upcomingShown]). */
+    private fun drawUpcoming(canvas: Canvas, signLeft: Float, cy: Float, up: Pair<Int, Double>, rectSign: Boolean, k: Float) {
+        limitNum.color = LIMIT_INK
+        limitNum.textSize = 25f * k
+        val upCy = cy - 8f * k
+        val upX: Float
+        if (rectSign) {
+            val uw = 25f * k; val uh = 24f * k
+            upX = signLeft - 12f * k - uw
+            speedRect.set(upX - uw, upCy - uh, upX + uw, upCy + uh)
+            limitEdge.strokeWidth = 2.2f * k
+            canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitDisc)
+            canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitEdge)
+        } else {
+            val ur = 28f * k
+            upX = signLeft - 12f * k - ur
+            limitRing.strokeWidth = 5f * k
+            canvas.drawCircle(upX, upCy, ur, limitDisc)
+            canvas.drawCircle(upX, upCy, ur, limitRing)
+        }
+        canvas.drawText(up.first.toString(), upX, upCy + 9f * k, limitNum)
+        val distText = app.vela.ui.formatDistance(up.second)
+        badgeUnit.textSize = 15f * k
+        val tw = badgeUnit.measureText(distText)
+        val padX = 6f * k
+        speedRect.set(upX - tw * 0.5f - padX, cy + 22f * k, upX + tw * 0.5f + padX, cy + 44f * k)
+        canvas.drawRoundRect(speedRect, 8f * k, 8f * k, badgeBg)
+        val ink = badgeUnit.color
+        badgeUnit.color = Color.WHITE
+        canvas.drawText(distText, upX, cy + 38f * k, badgeUnit)
+        badgeUnit.color = ink
     }
 
     private val roadPill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -2214,8 +2309,12 @@ class CarMapRenderer(
         val k = scale()
         roadText.textSize = 26f * k
         val padX = 18f * k
-        // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at k = 1.
-        val reserve = 227f * k
+        // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at scale
+        // 1, drawn at the glance scale, and the upcoming limit change beside the sign while it shows.
+        val imperial = app.vela.ui.Units.imperial.value
+        val limit = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() }?.takeIf { it > 0 }
+        val upcoming = app.vela.ui.SpeedDisplay.on.value && upcomingShown(limit, imperial) != null
+        val reserve = (227f + if (upcoming) UPCOMING_W else 0f) * glanceScale()
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
         val minX = vis.left + 27f * k

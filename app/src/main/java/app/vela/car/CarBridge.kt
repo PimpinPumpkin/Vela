@@ -69,10 +69,26 @@ object CarBridge {
         if (p != null && p !== poly) flow.value = poly to items
     }
 
+    /** The next posted limit change on the driven route: the route line it was measured on, the new
+     *  limit in km/h, and where it starts in meters along that line. */
+    data class UpcomingLimit(val poly: List<LatLng>, val kmh: Double, val atM: Double)
+    val upcomingSpeedLimit = MutableStateFlow<UpcomingLimit?>(null)
+
+    /** `(kmh, meters ahead)` when [upcomingSpeedLimit] belongs to [poly] and is still ahead of
+     *  [traveledM]. A value left behind by a phone screen that has since closed shows on no other
+     *  route and drops off once passed. */
+    fun upcomingFor(poly: List<LatLng>, traveledM: Double): Pair<Double, Double>? {
+        val u = upcomingSpeedLimit.value ?: return null
+        if (u.poly !== poly) return null
+        val ahead = u.atM - traveledM
+        return if (ahead > 0.0) u.kmh to ahead else null
+    }
+
     fun clear() {
         liveCorridorAllowed = true
         controls.value = null to emptyList()
         speedCameras.value = null to emptyList()
         limitDrops.value = null to emptyList()
+        upcomingSpeedLimit.value = null
     }
 }

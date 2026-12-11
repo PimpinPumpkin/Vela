@@ -480,34 +480,15 @@ fun GoogleStyleDirectionsPanel(
                                 DepartTimeChooser(route, dim, isTransit = false, onTimeSelected = onTimeSelected)
                             }
                             if (currentMode == TravelMode.DRIVE) {
-                                Row(
-                                    Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // One "Avoid" label and four short chips: with "Avoid" on every
-                                    // chip the fourth sat off the edge of a phone, unseen.
-                                    Text(stringResource(R.string.place_avoid_label), style = MaterialTheme.typography.labelLarge, color = dim)
-                                    FilterChip(
-                                        selected = avoidTolls, onClick = { onAvoidTolls(!avoidTolls) },
-                                        label = { Text(stringResource(R.string.place_avoid_short_tolls)) },
-                                        shape = CircleShape,
-                                        modifier = Modifier.dpadHighlight(CircleShape),
-                                    )
-                                    FilterChip(
-                                        selected = avoidHighways, onClick = { onAvoidHighways(!avoidHighways) },
-                                        label = { Text(stringResource(R.string.place_avoid_short_highways)) },
-                                        shape = CircleShape,
-                                        modifier = Modifier.dpadHighlight(CircleShape),
-                                    )
-                                    FilterChip(
-                                        selected = avoidFerries, onClick = { onAvoidFerries(!avoidFerries) },
-                                        label = { Text(stringResource(R.string.place_avoid_short_ferries)) },
-                                        shape = CircleShape,
-                                        modifier = Modifier.dpadHighlight(CircleShape),
-                                    )
-                                    AvoidCamerasChip()
-                                }
+                                val camerasOn = app.vela.ui.FlockRouteAlert.on.value
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                AvoidChipsRow(
+                                    avoidTolls, avoidHighways, avoidFerries, camerasOn,
+                                    onAvoidTolls, onAvoidHighways, onAvoidFerries,
+                                    onCameras = { toggleAvoidCameras(ctx, it) },
+                                    labelColor = dim,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                                )
                                 if ((avoidTolls || avoidHighways || avoidFerries) && routes.isNotEmpty() && routes.all { it.avoidNotHonored }) {
                                     Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.Top) {
                                         Icon(SymOutlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
@@ -727,14 +708,55 @@ internal fun SavedRouteChip(name: String, modifier: Modifier = Modifier) {
 internal fun AvoidCamerasChip() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val on = app.vela.ui.FlockRouteAlert.on.value
+    AvoidChip(R.string.place_avoid_short_cameras, on) { toggleAvoidCameras(context, it) }
+}
+
+/** The pickers' "Avoid cameras": flips the saved switch and asks for the routes again. */
+internal fun toggleAvoidCameras(context: android.content.Context, on: Boolean) {
+    app.vela.ui.FlockRouteAlert.set(context, on)
+    app.vela.ui.RouteActions.camerasChanged?.invoke()
+}
+
+/** One avoid chip: a stadium pill with a focus ring; a tap asks for the other state. */
+@Composable
+private fun AvoidChip(label: Int, selected: Boolean, onChange: (Boolean) -> Unit) {
     FilterChip(
-        selected = on,
-        onClick = {
-            app.vela.ui.FlockRouteAlert.set(context, !on)
-            app.vela.ui.RouteActions.camerasChanged?.invoke()
-        },
-        label = { Text(stringResource(R.string.place_avoid_short_cameras)) },
+        selected = selected,
+        onClick = { onChange(!selected) },
+        label = { Text(stringResource(label)) },
         shape = CircleShape,
         modifier = Modifier.dpadHighlight(CircleShape),
     )
+}
+
+/**
+ * The route picker's avoid row: one "Avoid" label and four short chips, tolls, highways, ferries
+ * and cameras (with "Avoid" on every chip the fourth sat off the edge of a phone, unseen). It
+ * scrolls sideways when the four do not fit. The step list's Drive options draw the same row
+ * (issue #1121); each caller decides what a change does.
+ */
+@Composable
+internal fun AvoidChipsRow(
+    tolls: Boolean,
+    highways: Boolean,
+    ferries: Boolean,
+    cameras: Boolean,
+    onTolls: (Boolean) -> Unit,
+    onHighways: (Boolean) -> Unit,
+    onFerries: (Boolean) -> Unit,
+    onCameras: (Boolean) -> Unit,
+    labelColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).then(modifier),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.place_avoid_label), style = MaterialTheme.typography.labelLarge, color = labelColor)
+        AvoidChip(R.string.place_avoid_short_tolls, tolls, onTolls)
+        AvoidChip(R.string.place_avoid_short_highways, highways, onHighways)
+        AvoidChip(R.string.place_avoid_short_ferries, ferries, onFerries)
+        AvoidChip(R.string.place_avoid_short_cameras, cameras, onCameras)
+    }
 }

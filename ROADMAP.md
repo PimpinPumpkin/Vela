@@ -361,7 +361,7 @@ Small items, one pull request each.
 
 ### Built, switched off
 
-In the code behind an adb-only switch, so no one sees it. Each says what it waits on.
+In the code behind a switch that is off for everyone, so no one sees it. Each says what it waits on.
 
 - The Android Auto readiness check: Settings > Android Auto, which lists the Android Auto
   replacements from the remote `carApps` list (Gearslip, suggested, then AARE, Graphene Auto
@@ -378,6 +378,26 @@ In the code behind an adb-only switch, so no one sees it. Each says what it wait
     GrapheneOS with sandboxed Play, then a car.
   - The decision to turn it on, which also adds its FEATURES line and the user guide's pointer
     to the page.
+- Stations from OpenStreetMap (#1114, SPEC 8, Stations from OSM; dials `osmStations` and
+  `osmComplexM`, both read remotely, `osmStations` off). Each Transitous station stop joins the
+  OSM station a per-region table places it in (codes, outline, name), one icon per OSM station
+  complex under OSM's name, with the feed rules for whatever no table covers. Unit tests, and the
+  83 saved boxes against tables baked locally for nine regions: München Hbf's U-Bahn, Prague's
+  metro, New Jersey Transit at 30th Street and MARC at the District of Columbia's Union Station
+  join their stations, no feed link can fold St Pancras into another station, tram stops named
+  for their station keep their own icons, and stop area groups are not read. Waits on:
+  - The first bake: the road features jobs (`roads-a`, `roads-b`) build the tables once this is
+    on main, so until their next run the `osm-stations` release and its manifest do not exist and
+    the switch has nothing to download. A run of `road-features.yml` for a few regions can be
+    dispatched by hand.
+  - A look on a phone with the switch on in London, Paris, Berlin, München, Prague, the District of
+    Columbia and Philadelphia: the icons, their names and their boards.
+  - Measuring the grouping on a Pixel 4a: on a desktop JVM a box took up to 11 ms with the
+    table, two to six times the feed rules alone.
+
+  It is turned on after that look. Turning it on is one line: `osmStations` 1 in
+  `calibration.json` (a signed push), or a default of 1 in `OpenServiceDials.osmStations`.
+  Installed regions already hold their tables (SPEC 7.1).
 
 ### Built, not yet checked on a drive
 
@@ -386,6 +406,12 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Steps and names
 
+- A road that bends into a new name with no other road there, or eases onto one with nothing
+  going on ahead, is not said as a turn (SPEC 4.2, dials `renameCurveOnly`, `renameSlightQuiet`):
+  unit tests, the naming study on the stored Google lines (seven steps change, each a slight bend
+  onto a new name or a bend that keeps its route number) and a replay of a recorded drive whose
+  steps now match Google's. Not yet heard on a drive: listen for silence where a street curves
+  into another, and for the turn still said at a real corner.
 - The speed limit sign follows the phone's region: the red ring in the UK in mph, the "SPEED
   LIMIT" rectangle only in the US (SPEC 4.7, the speed box, dial `speedSignByRegion`): unit tests
   and a compile. Not yet seen on a phone, a car screen or the route bar with the region set to GB.
@@ -587,6 +613,13 @@ Each says what a check would look at. Take one off the list when it has been see
   destination (SPEC 4.4, `ResumeStops`): start a trip with a stop, kill the process, resume.
 - A stop offered by a tap while driving goes when the drive ends (SPEC 4.11), and the offer
   keeps above a 3-button navigation bar (`NavStopOffer`, seen on an emulator).
+- A saved route planned from a place opens from that place (#1126, `SavedRoutes.startOf`): a
+  route and a run, opened far from the start and with no fix, and "Save changes" after changing
+  the start.
+- Drive options in the step list (#1121, SPEC 4.4): seen in a simulated drive on an emulator.
+  Check on a drive that an avoid chip replans once and the route keeps to it through rechecks,
+  that Cameras picks a route with fewer cameras where one exists, that the trip's choices end
+  with the drive, and the volume sample during a spoken direction.
 
 #### The drive's map
 
@@ -607,8 +640,10 @@ Each says what a check would look at. Take one off the list when it has been see
   basemap's road names (SPEC 4.7b, 6.3).
 - The zoom gestures and their fling during a drive (`MapZoomGestures`): checked on the browse map
   only.
-- The camera's turn toward the next turn capped at 90 degrees: a next turn more than 45 degrees
-  off the heading.
+- Zoom to the next turn heading-up (#1122): a far turn off to the side kept inside the screen's
+  sides (`NavFraming.withSide`), checked in unit tests and a simulated drive on an emulator. Check
+  on a drive with a far exit round a curve, and on the car screen. "Turn toward the next turn"
+  capped at 90 degrees: a next turn more than 45 degrees off the heading.
 - The free-drive follow turns heading-up only on speed held over 4 s (#905): on a phone, and on
   foot.
 - A drive starts with the camera following the car after a simulated drive or a replay ended with
@@ -621,8 +656,18 @@ Each says what a check would look at. Take one off the list when it has been see
   loops stopped (SPEC 4.7b, Idle and background cost).
 - Road widths (#862): the route line on a residential street, bridges and tunnels, and painted
   roads (`paintedRoads`) inside a minor street.
+- Route line thickness (#1125, SPEC 6.3): Thick and Extra thick seen in the route preview, with
+  alternates, and in a simulated drive on an emulator. Check on a phone in daylight, and on the car
+  screen, which was not shown.
 - The turn card's Then line wrapping to a second line (#799): a compound turn onto a long name.
 - TalkBack on the turn card (#851, `TurnCardText`): read from a UI dump only.
+- Upcoming speed limit change preview during routed navigation (`SpeedDisplay.upcomingOn`,
+  `LimitDrops.nextChange`, `CarBridge.upcomingSpeedLimit`; SPEC 4.7, 10.6): unit-tested only.
+  Not yet driven on a road or head unit to verify the badge layout and car road-name pill
+  clearance.
+- Written directions on the turn card off (#1008): on a phone drive, the card with the arrow, distance,
+  shields and lanes alone, the "Then" tab with its arrow alone, an arrival, a roundabout, and
+  TalkBack reading each arrow.
 
 #### Position and the dot
 
@@ -664,6 +709,8 @@ Each says what a check would look at. Take one off the list when it has been see
   estimate answers on a real pack.
 - A place's address takes Google's house number when the first fill had none: the race has not
   been reproduced.
+- Coordinates with a space after the comma or a space alone between them (#1123,
+  `MapLinkParser.pairOf`): typed, pasted from a mail app, and in a `geo:` link from another app.
 - Links: one that lands Vela in another app's task is handed to Vela's own
   (`MainActivity.handOffToOwnTask`; adb cannot start an activity for a result), and a `?cid=`
   link opens its place through a hidden page load (`WebCidResolver`, seen on an emulator).
@@ -687,6 +734,13 @@ Each says what a check would look at. Take one off the list when it has been see
 - UK fuel prices on a phone in the UK.
 - The Groceries chip asking "Grocery store" (#1038, SPEC 5.6): in a dense city on a phone, the
   store nearest the user near the top, at a close zoom and a wide one.
+
+#### Transit
+
+- One row per run on a station board that two feeds list (dial `departureTwins`, on; SPEC 8,
+  Stops and boards): Prague's main station listed each train twice ("S9 (Os 9129)" and "S9"),
+  Vienna's "EC 203" and "IC 203 Danubius". Unit tests. Not yet seen on a phone: Prague's and
+  Vienna's main station boards, each train once and every other line still there.
 
 #### Lists, backups and imports
 
@@ -766,11 +820,25 @@ Each says what a check would look at. Take one off the list when it has been see
   points of the drive, all in its first 105 s through town and mostly in pairs 5 s apart; the
   cause is not traced.
   Built, not yet seen: the D-pad ring on Show map here, the card's Back during a drive, and the
-  light loading cover under a day car map.
+  light loading cover under a day car map. The compact card in a mini map that was open when the
+  car connected (`CarPhonePip`) was seen in Gearslip's car preview on an Android 14 emulator, on a
+  demo drive and with no drive, at font scale 1 and 1.3. Not seen on the Desktop Head Unit, with a
+  real car connecting, in the taller window, off the route, or away from a GPX track.
 - The car overlays' one size rule (`CarScale`, SPEC 10.6): the arrow, the road pill, the limit
   sign, the pins, the bubbles, the glyphs and the credit at 0.6 times the surface's density. Seen
   in Gearslip's car preview on an emulator at 720 by 825 and 120 dpi, 800 by 480 and 160 dpi, and
   1920 by 720 and 240 dpi. Not seen on a real head unit or on the Desktop Head Unit.
+- The floor for the car arrow and the speed badge and limit sign (`CarScale.glance`, dial
+  `carGlanceMin`, SPEC 10.6): under 160 dpi they keep their 160 dpi size. Seen in Gearslip's car
+  preview on an emulator on I-80 at the Davis fixture: at 720 by 825 and 120 dpi they grow from
+  0.45 to 0.6, and at 800 by 480 and 160 dpi and 1920 by 720 and 240 dpi they do not change. On
+  the Desktop Head Unit on a demo drive from the Davis fixture, the US sign measured 42 by 54 px
+  against 31 by 41 with the floor off at 1280 by 720 and 120 dpi, full screen and in split screen,
+  and 36 by 47 against 31 by 41 at 800 by 480 and 120 dpi; at 160 dpi it was the same with the
+  floor on or off. The road pill, the glyphs, the time bubbles and the credit kept their size, and
+  the arrow and the sign stayed clear of the host's cards, the map buttons and the road pill. Not
+  seen on a real head unit: a check would look at whether the sign reads at a glance on a 120 dpi
+  screen.
 - The car map's corner pieces in the visible part of the stable area (SPEC 10.6,
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the
@@ -818,6 +886,16 @@ Each says what a check would look at. Take one off the list when it has been see
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the
   arrow in about 350 screenshots. Not seen: traffic colors on the piece, the setting changed during
   a drive, and a real head unit.
+- The car app library at 1.8.0-rc01, up from 1.4.0, which releases each session's display (SPEC
+  10.6). With Gearslip's car preview on the alyo_phone emulator, nine connections ended by Back
+  or by force-stopping Gearslip left no Vela display, where 1.4.0 left one per connection; car
+  API level 8 is agreed with Gearslip, and the landing map, the place list, the route preview and
+  a drive drew. On the Desktop Head Unit through Android Auto (car API 8 agreed), about 20
+  connections ended by quitting the head unit left no Vela display once each session ended, where
+  1.4.0 left one per connection (8 after 8); the landing map, the destinations card, nearby, typed
+  search, the route preview and its route picks, a simulated drive with turn and lane cards, the
+  overview, the voice button, Saved and Settings worked. Not yet seen in a real car, in a car with
+  an instrument cluster or on Android Automotive.
 
 #### Recording and replay
 
@@ -873,6 +951,10 @@ Each says what a check would look at. Take one off the list when it has been see
 - The project's links from one place (`VelaLinks`, SPEC 11.4): no `links` push yet, so a move has
   not been rehearsed.
 - The remote limits of the open services (SPEC 11, Community services): no bundle sets any yet.
+- Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
+  row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
+  phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
+  after an update Android really blocked.
 
 #### Parking
 
@@ -935,6 +1017,11 @@ Found reading everything since 0.4.1912 and not fixed yet.
   Google's English names with the archive's local names. Over Tokyo on an English phone 38%
   link (65% under `hl=ja`), so open icons draw beside their Google twin. Options: run the
   ambient fan-out in the region's language, or bake a romanized name into the archive.
+- Why an update did not install (#1128). The updater hands the APK to the installer with
+  `ACTION_VIEW` and gets nothing back, so "The update didn't install" cannot tell Android's block
+  from a cancel. Installing through a `PackageInstaller` session would return the reason
+  (`EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`, Android 16 QPR2 and later). Whether Vela
+  registers with Google is open; the notice and the guide work either way.
 - Departure-time ETAs. Parked until someone captures one directions request from the Android
   Google Maps app with "Depart at" set. The history file lists what was tried.
 - Ideas from the October interface round, none built: a thumbnail or a review line on result
@@ -955,9 +1042,10 @@ Found reading everything since 0.4.1912 and not fixed yet.
   the generic name alone (Munich's "Hauptbahnhof", Prague's "Hlavní nádraží"), Renfe's two Atocha
   names, and New Jersey Transit's "30TH ST. PHL." at Philadelphia. None is built: each needs a wider
   radius, a looser name test or a key that drops the local word for station, and the first two could
-  join two real stations elsewhere (King's Cross and St Pancras are 27 m apart). Transitous's Korean
-  feed gives Seoul's bus stops the mode TRAM, so they draw and group as tram stops; that is for the
-  feed to fix.
+  join two real stations elsewhere (King's Cross and St Pancras are 27 m apart). The stations from
+  OSM (Built, switched off) join MARC, New Jersey Transit, Munich's and Prague's metro stations
+  where a station table covers them. Transitous's Korean feed gives Seoul's bus stops the mode
+  TRAM, so they draw and group as tram stops; that is for the feed to fix.
 - Live vehicle positions on the map (#757): Transitous serves GTFS-Realtime positions where an
   agency publishes them, a minority; drawn with an age label where they exist and nothing
   elsewhere. Not started.

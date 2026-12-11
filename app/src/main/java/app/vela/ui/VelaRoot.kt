@@ -80,6 +80,16 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
             navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
         }
     }
+    // The drive's step list opens Settings > Navigation with the hub one Back away (issue #1121).
+    androidx.compose.runtime.DisposableEffect(navController) {
+        app.vela.ui.nav.DriveActions.openNavigationSettings = {
+            app.vela.ui.LockScreenNav.unlockThen(rootContext) {
+                navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
+                navController.navigate(app.vela.ui.settings.SettingsSection.NAVIGATION.route)
+            }
+        }
+        onDispose { app.vela.ui.nav.DriveActions.openNavigationSettings = null }
+    }
     // Location permission launcher for onboarding. The map no longer fires the raw system dialog on
     // its own (see MapScreen); this owns the first ask. A grant starts location immediately (coarse-
     // only works too, via the NETWORK provider); a denial just moves on and leaves search/browse
@@ -202,6 +212,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         }
         SettingsScreen(vm = vm, navController = navController)
         CarPromptCheck(vm)
+        KeepUpdatingCheck(vm)
         if (!showSettings) {
             // Location is asked via the system dialog fired above (no rationale screen). The voice
             // offer is the next step once that's answered.
@@ -237,6 +248,10 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                     },
                     onDismiss = { app.vela.ui.WhatsNew.dismiss(context) },
                 )
+            } else if (Onboarding.keepUpdatingPrompt.value != null && !app.vela.ui.theme.AppTheme.navigating.value && !DrivingMode.on.value) {
+                // Google's developer verification (SPEC 15, Keep Vela updating): once on a phone
+                // with Google's verifier, and after an update that did not install.
+                KeepUpdatingPrompt(Onboarding.keepUpdatingPrompt.value ?: app.vela.update.KeepUpdating.Prompt.NOTICE)
             } else if (Onboarding.carPrompt.value != null && !app.vela.ui.theme.AppTheme.navigating.value && !DrivingMode.on.value) {
                 // Once, on a launch with no other prompt, never in a drive (CarPromptCheck).
                 CarPrompt(

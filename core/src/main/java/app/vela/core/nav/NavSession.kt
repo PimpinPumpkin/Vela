@@ -587,7 +587,7 @@ class NavSession @Inject constructor(
     }
 
     fun stop() {
-        RoutingPrefs.tripAvoidTolls = false // "Avoid tolls this trip" ends with the drive
+        RoutingPrefs.clearTrip() // "Avoid tolls this trip" and the Drive options' choices end with the drive
         quietStart = false
         quietFromDrive = false
         openPending = false
@@ -646,6 +646,14 @@ class NavSession @Inject constructor(
         return CameraDetour.mergeOrdered(visible.indices.map { i -> vMarks[i] to visible[i] }, vias)
     }
 
+    /** The step list's Drive options changed what this drive avoids (issue #1121): one replan from
+     *  [loc] through the stops still ahead, the user-ordered replan of a stops edit, which the
+     *  fetch's avoid flags (RoutingPrefs) then shape. [rank] orders the router's answers before the
+     *  first drivable one is taken (the cameras rule); null keeps the router's order. [keepVias]
+     *  false drops the silent camera-detour vias still ahead. */
+    fun replanForOptions(loc: LatLng, reason: String, rank: ((List<Route>) -> List<Route>)?, keepVias: Boolean) =
+        setStops(remainingStops(), loc, reason, "options-changed", rank, keepVias)
+
     /** The stops still ahead on the drive, in order (the ones already passed are dropped). The
      *  VISIBLE ones: a silent detour via is routed through but is not a stop to anyone. */
     fun remainingStops(): List<NavStop> = synchronized(stopLock) { stops.drop(passedStops).filter { !it.silent } }
@@ -659,9 +667,12 @@ class NavSession @Inject constructor(
      *  them. The same user-ordered reroute as [addStop]: no cooldown, no back-on-course discard,
      *  and the new list is the plan at once, so even a failed fetch keeps it for the next
      *  reroute/recheck. */
-    fun setStops(newVisible: List<NavStop>, loc: LatLng, reason: String, swapReason: String = "stops-edited") {
+    fun setStops(
+        newVisible: List<NavStop>, loc: LatLng, reason: String, swapReason: String = "stops-edited",
+        rank: ((List<Route>) -> List<Route>)? = null, keepVias: Boolean = true,
+    ) {
         val dest = destination ?: return
-        val newRemaining = withSilentVias(newVisible)
+        val newRemaining = if (keepVias) withSilentVias(newVisible) else newVisible
         synchronized(stopLock) {
             stops = newRemaining
             stopMarks = List(newRemaining.size) { null } // measured against no route yet: cues hold
@@ -692,7 +703,7 @@ class NavSession @Inject constructor(
         rerouteDeadlineMs = attempt.timeoutMs
         val course = lastBearing ?: heldCourse(loc)
         rerouteJob = scope.launch {
-            val fetch = askReroute(loc, dest, newRemaining, attempt.urgent, course, attempt.budgetMs, app.vela.core.data.TurnRoundVerdict()) {
+            val fetch = askReroute(loc, dest, newRemaining, attempt.urgent, course, attempt.budgetMs, app.vela.core.data.TurnRoundVerdict(), rank) {
                 attempt.timeoutMs - (SystemClock.elapsedRealtime() - started) - REROUTE_NAME_SLACK_MS
             }
             val r = kotlinx.coroutines.withTimeoutOrNull(attempt.timeoutMs) { fetch.await() } ?: run { fetch.cancel(); null }
@@ -1553,7 +1564,7 @@ class NavSession @Inject constructor(
         val remainingStops = synchronized(stopLock) { stops.drop(passedStops) }
         val gen = sessionGen
         recheckJob = scope.launch {
-            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighways, avoidFerries = RoutingPrefs.avoidFerries) }.getOrNull()
+            val replies = runCatching { dataSource.directions(loc, dest, mode, remainingStops.map { it.location }, avoidTolls = RoutingPrefs.avoidTollsNow, avoidHighways = RoutingPrefs.avoidHighwaysNow, avoidFerries = RoutingPrefs.avoidFerriesNow) }.getOrNull()
                 .orEmpty()
             val candidate = replies.takeIf { it.isNotEmpty() }?.let { driveable(it, loc, dest) }?.takeIf { it.reaches(dest) }
                 ?: run { note("recheck: no usable candidate"); return@launch }
@@ -2048,8 +2059,8 @@ class NavSession @Inject constructor(
                         dataSource.directions(
                             car, t.point, mode, emptyList(),
                             avoidTolls = RoutingPrefs.avoidTollsNow,
-                            avoidHighways = RoutingPrefs.avoidHighways,
-                            avoidFerries = RoutingPrefs.avoidFerries,
+                            avoidHighways = RoutingPrefs.avoidHighwaysNow,
+                            avoidFerries = RoutingPrefs.avoidFerriesNow,
                             urgent = true,
                             departBearingDeg = heading,
                             budgetMs = left,
@@ -2199,14 +2210,14 @@ class NavSession @Inject constructor(
      *  [dest], or null. Unstructured, so a deadline can abandon a blocking read ([reroute]). */
     private fun askReroute(
         from: LatLng, dest: LatLng, stops: List<NavStop>, urgent: Boolean, heading: Double?, budgetMs: Long,
-        verdict: app.vela.core.data.TurnRoundVerdict, nameWithinMs: () -> Long,
+        verdict: app.vela.core.data.TurnRoundVerdict, rank: ((List<Route>) -> List<Route>)? = null, nameWithinMs: () -> Long,
     ) = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
         runCatching {
             dataSource.directions(
                 from, dest, mode, stops.map { it.location },
                 avoidTolls = RoutingPrefs.avoidTollsNow,
-                avoidHighways = RoutingPrefs.avoidHighways,
-                avoidFerries = RoutingPrefs.avoidFerries,
+                avoidHighways = RoutingPrefs.avoidHighwaysNow,
+                avoidFerries = RoutingPrefs.avoidFerriesNow,
                 urgent = urgent,
                 // Pin the departure to where the car is pointing, so the answer is "given
                 // that you are going this way, what now" instead of "turn around".
@@ -2219,7 +2230,8 @@ class NavSession @Inject constructor(
             )
         }
             .getOrNull()?.let { routes ->
-                driveable(routes, from, dest, nameWithinMs = nameWithinMs().coerceAtLeast(0L), departBearingDeg = heading)
+                val ordered = rank?.let { runCatching { it(routes) }.getOrNull() } ?: routes
+                driveable(ordered, from, dest, nameWithinMs = nameWithinMs().coerceAtLeast(0L), departBearingDeg = heading)
             }?.takeIf { it.reaches(dest) }
     }
 
@@ -2337,7 +2349,7 @@ class NavSession @Inject constructor(
         val top = routes.firstOrNull() ?: return null
         if (top.drivable) return top
         suspend fun name(): Route? = runCatching {
-            dataSource.nameRoute(top, from, dest, mode, RoutingPrefs.avoidTollsNow, RoutingPrefs.avoidHighways, RoutingPrefs.avoidFerries, departBearingDeg, urgent = nameWithinMs != null)
+            dataSource.nameRoute(top, from, dest, mode, RoutingPrefs.avoidTollsNow, RoutingPrefs.avoidHighwaysNow, RoutingPrefs.avoidFerriesNow, departBearingDeg, urgent = nameWithinMs != null)
         }.getOrNull()
         // A reroute names inside what is left of its deadline (issue #557): naming asks the open
         // router and the matcher, the very calls that may be hanging. Past the budget the full-stepped open-router

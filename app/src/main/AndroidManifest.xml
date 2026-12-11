@@ -77,6 +77,10 @@
             <action android:name="app.seb3thehacker.gearslip.action.MAP_VOICE" />
         </intent>
         <package android:name="com.google.android.gms" />
+        <!-- Google's developer verifier (KeepUpdating, SPEC 15): whether this phone checks who made
+             an app before it installs or updates it. From Android 16 QPR2 the platform's own
+             answer needs this entry too. -->
+        <package android:name="com.google.android.verifier" />
     </queries>
 
     <application

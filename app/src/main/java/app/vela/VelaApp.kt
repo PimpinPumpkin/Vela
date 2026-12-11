@@ -63,8 +63,12 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocale.wrap(app.vela.ui.AdaptiveDensity.wrap(base)))
+        super.attachBaseContext(AppLocale.attachApp(base))
     }
+
+    /** In the app language as it is now, not as it was at launch: a language change replaces
+     *  [AppLocale.appResources] (SPEC 9.4). */
+    override fun getResources(): android.content.res.Resources = AppLocale.appResources ?: super.getResources()
 
     override fun onCreate() {
         // Before super.onCreate injects anything: a dial read while the graph is built (the
@@ -181,6 +185,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
             app.vela.core.data.RoutingPrefs.avoidHighways = p.getBoolean("avoid_highways", false)
             app.vela.core.data.RoutingPrefs.avoidFerries = p.getBoolean("avoid_ferries", false)
         }
+        app.vela.ui.nav.DriveRemember.init(this) // the drive options' "Remember for next time", off by default (issue #1121)
         app.vela.ui.FlockRouteAlert.init(this) // load the persisted "warn about cameras on route" toggle
         app.vela.ui.FlockDetour.init(this) // side-street detours around cameras (issue #600), nested under it
         app.vela.ui.FlockNavAlert.init(this) // plate-camera card + spoken alert while navigating, off by default
@@ -211,6 +216,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.MapButtonShape.init(this) // round or square map buttons (issue #797)
         app.vela.ui.TurnArrows.init(this) // arrows on the route at the turns ahead (issue #804)
         app.vela.ui.RouteBarPref.init(this) // road-ahead bar on/off, phone and car
+        app.vela.ui.TurnInstructionText.init(this)
         app.vela.ui.CarSpeed.init(this) // the car's speed badge, off by default
         app.vela.ui.CarLanes.init(this) // lane guidance on the car's turn card, on by default (issue #866)
         app.vela.ui.LiveReviews.init(this)
@@ -230,6 +236,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.GoogleFree.init(this) // "Use Vela without Google": mirrors into the :core NoGoogle flag
         app.vela.ui.Buildings3d.init(this)
         app.vela.ui.RouteTrail.init(this)
+        app.vela.ui.RouteLineWidth.init(this) // route line thickness, Normal by default (issue #1125)
         app.vela.ui.TurnDeclutterPref.init(this)
         app.vela.ui.CategoryChipsPref.init(this)
         app.vela.ui.QuickChipsPref.init(this) // which quick-category chips show, and their order (issue #779)

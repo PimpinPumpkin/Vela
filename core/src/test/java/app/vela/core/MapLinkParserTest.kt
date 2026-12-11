@@ -81,6 +81,62 @@ class MapLinkParserTest {
         assertNull(MapLinkParser.parseBareCoordinate("1451 W Covell Blvd (Davis)"))
     }
 
+    /** A pair is one point in any spacing: after the comma, around it, spaces alone, or a mail
+     *  app's no-break space, with or without a label (issue #1123). */
+    @Test fun aPairInAnySpacingIsOnePoint() {
+        val forms = listOf(
+            "38.5449, -121.7405", "38.5449,  -121.7405", "38.5449 , -121.7405", " 38.5449 -121.7405 ",
+            "38.5449   -121.7405", "38.5449, -121.7405", "38.5449 -121.7405", "38.5449\t-121.7405",
+            "38.5449 -121.7405 (Temple Coffee)", "38.5449, -121.7405(Temple Coffee", "geo:38.5449 -121.7405",
+        )
+        for (t in forms) {
+            val l = MapLinkParser.parseBareCoordinate(t)
+            assertEquals(t, 38.5449, l?.lat ?: Double.NaN, 1e-9)
+            assertEquals(t, -121.7405, l?.lng ?: Double.NaN, 1e-9)
+        }
+        assertEquals(48.8566 to 2.3522, MapLinkParser.pairOf("48.8566 2.3522"))
+    }
+
+    /** Text with two numbers in it stays a search. */
+    @Test fun numbersThatAreNotAPairStayASearch() {
+        val searches = listOf(
+            "1451 W Covell Blvd 95616", "1451 W Covell Blvd, Davis, CA 95616", "route 9 12", "38 -121",
+            "38.5449 -121.7405 100.5", "38.5449 -121.7405 Davis", "Davis 38.5449 -121.7405", "I-80 12.5",
+            "38.5449 - 121.7405", "91.5 10.5", "45.5 190.5", "38.5449-121.7405",
+        )
+        for (t in searches) assertNull(t, MapLinkParser.parseBareCoordinate(t))
+    }
+
+    @Test fun aLinkWithASpacedPairOpensThePoint() {
+        // A space after the comma, encoded, in the geo: point itself.
+        MapLinkParser.parse("geo:38.5449,%20-121.7405")!!.let { assertEquals(-121.7405, it.lng!!, 1e-9); assertNull(it.query) }
+        // The geo: point keeps its ";u=" accuracy.
+        assertEquals(38.5449, MapLinkParser.parse("geo:38.5449,-121.7405;u=35")!!.lat!!, 1e-9)
+        // A labeled q= with spaces, or a space alone between the halves.
+        for (raw in listOf("geo:0,0?q=38.5449,%20-121.7405%20(Temple%20Coffee)", "geo:0,0?q=38.5449%20-121.7405(Temple%20Coffee)")) {
+            val l = MapLinkParser.parse(raw)!!
+            assertEquals(raw, "Temple Coffee", l.query)
+            assertEquals(raw, 38.5449, l.lat!!, 1e-9)
+            assertEquals(raw, -121.7405, l.lng!!, 1e-9)
+        }
+        // An address in q= is still searched.
+        assertEquals("1451 W Covell Blvd 95616", MapLinkParser.parse("geo:0,0?q=1451%20W%20Covell%20Blvd%2095616")!!.query)
+        // Web links: q=, /search/ and a directions destination.
+        for (raw in listOf(
+            "https://www.google.com/maps?q=38.5449+-121.7405",
+            "https://www.google.com/maps/search/38.5449,+-121.7405",
+            "https://maps.google.com/maps?ll=38.5449,%20-121.7405",
+        )) {
+            val l = MapLinkParser.parse(raw)!!
+            assertNull(raw, l.query)
+            assertEquals(raw, 38.5449, l.lat!!, 1e-9)
+        }
+        val trip = MapLinkParser.parse("https://www.google.com/maps/dir/?api=1&destination=38.5449%20-121.7405")!!
+        assertTrue(trip.directions)
+        assertNull(trip.query)
+        assertEquals(-121.7405, trip.lng!!, 1e-9)
+    }
+
     @Test fun mapsPlaceUrl() {
         val l = MapLinkParser.parse("https://www.google.com/maps/place/Temple+Coffee/@38.55,-121.74,15z")!!
         assertEquals("Temple Coffee", l.query)

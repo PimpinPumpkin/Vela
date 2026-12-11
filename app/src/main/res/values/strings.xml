@@ -1458,6 +1458,17 @@
     <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
     <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
     <string name="car_prompt_open">Show me</string>
+    <!-- Keep Vela updating: KeepUpdatingPrompt.kt, AboutSettings.kt -->
+    <string name="keep_updating_title">Keep Vela updating</string>
+    <string name="keep_updating_body">In 2027, Android will start blocking updates of apps like Vela unless a setting is on. Turning it on takes a few steps and a one-day wait.</string>
+    <string name="keep_updating_show_me">Show me how</string>
+    <string name="keep_updating_never">Don\'t remind me</string>
+    <string name="update_not_installed_title">The update didn\'t install</string>
+    <string name="update_not_installed_body">If Android blocked it, the guide shows the setting that lets updates through.</string>
+    <string name="settings_keep_updating_hint">In 2027, Android will start blocking updates of apps like Vela unless a setting in Developer options is on.</string>
+    <string name="settings_keep_updating_dev_options">Open Developer options</string>
+    <string name="settings_keep_updating_dev_off">Turn on Developer options</string>
+    <string name="settings_keep_updating_build_number">Tap Build number seven times to turn on Developer options.</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>
@@ -1478,6 +1489,11 @@
     <string name="settings_road_label_bar">Above the bottom bar</string>
     <string name="settings_road_label_puck">Under the arrow</string>
     <string name="settings_road_label_inbar">Inside the bottom bar</string>
+    <string name="settings_route_line_width">Route line thickness</string>
+    <string name="settings_route_line_width_normal">Normal</string>
+    <string name="settings_route_line_width_thick">Thick</string>
+    <string name="settings_route_line_width_extra">Extra thick</string>
+    <string name="settings_route_line_width_hint">A thicker route line is easier to see while you drive.</string>
     <string name="settings_puck_size">Arrow size</string>
     <string name="settings_puck_size_normal">Normal</string>
     <string name="settings_puck_size_large">Large</string>
@@ -1545,6 +1561,9 @@
     <string name="settings_turn_declutter">Simplify the map in turns</string>
     <string name="settings_turn_declutter_hint">While the map swings through a turn, only street names stay on it. Places, signs and cameras come back as soon as it settles. Keeps turns smooth on slower phones.</string>
     <string name="settings_route_trail_hint">Keeps the part of the route you have already driven drawn in gray behind the arrow. Off hides it, so only the road ahead is drawn.</string>
+    <string name="settings_speed_upcoming">Show upcoming speed limit changes</string>
+    <string name="settings_speed_upcoming_hint">Shows the next speed limit and distance ahead on your route.</string>
+    <string name="settings_speed_upcoming_distance">Look-ahead distance: %1$s</string>
     <string name="settings_bike_safe">Bike routes prefer bike lanes and quiet streets</string>
     <string name="settings_bike_safe_hint">Cycling routes favor signed cycle routes, bike lanes and residential streets over the fastest road, the way Google routes bikes. Uses the offline map where you have one downloaded, otherwise an open router online. Off gives the plain fastest bike route.</string>
     <string name="settings_route_picker">Google-style route picker</string>
@@ -1555,6 +1574,8 @@
     <string name="route_no_tolls">No tolls</string>
     <string name="settings_turn_arrows">Turn arrows on the route</string>
     <string name="settings_turn_arrows_hint">Short arrows on the route at the turns ahead while you drive.</string>
+    <string name="settings_turn_instruction_text">Written directions on the turn card</string>
+    <string name="settings_turn_instruction_text_hint">Off, the turn card at the top of a drive keeps only its arrow, distance, road signs and lanes; spoken directions are separate and do not change.</string>
     <string name="settings_route_bar">Road ahead bar</string>
     <string name="settings_route_bar_hint">A strip beside the map showing traffic and what is coming up on the rest of your route. Shows only what Vela actually knows: congestion, lights, stop signs, level crossings, speed bumps and surveillance cameras. On the phone, portrait only.</string>
     <string name="settings_route_bar_hide_empty">Hide when nothing is ahead</string>
@@ -1687,7 +1708,9 @@
     <string name="settings_fused_position">FreeFused</string>
     <string name="settings_fused_position_hint">Guidance blends the GPS fix with the speed and heading the GPS measures, so a jump off a tall building is ignored. Off follows the raw GPS fix, as Vela did before.</string>
     <string name="settings_zoom_to_turn">Zoom to the next turn</string>
-    <string name="settings_zoom_to_turn_hint">The map zooms out until the next turn sits just under the turn card, turns toward a turn off to the side, and zooms back in as you near it. Made for long stretches between turns; street names and traffic lights do not show that far out. On the car screen too.</string>
+    <string name="settings_zoom_to_turn_hint">The map zooms out until the next turn sits just under the turn card, and back in as you near it. Made for long stretches between turns; street names and traffic lights do not show that far out. On the car screen too.</string>
+    <string name="settings_zoom_to_turn_yaw">Turn toward the next turn</string>
+    <string name="settings_zoom_to_turn_yaw_hint">The map also turns toward a far turn off to the side, so the arrow no longer points straight up.</string>
     <string name="settings_zoom_to_turn_floor">Zoom out as far as</string>
     <string name="settings_zoom_to_turn_floor_town">Town</string>
     <string name="settings_zoom_to_turn_floor_region">Region</string>
@@ -1773,6 +1796,9 @@
     <string name="place_avoid_short_highways">Highways</string>
     <string name="place_avoid_short_ferries">Ferries</string>
     <string name="place_avoid_short_cameras">Cameras</string>
+    <string name="drive_options_title">Drive options</string>
+    <string name="drive_options_remember">Remember for next time</string>
+    <string name="drive_options_avoiding">Avoiding: %1$s</string>
     <string name="trip_shortcut_themed">Match themed icons</string>
     <string name="settings_theme_amoled_for_dark">AMOLED black for dark</string>
     <string name="settings_theme_amoled_for_dark_hint">When the app or the map turns dark on its own, with the system, at sunset or on a night drive, it goes true black instead of dark gray.</string>

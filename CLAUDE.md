@@ -25,6 +25,23 @@ A change to behavior updates the docs it touches in the same commit:
   until it has.
 - This file: only for a new rule or trap.
 
+`scripts/check-docs.sh [range]` checks this. A commit that changes `app/src/main/` or
+`core/src/main/` must also change `SPEC.md`, `FEATURES.md`, `README.md`, `ROADMAP.md`,
+`PRIVACY.md` or a Markdown file under `docs/`. Tests, translations and files a tool writes are not
+code to it, and a commit whose subject starts with `Docs:` is skipped. A change no reader of the
+docs could notice (a refactor, a log line, a crash fix the docs already describe) says so on a
+line of its own in the commit body:
+
+```
+Docs: none (refactor)
+```
+
+The pre-push hook runs it on the commits being pushed that no branch on GitHub has yet
+(`--new-only`, so a branch with canary merged in is not held to canary's older commits), and the
+Location guard workflow fails a push that misses. A pull request gets a warning per commit instead. Add the docs before it lands: a docs
+commit on the pull request that the squash merge folds in, or the `Docs: none` line in the squash
+message. A cherry-picked commit is amended the same way.
+
 A new doc file is not published until it is in `PAGES` in `scripts/build-docs-site.py` and in
 the nav in `site/mkdocs.yml`. Run `python3 scripts/build-docs-site.py --strict` before pushing
 a docs change.
@@ -172,6 +189,9 @@ screen silently stops recomposing.
 - `canary` is the working branch. Pushing it replaces the one rolling `canary` release. The
   release's tag is also named `canary`, so the bare name is ambiguous to git: push with
   `git push origin HEAD:refs/heads/canary`, and name the local branch something else.
+- Two workflows commit to `canary` as `github-actions[bot]`: `baseline-profile.yml` (the startup
+  profile, monthly) and `cronet-build.yml` (the Cronet pin, after its 7-day soak). Fetch and
+  rebase before pushing canary. A forced push drops their commits.
 - `main` builds and tests on push. A daily job (10:30 UTC) cuts a nightly prerelease
   `v0.5.<run>` when main has moved. Mondays 16:00 UTC the newest nightly is promoted to stable.
   Do not dispatch CI per merge.
@@ -320,6 +340,10 @@ signed file the app fetches at launch (SPEC 11).
 - `Locale("zh-TW")` makes a bogus language. Use `Locale.forLanguageTag`.
 - Read the device locale from `Resources.getSystem()`. `Locale.getDefault()` is the in-app
   language once `AppLocale.wrap` has run.
+- `createConfigurationContext` takes an override: a `Configuration()` with only the fields to
+  change. A full copy holds the window size, density and orientation the Activity was created
+  with for its whole life (it handles rotation and picture-in-picture itself), and a context made
+  from another configuration context drops the first one's override.
 - The 12 or 24 hour clock is a device setting, not the locale. Use `Clock24` / `ClockFormat`.
 - `InputStream.readNBytes` is API 33. minSdk is 26.
 - An early `return@forEachIndexed` inside a composable lambda can crash the Compose compiler.
@@ -433,6 +457,10 @@ signed file the app fetches at launch (SPEC 11).
 - Never keep a `Layer` object from `style.layers` past the call that fetched it. Keep the id
   and the style, and look the layer up again on that same style: after a reload the old
   objects point into a style that is gone.
+- A coroutine that holds a `Style` across a suspension checks `style.isFullyLoaded` before it
+  touches it again. A reload (satellite, the map look, light or dark, all reachable mid-drive from
+  the step list) kills the old style before an effect keyed on `styleRef` restarts, and any call
+  on it throws.
 - `setAllGesturesEnabled(true)` turns every gesture on, tilt and rotation included. Apply a
   gesture setting after it.
 - Three things move the camera to the fix in the first second of a launch: the first run of the
@@ -576,6 +604,10 @@ signed file the app fetches at launch (SPEC 11).
 - A string for a feature still behind a switch is not `translatable="false"`. That flag is
   for the app name and the map credits.
 - A count that can be 1 is a `<plurals>` with the right categories per language.
+- Text made away from the screen reads `AppLocale.appResources`, which a language change replaces.
+  A service's own context is in the phone's language and the car context in the head unit's: a
+  new Service overrides `getResources` with it, and car text goes through `CarContext.appString`.
+  `AppTextLanguageTest` checks both.
 - Names, addresses and reviews are data and are never translated.
 - Text that decides something (open or closed, transit categories, review page labels) is
   matched against per-language word tables that calibration can replace. When a language

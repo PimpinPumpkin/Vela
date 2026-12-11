@@ -26,6 +26,7 @@ import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
+import app.vela.car.appString
 
 /** Route preview for a chosen destination: fetches routes via [app.vela.core.data.MapDataSource],
  *  lists them with live ETAs on a map showing the route framed, and on "Go" names the picked route
@@ -80,7 +81,7 @@ class RoutePreviewCarScreen(
             // No location / no route found. RoutePreviewNavigationTemplate REQUIRES a navigate action
             // whenever its list is set (non-loading) — a "no items" list with none throws
             // "navigation action cannot be null". So show a MessageTemplate instead of the preview.
-            return MessageTemplate.Builder(carContext.getString(app.vela.R.string.car_no_route))
+            return MessageTemplate.Builder(carContext.appString(app.vela.R.string.car_no_route))
                 .setTitle(destName)
                 .setHeaderAction(Action.BACK)
                 .build()
@@ -95,7 +96,7 @@ class RoutePreviewCarScreen(
         builder.setItemList(list.build())
         builder.setNavigateAction(
             Action.Builder()
-                .setTitle(carContext.getString(app.vela.R.string.car_go))
+                .setTitle(carContext.appString(app.vela.R.string.car_go))
                 .setOnClickListener { startNav() }
                 .build(),
         )

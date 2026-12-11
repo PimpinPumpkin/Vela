@@ -262,7 +262,9 @@ object ValhallaRouter {
      * 2026-10-02). So: wherever the matched line turns [UNSAID_BEND_DEG] or more with no step
      * within [UNSAID_NEAR_M], and the street's own name (not its number) changes there, a turn is
      * put in, named for the street the path then stays on [RENAME_HOLD_M], bare if none. A bend
-     * where the name carries on is the road curving and is left alone.
+     * where the name carries on is the road curving and is left alone, and so is a named street
+     * bending into another that no other road meets within [ROADS_NEAR_M] ([roadsNear], dial
+     * `renameCurveOnly`).
      */
     internal fun withUnsaidTurns(route: Route, edges: List<Edge>): Route {
         val line = route.polyline
@@ -299,6 +301,10 @@ object ValhallaRouter {
             val after = checkedRoad("", total, edges.subList(ei, edges.size))?.takeIf { before == null || !it.equals(before, ignoreCase = true) }
             if (before != null && afterFirst != null && before.equals(afterFirst, ignoreCase = true)) continue // the road curving
             if (before == null && afterFirst == null) continue // unnamed both sides: a lot or a ramp bending
+            // A named street that bends into another with no other road at the corner: the road
+            // taking its new name, which Google writes "X turns left and becomes Y" with no turn
+            // (dial renameCurveOnly). A ramp's unnamed end bending onto a street keeps its turn.
+            if (before != null && afterFirst != null && RouteGeometry.renameCurveOnly() && roadsNear(edges, ei, ROADS_NEAR_M)?.isEmpty() == true) continue
             val mod = if (peakB > 0) "right" else "left"
             val s = starts(ms)
             val k = s.indexOfLast { it <= peak }.takeIf { it >= 0 && ms[it].type != ManeuverType.ARRIVE } ?: continue
@@ -483,9 +489,11 @@ object ValhallaRouter {
     )
 
     /** A road leaving a node of the matched path that the path does not take: its compass heading
-     *  away from the node, and whether a car may drive onto it (Valhalla's `driveability`
-     *  `forward` or `both`; a road given no driveability counts as one it may). */
-    data class Branch(val heading: Double, val drivable: Boolean)
+     *  away from the node, whether a car may drive onto it (Valhalla's `driveability` `forward` or
+     *  `both`; a road given no driveability counts as one it may), and whether it is a road for
+     *  cars at all, either way (`driveability` not `none`: a one-way street toward the node is one,
+     *  a footpath is not). */
+    data class Branch(val heading: Double, val drivable: Boolean, val road: Boolean = true)
 
     /**
      * Meters of farm or forest track a path drives THROUGH: track edges with an ordinary road
@@ -552,7 +560,7 @@ object ValhallaRouter {
                 val o = x.jsonObject
                 val h = o["begin_heading"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
                 val d = o["driveability"]?.jsonPrimitive?.contentOrNull
-                Branch(h, d == null || d == "forward" || d == "both")
+                Branch(h, d == null || d == "forward" || d == "both", road = d != "none")
             } ?: if (nodes) emptyList() else null
             Edge(
                 names = e["names"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
@@ -606,7 +614,24 @@ object ValhallaRouter {
          * junction, or the reply has no headings or node data. Leaves the cursor where it is.
          */
         fun rivalAhead(at: LatLng): Boolean? {
+            val j = junction(at) ?: return null
+            return RouteGeometry.rivalWayOn(j.ahead, j.out, j.others)
+        }
+
+        /** The headings of the roads for cars that meet the path at the node of a step at [at], or at
+         *  any node within [reachM] before or after it, other than the path's own, whichever way
+         *  they run: empty where the road only bends there (a junction a few meters from where the
+         *  name changes is still that turn's junction). Null when any of those nodes cannot be read,
+         *  as for [rivalAhead]. Leaves the cursor where it is. */
+        fun roadsAt(at: LatLng, reachM: Double = ROADS_NEAR_M): List<Double>? {
             val es = edges ?: return null
+            return roadsNear(es, edgeAt(es, at), reachM)
+        }
+
+        private class Junction(val ahead: Double, val out: Double, val others: List<Double>)
+
+        /** The edge that begins nearest [at], going forward from the cursor, or -1. */
+        private fun edgeAt(es: List<Edge>, at: LatLng): Int {
             var best = -1; var bestD = EDGE_AT_M
             var i = cursor
             while (i < es.size) {
@@ -614,14 +639,36 @@ object ValhallaRouter {
                 if (d < bestD) { best = i; bestD = d } else if (best >= 0 && d > bestD + EDGE_PAST_M) break
                 i++
             }
+            return best
+        }
+
+        private fun junction(at: LatLng): Junction? {
+            val es = edges ?: return null
+            val best = edgeAt(es, at)
             if (best <= 0) return null
             val inE = es[best - 1]; val outE = es[best]
             if (inE.soft || outE.soft) return null
             val ahead = inE.endHeading ?: return null
             val out = outE.beginHeading ?: return null
             val others = inE.branches ?: return null
-            return RouteGeometry.rivalWayOn(ahead, out, others.filter { it.drivable }.map { it.heading })
+            return Junction(ahead, out, others.filter { it.drivable }.map { it.heading })
         }
+    }
+
+    /** [NameCheck.roadsAt] for the node where edge [best] begins: the headings of the roads for
+     *  cars at that node and at every node within [reachM] before or after it, other than the
+     *  path's own. Null when a node cannot be read. */
+    internal fun roadsNear(es: List<Edge>, best: Int, reachM: Double): List<Double>? {
+        if (best <= 0 || best > es.lastIndex) return null
+        if (es[best - 1].soft || es[best].soft) return null
+        val roads = ArrayList<Double>()
+        fun node(k: Int): Boolean { roads += (es[k].branches ?: return false).filter { it.road }.map { it.heading }; return true }
+        if (!node(best - 1)) return null
+        var k = best - 1; var back = es[k].lengthM
+        while (k > 0 && back < reachM) { if (!node(k - 1)) return null; k--; back += es[k].lengthM }
+        var f = best; var ahead = es[f].lengthM
+        while (f < es.lastIndex && ahead < reachM) { if (!node(f)) return null; f++; ahead += es[f].lengthM }
+        return roads
     }
 
     private class Run(val names: List<String>, val startM: Double, var lenM: Double, var soft: Boolean) {
@@ -687,6 +734,9 @@ object ValhallaRouter {
     /** Valhalla maneuver types whose name is a street the car turns onto (not a ramp's
      *  destination, a merge, a roundabout or the start). */
     private val TURN_TYPES = setOf(7, 8, 9, 10, 11, 14, 15, 16, 22)
+    /** A road that meets the path this close before or after a turn's node makes the turn a
+     *  junction ([NameCheck.roadsAt]): the name can change a few meters past the crossing. */
+    private const val ROADS_NEAR_M = 20.0
 
     /** How far a matched route may sit from the line it was matched to, and how much their
      *  lengths may differ. Two drawings of one road differ by a lane or two; another road does not. */
@@ -793,9 +843,15 @@ object ValhallaRouter {
                     else -> null
                 }
                 val sameRoad = road != null && road == prevRoad
-                val (grammar, mod) = if (car && sameRoad && (vType == 9 || vType == 16)) {
-                    carSlight(vType, road, beginAt, m["bearing_before"]?.jsonPrimitive?.doubleOrNull, m["bearing_after"]?.jsonPrimitive?.doubleOrNull, check)
-                } else osrmGrammar(vType, road, sameRoad)
+                val before = m["bearing_before"]?.jsonPrimitive?.doubleOrNull
+                val after = m["bearing_after"]?.jsonPrimitive?.doubleOrNull
+                val (grammar, mod) = when {
+                    car && sameRoad && (vType == 9 || vType == 16) -> carSlight(vType, road, beginAt, before, after, check)
+                    // From a named street only: a ramp's end (an unnamed step) bending onto a street keeps its turn.
+                    car && !sameRoad && road != null && raw.lastOrNull()?.road != null ->
+                        carRenameBend(vType, beginAt, before, after, check) ?: osrmGrammar(vType, road, sameRoad)
+                    else -> osrmGrammar(vType, road, sameRoad)
+                }
                 // A straight ramp with no sign is a divided road's link, a rename, as the open
                 // router's is (RouteGeometry.rampReclass).
                 val type = RouteGeometry.rampReclass(grammar, mod, dest)
@@ -902,6 +958,32 @@ object ValhallaRouter {
         val said = RouteGeometry.curveSaid(sameStreet = true, rivalAhead = check?.rivalAhead(at), bendDeg = bend, laneFork = false)
         RouteGeometry.onCurve?.invoke(road, mod, at, said)
         return if (said != null) "fork" to mod else "new name" to "straight"
+    }
+
+    /**
+     * A car route's bend onto a road of another name that is the road going on, as Google reads it
+     * ("Continue onto X", "X turns slightly left and becomes Y"): a silent "new name", or null to
+     * keep Valhalla's turn.
+     * - A slight bend (types 9, 16) under [RouteGeometry.renameSlightMaxDeg] from [before] to
+     *   [after], with no road the car may take going on near straight ahead
+     *   ([NameCheck.rivalAhead]). Dial `renameSlightQuiet`.
+     * - A turn (types 10, 11, 14, 15) where no other road for cars meets the path, whichever way it
+     *   runs, at its node or within [ROADS_NEAR_M] of it ([NameCheck.roadsAt] empty): the road only
+     *   bends there. Dial `renameCurveOnly`.
+     * A junction that cannot be read keeps the turn, and so does a step from an unnamed one (a
+     * ramp's end).
+     */
+    private fun carRenameBend(vType: Int, at: LatLng, before: Double?, after: Double?, check: NameCheck?): Pair<String, String?>? {
+        val quiet = when (vType) {
+            9, 16 -> {
+                val bend = if (before != null && after != null) RouteGeometry.bearingDelta(before, after) else null
+                RouteGeometry.renameSlightQuiet() && bend != null && kotlin.math.abs(bend) < RouteGeometry.renameSlightMaxDeg() &&
+                    check?.rivalAhead(at) == false
+            }
+            10, 11, 14, 15 -> RouteGeometry.renameCurveOnly() && check?.roadsAt(at)?.isEmpty() == true
+            else -> false
+        }
+        return if (quiet) "new name" to "straight" else null
     }
 
     /**
