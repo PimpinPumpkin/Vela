@@ -239,7 +239,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
-  `RoadNumbers`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
+  `RoadNumbers`, `RouteBarPref`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
@@ -1069,11 +1069,13 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
+| Navigation > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -10191,8 +10193,11 @@ or last chip scrolls the row all the way to that end.
   safe edge. The speed box and the Re-center pill sit just right of the bar's measured right edge
   (`navBarRightPx`). The step list's height floor is 64 dp (200 dp in portrait), so it stops
   under the banner.
-- The route bar (`RouteBarStrip`) draws in portrait only and never in PiP. With "Hide when
-  nothing is ahead" on (pref `route_bar_hide_empty`, off by default; issue #1058) it also hides
+- The route bar (`RouteBarStrip`) draws in portrait only and never in PiP. The car screen has its
+  own switch, "Road ahead bar on the car screen" (`RouteBarPref.carOn`, off by default; 10.6, The
+  map). With "Hide when
+  nothing is ahead" on (pref `route_bar_hide_empty`, `RouteBarPref.hideEmpty`, off by default;
+  issue #1058) it also hides, on both,
   while its window holds no congestion and no mark (`RouteBar.Model.shown`); off, the empty track
   shows, so a bar the driver turned on never looks broken. It shows the next
   `RouteBar.WINDOW_M` (5,000 m): scaled to a long trip, nearby marks collapse into one pixel.
@@ -10854,12 +10859,19 @@ car does not gray Vela out while in gear.
   (40 m), the cut stays at guidance progress and does not pull the arrow onto the route.
 - `CarBridge` carries spoken alerts to a `CarToast`, the phone controller's (cameras, speeding,
   closing soon, bridges, limit drops) and those of `DriveAlerts` (4.7, Alerts from the fixes),
-  and the route's lights, stop signs and speed cameras to the renderer. With the car screen up
+  and the route's lights, stop signs, speed cameras and sharp limit drops to the renderer, each
+  paired with the route line it was read for (`CarBridge.matchRouteData`). With the car screen up
   and no route, the speeding, speed camera and plate camera alerts run from the car's own fixes
   as in driving mode (dial `carNoRouteAlerts`), with the phone locked and the app never opened. A
-  drive started with the phone UI closed has no controller: it gets no corridor glyphs and no
-  closing-soon, bridge or limit drop alert, and its speeding and camera alerts come from
-  `DriveAlerts` along its route (dial `carDriveAlerts`).
+  drive started with the phone UI closed has no controller: it gets no closing-soon, bridge or
+  limit drop alert, and its speeding and camera alerts come from `DriveAlerts` along its route
+  (dial `carDriveAlerts`). Its lights, stop signs and speed cameras the renderer loads itself, on
+  the first fix of each route (`ensureCarCorridor`): the region's road features file along the
+  route (`RoadFeatures.ensureAlong`, downloaded once as on the phone), else Overpass where no
+  region file exists. Overpass is asked only while no phone `NavController` is alive
+  (`CarBridge.phoneNav`), so the same corridor is never asked for twice, and never in a
+  recorded-trip replay (`CarBridge.liveCorridorAllowed`). A failed read is tried again after
+  60 s (`CarFraming.planCorridorFetch`).
 - While a car session is up (`CarBridge.liveState`) the phone draws no map, as Android Auto and
   CarPlay apps do (`CarPhoneMap`). `VelaRoot` takes `MapScreen` out of composition, so the phone's
   `MapView` is destroyed and none of its frame loops runs, and `CarPhoneCard` stands in its place:
@@ -11297,6 +11309,15 @@ The map:
   route (4.9, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
   with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the glance scale wide.
   The road pill's reserve for the speed corner grows by the same width while it shows.
+- During a drive, with "Road ahead bar on the car screen" (`RouteBarPref.carOn`, off by default,
+  apart from the phone's switch) on and the overview off, the road-ahead bar (10.2) runs along
+  the corner area's left edge (`drawRouteBar`), on
+  the snapshots and over the live map: the phone's `RouteBar.build` model, from the route's lights,
+  stop signs and cameras as the corridor draws them, the bundled plate cameras and the controller's
+  limit drops (`CarBridge.limitDrops`). Its sizes are written for 160 dpi and follow the overlay
+  scale over `CarScale.UNIT`. It is centered in the corner area's height
+  (`CarFraming.routeBarBounds`), beside the host's cards, where no card covers it: the band
+  between a turn card and an ETA card along the surface's left wall changes with the cards' heights.
 
 
 ### 10.7 Street View
