@@ -257,15 +257,28 @@ internal fun hasStreetLine(address: String): Boolean = address.substringBefore('
 private val HOUSE_NUMBER = Regex("""^\d+[A-Za-z]?$|^\d+[-/]\d+[A-Za-z]?$""")
 private val ORDINAL = Regex("""^\d+(st|nd|rd|th)$""", RegexOption.IGNORE_CASE)
 
+/** The last part of a US or Canadian address: a two-letter state or province code, then the
+ *  ZIP or postal code when there is one ("CA", "CA 95616", "ON M5V 2T6"). */
+private val COUNTRY_TAILS = setOf("usa", "us", "united states", "canada")
+
+private val NA_REGION = Regex("""^[A-Z]{2}( \d{5}(-\d{4})?| [A-Z]\d[A-Z] ?\d[A-Z]\d)?$""")
+
 /**
  * Whether [address]'s first part has a house number: a plain number among its words ("1004 24th
- * St", "Hauptstraße 5", "12-14 King St"), never an ordinal ("24th St", "1st Ave"). A numbered
- * street is not an address: the street the on-device index gives when it knows no house there
- * ("East 8th Street, Davis, CA") has digits and no number.
+ * St", "Hauptstraße 5", "12-14 King St"), never an ordinal ("24th St", "1st Ave"). In a US or
+ * Canadian address (its last part [NA_REGION]) the house number starts the street line, so a
+ * number later in it is the road's ("Highway 9, Davis, CA", "California 113, Davis, CA": Google's
+ * suggestions name a place on a state route that way). A numbered street is not an address: the
+ * street the on-device index gives when it knows no house there ("East 8th Street, Davis, CA") has
+ * digits and no number.
  */
 fun hasHouseNumber(address: String?): Boolean {
-    val first = address?.substringBefore(',')?.trim().orEmpty()
-    return first.split(' ', '\t', '#').any { w -> HOUSE_NUMBER.matches(w) && !ORDINAL.matches(w) }
+    val parts = address?.split(',')?.map { it.trim() }.orEmpty()
+        .let { if (it.size > 2 && it.last().lowercase() in COUNTRY_TAILS) it.dropLast(1) else it }
+    val words = parts.firstOrNull().orEmpty().split(' ', '\t', '#').filter { it.isNotEmpty() }
+    fun house(w: String) = HOUSE_NUMBER.matches(w) && !ORDINAL.matches(w)
+    return if (parts.size > 1 && NA_REGION.matches(parts.last())) words.firstOrNull()?.let(::house) == true
+    else words.any(::house)
 }
 
 /**

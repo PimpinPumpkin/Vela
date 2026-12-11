@@ -6005,10 +6005,14 @@ Then:
   saved place kept without an address) is filled from the on-device address index, online or
   offline (`backfillOfflineAddress`). That fill never asks Google.
 - That fill can land before the place's Google details with the nearest street alone, and a
-  numbered street has digits ("East 8th Street, Davis, CA"). When the details bring an address
-  with a house number (`hasHouseNumber`: a plain number in the first part, not an ordinal) and
-  the one showing has none, the details' address replaces it (`mergeDetails`); otherwise the
-  address showing stays.
+  numbered street has digits ("East 8th Street, Davis, CA"). A place picked from Google's
+  suggestions starts with the suggestion's second line, which has no house number, and names a
+  state route the long way ("California 113, Davis, CA"). When the details bring an address
+  with a house number (`hasHouseNumber`: a plain number in the first part, not an ordinal; in a
+  US or Canadian address, whose last part is a two-letter code with or without the ZIP, only a
+  number that starts the street line, so "Highway 9" and "California 113" have none) and the one
+  showing has none, the details' address replaces it (`mergeDetails`); otherwise the address
+  showing stays.
 
 #### The same-business rule
 

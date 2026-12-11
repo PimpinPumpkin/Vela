@@ -483,7 +483,10 @@ data or, failing that, the same lookup a dropped pin uses. A saved place with no
 own is filled from the downloaded address data only. That fill can be only the nearest street,
 and a numbered street such as "East 8th Street" has digits but no house. When Google's details
 for the place arrive with a house number and the address showing has none, Google's address
-replaces it (`hasHouseNumber`). An ordinal is never read as a house number.
+replaces it (`hasHouseNumber`). An ordinal is never read as a house number, and in a US or
+Canadian address only a number that starts the street line is one. A place picked from Google's
+suggestions starts with the suggestion's short line, which names a state route the long way
+("California 113, Davis, CA"); the 113 is the route.
 
 #### After the pick
 
