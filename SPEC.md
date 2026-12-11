@@ -10187,8 +10187,12 @@ or last chip scrolls the row all the way to that end.
 - The step list in a drive opens on the stops row and Drive options (4.4, Drive options), then
   the current step. The block is a child of `StepsSheet` and of the bar's drag preview
   (`NavStepsPreview`, drawn with `interactive` false), so the handover from the bar moves
-  nothing. In order: the "Drive options" title; the avoid row, which scrolls sideways when it
-  does not fit; "Remember for next time" (the layers panel's `SwitchRow`); the layers panel's
+  nothing. It is one row, "Drive options" with a chevron, that a tap or OK opens in place and
+  closes again (`DriveOptionsOpen`); it starts each drive closed and stays as left for the rest of
+  that drive. Closed, the row's second line names what differs from the defaults in one line
+  (`driveSummary`: "Avoiding: Tolls, Ferries", a look other than Vela or Satellite, Traffic, a
+  volume other than Normal, joined by " · "), and shows nothing when all are at their defaults.
+  Open, in order: the avoid row, which scrolls sideways when it does not fit; "Remember for next time" (the layers panel's `SwitchRow`); the layers panel's
   map type tiles and Traffic (`DriveLayerTiles`, four to a row: the five looks and Satellite, one
   chosen, then Traffic), the rest of the panel left out; "Guidance volume" with Softer, Normal
   and Louder, the 0.6, 1.0 and 1.6 that Settings > Voice writes (`setVoiceVolume`; its Loudest,

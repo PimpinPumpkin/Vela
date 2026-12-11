@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.vela.R
 import app.vela.core.data.RoutingPrefs
@@ -78,6 +79,18 @@ object DriveRemember {
     private const val KEY = "drive_options_remember"
 }
 
+/** Whether the step list's Drive options are open. Closed by default and again at the start of
+ *  each drive (`MapViewModel`), so a block opened in a drive stays open for that drive only. */
+object DriveOptionsOpen {
+    val expanded = mutableStateOf(false)
+}
+
+/** The closed row's summary: "Avoiding: Tolls, Ferries" when anything is avoided, then [others]
+ *  (a look, Satellite, Traffic, a volume tier) that differ from the defaults, one line apart by
+ *  " · ". Empty when everything is at its default. */
+internal fun driveSummary(avoided: List<String>, others: List<String>, avoiding: (String) -> String): String =
+    (listOfNotNull(avoided.takeIf { it.isNotEmpty() }?.let { avoiding(it.joinToString(", ")) }) + others).joinToString(" · ")
+
 /** The guidance volume tiers the drive offers: Settings > Voice's Softer, Normal and Louder. */
 private val VOLUME_TIERS = listOf(
     0.6f to R.string.settings_voice_volume_softer,
@@ -93,12 +106,14 @@ internal fun volumeTier(volume: Float): Float = when {
 }
 
 /**
- * The block at the top of the drive's step list, under the stops row (issue #1121): the route
- * picker's avoid chips with "Remember for next time", the layers panel's map type and traffic
- * tiles, the guidance volume, and a row into Settings > Navigation. Google's swipe-up menu during
- * a drive carries the same kinds of things. [onSettings] runs before Settings opens: the step
- * list closes, so Back from Settings lands on the drive. [interactive] false draws it for the
- * bar's drag preview, where nothing takes a tap.
+ * The block at the top of the drive's step list, under the stops row (issue #1121): one row,
+ * "Drive options" with a chevron, that opens in place on a tap or OK ([DriveOptionsOpen]) onto the
+ * route picker's avoid chips with "Remember for next time", the layers panel's map type and
+ * traffic tiles, the guidance volume, and a row into Settings > Navigation. Closed, the row names
+ * what differs from the defaults ([driveSummary]), so the steps stay in view. Google's swipe-up
+ * menu during a drive carries the same kinds of things. [onSettings] runs before Settings opens:
+ * the step list closes, so Back from Settings lands on the drive. [interactive] false draws it for
+ * the bar's drag preview, where nothing takes a tap.
  */
 @Composable
 fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interactive: Boolean = true) {
@@ -106,7 +121,6 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
     val dark = isAppInDarkTheme() || LocalStepsOnDark.current
     val ink = SheetPalette.ink(dark)
     val dim = SheetPalette.dim(dark)
-    val remembered = DriveRemember.on.value
     // The drive's choices as the fetches read them; this drive's own over the saved ones.
     var tolls by remember { mutableStateOf(RoutingPrefs.avoidTollsNow) }
     var highways by remember { mutableStateOf(RoutingPrefs.avoidHighwaysNow) }
@@ -121,15 +135,87 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
         DriveActions.setAvoid?.invoke(kind, on, DriveRemember.on.value)
         return true
     }
-    Column(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp, end = 12.dp)) {
-        Text(stringResource(R.string.drive_options_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
-        Spacer(Modifier.height(6.dp))
-        app.vela.ui.place.AvoidChipsRow(
-            tolls, highways, ferries, cameras,
+    val open = DriveOptionsOpen.expanded.value
+    // What differs from the defaults: nothing avoided, the Vela look, no satellite, no traffic,
+    // Normal volume.
+    val look = app.vela.ui.MapLook.style.value
+    val satellite = app.vela.ui.SatelliteLayer.on.value
+    val avoided = listOf(
+        tolls to R.string.place_avoid_short_tolls,
+        highways to R.string.place_avoid_short_highways,
+        ferries to R.string.place_avoid_short_ferries,
+        cameras to R.string.place_avoid_short_cameras,
+    ).filter { it.first }.map { stringResource(it.second) }
+    val others = listOfNotNull(
+        if (satellite) stringResource(R.string.map_layers_satellite)
+        else if (look != app.vela.core.data.tiles.MapStyle.LIBERTY) stringResource(app.vela.ui.map.lookLabel(look)) else null,
+        if (app.vela.ui.Traffic.on.value) stringResource(R.string.map_layers_traffic) else null,
+        VOLUME_TIERS.firstOrNull { it.first == volume && volume != 1.0f }?.let { stringResource(it.second) },
+    )
+    val avoidingFormat = stringResource(R.string.drive_options_avoiding)
+    val summary = driveSummary(avoided, others) { avoidingFormat.format(it) }
+    Column(modifier.fillMaxWidth()) {
+        // The row: a tap or OK opens and closes the block in place.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .dpadHighlight(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(enabled = interactive) { DriveOptionsOpen.expanded.value = !open }
+                .padding(top = 10.dp, bottom = 10.dp, end = 12.dp),
+        ) {
+            Icon(Sym.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.drive_options_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink)
+                if (!open && summary.isNotEmpty()) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Icon(
+                if (open) Sym.ExpandLess else Sym.ExpandMore,
+                contentDescription = stringResource(if (open) R.string.settings_collapse else R.string.settings_expand),
+                tint = dim,
+            )
+        }
+        if (open) DriveOptionsBody(
+            ctx, interactive, onSettings, ink, dim,
+            tolls, highways, ferries, cameras, volume,
             onTolls = { if (avoid(DriveAvoid.TOLLS, it)) tolls = it },
             onHighways = { if (avoid(DriveAvoid.HIGHWAYS, it)) highways = it },
             onFerries = { if (avoid(DriveAvoid.FERRIES, it)) ferries = it },
             onCameras = { if (avoid(DriveAvoid.CAMERAS, it)) cameras = it },
+            onVolume = { volume = it },
+        )
+        HorizontalDivider(color = dim.copy(alpha = 0.25f))
+    }
+}
+
+/** The open block's controls, in order: avoid chips, Remember, map tiles, volume, Settings. */
+@Composable
+private fun DriveOptionsBody(
+    ctx: Context,
+    interactive: Boolean,
+    onSettings: () -> Unit,
+    ink: androidx.compose.ui.graphics.Color,
+    dim: androidx.compose.ui.graphics.Color,
+    tolls: Boolean,
+    highways: Boolean,
+    ferries: Boolean,
+    cameras: Boolean,
+    volume: Float,
+    onTolls: (Boolean) -> Unit,
+    onHighways: (Boolean) -> Unit,
+    onFerries: (Boolean) -> Unit,
+    onCameras: (Boolean) -> Unit,
+    onVolume: (Float) -> Unit,
+) {
+    val remembered = DriveRemember.on.value
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 12.dp)) {
+        app.vela.ui.place.AvoidChipsRow(
+            tolls, highways, ferries, cameras,
+            onTolls, onHighways, onFerries, onCameras,
             labelColor = dim,
         )
         app.vela.ui.map.SwitchRow(stringResource(R.string.drive_options_remember), remembered) {
@@ -148,7 +234,7 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
                     selected = volume == v,
                     onClick = {
                         if (interactive && volume != v) {
-                            volume = v
+                            onVolume(v)
                             DriveActions.setVolume?.invoke(v)
                         }
                     },
@@ -175,7 +261,6 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
             Spacer(Modifier.width(14.dp))
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.bodyLarge, color = ink)
         }
-        HorizontalDivider(color = dim.copy(alpha = 0.25f))
     }
 }
 

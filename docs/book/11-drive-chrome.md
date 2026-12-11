@@ -124,7 +124,10 @@ A swipe or a tap on the grab bar opens the step list on the stops row, the Drive
 it, then the current step, with the driven steps grayed above it and a divider at each stop.
 
 The Drive options are what Google's swipe-up menu offers during a drive, since the search bar's
-Settings gear and the layers button are hidden then:
+Settings gear and the layers button are hidden then. They are one row with a chevron, so the
+steps stay in view, and a tap opens them in place. The row stays open or closed for the rest of
+the drive and starts closed on the next one. Closed, it names what is set away from the defaults,
+such as "Avoiding: Tolls · Satellite". Open, it holds:
 
 - The route picker's avoid chips: Tolls, Highways, Ferries and Cameras. A change replans at once
   from where the car is, the way a stops edit does, and every reroute and traffic recheck after

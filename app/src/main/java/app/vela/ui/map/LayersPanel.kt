@@ -270,7 +270,7 @@ private fun ActionRow(text: String, icon: ImageVector, onClick: () -> Unit) {
     }
 }
 
-private fun lookLabel(look: MapStyle): Int = when (look) {
+internal fun lookLabel(look: MapStyle): Int = when (look) {
     MapStyle.LIBERTY -> R.string.settings_map_look_liberty
     MapStyle.BRIGHT -> R.string.settings_map_look_bright
     MapStyle.POSITRON -> R.string.settings_map_look_positron

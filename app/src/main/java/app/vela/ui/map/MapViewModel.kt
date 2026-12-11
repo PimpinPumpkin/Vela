@@ -7338,6 +7338,10 @@ class MapViewModel @Inject constructor(
         app.vela.ui.nav.DriveActions.rememberNow = ::rememberDriveOptions
         app.vela.ui.nav.DriveActions.satelliteToggled = ::onSatelliteToggled
         app.vela.ui.nav.DriveActions.setVolume = { setVoiceVolume(it, interrupt = false) }
+        // The step list's Drive options start each drive closed.
+        viewModelScope.launch {
+            _state.map { it.navigating }.distinctUntilChanged().collect { app.vela.ui.nav.DriveOptionsOpen.expanded.value = false }
+        }
     }
 
     /** The step list's Drive options changed an avoid chip mid-drive (issue #1121). With [remember]

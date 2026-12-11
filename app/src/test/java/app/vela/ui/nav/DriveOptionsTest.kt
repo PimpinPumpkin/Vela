@@ -16,4 +16,15 @@ class DriveOptionsTest {
         assertEquals(0.6f, volumeTier(0.2f))
         assertEquals(1.0f, volumeTier(1.2f))
     }
+
+    @Test fun `the closed row names only what differs from the defaults`() {
+        val avoiding = { s: String -> "Avoiding: $s" }
+        assertEquals("", driveSummary(emptyList(), emptyList(), avoiding))
+        assertEquals("Avoiding: Tolls", driveSummary(listOf("Tolls"), emptyList(), avoiding))
+        assertEquals("Satellite · Traffic", driveSummary(emptyList(), listOf("Satellite", "Traffic"), avoiding))
+        assertEquals(
+            "Avoiding: Tolls, Ferries · Bright · Louder",
+            driveSummary(listOf("Tolls", "Ferries"), listOf("Bright", "Louder"), avoiding),
+        )
+    }
 }
