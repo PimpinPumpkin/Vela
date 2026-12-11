@@ -919,8 +919,8 @@ Each says what a check would look at. Take one off the list when it has been see
 - The remote limits of the open services (SPEC 11, Community services): no bundle sets any yet.
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
-  phone with Google's verifier, where the notice should come on its own, nor after an update
-  Android really blocked.
+  phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
+  after an update Android really blocked.
 
 #### Parking
 

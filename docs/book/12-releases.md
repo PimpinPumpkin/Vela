@@ -234,7 +234,11 @@ Vela cannot read that setting, so it works from what it can see:
 - Whether the phone checks at all. From Android 16 QPR2 the platform names its verification
   service; before that, Google's verifier package is installed and Play services is part of the
   system. A phone that checks gets the "Keep Vela updating" notice once, with "Show me how" and
-  "Don't remind me". Closed without a choice, it comes back after a week.
+  "Don't remind me". Closed without a choice, it comes back after a week. The notice waits for
+  2027-01-04, when Google's checks start rolling out worldwide (every install source by March
+  2027): a notice seen months before anything is blocked is forgotten. The day is the dial
+  `keepUpdatingNoticeFrom`, so a signed push follows Google if the dates move, and the dial
+  `keepUpdatingNotice` turns the notice on (1) or off (0) whatever the date.
 - Whether the last update took. The installer answers nothing to the `ACTION_VIEW` hand-off, so
   the updater records the code it handed over and the next launch compares it with the build that
   runs. A lower build on a phone that checks gets "The update didn't install" and the guide. A

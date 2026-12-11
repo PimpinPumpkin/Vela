@@ -11596,7 +11596,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
-| `keepUpdatingNotice` | 0 | switch | remote+adb | `KeepUpdating.kt` | 1 shows the one-time "Keep Vela updating" notice on a phone with Google's verifier; off until enforcement reaches sideloads (15, Keep Vela updating) |
+| `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
+| `keepUpdatingNoticeFrom` | 20822 (2027-01-04) | 20454 to 22279 (2026-01-01 to 2030-12-31) | remote+adb | `KeepUpdating.kt` | the first day, in days since 1970-01-01 on the phone's calendar, that the "Keep Vela updating" notice shows while `keepUpdatingNotice` is unset (15, Keep Vela updating) |
 | `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test (15, Keep Vela updating) |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
@@ -12202,8 +12203,7 @@ a restart, a one-time 24 hour wait, then 7 days or indefinitely, and "Install an
 install). Installs with adb are exempt. Only installs from seven stores in four countries are
 checked now; every source is to be checked from January to March 2027. Vela is not registered.
 Nothing in the app depends on whether it ever is: `keepUpdating` turns both prompts off. The
-up-front notice also waits for its own switch, `keepUpdatingNotice`, off until enforcement nears;
-the not-installed message and the About row do not.
+up-front notice also waits for its date; the not-installed message and the About row do not.
 
 - An app cannot read the advanced flow's switch, and no intent opens it.
 - Applicable phone (`KeepUpdating.applicable`, pure): from Android 16 QPR2 (`SDK_INT_FULL` 36.1)
@@ -12212,7 +12212,14 @@ the not-installed message and the About row do not.
   and Play services is a system app (`PlayServices.SYSTEM`). The manifest's `<queries>` names the
   verifier package, without which the package cannot be seen and the platform call answers null.
   The read is local.
-- No per-country logic: the notice shows now on every applicable phone.
+- The notice's date (`KeepUpdating.noticeOn`, pure): `keepUpdatingNotice` at 1 shows it and at 0
+  holds it. Unset or below 0, it shows once the phone's local date reaches `keepUpdatingNoticeFrom`
+  (epoch days, `NOTICE_FROM_DAY` 2027-01-04, clamped to 2026 through 2030): checks start rolling
+  out worldwide in January 2027 and reach every source by March. A signed push moves the date or
+  sets either state. No per-country logic: from that day the notice shows on every applicable
+  phone.
+- The maintainer's private alert job watches the timeline on Google's verification FAQ and
+  distributor page and alerts when it changes, so the date can follow Google's.
 - `KeepUpdatingCheck` (in `VelaRoot`, once per process) decides. The not-installed message arms at
   once; the notice `CHECK_DELAY_MS` (4 s) after the map opens, before the Android Auto card's 8 s,
   and only on a launch with no other one-time prompt (`Onboarding.promptThisLaunch`) and nothing
