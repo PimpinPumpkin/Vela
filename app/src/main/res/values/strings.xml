@@ -290,6 +290,8 @@
     <string name="settings_car_speed_hint">Off, the car screen shows the posted limit alone; the car has its own speedometer.</string>
     <string name="settings_car_lanes">Lane guidance on the car screen</string>
     <string name="settings_car_lanes_hint">Off, the car\'s turn card leaves out the lane arrows, so it does not grow as a turn comes near. The phone still shows them.</string>
+    <string name="settings_car_route_bar">Road ahead bar on the car screen</string>
+    <string name="settings_car_route_bar_hint">Shows the road ahead bar on Android Auto too. Off by default; on a small car screen it is narrow.</string>
     <string name="mapvm_area_pack_big">Offline search here uses the place pack for all of %1$s. Get it from Settings > Offline maps.</string> <!-- format: %1$s country or state name -->
     <string name="settings_places_shared_pack">Places cover all of %1$s (%2$s)</string> <!-- format: %1$s country or state name, %2$s a size like "1.9 GB" -->
     <string name="settings_routing_places_downloading">Saving places · %1$d%%</string> <!-- format -->
@@ -1577,7 +1579,7 @@
     <string name="settings_turn_instruction_text">Written directions on the turn card</string>
     <string name="settings_turn_instruction_text_hint">Off, the turn card at the top of a drive keeps only its arrow, distance, road signs and lanes; spoken directions are separate and do not change.</string>
     <string name="settings_route_bar">Road ahead bar</string>
-    <string name="settings_route_bar_hint">A strip beside the map showing traffic and what is coming up on the rest of your route. Shows only what Vela actually knows: congestion, lights, stop signs, level crossings, speed bumps and surveillance cameras. On the phone, portrait only.</string>
+    <string name="settings_route_bar_hint">A strip beside the map showing traffic and what is coming up on the rest of your route. Shows only what Vela actually knows: congestion, lights, stop signs, level crossings, speed bumps and surveillance cameras. Portrait only.</string>
     <string name="settings_route_bar_hide_empty">Hide when nothing is ahead</string>
     <string name="settings_route_bar_hide_empty_hint">Hides the bar while the next 5 km have none of those.</string>
     <string name="settings_font">Font</string>

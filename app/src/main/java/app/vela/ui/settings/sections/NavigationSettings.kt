@@ -454,6 +454,15 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
             onCheckedChange = { app.vela.ui.CarLanes.set(context, it) },
             hint = stringResource(R.string.settings_car_lanes_hint),
         )
+        // The road ahead bar on the car screen, off by default and apart from the phone's: in the
+        // corner beside the car's cards it is narrow.
+        GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_car_route_bar),
+            checked = app.vela.ui.RouteBarPref.carOn.value,
+            onCheckedChange = { app.vela.ui.RouteBarPref.setCar(context, it) },
+            hint = stringResource(R.string.settings_car_route_bar_hint),
+        )
         // The speed + limit badge, phone and car (issue #625). On by default; a dash that shows
         // both already makes it clutter.
         GroupDivider()

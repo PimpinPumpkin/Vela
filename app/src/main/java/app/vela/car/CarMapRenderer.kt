@@ -2792,7 +2792,7 @@ class CarMapRenderer(
     /** The road-ahead bar during a drive, with "Road ahead bar" and its car switch on, out of the
      *  overview: on the snapshots and over the live map alike. */
     private fun drawRouteBarIfOn(canvas: Canvas, state: NavSession.State) {
-        if (!state.navigating || overview || !app.vela.ui.RouteBarPref.on.value) return
+        if (!state.navigating || overview || !app.vela.ui.RouteBarPref.carOn.value) return
         runCatching { drawRouteBar(canvas) }
     }
 

@@ -271,8 +271,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   only for now.
 - "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
   cameras still ahead. Once on, it stays up for the whole drive; "Hide when nothing is ahead"
-  hides it while the next 5 km have none of them. The same switch shows it on the car screen,
-  beside the car's cards.
+  hides it while the next 5 km have none of them. "Road ahead bar on the car screen" (off by
+  default) shows it on the car screen too, beside the car's cards, whatever the phone's switch says.
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
   the part you have driven over disappears under the car.

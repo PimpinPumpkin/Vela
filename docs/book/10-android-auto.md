@@ -19,9 +19,10 @@ speed on the car screen" is on under Settings > Navigation, since the car has a 
 own. "Lane guidance on the car screen", there and in the car's settings, turns the lane arrows off.
 The turn card then does not grow as a turn comes near, which would make Zoom to the next turn pull
 back out.
-With "Road ahead bar" on, the phone's switch for both screens, a strip on the left of the map,
-beside the cards, shows traffic and upcoming lights, stop signs, crossings, humps, cameras and
-limit drops.
+With "Road ahead bar on the car screen" on (Settings > Navigation, off by default, apart from the
+phone's bar), a strip on the left of the map, beside the cards, shows traffic and upcoming lights,
+stop signs, crossings, humps, cameras and limit drops. In that corner it is narrow, which is why it
+waits to be asked for.
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list
