@@ -2,14 +2,17 @@ name: Google health
 
 # Daily: (1) the app's own request builders + parsers against Google from the Davis fixture, with the
 # repo's calibration.json (GoogleHealthProbeTest), and (2) whether the Chrome version Vela claims is
-# still current and the Cronet pin within a major of it (scripts/check-chrome-ua.py). A failed run
-# mails the maintainer, which is the alert.
+# still current and the Cronet pin within a major of it (scripts/check-chrome-ua.py). Mondays, on
+# their own schedule before the 16:00 stable promotion: (3) the search spot checks, typed queries
+# from fixture views through the suggestions and the Enter search (SearchSpotCheckTest), about 175
+# requests. A manual run does all three. A failed run mails the maintainer, which is the alert.
 # Google refusing a datacenter IP outright is reported as BLOCKED and is a warning, not a failure:
-# it says nothing about the calibration. Nothing here publishes anything.
+# it says nothing about the calibration or the search. Nothing here publishes anything.
 
 on:
   schedule:
     - cron: '20 14 * * *'
+    - cron: '50 14 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +20,7 @@ permissions:
 
 jobs:
   chrome-version:
+    if: github.event.schedule != '50 14 * * 1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,6 +29,7 @@ jobs:
         run: set -o pipefail; python3 scripts/check-chrome-ua.py | tee -a "$GITHUB_STEP_SUMMARY"
 
   endpoints:
+    if: github.event.schedule != '50 14 * * 1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -62,4 +67,48 @@ jobs:
           { echo "## Google endpoints"; echo; echo '```'; grep -ho 'HEALTH|[^<]*' "$f" 2>/dev/null || echo "no report (the test did not run)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -ho 'HEALTH|[^|]*|BLOCKED|[^<]*' "$f" 2>/dev/null | while read -r l; do echo "::warning::$l"; done
           grep -ho 'HEALTH|[^|]*|DRIFT|[^<]*' "$f" 2>/dev/null | while read -r l; do echo "::error::$l"; done
+          true
+
+  search-spots:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '50 14 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+      - name: Fetch obf routing runtime jars
+        run: |
+          mkdir -p core/libs
+          for f in osmand-java.jar osmand-shared-jvm.jar gnu-trove-osmand.jar kxml2-vela.jar; do
+            curl -fSL -o "core/libs/$f" "https://github.com/${{ github.repository }}/releases/download/obf-runtime/$f"
+          done
+
+      - name: Search spot checks
+        # Every request at least 5 s after the last. Only a MISS fails; a refusal is BLOCKED.
+        run: ./gradlew :core:testDebugUnitTest --tests '*SearchSpotCheckTest' -DvelaSpot=true --rerun-tasks --no-daemon
+
+      - name: Report
+        if: always()
+        run: |
+          # The test writes its verdict lines here when it reaches the end; the XML also holds the
+          # assertion message, which repeats each MISS line escaped.
+          f=core/build/search-spot-checks.txt
+          { echo "## Search spot checks"; echo; echo '```'; cat "$f" 2>/dev/null || echo "no report (the test did not run to the end)"; echo '```'; echo; cat core/build/search-spot-checks.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^SPOT\|[^|]*\|(BLOCKED|KNOWN)\|' "$f" 2>/dev/null | while read -r l; do echo "::warning::$l"; done
+          grep -E '^SPOT\|[^|]*\|MISS\|' "$f" 2>/dev/null | grep -v '^SPOT|summary|' | while read -r l; do echo "::error::$l"; done
+          if grep -q '^SPOT|summary|PASS|0 pass, 0 miss, 0 known' "$f" 2>/dev/null; then echo "::warning::Google refused every spot check, so nothing was checked"; fi
           true

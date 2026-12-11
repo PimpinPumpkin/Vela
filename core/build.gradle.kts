@@ -82,6 +82,10 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaFeedProbe")?.let { systemProperty("velaFeedProbe", it) }
     System.getProperty("velaParity")?.let { systemProperty("velaParity", it) }
     System.getProperty("velaParityCase")?.let { systemProperty("velaParityCase", it) }
+    // SearchSpotCheckTest: the live spot checks, one or more cases, and a longer gap between requests.
+    System.getProperty("velaSpot")?.let { systemProperty("velaSpot", it) }
+    System.getProperty("velaSpotCase")?.let { systemProperty("velaSpotCase", it) }
+    System.getProperty("velaSpotGapMs")?.let { systemProperty("velaSpotGapMs", it) }
     // OpenSoonProbeTest: the folder its Google replies are saved in and read from.
     System.getProperty("velaOpenSoon")?.let { systemProperty("velaOpenSoon", it) }
     // World lines (WorldLinesTest, WorldDrivesTest): capture, the live replay, its answer cache.

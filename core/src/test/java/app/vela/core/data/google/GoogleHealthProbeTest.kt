@@ -155,10 +155,10 @@ class GoogleHealthProbeTest {
 
         check("suggest", results) {
             val q = "1451 W Covell"
-            val pb = "!2i5!4m12!1m3!1d20000!2d${davis.lng}!3d${davis.lat}!2m3!1f0!2f0!3f0!3m2!1i${BrowserViewport.width}!2i${BrowserViewport.height}!4f13.1" +
-                "!7i20!10b1!12m6!1m2!18b1!30b1!2m2!1i203!2i100!19m4!1m3!1i1!2i1!3i1!20m1!1e1"
-            val url = "https://www.google.com/s?tbm=map&gs_ri=maps&suggest=p&authuser=0&hl=en&gl=us&pb=${enc(pb)}&q=${enc(q)}&tch=1&ech=1"
-            val r = SuggestParser.parse(get(cal, url))
+            // The app's own request (SuggestPb puts the cursor at the end of the text, as a browser does).
+            val pb = SuggestPb.build(cal.suggestPb, q, davis, "20000", BrowserViewport.width, BrowserViewport.height)
+            val url = "${cal.suggestEndpoint}&pb=${enc(pb)}&q=${enc(q)}&tch=1&ech=1"
+            val r = SuggestParser.parse(get(cal, url), cal.suggestPaths)
             check(r.places.isNotEmpty()) { "no place rows (${r.queries.size} query rows)" }
             "${r.places.size} places, first: ${r.places.first().name.take(40)}"
         }

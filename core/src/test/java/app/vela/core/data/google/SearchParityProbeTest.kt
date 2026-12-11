@@ -1,30 +1,18 @@
 package app.vela.core.data.google
 
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.SharedPreferences
 import app.vela.core.config.Calibration
-import app.vela.core.config.CalibrationStore
-import app.vela.core.config.JsTransforms
-import app.vela.core.data.RouteEngine
 import app.vela.core.data.google.BrowserHeaders.browserXhrHeaders
 import app.vela.core.data.google.parse.SearchParser
-import app.vela.core.diag.DiagLog
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
 import app.vela.core.util.PlaceNames
 import kotlinx.coroutines.runBlocking
-import okhttp3.Cookie
-import okhttp3.CookieJar
-import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
 /**
  * Search parity with Google: each case runs Google's own first page (in Google's order) and Vela's
@@ -153,51 +141,7 @@ class SearchParityProbeTest {
 
     // ---- plumbing ------------------------------------------------------------------------------
 
-    private fun cookieJar() = object : CookieJar {
-        // The consent cookies the app's own jar seeds (CoreModule), so a European exit is not bounced.
-        private val store = HashMap<String, List<Cookie>>().apply {
-            val consent = listOf(
-                Cookie.Builder().domain("google.com").name("SOCS").value("CAESHAgBEhIaAB").path("/").build(),
-                Cookie.Builder().domain("google.com").name("CONSENT").value("YES+").path("/").build(),
-            )
-            for (h in listOf("www.google.com", "google.com")) put(h, consent)
-        }
-        @Synchronized override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-            store[url.host] = (store[url.host].orEmpty().associateBy { it.name } + cookies.associateBy { it.name }).values.toList()
-        }
-        @Synchronized override fun loadForRequest(url: HttpUrl): List<Cookie> = store[url.host].orEmpty()
-    }
-
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
-        .cookieJar(cookieJar())
-        .build()
-
-    /** Defaults for every call: an empty preference file and a stub for the parts search never uses. */
-    @Suppress("UNCHECKED_CAST")
-    private fun <T> stub(vararg types: Class<*>): T = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, types) { proxy, m, args ->
-        when (m.name) {
-            "edit", "putBoolean", "putString", "putInt", "putLong", "putFloat", "putStringSet", "remove", "clear" -> proxy
-            "commit", "equals" -> false
-            "getBoolean", "getString", "getInt", "getLong", "getFloat", "getStringSet" -> args?.getOrNull(1)
-            "contains" -> false
-            "getAll" -> emptyMap<String, Any>()
-            "hashCode" -> 0
-            "toString" -> "stub"
-            else -> null
-        }
-    } as T
-
-    private fun context(dir: File): Context {
-        val prefs: SharedPreferences = stub(SharedPreferences::class.java, SharedPreferences.Editor::class.java)
-        return object : ContextWrapper(null) {
-            override fun getFilesDir() = dir
-            override fun getCacheDir() = dir
-            override fun getSharedPreferences(name: String?, mode: Int) = prefs
-        }
-    }
-
-    private fun repoFile(name: String) = listOf(File("../$name"), File(name)).first { it.exists() }
+    private val http = LiveGoogle.client()
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
@@ -236,15 +180,7 @@ class SearchParityProbeTest {
     @Test
     fun searchMatchesGoogle() {
         assumeTrue("set -DvelaParity=true to reach Google", live)
-        BrowserViewport.set(1920, 945)
-        val dir = createTempDirectory()
-        repoFile("calibration.json").copyTo(File(dir, "calibration.json"), overwrite = true)
-        repoFile("calibration.json.sig").copyTo(File(dir, "calibration.json.sig"), overwrite = true)
-        val ctx = context(dir)
-        val store = CalibrationStore(ctx, http)
-        val cal = store.current()
-        check(cal.version > 1) { "the repo's calibration did not load (signature?)" }
-        val source = GoogleMapsDataSource(http, GoogleSession(http, store), store, JsTransforms(store), DiagLog(ctx), stub(RouteEngine::class.java))
+        val (source, cal) = LiveGoogle.source(http)
 
         val out = StringBuilder()
         out.appendLine("# Search parity with Google").appendLine()
@@ -286,6 +222,4 @@ class SearchParityProbeTest {
         val report = File("build/search-parity.md").apply { parentFile.mkdirs(); writeText(out.toString()) }
         println("PARITY|report ${report.absolutePath}")
     }
-
-    private fun createTempDirectory(): File = kotlin.io.path.createTempDirectory("vela-parity").toFile().apply { deleteOnExit() }
 }
