@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import app.vela.data.ContactAddresses
+import app.vela.car.appString
 
 /** Destination search on the car. While typing, the provider's AUTOCOMPLETE ([app.vela.core.data.MapDataSource.suggest],
  *  one small request) answers, biased to the last known location; the full
@@ -87,21 +88,21 @@ class SearchCarScreen(
                 }
                 list.addItem(
                     Row.Builder()
-                        .setTitle(carContext.getString(app.vela.R.string.car_more_nearby))
+                        .setTitle(carContext.appString(app.vela.R.string.car_more_nearby))
                         .setOnClickListener { screenManager.push(NearbyCarScreen(carContext, deps)) }
                         .build(),
                 )
             } else if (results.isEmpty() && contacts.isEmpty() && queries.isEmpty()) {
-                list.setNoItemsMessage(carContext.getString(if (openData) app.vela.R.string.car_search_down else app.vela.R.string.car_search_hint))
+                list.setNoItemsMessage(carContext.appString(if (openData) app.vela.R.string.car_search_down else app.vela.R.string.car_search_hint))
             } else {
                 // The rows are open map data: a note first, one of the six rows.
                 val note = openData && results.isNotEmpty()
-                if (note) list.addItem(Row.Builder().setTitle(carContext.getString(app.vela.R.string.car_open_data)).build())
+                if (note) list.addItem(Row.Builder().setTitle(carContext.appString(app.vela.R.string.car_open_data)).build())
                 contacts.forEach { e ->
                     list.addItem(
                         Row.Builder()
                             .setTitle(e.name)
-                            .addText(listOfNotNull(carContext.getString(app.vela.R.string.suggestion_contact_badge), e.type, e.address).joinToString(" · "))
+                            .addText(listOfNotNull(carContext.appString(app.vela.R.string.suggestion_contact_badge), e.type, e.address).joinToString(" · "))
                             .setOnClickListener { openContact(e) }
                             .build(),
                     )
@@ -127,7 +128,7 @@ class SearchCarScreen(
                     list.addItem(
                         Row.Builder()
                             .setTitle(q)
-                            .addText(carContext.getString(app.vela.R.string.car_search))
+                            .addText(carContext.appString(app.vela.R.string.car_search))
                             .setOnClickListener { runSearch(q, submit = true) }
                             .build(),
                     )

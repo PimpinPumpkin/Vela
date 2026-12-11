@@ -9,15 +9,45 @@ import android.content.Context
  * every key that holds a position, an address, a contact, a provider or a font.
  */
 object SettingsDump {
-    private val SKIP = Regex("lat|lng|lon|loc|home|work|addr|font|provider|contact|name|query|recent|dismiss|seen|stamp|_ms$|_at$|token|key|session", RegexOption.IGNORE_CASE)
+    /** Key words whose number could be a position or machine state: never written. */
+    private val NUMBER_SKIP = setOf("lat", "lng", "lon", "loc", "ms", "at", "stamp", "session", "seen", "code")
+    /** Key words whose text could be a place, a name or a file: never written. */
+    private val TEXT_SKIP = NUMBER_SKIP + setOf(
+        "home", "work", "addr", "address", "font", "provider", "contact", "contacts", "name", "query",
+        "recent", "token", "key", "dismiss", "dismissed",
+    )
     private val OPTION = Regex("^[A-Za-z0-9_.:-]{1,24}$")
 
+    /** The preference files whose choices the line carries; the units file's keys get a `units.` prefix. */
+    private val FILES = listOf("vela_settings" to "", "vela_units" to "units.")
+
     fun line(context: Context): String = runCatching {
-        context.getSharedPreferences("vela_settings", Context.MODE_PRIVATE).all.entries
-            .filter { (k, v) -> !SKIP.containsMatchIn(k) && (v is Boolean || v is Int || v is Long || v is Float || (v is String && OPTION.matches(v))) }
-            .sortedBy { it.key }
+        FILES.flatMap { (file, prefix) ->
+            context.getSharedPreferences(file, Context.MODE_PRIVATE).all.entries
+                .filter { (k, v) -> keep(k, v) }
+                .map { (k, v) -> prefix + k to v }
+        }
+            .sortedBy { it.first }
             .joinToString(" ") { (k, v) -> "$k=" + if (v is Boolean) (if (v) "1" else "0") else v }
     }.getOrDefault("")
+
+    /**
+     * Whether [key] and its [value] go on the line. A switch always does: true or false says
+     * nothing about a place. A number does unless a word of its key ([NUMBER_SKIP], split on `_`,
+     * `.` and `-`) says it could be a position or a time. Text does only when it is a short option
+     * name and no word of its key ([TEXT_SKIP]) says it could hold a place, a name or a file. Whole
+     * words, so a key that merely contains "loc" (`flock_cameras_on`, `nav_on_lock_screen`) or
+     * "name" (`spoken_road_names`) is kept.
+     */
+    internal fun keep(key: String, value: Any?): Boolean {
+        val words = key.lowercase().split('_', '.', '-')
+        return when (value) {
+            is Boolean -> true
+            is Int, is Long, is Float -> words.none { it in NUMBER_SKIP }
+            is String -> OPTION.matches(value) && words.none { it in TEXT_SKIP }
+            else -> false
+        }
+    }
 
     /**
      * Where fixes come from, for a recorded drive: the location providers that are on, and on

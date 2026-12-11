@@ -297,6 +297,26 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
         Hint(stringResource(R.string.settings_road_label_hint))
 
+        // Route line thickness (issue #1125): Normal unless picked; the car screen follows it.
+        GroupDivider()
+        Text(
+            stringResource(R.string.settings_route_line_width),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.settingsAnchor(stringResource(R.string.settings_route_line_width)).padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
+        )
+        listOf(
+            app.vela.ui.RouteLineWidth.NORMAL to stringResource(R.string.settings_route_line_width_normal),
+            app.vela.ui.RouteLineWidth.THICK to stringResource(R.string.settings_route_line_width_thick),
+            app.vela.ui.RouteLineWidth.EXTRA to stringResource(R.string.settings_route_line_width_extra),
+        ).forEach { (id, label) ->
+            SelectableRow(
+                label = label,
+                selected = app.vela.ui.RouteLineWidth.size.value == id,
+                onClick = { app.vela.ui.RouteLineWidth.set(context, id) },
+            )
+        }
+        Hint(stringResource(R.string.settings_route_line_width_hint))
+
         // Arrow size + colors (issue #344): bigger targets for aging eyes, and a white disc so
         // the puck does not blend into the blue route line.
         GroupDivider()

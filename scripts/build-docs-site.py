@@ -33,6 +33,7 @@ PAGES = {
     "FDROID.md": "fdroid.md",
     "FEATURES.md": "features.md",
     "docs/ANDROID-AUTO.md": "android-auto.md",
+    "docs/keep-updating.md": "keep-updating.md",
     "docs/dpad.md": "dpad.md",
     "docs/book/README.md": "book/index.md",
     "docs/book/01-places.md": "book/places.md",

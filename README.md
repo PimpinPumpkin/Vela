@@ -94,6 +94,11 @@ nightly of October 22, 2026 on carry one APK per chip type, and almost every pho
 wants `vela-maps-arm64.apk`. `vela-maps-all.apk` runs on any phone. Obtainium, the
 F-Droid repo and the in-app updater pick the right one by themselves.
 
+From 2027, Android on phones with Google Play will block installs and updates of apps whose
+developer has not registered with Google, Vela included for now, unless a setting is on.
+[Keep Vela updating](docs/keep-updating.md) shows how to turn it on once, and how the in-app
+updater, Obtainium, F-Droid clients and adb each behave.
+
 ### Check you got the real thing
 
 Every Vela APK, from any channel, is signed with the same key. Its certificate

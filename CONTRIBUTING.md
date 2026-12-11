@@ -24,7 +24,9 @@ and traps for changing the code are in [CLAUDE.md](CLAUDE.md), which is written 
 5. **Docs go in the same commit.** A change to behavior updates `SPEC.md`, the book chapter for
    that subsystem, and `FEATURES.md` as needed. When something on `ROADMAP.md` ships or turns
    out to be impossible, move its entry to `docs/ROADMAP-HISTORY.md`. If a change needs no doc
-   edit, say why in the commit message. CLAUDE.md says how the docs are written.
+   edit, say why on a line of its own in the commit body: `Docs: none (refactor)`.
+   `scripts/check-docs.sh` checks this, and a pull request gets a warning for each commit that
+   misses. CLAUDE.md says how the docs are written.
 6. **Every string a user sees is translatable.** Add new strings to the English file,
    `res/values/strings.xml`. Translations arrive through Weblate
    ([docs/TRANSLATING.md](docs/TRANSLATING.md)), and an untranslated string shows in English

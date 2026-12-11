@@ -239,7 +239,9 @@ class SelfUpdater @Inject constructor(
         }
     }
 
-    /** Hand [apk] to the system package installer (user confirms; OS verifies signature). */
+    /** Hand [apk] to the system package installer (user confirms; OS verifies signature). Nothing
+     *  comes back, so the code handed off is recorded and the next launch compares it with the
+     *  build that runs ([KeepUpdating.didNotInstall]). */
     fun install(apk: File) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
         context.startActivity(
@@ -248,8 +250,14 @@ class SelfUpdater @Inject constructor(
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             },
         )
+        apkCode(apk.name)?.let { KeepUpdating.recordHandOff(context, it) }
     }
 }
+
+/** The legacy code in a downloaded update's file name, `vela-<code>.apk` ([SelfUpdater.download]). */
+internal fun apkCode(name: String): Int? = APK_NAME.find(name)?.groupValues?.get(1)?.toIntOrNull()
+
+private val APK_NAME = Regex("""^vela-(\d+)\.apk$""")
 
 /** The notes to show for [picked] (issue #330): every release in [history] with a code above
  *  [currentVersionCode] and at or below the picked one, newest first, each under its version,

@@ -67,6 +67,9 @@ object SettingsBackup {
         "location_prompt_done", "notif_prompt_done",
         // the Android Auto card: read against this phone's install, which the new phone does not share
         "car_prompt_done",
+        // the Keep Vela updating notice and the update handed to the installer: the setting they
+        // point to is the phone's own
+        "keep_updating_done", "keep_updating_shown_ms", "update_handed_off_code",
         // where this phone keeps its downloads: set alone it moves where they are looked for, not the files
         "offline_storage",
     )

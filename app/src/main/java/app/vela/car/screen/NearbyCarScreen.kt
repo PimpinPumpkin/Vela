@@ -23,6 +23,7 @@ import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
 import app.vela.ui.QuickCategories
 import kotlinx.coroutines.launch
+import app.vela.car.appString
 
 /**
  * Places around the car by category, before a drive: the phone's quick categories, then the
@@ -62,7 +63,7 @@ class NearbyCarScreen(
 
     override fun onGetTemplate(): Template {
         val c = chip ?: return categoryList()
-        val title = carContext.getString(c.label)
+        val title = carContext.appString(c.label)
         val res = results
             ?: return PlaceListNavigationTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setLoading(true).build()
 
@@ -70,8 +71,8 @@ class NearbyCarScreen(
         val list = ItemList.Builder()
         // Google answered with nothing: nothing is near. Google failed and open map data has
         // nothing either: search is down, which is not the same thing.
-        if (res.isEmpty()) list.setNoItemsMessage(carContext.getString(if (openData) app.vela.R.string.car_search_down else app.vela.R.string.car_along_none))
-        if (openData && res.isNotEmpty()) list.addItem(Row.Builder().setTitle(carContext.getString(app.vela.R.string.car_open_data)).build())
+        if (res.isEmpty()) list.setNoItemsMessage(carContext.appString(if (openData) app.vela.R.string.car_search_down else app.vela.R.string.car_along_none))
+        if (openData && res.isNotEmpty()) list.addItem(Row.Builder().setTitle(carContext.appString(app.vela.R.string.car_open_data)).build())
         // PlaceListNavigationTemplate caps its list at six rows and throws past that.
         shownOf(res).forEachIndexed { i, p -> list.addItem(resultRow(p, here, i + 1)) }
         return PlaceListNavigationTemplate.Builder()
@@ -88,7 +89,7 @@ class NearbyCarScreen(
             list.addItem(categoryRow(carContext, c) { screenManager.push(NearbyCarScreen(carContext, deps, c)) })
         }
         return ListTemplate.Builder()
-            .setTitle(carContext.getString(app.vela.R.string.car_nearby))
+            .setTitle(carContext.appString(app.vela.R.string.car_nearby))
             .setHeaderAction(Action.BACK)
             .setSingleList(list.build())
             .build()
@@ -166,7 +167,7 @@ class NearbyCarScreen(
         fun categoryRow(ctx: CarContext, c: QuickCategories.Chip, onClick: () -> Unit): Row {
             val marker = app.vela.ui.map.PoiIcons.groupMarker(ctx, app.vela.ui.map.PoiIcons.groupFor(null, c.query))
             return Row.Builder()
-                .setTitle(ctx.getString(c.label))
+                .setTitle(ctx.appString(c.label))
                 .apply {
                     if (marker != null) setImage(CarIcon.Builder(IconCompat.createWithBitmap(marker)).build(), Row.IMAGE_TYPE_SMALL)
                 }
