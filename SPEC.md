@@ -6861,6 +6861,11 @@ are not in the saved-places export.
 - A run: saving a trip with stops and "Stop at these places" on stores `SavedRoute.stops`, at
   most `SavedRoutes.MAX_STOPS` (10). A run is never offered as an alternate. `openSavedRoute`
   starts it in its own mode from "Your routes" or the Settings list.
+- `openSavedRoute` sets the chooser's start from the saved route (`SavedRoutes.startOf`). A route
+  with a start name is planned from a place named `originLabel` at the first point of its line,
+  and its routes are asked at once, with or without a fix. A route with no start name (planned
+  from your location, a saved drive, or saved before 2026-10-14) starts from your location. A
+  run puts the same start before its stops.
 - A trip takes at most 10 stops: `addStop` refuses the eleventh and `applyTrip` truncates.
 - "Back to start" in the trip editor (issue #929) adds a copy of the first row as the
   destination. Like every edit there it applies on Done. It is hidden when the last row is
@@ -6877,7 +6882,8 @@ are not in the saved-places export.
   place is picked or the pick is cancelled, with the new stop as the last row before the
   destination. "Add stop" on the route card still lands on the route.
 - Opening a saved route sets `openSavedRouteId`, and the card's menu offers "Save changes to
-  <name>" (`updateOpenSavedRoute`).
+  <name>" (`updateOpenSavedRoute`). It stores the chooser's start name with the new line, blank
+  when the trip now starts from your location.
 - During a drive `NavController` keeps one fix per `DRIVE_TRACE_STEP_M` (15 m). On arrival
   `SavedRoutes.droveOwnWay(trace, planned)` (at least `MIN_DRIVE_M`, 500 m, and a real stretch
   off the planned route) fills `drivenRouteOffer`, and the arrival card offers to save the

@@ -751,6 +751,10 @@ Real stops are kept. A camera detour is let go the same way, without the announc
 A matching saved route leads the list, selected, with a "Your route" chip and a live traffic
 time.
 
+Opening a saved route from "Your routes" or Settings plans its own trip. A route planned from a
+place starts from that place, so its routes come at once, wherever the phone is and before it
+has a fix. A route planned from your location starts from where you are now.
+
 A trip with stops can be saved two ways, set by "Stop at these places" in the save dialog. On,
 it is a run: the stops are real stops, it is never offered as an alternate, and you start it
 from "Your routes" with every stop loaded. Off, the stops only shaped the line. A trip takes

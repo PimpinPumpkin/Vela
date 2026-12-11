@@ -587,6 +587,9 @@ Each says what a check would look at. Take one off the list when it has been see
   destination (SPEC 4.4, `ResumeStops`): start a trip with a stop, kill the process, resume.
 - A stop offered by a tap while driving goes when the drive ends (SPEC 4.11), and the offer
   keeps above a 3-button navigation bar (`NavStopOffer`, seen on an emulator).
+- A saved route planned from a place opens from that place (#1126, `SavedRoutes.startOf`): a
+  route and a run, opened far from the start and with no fix, and "Save changes" after changing
+  the start.
 
 #### The drive's map
 

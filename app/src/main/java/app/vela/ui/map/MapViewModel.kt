@@ -6275,7 +6275,10 @@ class MapViewModel @Inject constructor(
         if (!picking) routeToSelected()
     }
 
-    fun routeToSelected() {
+    fun routeToSelected() = routeToSelectedFrom(null)
+
+    /** Directions to the selected place from [from], null for your location. */
+    private fun routeToSelectedFrom(from: Place?) {
         // A fresh trip is no longer the saved route it may have been opened from (openSavedRoute
         // sets the id again after calling this).
         _state.update { it.copy(routeTrafficRequested = false, openSavedRouteId = null) }
@@ -6288,7 +6291,7 @@ class MapViewModel @Inject constructor(
         voice.neural?.warmUp()
         // Start each directions session clean — don't inherit a custom origin, stops, or
         // pick-mode left over from a previous place's directions.
-        _state.update { it.copy(directionsOpen = true, directionsReversed = false, directionsOrigin = null, pickingOrigin = false, pickingDest = false, directionsWaypoints = emptyList(), pickingStop = false) }
+        _state.update { it.copy(directionsOpen = true, directionsReversed = false, directionsOrigin = from, pickingOrigin = false, pickingDest = false, directionsWaypoints = emptyList(), pickingStop = false) }
         // Walking back to the car is the parking spot's whole point — default to WALK there.
         // Otherwise every session opens on the STICKY last-used mode (user 2026-07-11).
         val (avTolls, avHighways, avFerries) = stickyAvoid()
@@ -7657,20 +7660,22 @@ class MapViewModel @Inject constructor(
         return (if (s.directionsReversed) s.selected?.name else s.directionsOrigin?.name).orEmpty()
     }
 
-    /** Open a saved route in the chooser: a RUN loads its stops in order, from where you are; a
-     *  shape asks for its destination, where it is then offered beside the router's routes. Its
-     *  own travel mode, without touching the sticky one. */
+    /** Open a saved route in the chooser, from the place it was planned from, or from where you
+     *  are when it was planned from your location (`SavedRoutes.startOf`): a RUN loads its stops
+     *  in order; a shape asks for its trip, where it is then offered beside the router's routes.
+     *  Its own travel mode, without touching the sticky one. */
     fun openSavedRoute(r: app.vela.core.model.SavedRoute) {
         val dest = Place(id = "saved-route:${r.id}", name = r.destLabel.ifBlank { r.name }, location = r.dest)
+        val start = app.vela.core.nav.SavedRoutes.startOf(r)
         linkMode = runCatching { TravelMode.valueOf(r.mode) }.getOrNull()
         cameraRoutePlan.clearAsk()
         selectPlace(dest)
-        routeToSelected()
+        routeToSelectedFrom(start)
         if (r.isRun) {
             val stops = r.stops.take(app.vela.core.nav.SavedRoutes.MAX_STOPS).mapIndexed { i, st ->
                 Place(id = "saved-route:${r.id}:$i", name = st.name, location = st.location)
             }
-            applyTrip(listOf(app.vela.ui.place.TripPoint(null)) + stops.map { app.vela.ui.place.TripPoint(it) } + app.vela.ui.place.TripPoint(dest))
+            applyTrip(listOf(app.vela.ui.place.TripPoint(start)) + stops.map { app.vela.ui.place.TripPoint(it) } + app.vela.ui.place.TripPoint(dest))
         }
         _state.update { it.copy(openSavedRouteId = r.id) }
     }
@@ -7685,6 +7690,9 @@ class MapViewModel @Inject constructor(
         if (route.polyline.size < 2) return
         val updated = old.copy(
             mode = s.travelMode.name,
+            // The start goes with its line: a start changed in the chooser (or set back to your
+            // location) is the one the route opens from next time.
+            originLabel = savedRouteOriginLabel(),
             originLat = route.polyline.first().lat, originLng = route.polyline.first().lng,
             destLat = route.polyline.last().lat, destLng = route.polyline.last().lng,
             destLabel = (if (s.directionsReversed) s.directionsOrigin?.name else s.selected?.name) ?: old.destLabel,
