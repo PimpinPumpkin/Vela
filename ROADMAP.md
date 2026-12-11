@@ -818,9 +818,14 @@ Each says what a check would look at. Take one off the list when it has been see
 - The floor for the car arrow and the speed badge and limit sign (`CarScale.glance`, dial
   `carGlanceMin`, SPEC 10.6): under 160 dpi they keep their 160 dpi size. Seen in Gearslip's car
   preview on an emulator on I-80 at the Davis fixture: at 720 by 825 and 120 dpi they grow from
-  0.45 to 0.6, and at 800 by 480 and 160 dpi and 1920 by 720 and 240 dpi they do not change. Not
+  0.45 to 0.6, and at 800 by 480 and 160 dpi and 1920 by 720 and 240 dpi they do not change. On
+  the Desktop Head Unit on a demo drive from the Davis fixture, the US sign measured 42 by 54 px
+  against 31 by 41 with the floor off at 1280 by 720 and 120 dpi, full screen and in split screen,
+  and 36 by 47 against 31 by 41 at 800 by 480 and 120 dpi; at 160 dpi it was the same with the
+  floor on or off. The road pill, the glyphs, the time bubbles and the credit kept their size, and
+  the arrow and the sign stayed clear of the host's cards, the map buttons and the road pill. Not
   seen on a real head unit: a check would look at whether the sign reads at a glance on a 120 dpi
-  screen and whether the arrow and sign crowd the host's cards.
+  screen.
 - The car map's corner pieces in the visible part of the stable area (SPEC 10.6,
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the
