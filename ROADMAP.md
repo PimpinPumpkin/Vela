@@ -384,16 +384,14 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   complex under OSM's name, with the feed rules for whatever no table covers. Unit tests, and the
   83 saved boxes against tables baked locally for nine regions: München Hbf's U-Bahn, Prague's
   metro, New Jersey Transit at 30th Street and MARC at the District of Columbia's Union Station
-  join their stations, and no feed link can fold St Pancras into another station. Waits on:
+  join their stations, no feed link can fold St Pancras into another station, tram stops named
+  for their station keep their own icons, and stop area groups are not read. Waits on:
   - The first bake: the road features jobs (`roads-a`, `roads-b`) build the tables once this is
     on main, so until their next run the `osm-stations` release and its manifest do not exist and
     the switch has nothing to download. A run of `road-features.yml` for a few regions can be
     dispatched by hand.
   - A look on a phone with the switch on in London, Paris, Berlin, München, Prague, the District of
     Columbia and Philadelphia: the icons, their names and their boards.
-  - Decisions: whether a tram stop OSM names for its station joins it (Alexanderplatz, Prague's
-    Masarykovo nádraží, Berlin Hauptbahnhof's do; the feed rules kept the first two apart);
-    whether stop area groups should ever join stations (they join Bank and Monument).
   - The table in the offline region download, which today fetches it only when the stop icons
     need it.
   - Measuring the grouping on a Pixel 4a: on a desktop JVM a box took up to 11 ms with the

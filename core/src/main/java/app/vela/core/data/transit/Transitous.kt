@@ -606,7 +606,7 @@ object Transitous {
     }
 
     /** A metro, subway or train stop: the kind of station a same-name bus stop stays apart from. */
-    private fun railStation(stop: MapStop): Boolean = stop.modes.any { it == "SUBWAY" || it == "METRO" || kindOf(it) == Kind.TRAIN }
+    internal fun railStation(stop: MapStop): Boolean = stop.modes.any { it == "SUBWAY" || it == "METRO" || kindOf(it) == Kind.TRAIN }
 
     /** Whether a metro or a train calls at [stop]. */
     fun isStation(stop: MapStop): Boolean = stop.modes.any { kindOf(it).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
@@ -643,7 +643,11 @@ object Transitous {
      * station, or the equal station key within one feed (the MTA lists Times Sq-42 St's line groups
      * as four parents of one name, Berlin's feed U Stadtmitte's two lines under one parent, and OSM
      * maps each as several stations). A stop no station takes links by the rules above. The
-     * icon takes the name and point of the complex most of its stops joined.
+     * icon takes the name and point of the complex most of its stops joined. A tram stop
+     * ([OsmStations.tramStop]) that joined no station complex, a tram stop row's or none, and a
+     * group that holds a station complex are linked only by a parent or by standing within
+     * [COLOCATED_M]: Berlin's tram stop at Alexanderplatz keeps its own icon, and the trams VBB
+     * lists under Berlin Hauptbahnhof's parent stay in the station's.
      */
     fun stopIcons(
         stops: List<MapStop>,
@@ -675,6 +679,11 @@ object Transitous {
         // The OSM complexes each group holds, by its root. Only one feed's own links join two:
         // children of one parent, and two stations under one key.
         val complexOf = Array<Set<String>>(n) { i -> assigned?.keys?.get(i)?.let { setOf(it) } ?: emptySet() }
+        // Which groups hold a tram stop kept apart from stations, and which a station complex.
+        val tramIn = BooleanArray(n) { i ->
+            assigned != null && OsmStations.tramStop(use[i]) && assigned.keys[i].let { k -> k == null || assigned.complexes[k]?.tram == true }
+        }
+        val stationIn = BooleanArray(n) { i -> assigned?.keys?.get(i)?.let { k -> assigned.complexes[k]?.tram == false } ?: false }
         fun find(i: Int): Int {
             var r = i
             while (up[r] != r) r = up[r]
@@ -682,14 +691,17 @@ object Transitous {
             while (up[j] != r) { val next = up[j]; up[j] = r; j = next }
             return r
         }
-        fun join(a: Int, b: Int, crossing: Boolean = false): Boolean {
+        fun join(a: Int, b: Int, crossing: Boolean = false, parent: Boolean = false, sameSpot: Boolean = false): Boolean {
             val ra = find(a); val rb = find(b)
             if (ra == rb) return true
+            if (!parent && !sameSpot && ((tramIn[ra] && stationIn[rb]) || (stationIn[ra] && tramIn[rb]))) return false
             val ka = complexOf[ra]; val kb = complexOf[rb]
-            if (!crossing && ka.isNotEmpty() && kb.isNotEmpty() && ka.none { it in kb }) return false
+            if (!crossing && !parent && ka.isNotEmpty() && kb.isNotEmpty() && ka.none { it in kb }) return false
             val lo = minOf(ra, rb)
             up[maxOf(ra, rb)] = lo
             complexOf[lo] = if (kb.isEmpty()) ka else if (ka.isEmpty()) kb else ka + kb
+            tramIn[lo] = tramIn[ra] || tramIn[rb]
+            stationIn[lo] = stationIn[ra] || stationIn[rb]
             return true
         }
         if (assigned != null) {
@@ -707,19 +719,19 @@ object Transitous {
         val feeds = Array(n) { feedOf(use[it].stopId) }
         fun d2(i: Int, j: Int): Double { val dx = xs[i] - xs[j]; val dy = ys[i] - ys[j]; return dx * dx + dy * dy }
         fun acrossFeeds(i: Int, j: Int) = feeds[i] != null && feeds[j] != null && feeds[i] != feeds[j]
-        fun joinWithin(members: List<Int>, meters: Double, across: Boolean = false, oneFeedCrosses: Boolean = false) {
+        fun joinWithin(members: List<Int>, meters: Double, across: Boolean = false, oneFeedCrosses: Boolean = false, sameSpot: Boolean = false) {
             for (a in members.indices) for (b in a + 1 until members.size) {
                 val i = members[a]; val j = members[b]
-                if ((!across || acrossFeeds(i, j)) && d2(i, j) < meters * meters) join(i, j, oneFeedCrosses && feeds[i] != null && feeds[i] == feeds[j])
+                if ((!across || acrossFeeds(i, j)) && d2(i, j) < meters * meters) join(i, j, oneFeedCrosses && feeds[i] != null && feeds[i] == feeds[j], sameSpot = sameSpot)
             }
         }
         val firstOfParent = HashMap<String, Int>()
         for (i in 0 until n) {
             val parent = use[i].parentId ?: continue
             val first = firstOfParent.getOrPut(parent) { i }
-            if (first != i) join(first, i, crossing = true)
+            if (first != i) join(first, i, parent = true)
         }
-        joinWithin((0 until n).toList(), COLOCATED_M)
+        joinWithin((0 until n).toList(), COLOCATED_M, sameSpot = true)
         // A metro or rail station and a bus stop under one name stay apart (#999); a tram stop
         // still pairs with the bus stop of the same name.
         for ((key, members) in (0 until n).groupBy { stopKey(use[it].name) to railStation(use[it]) }) if (key.first.isNotEmpty()) joinWithin(members, radiusM)

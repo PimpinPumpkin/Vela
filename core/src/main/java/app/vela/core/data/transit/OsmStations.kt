@@ -67,8 +67,8 @@ object OsmStations {
     class View(val stations: List<Station>, val pins: Map<String, String>)
 
     /** An OSM station complex as an icon shows it: its key, and the name and point of the station
-     *  that names it ([leads]). */
-    class Complex(val key: String, val name: String, val lat: Double, val lon: Double)
+     *  that names it ([leads]). [tram]: its stations are tram stops ([tramRow]). */
+    class Complex(val key: String, val name: String, val lat: Double, val lon: Double, val tram: Boolean = false)
 
     /** Which complex each stop joined (null: none), the complexes by key, and the step of [assign]
      *  that joined each stop (0: none). */
@@ -158,8 +158,10 @@ object OsmStations {
      *    ([Transitous.namesNest]);
      * 5. a station of its kind (train, metro, tram) whose outline holds it;
      * 6. the nearest station of its kind within [NEAR_M].
-     * Steps 3 and 4 take a station of the stop's kind before one of another kind. A stop where only
-     * trams or cable cars call takes a station of its kind only, and a stop named for a corner
+     * Steps 3 and 4 take a station of the stop's kind before one of another kind. A tram stop
+     * ([tramStop]: only trams or cable cars call) takes a tram stop row ([tramRow]) or a light rail
+     * station only, and a train or subway stop never takes a tram stop row, so a tram stop named
+     * for its station (Berlin's "U Alexanderplatz [Tram]") keeps its own icon. A stop named for a corner
      * ([Transitous.cornerName]: "Powell St & Geary St/Union Square") takes a station of its own
      * [Transitous.stationKey] in steps 3 and 4 and none by steps 5 and 6: a cable car or tram stop
      * at a station's door keeps its own icon unless OSM puts it in the station's stop area or names
@@ -181,7 +183,9 @@ object OsmStations {
             val tramOnly = family == TRAM
             val corner = Transitous.cornerName(stop.name)
             val codes = codesOf(stop)
-            val near = view.stations.map { it to distM(stop.lat, stop.lon, it.lat, it.lon) }.filter { it.second < REF_M }
+            val railStop = Transitous.railStation(stop)
+            val near = view.stations.filter { if (tramOnly) tramRow(it) || 'L' in it.kinds else !(railStop && tramRow(it)) }
+                .map { it to distM(stop.lat, stop.lon, it.lat, it.lon) }.filter { it.second < REF_M }
             // 2. codes
             var best: Station? = null
             var bestLen = -1; var bestD = Double.MAX_VALUE
@@ -198,7 +202,6 @@ object OsmStations {
             bestD = Double.MAX_VALUE
             for ((s, d) in near) {
                 val fits = family and familyOfStation(s) != 0
-                if (tramOnly && !fits) continue
                 val held = inside(stop.lat, stop.lon, s)
                 val named = d < NAME_M && (if (corner) stopKey.isNotEmpty() && stopKey in keysOf(s) else nameFits(stopKey, stopWords, keysOf(s), wordsOf(s)))
                 val step = when {
@@ -227,7 +230,7 @@ object OsmStations {
             val cur = lead[k]
             if (cur == null || leads(s, cur, votes)) lead[k] = s
         }
-        val complexes = lead.mapValues { (k, s) -> Complex(k, s.name, s.lat, s.lon) }
+        val complexes = lead.mapValues { (k, s) -> Complex(k, s.name, s.lat, s.lon, tramRow(s)) }
         return Assignment(Array(stops.size) { i -> stationOf[i]?.let { root[it.id] } }, complexes, stepOf)
     }
 
@@ -284,6 +287,8 @@ object OsmStations {
      *   ([Transitous.cornerName]: the cable car stop "Powell Street & Market Street");
      * Two stations of one kind under one key and nothing else must have outlines within [TOUCH_M]:
      * New York names stations of different lines alike ("Canal Street", "Chambers Street").
+     * A tram stop row ([tramRow]) joins only tram stop rows, by either test or a shared stop area:
+     * Berlin's "U Alexanderplatz [Tram]" stays apart from Alexanderplatz.
      * OSM's stop area groups are not read: they join the stations of an interchange that keep
      * their own names (Bank and Monument; King's Cross, St Pancras and the Underground's King's
      * Cross St Pancras).
@@ -293,11 +298,12 @@ object OsmStations {
         val up = IntArray(n) { it }
         fun find(i: Int): Int { var r = i; while (up[r] != r) r = up[r]; var j = i; while (up[j] != r) { val nx = up[j]; up[j] = r; j = nx }; return r }
         fun join(a: Int, b: Int) { val ra = find(a); val rb = find(b); if (ra != rb) up[maxOf(ra, rb)] = minOf(ra, rb) }
+        val tram = BooleanArray(n) { tramRow(stations[it]) }
         val byComplex = HashMap<String, Int>()
         for (i in 0 until n) {
             val c = stations[i].complex.ifEmpty { continue }
             if (c == ALONE) continue
-            val first = byComplex.getOrPut(c) { i }
+            val first = byComplex.getOrPut(if (tram[i]) "$c/T" else c) { i }
             if (first != i) join(first, i)
         }
         val keys = stations.map { Transitous.stationKey(it.name) }
@@ -313,7 +319,7 @@ object OsmStations {
         }
         val family = stations.map { familyOfStation(it) }
         for (i in 0 until n) for (j in i + 1 until n) {
-            if (find(i) == find(j) || stations[i].complex == ALONE || stations[j].complex == ALONE) continue
+            if (find(i) == find(j) || stations[i].complex == ALONE || stations[j].complex == ALONE || tram[i] != tram[j]) continue
             if (distM(stations[i].lat, stations[i].lon, stations[j].lat, stations[j].lon) > complexM + MAX_HULL_M) continue
             val sameKey = keys[i].isNotEmpty() && keys[i] == keys[j]
             val tail = !loose[i] && !loose[j] && (tailOf(words[i], words[j]) || tailOf(words[j], words[i]))
@@ -399,6 +405,13 @@ object OsmStations {
         }
         return f
     }
+
+    /** A stop where only trams or cable cars call, among the modes that make a station. */
+    fun tramStop(stop: Transitous.MapStop): Boolean = familyOfStop(stop) == TRAM
+
+    /** A row that is a tram stop: trams alone call there ("U Alexanderplatz [Tram]", a tram stop
+     *  area OSM maps with no station object). */
+    fun tramRow(s: Station): Boolean = s.kinds.isNotEmpty() && s.kinds.all { it == 'T' }
 
     private fun familyOfStation(s: Station): Int {
         var f = 0

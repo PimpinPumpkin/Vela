@@ -127,6 +127,58 @@ class OsmStationsTest {
         assertEquals(listOf(null, null, "n7159162454"), a.keys.toList())
     }
 
+    // Berlin's Alexanderplatz as OSM maps it: the railway station and the U-Bahn station share a
+    // stop area; a tram stop area with no station object north of them is named for the station,
+    // and a tram station object sits in the station's own stop area.
+    private val alex = OsmStations.parseLines(sequenceOf(
+        row("n1", "n1", "RS", "52.52150", "13.41100", "Berlin Alexanderplatz", "", "", ""),
+        row("n2", "n1", "S", "52.52170", "13.41250", "U Alexanderplatz", "", "", ""),
+        row("r3", "", "T", "52.52280", "13.41300", "U Alexanderplatz [Tram]", "", "", ""),
+        row("n4", "n1", "T", "52.52140", "13.41000", "Alexanderplatz (Tram)", "", "", ""),
+    ))
+
+    @Test fun `a tram stop named for its station keeps its own icon`() {
+        // Neither the name test nor the shared stop area puts a tram stop row in a station's complex.
+        val c = OsmStations.complexes(alex.stations, 160.0)
+        assertEquals(c["n1"], c["n2"])
+        assertTrue(c["r3"] != c["n1"])
+        assertTrue(c["n4"] != c["n1"])
+        val parent = "de-VBB_de:11000:900100003"
+        val stops = listOf(
+            ms("de-VBB_de:11000:900100003:1:50", parent, 52.52150, 13.41100, "REGIONAL_RAIL,SUBURBAN", "S+U Alexanderplatz Bhf (Berlin)"),
+            ms("de-VBB_de:11000:900100003::1", parent, 52.52170, 13.41250, "SUBWAY", "S+U Alexanderplatz Bhf (Berlin)"),
+            // A tram platform the feed lists under the station's own parent stays in the station.
+            ms("de-VBB_de:11000:900100003::5", parent, 52.52140, 13.41000, "TRAM", "S+U Alexanderplatz Bhf (Berlin)"),
+            // A tram stop of the same feed under the station's name, with no parent.
+            ms("de-VBB_de:11000:900100026::1", null, 52.52280, 13.41300, "TRAM", "S+U Alexanderplatz Bhf (Berlin)"),
+        )
+        // The feed rules join the same-name tram stop to the station.
+        assertEquals(1, Transitous.stopIcons(stops, nameMatch = true, osm = null).size)
+        val icons = Transitous.stopIcons(stops, nameMatch = true, osm = view(alex))
+        assertEquals(listOf("Berlin Alexanderplatz", "U Alexanderplatz [Tram]"), icons.map { it.name }.sorted())
+        assertEquals(listOf("de-VBB_de:11000:900100026::1"), Transitous.boardIds(icons.single { it.name == "U Alexanderplatz [Tram]" }))
+    }
+
+    @Test fun `a tram stop joins a tram stop row or a light rail station only`() {
+        val t = OsmStations.parseLines(sequenceOf(
+            // A railway station that lists its trams, a light rail and subway station, a tram stop.
+            row("n1", "", "RT", "37.80000", "-122.40000", "Example Central", "", "", ""),
+            row("n2", "", "LS", "37.79290", "-122.39710", "Embarcadero", "", "", ""),
+            row("n3", "", "T", "37.78500", "-122.40800", "Example Square", "", "", ""),
+        ))
+        val a = OsmStations.assign(listOf(
+            ms("x-tram_1", null, 37.80000, -122.40000, "TRAM", "Example Central"),
+            ms("x-tram_2", null, 37.79290, -122.39710, "TRAM", "Metro Embarcadero Station"),
+            ms("x-tram_3", null, 37.78500, -122.40800, "TRAM", "Example Square"),
+            ms("x-subway_1", null, 37.78500, -122.40800, "SUBWAY", "Example Square"),
+            // San Francisco's cable cars come as FUNICULAR, and OSM maps their stops as tram stops.
+            ms("x-cable_1", null, 37.78500, -122.40800, "FUNICULAR", "Example Square"),
+        ), view(t), 160.0)
+        assertEquals(listOf(null, "n2", "n3", null, "n3"), a.keys.toList())
+        assertTrue(a.complexes.getValue("n3").tram)
+        assertFalse(a.complexes.getValue("n2").tram)
+    }
+
     @Test fun `stations are one complex when one name's words end the other's`() {
         fun w(name: String) = Transitous.looseWords(name).toList()
         assertTrue(OsmStations.tailOf(w("Liverpool Street"), w("London Liverpool Street")))

@@ -341,10 +341,15 @@ that holds it and a name that fits, then by name alone within 250 m, then by the
 nearest station of its kind. Codes settle London, whose stops carry NaPTAN codes (84 percent of
 its station stops joined by one), and the District of Columbia's Metro, whose platform ids carry WMATA's station
 codes, as does a third of New York's, where OSM's `railway:ref` holds the MTA's stop ids.
-Elsewhere most stops join by an outline that holds them and a name that fits: 85 percent in
+Elsewhere most stops join by an outline that holds them and a name that fits: 93 percent in
 München, 90 percent in Prague.
 Bus stops never join a station, and tram or cable car stops named for a street corner join only
 a stop OSM names the same way, so the cable car turntable at Powell Street keeps its own icon.
+A tram stop named for the station it stands at keeps its own icon as well: Berlin's at
+Alexanderplatz, Prague's at Muzeum and Florenc. OSM's tram stop never joins the station, and no
+name, code or distance the feeds give a tram stop puts it in the station's icon. Only trams a
+feed lists under the station's own parent stay in it (Berlin Hauptbahnhof's), because that
+parent's board carries them.
 
 Stations whose names say they are one place are one icon: "Liverpool Street", "Liverpool
 Street" (the Elizabeth line's) and "London Liverpool Street"; München's U-Bahn "Hauptbahnhof"
@@ -353,16 +358,17 @@ name before a station's passes and "London Waterloo East" or "Stratford Internat
 Two subway stations under one name join only when they touch, because New York gives stations
 of different lines one name (Canal Street of the 1 and of the A, C and E). A feed's own parent
 stations still join what OSM maps apart, so Times Sq-42 St stays one icon.
-OSM's stop area groups are not used: in London they tie together stations that keep names of
-their own (Bank and Monument; King's Cross, St Pancras and the Underground's King's Cross St
-Pancras). The
-icon carries OSM's name and stands at OSM's station. A stop no station takes, or any stop where
+Only a station and its stop areas group stops. OSM's stop area groups, which tie several stations
+together, are not used: in London they join stations that keep names of their own (Bank and
+Monument; King's Cross, St Pancras and the Underground's King's Cross St Pancras). The icon
+carries OSM's name and stands at OSM's station. A stop no station takes, or any stop where
 no table has been downloaded, is merged by the rules above, and those rules can never put two
 OSM stations in one icon.
 
 Over the boxes the merging checks use, the tables for nine regions joined München Hbf, Prague's
 main station, 30th Street and the District of Columbia's Union Station, kept New York's World
-Trade Center as two, and changed little else
+Trade Center as two, gave 12 tram stops named for their station icons of their own, and changed
+little else
 ([SPEC 8, Stations from OSM](../../SPEC.md#stations-from-osm) has the list). What OSM gets wrong
 goes in a small override file the bake reads (`tools/osm-stations-overrides.tsv`), after fixing
 the map itself where that is possible.

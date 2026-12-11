@@ -8855,9 +8855,10 @@ OpenStreetMap's own station objects decide.
   codes a feed's stop ids can carry (`uic_ref` and `ref:ibnr` as UIC numbers, `ref:IFOPT` as a
   DHID, `naptan:AtcoCode`, `railway:ref`, `ref:crs`, the `gtfs` keys), and an outline: the
   convex hull of the station and its stop areas' platforms and stop positions, entrances left
-  out. Stations that share a stop area are one complex. Stop area groups are not read: London's
-  join stations of their own names, Bank and Monument, and King's Cross, St Pancras and the
-  Underground's King's Cross St Pancras.
+  out. Stations that share a stop area are one complex. Only the station and its stop areas
+  group stops: stop area groups, the relations that tie several stations together, are not read.
+  London's join stations of their own names, Bank and Monument, and King's Cross, St Pancras and
+  the Underground's King's Cross St Pancras.
 - `tools/osm-stations-overrides.tsv` is applied at the bake: drop a station, rename it, join two,
   split one off (it then joins no other station by name either), or pin a feed's stop or parent
   id to a station.
@@ -8886,11 +8887,13 @@ OpenStreetMap's own station objects decide.
   5. a station of its kind (train, metro, tram) whose outline holds it;
   6. the nearest station of its kind within `NEAR_M` (150 m).
 
-  Steps 3 and 4 prefer a station of the stop's kind. A stop where only trams or cable cars call
-  takes a station of its kind only, and one with a corner name (`cornerName`) takes only a
-  station of its own `stationKey` in steps 3 and 4 and none in steps 5 and 6: Melbourne's tram
-  stops "Flinders Street Station/Swanston St #13" and San Francisco's cable car stops "Powell St &
-  Geary St/Union Square" keep their own icons.
+  Steps 3 and 4 prefer a station of the stop's kind. A tram stop (`tramStop`: only trams or cable
+  cars call) takes a tram stop row (`tramRow`: only trams call there) or a light rail station
+  only, and a train or subway stop never takes a tram stop row. A stop with a corner name
+  (`cornerName`) takes only a station of its own `stationKey` in steps 3 and 4 and none in steps 5
+  and 6: Melbourne's tram stops "Flinders Street Station/Swanston St #13" and San Francisco's cable
+  car stops "Powell St & Geary St/Union Square" keep their own icons. San Francisco's cable cars
+  come as `FUNICULAR` and join the tram stop rows OSM maps them as.
 - Two stations are one complex (`OsmStations.complexes`) when they share a stop area, or when
   their outlines are within `osmComplexM` (160 m) and their names say one station: one
   `stationKey`, or one name's words end the other's (`tailOf`, single letters left out: "Liverpool
@@ -8901,24 +8904,33 @@ OpenStreetMap's own station objects decide.
   joining two places with a dash ("57th Street–7th Avenue", "Châtelet - Les Halles") takes only
   the first test. Two stations of one kind that share only a key are one complex when their
   outlines are within `TOUCH_M` (40 m): New York names stations of different lines alike (Canal
-  Street of the 1 and of the A, C and E, with no transfer between them).
+  Street of the 1 and of the A, C and E, with no transfer between them). A tram stop row joins
+  only tram stop rows, by either test or a shared stop area, so a tram stop named for its
+  station is never in the station's complex.
 - The stops of one complex are one icon. No link of the feed rules puts two complexes in one icon
   but one feed's own: children of one parent, and stations of one feed under one `stationKey`
   within 160 m (the MTA lists Times Sq-42 St's line groups as four parents of one name, and
   Berlin's feed U Stadtmitte's two lines under one parent; OSM maps each as several stations). A
-  stop no station takes is grouped by the feed rules. The icon takes the name and point of the
+  stop no station takes is grouped by the feed rules. A tram stop that joined a tram stop row or
+  no station joins a group holding a station complex only by a parent or by standing within 3 m
+  (`COLOCATED_M`): no name, code or distance link puts a tram stop named for its station in the
+  station's icon (Alexanderplatz's), and the trams VBB lists under Berlin Hauptbahnhof's parent
+  stay in the station's icon, whose board carries them. The icon takes the name and point of the
   complex most of its stops joined, and of the station in it that a stop joined: a train calls
   there before a subway, a light
   rail or a tram; then a name with no parenthesis or platform suffix at its end ("Berlin
   Hauptbahnhof" over "Berlin Hauptbahnhof (tief)"); then the larger outline; then fewer kinds;
   then more stops joined; then the shorter name.
 - Over the 83 boxes (2026-12-09), with tables for the nine regions above, the station icons of
-  the 36 boxes those tables cover went from 410 to 400. München Hbf's "Hauptbahnhof (U, Tram)",
+  the 36 boxes those tables cover went from 410 to 412. München Hbf's "Hauptbahnhof (U, Tram)",
   Prague's metro "Hlavní nádraží", New Jersey Transit's "30TH ST. PHL." and MARC at the District
-  of Columbia's Union Station join their stations. Also joined, as OSM maps them: Berlin's tram
-  stop "U Alexanderplatz [Tram]" into Alexanderplatz, Prague's tram stop "Masarykovo nádraží"
-  into "Praha Masarykovo nádraží", Prague's two "Náměstí Míru" metro stops, and the two curbs of a
-  Market Street streetcar stop in San Francisco named for different cross streets. New York's
+  of Columbia's Union Station join their stations. Also joined, as OSM maps them: Prague's two
+  "Náměstí Míru" metro stops, and the two curbs of a Market Street streetcar stop in San
+  Francisco named for different cross streets. Tram stops named for their station keep icons of
+  their own, 12 of them in those boxes. The feed rules alone also keep four apart (Berlin's
+  Alexanderplatz, Prague's Hlavní nádraží, Masarykovo nádraží and Náměstí Míru) and put eight in
+  the station's icon (Berlin's Naturkundemuseum and Oranienburger Straße, München's
+  Stiglmaierplatz and Karlsplatz, Prague's Muzeum, Florenc, Náměstí Republiky and I. P. Pavlova). New York's
   World Trade Center stays two (PATH and the subway). The saved King's Cross box keeps St Pancras
   apart under the feed rules too; with a third feed's stop named "St Pancras", which nests in both
   station names, the feed rules fold St Pancras into the Underground's icon and the table keeps
@@ -8928,7 +8940,7 @@ OpenStreetMap's own station objects decide.
 - Which step joined the station stops of those boxes: London 517 stops, 84 percent by a code
   and 15 by an outline and a name; the District of Columbia 31, 94 percent by a code; New York
   221, 33 by a code (`railway:ref` holds the MTA's stop ids) and 66 by an outline and a name; München
-  142, 15 by a code and 85 by an outline and a name; Prague 100, 90 by an outline and a name;
+  142, 7 by a code and 93 by an outline and a name; Prague 100, 90 by an outline and a name;
   Paris 111, 72 by an outline and a name and 19 by a name; San Francisco 334, 82 by an outline
   and a name and 17 by none (cable car and streetcar stops named for corners).
 - Grouping a box of 59 to 435 stops took 0.6 to 11 ms with the table and 0.4 to 4 ms without it
