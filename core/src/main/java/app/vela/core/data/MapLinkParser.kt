@@ -64,19 +64,36 @@ data class MapLink(
 object MapLinkParser {
     private val COORD = Regex("""(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)""")
 
-    /** A BARE typed coordinate ("37.77, -122.42", also "geo:37.77,-122.42"), so pasting
-     *  coordinates into the search box drops a pin instead of running a text search.
-     *  Strict: the whole string must be the pair (a street address with numbers stays a
-     *  search), both halves need a decimal point, and the values must be a plausible
-     *  lat/lng. Null otherwise. */
-    fun parseBareCoordinate(raw: String): MapLink? {
-        // A label after the pair ("37.77,-122.42(Ferry Building)") is what a geo: link's q=
-        // carries; a mail app's link can stop before its ")".
-        val text = raw.trim().removePrefix("geo:").trim().replace(LABEL_TAIL, "")
-        val m = COORD.matchEntire(text) ?: return null
+    /** A whole string that is a pair: a comma with any spaces around it, or spaces alone. */
+    private val PAIR = Regex("""(-?\d{1,3}\.\d+)(?:\s*,\s*|\s+)(-?\d{1,3}\.\d+)""")
+
+    /**
+     * [text] as a coordinate pair (lat, lng), or null. The whole text must be the two numbers,
+     * each with a decimal point, separated by a comma (spaces around it allowed) or by spaces
+     * alone, and in range. Any kind of space counts, the no-break space a mail app pastes
+     * included. "1451 W Covell Blvd 95616" and "route 9 12" are not pairs.
+     */
+    fun pairOf(text: String): Pair<Double, Double>? {
+        val m = PAIR.matchEntire(plainSpaces(text).trim()) ?: return null
         val lat = m.groupValues[1].toDoubleOrNull() ?: return null
         val lng = m.groupValues[2].toDoubleOrNull() ?: return null
         if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+        return lat to lng
+    }
+
+    /** Every space character (no-break, narrow, ideographic, tab) as a plain space. */
+    private fun plainSpaces(s: String): String = buildString(s.length) { for (c in s) append(if (c.isWhitespace()) ' ' else c) }
+
+    /** A BARE typed coordinate ("37.77, -122.42", "37.77 -122.42", also "geo:37.77,-122.42"),
+     *  so pasting coordinates into the search box drops a pin instead of running a text search.
+     *  Strict ([pairOf]): the whole string must be the pair (a street address with numbers stays
+     *  a search), both halves need a decimal point, and the values must be a plausible lat/lng.
+     *  Null otherwise. */
+    fun parseBareCoordinate(raw: String): MapLink? {
+        // A label after the pair ("37.77,-122.42(Ferry Building)") is what a geo: link's q=
+        // carries; a mail app's link can stop before its ")".
+        val text = plainSpaces(raw).trim().removePrefix("geo:").replace(LABEL_TAIL, "")
+        val (lat, lng) = pairOf(text) ?: return null
         return MapLink(lat = lat, lng = lng)
     }
     private val AT = Regex("""@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)""")
@@ -256,22 +273,28 @@ object MapLinkParser {
     private fun endpoint(value: String?): MapLink? {
         val v = value?.let { decode(it.replace('+', ' ')) }?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (v.lowercase() in HERE) return null
-        COORD.matchEntire(v)?.let {
-            val lat = it.groupValues[1].toDoubleOrNull() ?: return null
-            val lng = it.groupValues[2].toDoubleOrNull() ?: return null
-            if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
-            return MapLink(lat = lat, lng = lng)
-        }
+        pairOf(v)?.let { (lat, lng) -> return MapLink(lat = lat, lng = lng) }
         return MapLink(query = v)
+    }
+
+    /** The first pair written with a comma anywhere in [s], as the older links carry it. */
+    private fun findPair(s: String): Pair<Double, Double>? {
+        val m = COORD.find(s) ?: return null
+        val lat = m.groupValues[1].toDoubleOrNull() ?: return null
+        val lng = m.groupValues[2].toDoubleOrNull() ?: return null
+        return lat to lng
     }
 
     private val HERE = setOf("current location", "my location", "your location", "current+location")
 
     private fun parseGeo(raw: String): MapLink {
         val body = raw.substring(4) // after "geo:"
-        val coordPart = body.substringBefore("?")
-        var lat = COORD.find(coordPart)?.groupValues?.get(1)?.toDoubleOrNull()
-        var lng = COORD.find(coordPart)?.groupValues?.get(2)?.toDoubleOrNull()
+        // Decoded: a link built with a space after the comma carries it as %20.
+        val coordPart = decode(body.substringBefore("?"))
+        // The pair before any ";u=" or ";crs=" parameter.
+        val point = pairOf(coordPart.substringBefore(';')) ?: findPair(coordPart)
+        var lat = point?.first
+        var lng = point?.second
         if (lat == 0.0 && lng == 0.0) { lat = null; lng = null } // 0,0 = "no point, see ?q"
         // RFC-style zoom: geo:lat,lng?z=17 (1..21). Honored for the camera; junk is ignored.
         val zoom = queryParam(raw, "z")?.toDoubleOrNull()?.takeIf { it in 1.0..21.0 }
@@ -282,11 +305,14 @@ object MapLinkParser {
             // The label runs from the first "(" to the end, closed or not: a mail app's link can
             // stop before the ")", and a name can hold parentheses of its own.
             val label = q.substringAfter('(', "").removeSuffix(")").trim().takeIf { it.isNotEmpty() }
-            val qc = COORD.find(q)
+            // The pair before the label in any spacing ("37.77, -122.42 (Name)"), else a pair
+            // anywhere in it with a comma.
+            val qPair = pairOf(q.substringBefore('('))
+            val qc = qPair ?: findPair(q)
             if (qc != null && lat == null) {
-                return MapLink(query = label, lat = qc.groupValues[1].toDoubleOrNull(), lng = qc.groupValues[2].toDoubleOrNull(), zoom = zoom)
+                return MapLink(query = label, lat = qc.first, lng = qc.second, zoom = zoom)
             }
-            val text = label ?: q.takeUnless { COORD.matches(it.trim()) }
+            val text = label ?: q.takeUnless { qPair != null }
             return MapLink(query = text, lat = lat, lng = lng, zoom = zoom)
         }
         return MapLink(lat = lat, lng = lng, zoom = zoom)
@@ -332,11 +358,11 @@ object MapLinkParser {
         val pin = Regex("""!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)""").find(raw)
         // The older `ll=lat,lng` (embeds and other apps' links still send it) where nothing else
         // says where.
-        val ll = queryParam(raw, "ll")?.let { COORD.matchEntire(decode(it).trim()) }
+        val ll = queryParam(raw, "ll")?.let { pairOf(decode(it)) }
         val lat = pin?.groupValues?.get(1)?.toDoubleOrNull() ?: AT.find(raw)?.groupValues?.get(1)?.toDoubleOrNull()
-            ?: ll?.groupValues?.get(1)?.toDoubleOrNull()
+            ?: ll?.first
         val lng = pin?.groupValues?.get(2)?.toDoubleOrNull() ?: AT.find(raw)?.groupValues?.get(2)?.toDoubleOrNull()
-            ?: ll?.groupValues?.get(2)?.toDoubleOrNull()
+            ?: ll?.second
         // Google web links carry zoom after the @coords: /@38.5,-121.7,15z (sometimes fractional).
         val zoom = (Regex("""@-?\d{1,3}\.\d+,-?\d{1,3}\.\d+,(\d+(?:\.\d+)?)z""")
             .find(raw)?.groupValues?.get(1) ?: queryParam(raw, "z"))?.toDoubleOrNull()?.takeIf { it in 1.0..21.0 }
@@ -346,9 +372,7 @@ object MapLinkParser {
         val query = (place ?: search ?: q)?.let { decode(it.replace('+', ' ')) }?.takeIf { it.isNotBlank() }
         val featureId = FEATURE_ID.find(raw)?.groupValues?.get(1)
         // A query that's really coordinates → treat as a point.
-        query?.trim()?.let { COORD.matchEntire(it) }?.let {
-            return MapLink(lat = it.groupValues[1].toDoubleOrNull(), lng = it.groupValues[2].toDoubleOrNull(), zoom = zoom)
-        }
+        query?.let { pairOf(it) }?.let { (la, ln) -> return MapLink(lat = la, lng = ln, zoom = zoom) }
         val cid = queryParam(raw, "cid")?.takeIf { it.length in 1..24 && it.all(Char::isDigit) }
         return MapLink(query = query, lat = lat, lng = lng, zoom = zoom, featureId = featureId, cid = cid)
     }

@@ -209,8 +209,11 @@ cursor at the end.
 `search()` biases to the viewport center, or to your position before the map has one. The text
 first goes to the intent parser (below). If that declines, `runSearch` checks three shapes
 before searching. A pasted Google Maps address, such as a place or a trip planned on a desktop,
-opens the way the same link opens from another app. Pasted coordinates drop a pin. A pasted Google Maps share link opens the place it
-points to, imports a shared list as results with a Save offer, or imports a My Maps custom map.
+opens the way the same link opens from another app. Pasted coordinates drop a pin: two numbers
+with decimal points and a comma or spaces between them, optionally followed by a name in
+parentheses ("38.5449, -121.7405", "38.5449 -121.7405 (Davis)"). A pasted Google Maps share link
+opens the place it points to, imports a shared list as results with a Save offer, or imports a
+My Maps custom map.
 With Google off, list and custom map imports are refused, and a short link is resolved only
 while "Open shared Google Maps links" is on.
 
@@ -549,9 +552,10 @@ Photon knows names and addresses, not categories. Categories come from Vela's da
 A link that asks for directions opens the route chooser on its destination. `MapLinkParser`
 reads four shapes: `maps?saddr=..&daddr=..` (the last of several places is the destination),
 `maps/dir/?api=1&destination=..&origin=..&travelmode=..`, `maps/dir/A/B/`, and the
-`google.navigation:` intent. A coordinate becomes a pin with its address looked up. A name runs
-a search and takes the top hit. The link's travel mode applies to that trip only. A start within
-150 m of you, "Current Location" or a blank start means from here.
+`google.navigation:` intent. A coordinate, with a comma or a space between its numbers, becomes
+a pin with its address looked up. A name runs a search and takes the top hit. The link's travel
+mode applies to that trip only. A start within 150 m of you, "Current Location" or a blank start
+means from here.
 
 A Street View link opens Vela's own Street View at that spot, on the panorama the link names
 when it names one, facing the way the link looks. Google's web map, its documented

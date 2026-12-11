@@ -6345,8 +6345,11 @@ when the feature ids match. Two requests at most.
   joined (`Place.fullAddress`). A listing keeps its own address when the first part of that has
   a number (`hasStreetLine`); one without, an address Google files under a category, is joined
   too.
-- Typed coordinates drop a pin: `MapLinkParser.parseBareCoordinate` matches the whole string,
-  requires a decimal point in both halves and range-checks.
+- Typed coordinates drop a pin: `MapLinkParser.parseBareCoordinate` drops a label after the
+  pair (`(Name`, closed or not), then `MapLinkParser.pairOf` matches the whole string: two
+  numbers, each with a decimal point, separated by a comma with any spaces around it or by
+  spaces alone, and in range. Every space character counts as a space (a no-break space pasted
+  from mail). "1451 W Covell Blvd 95616", "route 9 12" and three numbers stay searches.
 
 #### Without Google, from a wide view
 
@@ -6557,6 +6560,10 @@ when the feature ids match. Two requests at most.
   runs from the first "(" to the end of `q`, closed or not, so a link cut off before its ")"
   still names the place. A pair with a label pasted into the search box
   (`37.77,-122.42(Name`, with or without a space) drops the pin.
+- Links read a pair with `pairOf` too: a `geo:` point after decoding (`geo:37.77,%20-122.42`)
+  and before any `;u=`, the part of `q=` before its label, a web link's `q=`, `ll=` and
+  `/search/`, and a directions link's ends. `37.77 -122.42` in any of them is a point, not a
+  search. A `q=` whose pair is inside other text still takes the first pair written with a comma.
 - A whole Google Maps address in the search box (`MapLinkParser.isMapsUrl`: one token on a
   Google host with a maps path) opens as that link, not as a text search.
 

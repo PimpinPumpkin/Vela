@@ -99,6 +99,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A name keeps Google's order of results, while kinds of places and chains list nearest first.
   "Pizza near Sacramento" searches Sacramento, and a city, a country, a postal code or an address
   shows alone, as on Google's site.
+- Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
+  two numbers.
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns.

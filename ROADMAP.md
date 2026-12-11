@@ -667,6 +667,8 @@ Each says what a check would look at. Take one off the list when it has been see
   estimate answers on a real pack.
 - A place's address takes Google's house number when the first fill had none: the race has not
   been reproduced.
+- Coordinates with a space after the comma or a space alone between them (#1123,
+  `MapLinkParser.pairOf`): typed, pasted from a mail app, and in a `geo:` link from another app.
 - Links: one that lands Vela in another app's task is handed to Vela's own
   (`MainActivity.handOffToOwnTask`; adb cannot start an activity for a result), and a `?cid=`
   link opens its place through a hidden page load (`WebCidResolver`, seen on an emulator).
