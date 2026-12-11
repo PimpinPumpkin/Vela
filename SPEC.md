@@ -12125,3 +12125,9 @@ composable calls and their arguments count. Content lambdas do not.
 | `docs/TRANSLATING.md` | Languages and translating |
 | `docs/dpad.md` | Use without a touchscreen |
 | `docs/ANDROID-AUTO.md` | Android Auto for users |
+
+A commit that changes `app/src/main/` or `core/src/main/` changes one of `README.md`,
+`FEATURES.md`, `SPEC.md`, `ROADMAP.md`, `PRIVACY.md` or a Markdown file under `docs/` too, or
+carries a `Docs: none (<why>)` line in its body. Tests, translations and files a tool writes do not
+count as code, and a commit whose subject starts with `Docs:` is skipped. `scripts/check-docs.sh`
+checks it in the pre-push hook and in `location-guard.yml`: a push fails, a pull request warns.
