@@ -45,8 +45,9 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
     private var lastTripKey = ""
     private var lastTripMs = 0L
     private var callbackSet = false
-    // The last width rule the turn card took, logged when it changes.
+    // The last width rule the turn card took, logged when it changes, and the per-step latch.
     private var lastNarrow: Boolean? = null
+    private val narrowLatch = ManeuverMapper.NarrowLatch()
     // The drive arrived: the arrival card, until Done here or on the phone, or a new drive.
     private var arrival: Arrival? = null
 
@@ -178,7 +179,8 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Lanes and the "then" step from the phone's speed-scaled distance (about 1 km at highway
         // speed), so the two cards in one car change together.
         val laneShow = app.vela.core.nav.TurnCard.laneShowM(deps.mapRenderer(carContext).shownSpeedMps())
-        val narrow = ManeuverMapper.narrowCue(mapDp)
+        // Keyed by identity: a route's equals would compare every point once a second.
+        val narrow = narrowLatch.of(System.identityHashCode(s.route) to System.identityHashCode(next), ManeuverMapper.narrowCue(mapDp))
         if (narrow != lastNarrow) {
             lastNarrow = narrow
             android.util.Log.i("VelaCar", "turn card for a $mapDp dp map leads with ${if (narrow) "the place" else "the sentence"}")

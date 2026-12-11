@@ -177,4 +177,21 @@ class CarCueTest {
         // Below car API 2 a narrow map still sends the street, alone.
         assertEquals("Elm St", ManeuverMapper.carStep(m, lanes = false, variants = false, narrow = true).cue.toString())
     }
+
+    @Test fun aStepsWidthRuleChangesOnceThenHolds() {
+        val latch = ManeuverMapper.NarrowLatch()
+        // A host whose card is as wide as its words: the long text narrows the map, the short one
+        // widens it. The card takes the short text once and keeps it for the step.
+        assertFalse(latch.of(1 to 1, want = false))
+        assertTrue(latch.of(1 to 1, want = true))
+        assertTrue(latch.of(1 to 1, want = false))
+        assertTrue(latch.of(1 to 1, want = true))
+        assertTrue(latch.of(1 to 1, want = false))
+        // The next step decides afresh.
+        assertFalse(latch.of(1 to 2, want = false))
+        // Split screen opened mid-step: the one change goes through.
+        assertTrue(latch.of(1 to 2, want = true))
+        // A new route is a new step too.
+        assertFalse(latch.of(2 to 2, want = false))
+    }
 }

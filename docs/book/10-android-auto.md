@@ -652,7 +652,9 @@ session's place list is not allowed on that display and crashes the app there.
   Covell Blvd" at 800 by 480 though the cue carried "W Covell Blvd" as one. A wider map keeps the
   sentence. Split screen keeps the map's surface full width and narrows its visible area, so the
   rule reads the visible area: 394 px at 800 by 480 and 414 px at 1280 by 720 in split screen,
-  754 to 834 px full width.
+  754 to 834 px full width. A step keeps the rule it started with, changed at most once: a host
+  whose card is as wide as its words narrows the map for the long text and widens it for the
+  short one, and the card would swap texts at every update.
 - The shorter texts (`TurnCard.carCueTexts`) still go along as variants from car API 2, for a
   host that picks the longest that fits. Depart and arrival keep the sentence, as on the phone,
   and so do roundabouts: the car's roundabout arrow does not show which exit. The cluster always

@@ -10761,7 +10761,10 @@ car does not gray Vela out while in gear.
   show the exit count. Each text is shorter than the one before, and a banned turn's note ends
   every one. On a map whose visible area is narrower than `NARROW_CUE_DP` (600 dp, `narrowCue`
   on `CarMapRenderer.visibleWidthDp`) the card and the "then" strip lead with the first text that names the place
-  (`CueTexts.forMap`), and the cue keeps the sentence when no text does. Beside media in split
+  (`CueTexts.forMap`), and the cue keeps the sentence when no text does. The rule a step takes is
+  decided when the step first shows and changes at most once while it stays (`NarrowLatch`): a
+  host that sizes its card to its words and leaves the card out of the visible area would
+  otherwise swap the texts at every update. Beside media in split
   screen the host draws the card one line high with the distance, and the Desktop Head Unit
   (Android Auto 17) truncates the first text instead of choosing a shorter variant: at 800 by
   480 in split screen 26 characters of cue fit after "0.9 mi". Split screen keeps the surface full

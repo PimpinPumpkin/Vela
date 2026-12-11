@@ -96,6 +96,32 @@ object ManeuverMapper {
      *  False while the width is not known yet (0). */
     fun narrowCue(widthDp: Int): Boolean = widthDp in 1 until NARROW_CUE_DP
 
+    /**
+     * The [narrowCue] rule a step's card takes: decided when the step first shows, then changed
+     * at most once while it stays. A host that sizes its card to the words and leaves the card out
+     * of the visible area narrows the map for the long text and widens it for the short one, and
+     * the card would swap texts at every update.
+     */
+    class NarrowLatch {
+        private var key: Any? = null
+        private var changed = false
+        var narrow = false
+            private set
+
+        /** The rule for the step [key] (a route and step index) when the map asks for [want]. */
+        fun of(key: Any?, want: Boolean): Boolean {
+            if (key != this.key) {
+                this.key = key
+                changed = false
+                narrow = want
+            } else if (want != narrow && !changed) {
+                changed = true
+                narrow = want
+            }
+            return narrow
+        }
+    }
+
     /** A car [Step] for the current maneuver: the short on-screen cue (`NavStrings.cue`, issue
      *  #851) with its street words abbreviated as on the phone's pill (`RoadNameShort`, issue #837),
      *  and the road name being entered. The host gives the cue two lines on the turn card and one
