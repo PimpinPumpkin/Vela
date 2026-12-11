@@ -30,7 +30,7 @@ exist nowhere else, so nothing may delete these releases
 | Offline routing | OpenStreetMap, through OsmAndMapCreator | `obf-regions`, `obf-manifest.json` | 90 days (`obf-us`, `obf-a`, `obf-b`), staged | Whole file, on Update |
 | Place packs (offline search) | OpenStreetMap | `poi-packs`, `poi-pack-manifest.json` | 30 days (`poi-a`, `poi-b`) | Row-level delta or the whole pack |
 | Road features (traffic lights, stop signs, crossings, speed humps, speed cameras) | OpenStreetMap | `road-features`, `road-features-manifest.json` | 30 days (`roads-a`, `roads-b`) | The file for the region you are in, again when `updatedAt` changes |
-| Station tables, behind the `osmStations` switch ([chapter 9](09-transit.md#stations-from-osm)) | OpenStreetMap | `osm-stations`, `osm-stations-manifest.json` | 90 days (`stations-a`, `stations-b`) | The file for the region whose transit stops you view, again when `updatedAt` changes |
+| Station tables, behind the `osmStations` switch ([chapter 9](09-transit.md#stations-from-osm)) | OpenStreetMap | `osm-stations`, `osm-stations-manifest.json` | 30 days, baked by the road features jobs from the same extract (`roads-a`, `roads-b`) | The file for the region whose transit stops you view, again when `updatedAt` changes |
 | Grid cells, a region in square pieces (0.5 degrees, larger for a big region) | OpenStreetMap and the region's places archive | `cells-<region>`, with `cells-manifest.json` on `grid-cells` | 30 days (`cells-us`, `cells-a`, `cells-b`) | The whole cell when `rev` is newer |
 | Surveillance cameras | DeFlock's camera nodes in OpenStreetMap | `flock-cameras`, `flock-manifest.json` | Its own cron, Mondays 08:17 UTC | At app start when `version` is newer |
 | Toll prices | Each toll road's published rate chart, and its lines from OpenStreetMap | `tolls`, `tolls-manifest.json` | Its own cron, Mondays 09:41 UTC (`tolls.yml`), published when it changed | At app start when the manifest has a newer version; a copy ships in the app |
@@ -211,8 +211,9 @@ has, so installed cells keep their ids. The clipping and cell-size rules are in
 
 ### How a manifest is published
 
-For places, basemap and grid cells the manifest is derived from the files on the release
-(`scripts/repair-places-manifest.sh`, `repair-basemap-manifest.sh`, `merge-cells-manifest.sh`).
+For places, basemap, grid cells and station tables the manifest is derived from the files on the
+release (`scripts/repair-places-manifest.sh`, `repair-basemap-manifest.sh`,
+`merge-cells-manifest.sh`, `repair-osm-stations-manifest.sh`).
 GitHub cancels a job that is pending in a concurrency group when a newer run joins, so a merge
 job that folded its own run's entries into the old manifest could be canceled after its archives
 were uploaded. The repair keeps the old row for an unchanged archive (the same size, and not

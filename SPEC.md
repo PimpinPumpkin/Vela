@@ -7765,7 +7765,7 @@ exists and shows one status line asking the user to download those regions again
 | World low-zoom basemap | `world-lowzoom.yml` | `basemap-tiles`, asset `basemap-world.pmtiles` | none (`WORLD_BASEMAP_URL`) | on dispatch | `basemap/world.pmtiles` |
 | Grid cells (7.6) | `grid-cells.yml`, `scripts/build-cells-region.sh` | `cells-<region>` | `cells-manifest.json` on `grid-cells` | 30 days | parts in `obf/`, `poipacks/`, `places/` |
 | Road features | `road-features.yml`, `scripts/build-road-features.sh`, `road_features_tsv.py` | `road-features` | `road-features-manifest.json` | 30 days | `filesDir/roadfeatures/` |
-| Station tables (8) | `osm-stations.yml`, `scripts/build-osm-stations.sh`, `osm_stations.py` | `osm-stations` | `osm-stations-manifest.json` | 90 days | `stations/`, while dial `osmStations` is on |
+| Station tables (8) | `road-features.yml` (with the road features), `scripts/build-osm-stations.sh`, `osm_stations.py` | `osm-stations` | `osm-stations-manifest.json`, derived from the release (`scripts/repair-osm-stations-manifest.sh`) | 30 days | `stations/` |
 | Building overlay | `building-overlays.yml`, `scripts/build-overlay-region.sh` | `building-overlays` | `building-overlay-manifest.json` | 90 days | `overlays/`, or streamed |
 | Address overlay | `address-overlays.yml`, `scripts/build-address-region.sh` | `address-overlays` | `address-overlay-manifest.json` | 90 days | streamed |
 | Maxspeed overlay | `maxspeed-overlays.yml`, `scripts/build-maxspeed-region.sh` | `maxspeed-overlays` | `maxspeed-overlay-manifest.json` | 90 days | streamed |
@@ -8251,9 +8251,9 @@ Its state is `state.json` on the `bake-conductor` release, and its run never fai
 (`everyHours`): a seventh of the places catalog every 24 h. Each of the seven slices is due 6.5 days
 after its own last dispatch (`slices` in the state), today's UTC weekday first, then the longest
 wait, so a day the conductor missed is caught up at the next free hour (`due_slice`). Place
-packs, road features, basemap and grid cells every 30 days; routing files, buildings, addresses,
-maxspeed and station tables every 90 days. ALPR cameras keep their own weekly cron, and UK fuel prices their own
-hourly one (5.8): that job fetches one small file and spends no API request while its source is
+packs, road features (and the station tables they carry), basemap and grid cells every 30 days;
+routing files, buildings, addresses and maxspeed every 90 days. ALPR cameras keep their own weekly
+cron, and UK fuel prices their own hourly one (5.8): that job fetches one small file and spends no API request while its source is
 unchanged.
 
 The routing bake merges into `obf-manifest-staging.json` (`staging=true`), which the app never
@@ -8839,10 +8839,14 @@ Built behind dial `osmStations` (off by default). The rules above guess which fe
 one station from names, distances and codes. With the dial on and a station table for the view,
 OpenStreetMap's own station objects decide.
 
-- The table (`scripts/osm_stations.py`, format in its header) is baked per catalog region from
-  the region's extract (`scripts/fetch-pbf.sh`) by `osm-stations.yml`
-  (`scripts/build-osm-stations.sh`), conductor jobs `stations-a` and `stations-b` every 90 days,
-  onto the `osm-stations` release with `osm-stations-manifest.json`. A row is a station object
+- The table (`scripts/osm_stations.py`, format in its header) is baked per catalog region by
+  `scripts/build-osm-stations.sh` inside each region job of `road-features.yml` (conductor jobs
+  `roads-a` and `roads-b`, every 30 days), from the extract that job has already fetched
+  (`scripts/fetch-pbf.sh`), and uploaded to the `osm-stations` release. A region whose table
+  fails gets a `::warning::` and its road features still publish. The merge job derives
+  `osm-stations-manifest.json` from the tables on the release
+  (`scripts/repair-osm-stations-manifest.sh`): size and `updatedAt` from the release asset, the
+  name from the catalog, the bounds and count from the region job. A row is a station object
   (`railway=station` or `halt`; `station=subway`, `light_rail`, `monorail` or `funicular`;
   `public_transport=station` with a rail, metro or tram mode; never a bus or ferry station), or
   a `public_transport=stop_area` with rail, metro or tram stops and no station object (a tram

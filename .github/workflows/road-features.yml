@@ -3,6 +3,11 @@
 # `road-features` release. The app downloads the small file for the region it is in instead of
 # querying the public Overpass servers per viewport and per drive (issue #304). Same matrix +
 # merge shape as poi-packs.yml; same catalog (tools/routing-regions.json).
+#
+# Each region job also builds the region's STATION TABLE from the same extract and uploads it to
+# the `osm-stations` release (scripts/build-osm-stations.sh, SPEC 8, Stations from OSM). A station
+# table that fails is a warning: the region's road features still publish. The merge job derives
+# osm-stations-manifest.json from the files on that release.
 name: Build road features
 
 on:
@@ -34,7 +39,7 @@ on:
         default: ""
 
 permissions:
-  contents: write # create/upload assets on the road-features release
+  contents: write # create/upload assets on the road-features and osm-stations releases
 
 # Serialize runs so two dispatches never race their merge jobs against road-features-manifest.json.
 concurrency:
@@ -85,7 +90,7 @@ jobs:
           if [ "$n" -gt 256 ]; then echo "::error::$n regions > 256 matrix cap — pick a smaller group or ids"; exit 1; fi
           echo "matrix={\"include\":$sel}" >> "$GITHUB_OUTPUT"
           echo "count=$n" >> "$GITHUB_OUTPUT"
-      - name: Ensure the catalog release exists
+      - name: Ensure the catalog releases exist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -97,6 +102,13 @@ jobs:
                 --notes "Baked per-region road features (traffic lights, stop signs, level crossings, speed humps, speed cameras) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
           }
           gh_retry ensure_release
+          ensure_stations_release() {
+            gh release view osm-stations --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+              gh release create osm-stations --repo "$GITHUB_REPOSITORY" --prerelease \
+                --title "Station tables" \
+                --notes "Baked per-region station tables (railway, metro, light rail and tram stations with their names, codes and outlines) from OpenStreetMap (ODbL) for on-device use. INFRA release - do not delete."
+          }
+          gh_retry ensure_stations_release
 
   build:
     needs: prep
@@ -109,18 +121,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y osmium-tool jq python3
-      - name: Build ${{ matrix.id }} + upload file + emit entry
+      - name: Build ${{ matrix.id }} + upload files + emit entries
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VELA_REPO: ${{ github.repository }}
           MANIFEST_MODE: emit
           ENTRY_OUT: ${{ matrix.id }}.json
+          STATIONS_ENTRY_OUT: stations-${{ matrix.id }}.json
+          STATIONS_RELEASE_READY: "1" # the prep job made the osm-stations release
         run: bash scripts/build-road-features.sh "${{ matrix.id }}" "${{ matrix.name }}" "${{ matrix.pbf_url }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: entry-${{ matrix.id }}
           path: ${{ matrix.id }}.json
           retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stations-${{ matrix.id }}
+          path: stations-${{ matrix.id }}.json
+          retention-days: 1
+          if-no-files-found: ignore # the region's station table failed; its warning is in the log
 
   merge:
     needs: build
@@ -145,3 +165,19 @@ jobs:
           if [ ${#files[@]} -eq 0 ]; then echo "no region entries were built — nothing to merge"; exit 0; fi
           echo "merging ${#files[@]} entr(y/ies)"
           bash scripts/merge-road-features-manifest.sh entries
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: stations-entries
+          pattern: stations-*
+          merge-multiple: true
+      - name: Derive osm-stations-manifest.json from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VELA_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          files=(stations-entries/*.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "no station table was built, nothing to derive"; exit 0; fi
+          # The manifest is derived from the release, so the next run rebuilds what this one missed.
+          bash scripts/repair-osm-stations-manifest.sh stations-entries \
+            || echo "::warning::the station tables manifest was not rebuilt; the next road features run derives it again"

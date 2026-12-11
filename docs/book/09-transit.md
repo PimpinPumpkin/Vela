@@ -328,11 +328,12 @@ names, folds St Pancras into the Underground's King's Cross St Pancras. OpenStre
 object per station, and those rarely change, so behind the `osmStations` dial (off by default)
 the map groups stops by them.
 
-A bake turns each catalog region's extract into a small station table: every railway, metro,
-light rail and tram station with its names in every language OSM has, the codes feeds put in
-their stop ids (UIC numbers, German and Austrian DHIDs, British NaPTAN codes, Amtrak's and
-WMATA's station codes), and an outline made of the station and the platforms of its stop area.
-Greater London's is 37 KB for 670 stations. The phone downloads the table of the region it is
+The road features bake turns each catalog region's extract, which it downloads anyway, into a
+small station table as well: every railway, metro, light rail and tram station with its names in
+every language OSM has, the codes feeds put in their stop ids (UIC numbers, German and Austrian
+DHIDs, British NaPTAN codes, Amtrak's and WMATA's station codes), and an outline made of the
+station and the platforms of its stop area. Greater London's is 37 KB for 670 stations, and a
+region whose table fails still gets its road features. The phone downloads the table of the region it is
 looking at, the first time the stop icons need it.
 
 Each station stop then looks for its OSM station: first by a code it shares, then by an outline

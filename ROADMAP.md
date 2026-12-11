@@ -385,10 +385,10 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   83 saved boxes against tables baked locally for nine regions: München Hbf's U-Bahn, Prague's
   metro, New Jersey Transit at 30th Street and MARC at the District of Columbia's Union Station
   join their stations, and no feed link can fold St Pancras into another station. Waits on:
-  - The first bake: `osm-stations.yml` has never run, so the `osm-stations` release and its
-    manifest do not exist and the switch has nothing to download. The conductor starts it once
-    the schedule entries (`stations-a`, `stations-b`, every 90 days) are on main; a first run for
-    a few regions can be dispatched by hand.
+  - The first bake: the road features jobs (`roads-a`, `roads-b`) build the tables once this is
+    on main, so until their next run the `osm-stations` release and its manifest do not exist and
+    the switch has nothing to download. A run of `road-features.yml` for a few regions can be
+    dispatched by hand.
   - A look on a phone with the switch on in London, Paris, Berlin, München, Prague, the District of
     Columbia and Philadelphia: the icons, their names and their boards.
   - Decisions: whether a tram stop OSM names for its station joins it (Alexanderplatz, Prague's
