@@ -1470,6 +1470,7 @@
     <string name="settings_keep_updating_hint">In 2027, Android will start blocking updates of apps like Vela unless a setting in Developer options is on.</string>
     <string name="settings_keep_updating_dev_options">Open Developer options</string>
     <string name="settings_keep_updating_dev_off">Turn on Developer options</string>
+    <string name="settings_keep_updating_not_needed">Nothing to do on this phone. It doesn\'t block updates of apps like Vela.</string>
     <string name="settings_keep_updating_build_number">Tap Build number seven times to turn on Developer options.</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>

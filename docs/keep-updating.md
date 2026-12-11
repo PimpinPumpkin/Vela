@@ -9,7 +9,8 @@ This page shows how to turn the setting on, so that Vela keeps updating however 
 
 - Most phones sold with Google Play get the check. Vela shows a notice once on a phone that has
   Google's verifier.
-- GrapheneOS and LineageOS ship without Google's verifier, so nothing changes there.
+- GrapheneOS and LineageOS ship without Google's verifier, so nothing changes there. On such a
+  phone, Settings > About > Keep Vela updating is grayed and says there is nothing to do.
 - An install from a computer with adb is never checked.
 
 ## When it starts

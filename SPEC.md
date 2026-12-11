@@ -11730,7 +11730,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
 | `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
 | `keepUpdatingNoticeFrom` | 20822 (2027-01-04) | 20454 to 22279 (2026-01-01 to 2030-12-31) | remote+adb | `KeepUpdating.kt` | the first day, in days since 1970-01-01 on the phone's calendar, that the "Keep Vela updating" notice shows while `keepUpdatingNotice` is unset (15, Keep Vela updating) |
-| `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test (15, Keep Vela updating) |
+| `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test, and Settings > About's row as on a phone that checks (15, Keep Vela updating) |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |
@@ -12371,8 +12371,13 @@ up-front notice also waits for its date; the not-installed message and the About
 - Settings > About > Keep Vela updating, on every phone: the row opens the guide; the button opens
   `ACTION_APPLICATION_DEVELOPMENT_SETTINGS`, or while Developer options is off
   (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`, read again on resume)
-  `ACTION_DEVICE_INFO_SETTINGS` with a toast to tap Build number seven times.
-- `keepUpdatingShow` (adb) forces either prompt for testing.
+  `ACTION_DEVICE_INFO_SETTINGS` with a toast to tap Build number seven times. On a phone that will
+  not check (`KeepUpdating.neverChecks`, pure: Play services is not a system app and the platform
+  names no verification service; read off the main thread) the title is grayed, the hint says
+  there is nothing to do, and there is no button. A phone with Play in its system is not counted
+  out without the verifier, which a Play update can install. Developer options being on does not
+  gray it: the switch inside it cannot be read.
+- `keepUpdatingShow` (adb) forces either prompt for testing, and the About row as on a phone that checks.
 
 #### F-Droid and GitHub Pages
 

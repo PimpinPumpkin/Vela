@@ -55,6 +55,14 @@ object KeepUpdating {
     fun applicable(platform: Boolean?, verifierInstalled: Boolean, play: PlayServices): Boolean =
         platform ?: (verifierInstalled && play == PlayServices.SYSTEM)
 
+    /**
+     * This phone will not check, so Settings > About says there is nothing to do: Play services is
+     * not part of the system (none, or GrapheneOS's sandboxed Play) and the platform names no
+     * verification service. A phone with Play in its system is never counted out, verifier or not:
+     * Google can install the verifier on it with a Play update.
+     */
+    fun neverChecks(platform: Boolean?, play: PlayServices): Boolean = platform != true && play != PlayServices.SYSTEM
+
     /** An update handed to the installer ([handedOff], a legacy code, 0 for none) is newer than
      *  the build that is running ([running], a legacy code): it did not install. A block and a
      *  cancel look the same from here. */
@@ -143,18 +151,26 @@ object KeepUpdating {
 
     fun readApplicable(context: Context): Boolean {
         val pm = context.packageManager
-        val platform: Boolean? = if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+        val verifier = appInfo(pm, VERIFIER_PACKAGE)
+        return applicable(readPlatform(pm), verifierInstalled = verifier != null && verifier.enabled, play = readPlay(pm))
+    }
+
+    /** [neverChecks] for this phone. Package manager calls: run off the main thread. */
+    fun readNeverChecks(context: Context): Boolean {
+        val pm = context.packageManager
+        return neverChecks(readPlatform(pm), readPlay(pm))
+    }
+
+    private fun readPlatform(pm: PackageManager): Boolean? =
+        if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
             runCatching { pm.packageInstaller.developerVerificationServiceProvider != null }.getOrNull()
         } else {
             null
         }
-        val verifier = appInfo(pm, VERIFIER_PACKAGE)
+
+    private fun readPlay(pm: PackageManager): PlayServices {
         val gms = appInfo(pm, PLAY_SERVICES_PACKAGE)
-        return applicable(
-            platform,
-            verifierInstalled = verifier != null && verifier.enabled,
-            play = PlayServices.of(gms != null, gms != null && (gms.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
-        )
+        return PlayServices.of(gms != null, gms != null && (gms.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
     }
 
     /** The notice was put on screen now. */

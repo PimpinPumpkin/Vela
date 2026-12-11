@@ -22,6 +22,17 @@ class KeepUpdatingTest {
         assertFalse(KeepUpdating.applicable(null, verifierInstalled = true, play = PlayServices.NONE))
     }
 
+    @Test fun `only a phone without Play in its system is counted out`() {
+        assertTrue(KeepUpdating.neverChecks(null, PlayServices.SANDBOXED))
+        assertTrue(KeepUpdating.neverChecks(null, PlayServices.NONE))
+        assertTrue(KeepUpdating.neverChecks(false, PlayServices.SANDBOXED))
+        // A stock phone can get the verifier with a Play update, so it is never counted out.
+        assertFalse(KeepUpdating.neverChecks(null, PlayServices.SYSTEM))
+        assertFalse(KeepUpdating.neverChecks(false, PlayServices.SYSTEM))
+        // Android names a verification service: it checks, whatever Play is.
+        assertFalse(KeepUpdating.neverChecks(true, PlayServices.NONE))
+    }
+
     @Test fun `an update handed off and not running did not install`() {
         assertTrue(KeepUpdating.didNotInstall(handedOff = 5236, running = 5222))
         assertFalse(KeepUpdating.didNotInstall(handedOff = 5236, running = 5236))

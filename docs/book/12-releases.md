@@ -245,7 +245,8 @@ Vela cannot read that setting, so it works from what it can see:
   canceled install looks the same, so the message says "if Android blocked it".
 
 Settings > About > Keep Vela updating opens the guide (`docs/keep-updating.md`) and Developer
-options, or the device info page while Developer options is off. The rules are in
+options, or the device info page while Developer options is off. On a phone that does not check,
+such as GrapheneOS, the row is grayed and says there is nothing to do. The rules are in
 [SPEC 15, Keep Vela updating](../../SPEC.md#keep-vela-updating).
 
 ### What's new
