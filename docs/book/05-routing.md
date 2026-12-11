@@ -195,8 +195,10 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
   there, Vela adds the turn.
 - OSRM reads a rename's direction at the node, so a street that turns a corner into another can
   come out "straight" and go unsaid. A rename where its line turns 60 degrees or more within
-  10 m is said as a turn. A nameless slip lane followed by "straight onto" a street is one turn
-  onto that street, as Google says it.
+  10 m is said as a turn, when another road the car may take meets it there. Where no other road
+  does, the road only bends and takes a new name, and it stays a rename: Google writes "X turns
+  slightly left and becomes Y" and says no turn. A nameless slip lane followed by "straight onto"
+  a street is one turn onto that street, as Google says it.
 - OSRM counts a street as one name when only a compass word at its start or end changes ("West
   Covell Boulevard" to "East Covell Boulevard"), and where that street bends at a junction it
   can say "continue slight left". When the line turns less than 45 degrees there, no road the
@@ -210,7 +212,9 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
   junction. Where one the car may take goes on near straight ahead, it says "Keep left to stay on
   Russell Boulevard", or "Keep right toward" the sign when there is one; where the street only
   curves it says nothing; and with no list to read it keeps the step. Bicycle and foot routes keep
-  it silent.
+  it silent. A car step onto a road of another name is read the same way: a slight bend with
+  nothing going on ahead is Google's "Continue onto X" and is not said, and a turn where no other
+  road meets the path is the road's own bend and is not said either.
 - The open map draws a turn lane as a way of its own, which splits one turn in two: "Turn slight
   left", then "Turn left" onto the street. The pair is said as one turn when the lane is short
   and leaves the road gently. A left into a parking lot through a median's turn pocket is one

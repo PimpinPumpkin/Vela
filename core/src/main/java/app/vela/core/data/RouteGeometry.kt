@@ -425,6 +425,9 @@ object RouteGeometry {
         val dur = r["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
         val cum by lazy { app.vela.core.nav.RouteProjection.cumulative(poly) }
         var along = 0.0 // where the step sits on the line: the steps of every leg tile it in order
+        // Steps at a node where no other road the car may take meets the route: a rename there is
+        // the road's own bend ([bentRenames]).
+        val curveOnly = HashSet<LatLng>()
         val raw = (r["legs"]?.jsonArray ?: return null).flatMap { leg ->
             val steps: List<JsonObject> =
                 leg.jsonObject["steps"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
@@ -438,6 +441,9 @@ object RouteGeometry {
                 val prevRef = app.vela.core.nav.signedRefList(steps.getOrNull(i - 1)?.get("ref")?.jsonPrimitive?.contentOrNull)
                 osrmStep(s, geoms[i], prevRef, steps.getOrNull(i - 1)) { cornerAt(poly, cum, here) }
                     ?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m }
+                    ?.also { m ->
+                        if (junctionRoads(s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject)?.isEmpty() == true) curveOnly += m.location
+                    }
             }
         }
         // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
@@ -462,7 +468,7 @@ object RouteGeometry {
                 maneuvers += foldVia(prev, m)
             }
         }
-        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers)))))))))
+        val consolidated = lanesToNextFork(exitTowardNext(stayOnForks(foldTurnLanes(poly, rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(bentRenames(poly, maneuvers, curveOnly)))))))))
         maneuvers.clear(); maneuvers.addAll(consolidated)
         if (maneuvers.size < 2) return null
         return Route(
@@ -696,10 +702,13 @@ object RouteGeometry {
      * becomes 2nd Street" round a 90 degree corner) came out as a silent rename while Google says
      * "Turn left onto 2nd St", and a left from one street onto another read "straight" and went
      * unsaid. Measured on [poly], which the steps tile, as the most the line turns within
-     * [RENAME_TURN_REACH_M] of the step. A curve that keeps its name stays silent.
+     * [RENAME_TURN_REACH_M] of the step. A curve that keeps its name stays silent, and so does a
+     * rename at a node no other road meets, whichever way it runs ([curveOnly], from the step's
+     * intersection; dial `renameCurveOnly`): there Google writes "X turns left and becomes Y".
      */
-    internal fun bentRenames(poly: List<LatLng>, list: List<Maneuver>): List<Maneuver> {
+    internal fun bentRenames(poly: List<LatLng>, list: List<Maneuver>, curveOnly: Set<LatLng> = emptySet()): List<Maneuver> {
         if (poly.size < 2 || list.size < 3) return list
+        val curveQuiet = renameCurveOnly()
         val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
         val total = cum.last()
         var along = 0.0
@@ -711,6 +720,10 @@ object RouteGeometry {
             if (i == 0 || i == list.lastIndex || m.type != ManeuverType.CONTINUE || road.isNullOrBlank() || prev == null ||
                 app.vela.core.model.continueHasGenuineFork(m.lanes) || here < RENAME_TURN_REACH_M || here > total - RENAME_TURN_REACH_M ||
                 road.equals(prev.road ?: prev.ref, ignoreCase = true)) return@mapIndexed m
+            // No other road meets it there: the road bends and takes another name, which Google
+            // writes "X turns left and becomes Y" and does not say as a turn.
+            // A ramp's end (an unnamed step before) keeps its turn.
+            if (curveQuiet && m.location in curveOnly && (prev.road ?: prev.ref) != null) return@mapIndexed m
             val bend = cornerAt(poly, cum, here) ?: return@mapIndexed m
             if (kotlin.math.abs(bend) < RENAME_TURN_DEG) return@mapIndexed m
             val sharp = kotlin.math.abs(bend) >= RENAME_SHARP_DEG
@@ -1795,6 +1808,31 @@ object RouteGeometry {
         "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest",
         "n", "s", "e", "w", "ne", "nw", "se", "sw",
     )
+
+    /** The headings, away from the junction, of the roads at a step's node other than the route's
+     *  way in and way out, whichever way they run (a one-way street toward the node is one), from
+     *  OSRM's `intersections[0]`: empty where the road only bends there. Null with no bearings or
+     *  no way in or out. */
+    internal fun junctionRoads(ix: JsonObject?): List<Double>? {
+        val bearings = ix?.get("bearings")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull ?: return null } ?: return null
+        val inAt = ix["in"]?.jsonPrimitive?.intOrNull ?: return null
+        val outAt = ix["out"]?.jsonPrimitive?.intOrNull ?: return null
+        if (inAt !in bearings.indices || outAt !in bearings.indices) return null
+        return bearings.indices.filter { k -> k != inAt && k != outAt }.map { bearings[it] }
+    }
+
+    /** Dial `renameCurveOnly` (on): a rename where no other road meets the route stays a rename,
+     *  however the road bends there ([bentRenames], `ValhallaRouter.carRenameBend`). */
+    internal fun renameCurveOnly(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("renameCurveOnly", 1.0) >= 0.5
+
+    /** Dial `renameSlightQuiet` (on): the map matcher's slight bend onto a road of another name,
+     *  with no road going on ahead, is a rename (`ValhallaRouter.carRenameBend`). */
+    internal fun renameSlightQuiet(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("renameSlightQuiet", 1.0) >= 0.5
+
+    /** Dial `renameSlightMaxDeg` ([CURVE_QUIET_DEG], 10 to 59): the most a slight bend onto a road of
+     *  another name may turn and still be a rename. Under [RENAME_TURN_DEG]. */
+    internal fun renameSlightMaxDeg(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("renameSlightMaxDeg", CURVE_QUIET_DEG).coerceIn(10.0, 59.0)
 
     /** Whether a road the car may enter, other than the route's, leaves the step's junction within
      *  [RIVAL_AHEAD_DEG] of straight on, or within [RIVAL_RATIO] times the route's own angle off

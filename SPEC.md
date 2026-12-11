@@ -1344,7 +1344,10 @@ Related corrections:
 - Unsaid turns (`withUnsaidTurns`): the matcher treats staying on a numbered route through a
   corner as going straight. Where the matched line turns `UNSAID_BEND_DEG` (60) or more with no
   step within `UNSAID_NEAR_M` (50 m), and the street name `UNSAID_SIDE_M` (45 m) before differs
-  from the one after, a turn is inserted and named by the same rule.
+  from the one after, a turn is inserted and named by the same rule. Not where a named street
+  bends into another and no other road for cars meets the corner within `ROADS_NEAR_M` (20 m),
+  whichever way it runs (`roadsNear`, dial `renameCurveOnly`): that is the road taking its new
+  name. An unnamed side (a ramp's end bending onto a street) keeps the turn.
 - Roundabouts: the enter step takes the exit step's street. The ring's own name is never said.
 - A turn that keeps the street the car is already on is said without the name, "Turn right":
   "onto X" says the street changes. The step keeps its `road`. The street the car is on, for
@@ -1853,8 +1856,22 @@ no steps.
   street that turns a corner into another came out "straight" or "slight" and went unsaid. A
   road that keeps its name round a bend, or changes it and curves 30 m on, stays silent. On the
   54 stored Google lines it adds the Davis corner Google words "Turn left onto 2nd St" and, on
-  OSRM's own route, a left from one street onto another in Boston, and nothing else.
-  `RenameCornerTest`.
+  OSRM's own route, a left from one street onto another in Boston, and nothing else. A rename at a
+  node no other road meets, whichever way it runs (`intersections[0]` with bearings and nothing
+  but the ways in and out, `junctionRoads`), stays a rename however the line bends: the road only
+  bends there, and Google writes "X turns slightly left and becomes Y" with no turn. A node with
+  no bearings, or a step after an unnamed one (a ramp's end), keeps the turn. Dial
+  `renameCurveOnly`. `RenameCornerTest`.
+- The map matcher's car steps onto a road of another name (`ValhallaRouter.carRenameBend`), read
+  the same way: a slight bend (types 9 and 16) under `renameSlightMaxDeg` (`CURVE_QUIET_DEG`, 45)
+  by its `bearing_before` and `bearing_after`, where no road the car may enter goes on ahead
+  (`NameCheck.rivalAhead` false, the same test as `carSlight`), is a rename, Google's "Continue
+  onto X" (dial `renameSlightQuiet`). A turn (types 10, 11, 14 and 15) where no other road for
+  cars meets the path, whichever way it runs, at its node or at any node within `ROADS_NEAR_M`
+  (20 m) before or after it (`NameCheck.roadsAt` empty: `driveability` other than `none`), is a
+  rename too (dial `renameCurveOnly`): a name can change a few meters past the crossing. Both
+  apply only from a step that names its road: a ramp's unnamed end keeps its turn. A node that cannot be read keeps the turn.
+  `RenameBendTest`.
 - `RouteGeometry.curveSaid`: a "continue" with a slight modifier where the street only curves is
   made a "new name", folded silently into the step before with its rename kept. OSRM's car
   profile counts names that differ only by a compass word as one name (its suffix list), so at a
@@ -11469,6 +11486,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
 | `quickZoomPerHeight` | 4 | 1 to 10 | remote+adb | `MapZoomGestures.kt` | one-finger zoom levels per map height of drag |
 | `recheckSec` | 120 (`RECHECK_INTERVAL_MS`) | 60 to 600 | remote+adb | `RecheckDials.kt` | a drive's re-check interval before its 25% spread (4.6) |
+| `renameCurveOnly` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | a rename, or the map matcher's turn onto a road of another name, at a node no other road the car may enter meets stays a silent rename however the road bends (4.2); 0 says it as a turn again |
+| `renameSlightMaxDeg` | 45 | 10 to 59 | remote+adb | `RouteGeometry.kt` | the most that slight bend may turn and still be a rename (4.2) |
+| `renameSlightQuiet` | 1 | switch | remote+adb | `RouteGeometry.kt`, `ValhallaRouter.kt` | the map matcher's slight bend onto a road of another name, with no road going on ahead, is a silent rename (4.2); 0 says "Turn slight left onto" |
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
