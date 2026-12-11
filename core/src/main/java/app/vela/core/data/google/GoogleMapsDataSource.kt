@@ -353,7 +353,7 @@ class GoogleMapsDataSource @Inject constructor(
                 "",
             )
         }
-        SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped)
+        SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName)
     }
 
     /** Google answers a business NAME with one focused branch wherever the map is, and lists only

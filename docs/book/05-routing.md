@@ -48,7 +48,9 @@ Transit directions are [chapter 9](09-transit.md).
 
 A planning request asks Google and the open router at the same time, each up to three times with
 a short jittered backoff. Google's tries and backoff are remote dials, and Google is not asked
-again once it refuses ([chapter 7](07-talking-to-google.md)). The line you drive is Google's top
+again once it refuses. A reply of HTTP 400, which Google gives a session cookie it can no longer
+read, starts a new Google session and is asked once more
+([chapter 7](07-talking-to-google.md)). The line you drive is Google's top
 route, because Google knows about closures and traffic and the open router does not. The steps
 come from open data. `GoogleMapsDataSource.directions` runs the request and `HybridRoute` joins
 the pieces (`hybridOn`). A Google alternate you pick and each leg of a trip with stops are built
@@ -109,53 +111,21 @@ Where Google's line leaves the open route, the steps come from the first of thes
 1. A map match. The stretch goes to Valhalla (`ValhallaRouter.matchWithEdges`), which snaps the
    line onto the road network and returns the steps of the roads it matched: street names, exit
    numbers, sign text. Valhalla also returns a confident route for a line that is on no road,
-   so the answer is kept only if it stays within `MATCH_OFF_M` (22 m) of Google's line and the
-   two lengths agree within 6%. The first and last 150 m of a trip are not compared, since a
+   so the answer is kept only if it stays close to Google's line: no run longer than 380 m, and
+   no more than 8% of the line in all, more than `MATCH_OFF_M` (22 m) from it, and the two
+   lengths within 6% of each other. The first and last 150 m of a trip are not compared, since a
    line often loops out of a parking lot. Where a kept match strays for a short way, the turns
    are read from the corners of Google's line, without names. OSRM's own matching on the public
-   server takes 10 coordinates at most, so it cannot do this.
+   server takes 10 coordinates at most, so it cannot do this. A stretch over 180 km is not sent
+   to the matcher, whose server refuses 200 km.
 2. The map tiles. `LineNamer` in strict mode takes the turns from the bends of Google's line and
-   the names from the tiles, as described below.
+   the names from the tiles ([Naming from the map tiles](#naming-from-the-map-tiles), below).
 3. The bends alone: "Turn right".
 
 Tiles come second because, on 90 test routes, naming from the tiles alone put a wrong name on
 1.4% of named turns and left about a quarter bare, and no threshold setting reached zero. With
 the match first, a study against known steps gave 615 of 648 named turns the same name, 25 no
 name and 1 a different name.
-
-In strict mode a turn gets a street's name only when the street is within `STRICT_MAX_OFF_M`
-(12 m), no street with another name is about as close, and the line stays on it for
-`STRICT_RUN_M` (60 m).
-
-Highway steps come from the link roads (`ramp=1` in the tiles' `transportation` layer), each said
-once, the way Organic Maps and OsmAnd read junctions: the exit where the line leaves the highway,
-even with no bend there, nothing along the ramp or where it merges, and a plain turn where it
-ends at a street. A turn straight onto a highway at an intersection says "Turn left onto" it, and
-a gentle bend on a highway with no road leaving it says nothing. An exit takes the route number
-of the road it leads to, never that of the highway it leaves, whose lanes it runs beside at
-first.
-
-The tiles carry no exit numbers or signs, so an exit takes them from Google's own exit at the
-same place ("Take exit 4A toward I-5 N: Redding"), along with the side it leaves on. Google's
-reply holds every step at its exact point, also the ones its short step list leaves out. Where
-Google gives no side, the side is the one the line first moves 3 m off the highway to, which
-holds for a lane that runs on beside the highway and for a loop that turns 270 degrees. Where the
-tiles miss an exit, Google's is said. A roundabout named for its place ("At Gatwick Interchange,
-take the 2nd exit") and the way out of a parking lot are not exits. Where one freeway hands over to another with no link road
-in the map and too little bend for a turn, Google's keep or slight turn there is said as a keep,
-when the tiles show the highway's name or number changing across it and have no step of their
-own within 150 m.
-
-A turn the tiles leave bare, such as the short middle of a jog through a street grid, takes the
-street of Google's own step at the same corner when that step turns the same way. A bare slight
-bend on what the tiles read as one street, with no step of Google's near it, is a curve and is
-not said. A street that curves on its own line and then crosses straight on into a new name is
-read the same way as a curve that keeps its name: under 70 degrees it is not a turn, and the new
-name is a rename. Google's directions give no step there either. Every test that could make the
-bend a real choice must pass, or the bend is said: no street meets the curve, Google has no turn
-there, the line goes straight on for 64 m after, the two roads meet end to end, and neither is a
-highway. On the 46 stored lines no step changes. The tests are in
-[SPEC 4.2](../../SPEC.md#linenamer).
 
 Valhalla returns no lane arrows. For a matched stretch, `laneDetail` asks the open router to
 drive the matched path. It takes the open router's steps when the two paths agree to within
@@ -178,6 +148,60 @@ the deadline, with any stretch bare, or with a match whose road pieces did not c
 short of names, and the drive asks for it again
 ([chapter 4](04-navigation.md#traffic-rechecks-and-faster-routes)).
 
+### Naming from the map tiles
+
+`LineNamer` reads Google's line every 8 m against the street lines in the map tiles. A turn is a
+peak in the change of heading across 32 m either side, of 35 degrees or more: under 55 degrees a
+slight turn, from 135 sharp, from 165 a U-turn. Each point takes the name of the nearest street
+that runs the line's way, within 30 m in a car or 25 m on foot. A turn is said where the name
+changes across it or the line bends 70 degrees or more. A name change with no turn is a rename:
+the road pill shows the new name and the voice says nothing. A bend of 70 degrees or more that
+keeps the name is a corner of that road, "Turn left to stay on" it. In a car, paths, cycleways,
+rail lines and busways never name the line. Naming a whole route needs 60% of the line named
+(50% on foot), or the result is dropped; strict mode, used on stretches, is never dropped for
+that.
+
+In strict mode a turn gets a street's name only when the street is within `STRICT_MAX_OFF_M`
+(12 m), no street with another name is about as close, and the line stays on it for
+`STRICT_RUN_M` (60 m).
+
+Highway steps come from the link roads (`ramp=1` in the tiles' `transportation` layer), each said
+once, the way Organic Maps and OsmAnd read junctions: the exit where the line leaves the highway,
+even with no bend there, nothing along the ramp or where it merges, and a plain turn where it
+ends at a street. A turn straight onto a highway at an intersection says "Turn left onto" it, and
+a gentle bend on a highway with no road leaving it says nothing. A link that leaves a highway and
+joins the same highway again (express and local lanes) is a keep, "Keep right to stay on" it. An
+exit takes the route number of the road it leads to, never that of the highway it leaves, whose
+lanes it runs beside at first. Two plain turns the same way within 50 m, onto one street, are one
+turn, as OsmAnd reads them.
+
+The tiles give a route number bare ("80") with its network beside it. It is written the way the
+sign shows it, "I 80", "US 50", "CA 99", so it gets its shield, its compass letter and its
+spoken form.
+
+The tiles carry no exit numbers or signs, so an exit takes them from Google's own exit at the
+same place ("Take exit 4A toward I-5 N: Redding"), along with the side it leaves on. Google's
+reply holds every step at its exact point, also the ones its short step list leaves out. Where
+Google gives no side, the side is the one the line first moves 3 m off the highway to, which
+holds for a lane that runs on beside the highway and for a loop that turns 270 degrees. Where the
+tiles miss an exit, Google's is said. A roundabout named for its place ("At Gatwick Interchange,
+take the 2nd exit") and the way out of a parking lot are not exits.
+
+Where one freeway hands over to another with no link road in the map and too little bend for a
+turn, Google's keep or slight turn there is said as a keep, when the tiles show the highway's
+name or number changing across it and have no step of their own within 150 m.
+
+A turn the tiles leave bare, such as the short middle of a jog through a street grid, takes the
+street of Google's own step at the same corner when that step turns the same way. A bare slight
+bend on what the tiles read as one street, with no step of Google's near it, is a curve and is
+not said. A street that curves on its own line and then crosses straight on into a new name is
+read the same way as a curve that keeps its name: under 70 degrees it is not a turn, and the new
+name is a rename. Google's directions give no step there either. Every test that could make the
+bend a real choice must pass, or the bend is said: no street meets the curve, Google has no turn
+there, the line goes straight on for 64 m after, the two roads meet end to end, and neither is a
+highway. On the 46 stored lines no step changes. The tests are in
+[SPEC 4.2](../../SPEC.md#linenamer).
+
 ### No wrong street names
 
 "Turn right" sends nobody the wrong way. "Turn right onto Smith Street" at John Street does. So
@@ -192,11 +216,14 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
   another street for `RENAME_HOLD_M` (40 m), that name is said. Otherwise the turn has no name.
 - Valhalla counts staying on a numbered route as going straight, even through a corner. Where
   the matched line turns 60 degrees or more with no step near and the street name changes
-  there, Vela adds the turn.
+  there, Vela adds the turn. Where no other road for cars meets that corner within 20 m, the
+  road only bends and takes its new name, and no turn is added.
 - OSRM reads a rename's direction at the node, so a street that turns a corner into another can
   come out "straight" and go unsaid. A rename where its line turns 60 degrees or more within
-  10 m is said as a turn. A nameless slip lane followed by "straight onto" a street is one turn
-  onto that street, as Google says it.
+  10 m is said as a turn, when another road the car may take meets it there. Where no other road
+  does, the road only bends and takes a new name, and it stays a rename: Google writes "X turns
+  slightly left and becomes Y" and says no turn. A nameless slip lane followed by "straight onto"
+  a street is one turn onto that street, as Google says it.
 - OSRM counts a street as one name when only a compass word at its start or end changes ("West
   Covell Boulevard" to "East Covell Boulevard"), and where that street bends at a junction it
   can say "continue slight left". When the line turns less than 45 degrees there, no road the
@@ -210,7 +237,10 @@ the matched road pieces (`trace_attributes`) and checks every turn against them 
   junction. Where one the car may take goes on near straight ahead, it says "Keep left to stay on
   Russell Boulevard", or "Keep right toward" the sign when there is one; where the street only
   curves it says nothing; and with no list to read it keeps the step. Bicycle and foot routes keep
-  it silent.
+  it silent. A car step onto a road of another name is read the same way: a slight bend with
+  nothing going on ahead is Google's "Continue onto X" and is not said, and a turn where no other
+  road meets the path within 20 m is the road's own bend and is not said either. Both rules
+  start only from a step that names its road, so the end of a nameless ramp keeps its turn.
 - The open map draws a turn lane as a way of its own, which splits one turn in two: "Turn slight
   left", then "Turn left" onto the street. The pair is said as one turn when the lane is short
   and leaves the road gently. A left into a parking lot through a median's turn pocket is one
@@ -241,14 +271,6 @@ street, so its own side for that turn is against the car's heading: a left at a 
 "Turn right". Where a stretch step and an open step describe the same junction, the open one is
 kept for its lanes. The result is tagged `GOOGLE_HYBRID`.
 
-Every router's steps go through the same fixes before they are said, so they read as Google's
-do ([SPEC 4.2](../../SPEC.md#step-fixes-on-every-routers-output)). A turn is sharp only from 135
-degrees. A corner where the road keeps its name says "Turn left to stay on" it, and a fork or
-ramp that carries the car along the road it is on says "Keep left to stay on I 80". An
-Interstate's main line or a named freeway is named by its number, as Google names it ("Merge
-onto I 80"), and a US or state route through a town by its street (dial `stepsByNumber`,
-[chapter 11](11-drive-chrome.md#the-buttons-and-the-road-name)).
-
 The line drawn on the map is OpenStreetMap geometry where there is some, so it sits on the
 roads the map draws. Guidance runs on Google's line.
 
@@ -262,8 +284,38 @@ The moves are averaged over 18 m each way, so the line eases onto a road and off
 come from the tiles the naming already read, so nothing is fetched for it, and it runs once
 when the route is built, never while drawing.
 
-`StepAudit` checks every hybrid and logs one line: each left or right must sit where the line
-bends that way within 40 m, and each corner of 60 degrees or more must have a step within 60 m.
+If the pieces cannot be joined, the older via snap runs when the two routes go different ways:
+Google's line strays more than 700 m from the open route, or the open route more than 500 m from
+Google's line (see Alternates). Failing that, the open route is driven.
+
+### Fixes on every router's steps
+
+The steps from every source (the open router, the matcher, the on-phone router and the tiles)
+go through the same fixes before they are said, so they read as Google's do
+([SPEC 4.2](../../SPEC.md#step-fixes-on-every-routers-output)). Most of them join two steps the
+map splits into the one move a driver makes:
+
+- The merge at the end of a ramp is part of the ramp's step, and so is the end of a ramp the open
+  router calls a slight turn onto the freeway its sign named. A merge onto the road the car is
+  already on says nothing.
+- An exit that OpenStreetMap signs twice, on the exit lane and again on the ramp, is one exit.
+- A turn with no name followed by a merge onto a named road is the turn onto its on-ramp: "Take
+  the ramp on the left toward I 80". A turn with no name right after a short ramp is the ramp
+  splitting, a keep.
+- Going straight on onto a road that carries the route number of the road before is a silent
+  rename (CA 1 through San Francisco, where Google says "Stay on CA-1 N" and has no step).
+- On a route that follows Google's line, a fork on an exit ramp that only follows the exit's own
+  sign is part of the exit, where Google's own steps have nothing there.
+
+A turn is sharp only from 135 degrees. OSRM and OsmAnd call a turn sharp from 120, and Google, on
+75 fixture trips in San Francisco, Sacramento and Davis, said "Sharp" at 10 of about 600 turns.
+An Interstate's main line or a named freeway is named by its number, as Google names it ("Merge
+onto I 80"), and a US or state route through a town by its street (dial `stepsByNumber`,
+[chapter 11](11-drive-chrome.md#the-buttons-and-the-road-name)). A departure that names no road
+says which way to set off, in English "Head west".
+[Chapter 4](04-navigation.md#what-the-voice-says-and-when) has how these steps are worded: "Keep
+left to stay on I 80", an exit whose sign names both directions of a route, and the sign after
+"toward".
 
 Every driving route then gets one last pass, `StepFit`, whatever made it (a GPX ride excepted).
 Each left or right is looked at where the engine will place it, and the line has to turn that
@@ -275,11 +327,8 @@ phantom turn still goes. Two unnamed turns 15 m apart that end up heading the wa
 are dropped together, and an unnamed turn followed within 60 m by "Continue onto" a road
 becomes the turn onto that road. A match through a parking lot hops between aisles and can put
 a pair of turns 30 to 60 m from the corners the line actually turns at; the pass leaves one turn
-on each corner, and the parking-lot wording then lands on the turn that enters the lot.
-
-If the pieces cannot be joined, the older via snap runs when the two routes go different ways:
-Google's line strays more than 700 m from the open route, or the open route more than 500 m from
-Google's line (see Alternates). Failing that, the open route is driven.
+on each corner. When the lot is the destination's, the turn that enters it then reads "Turn left
+into the parking lot".
 
 ### When a source does not answer
 
@@ -348,10 +397,12 @@ showed, so picking it cannot move the row.
 When the destination is a Google place, Google is asked for the place (its name, address and
 feature id), not only its point, the way its own web page asks. The route then ends at the
 place's entrance point. Asked for the bare point, Google ends on the road nearest the pin, which
-for a large store can be the road behind the building. Reroutes and rechecks to the same point
-ask the same way (`DestinationPlaces`), and so does a drive resumed after the app was closed. A
-route made by snapping the open router to Google's course ends where Google's line ends, at the
-entrance.
+for a large store can be the road behind the building. On twelve Davis and Sacramento stores the
+end moved by 0 to 123 m. Reroutes and rechecks to the same point ask the same way
+(`DestinationPlaces`), and so does a drive resumed after the app was closed. On the car screen,
+a destination from the saved places, the recents or a navigation link carries no Google id and
+is asked for as a point. A route made by snapping the open router to Google's course ends where
+Google's line ends, at the entrance, when that is within 400 m of the pin.
 
 ### Stops
 
@@ -457,8 +508,10 @@ distance. The word is "may" because Vela has no toll record behind it. A drive s
 tolled route back as faster.
 
 Google gives no toll price. For a road in Vela's toll file, a route row shows the toll for a car
-in place of "May have tolls". The file holds Ontario's Highway 407 ETR, which is priced by
-the kilometer, with a rate for each of 12 zones that changes with the direction and the hour.
+in place of "May have tolls". A route is on a toll road where it runs along one of the road's
+lines, within 25 m and the same way, for at least 1 km, so a route that only crosses it on an
+overpass pays nothing. The file holds Ontario's Highway 407 ETR, which is priced by the
+kilometer, with a rate for each of 12 zones that changes with the direction and the hour.
 Vela does not know where one zone ends and the next begins, so it shows a range: the kilometers
 you drive on the road, at the cheapest zone's rate and at the dearest zone's rate for your
 direction and the time you reach the road. The $1 trip toll is in both ends of the range. Without
@@ -540,13 +593,27 @@ leaves Google's course is put on Google's clock by the ratio of the two average 
 Google's span within 35 m of the other route colors that spot. Road Google did not drive stays
 uncolored.
 
+### Depart at and Arrive by
+
+The keyless request has no departure time, and a time put into it is ignored or refused. So
+picking "Depart at" or "Arrive by" asks for nothing new on a drive, a walk or a ride; only
+transit plans again ([chapter 9](09-transit.md)). The chooser shows a window worked out from
+Google's typical spread for the trip, its usual best and worst times
+(`Route.typicalRangeSeconds`): for Depart at, the span of arrival times, and for Arrive by, the
+span of times to leave, each marked "in typical traffic". With no spread (a short trip, a walk,
+the on-phone route) it shows one time from the route's own. Leave now shows the arrival clock and
+the usual range of the trip's time. A time already past becomes the next five-minute mark from
+now, and a message says so. A toll is priced for the leaving time (above).
+
 ### Reroutes
 
 A reroute during a drive is the same decision under a deadline: one try per source, 1.5 s for
 the stretches, no lane detail, and the on-phone route taken early where a region covers the
 trip. A route whose matched stretches went without lanes is re-checked within about 20 seconds,
-and the same course built with its lanes takes its place. [Chapter 4](04-navigation.md#rerouting)
-has the deadlines.
+and the same course built with its lanes takes its place. An on-phone route taken on a reroute
+is joined back to the route the car left, at its first step 3 km past where the car left it, so
+Google's roads, names, lanes and exits stay from there on (`RouteRejoin`).
+[Chapter 4](04-navigation.md#rerouting) has the deadlines.
 
 A reroute starts the way the car is pointing. The open router gets `bearings=<heading>,65` on
 the first waypoint: wide enough for GPS noise and a car mid-turn, narrow enough to exclude a
@@ -713,12 +780,20 @@ OsmAnd's highway hierarchy (HH) removes that limit. The bake writes precomputed 
 between the main roads into the region file: a car set, a second car set for avoiding
 highways, and a bicycle set. Avoiding tolls or ferries filters the default car set. On a dense
 136 MB region file at 256 MB, a 256 km drive that ran out of memory after 27 s on the plain
-search took 0.5 s and 32 MB with HH.
+search took 0.5 s and 32 MB with HH. On a Pixel 4a the Delaware file routes 148 km in 0.7 s
+using 71 MB.
 
 The router falls back to the plain search when a file has no HH (a region downloaded before
 the rebake) or when the trip crosses into a second file. Walking always uses the plain search,
 which failed past about 28 km on that file. Where the app waits a fixed time for this router
 (an avoid, a bike route, a reroute), the search is stopped when the time is up.
+
+OsmAnd marks a turn where a road only bends as one not to speak, and Vela folds it into the step
+before as a rename. A left or right of under 20 degrees is a continue, and a turn is sharp only
+from 135 degrees, as on the other routers. A reroute passes the car's heading as the search's
+starting direction. The same files answer the posted speed limit, and give the Latin names the
+voice and the banner use for a road named in another script than the guidance language's
+([SPEC 9.2](../../SPEC.md#92-foreign-scripts)).
 
 ### Use Vela without Google
 
@@ -751,6 +826,10 @@ Real stops are kept. A camera detour is let go the same way, without the announc
 A matching saved route leads the list, selected, with a "Your route" chip and a live traffic
 time.
 
+Opening a saved route from "Your routes" or Settings plans its own trip. A route planned from a
+place starts from that place, so its routes come at once, wherever the phone is and before it
+has a fix. A route planned from your location starts from where you are now.
+
 A trip with stops can be saved two ways, set by "Stop at these places" in the save dialog. On,
 it is a run: the stops are real stops, it is never offered as an alternate, and you start it
 from "Your routes" with every stop loaded. Off, the stops only shaped the line. A trip takes
@@ -759,6 +838,28 @@ at most 10 stops. Edit, rename, pin and delete are in Settings > Saved places.
 During a drive the app keeps one fix per 15 m in memory. On arrival, if the drive was at least
 500 m long and left the planned route for a real stretch, the arrival card offers "Save the
 way you drove". A replayed trip never offers it.
+
+### Checking the steps
+
+A route can have the right number of steps and still say a turn in the wrong place, or name the
+wrong street. So a change to routing is checked against the line itself and against Google's own
+steps, then on a few real trips with the step list read by hand
+([SPEC 4.2](../../SPEC.md#checking-a-trip)).
+
+- Every hybrid route logs one line from `StepAudit`: each left or right must sit where the line
+  bends that way within 40 m, and each corner of 60 degrees or more must have a step within 60 m.
+  Each route also records how its steps were made (`Route.made`: the source of each stretch,
+  whether names fell short, what `StepFit` moved), and a shared trip file keeps it.
+- 46 of Google's lines, captured between points in US and world cities, are kept with the tests.
+  `NamingStudyTest.replayCapturedLines` builds the route for each the way the app does and checks
+  its steps, and `tileStepCensus` counts the tiles' steps before and after a change to the
+  naming. The figures in this chapter that say "on the 46 stored lines" come from these.
+- Twenty more lines outside the US, such as Dublin, Sydney, Mumbai, Berlin, Paris, Toronto and Sao
+  Paulo, carry every one of Google's steps. `WorldDrivesTest` runs them through the app's route
+  building and a simulated drive, in English and in the country's language, with the phone's
+  region set to the country. It fails on Interstate wording abroad, miles where the signs are
+  metric, feet or a numbered exit on a UK phone, and a roundabout drawn going round the wrong way
+  for the side of the road, and it lists where the steps differ from Google's.
 
 ## Limits
 
@@ -783,13 +884,16 @@ way you drove". A replayed trip never offers it.
   options are preferences, so where no other way reaches it gives no avoiding route.
 - Toll prices exist only for the roads in the toll file: Highway 407 ETR and the A-25 and A-30
   bridges. Every other toll Google marks says "May have tolls", and a charge Google does not
-  mark says nothing.
+  mark says nothing. A holiday on a weekday is priced as a weekday, though the A-25's grid
+  prices it as a weekend day.
 - The open router's alternates share one calibration and Google's single traffic ratio, so two
   of them cannot be ranked by live traffic.
 - Long offline trips need HH: a region downloaded since the rebake, both ends in one file, by
   car or bike. Otherwise the plain search covers a metro area. A trip that leaves the installed
   regions has no offline route.
-- No departure-time planning for driving, walking or cycling. The keyless request has no
-  departure field, so "Depart at" and "Arrive by" only shift the arrival clock the chooser
-  works out and the time a toll is priced at. The chooser's time and its departure and arrival
-  windows follow the 12 or 24 hour clock chosen in Settings.
+- No departure-time planning for driving, walking or cycling. The route for a later time is the
+  route for now, and its window is Google's usual spread for the trip, not a forecast for that
+  hour. The chooser's time and its departure and arrival windows follow the 12 or 24 hour clock
+  chosen in Settings.
+- Google gives no driving route in South Korea, so a drive in Seoul is the open router's alone,
+  with no traffic.

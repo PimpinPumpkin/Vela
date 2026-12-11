@@ -42,6 +42,7 @@ object VelaLinks {
     const val FLOCK_MANIFEST = "flockManifest"
     const val TOLLS_MANIFEST = "tollsManifest"
     const val ROAD_FEATURES_MANIFEST = "roadFeaturesManifest"
+    const val OSM_STATIONS_MANIFEST = "osmStationsManifest"
     const val MAP_FONTS = "mapFonts"
     const val MAP_FONTS_PACK = "mapFontsPack"
     const val ASR_MODELS = "asrModels"
@@ -81,6 +82,7 @@ object VelaLinks {
         FLOCK_MANIFEST to (RELEASES to "/flock-cameras/flock-manifest.json"),
         TOLLS_MANIFEST to (RELEASES to "/tolls/tolls-manifest.json"),
         ROAD_FEATURES_MANIFEST to (RELEASES to "/road-features/road-features-manifest.json"),
+        OSM_STATIONS_MANIFEST to (RELEASES to "/osm-stations/osm-stations-manifest.json"),
         MAP_FONTS to (PAGES to "/fonts"),
         MAP_FONTS_PACK to (RELEASES to "/map-fonts/map-fonts.zip"),
         ASR_MODELS to (RELEASES to "/asr-models"),
@@ -139,6 +141,7 @@ object VelaLinks {
     fun flockManifest(): String = get(FLOCK_MANIFEST)
     fun tollsManifest(): String = get(TOLLS_MANIFEST)
     fun roadFeaturesManifest(): String = get(ROAD_FEATURES_MANIFEST)
+    fun osmStationsManifest(): String = get(OSM_STATIONS_MANIFEST)
     fun mapFonts(): String = get(MAP_FONTS)
     fun mapFontsPack(): String = get(MAP_FONTS_PACK)
     fun asrModels(): String = get(ASR_MODELS)

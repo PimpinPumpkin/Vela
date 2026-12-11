@@ -112,6 +112,16 @@ class ValhallaMatchTest {
         assertTrue("placed at the corner: ${out.maneuvers.first().distanceMeters}", kotlin.math.abs(out.maneuvers.first().distanceMeters - 555.0) < 40.0)
     }
 
+    @Test fun aCornerNoOtherRoadMeetsIsTheRoadBendingIntoItsNewName() {
+        val (r, plain) = corner("A Street", "B Street")
+        // Node data read, and nothing else at the corner: no turn put in.
+        val bare = listOf(plain[0].copy(branches = emptyList()), plain[1])
+        assertEquals(2, ValhallaRouter.withUnsaidTurns(r, bare).maneuvers.size)
+        // A road at the corner, even one-way toward it: the turn is put in.
+        val side = listOf(plain[0].copy(branches = listOf(ValhallaRouter.Branch(0.0, drivable = false))), plain[1])
+        assertTrue(ValhallaRouter.withUnsaidTurns(r, side).maneuvers.any { it.type == app.vela.core.model.ManeuverType.TURN_RIGHT })
+    }
+
     @Test fun aRoadThatCurvesKeepsItsOneStep() {
         val (r, edges) = corner("A Street", "A Street")
         assertEquals(2, ValhallaRouter.withUnsaidTurns(r, edges).maneuvers.size)

@@ -137,11 +137,17 @@ when it changes only comments or blank lines, or when its subject starts with `D
 would otherwise read as a feature. A subject starting with `Hidden:` is left out too: work behind a
 switch that is off for everyone, which users read about in the commit that turns it on.
 
+The docs ride in the same commits. `scripts/check-docs.sh` fails a push whose commit changes app
+or core code and no doc (SPEC, the book, FEATURES, the roadmap), unless its subject starts with
+`Docs:` or its body says `Docs: none (<why>)`. The pre-push hook and the Location guard workflow
+run it; a pull request gets a warning per commit instead.
+
 The app shows notes through `plainReleaseNotes`, which strips the Markdown marks and keeps the
 first 24 lines. It drops the notes' own "What's new in <version>" or "What's changed in
 <version>" heading, which the dialog and the update card already show as their title, and stops
-at "Everything since", so a stable's hand-written list is shown whole and the commits under it
-are left to "Full notes". A stable's generated list covers a week, can run past 24 lines, and
+at "Everything since" (or "Everything in this release", the heading when there is no earlier
+stable), so a stable's hand-written list is shown whole and the commits under it are left to
+"Full notes". A stable's generated list covers a week, can run past 24 lines, and
 reads like a git log. So a stable's notes lead with a short hand-written list of the main user-facing
 changes, above the generated one. The promotion cannot write that list, but it can be handed
 it: the `whats_new` input of `release.yml` and `promote-stable.yml` puts it under "What's new
@@ -173,8 +179,10 @@ its switch (`self_update_check`) and runs at most once in 20 hours.
   the new one.
 
 The updater never fetches the releases list. The data releases carry about 450 assets each, and a
-check that listed them downloaded 4 to 9 MB. Every check logs one line under `VelaUpdate`, and the
-canary compare one more.
+check that listed them downloaded 4 to 9 MB. A stable check with nothing newer is one request, a
+nightly or canary check two to four, and an offered update adds at most eight for the notes of
+the releases in between. Every check logs one line under `VelaUpdate`, and the canary compare one
+more.
 
 An update is offered when its code is above the installed one. A failed check returns nothing and
 the launch does not wait for it. Not now stores the offered code in `update_dismissed_code`, and
@@ -240,6 +248,11 @@ repository, because f-droid.org builds every app from source and Vela bundles pr
   unstable updates for Vela.
 - It runs after a nightly cut or a promotion through `workflow_run`, because a release created by
   CI's own token fires no release event for other workflows.
+- `fdroidserver` is installed at fixed versions (`tools/fdroid-requirements.txt`), because the job
+  holds the index key.
+- The same run deploys the landing page, the map fonts the app fetches and this book's site to
+  GitHub Pages as one artifact. A second Pages workflow would replace all of it, and a failed
+  deploy is redone with a fresh run, never by rerunning the failed job alone.
 
 ### The signing certificate
 

@@ -82,6 +82,8 @@ tasks.withType<Test>().configureEach {
     System.getProperty("velaFeedProbe")?.let { systemProperty("velaFeedProbe", it) }
     System.getProperty("velaParity")?.let { systemProperty("velaParity", it) }
     System.getProperty("velaParityCase")?.let { systemProperty("velaParityCase", it) }
+    // OpenSoonProbeTest: the folder its Google replies are saved in and read from.
+    System.getProperty("velaOpenSoon")?.let { systemProperty("velaOpenSoon", it) }
     // World lines (WorldLinesTest, WorldDrivesTest): capture, the live replay, its answer cache.
     System.getProperty("velaCapture")?.let { systemProperty("velaCapture", it) }
     System.getProperty("velaWorld")?.let { systemProperty("velaWorld", it) }
@@ -90,4 +92,8 @@ tasks.withType<Test>().configureEach {
     // Painted-roads bake (PaintedRoadsBakeTest): a whole state's streets need a big heap.
     System.getProperty("velaPaintIn")?.let { systemProperty("velaPaintIn", it); maxHeapSize = "20g" }
     System.getProperty("velaPaintOut")?.let { systemProperty("velaPaintOut", it) }
+    // Station tables against saved map/stops replies (OsmStationsTest.replies).
+    System.getProperty("velaStations")?.let { systemProperty("velaStations", it) }
+    System.getProperty("velaStopReplies")?.let { systemProperty("velaStopReplies", it) }
+    System.getProperty("velaStationsOut")?.let { systemProperty("velaStationsOut", it) }
 }

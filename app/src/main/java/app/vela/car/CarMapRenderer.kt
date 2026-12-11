@@ -200,6 +200,9 @@ class CarMapRenderer(
         const val TILT_EASE = 0.05    // per tick: the tilt comes in over about two seconds
         const val TILT_FRAME_SLACK_DEG = 0.5 // a tilt this close to its target frames the turn as if there
         const val PUCK_DOWN = 0.86    // the puck sits this far down the VISIBLE area in a heading-up view, low as Google Maps keeps it
+        /** In a drive the arrow rises off [PUCK_DOWN] to leave the road pill room under it, no higher
+         *  than this far down: Google's car sits there on an 800 by 480 screen. */
+        const val PUCK_DOWN_MIN = 0.80
         const val TURN_MARGIN_PX = 40.0 // the next maneuver is framed this far under the top of the visible area
         const val PUCK_AIM_PX = 40.0  // how far ahead of the arrow, in ground pixels, its heading is sampled for its turn on screen
         const val DRIVE_LATCH_MPS = 2.5 // the phone's free-drive latch speed, on the smoothed speed
@@ -261,7 +264,17 @@ class CarMapRenderer(
         const val DEST_DOT = 7.5f
         const val CREDIT_PX = 18f
         const val DOT_R = 9f
-        /** The route line: the phone's blue ahead, gray where driven, gray alternates, px. */
+        /** The road pill at overlay scale 1: its height, its bottom margin level with the speed
+         *  badge, the bottom margin a drive's arrow row leaves it under the arrow, the least bottom
+         *  margin it drops to under an arrow drawn a little below that row, and its clearance from
+         *  the arrow and the credit. */
+        const val PILL_H = 46f
+        const val PILL_LEVEL = 33f
+        const val PILL_LOW = 10f
+        const val PILL_MIN = 4f
+        const val PILL_GAP = 8f
+        /** The route line: the phone's blue ahead, gray where driven, gray alternates, px at
+         *  Normal; the phone's Route line thickness multiplies these and the arrows' sizes. */
         const val ROUTE_PX = 20f
         const val DRIVEN_PX = 18f
         const val OTHER_ROUTE_PX = 14f
@@ -484,6 +497,23 @@ class CarMapRenderer(
         canvas.drawRoundRect(r, 9f * k, 9f * k, bubbleEdge)
         val fm = bubbleText.fontMetrics
         canvas.drawText(b.label, pt.x, pt.y - (fm.ascent + fm.descent) / 2f, bubbleText)
+    }
+
+    /** The phone's route line thickness ([app.vela.ui.RouteLineWidth]): the factor the line
+     *  paints were last widened by. Every route and arrow width here is times it. */
+    private var lineFactor = 1f
+
+    /** Brings the line paints to the thickness setting when it has changed since the last frame. */
+    private fun syncLineWidth() {
+        val f = app.vela.ui.RouteLineWidth.factor().toFloat()
+        if (f == lineFactor) return
+        lineFactor = f
+        drivenPaint.strokeWidth = DRIVEN_PX * f
+        otherRoutePaint.strokeWidth = OTHER_ROUTE_PX * f
+        pausedPaint.strokeWidth = ROUTE_PX * f
+        for (p in trafficPaints.values) p.strokeWidth = ROUTE_PX * f
+        arrowEdge.strokeWidth = ARROW_EDGE_PX * f
+        arrowBody.strokeWidth = ARROW_BODY_PX * f
     }
 
     private val drivenPaint = strokePaint(DRIVEN_GRAY, DRIVEN_PX)
@@ -1167,6 +1197,15 @@ class CarMapRenderer(
     private fun framingArea(): Rect =
         visible?.takeIf { !it.isEmpty && it.width() > 0 && it.height() > 0 } ?: Rect(0, 0, width, height)
 
+    /** The arrow's row in a heading-up view of [vis] ([CarLiveMath.puckRowY]): in a drive with the
+     *  road pill on, raised to leave the pill room under the arrow's square, down to the corner
+     *  area's bottom. The room does not wait for a road name, so the arrow holds its row all drive. */
+    private fun puckRowY(vis: Rect): Double {
+        val pill = navigating() && app.vela.ui.RoadLabel.mode.value != app.vela.ui.RoadLabel.OFF
+        val room = if (pill) puckPx() / 2.0 + (PILL_GAP + PILL_H + PILL_LOW) * scale() else 0.0
+        return CarLiveMath.puckRowY(vis.top.toDouble(), vis.bottom.toDouble(), safeArea().bottom.toDouble(), room)
+    }
+
     /** Ground meters per surface pixel at [lat] for the current zoom (MapLibre's 512 px tiles). */
     private fun metersPerPixel(lat: Double): Double = 78271.517 * cos(Math.toRadians(lat)) / Math.pow(2.0, zoom)
 
@@ -1259,10 +1298,11 @@ class CarMapRenderer(
         }
         val target = turnPoint ?: run { turnYaw = 0.0; return speed }
         val area = framingArea()
-        val upPx = area.height() * PUCK_DOWN - TURN_MARGIN_PX
+        val row = puckRowY(area)
+        val upPx = row - area.top - TURN_MARGIN_PX
         // The arrow sits under the snapshot's center (requestRender moves the target, it does not
         // pad the view), and a tilted view reaches less ground above a row under its center.
-        val belowPx = area.top + area.height() * PUCK_DOWN - height / 2.0
+        val belowPx = row - height / 2.0
         val ground = from.distanceTo(target)
         val solved = app.vela.ui.map.NavFraming.turnZoomFlattening(ground, upPx, height.toDouble(), CarFraming.NAV_TILT_DEG, from.lat, belowPx)
         // The zoom is solved for the tilt the camera is heading for, and the tilt eases in over
@@ -1432,7 +1472,7 @@ class CarMapRenderer(
         val framed = !follow && (previewRoute != null || resultPins.isNotEmpty() || (nav && overview))
         val fit = if (framed) fitArea() else vis
         val wantX = fit.exactCenterX()
-        val wantY = if (up) vis.top + vis.height() * PUCK_DOWN.toFloat() else fit.exactCenterY()
+        val wantY = if (up) puckRowY(vis).toFloat() else fit.exactCenterY()
         // SIDEWAYS, THE CENTER OF PERSPECTIVE MOVES, NOT THE TARGET. Tilted, the road straight
         // ahead runs straight up the screen only through the camera's center of perspective, and
         // the host's cards push the arrow off the surface's middle: with the target moved across
@@ -1603,6 +1643,7 @@ class CarMapRenderer(
      *  is the ground that camera can show. */
     private fun draw(snap: MapSnapshot, camUsed: Double, tiltUsed: Double, clip: FrontClip) {
         frontClip = clip
+        syncLineWidth()
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
         val bmp = runCatching { snap.bitmap }.getOrNull()
@@ -1897,8 +1938,8 @@ class CarMapRenderer(
             canvas.drawPath(path, arrowEdge)
             val end = project(proj, a.points.last()) ?: run { canvas.drawPath(path, arrowBody); continue }
             val back = project(proj, a.points.last().destinationPoint(app.vela.core.nav.TurnArrowGeometry.HEAD_CHORD_M, a.endBearingDeg + 180.0))
-            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX) }
-            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX, grow = ARROW_HEAD_GROW_PX) }
+            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX * lineFactor) }
+            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX * lineFactor, grow = ARROW_HEAD_GROW_PX * lineFactor) }
             headOut?.let { canvas.drawPath(it, headEdge) }
             canvas.drawPath(path, arrowBody)
             head?.let { canvas.drawPath(it, headBody) }
@@ -2002,7 +2043,7 @@ class CarMapRenderer(
         // camera's bearing: straight up in heading-up nav, by the course in a north-up view.
         // PUCK_PX at the overlay scale (CarScale, 60 px at 160 dpi), times Settings > Navigation
         // > Puck size (PuckStyle), as on the phone.
-        val px = (PUCK_PX * scale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
+        val px = puckPx()
         val key = app.vela.ui.PuckStyle.key()
         // The car, UFO, ship and duck stand on the road as the phone's do: its 3D models, drawn
         // from the camera's tilt and the heading against the camera's bearing. Only the flat arrow
@@ -2033,6 +2074,9 @@ class CarMapRenderer(
         puckBox.set(pt.x - px / 2f, pt.y - halfH, pt.x + px / 2f, pt.y + halfH)
         puckDrawn = true
     }
+
+    /** The arrow's square side in surface pixels: [PUCK_PX] at the overlay scale times the puck size setting. */
+    private fun puckPx(): Int = (PUCK_PX * scale() * app.vela.ui.PuckStyle.scale()).roundToInt().coerceIn(16, 220)
 
     /** The 3D model for the icon [key] names ([app.vela.ui.PuckStyle.key]), the car's own, or null
      *  for the arrow. A duck's render that lands draws the map again. */
@@ -2142,12 +2186,14 @@ class CarMapRenderer(
     private val roadPillRect = RectF()
 
     /** The road you are on, in a pill centered on the bottom of [safeArea], level with the speed
-     *  badge, as Google's car map and the phone's pill name it ([CarRoadName]). The turn card
-     *  names the next turn. Off with the phone's "Road name" set to off. A long name is cut to
-     *  the room between the speed corner and its mirror on the left. A route number can extend
-     *  into that mirror to stay whole. Where the pill would touch the arrow (a short screen,
-     *  the arrow low and centered), it moves to the side of the arrow with
-     *  more room, cut to fit there, and is left out when neither side has room for a short name. */
+     *  badge and under the arrow, as Google's car map and the phone's pill name it ([CarRoadName]).
+     *  The turn card names the next turn. Off with the phone's "Road name" set to off. A long name
+     *  is cut to the room between the speed corner and its mirror on the left. A route number can
+     *  extend into that mirror to stay whole. Where the pill would touch the arrow's square (a
+     *  short screen, the arrow low and centered), it drops to clear it, down to [PILL_MIN] off the
+     *  bottom; in a drive the arrow's row leaves it [PILL_LOW] ([puckRowY]). Where it still does
+     *  not fit and would touch the drawn arrow, it moves to the side of the arrow with more room,
+     *  cut to fit there, and is left out when neither side has room for a short name. */
     private fun drawRoadName(canvas: Canvas) {
         if (app.vela.ui.RoadLabel.mode.value == app.vela.ui.RoadLabel.OFF) return
         val road = CarRoadName.forPill(navSession.state.value) ?: return
@@ -2166,26 +2212,40 @@ class CarMapRenderer(
         }
         var text = fit(room, maxX - minX - 2f * padX) ?: return
         var w = roadText.measureText(text) + 2f * padX
-        val h = 46f * k
+        val h = PILL_H * k
         var cx = minOf(vis.exactCenterX(), maxX - w / 2f)
-        val bottom = vis.bottom - 33f * k
+        var bottom = vis.bottom - PILL_LEVEL * k
         roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
-        val gap = 8f * k
-        if (puckDrawn && RectF.intersects(roadPillRect, RectF(puckBox.left - gap, puckBox.top - gap, puckBox.right + gap, puckBox.bottom + gap))) {
-            val leftRoom = puckBox.left - gap - minX
-            val rightRoom = maxX - (puckBox.right + gap)
-            val sideRoom = maxOf(leftRoom, rightRoom) - 2f * padX
-            if (sideRoom < 60f * k) return
-            text = fit(sideRoom, sideRoom) ?: return
-            w = roadText.measureText(text) + 2f * padX
-            cx = if (leftRoom >= rightRoom) puckBox.left - gap - w / 2f else puckBox.right + gap + w / 2f
-            roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
+        val gap = PILL_GAP * k
+        val drawnClear = RectF(puckBox.left - gap, puckBox.top - gap, puckBox.right + gap, puckBox.bottom + gap)
+        // The arrow's square: the flat arrow's box at any tilt, and a 3D model's own box. Tested
+        // against it, the pill keeps one place while the tilt eases.
+        val half = puckBox.width() / 2f
+        val squareClear = RectF(drawnClear.left, puckBox.centerY() - half - gap, drawnClear.right, puckBox.centerY() + half + gap)
+        if (puckDrawn && RectF.intersects(roadPillRect, squareClear)) {
+            // Under the arrow, unless the credit would push it back up onto it.
+            val under = CarLiveMath.pillUnderBottom(puckBox.centerY(), half, gap, h, bottom, vis.bottom - PILL_MIN * k)
+            val underFits = !under.isNaN() &&
+                CarLiveMath.clearOfCredit(roadPillRect.left, under - h, roadPillRect.right, under, placeCredit(), gap) >= under
+            if (underFits) {
+                bottom = under
+                roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
+            } else if (RectF.intersects(roadPillRect, drawnClear)) {
+                val leftRoom = puckBox.left - gap - minX
+                val rightRoom = maxX - (puckBox.right + gap)
+                val sideRoom = maxOf(leftRoom, rightRoom) - 2f * padX
+                if (sideRoom < 60f * k) return
+                text = fit(sideRoom, sideRoom) ?: return
+                w = roadText.measureText(text) + 2f * padX
+                cx = if (leftRoom >= rightRoom) puckBox.left - gap - w / 2f else puckBox.right + gap + w / 2f
+                roadPillRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom)
+            }
         }
         // Up off the credit, which is drawn last in the bottom left; left out if that puts it on the arrow.
         val lifted = CarLiveMath.clearOfCredit(roadPillRect.left, roadPillRect.top, roadPillRect.right, roadPillRect.bottom, placeCredit(), gap)
         if (lifted < roadPillRect.bottom) {
             roadPillRect.set(roadPillRect.left, lifted - h, roadPillRect.right, lifted)
-            if (puckDrawn && RectF.intersects(roadPillRect, RectF(puckBox.left - gap, puckBox.top - gap, puckBox.right + gap, puckBox.bottom + gap))) return
+            if (puckDrawn && RectF.intersects(roadPillRect, drawnClear)) return
         }
         val night = isNight()
         roadPill.color = if (night) ROAD_PILL_NIGHT else Color.WHITE

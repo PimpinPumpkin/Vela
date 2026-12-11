@@ -72,7 +72,7 @@ template app, gets `PlayGearheadService app.vela, app owners empty`, and then lo
 were denied the same way. The check reads Play's own install record, so setting the installer
 fields on the phone does not pass it, and Unknown sources did not cover it on that phone.
 
-What has been seen to work, from reports on issue #179 (October 2026):
+What has been seen to work, from reports on issue #179 (October to December 2026):
 
 | Car | Phone | How Vela was installed |
 |---|---|---|
@@ -83,10 +83,16 @@ What has been seen to work, from reports on issue #179 (October 2026):
 | Renault Zoe, built-in screen | Samsung Galaxy A53, Android 16 | King Installer, "Shizuku" method, Unknown sources on |
 | A car with an instrument-cluster display, over AAWireless | not stated | Shizuku, Unknown sources on; needs 0.5.2426 or newer, where the cluster screen is handled |
 | A motorcycle aftermarket unit | Sony Xperia 1 VII, Android 16 | King Installer, ADB method, Unknown sources on |
+| Honda Civic 2023 | Samsung Galaxy S23 | King Installer |
+| An ATOTO aftermarket unit | Pixel 8, Android 17 | King Installer 2.4, "Shizuku" method |
+| BMW i5 2026 | Pixel 8, Android 17 | the same |
+| Audi A5 2019 | Pixel 9 Pro XL, Android 17 beta | King Installer, "Shizuku" method |
 
 None of these phones runs GrapheneOS. A Mitsubishi Mirage 2023 did not connect to Android Auto
 at all, with any app; that is the car, not Vela. Some head units take Android Auto over a cable
-only.
+only. On Android 17 the King Installer method that works is not the same on every phone: if
+Android Auto does not list Vela after one, install again with the other ("Shizuku" or "Google
+installer").
 
 On Android 17 the install record has two fields that count: the installer and the app that
 started the install. `adb install -i com.android.vending` and `pm install -i` set only the
@@ -210,5 +216,7 @@ King Installer do not get past it.
 Vela, can show Vela in the car instead. So can [AARE](https://github.com/prototux/AARE), which
 can fetch the certificate that many cars from about 2020 on ask for, and two Gearslip forks,
 [Graphene Auto](https://github.com/psychobarge/graphene-auto) and
-[myCar](https://github.com/SirioNero/MyCar). All are made by other people. A listing on Google Play, a head unit running
+[myCar](https://github.com/SirioNero/MyCar). All are made by other people. A VW Golf 8 (2023)
+with a phone on GrapheneOS worked through myCar, and through Gearslip once the car's CarService
+certificate was imported into Gearslip as a .p12 file (issue #179). A listing on Google Play, a head unit running
 full Android, or a car running Android natively are the other ways around it.

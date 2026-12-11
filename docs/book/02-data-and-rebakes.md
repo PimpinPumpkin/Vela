@@ -30,6 +30,7 @@ exist nowhere else, so nothing may delete these releases
 | Offline routing | OpenStreetMap, through OsmAndMapCreator | `obf-regions`, `obf-manifest.json` | 90 days (`obf-us`, `obf-a`, `obf-b`), staged | Whole file, on Update |
 | Place packs (offline search) | OpenStreetMap | `poi-packs`, `poi-pack-manifest.json` | 30 days (`poi-a`, `poi-b`) | Row-level delta or the whole pack |
 | Road features (traffic lights, stop signs, crossings, speed humps, speed cameras) | OpenStreetMap | `road-features`, `road-features-manifest.json` | 30 days (`roads-a`, `roads-b`) | The file for the region you are in, again when `updatedAt` changes |
+| Station tables, behind the `osmStations` switch ([chapter 9](09-transit.md#stations-from-osm)) | OpenStreetMap | `osm-stations`, `osm-stations-manifest.json` | 30 days, baked by the road features jobs from the same extract (`roads-a`, `roads-b`) | With the region's offline download, and with the switch on for a region whose transit stops you view; again when `updatedAt` changes |
 | Grid cells, a region in square pieces (0.5 degrees, larger for a big region) | OpenStreetMap and the region's places archive | `cells-<region>`, with `cells-manifest.json` on `grid-cells` | 30 days (`cells-us`, `cells-a`, `cells-b`) | The whole cell when `rev` is newer |
 | Surveillance cameras | DeFlock's camera nodes in OpenStreetMap | `flock-cameras`, `flock-manifest.json` | Its own cron, Mondays 08:17 UTC | At app start when `version` is newer |
 | Toll prices | Each toll road's published rate chart, and its lines from OpenStreetMap | `tolls`, `tolls-manifest.json` | Its own cron, Mondays 09:41 UTC (`tolls.yml`), published when it changed | At app start when the manifest has a newer version; a copy ships in the app |
@@ -100,7 +101,9 @@ is an edit to the schedule file.
 Three small jobs keep crons of their own: the camera dataset and the toll prices weekly, and the
 UK fuel prices hourly, because that source changes twice a day. The fuel and toll jobs read what
 they last published as a plain download and upload nothing while their source is unchanged, so
-most runs spend no API request.
+most runs spend no API request. The camera job publishes only a full answer: when Overpass gives
+none, or one under 90% of the published count, the published file stays
+([chapter 3](03-cameras.md#where-the-data-comes-from)).
 
 ### The daily seventh of places
 
@@ -210,8 +213,9 @@ has, so installed cells keep their ids. The clipping and cell-size rules are in
 
 ### How a manifest is published
 
-For places, basemap and grid cells the manifest is derived from the files on the release
-(`scripts/repair-places-manifest.sh`, `repair-basemap-manifest.sh`, `merge-cells-manifest.sh`).
+For places, basemap, grid cells and station tables the manifest is derived from the files on the
+release (`scripts/repair-places-manifest.sh`, `repair-basemap-manifest.sh`,
+`merge-cells-manifest.sh`, `repair-osm-stations-manifest.sh`).
 GitHub cancels a job that is pending in a concurrency group when a newer run joins, so a merge
 job that folded its own run's entries into the old manifest could be canceled after its archives
 were uploaded. The repair keeps the old row for an unchanged archive (the same size, and not
@@ -222,6 +226,40 @@ The other workflows still replace rows by id in the old manifest, serialized by 
 group. Road features reads the old manifest through `gh_retry` and fails the merge when it
 cannot, so a dropped download never publishes one run's rows alone; the others start from an
 empty list whenever the download fails.
+
+### Road features
+
+A road-features file is one gzipped list per region of traffic signals, stop signs, level
+crossings, speed humps and fixed speed cameras, each a point and a kind
+(`scripts/road_features_tsv.py`). A row also carries the orientation of the road its node sits
+on, 0 to 179 degrees, which is how the drive tells the stop sign on your road from the one on the
+cross street. Only roads a car drives count, because a stop line's node is often shared with a
+crosswalk that runs along the main road. A sign on a node where several roads meet takes the
+most minor road's orientation. A sign tagged `stop=all`, or one whose minor roads cross, has none
+and is judged on distance alone. A signal tagged `traffic_signals=level_crossing` is written as a
+crossing: it guards the tracks, not a junction, so it never counts as a light before a turn.
+How the drive reads the file is in
+[SPEC 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts).
+
+Each region job of the bake also writes the region's station table from the extract it has
+already downloaded ([chapter 9](09-transit.md#stations-from-osm)). A table that fails is a
+warning, and the region's road features still publish.
+
+### Toll prices
+
+`tolls.yml` runs `scripts/build-tolls.py` over `tools/tolls/roads.json`, which lists each priced
+road with its lines from OpenStreetMap in the direction of traffic. Highway 407 ETR publishes its
+rate chart as a web page, and the weekly run reads it. The A-25 and A-30 toll bridges in Quebec
+publish theirs as PDFs, so their rates are written into the list by hand, each period with its
+source and its last day.
+
+A rate read from a page holds for 60 days (`VOUCH_DAYS`) from the run that read it. A period with
+more than 30 days left and unchanged rates is kept as it was, so a quiet week publishes nothing.
+A page that answers with something the script cannot read fails the run, since the parser needs
+fixing. A page that does not answer ends the run green and the published file stays. Either way
+a road whose page stops answering has no price 60 days later, never an old one. How a route is
+priced from the file is in [chapter 5](05-routing.md) and
+[SPEC 4.3](../../SPEC.md#43-avoids-walking-and-cycling).
 
 ### UK fuel prices
 
@@ -301,8 +339,8 @@ What counts as newer:
   the same day share a `rev`, so the second is never offered to a phone that has the first and
   no patch is built between them.
 - Place packs: `rev` counts up by one per bake.
-- Road features: `updatedAt`, compared with the stamp stored beside the file. The manifest is
-  read again every 6 hours.
+- Road features and station tables: `updatedAt`, compared with the stamp stored beside the file.
+  The manifest is read again every 6 hours.
 - Cameras: `version`. `FlockCameras.refresh` runs at app start and downloads the dataset when
   it beats both the downloaded copy and the one bundled in the APK ([chapter 3](03-cameras.md)).
 - Toll prices: `version`, the same way (`TollFile.refresh`).
