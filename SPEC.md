@@ -9693,7 +9693,8 @@ reuses it.
   U+2068..U+2069), so in a right-to-left language a unit stays beside its number.
 - `sidePanelWidth()` is 0.56 of the screen width, between `SIDE_PANEL_WIDTH_MIN` (400 dp) and
   `SIDE_PANEL_WIDTH_MAX` (600 dp).
-- Picture-in-picture: everything after the map call is inside one `if (!pipUi)` gate. The map's
+- Picture-in-picture: a 3:4 window, expandable to 9:16 from Android 13 (`setExpandedAspectRatio`).
+  Everything after the map call is inside one `if (!pipUi)` gate. The map's
   compass and all gestures are off in PiP, because the system's taps on the window reach the map
   as gestures and detach the follow camera. No PiP while a car session is up
   (`CarBridge.liveState`): the phone's map would render beside the car's. A window already open
@@ -9885,8 +9886,8 @@ or last chip scrolls the row all the way to that end.
   percent, and the card's unlit lane arrows are #909090.
 - Lanes (`LaneDiagram`, or `LaneGuide` for the count-based hint) sit on a strip across the card's
   foot, centered, as on Google's card; in both layouts.
-  The arrows are Google's, measured off its card (`laneGlyphs`), in units of a glyph 97 tall: 2.625
-  px to the unit on a 420 dpi screen, so 37 dp on the card, 24 dp on the compact card of a short
+  The arrows are Google's, measured off its card (`laneGlyphs`), in units of a glyph 97 tall: one
+  px to the unit on a 420 dpi screen (2.625 units to the dp), so 37 dp on the card, 24 dp on the compact card of a short
   screen (under 500 dp tall, as in landscape) and 21 dp in the step list. Lanes are 83
   apart, the stroke is 10.1 with a square-cut foot, and every head is a 90 degree chevron with sides
   of 19.2, a sharp point and the corners of its barb ends rounded on a radius of 3.3
@@ -9919,7 +9920,7 @@ or last chip scrolls the row all the way to that end.
   place and the road name hides.
 - The road name (`RoadLabel`, pref `road_label`) defaults to `PUCK`: a pill under the arrow,
   clamped to the window, and kept right of the speed readout (`speedBoxRightPx` plus 8 dp)
-  whenever its top is above the readout's bottom: with large text the readout is wide and the
+  whenever its bottom is below the readout's top: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row, `barRoadName`, shortened as the pill is) and `OFF`.
 - What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
