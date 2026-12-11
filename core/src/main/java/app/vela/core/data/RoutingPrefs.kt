@@ -29,10 +29,31 @@ object RoutingPrefs {
     fun tripAvoidsTolls(chipAvoid: Boolean, chipTrip: Boolean, route: app.vela.core.model.Route): Boolean =
         (chipAvoid && chipTrip) || route.tolls == app.vela.core.model.TollNote.NO_TOLLS
 
-    /** What a fetch for the current drive uses: the saved toggle or this trip's. */
-    val avoidTollsNow: Boolean get() = avoidTolls || tripAvoidTolls
     @Volatile var avoidHighways: Boolean = false
     @Volatile var avoidFerries: Boolean = false
+
+    /** This drive's own choices from the step list's Drive options (issue #1121) while "Remember
+     *  for next time" is off: null follows the saved toggle. [tripCameras] stands for the app's
+     *  "Avoid cameras" switch, which the app reads. [clearTrip] ends them with the drive. */
+    @Volatile var tripTolls: Boolean? = null
+    @Volatile var tripHighways: Boolean? = null
+    @Volatile var tripFerries: Boolean? = null
+    @Volatile var tripCameras: Boolean? = null
+
+    /** What a fetch for the current drive uses: this drive's choice, else the saved toggle or
+     *  "Avoid tolls this trip". */
+    val avoidTollsNow: Boolean get() = tripTolls ?: (avoidTolls || tripAvoidTolls)
+    val avoidHighwaysNow: Boolean get() = tripHighways ?: avoidHighways
+    val avoidFerriesNow: Boolean get() = tripFerries ?: avoidFerries
+
+    /** The drive ended: its own avoid choices go with it. */
+    fun clearTrip() {
+        tripAvoidTolls = false
+        tripTolls = null
+        tripHighways = null
+        tripFerries = null
+        tripCameras = null
+    }
 
     /** False: directions skip Google (open router only, no live traffic). Set per trip by the app. */
     @Volatile var googleTraffic: Boolean = true

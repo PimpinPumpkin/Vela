@@ -717,7 +717,7 @@ class MapViewModel @Inject constructor(
                     app.vela.diag.TripNote.add(
                         app.vela.core.replay.TripLog.routingNote(
                             app.vela.ui.Units.imperial.value, app.vela.core.data.RoutingPrefs.avoidTollsNow,
-                            app.vela.core.data.RoutingPrefs.avoidHighways, app.vela.core.data.RoutingPrefs.avoidFerries,
+                            app.vela.core.data.RoutingPrefs.avoidHighwaysNow, app.vela.core.data.RoutingPrefs.avoidFerriesNow,
                             app.vela.core.data.RoutingPrefs.googleTraffic, navSession.liveRechecks, _state.value.travelMode.name,
                         ),
                     )
@@ -7335,6 +7335,77 @@ class MapViewModel @Inject constructor(
         route(_state.value.travelMode)
     }
 
+    init {
+        app.vela.ui.nav.DriveActions.setAvoid = ::setDriveAvoid
+        app.vela.ui.nav.DriveActions.rememberNow = ::rememberDriveOptions
+        app.vela.ui.nav.DriveActions.satelliteToggled = ::onSatelliteToggled
+        app.vela.ui.nav.DriveActions.setVolume = { setVoiceVolume(it, interrupt = false) }
+        // The step list's Drive options start each drive closed.
+        viewModelScope.launch {
+            _state.map { it.navigating }.distinctUntilChanged().collect { app.vela.ui.nav.DriveOptionsOpen.expanded.value = false }
+        }
+    }
+
+    /** The step list's Drive options changed an avoid chip mid-drive (issue #1121). With [remember]
+     *  it is saved as the route picker's chip saves it; without, it holds for this drive only
+     *  (`RoutingPrefs` trip fields, cleared when the drive ends). Then one replan from here. */
+    fun setDriveAvoid(kind: app.vela.ui.nav.DriveAvoid, on: Boolean, remember: Boolean) {
+        val p = app.vela.core.data.RoutingPrefs
+        if (remember) saveAvoid(kind, on) else when (kind) {
+            app.vela.ui.nav.DriveAvoid.TOLLS -> p.tripTolls = on
+            app.vela.ui.nav.DriveAvoid.HIGHWAYS -> p.tripHighways = on
+            app.vela.ui.nav.DriveAvoid.FERRIES -> p.tripFerries = on
+            app.vela.ui.nav.DriveAvoid.CAMERAS -> p.tripCameras = on
+        }
+        if (!_state.value.navigating) return
+        val loc = _state.value.myLocation ?: return
+        val cameras = p.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value
+        val rank = if (cameras && _state.value.travelMode == TravelMode.DRIVE) app.vela.ui.nav.DriveCameraRank::rank else null
+        navSession.replanForOptions(loc, "drive options: ${kind.name.lowercase()} ${if (on) "on" else "off"}${if (remember) ", saved" else ""}", rank, keepVias = cameras)
+    }
+
+    /** "Remember for next time" turned on mid-drive: the drive's avoid choices become the saved
+     *  ones. The route already avoids them, so nothing is asked again. */
+    fun rememberDriveOptions() {
+        val p = app.vela.core.data.RoutingPrefs
+        val now = listOf(
+            app.vela.ui.nav.DriveAvoid.TOLLS to p.avoidTollsNow,
+            app.vela.ui.nav.DriveAvoid.HIGHWAYS to p.avoidHighwaysNow,
+            app.vela.ui.nav.DriveAvoid.FERRIES to p.avoidFerriesNow,
+            app.vela.ui.nav.DriveAvoid.CAMERAS to (p.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value),
+        )
+        now.forEach { (kind, on) -> saveAvoid(kind, on) }
+    }
+
+    /** Saves one avoid as the route picker's chips do and ends this drive's own choice for it. */
+    private fun saveAvoid(kind: app.vela.ui.nav.DriveAvoid, on: Boolean) {
+        val p = app.vela.core.data.RoutingPrefs
+        val prefs = appContext.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
+        when (kind) {
+            app.vela.ui.nav.DriveAvoid.TOLLS -> {
+                prefs.edit().putBoolean("avoid_tolls", on).apply()
+                _state.update { it.copy(avoidTolls = on, avoidTollsTrip = false) }
+                p.tripAvoidTolls = false
+                p.tripTolls = null
+            }
+            app.vela.ui.nav.DriveAvoid.HIGHWAYS -> {
+                prefs.edit().putBoolean("avoid_highways", on).apply()
+                _state.update { it.copy(avoidHighways = on) }
+                p.tripHighways = null
+            }
+            app.vela.ui.nav.DriveAvoid.FERRIES -> {
+                prefs.edit().putBoolean("avoid_ferries", on).apply()
+                _state.update { it.copy(avoidFerries = on) }
+                p.tripFerries = null
+            }
+            app.vela.ui.nav.DriveAvoid.CAMERAS -> {
+                app.vela.ui.FlockRouteAlert.set(appContext, on)
+                p.tripCameras = null
+            }
+        }
+        syncRoutingAvoid()
+    }
+
     /** The persisted avoid toggles (sticky like the travel mode - the habit is the setting):
      *  tolls, highways, ferries. */
     private fun stickyAvoid(): Triple<Boolean, Boolean, Boolean> = runCatching {
@@ -9205,12 +9276,13 @@ class MapViewModel @Inject constructor(
     /** Adjust the spoken-directions speed by [delta] (clamped 0.5–2.0×), persist, apply, and preview. */
     /** Guidance volume tier (issue #245): persisted multiplier the neural voice applies to its
      *  own PCM (boost possible) and the system TTS takes capped at 1.0 (Android can only
-     *  attenuate). Auditions the nav sample so the change is heard immediately. */
-    fun setVoiceVolume(v: Float) {
+     *  attenuate). Auditions the nav sample so the change is heard immediately. The drive's
+     *  options pass [interrupt] false, so the sample waits behind a direction being spoken. */
+    fun setVoiceVolume(v: Float, interrupt: Boolean = true) {
         val vol = v.coerceIn(0.2f, 3.0f)
         settingsPrefs.edit().putFloat("voice_volume", vol).apply()
         voice.setVolume(vol)
-        voice.speak(appContext.getString(R.string.mapvm_voice_sample), interrupt = true)
+        voice.speak(appContext.getString(R.string.mapvm_voice_sample), interrupt = interrupt)
     }
 
     fun setVoiceSpeed(delta: Float) {

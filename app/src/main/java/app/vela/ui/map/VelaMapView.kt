@@ -1753,6 +1753,10 @@ fun VelaMapView(
             val quantumChanged = quantum != lastQuantum || upcomingNow != lastUpcoming
             if (quantumChanged) { dictStaleTicks = 0; emptyPassTicks = 0 } // new area: re-warm the dict as its tiles land
             if (quantumChanged || dictStaleTicks < 3) {
+                // A style reload (satellite, the map look, light or dark, mid-drive from the step
+                // list) kills this style before the effect restarts on the new one, and any call
+                // on it throws. Stop here; the new style starts its own loop.
+                if (!style.isFullyLoaded) return@LaunchedEffect
                 val src = basemapSrc(style)?.let { style.getSource(it) } as? VectorSource
                 // ZOOMED OUT, the pass is skipped (2026-10-04, a Pixel 9 at about 1 fps while
                 // looking around a zoomed-out map mid-drive): the query hands back every road
@@ -3974,12 +3978,14 @@ fun VelaMapView(
                     // ZOOM TO THE NEXT TURN (issue #781, SPEC 4.7 Framing): heading-up, the zoom
                     // pulls out until the next maneuver sits under the turn card, never closer than
                     // the speed's and never below the floor (turnZoomMin). The same ease as the speed zoom.
+                    // With "Turn toward the next turn" on (#1122) the camera also turns toward the
+                    // maneuver, up to 90 degrees off the heading (NavFraming.turnYaw); off, it stays
+                    // heading-up and the zoom also fits the turn's distance to the side.
+                    val turnToward = app.vela.ui.ZoomToTurn.turn.value
                     val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && !navNorthUpHolder.value && navUserZoom[0].isNaN())
-                        navPuck.framer.turnZoom(context, cam.height.toInt(), pt, tiltForTurn) else Double.NaN
+                        navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble()) else Double.NaN
                     val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
-                    // The camera turns toward the maneuver it frames, up to 45 degrees off the
-                    // heading, so a far turn off to the side sits in the frame (NavFraming.turnYaw).
-                    val navYaw = NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
+                    val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
                     if (camState[0].isNaN()) { // (re)seed from the live camera for a smooth hand-off
                         val cp = cam.cameraPosition
                         camState[0] = cp.target?.latitude ?: pt.lat
@@ -6150,7 +6156,7 @@ fun VelaMapView(
                         val zoom = when {
                             !navUserZoom[0].isNaN() -> navUserZoom[0]
                             app.vela.ui.ZoomToTurn.on.value && !navNorthUpOn ->
-                                NavFraming.withTurn(speedZoom, navPuck.framer.turnZoom(context, map.height.toInt(), loc, if (navTiltCeiling[0].isNaN()) 55.0 else minOf(55.0, navTiltCeiling[0])), NavFraming.turnFloor())
+                                NavFraming.withTurn(speedZoom, navPuck.framer.turnZoom(context, map.width.toInt(), map.height.toInt(), loc, if (navTiltCeiling[0].isNaN()) 55.0 else minOf(55.0, navTiltCeiling[0]), if (app.vela.ui.ZoomToTurn.turn.value) Double.NaN else brg.toDouble()), NavFraming.turnFloor())
                             else -> speedZoom
                         }
                         val preTilt = NavFraming.tiltAt(zoom, 55.0) // flatter when that zoom is far out

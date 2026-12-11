@@ -125,8 +125,34 @@ once a slow stretch was behind you. The car's time left
 takes the same grade from the same function (`TripTraffic`). The `eta:` trip note says which
 figures it used.
 
-A swipe or a tap on the grab bar opens the step list on the current step, with the driven steps
-grayed above it and a divider at each stop.
+A swipe or a tap on the grab bar opens the step list on the stops row, the Drive options under
+it, then the current step, with the driven steps grayed above it and a divider at each stop.
+
+The Drive options are what Google's swipe-up menu offers during a drive, since the search bar's
+Settings gear and the layers button are hidden then. They are one row with a chevron, so the
+steps stay in view, and a tap opens them in place. The row stays open or closed for the rest of
+the drive and starts closed on the next one. Closed, it names what is set away from the defaults,
+such as "Avoiding: Tolls · Satellite". Open, it holds:
+
+- The route picker's avoid chips: Tolls, Highways, Ferries and Cameras. A change replans at once
+  from where the car is, the way a stops edit does, and every reroute and traffic recheck after
+  it keeps to it. Writing the setting alone would change nothing until the next reroute, and the
+  recheck would never offer a slower toll-free route.
+- "Remember for next time", off by default. Off, a chip holds for this drive and the next trip
+  opens on the saved choices. On, a chip saves like the route picker's, and turning it on saves
+  the drive's choices as they stand. Google's help sends a driver to Settings during a drive to
+  avoid toll roads but does not say whether that lasts past the trip, so the trip is the default.
+- With Cameras on, the replan leads with the answer that passes the fewest mapped cameras, if it
+  adds at most a quarter of the fastest answer's time and 10 minutes: the route picker's rule.
+- The layers panel's map tiles: the five looks and Satellite, one chosen, and Traffic. Transit,
+  bike share, terrain, place icons, Driving mode and Measure are left out.
+- Guidance volume: Softer, Normal and Louder, the setting Settings > Voice has. Its Loudest shows
+  as Louder. The sample line waits for a direction being spoken.
+- Settings: it closes the list and opens Settings > Navigation with the settings list one Back
+  behind it, and Back from there is the drive.
+
+The bar's drag preview draws the same block, so nothing moves when the sheet takes over. The
+numbers are in SPEC 4.4, Drive options.
 
 With a stop ahead the figures are the stop's, a third line names it ("To Target", cut short
 when long) and a fourth has the whole trip ("Trip 12 min · 6:12 PM"); the stops row at
@@ -470,13 +496,18 @@ minor roads and the route. A turn farther than the floor allows sits off the top
 nearer. Street names, lights and stop signs do not draw that far out. Below
 z15 the camera lies flatter, the way it does for a pinch, and the zoom allows for that, as it
 allows for the pitch MapLibre holds the camera under (52.6 degrees on a Pixel 4a, less on a
-denser screen). A turn off to the side pulls the camera toward it, up to 90 degrees off the
-heading, once the framing has taken the zoom a level out, and the camera turns back as the turn
-nears, so the arrow points off vertical by that much on the way and straight up through the turn.
-On a 1080 x 2340 px, 420 dpi phone the speed zoom at 30 m/s frames a turn 1.02 km ahead, a turn
-3 km ahead frames at about z12.8 with the camera at 7.5 degrees, and z12 frames one 5.1 km ahead,
-flat. The car screen runs the same zoom and turn on the phone's switch. The numbers are in SPEC
-4.7, Framing.
+denser screen). The map stays heading-up, as Google's does, so a turn off to the side also needs
+room across: the zoom keeps it 48 dp in from the side of the map, worked out for where the turn
+lands in the tilted view. On a 1080 x 2340 px, 420 dpi phone the speed zoom at 30 m/s frames a
+turn 1.02 km ahead, a turn 3 km ahead frames at about z12.8 with the camera at 7.5 degrees, and
+z12 frames one 5.1 km ahead, flat. A turn 1 km out and 20 degrees off the heading frames at
+z15.2, and 3 km out and 40 degrees off at z12.3.
+
+"Turn toward the next turn", under it and off by default, brings back the older framing: the
+camera turns toward a turn off to the side, up to 90 degrees off the heading, once the framing
+has taken the zoom a level out, and turns back as the turn nears, so the arrow points off
+vertical by that much on the way and straight up through the turn. The car screen runs the same
+zoom, side fit and turn on the phone's switches. The numbers are in SPEC 4.7, Framing.
 
 Start cuts to the car: the camera jumps to the nav zoom, flat, and tilts in with
 `NAV_START_TILT_TAU_S = 3` s. A pan or overview left from the drive before, a simulated drive or a

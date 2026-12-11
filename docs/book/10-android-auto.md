@@ -434,7 +434,8 @@ before a turn does not swing the arrow between the two streets.
 Zoom follows speed whenever the view follows a moving car, from 17.2 at rest to 15.0 at 110 km/h
 and up, on a straight line, eased. With the phone's "Zoom to the next turn" on, a drive also zooms
 out until the next maneuver sits 40 px under the top of the visible area, no farther than the
-phone's floor, turns the camera toward it up to 90 degrees as the phone does
+phone's floor, and inside the sides of the visible area, or with "Turn toward the next turn" on
+turns the camera toward it up to 90 degrees as the phone does
 ([chapter 11](11-drive-chrome.md#the-camera)), and lies flatter that far out. The car's map keeps
 the view centered and moves the arrow low by moving the camera's target, so the zoom is worked
 out for an arrow under the center: a tilted view reaches less road above a low row than above

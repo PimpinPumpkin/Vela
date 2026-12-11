@@ -1303,7 +1303,8 @@ class CarMapRenderer(
      * The following zoom: the speed's, or in a drive heading-up with the phone's "Zoom to the next
      * turn" on, the lesser of that and the zoom that puts the next maneuver [TURN_MARGIN_PX] under
      * the top of the visible area, never below the phone's floor (NavFraming, SPEC 4.7 Framing).
-     * Sets [turnYaw], the camera's turn toward that maneuver, zero when the speed's zoom governs.
+     * Sets [turnYaw], the camera's turn toward that maneuver, zero when the speed's zoom governs or
+     * the phone's "Turn toward the next turn" is off.
      */
     private fun followZoom(nav: Boolean): Double {
         val speed = navZoom()
@@ -1330,8 +1331,15 @@ class CarMapRenderer(
         val raw = if (!solved.isNaN() && tilt < app.vela.ui.map.NavFraming.tiltAt(solved, CarFraming.NAV_TILT_DEG) - TILT_FRAME_SLACK_DEG) {
             app.vela.ui.map.NavFraming.turnZoom(ground, upPx, height.toDouble(), tilt, from.lat, belowPx)
         } else solved
-        turnYaw = app.vela.ui.map.NavFraming.turnYaw(heading, from.bearingTo(target), speed, raw)
-        val out = app.vela.ui.map.NavFraming.withTurn(speed, raw, app.vela.ui.map.NavFraming.turnFloor())
+        // "Turn toward the next turn" (#1122) on: the camera turns toward the maneuver. Off, it
+        // stays heading-up and the zoom also keeps the maneuver inside the area's sides.
+        val toward = app.vela.ui.ZoomToTurn.turn.value
+        turnYaw = if (toward) app.vela.ui.map.NavFraming.turnYaw(heading, from.bearingTo(target), speed, raw) else 0.0
+        val framed = if (toward) raw else app.vela.ui.map.NavFraming.withSide(
+            raw, ground, from.bearingTo(target) - heading, area.width() / 2.0 - TURN_MARGIN_PX,
+            minOf(CarFraming.NAV_TILT_DEG, tilt), height.toDouble(), from.lat, belowPx,
+        )
+        val out = app.vela.ui.map.NavFraming.withTurn(speed, framed, app.vela.ui.map.NavFraming.turnFloor())
         // The live map asks every display frame: the line goes out once a second there.
         val logNow = android.os.SystemClock.elapsedRealtime()
         val logIt = (live == null || logNow - turnLoggedMs >= 1_000L) && android.util.Log.isLoggable("VelaCar", android.util.Log.DEBUG)
