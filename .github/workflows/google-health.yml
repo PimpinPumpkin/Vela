@@ -2,7 +2,8 @@ name: Google health
 
 # Daily: (1) the app's own request builders + parsers against Google from the Davis fixture, with the
 # repo's calibration.json (GoogleHealthProbeTest), and (2) whether the Chrome version Vela claims is
-# still current (scripts/check-chrome-ua.py). A failed run mails the maintainer, which is the alert.
+# still current and the Cronet pin within a major of it (scripts/check-chrome-ua.py). A failed run
+# mails the maintainer, which is the alert.
 # Google refusing a datacenter IP outright is reported as BLOCKED and is a warning, not a failure:
 # it says nothing about the calibration. Nothing here publishes anything.
 

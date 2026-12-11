@@ -673,13 +673,17 @@ OkHttp (no GREASE, ECH or ALPS)
   (`GoogleMapsDataSource.largeReplyHttp`).
 - The library is Chromium's own prebuilt Release build for the Chrome for Android stable
   version pinned in `gradle.properties` `vela.cronetVersion`, the same major the UA claims.
-  Bump the two together. Maven's `cronet-embedded` stopped at 143.
+  Bump the two together. `scripts/check-chrome-ua.py` fails while the pin's major is more than
+  one behind the claimed major (`CRONET_LAG`). Maven's `cronet-embedded` stopped at 143.
 - `scripts/build-cronet-aar.sh` packs the jars, the four ABIs' libraries, Chromium's ProGuard
   rules and its LICENSE from `storage.googleapis.com/chromium-cronet/android/<v>/Release/cronet/`
   into `app/libs/cronet-<v>.aar` (gitignored). `cronet-build.yml` publishes it weekly to the
   `cronet-runtime` release; CI fetches the pinned one from there, else packs it. The jars are
   Java 25 class files, which AGP 9.4's R8 reads and AGP 8.10's does not. Protobuf is shaded
-  inside them (`org.chromium.net.internal`), so it does not clash with OsmAnd's.
+  inside them (`org.chromium.net.internal`), so it does not clash with OsmAnd's. A platform class
+  newer than compileSdk that Cronet only touches on devices that have it gets a `-dontwarn` in the
+  packed rules and in `app/proguard-rules.pro` (from 159,
+  `android.net.http.FinishedRequestTimings`); without one R8 stops the release build.
 - A build made without the per-chip split (`-PabiSplits`, a local build) carries Cronet for
   arm64-v8a and armeabi-v7a only. On x86 and x86_64 the engine fails to load once and Google
   requests stay on OkHttp. Release builds are split, and every APK, the all-in-one included,
@@ -11444,7 +11448,8 @@ mails the maintainer. Nothing is posted.
 - The review-feed check retries after 3 s and 8 s. A withheld reply (a payload ending
   `true,[true]`) is `BLOCKED`.
 - `scripts/check-chrome-ua.py` fails the workflow when the claimed Chrome major is behind a
-  Windows stable major that has been out 7 days, or ahead of stable.
+  Windows stable major that has been out 7 days, or ahead of stable, or when the Cronet pin
+  (`vela.cronetVersion`) is more than one major behind the claimed major.
 
 Locally: `./gradlew :core:testDebugUnitTest --tests '*GoogleHealthProbeTest' -DvelaLive=true --rerun-tasks`.
 `-DvelaChecks=reverse,suggest` runs only the checks named.

@@ -573,7 +573,8 @@ session's first answer is often empty.
 `scripts/check-chrome-ua.py` compares the Chrome major Vela claims with Chrome's Windows stable.
 It fails when stable has been a major ahead for 7 days (`GRACE_DAYS`, since a new major reaches
 people in stages), when Vela claims a Chrome that has not shipped, when the pushed `secChUa` is
-not what Chrome of that major sends, or when `chromeFullVersion` is not a build of that major.
+not what Chrome of that major sends, when `chromeFullVersion` is not a build of that major, or
+when the Cronet pin is more than one major behind the claimed one (`CRONET_LAG`).
 Builds that predate the derived hint send the pushed `secChUa` as it is, so the bundle has to
 carry the right string.
 
@@ -583,8 +584,9 @@ carry the right string.
   on an x86 phone running a build made without the per-chip split (a local build), Google
   requests go over OkHttp with OkHttp's handshake.
 - The Cronet build is pinned apart from the claimed version and moves only with an app release,
-  so the handshake can be an older Chrome's than the user agent names. Cronet also strips `zstd`
-  from `Accept-Encoding`, which Chrome offers.
+  so the handshake can be an older Chrome's than the user agent names, by one major at most
+  before the daily check fails. Cronet also strips `zstd` from `Accept-Encoding`, which Chrome
+  offers.
 - Chrome sends `X-Client-Data` and four `x-browser-*` headers to Google, and Vela sends none of
   them. A made-up `X-Client-Data` would be the same on every install, and
   `x-browser-validation` is a hash that needs Chrome's own key.
