@@ -187,6 +187,42 @@ class StartJoinTest {
         assertTrue("$laneAsked", laneAsked.isNotEmpty() && laneAsked.first() <= 11 + 5)
     }
 
+    @Test fun `a car beside the street going the wrong way is rerouted within a few fixes, one in an aisle going its way is not`() {
+        // Parked 25 m north of the street's line, then west along a road beside it, against the
+        // route, at 7 m/s: inside the off-route corridor, outside the 20 m of the street itself.
+        val beside = (0..2).map { Fix(300.0, 25.0, 0.0, 0.0) } + (1..20).map { Fix(300.0 - it * 7.0, 25.0, 7.0, 270.0) }
+        val (asked, _) = drive(beside)
+        assertTrue("$asked", asked.isNotEmpty() && asked.first() <= 3 + 4)
+        // The same with the rule's count set high waits much longer: the count is what ends it.
+        TuneOverride.reader = { key -> if (key == "startJoinWrongFixes") 10.0 else null }
+        val (slow, _) = drive(beside)
+        assertTrue("$slow $asked", slow.isEmpty() || slow.first() > asked.first())
+        TuneOverride.reader = null
+        // East along an aisle 25 m from the street, the route's way, at 7 m/s: still on its way.
+        val aisle = (0..2).map { Fix(100.0, 25.0, 0.0, 0.0) } + (1..20).map { Fix(100.0 + it * 7.0, 25.0, 7.0, 90.0) }
+        assertEquals(emptyList<Int>(), drive(aisle).first)
+    }
+
+    @Test fun `a wide corridor from a poor fix does not reach a lot's frontage aisle`() {
+        // 55 m off the line against its way at 6 m/s, with a corridor of 78 m from a 30 m fix:
+        // past WRONG_WAY_MAX_M, so the wrong-way count does not run.
+        val s0 = NavState(joinPending = true, joinFixes = 10, joinOffM = 55.0, joinJudged = true)
+        val s1 = StartJoin.next(s0, 55.0, 30.0, true, 6.0, 40.0, offLineDeg = 180.0, corridorM = 78.0)
+        assertEquals(0, s1.joinWrong)
+        // 30 m off, the same: inside the cap, it counts.
+        val s2 = StartJoin.next(s0, 30.0, 30.0, true, 6.0, 40.0, offLineDeg = 180.0, corridorM = 78.0)
+        assertEquals(1, s2.joinWrong)
+    }
+
+    @Test fun `a good fix that comes late does not decide as if it were the start`() {
+        // Six wide fixes, then a good one on the line, parked: not where the car started, so not
+        // taken as a start on the street; the car joins when it moves along the line.
+        val late = StartJoin.next(NavState(joinPending = true, joinFixes = 6, joinOffM = 30.0, joinJudged = false), 3.0, 5.0, false, 0.0, 40.0)
+        assertTrue(late.joinPending)
+        // Within the first five, it still does.
+        assertFalse(StartJoin.next(NavState(joinPending = true, joinFixes = 3, joinOffM = 30.0, joinJudged = false), 3.0, 5.0, false, 0.0, 40.0).joinPending)
+    }
+
     @Test fun `a first fix too wide to place does not start the drive off its street`() {
         // At the curb, a first fix 35 m wide reads 25 m off; the next ones are good and on the
         // street, west against the route at 6 m/s: rerouted as a car started on the street is.
@@ -343,6 +379,39 @@ class StartJoinTest {
         assertEquals("$notes", 1, asks.get())
         assertTrue("$lines", lines.none { it == "Rerouting" })
         assertTrue("$notes", notes.any { it == "start: the car has not been on the route, planning again from here quietly" })
+        s.stop()
+    }
+
+    @Test fun `a deep lot gets one quiet replan, and no new grace with it`() {
+        val asks = AtomicInteger()
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(asks, lines)
+        s.onNote = { notes += it }
+        fun clear() {
+            NavSession::class.java.getDeclaredField("lastRerouteAdoptMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_COOLDOWN_MS * 10)
+            NavSession::class.java.getDeclaredField("lastRerouteSpokeMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_SPEAK_MIN_MS * 10)
+        }
+        // Parked 30 m north of the street, then north to the back of a lot 160 m deep at 4 m/s.
+        s.start(route(), dest, "Davis Depot", from = at(30.0, 30.0))
+        clear()
+        var y = 30.0
+        while (asks.get() == 0 && y < 200.0) { y += 4.0; s.onLocation(at(30.0, y), speedMps = 4.0, accuracyM = 5.0, bearingDeg = 0.0); Thread.sleep(10) }
+        assertEquals("$notes", 1, asks.get())
+        var waited = 0
+        while (s.state.value.route?.maneuvers?.firstOrNull()?.instruction != "Head north" && waited < 150) { Thread.sleep(20); waited++ }
+        assertEquals("Head north", s.state.value.route?.maneuvers?.firstOrNull()?.instruction)
+        assertTrue("$lines", lines.none { it == "Rerouting" })
+        // The replan's route goes on counting the start's fixes: no new 90 s grace.
+        assertTrue("${s.state.value.nav.joinFixes}", s.state.value.nav.joinFixes >= 20)
+        // East along the back of the lot, off the new route: the next reroute says so.
+        clear()
+        var x = 30.0
+        while (asks.get() == 1 && x < 600.0) { x += 4.0; s.onLocation(at(x, y), speedMps = 4.0, accuracyM = 5.0, bearingDeg = 90.0); Thread.sleep(10) }
+        assertEquals("$notes", 2, asks.get())
+        Thread.sleep(100)
+        assertTrue("$lines", lines.any { it == "Rerouting" })
+        assertEquals("$notes", 1, notes.count { it == "start: the car has not been on the route, planning again from here quietly" })
         s.stop()
     }
 

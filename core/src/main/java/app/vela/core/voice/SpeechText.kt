@@ -63,8 +63,8 @@ object SpeechText {
 
     /** The comma `expandForSpeech` puts before "toward" stays inside the phrase, so the voice says
      *  the pause in the same pass. A phrase that opened with "toward" lost its first consonant
-     *  (heard as "Ford", SPEC 9.1). Dial `towardJoin`, off by default: 0 makes "toward ..." a phrase of its own. */
-    fun towardJoin(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("towardJoin", 0.0) >= 0.5
+     *  (heard as "Ford", SPEC 9.1). Dial `towardJoin`, on by default: 0 makes "toward ..." a phrase of its own. */
+    fun towardJoin(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("towardJoin", 1.0) >= 0.5
 
     /** [word] starts at [at] in [text] as a whole word, in any case. */
     private fun opensWith(text: String, at: Int, word: String): Boolean =

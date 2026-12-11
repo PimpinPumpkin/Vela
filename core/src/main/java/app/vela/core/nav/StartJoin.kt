@@ -36,6 +36,19 @@ object StartJoin {
     /** Fixes in a row on the line at the heading term's speed, whichever way the car points, that
      *  put it on the street. */
     const val ON_STREET_FIXES = 2
+    /** Fixes in a row inside the drive's off-route corridor going against the line, at the heading
+     *  term's speed, that are a wrong way beside the route's street, not a lot ([WRONG_WAY_DEG]). */
+    const val WRONG_WAY_FIXES = 2
+    /** "Against the line": the car's course this far off the line's way, or more. Turned round, not
+     *  across: a lot's exit lane meets the street square on, at 90 degrees. */
+    const val WRONG_WAY_DEG = 120.0
+
+    /** The farthest from the line the wrong-way count reaches, however wide a poor fix makes the
+     *  off-route corridor: past it a frontage aisle of a lot, not the road beside the street. */
+    const val WRONG_WAY_MAX_M = 40.0
+    /** The first good fix says whether the drive starts on its line only within this many fixes of
+     *  the start ([FIRST_ACC_M]): a fix that comes later is not where the car started. */
+    const val FIRST_FIXES = 5
     /** A quiet replan is still asked this many fixes past the grace ([quietReplan]). */
     const val QUIET_SLACK_FIXES = 10
 
@@ -67,24 +80,39 @@ object StartJoin {
     /** [FAR_GAIN_M]. Dial `startJoinFarGainM`, [gainM] to 500. */
     fun farGainM(c: Calibration = CalibrationStore.latest): Double = c.dial("startJoinFarGainM", FAR_GAIN_M).coerceIn(gainM(c), 500.0)
 
+    /** [WRONG_WAY_FIXES]. Dial `startJoinWrongFixes`, 1 to 10. */
+    fun wrongFixes(c: Calibration = CalibrationStore.latest): Int = c.dial("startJoinWrongFixes", WRONG_WAY_FIXES.toDouble()).toInt().coerceIn(1, 10)
+
+    /** [WRONG_WAY_DEG]. Dial `startJoinWrongDeg`, 90 to 170. */
+    fun wrongDeg(c: Calibration = CalibrationStore.latest): Double = c.dial("startJoinWrongDeg", WRONG_WAY_DEG).coerceIn(90.0, 170.0)
+
+    /** [FIRST_FIXES]. Dial `startJoinFirstFixes`, 1 to 30. */
+    fun firstFixes(c: Calibration = CalibrationStore.latest): Int = c.dial("startJoinFirstFixes", FIRST_FIXES.toDouble()).toInt().coerceIn(1, 30)
+
     /** [FIRST_ACC_M]. Dial `startJoinAccM`, 5 to 50. */
     fun firstAccM(c: Calibration = CalibrationStore.latest): Double = c.dial("startJoinAccM", FIRST_ACC_M).coerceIn(5.0, 50.0)
 
     /**
      * [state] after a fix, for a drive that has not reached its line yet ([NavState.joinPending]):
      * [offM] from the line now, [accuracyM] the fix's own (null: good), [withLine] when it moves
-     * the line's way at a speed whose course counts (`NavEngine`'s heading term), at [speedMps],
-     * [toStartM] in a straight line from the route's first point. Only the join fields change.
+     * the line's way at a speed whose course counts (`NavEngine`'s heading term), [offLineDeg] how
+     * far its course is off the line's way at that speed (null below it or with no course), at
+     * [speedMps], [toStartM] in a straight line from the route's first point, inside the drive's
+     * off-route corridor when within [corridorM] of the line. Only the join fields change.
      */
     fun next(
         state: NavState, offM: Double, accuracyM: Double?, withLine: Boolean, speedMps: Double?, toStartM: Double,
+        offLineDeg: Double? = null, corridorM: Double = 0.0,
         c: Calibration = CalibrationStore.latest,
     ): NavState {
         val v = speedMps ?: 0.0
         val good = accuracyM == null || accuracyM <= firstAccM(c)
-        val first = !state.joinJudged && good
+        val first = !state.joinJudged && good && state.joinFixes < firstFixes(c)
         val join = joinM(c)
         val onStreet = if (offM <= join && v >= NavEngine.HEADING_MIN_MPS) state.joinOnStreet + 1 else 0
+        // Beside the street, inside the corridor, going the other way along it: a car driving the
+        // wrong way down the route's street, or a road beside it, not one in a lot.
+        val wrong = if (offM <= minOf(corridorM, WRONG_WAY_MAX_M) && offLineDeg != null && offLineDeg >= wrongDeg(c)) state.joinWrong + 1 else 0
         val startM = if (state.joinStartM < 0.0) toStartM else state.joinStartM
         val nearest = state.joinOffM
         val pending = on(c) && when {
@@ -97,6 +125,7 @@ object StartJoin {
             // On the street at speed whichever way it points: going the wrong way along the route's
             // own street is a wrong way, not a lot.
             onStreet >= ON_STREET_FIXES -> false
+            wrong >= wrongFixes(c) -> false
             // Gone another way.
             state.joinFixes + 1 >= graceFixes(c) -> false
             toStartM - startM > awayM(c) -> false
@@ -110,6 +139,7 @@ object StartJoin {
             joinStartM = startM,
             joinJudged = state.joinJudged || good,
             joinOnStreet = onStreet,
+            joinWrong = wrong,
         )
     }
 }

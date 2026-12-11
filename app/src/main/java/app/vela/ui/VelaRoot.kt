@@ -202,6 +202,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         }
         SettingsScreen(vm = vm, navController = navController)
         CarPromptCheck(vm)
+        KeepUpdatingCheck(vm)
         if (!showSettings) {
             // Location is asked via the system dialog fired above (no rationale screen). The voice
             // offer is the next step once that's answered.
@@ -237,6 +238,10 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                     },
                     onDismiss = { app.vela.ui.WhatsNew.dismiss(context) },
                 )
+            } else if (Onboarding.keepUpdatingPrompt.value != null && !app.vela.ui.theme.AppTheme.navigating.value && !DrivingMode.on.value) {
+                // Google's developer verification (SPEC 15, Keep Vela updating): once on a phone
+                // with Google's verifier, and after an update that did not install.
+                KeepUpdatingPrompt(Onboarding.keepUpdatingPrompt.value ?: app.vela.update.KeepUpdating.Prompt.NOTICE)
             } else if (Onboarding.carPrompt.value != null && !app.vela.ui.theme.AppTheme.navigating.value && !DrivingMode.on.value) {
                 // Once, on a launch with no other prompt, never in a drive (CarPromptCheck).
                 CarPrompt(

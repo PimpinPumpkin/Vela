@@ -63,8 +63,12 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(AppLocale.wrap(app.vela.ui.AdaptiveDensity.wrap(base)))
+        super.attachBaseContext(AppLocale.attachApp(base))
     }
+
+    /** In the app language as it is now, not as it was at launch: a language change replaces
+     *  [AppLocale.appResources] (SPEC 9.4). */
+    override fun getResources(): android.content.res.Resources = AppLocale.appResources ?: super.getResources()
 
     override fun onCreate() {
         // Before super.onCreate injects anything: a dial read while the graph is built (the
@@ -230,6 +234,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.GoogleFree.init(this) // "Use Vela without Google": mirrors into the :core NoGoogle flag
         app.vela.ui.Buildings3d.init(this)
         app.vela.ui.RouteTrail.init(this)
+        app.vela.ui.RouteLineWidth.init(this) // route line thickness, Normal by default (issue #1125)
         app.vela.ui.TurnDeclutterPref.init(this)
         app.vela.ui.CategoryChipsPref.init(this)
         app.vela.ui.QuickChipsPref.init(this) // which quick-category chips show, and their order (issue #779)

@@ -59,6 +59,7 @@ data class NavState(
     val joinStartM: Double = -1.0,     // the first of them from the route's first point, meters
     val joinJudged: Boolean = false,   // one of them was accurate enough to say whether the car started on the line
     val joinOnStreet: Int = 0,         // of them in a row on the line at the heading term's speed
+    val joinWrong: Int = 0,            // of them in a row inside the off-route corridor going against the line
     val passHits: Int = 0,             // fixes in a row whose match went far ahead to a pass going the car's way
                                        // (NavEngine.projectAlong, against-pass rule); it is taken on the second
 )

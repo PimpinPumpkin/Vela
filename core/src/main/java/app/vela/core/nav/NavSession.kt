@@ -220,6 +220,8 @@ class NavSession @Inject constructor(
     /** Fixes the engine has had since the drive started, or since a start's replan landed: the
      *  window of a quiet replan is counted in fixes, as the start's grace is ([StartJoin]). */
     @Volatile private var fixesSinceStart = 0
+    /** A quiet replan the drive asked has landed since the start: the next one says "Rerouting". */
+    @Volatile private var quietReplanned = false
     /** The drive's start said nothing: its first fix may open it ([NavEngine.openingStepLine]). */
     @Volatile private var openPending = false
 
@@ -382,6 +384,7 @@ class NavSession @Inject constructor(
         quietStart = false
         quietFromDrive = false
         fixesSinceStart = 0
+        quietReplanned = false
         startNeverOnRoute = mode == TravelMode.DRIVE
         openPending = false
         // The last drive's road and course say nothing about this one.
@@ -993,7 +996,8 @@ class NavSession @Inject constructor(
                     diag.record("nav", "off-route → rerouting from ${loc.lat},${loc.lng} heading ${departCourse?.toInt()}"); onNote?.invoke("off-route -> rerouting, heading ${departCourse?.toInt() ?: "not pinned"}")
                     // Before the car has been on its route, a reroute plans again from it quietly, as a
                     // start away from the route does: no chime, no "Rerouting".
-                    reroute(loc, departCourse, quiet = startNeverOnRoute && mode == TravelMode.DRIVE &&
+                    // One per start: a car that is still off the route the replan gave it hears the next.
+                    reroute(loc, departCourse, quiet = startNeverOnRoute && !quietReplanned && mode == TravelMode.DRIVE &&
                         fixesSinceStart <= StartJoin.graceFixes() + StartJoin.QUIET_SLACK_FIXES && StartJoin.quietReplan())
                 }
             }
@@ -1414,7 +1418,7 @@ class NavSession @Inject constructor(
         // A drive still on its way to its route ([StartJoin]) is, on the new route too.
         return if (!oldNav.joinPending) stopped else stopped.copy(
             joinPending = true, joinFixes = oldNav.joinFixes, joinOffM = oldNav.joinOffM, joinStartM = oldNav.joinStartM,
-            joinJudged = oldNav.joinJudged, joinOnStreet = oldNav.joinOnStreet,
+            joinJudged = oldNav.joinJudged, joinOnStreet = oldNav.joinOnStreet, joinWrong = oldNav.joinWrong,
         )
     }
 
@@ -2142,9 +2146,14 @@ class NavSession @Inject constructor(
             noSignalReroute = false
             lastAdoptQuick = quick
             val startReplan = quietStart
+            // The drive's own quiet replan, not the one Start asked: the start's grace and its
+            // quiet window go on counting from the start, and it is the only one.
+            val driveReplan = startReplan && quietFromDrive
             lastSwapReason = if (startReplan) "start-replan" else "reroute"
             // A start's replan: the car may still be off the route it brings, in the lot it left.
-            if (startReplan) { startNeverOnRoute = mode == TravelMode.DRIVE; fixesSinceStart = 0 }
+            if (startReplan) startNeverOnRoute = mode == TravelMode.DRIVE
+            if (startReplan && !driveReplan) fixesSinceStart = 0
+            if (driveReplan) quietReplanned = true
             lastRecheckMs = SystemClock.elapsedRealtime()
             lastRerouteAdoptMs = SystemClock.elapsedRealtime()
             etaScale = 1.0 // the fresh route carries fresh traffic
@@ -2168,8 +2177,11 @@ class NavSession @Inject constructor(
                         // route, when its next step is a way off (NavEngine.startContinueLine).
                         startContinue = !app.vela.core.data.TrackRide.isTrack(r),
                         // A start planned again from where the car is: still on its way to the
-                        // route, out of the lot it started in (StartJoin).
+                        // route, out of the lot it started in (StartJoin). The drive's own replan
+                        // carries the fixes counted since the start: no new grace.
                         joinPending = startReplan && mode == TravelMode.DRIVE,
+                        joinFixes = if (driveReplan) fixesSinceStart else 0,
+                        joinJudged = driveReplan,
                     ), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,

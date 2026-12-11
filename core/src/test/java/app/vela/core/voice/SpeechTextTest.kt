@@ -209,8 +209,17 @@ class SpeechTextTest {
         }
     }
 
-    @Test fun `by default toward starts a phrase of its own`() {
-        assertEquals(listOf("take the 72B exit,", "toward Richards Boulevard"), clauses("take the 72B exit, toward Richards Boulevard"))
+    @Test fun `with towardJoin off toward starts a phrase of its own`() {
+        app.vela.core.config.TuneOverride.reader = { key -> if (key == "towardJoin") 0.0 else null }
+        try {
+            assertEquals(listOf("take the 72B exit,", "toward Richards Boulevard"), clauses("take the 72B exit, toward Richards Boulevard"))
+        } finally {
+            app.vela.core.config.TuneOverride.reader = null
+        }
+    }
+
+    @Test fun `by default the comma before toward stays inside the phrase`() {
+        assertEquals(listOf("take the 72B exit, toward Richards Boulevard"), clauses("take the 72B exit, toward Richards Boulevard"))
     }
 
     @Test fun `speechFragments tags a firm pause at periods and a short one at commas`() {

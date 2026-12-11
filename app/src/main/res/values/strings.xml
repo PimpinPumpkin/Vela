@@ -355,6 +355,7 @@
     <string name="settings_places_source_open_hint">Icons come from Vela\'s own data. Panning never contacts Google, and it works offline.</string>
     <string name="settings_places_source_google_hint">Icons come from Google. Every pan sends your map position to Google, and nothing draws offline.</string>
     <string name="settings_places_source_both_hint">Vela\'s icons, plus anything extra Google has once you stop panning.</string>
+    <string name="settings_places_source_no_google">Google is off, so the map uses Vela data. Your choice comes back when Google is on.</string>
     <string name="settings_places_source_note">Searching, or tapping a place, still asks Google for hours, reviews and photos whichever you pick.</string>
     <string name="settings_places_source_more">Learn more</string>
     <string name="settings_places_source_more_credit">Overture Maps</string>
@@ -716,6 +717,11 @@
     <string name="search_open_now_none">Nothing is open now. Showing all results.</string>
     <string name="settings_open_now_default">Open now on by default</string>
     <string name="settings_open_now_default_hint">Searches for a kind of place, like coffee or pizza, start with the Open now filter on. Names and addresses show every result.</string>
+    <string name="settings_open_soon">Include places opening soon</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">The Open now filter also keeps places that open in the next %1$d minute.</item>
+        <item quantity="other">The Open now filter also keeps places that open in the next %1$d minutes.</item>
+    </plurals>
     <string name="mapscreen_more_results">More results</string>
     <string name="mapscreen_other_locations">Show other locations</string>
     <string name="settings_other_locations_auto">Find other locations automatically</string>
@@ -1452,6 +1458,17 @@
     <string name="car_prompt_body_sandboxed">Android Auto will not list Vela on this phone. %1$s, a free and open source Android Auto replacement, can show it on your car\'s screen.</string>
     <string name="car_prompt_body_no_play">Android Auto cannot run on this phone without Google Play services. %1$s, a free and open source Android Auto replacement, can show Vela on your car\'s screen.</string>
     <string name="car_prompt_open">Show me</string>
+    <!-- Keep Vela updating: KeepUpdatingPrompt.kt, AboutSettings.kt -->
+    <string name="keep_updating_title">Keep Vela updating</string>
+    <string name="keep_updating_body">In 2027, Android will start blocking updates of apps like Vela unless a setting is on. Turning it on takes a few steps and a one-day wait.</string>
+    <string name="keep_updating_show_me">Show me how</string>
+    <string name="keep_updating_never">Don\'t remind me</string>
+    <string name="update_not_installed_title">The update didn\'t install</string>
+    <string name="update_not_installed_body">If Android blocked it, the guide shows the setting that lets updates through.</string>
+    <string name="settings_keep_updating_hint">In 2027, Android will start blocking updates of apps like Vela unless a setting in Developer options is on.</string>
+    <string name="settings_keep_updating_dev_options">Open Developer options</string>
+    <string name="settings_keep_updating_dev_off">Turn on Developer options</string>
+    <string name="settings_keep_updating_build_number">Tap Build number seven times to turn on Developer options.</string>
     <string name="settings_hub_offline_sub">Offline maps, routing, places</string>
     <string name="settings_hub_saved_sub">Your lists, export, parking history</string>
     <string name="settings_hub_privacy_sub">What Google receives, clearing history</string>
@@ -1472,6 +1489,11 @@
     <string name="settings_road_label_bar">Above the bottom bar</string>
     <string name="settings_road_label_puck">Under the arrow</string>
     <string name="settings_road_label_inbar">Inside the bottom bar</string>
+    <string name="settings_route_line_width">Route line thickness</string>
+    <string name="settings_route_line_width_normal">Normal</string>
+    <string name="settings_route_line_width_thick">Thick</string>
+    <string name="settings_route_line_width_extra">Extra thick</string>
+    <string name="settings_route_line_width_hint">A thicker route line is easier to see while you drive.</string>
     <string name="settings_puck_size">Arrow size</string>
     <string name="settings_puck_size_normal">Normal</string>
     <string name="settings_puck_size_large">Large</string>

@@ -39,6 +39,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -119,6 +121,8 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, landscapeChrome: Boolean, d
 
 /** Tiles per row. Four keeps the panel inside a 4a-sized portrait screen under the button. */
 private const val COLUMNS = 4
+/** A grayed tile's opacity, Material's disabled content alpha. */
+private const val DISABLED_ALPHA = 0.38f
 private val TILE_W = 68.dp
 private val PICTURE_H = 48.dp
 private val TILE_GAP = 6.dp
@@ -130,6 +134,8 @@ private class Tile(
     val on: Boolean,
     val onClick: () -> Unit,
     val focus: FocusRequester? = null,
+    /** False: grayed, not a focus stop, and a tap does nothing. */
+    val enabled: Boolean = true,
     val picture: @Composable (on: Boolean) -> Unit,
 )
 
@@ -139,7 +145,8 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
     val firstTile = rememberDpadAutoFocus()
     val satellite = SatelliteLayer.on.value
     val look = MapLook.style.value
-    val placesSource = MapPoiPrefs.placesSource.value
+    val googleFree = GoogleFree.on.value
+    val placesSource = MapPoiPrefs.effectiveSource
     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
         // Map type is one choice: a look, or satellite over it. Picking a look while satellite is
         // on turns satellite off, which is what choosing a map type means; the satellite tile
@@ -191,7 +198,8 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
         // Where the map's places come from, and the Google-free switch, one tap from the map
         // (issue #626): the same holders Settings > Places and Privacy flip. The places choice only
         // changes the map's pins; search still asks Google unless Google-free is on, which is why
-        // that switch sits here too.
+        // that switch sits here too. Google-free shows Vela data chosen and grays the other two,
+        // and the stored pick stays for when Google is back (issue #1108).
         GroupTitle(stringResource(R.string.map_layers_places_title))
         TileRows(
             listOf(
@@ -199,9 +207,22 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 Triple(MapPoiPrefs.SOURCE_GOOGLE, R.string.settings_places_source_google, Sym.Language),
                 Triple(MapPoiPrefs.SOURCE_BOTH, R.string.settings_places_source_both, Sym.Merge),
             ).map { (id, label, glyph) ->
-                Tile(stringResource(label), placesSource == id, { MapPoiPrefs.setPlacesSource(ctx, id) }) { GlyphDisc(glyph, it) }
+                Tile(
+                    stringResource(label),
+                    placesSource == id,
+                    { if (!googleFree) MapPoiPrefs.setPlacesSource(ctx, id) },
+                    enabled = !googleFree || id == MapPoiPrefs.SOURCE_OPEN,
+                ) { GlyphDisc(glyph, it) }
             },
         )
+        if (googleFree) {
+            Text(
+                stringResource(R.string.settings_places_source_no_google),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(TILE_W * COLUMNS + TILE_GAP * (COLUMNS - 1)).padding(start = 4.dp, top = 2.dp),
+            )
+        }
         Spacer(Modifier.height(4.dp))
         SwitchRow(stringResource(R.string.settings_google_free), GoogleFree.on.value) { GoogleFree.set(ctx, it) }
         // Driving mode (issue #727): the map alone in the drive's layout, from the map's own
@@ -275,7 +296,8 @@ private fun LayerTile(tile: Tile) {
             .then(if (tile.focus != null) Modifier.focusRequester(tile.focus) else Modifier)
             .dpadHighlight(shape)
             .clip(shape)
-            .dpadClickable(onClick = tile.onClick)
+            .dpadClickable(enabled = tile.enabled, onClick = tile.onClick)
+            .graphicsLayer { alpha = if (tile.enabled) 1f else DISABLED_ALPHA; compositingStrategy = CompositingStrategy.ModulateAlpha }
             .padding(4.dp),
     ) {
         Box(

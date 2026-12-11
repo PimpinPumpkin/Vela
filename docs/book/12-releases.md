@@ -83,6 +83,14 @@ first launch. `baseline-profile.yml` records it again on an emulator from `main`
 2nd at 07:15 UTC or on dispatch. A run whose profile never reached the map fails. A changed
 profile is committed to `canary`, the working branch, and reaches `main` with it.
 
+`cronet-build.yml` also commits to `canary`, never to `main`. Daily, it moves the Cronet pin
+(`vela.cronetVersion`) to the newest build that has been Chrome for Android stable for 7 days
+(`SOAK_DAYS`), once that build's file checks out and a release build of canary passes R8 with it
+([SPEC 15](../../SPEC.md#other-workflows)). The subject is the changelog line, and the body names
+the version it replaces. Both workflows push with their own token, which starts no other
+workflow, so canary's CI build takes their commit with the next push there. Fetch canary before
+pushing to it.
+
 ### Version names and codes
 
 `ci.yml` derives both from `github.run_number`:
@@ -137,11 +145,17 @@ when it changes only comments or blank lines, or when its subject starts with `D
 would otherwise read as a feature. A subject starting with `Hidden:` is left out too: work behind a
 switch that is off for everyone, which users read about in the commit that turns it on.
 
+The docs ride in the same commits. `scripts/check-docs.sh` fails a push whose commit changes app
+or core code and no doc (SPEC, the book, FEATURES, the roadmap), unless its subject starts with
+`Docs:` or its body says `Docs: none (<why>)`. The pre-push hook and the Location guard workflow
+run it; a pull request gets a warning per commit instead.
+
 The app shows notes through `plainReleaseNotes`, which strips the Markdown marks and keeps the
 first 24 lines. It drops the notes' own "What's new in <version>" or "What's changed in
 <version>" heading, which the dialog and the update card already show as their title, and stops
-at "Everything since", so a stable's hand-written list is shown whole and the commits under it
-are left to "Full notes". A stable's generated list covers a week, can run past 24 lines, and
+at "Everything since" (or "Everything in this release", the heading when there is no earlier
+stable), so a stable's hand-written list is shown whole and the commits under it are left to
+"Full notes". A stable's generated list covers a week, can run past 24 lines, and
 reads like a git log. So a stable's notes lead with a short hand-written list of the main user-facing
 changes, above the generated one. The promotion cannot write that list, but it can be handed
 it: the `whats_new` input of `release.yml` and `promote-stable.yml` puts it under "What's new
@@ -173,8 +187,10 @@ its switch (`self_update_check`) and runs at most once in 20 hours.
   the new one.
 
 The updater never fetches the releases list. The data releases carry about 450 assets each, and a
-check that listed them downloaded 4 to 9 MB. Every check logs one line under `VelaUpdate`, and the
-canary compare one more.
+check that listed them downloaded 4 to 9 MB. A stable check with nothing newer is one request, a
+nightly or canary check two to four, and an offered update adds at most eight for the notes of
+the releases in between. Every check logs one line under `VelaUpdate`, and the canary compare one
+more.
 
 An update is offered when its code is above the installed one. A failed check returns nothing and
 the launch does not wait for it. Not now stores the offered code in `update_dismissed_code`, and
@@ -203,6 +219,30 @@ The updater holds the update back when Android records Play as the app that inst
 started the install (`InstallSource.setForCar`). A tool sets that record so that Android Auto will
 list Vela, and a self-install would replace it. A dialog offers Save the file, for that tool, or
 Update anyway. [Chapter 10](10-android-auto.md#the-install-gate) explains the gate.
+
+### Keep Vela updating
+
+Google's developer verification moves a check into Android's installer. On a phone with Google's
+verifier, an app whose developer has not registered with Google installs and updates only once
+the user has turned on "Allow apps from unverified developers" in Developer options, a one-time
+setup with a 24 hour wait. The check sits in the installer, so Vela's updater, Obtainium and the
+F-Droid clients all meet it. Only adb is exempt. Vela is not registered, and the app is built so
+that either choice later needs no release: the remote dial `keepUpdating` turns its prompts off.
+
+Vela cannot read that setting, so it works from what it can see:
+
+- Whether the phone checks at all. From Android 16 QPR2 the platform names its verification
+  service; before that, Google's verifier package is installed and Play services is part of the
+  system. A phone that checks gets the "Keep Vela updating" notice once, with "Show me how" and
+  "Don't remind me". Closed without a choice, it comes back after a week.
+- Whether the last update took. The installer answers nothing to the `ACTION_VIEW` hand-off, so
+  the updater records the code it handed over and the next launch compares it with the build that
+  runs. A lower build on a phone that checks gets "The update didn't install" and the guide. A
+  canceled install looks the same, so the message says "if Android blocked it".
+
+Settings > About > Keep Vela updating opens the guide (`docs/keep-updating.md`) and Developer
+options, or the device info page while Developer options is off. The rules are in
+[SPEC 15, Keep Vela updating](../../SPEC.md#keep-vela-updating).
 
 ### What's new
 
@@ -240,6 +280,11 @@ repository, because f-droid.org builds every app from source and Vela bundles pr
   unstable updates for Vela.
 - It runs after a nightly cut or a promotion through `workflow_run`, because a release created by
   CI's own token fires no release event for other workflows.
+- `fdroidserver` is installed at fixed versions (`tools/fdroid-requirements.txt`), because the job
+  holds the index key.
+- The same run deploys the landing page, the map fonts the app fetches and this book's site to
+  GitHub Pages as one artifact. A second Pages workflow would replace all of it, and a failed
+  deploy is redone with a fresh run, never by rerunning the failed job alone.
 
 ### The signing certificate
 
@@ -306,3 +351,6 @@ under `VelaUpdate`.
   offered the x86_64 file. An update with five files on a release has not yet been seen through
   Obtainium, the F-Droid repository or the in-app updater.
 - F-Droid installs are counted nowhere. Pages serves the files with no counter.
+- The "didn't install" message cannot tell an update Android blocked from one the user canceled.
+  Reading the reason needs a `PackageInstaller` session in place of the `ACTION_VIEW` hand-off
+  (`EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`, Android 16 QPR2 and later).
