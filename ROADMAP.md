@@ -880,11 +880,11 @@ Each says what a check would look at. Take one off the list when it has been see
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the
   arrow in about 350 screenshots. Not seen: traffic colors on the piece, the setting changed during
   a drive, and a real head unit.
-- The limit sign over the car's list screens in a free drive (#1084, `driving` in
+- The limit sign beside the car's lists in a free drive (#1084, `signMoving` in
   `CarMapRenderer`), and a streamed limit kept 150 m across an untagged stretch on the phone and
-  the car (`RoadLimit.STREAMED_FORGET_M`): emulator only. Check it in a car with no region
-  downloaded: the sign over search results while moving, and how long it stays on an untagged
-  side street.
+  the car (`RoadLimit.STREAMED_FORGET_M`): Desktop Head Unit and emulator only. Check it in a car
+  with no region downloaded: the sign beside a nearby list while moving, and how long it stays on
+  an untagged side street.
 - The car app library at 1.8.0-rc01, up from 1.4.0, which releases each session's display (SPEC
   10.6). With Gearslip's car preview on the alyo_phone emulator, nine connections ended by Back
   or by force-stopping Gearslip left no Vela display, where 1.4.0 left one per connection; car

@@ -11223,9 +11223,12 @@ The map:
   as the phone scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 10 and 64 px; a
   light is `LIGHT_TALL` (1.4) times that tall.
 - The speed badge and the limit sign draw during a drive, on the map-only landing
-  (`setDriveScreen`) and in a free drive (`driving`, the latch that turns the map with the car),
-  with `SpeedDisplay` on. The free drive shows them over the list screens too (search, results,
-  saved places), on the map beside the list. They are sized by the glance scale (issue #817):
+  (`setDriveScreen`) and in a free drive, with `SpeedDisplay` on. The free drive's latch
+  (`signMoving`) is set once the smoothed speed passes `DRIVE_LATCH_MPS` (2.5 m/s) and let go
+  after `SIGN_REST_MS` (2 min) at rest, as the phone arms its limit lookup; a pan or a list's
+  framing does not let it go. So the sign shows on the map beside the destinations card, a nearby
+  list and the route preview while the car moves. Search and Saved are full-screen lists with no
+  map. They are sized by the glance scale (issue #817):
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
   would touch it. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
