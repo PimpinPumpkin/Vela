@@ -630,6 +630,9 @@ Each says what a check would look at. Take one off the list when it has been see
   loops stopped (SPEC 4.7b, Idle and background cost).
 - Road widths (#862): the route line on a residential street, bridges and tunnels, and painted
   roads (`paintedRoads`) inside a minor street.
+- Route line thickness (#1125, SPEC 6.3): Thick and Extra thick seen in the route preview, with
+  alternates, and in a simulated drive on an emulator. Check on a phone in daylight, and on the car
+  screen, which was not shown.
 - The turn card's Then line wrapping to a second line (#799): a compound turn onto a long name.
 - TalkBack on the turn card (#851, `TurnCardText`): read from a UI dump only.
 

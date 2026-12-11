@@ -291,15 +291,19 @@ change on them, never new geometry (SPEC 4.7, Turn arrows).
 ### The route line during a drive
 
 The line is as wide as a two-lane street (`ROUTE_REAL_M = 8.5` m), with a dark blue outline of
-`ROUTE_OUTLINE_DP = 1.25` dp a side. Where two roads' centers meet at a junction the line turns
-on a curve that starts 10 m before the corner and ends 10 m after it, a right angle passing
-3.5 m inside the corner, so the arrow on the line goes round the turn the way the car does
-(SPEC 4.8, The geometry drawn). It is blue, with the slow stretches Google reports in amber, red
-and dark red; the delay of the trip as a whole colors the time left in the bar and never the
-line, so a trip with no slow stretch is never amber end to end. In the first 1.5 km ahead a slow
-stretch holds until two rechecks in a row leave it out, so the colors just ahead of the car do
-not flicker ([chapter 4](04-navigation.md#traffic-rechecks-and-faster-routes)). The line is split
-into pieces so that no geometry moves per frame:
+`ROUTE_OUTLINE_DP = 1.25` dp a side. Settings > Navigation > Route line thickness draws it 1.35
+(Thick) or 1.7 (Extra thick) times as wide at every zoom, with its outline, the alternates and
+the turn arrows in step, in the route preview, during a drive and on the car screen
+([SPEC 6.3](../../SPEC.md#63-layer-rules), Route line). Where two roads' centers meet at a
+junction the line turns on a curve that starts 10 m before the corner and ends 10 m after it, a
+right angle passing 3.5 m inside the corner, so the arrow on the line goes round the turn the
+way the car does (SPEC 4.8, The geometry drawn). It is blue, with the slow stretches Google
+reports in amber, red and dark red; the delay of the trip as a whole colors the time left in the
+bar and never the line, so a trip with no slow stretch is never amber end to end. In the first
+1.5 km ahead a slow stretch holds until two rechecks in a row leave it out, so the colors just
+ahead of the car do not flicker
+([chapter 4](04-navigation.md#traffic-rechecks-and-faster-routes)). The line is split into pieces
+so that no geometry moves per frame:
 
 ```
 full line     the whole route in gray, uploaded once per route

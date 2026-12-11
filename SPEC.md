@@ -237,7 +237,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `MapColors`, `MapPoiPrefs`, `MapTilt`, `NavEndConfirm`, `NavNorthUp`, `NorthLock`, `OfflinePlaces`, `Onboarding`,
   `OpenNowDefault`, `OtherLocationsAuto`, `PageTransitions`, `ParkingButton`, `PauseInBar`, `PhotosOnTap`,
   `PipTurnCard`, `PreferButtons`, `PuckStyle`, `QuickChipsPref`, `RegionUpdates`, `ResultTapZoom`, `ReviewsOnTap`, `RoadLabel`,
-  `RoadNumbers`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
+  `RoadNumbers`, `RouteLineWidth`, `RoutePicker`, `RouteTrafficOnTap`, `RouteTrail`, `SatelliteLayer`, `ShowReviews`,
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
@@ -1058,6 +1058,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
 | Navigation > Wake the screen before each turn | `LockScreenNav.wake`, `nav_wake_for_turns`, true | lights the screen as a turn comes near during a drive with the screen off (10.2, Wake for turns) |
 | Navigation > Turn arrows on the route | `TurnArrows.on`, `turn_arrows_on`, true | arrows on the route through the turns ahead during a drive (issue #804) |
+| Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
@@ -7546,6 +7547,18 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   each side.
 - Alternates use `ALT_REAL_M` (7.65 m), capped at `ALT_CAP_DP` (30), with their edge
   (`vela-alt-route-edge`) inside that width. Both widths follow `roadWidthScale`.
+- Settings > Navigation > Route line thickness (`RouteLineWidth`, issue #1125) multiplies every
+  stop of these curves, after the cap: Normal 1, Thick `THICK_FACTOR` (1.35), Extra thick
+  `EXTRA_FACTOR` (1.7), equal steps. At z17.5 the 8.5 m line becomes 11.5 m and 14.5 m, about a
+  three-lane and a four-lane road; at the 32 dp cap, 43 and 54 dp. The factor covers the route
+  pieces and their outlines (the outline's edge widens with it), the preview's traffic
+  stretches, the alternates and their edge, and the turn arrows' shafts and heads, so each keeps
+  its share of the line. The walking and cycling dots keep their size. The car map multiplies
+  its pixel widths the same way (10.6).
+- A new pick sets the widths on the loaded style's layers (`RouteLineWidthSync`,
+  `applyRouteLineWidth`), keyed on the setting and the style alone; layers made later read the
+  pick themselves. A line's width is paint. The arrowheads' icon size is layout and changes
+  only with the pick.
 - Each route piece has an outline layer `<piece>-ol` on the piece's own source: `#0e326a` by day,
   `#061a45` at night, `ROUTE_OUTLINE_DP` (1.25 dp) a side from z14, down to 0.5 dp at z11. All
   outlines sit below the lowest piece, so an outline's round cap never crosses a fill. Alternates
@@ -10577,7 +10590,9 @@ car does not gray Vela out while in gear.
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, alternates 14 px. The driven part follows the phone's "Road behind
   you" (`RouteTrail`, 4.8): off, the default, nothing is drawn behind the arrow, as on the phone
-  and Google's car map; on, it is 18 px gray.
+  and Google's car map; on, it is 18 px gray. The phone's Route line thickness (`RouteLineWidth`,
+  6.3) multiplies these and the turn arrows' sizes, on the snapshot's paints and the live map's
+  layers alike, from the next frame the car draws.
 - The car draws the phone's drawn line (4.8, The geometry drawn): `Route.drawPolyline`, the open
   map's roads where the route follows them and Google's line nudged onto the roads' middle
   (`RoadCenter`) elsewhere, else the router's line, through the phone's

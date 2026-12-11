@@ -273,7 +273,8 @@ class CarMapRenderer(
         const val PILL_LOW = 10f
         const val PILL_MIN = 4f
         const val PILL_GAP = 8f
-        /** The route line: the phone's blue ahead, gray where driven, gray alternates, px. */
+        /** The route line: the phone's blue ahead, gray where driven, gray alternates, px at
+         *  Normal; the phone's Route line thickness multiplies these and the arrows' sizes. */
         const val ROUTE_PX = 20f
         const val DRIVEN_PX = 18f
         const val OTHER_ROUTE_PX = 14f
@@ -496,6 +497,23 @@ class CarMapRenderer(
         canvas.drawRoundRect(r, 9f * k, 9f * k, bubbleEdge)
         val fm = bubbleText.fontMetrics
         canvas.drawText(b.label, pt.x, pt.y - (fm.ascent + fm.descent) / 2f, bubbleText)
+    }
+
+    /** The phone's route line thickness ([app.vela.ui.RouteLineWidth]): the factor the line
+     *  paints were last widened by. Every route and arrow width here is times it. */
+    private var lineFactor = 1f
+
+    /** Brings the line paints to the thickness setting when it has changed since the last frame. */
+    private fun syncLineWidth() {
+        val f = app.vela.ui.RouteLineWidth.factor().toFloat()
+        if (f == lineFactor) return
+        lineFactor = f
+        drivenPaint.strokeWidth = DRIVEN_PX * f
+        otherRoutePaint.strokeWidth = OTHER_ROUTE_PX * f
+        pausedPaint.strokeWidth = ROUTE_PX * f
+        for (p in trafficPaints.values) p.strokeWidth = ROUTE_PX * f
+        arrowEdge.strokeWidth = ARROW_EDGE_PX * f
+        arrowBody.strokeWidth = ARROW_BODY_PX * f
     }
 
     private val drivenPaint = strokePaint(DRIVEN_GRAY, DRIVEN_PX)
@@ -1625,6 +1643,7 @@ class CarMapRenderer(
      *  is the ground that camera can show. */
     private fun draw(snap: MapSnapshot, camUsed: Double, tiltUsed: Double, clip: FrontClip) {
         frontClip = clip
+        syncLineWidth()
         val s = surface ?: return
         if (!s.isValid || width <= 0 || height <= 0) return
         val bmp = runCatching { snap.bitmap }.getOrNull()
@@ -1919,8 +1938,8 @@ class CarMapRenderer(
             canvas.drawPath(path, arrowEdge)
             val end = project(proj, a.points.last()) ?: run { canvas.drawPath(path, arrowBody); continue }
             val back = project(proj, a.points.last().destinationPoint(app.vela.core.nav.TurnArrowGeometry.HEAD_CHORD_M, a.endBearingDeg + 180.0))
-            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX) }
-            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX, grow = ARROW_HEAD_GROW_PX) }
+            val head = back?.let { arrowHead(end, it, ARROW_HEAD_PX * lineFactor) }
+            val headOut = back?.let { arrowHead(end, it, ARROW_HEAD_PX * lineFactor, grow = ARROW_HEAD_GROW_PX * lineFactor) }
             headOut?.let { canvas.drawPath(it, headEdge) }
             canvas.drawPath(path, arrowBody)
             head?.let { canvas.drawPath(it, headBody) }
