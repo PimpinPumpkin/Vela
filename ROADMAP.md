@@ -684,6 +684,16 @@ Each says what a check would look at. Take one off the list when it has been see
 
 - With no route, a car on wide fixes keeps its dot with it (SPEC 4.6, `vehicleRun`): downtown or
   on a head unit's weak receiver, with the `VelaDot` log.
+- With no route, the map turns with the road under the car instead of the GPS course, on the phone
+  and the car screen (#1131, SPEC 4.7 Free-drive follow, Road heading; switch `roadHeading`, off
+  until a phone check): unit tests, and a mock drive with a noisy course on an emulator, the
+  phone's map and Gearslip's car preview, where the camera's wobble about the road fell about six
+  times. Check with `adb shell setprop debug.vela.tune.roadHeading 1` (and `dotLog 1` for the
+  `VelaDot` lines) on a drive, best with a head unit's receiver: a straight road while the course
+  wobbles, a long curve, a lane change, a turn at a corner from speed, a fork and a freeway exit,
+  and the query's wait on the phone and the car; then set the fleet value. The switch also stops
+  the dot snap letting go at the line's own vertices, and a road query that waits over
+  `roadSnapSlowMs` now holds the next off for 10 s whatever the switch.
 - A wide fix under 3 m/s gives no course or speed, and the phone knows when it is at rest (#818,
   #819): a real stop at a light with a poor fix.
 - The network location asked only until the GPS settles (SPEC 4.6, Fixes): indoors, in a tunnel,

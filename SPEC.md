@@ -4602,8 +4602,8 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
 - It turns heading-up once the speed, averaged over `FREE_HEADING_UP_TAU_S` (4 s), passes
   `FREE_HEADING_UP_MPS` (3 m/s), and stays so until the follow ends. A single noisy fix on foot
   does not reach it.
-- The bearing eases toward the GPS course with a speed-scaled look-ahead
-  (`FREE_LOOKAHEAD_TAU_S` 2.5 s). The fly-in to street zoom runs once per follow. With "Keep
+- The bearing eases toward the GPS course (or the road's direction, Road heading below) with a
+  speed-scaled look-ahead (`FREE_LOOKAHEAD_TAU_S` 2.5 s). The fly-in to street zoom runs once per follow. With "Keep
   north up", or "Turn the map as you drive" (`TurnWithTravel`) off, the follow stays north-up at
   any speed, flat unless tilted by hand, and the beam still prefers the course.
 - Below 0.5 m/s, target moves under `FOLLOW_STILL_DEADBAND_M` (2 m) are ignored, so a parked
@@ -4615,7 +4615,12 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   `queryRenderedFeatures` on the 21 Liberty road layers that are not casings, rail or paths), so
   the online and the downloaded basemap both work. The query waits for the render thread, so one
   answer covers about `AHEAD_S` (4 s) of driving (`MIN_AHEAD_M` 30 to `MAX_AHEAD_M` 120 m past
-  `MAX_M`) and is reused for up to 6 s while it still covers the fix.
+  `MAX_M`) and is reused for up to 6 s while it still covers the fix. A fresh query starts no
+  sooner than `MIN_GAP_MS` (1 s) after the last one ended, and `BUSY_GAP_MS` (10 s) after one that
+  waited over `SLOW_MS` (100 ms, dial `roadSnapSlowMs`); until then the fix has no answer. An
+  emulator drawing the map in software (the Pixel 4a's screen) waited 100 ms median and 520 ms at
+  most. Each map holds its own `RoadSnapQuery`, so the phone and the car screen do not empty each
+  other's.
   - A road counts within `MAX_M` (30 m) of the fix and `MAX_ANGLE_DEG` (35) of the GPS course,
     either way unless it is one-way. Service roads add `SERVICE_PENALTY_M` (20 m), so a street
     beats a nearer alley. Driveways, parking aisles, paths, tracks, busways and rail do not count.
@@ -4630,6 +4635,40 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
     fixes snapped at 17.7 to 18.4 m, and it let go at turns and through an interchange's ramps.
     The same drive on the road moved no fix more than 0.5 m. The query ran 57 times, 15 ms median
     and 75 ms at most on the main thread; on every fix it cost 13 ms a second.
+- Road heading (issue #1131, switch `roadHeading`, off by default). While a fix snaps, the
+  direction of the road it snapped onto (`RoadSnap.roadDeg`) stands in for the GPS course: the
+  camera bearing eases toward it, the beam turns to it, and the follow estimate and the fix lead
+  run along it. A weak receiver's course wanders several degrees a second on a straight road, and
+  the heading-up camera turned with it.
+  - The direction is the least-squares line through points every 1 m along `HEADING_SPAN_M`
+    (40 m, dial `roadHeadingSpanM`) of the line, centered on the foot point, so a jagged line's
+    pieces cancel and a curve gives its tangent at the car. Each half ends at the line's end, or
+    at the first vertex where the line from the foot to it and the line from it to the half's end
+    differ by more than `HEADING_BEND_DEG` (30, `roadHeadingBendDeg`): a corner the car may drive
+    straight past. It runs the way the car goes: a one-way road's own way, on a two-way road the
+    way nearer the course. On a line whose 10 m pieces each run 17 degrees off the road, it stays
+    within 1.7 degrees of the road.
+  - `RoadSnap.steer` blends it with the course: the road's direction while the course is within
+    `HEADING_HOLD_DEG` (10, `roadHeadingHoldDeg`) of it, the course from `HEADING_LEAVE_DEG` (25,
+    `roadHeadingLeaveDeg`) off, a straight blend between, so a turn hands the view to the course
+    within a fix and neither edge is a step. A fix that does not snap (no road, a fork, ramps,
+    under `START_MPS`, a stop, a let-go) gives the course, as with the switch off.
+  - With the switch on, a piece of line whose nearest point to the fix is one of its ends is not a
+    rival road for `AMBIGUOUS_M`: the line goes on from that vertex. Without it, on a line with a
+    vertex every 10 m the line's own next piece counts as another road, as does the second piece of
+    a road drawn in two, and the snap lets go.
+  - `roadSnapOff` leaves the road heading working: the road still turns the view and the dot
+    stays on the fix. The `dotLog` line gives the road's direction against the course and whether
+    it steers.
+  - Emulator, the Pixel 4a's screen, a 3.6 minute mock drive east on Covell Blvd in Davis with the
+    course wandering by 5 degrees (one sigma, a second's memory) and the fix 2.5 m to either side,
+    measured over the 94 to 109 s of it on straight road at speed, with `roadSnapSlowMs` at 2000
+    for the software-drawn map. Phone: the camera's bearing about the road went from 3.4 degrees
+    (one sigma, 8.7 at most) to 0.6 (3.2), and it turned 175 degrees in all against 28. Car
+    screen, the live map at 800 by 480 in Gearslip's car preview: 4.2 degrees (11.0) to 0.7 (4.7),
+    388 degrees turned against 48. The road steered on 173 of 211 fixes on the phone and 176 of
+    225 on the car; the rest were the stop and the crawl at the end. Through a bend from 91 to 63
+    degrees at 25 m/s down to 10 both kept pace with the road.
 - Following a move, the dot is drawn at the eased follow position, so it stays centered as the
   map glides. It is drawn at the fix while standing still (below 0.5 m/s, where the camera rests
   up to `FOLLOW_STILL_DEADBAND_M` off it), while a pinch, a pan or a flight has the camera, and
@@ -11301,6 +11340,16 @@ The map:
   longer swings the arrow between the two streets. A crawl under 3 m/s on a wide fix, or while
   the phone is at rest (`Stillness`), is a speed of 0. The heading is kept in every view, so a
   north-up map still turns the arrow.
+- With no route and `roadHeading` on (4.7, Free-drive follow, Road heading), the trusted course
+  goes through the phone's `RoadSnap` and the heading is `RoadSnap.steer` of it and the road the
+  fix snaps onto, while the view follows the car with no preview, results or overview; the glide
+  (`FollowEstimator`) runs along it too. The roads are the live map's own drawn lines
+  (`CarLiveMap.roadsNear`, a `RoadSnapQuery` of its own), asked from the fix collector once a fix,
+  never from the frame loop, and never while the live map has no surface, is paused, or has its
+  style loading or under the cover. The arrow is not moved onto the road. The snapshot fallback
+  reads no roads and keeps the course. The `dotLog` line `car road:` gives the query's wait and
+  the road's direction and the heading against the course. On the emulator drive in 4.7 (Road
+  heading), the car's live map at 800 by 480 answered 11 queries in a minute, waiting 7 to 60 ms.
 - The view is heading-up (`headingUp`) while following with no preview and no overview, the
   phone's `NorthLock` off, and either a drive or, with `TurnWithTravel` on, the map-only landing (parked too) or the free-drive latch: the smoothed speed
   (`DRIVE_SPEED_TAU_S` 1 s) past `DRIVE_LATCH_MPS` (2.5) with a course known. The latch holds
@@ -11826,7 +11875,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `divergeBack` | 1 | switch | remote+adb | `DirectionsDials.kt` | the open route also leaves Google's course where its own line runs `divergeBackM` from Google's (4.2, The via-snap); 0 reads only Google's line |
 | `divergeBackM` | 500 | 100 to 5000 | remote+adb | `DirectionsDials.kt` | meters a point of the open route may be from Google's line before the two go different ways |
 | `divergeBackStepM` | 100 | 25 to 1000 | remote+adb | `DirectionsDials.kt` | the open route is read every this many meters for `divergeBack` |
-| `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
+| `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt`, `CarMapRenderer.kt` | logs each fix's distance to the dot, the road snap's timings and the road heading against the course (`VelaDot`) |
 | `driveCameraMaxS` | 600 | 0 to 3600 | remote+adb | `DriveOptions.kt` | the most seconds a Drive options camera replan's pick may add over the fastest answer (4.4, Drive options) |
 | `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
 | `driveCameraShare` | 0.25 | 0 to 1 | remote+adb | `DriveOptions.kt` | the most a Drive options camera replan's pick may add, as a share of the fastest answer's time; the lesser of this and `driveCameraMaxS` counts |
@@ -11938,10 +11987,16 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `replayLive` | 0 | switch, above 0 | adb-only | `NavController.kt` | a trip replay reroutes live (re-drive, 4.10) |
 | `reviewsCacheSec` | 21600 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's first reviews are reused |
 | `roadEdge` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | road edges |
+| `roadHeading` | 0 | switch | remote+adb | `RoadHeadingDials.kt` | with no route, the direction of the road the fix snaps onto turns the view and the arrow on the phone and the car screen in place of the GPS course (4.7, Free-drive follow, Road heading; 10.6) |
+| `roadHeadingBendDeg` | 30 (`RoadSnap.HEADING_BEND_DEG`) | 5 to 90 | remote+adb | `RoadHeadingDials.kt` | a vertex where the line turns more than this, over the stretch on either side of it, ends the stretch the road's direction is fitted over |
+| `roadHeadingHoldDeg` | 10 (`RoadSnap.HEADING_HOLD_DEG`) | 0 to 35 | remote+adb | `RoadHeadingDials.kt` | a course within this of the road's direction gives the road's direction |
+| `roadHeadingLeaveDeg` | 25 (`RoadSnap.HEADING_LEAVE_DEG`) | `roadHeadingHoldDeg` to 35 | remote+adb | `RoadHeadingDials.kt` | a course this far off the road's direction gives the course (a turn); between the two a straight blend |
+| `roadHeadingSpanM` | 40 (`RoadSnap.HEADING_SPAN_M`) | 0 to 200 | remote+adb | `RoadHeadingDials.kt` | meters of line, centered on the car, the road's direction is fitted over; 0 takes the one piece under the car |
 | `roadNameSpacing` | 140 | none | adb-only | `VelaMapView.kt` | street-name spacing in px up to z16 |
 | `roadNameSpacingClose` | 300 | not under `roadNameSpacing` | adb-only | `VelaMapView.kt` | street-name spacing at z18 |
 | `roadNameSpacingMax` | 1500 | not under `roadNameSpacingClose` | adb-only | `VelaMapView.kt` | street-name spacing at z21 |
 | `roadSnapOff` | 0 | switch | remote+adb | `VelaMapView.kt` | 1 stops moving the fix onto the road on a drive with no route (`RoadSnap`) |
+| `roadSnapSlowMs` | 100 (`RoadSnapQuery.SLOW_MS`) | 20 to 5000 | remote+adb | `RoadSnapQuery.kt` | a road query for the no-route snap that waited longer than this on the render thread holds the next one off for 10 s (4.7, Free-drive follow) |
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |

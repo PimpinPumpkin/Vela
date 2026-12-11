@@ -717,6 +717,14 @@ opens" > "Driving mode" starts Vela in it ([chapter 13](13-settings.md)).
   ([SPEC 4.7, Free-drive follow](../../SPEC.md#free-drive-follow)). The location dot stays the
   dot: the arrow is drawn on a route. At driving speed the dot is moved onto the road it runs along, so a weak GPS,
   such as a head unit's, does not draw the car beside the street. It lets go at forks and turns.
+- Behind the `roadHeading` dial, off for now, the map also turns with that road rather than with
+  the GPS course. A weak receiver's course wanders a few degrees each second on a straight road,
+  and the heading-up map wobbled with it. The road's direction is fitted over 40 m of its line
+  around the car, so a line drawn in jagged pieces does not turn the map either. Once the course
+  is more than 10 degrees off the road the view blends toward the course, and from 25 degrees it
+  is the course alone, so a turn still turns the map at once. The car screen does the same
+  ([chapter 10](10-android-auto.md)). Numbers and rules: [SPEC 4.7, Free-drive
+  follow](../../SPEC.md#free-drive-follow).
 - The bar is the drive's bar with an X where End sits, the mode's name and the time of day.
   The X is the only way out; Back works as it does on the plain map.
 - The right-edge column has a locate button and the voice button with its three choices. The

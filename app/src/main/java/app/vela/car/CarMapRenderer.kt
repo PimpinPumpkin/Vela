@@ -376,6 +376,36 @@ class CarMapRenderer(
 
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
+    // The phone's no-route road snap, for its road heading only: the car's arrow is not moved.
+    private val roadSnap = app.vela.core.location.RoadSnap()
+
+    /**
+     * The heading the road turns the arrow and the view by with no route, or null for the GPS
+     * course (#1131): the phone's [app.vela.core.location.RoadSnap] on the road lines the live map
+     * has drawn ([CarLiveMap.roadsNear]), with [course] the fix's trusted course or null. Only with
+     * the `roadHeading` dial on, no drive, and the map following the car with no preview or results
+     * framed. The snapshot fallback has no roads to read and keeps the course.
+     */
+    private fun roadSteer(at: LatLng, speed: Double, course: Double?, nowMs: Long): Double? {
+        val lm = live
+        if (lm == null || !app.vela.ui.map.RoadHeadingDials.on() || navigating() || !following || overview ||
+            previewRoute != null || resultPins.isNotEmpty()
+        ) {
+            if (roadSnap.snapped || !roadSnap.roadDeg.isNaN()) { roadSnap.clear(); lm?.forgetRoads() }
+            return null
+        }
+        val roads = if (course != null && speed >= app.vela.core.location.RoadSnap.START_MPS) lm.roadsNear(at.lat, at.lng, speed, nowMs) else null
+        roadSnap.onFix(at.lat, at.lng, speed, course, roads, nowMs,
+            app.vela.ui.map.RoadHeadingDials.spanM(), app.vela.ui.map.RoadHeadingDials.bendDeg(), vertexNotRival = true)
+        val steer = if (course == null || roadSnap.roadDeg.isNaN()) null else app.vela.ui.map.RoadHeadingDials.steer(roadSnap, course)
+        // adb only (`setprop debug.vela.tune.dotLog 1`): angles, never a position.
+        if (app.vela.ui.AppTune.localOn("dotLog")) android.util.Log.d("VelaDot", String.format(java.util.Locale.US,
+            "car road: %d roads near (query %d: %.1f ms), %s", roads?.size ?: -1, lm.roadQueries, lm.roadQueryMs,
+            if (course == null || roadSnap.roadDeg.isNaN()) "none"
+            else String.format(java.util.Locale.US, "%+.1f deg off the course, steering %+.1f", CarLiveMath.angleDelta(course, roadSnap.roadDeg), CarLiveMath.angleDelta(course, steer!!))))
+        return steer
+    }
+
     private var routeLine: CarLine? = null
     private var routeCum: Pair<Route, DoubleArray>? = null
 
@@ -691,7 +721,13 @@ class CarMapRenderer(
                 // Stopped, the heading holds: asking the nearest route segment on every wide fix at
                 // a light before a turn swung the arrow between the two streets.
                 val courseOk = fixCourse != null && speedMps > STOPPED_MPS && (!wide || speedMps >= app.vela.core.location.Stillness.SLOW_MPS)
-                val course = if (courseOk) fixCourse else if (speedMps <= STOPPED_MPS && courseKnown) targetHeading else routeHeading(here)
+                // A stationary or low-confidence bearing is noise (bAcc seen at 134 degrees while
+                // parked); that spun the map, so the arrow takes the course only past this gate.
+                val trustCourse = courseOk && (!loc.hasBearingAccuracy() || loc.bearingAccuracyDegrees <= 45f)
+                // With no route and `roadHeading` on, the road the car is on turns the arrow and the
+                // view, and the glide runs along it (#1131).
+                val roadCrs = roadSteer(here, speedMps, if (trustCourse) fixCourse else null, nowMs)
+                val course = if (courseOk) (roadCrs ?: fixCourse) else if (speedMps <= STOPPED_MPS && courseKnown) targetHeading else routeHeading(here)
                 estimator.onFix(here.lat, here.lng, speedMps, course, nowMs)
                 targetPuck = here
                 if (puck == null) {
@@ -719,16 +755,14 @@ class CarMapRenderer(
                 if (drive.navigating && driveRoute != null) ensureCarCorridor(driveRoute)
                 else if (carCorridorActiveKey != null || barPoly != null) clearCarCorridor()
                 // The arrow's heading (the ticker eases toward this, so it never snap-rotates):
-                //  1. Moving with a TRUSTWORTHY GPS course → the actual travel direction (what the
-                //     phone nav uses; correct even when off-route). A stationary or low-confidence
-                //     bearing is noise (bAcc seen at 134° while parked); that spun the map, so it's
-                //     rejected via the speed + bearing-accuracy gate.
+                //  1. Moving with a TRUSTWORTHY GPS course (trustCourse above) → the actual travel
+                //     direction (what the phone nav uses; correct even when off-route), or with no
+                //     route the road's direction while it steers (roadCrs).
                 //  2. Else the route SEGMENT bearing (stable road direction; a nearest-vertex search
                 //     flickered between adjacent points and swung the view even while driving).
                 //  3. Else hold the last heading, never chase noise. With no route the arrow
                 //     keeps its course through a stop, and a north-up view still turns it.
-                val trustCourse = courseOk && (!loc.hasBearingAccuracy() || loc.bearingAccuracyDegrees <= 45f)
-                if (trustCourse) { targetHeading = fixCourse!!; courseKnown = true }
+                if (trustCourse) { targetHeading = roadCrs ?: fixCourse!!; courseKnown = true }
                 else if (!courseKnown || speedMps > STOPPED_MPS) routeHeading(here)?.let { targetHeading = it; courseKnown = true }
                 if ((previewRoute != null || resultPins.isNotEmpty()) && !navigating()) { requestRender(); return@collect } // a preview or the results own the camera
                 // Auto-recenter a few seconds after the user pans (Google-style: pan to look around, then snap back).

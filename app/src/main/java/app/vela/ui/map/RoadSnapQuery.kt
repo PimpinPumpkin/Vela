@@ -12,14 +12,15 @@ import java.lang.ref.WeakReference
 import org.maplibre.android.geometry.LatLng as MLLatLng
 
 /**
- * The drawn roads near a point, for the no-route dot snap ([RoadSnap], issue #803). Reads the
- * road lines the map has already laid out (`queryRenderedFeatures` in a small box around the fix)
- * instead of fetching anything, so it works on the online and the downloaded basemap alike.
+ * The drawn roads near a point, for the no-route dot snap ([RoadSnap], issue #803) and the road
+ * heading (#1131). Reads the road lines the map has already laid out (`queryRenderedFeatures` in a
+ * small box around the fix) instead of fetching anything, so it works on the online and the
+ * downloaded basemap alike. One per map: the phone's free-drive follow and the car screen each
+ * hold their own.
  */
-internal object RoadSnapQuery {
+internal class RoadSnapQuery {
     private var idsStyle = WeakReference<Style>(null)
     private var ids: Array<String> = emptyArray()
-    private val SKIP = listOf("casing", "rail", "hatching", "path", "pedestrian")
     /** The last call's native query and conversion times, for the dotLog line. */
     var lastQueryMs = 0.0
         private set
@@ -35,24 +36,31 @@ internal object RoadSnapQuery {
     private var cacheLng = Double.NaN
     private var cacheR = 0.0
     private var cacheAtMs = 0L
+    // When the last native query ended, and until when none may run after one that waited long.
+    private var endedMs = NEVER
+    private var busyUntilMs = NEVER
 
     fun clear() { cache = null; cacheStyle = WeakReference(null) }
 
     /** Road lines within at least [RoadSnap.MAX_M] of the point, or null when the map cannot say
-     *  (no road layers, the point off screen). [speedMps] sizes a fresh query to cover about
-     *  [AHEAD_S] of driving, and an answer that still covers the fix is reused. */
+     *  (no road layers, the point off screen, a query too soon). [speedMps] sizes a fresh query to
+     *  cover about [AHEAD_S] of driving, and an answer that still covers the fix is reused. A fresh
+     *  query waits [MIN_GAP_MS] from the end of the last, and [BUSY_GAP_MS] after one that waited
+     *  over [SLOW_MS] (dial `roadSnapSlowMs`) on the render thread (a busy or capped map). [nowMs]
+     *  is elapsed realtime. */
     fun roadsNear(map: MapLibreMap, style: Style, lat: Double, lng: Double, speedMps: Double, nowMs: Long): List<RoadSnap.Road>? {
         val held = cache
         if (held != null && cacheStyle.get() === style && nowMs - cacheAtMs <= REUSE_MS &&
             meters(lat, lng, cacheLat, cacheLng) + RoadSnap.MAX_M <= cacheR) return held
+        if (nowMs < endedMs + MIN_GAP_MS || nowMs < busyUntilMs) return null
         val r = RoadSnap.MAX_M + (speedMps * AHEAD_S).coerceIn(MIN_AHEAD_M, MAX_AHEAD_M)
-        val fresh = query(map, style, lat, lng, r) ?: return null
+        val fresh = query(map, style, lat, lng, r, nowMs) ?: return null
         cache = fresh; cacheStyle = WeakReference(style)
         cacheLat = lat; cacheLng = lng; cacheR = r; cacheAtMs = nowMs
         return fresh
     }
 
-    private fun query(map: MapLibreMap, style: Style, lat: Double, lng: Double, radiusM: Double): List<RoadSnap.Road>? {
+    private fun query(map: MapLibreMap, style: Style, lat: Double, lng: Double, radiusM: Double, nowMs: Long): List<RoadSnap.Road>? {
         if (idsStyle.get() !== style) {
             // Ids only: a Layer object must not outlive the call that fetched it.
             // One layer per kind of road: the casings repeat every line under it, and rail and
@@ -78,11 +86,15 @@ internal object RoadSnapQuery {
         val half = maxOf(Math.hypot((n.x - p.x).toDouble(), (n.y - p.y).toDouble()), Math.hypot((e.x - p.x).toDouble(), (e.y - p.y).toDouble())).toFloat()
         if (!(half > 0f) || half > 4_000f) return null
         val t0 = System.nanoTime()
-        val feats = runCatching { map.queryRenderedFeatures(RectF(p.x - half, p.y - half, p.x + half, p.y + half), *ids) }.getOrNull() ?: return null
+        val feats = runCatching { map.queryRenderedFeatures(RectF(p.x - half, p.y - half, p.x + half, p.y + half), *ids) }.getOrNull()
         val t1 = System.nanoTime()
+        lastQueryMs = (t1 - t0) / 1e6
+        endedMs = nowMs + (t1 - t0) / 1_000_000L
+        if (lastQueryMs > app.vela.ui.AppTune.value("roadSnapSlowMs", SLOW_MS).coerceIn(20.0, 5_000.0)) busyUntilMs = endedMs + BUSY_GAP_MS
+        if (feats == null) return null
         val out = ArrayList<RoadSnap.Road>()
         for (f in feats) runCatching { add(f, out) }
-        lastQueryMs = (t1 - t0) / 1e6; lastConvertMs = (System.nanoTime() - t1) / 1e6
+        lastConvertMs = (System.nanoTime() - t1) / 1e6
         queries++
         return out
     }
@@ -91,14 +103,24 @@ internal object RoadSnapQuery {
     var queries = 0
         private set
 
-    private const val AHEAD_S = 4.0
-    private const val MIN_AHEAD_M = 30.0
-    private const val MAX_AHEAD_M = 120.0
-    private const val REUSE_MS = 6_000L
+    private companion object {
+        val SKIP = listOf("casing", "rail", "hatching", "path", "pedestrian")
+        const val AHEAD_S = 4.0
+        const val MIN_AHEAD_M = 30.0
+        const val MAX_AHEAD_M = 120.0
+        const val REUSE_MS = 6_000L
+        /** The least time from the end of one native query to the start of the next. */
+        const val MIN_GAP_MS = 1_000L
+        /** A query that waited longer than this on the render thread (dial `roadSnapSlowMs`)... */
+        const val SLOW_MS = 100.0
+        /** ...holds the next one off this long. */
+        const val BUSY_GAP_MS = 10_000L
+        const val NEVER = Long.MIN_VALUE / 4
 
-    private fun meters(aLat: Double, aLng: Double, bLat: Double, bLng: Double): Double {
-        val kx = 111_320.0 * Math.cos(Math.toRadians(aLat))
-        return Math.hypot((bLat - aLat) * 111_320.0, (bLng - aLng) * kx)
+        fun meters(aLat: Double, aLng: Double, bLat: Double, bLng: Double): Double {
+            val kx = 111_320.0 * Math.cos(Math.toRadians(aLat))
+            return Math.hypot((bLat - aLat) * 111_320.0, (bLng - aLng) * kx)
+        }
     }
 
     private fun add(f: Feature, out: MutableList<RoadSnap.Road>) {

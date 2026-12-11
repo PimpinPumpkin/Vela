@@ -445,6 +445,15 @@ it is the route's direction where the drive puts the car (the engine's progress 
 the nearest segment off the route). Stopped, it keeps the last heading, so a wide fix at a light
 before a turn does not swing the arrow between the two streets.
 
+With no route and the `roadHeading` dial on (off for now), the heading follows the road the car is
+on instead of the GPS course, the phone's road heading
+([chapter 11](11-drive-chrome.md), Driving mode). A head unit's receiver is often the weakest in
+the car, and its course made the heading-up map wobble on a straight road. The live map is asked
+for the road lines it has drawn around the car once a fix, and one answer serves several seconds
+of road, so the frame loop never waits on it. The arrow keeps its own position: only its heading
+and the view's turn with the road. Drawn with snapshots, the car has no road lines to read and
+keeps the course.
+
 Zoom follows speed whenever the view follows a moving car, from 17.2 at rest to 15.0 at 110 km/h
 and up, on a straight line, eased. With the phone's "Zoom to the next turn" on, a drive also zooms
 out until the next maneuver sits 40 px under the top of the visible area, no farther than the

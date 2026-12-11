@@ -1232,8 +1232,12 @@ fun VelaMapView(
     // The no-route dot snap onto the road under it (issue #803), and the offset [dlat,dlng] the
     // dot carries now, eased toward the snap's so it slides on and off the road.
     val roadSnap = remember { app.vela.core.location.RoadSnap() }
+    val roadQuery = remember { RoadSnapQuery() }
     val snapOff = remember { doubleArrayOf(0.0, 0.0) }
     val snapQueryMs = remember { doubleArrayOf(0.0) } // the last snap's query and pick, for the dotLog line
+    // [0] 1 while the snap's offset moves the dot (`roadSnapOff` not set), [1] the heading the
+    // road steers the view by (`roadHeading`, #1131), NaN while the course does.
+    val snapUse = remember { doubleArrayOf(1.0, Double.NaN) }
     val compassHeadingHolder = rememberUpdatedState(compassHeading) // device facing, for the beam
     val driveFollowingHolder = rememberUpdatedState(driveFollowing)
     val navFreeHolder = rememberUpdatedState(navFreeDrawn)
@@ -3051,7 +3055,7 @@ fun VelaMapView(
             browseZoomGoal[0] = Double.NaN
             if (navMode) browseUserTilt[0] = Double.NaN // a pan or a sheet keeps the angle, like Google's
             browseEst.reset()
-            roadSnap.clear(); snapOff[0] = 0.0; snapOff[1] = 0.0; RoadSnapQuery.clear()
+            roadSnap.clear(); snapOff[0] = 0.0; snapOff[1] = 0.0; roadQuery.clear(); snapUse[1] = Double.NaN
             browseEngaged[0] = false; browseSeeking[0] = false
             browseFlying[0] = false // whatever canceled the follow also canceled the flight (onCancel), but never leak
             return@LaunchedEffect
@@ -3096,8 +3100,11 @@ fun VelaMapView(
             // Ease the beam toward the freshest heading (compass when stopped, GPS course when
             // moving). Hold the last angle when neither is available so the cone doesn't snap to 0.
             // While DRIVING the GPS course leads - a car body wrecks the magnetometer, and the
-            // heading-up camera below keys off course, so the puck and the map must agree.
-            val tgt = if (browseDrive[1] > 0.5) myBearingHolder.value ?: compassHeadingHolder.value
+            // heading-up camera below keys off course, so the puck and the map must agree. With
+            // the road heading on, the snapped road's direction stands in for the course.
+            val course = myBearingHolder.value
+            val drivenBrg = if (course != null && !snapUse[1].isNaN()) snapUse[1].toFloat() else course
+            val tgt = if (browseDrive[1] > 0.5) drivenBrg ?: compassHeadingHolder.value
             else compassHeadingHolder.value ?: myBearingHolder.value
             if (tgt != null) browseBeam[0] = if (browseBeam[0].isNaN()) tgt else smoothBearing(browseBeam[0], tgt, dt, 0.15f)
             val beam = if (browseBeam[0].isNaN()) 0f else browseBeam[0]
@@ -3117,29 +3124,41 @@ fun VelaMapView(
                 val fx = if (spd > 1.5 && raw != null) raw else loc
                 // Driving with no route: move the fix onto the road it runs along (RoadSnap), from
                 // the roads the map has drawn. The query blocks on the render thread, so one answer
-                // covers the next few seconds of road (RoadSnapQuery).
+                // covers the next few seconds of road (RoadSnapQuery). With `roadHeading` on, the
+                // road's direction there also turns the view, in place of the course (#1131).
                 val snapMap = mapRef
-                if (browseDrive[1] > 0.5 && snapMap != null && !app.vela.ui.AppTune.on("roadSnapOff", false)) {
+                val snapPos = !app.vela.ui.AppTune.on("roadSnapOff", false)
+                val snapHdg = RoadHeadingDials.on()
+                if (browseDrive[1] > 0.5 && snapMap != null && (snapPos || snapHdg)) {
                     val t0 = System.nanoTime()
                     // Not on a hidden map: the query waits on the render thread, which the cap slows.
                     val roads = if (!hidden && spd >= app.vela.core.location.RoadSnap.START_MPS && crs != null)
-                        RoadSnapQuery.roadsNear(snapMap, style, fx.lat, fx.lng, spd, nowMs) else null
-                    roadSnap.onFix(fx.lat, fx.lng, spd, crs, roads, nowMs)
+                        roadQuery.roadsNear(snapMap, style, fx.lat, fx.lng, spd, nowMs) else null
+                    if (snapHdg) roadSnap.onFix(fx.lat, fx.lng, spd, crs, roads, nowMs, RoadHeadingDials.spanM(), RoadHeadingDials.bendDeg(), vertexNotRival = true)
+                    else roadSnap.onFix(fx.lat, fx.lng, spd, crs, roads, nowMs)
                     snapQueryMs[0] = (System.nanoTime() - t0) / 1e6
-                    // adb only (`setprop debug.vela.tune.dotLog 1`): meters, never a position.
+                    snapUse[0] = if (snapPos) 1.0 else 0.0
+                    snapUse[1] = if (snapHdg && crs != null && !roadSnap.roadDeg.isNaN()) RoadHeadingDials.steer(roadSnap, crs) else Double.NaN
+                    // adb only (`setprop debug.vela.tune.dotLog 1`): meters and angles, never a position.
                     if (app.vela.ui.AppTune.localOn("dotLog")) android.util.Log.d("VelaDot", String.format(java.util.Locale.US,
-                        "snap: %s, %d roads near, %.1f ms (query %d: %.1f, read %.1f)", if (!roadSnap.lastDistM.isNaN()) String.format(java.util.Locale.US, "%.1f m to the road", roadSnap.lastDistM)
-                            else if (roadSnap.snapped) "held" else "none", roads?.size ?: -1, snapQueryMs[0], RoadSnapQuery.queries, RoadSnapQuery.lastQueryMs, RoadSnapQuery.lastConvertMs))
-                } else if (roadSnap.snapped) roadSnap.clear()
+                        "snap: %s, %d roads near, %.1f ms (query %d: %.1f, read %.1f), road %s", if (!roadSnap.lastDistM.isNaN()) String.format(java.util.Locale.US, "%.1f m to the road", roadSnap.lastDistM)
+                            else if (roadSnap.snapped) "held" else "none", roads?.size ?: -1, snapQueryMs[0], roadQuery.queries, roadQuery.lastQueryMs, roadQuery.lastConvertMs,
+                        if (crs == null || roadSnap.roadDeg.isNaN()) "none" else String.format(java.util.Locale.US, "%+.1f deg off the course%s", app.vela.car.CarLiveMath.angleDelta(crs, roadSnap.roadDeg), if (snapUse[1].isNaN()) "" else ", steering")))
+                } else {
+                    if (roadSnap.snapped) roadSnap.clear()
+                    snapUse[1] = Double.NaN
+                }
+                // The course the follow glides along and turns by: the road's direction while it steers.
+                val steerCrs = if (crs != null && !snapUse[1].isNaN()) snapUse[1] else crs
                 // The fix is about 150 ms old (FixAge): carried along its course to now, as on a drive.
-                val leadM = if (crs != null && spd > 1.5 && app.vela.ui.AppTune.value("fixLead", 1.0) >= 0.5)
+                val leadM = if (steerCrs != null && spd > 1.5 && app.vela.ui.AppTune.value("fixLead", 1.0) >= 0.5)
                     spd * FixAge.ageMs(loc) / 1000.0 else 0.0
-                val leadBr = Math.toRadians(crs ?: 0.0)
+                val leadBr = Math.toRadians(steerCrs ?: 0.0)
                 val leadLat = leadM * kotlin.math.cos(leadBr) / 111_320.0
                 val leadLng = leadM * kotlin.math.sin(leadBr) / (111_320.0 * kotlin.math.cos(Math.toRadians(fx.lat)).coerceAtLeast(0.1))
-                browseEst.onFix(fx.lat + roadSnap.offLat + leadLat, fx.lng + roadSnap.offLng + leadLng, spd, crs, nowMs)
+                browseEst.onFix(fx.lat + roadSnap.offLat * snapUse[0] + leadLat, fx.lng + roadSnap.offLng * snapUse[0] + leadLng, spd, steerCrs, nowMs)
                 browseFix[3] = spd
-                browseFix[4] = crs ?: Double.NaN
+                browseFix[4] = steerCrs ?: Double.NaN
             }
             browseEst.step(dt.toDouble(), android.os.SystemClock.elapsedRealtime())
             val tgtLat = if (browseEst.lat.isNaN()) loc.lat else browseEst.lat
@@ -3289,9 +3308,10 @@ fun VelaMapView(
             val onFix = cam == null || scaling[0] || shoving[0] || twoDown[0] || browseFlying[0] || browseSeeking[0] || browseFix[3] < 0.5
             // The road snap's offset, eased in and out (the follow estimate takes it with each fix).
             val snapK = 1.0 - kotlin.math.exp(-dt / SNAP_EASE_S).toDouble()
-            snapOff[0] += (roadSnap.offLat - snapOff[0]) * snapK
-            snapOff[1] += (roadSnap.offLng - snapOff[1]) * snapK
-            if (kotlin.math.abs(snapOff[0] - roadSnap.offLat) < 1e-8 && kotlin.math.abs(snapOff[1] - roadSnap.offLng) < 1e-8) { snapOff[0] = roadSnap.offLat; snapOff[1] = roadSnap.offLng }
+            val snapLat = roadSnap.offLat * snapUse[0]; val snapLng = roadSnap.offLng * snapUse[0]
+            snapOff[0] += (snapLat - snapOff[0]) * snapK
+            snapOff[1] += (snapLng - snapOff[1]) * snapK
+            if (kotlin.math.abs(snapOff[0] - snapLat) < 1e-8 && kotlin.math.abs(snapOff[1] - snapLng) < 1e-8) { snapOff[0] = snapLat; snapOff[1] = snapLng }
             val baseLat = if (onFix) loc.lat + snapOff[0] else camLat
             val baseLng = if (onFix) loc.lng + snapOff[1] else camLng
             if (onFix != browseDotOnFix[0]) {

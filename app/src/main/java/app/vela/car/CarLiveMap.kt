@@ -217,6 +217,28 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
     /** A style is being planned and has not been set yet. */
     fun planning(): Boolean = styleJob?.isActive == true
 
+    private val roadQuery = app.vela.ui.map.RoadSnapQuery()
+
+    /** The road lines this map has drawn near the fix, for the road heading with no route
+     *  ([CarMapRenderer], #1131), or null while the map cannot say: no surface, paused, the style
+     *  loading or still under the cover. Asked once a fix, never from the frame loop, and the query
+     *  reuses one answer for several seconds of road ([app.vela.ui.map.RoadSnapQuery]). */
+    fun roadsNear(lat: Double, lng: Double, speedMps: Double, nowMs: Long): List<app.vela.core.location.RoadSnap.Road>? {
+        if (released || !running || target == null || covered || !styleLoaded) return null
+        val m = map ?: return null
+        val st = style ?: return null
+        if (!st.isFullyLoaded) return null
+        return runCatching { roadQuery.roadsNear(m, st, lat, lng, speedMps, nowMs) }.getOrNull()
+    }
+
+    /** Forgets the last answer: the follow ended or a route took over. */
+    fun forgetRoads() = roadQuery.clear()
+
+    /** Road queries run on this map, and the last one's wait on the render thread in ms, for the
+     *  dotLog line. */
+    val roadQueries: Int get() = roadQuery.queries
+    val roadQueryMs: Double get() = roadQuery.lastQueryMs
+
     /** Something changed: step the map on the next display frame, and again while anything moves. */
     fun wake() {
         overlayDirty = true
