@@ -48,7 +48,16 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
     override fun onCreate(owner: LifecycleOwner) {
         CarBridge.live = true
         app.vela.diag.TripNote.add("car: screen up")
-        ManeuverMapper.bannedNote = runCatching { carContext.getString(app.vela.R.string.nav_turn_may_be_banned_short) }.getOrDefault("")
+        // The car's text in Vela's language, and in a new one picked on the phone while the car is
+        // up: the screen on top draws again (SPEC 9.4). The first pass runs here, inline.
+        scope.launch {
+            var first = true
+            app.vela.ui.AppLocale.changes.collect {
+                ManeuverMapper.bannedNote = runCatching { carContext.appString(app.vela.R.string.nav_turn_may_be_banned_short) }.getOrDefault("")
+                if (!first) runCatching { carContext.getCarService(ScreenManager::class.java).top.invalidate() }
+                first = false
+            }
+        }
         // Feed live GPS into NavSession while the car session is alive. Mirrors the phone's fix gate:
         // GPS fixes with accuracy ≤ 50 m drive guidance; coarser fixes are ignored for nav.
         // Cancel any prior collector first so a re-delivered onCreate can't leak a second one.

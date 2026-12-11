@@ -20,6 +20,7 @@ class VelaLinksTest {
         assertEquals("https://pimpinpumpkin.github.io/Vela/fonts", VelaLinks.mapFonts())
         assertEquals("https://velamaps.org", VelaLinks.site())
         assertEquals("https://pimpinpumpkin.github.io/Vela/docs/android-auto/", VelaLinks.androidAutoGuide())
+        assertEquals("https://pimpinpumpkin.github.io/Vela/docs/keep-updating/", VelaLinks.keepUpdatingGuide())
         // The website and the Pages address are separate keys: moving the site leaves the fonts.
         VelaLinks.overrides = mapOf(VelaLinks.SITE to "https://vela.example")
         assertEquals("https://pimpinpumpkin.github.io/Vela/fonts", VelaLinks.mapFonts())

@@ -28,6 +28,7 @@ object VelaLinks {
     const val DONATE = "donate"
     const val PRIVACY = "privacy"
     const val ANDROID_AUTO_GUIDE = "androidAutoGuide"
+    const val KEEP_UPDATING_GUIDE = "keepUpdatingGuide"
     const val CALIBRATION = "calibration"
     const val CALIBRATION_MIRROR = "calibrationMirror"
     const val OBF_MANIFEST = "obfManifest"
@@ -42,6 +43,7 @@ object VelaLinks {
     const val FLOCK_MANIFEST = "flockManifest"
     const val TOLLS_MANIFEST = "tollsManifest"
     const val ROAD_FEATURES_MANIFEST = "roadFeaturesManifest"
+    const val OSM_STATIONS_MANIFEST = "osmStationsManifest"
     const val MAP_FONTS = "mapFonts"
     const val MAP_FONTS_PACK = "mapFontsPack"
     const val ASR_MODELS = "asrModels"
@@ -66,6 +68,8 @@ object VelaLinks {
         PRIVACY to (REPO to "/blob/main/PRIVACY.md"),
         // docs/ANDROID-AUTO.md on the docs site, opened from Settings > Android Auto.
         ANDROID_AUTO_GUIDE to (PAGES to "/docs/android-auto/"),
+        // docs/keep-updating.md, opened from the "Keep Vela updating" notice and Settings > About.
+        KEEP_UPDATING_GUIDE to (PAGES to "/docs/keep-updating/"),
         CALIBRATION to (RAW to "/calibration.json"),
         // The same file and signature on the website, off GitHub, for when GitHub does not answer.
         CALIBRATION_MIRROR to (SITE to "/calibration.json"),
@@ -81,6 +85,7 @@ object VelaLinks {
         FLOCK_MANIFEST to (RELEASES to "/flock-cameras/flock-manifest.json"),
         TOLLS_MANIFEST to (RELEASES to "/tolls/tolls-manifest.json"),
         ROAD_FEATURES_MANIFEST to (RELEASES to "/road-features/road-features-manifest.json"),
+        OSM_STATIONS_MANIFEST to (RELEASES to "/osm-stations/osm-stations-manifest.json"),
         MAP_FONTS to (PAGES to "/fonts"),
         MAP_FONTS_PACK to (RELEASES to "/map-fonts/map-fonts.zip"),
         ASR_MODELS to (RELEASES to "/asr-models"),
@@ -124,6 +129,7 @@ object VelaLinks {
     fun donate(): String = get(DONATE)
     fun privacy(): String = get(PRIVACY)
     fun androidAutoGuide(): String = get(ANDROID_AUTO_GUIDE)
+    fun keepUpdatingGuide(): String = get(KEEP_UPDATING_GUIDE)
     fun calibration(): String = get(CALIBRATION)
     fun calibrationSig(): String = calibration() + ".sig"
     fun calibrationMirror(): String = get(CALIBRATION_MIRROR)
@@ -139,6 +145,7 @@ object VelaLinks {
     fun flockManifest(): String = get(FLOCK_MANIFEST)
     fun tollsManifest(): String = get(TOLLS_MANIFEST)
     fun roadFeaturesManifest(): String = get(ROAD_FEATURES_MANIFEST)
+    fun osmStationsManifest(): String = get(OSM_STATIONS_MANIFEST)
     fun mapFonts(): String = get(MAP_FONTS)
     fun mapFontsPack(): String = get(MAP_FONTS_PACK)
     fun asrModels(): String = get(ASR_MODELS)

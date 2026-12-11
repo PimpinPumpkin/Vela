@@ -880,7 +880,7 @@
     <string name="settings_clear_history_confirm_body">As pesquisas recentes, os locais recentes, o histórico de estacionamento e todas as viagens gravadas serão eliminados. Não é possível anular. Os locais guardados e as listas não são afetados.</string>
     <string name="settings_clear_history_done">Histórico limpo</string>
     <string name="settings_trip_share_title">Partilhar esta viagem</string>
-    <string name="settings_trip_share_explain">Um trajeto gravado começa e acaba onde você está. Cortar elimina todos os pontos perto do início, do fim, do destino e da sua Casa e Trabalho, mantendo o meio com toda a precisão.</string>
+    <string name="settings_trip_share_explain">Cortar elimina todos os pontos perto do início, do fim, do destino e da sua Casa e Trabalho, mantendo o meio com toda a precisão. Com 0 m, é partilhado o trajeto inteiro.</string>
     <string name="settings_trip_share_radius">Distância a cortar</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <string name="settings_trip_share_summary">Remove %1$d dos pontos gravados e mantém %2$d. São %3$d m no início e %4$d m no fim.</string>
@@ -897,7 +897,7 @@
     <string name="settings_trip_select_all">Selecionar tudo</string>
     <string name="settings_trip_more">Mais para esta viagem</string>
     <string name="settings_trip_batch_title">Partilhar viagens selecionadas</string>
-    <string name="settings_trip_batch_explain">As viagens seguem juntas num único ficheiro zip. Cada uma é cortada à mesma distância: todos os pontos perto do início, do fim, do destino e da sua Casa e Trabalho são eliminados, e o meio fica com toda a precisão.</string>
+    <string name="settings_trip_batch_explain">As viagens seguem juntas num único ficheiro zip, cada uma cortada à mesma distância: todos os pontos perto do início, do fim, do destino e da sua Casa e Trabalho são eliminados. Com 0 m, são partilhadas inteiras.</string>
     <string name="settings_trip_batch_summary">Viagens no zip: %1$d de %2$d. Pontos removidos: %3$d. Pontos mantidos: %4$d.</string>
     <string name="settings_trip_batch_left_out">Deixadas de fora por serem mais curtas do que a distância a cortar: %1$d. Uma distância menor pode mantê-las.</string>
     <string name="settings_trip_batch_none">Todas as viagens selecionadas são mais curtas do que a distância a cortar, por isso não sobra nada para partilhar. Experimente uma distância menor.</string>
@@ -1753,4 +1753,16 @@
         <item quantity="many">As tuas definições passam a ser as do ficheiro (%1$d definições guardadas). Qualquer definição que o ficheiro tenha por predefinição volta à predefinição. Depois, o Vela reinicia.</item>
         <item quantity="other">As tuas definições passam a ser as do ficheiro (%1$d definições guardadas). Qualquer definição que o ficheiro tenha por predefinição volta à predefinição. Depois, o Vela reinicia.</item>
     </plurals>
+    <string name="settings_trip_share_whole">Nada é cortado, por isso o ficheiro mostra exatamente onde cada viagem começa e acaba.</string>
+    <plurals name="countdown_action">
+        <!-- format -->
+        <item quantity="one">%1$s, automaticamente em %2$d segundo</item>
+        <item quantity="few">%1$s, automatycznie za %2$d sekund</item>
+        <item quantity="many">%1$s, automaticamente em %2$d segundos</item>
+        <item quantity="other">%1$s, automaticamente em %2$d segundos</item>
+    </plurals>
+    <string name="settings_faster_offer_smaller">Oferecer mesmo poupanças menores</string>
+    <string name="mapvm_google_refused">A Google não está a responder às pesquisas neste momento. Tente novamente daqui a um minuto.</string>
+    <string name="mapvm_google_refused_open">A Google não está a responder às pesquisas neste momento. Estes resultados vêm de dados de mapa abertos.</string>
+    <string name="mapvm_google_refused_none">A Google não está a responder às pesquisas neste momento, e os dados de mapa abertos não têm nada para \"%1$s\".</string>
 </resources>

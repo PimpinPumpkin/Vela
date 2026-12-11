@@ -10,12 +10,15 @@
 # it against the right range, every time, with no one deciding to. The hook also runs the LOCATION
 # check against a private term list kept outside the repo, which is the one that matters most: a
 # commit message or a comment naming a street near the maintainer cannot be taken back once pushed.
+# Third, it runs the docs check (scripts/check-docs.sh): a commit that changes app or core code
+# carries its doc change, or a "Docs: none (<why>)" line in its body.
 set -euo pipefail
 HOOKS="$(git rev-parse --git-common-dir)/hooks"
 mkdir -p "$HOOKS"
 cat > "$HOOKS/pre-push" <<'HOOK'
 #!/usr/bin/env bash
-# Vela: no AI attribution, US English, no em dashes. Installed by scripts/install-hooks.sh.
+# Vela: no AI attribution, US English, no em dashes, no place names, docs in the same commit.
+# Installed by scripts/install-hooks.sh.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 [ -x "$ROOT/scripts/check-writing.sh" ] || exit 0
@@ -29,9 +32,10 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   fi
   bash "$ROOT/scripts/check-writing.sh" "$RANGE" || FAIL=1
   [ -x "$ROOT/scripts/check-location.sh" ] && { bash "$ROOT/scripts/check-location.sh" "$RANGE" || FAIL=1; }
+  [ -x "$ROOT/scripts/check-docs.sh" ] && { bash "$ROOT/scripts/check-docs.sh" --new-only "$RANGE" || FAIL=1; }
 done
 if [ "$FAIL" -ne 0 ]; then
-  echo "push blocked by the writing rules. A commit message cannot be fixed after it is pushed:" >&2
+  echo "push blocked by the writing or docs rules. A commit cannot be fixed after it is pushed:" >&2
   echo "  git commit --amend    (or git rebase -i) and try again." >&2
   exit 1
 fi

@@ -1783,4 +1783,25 @@
     <string name="settings_area_confirm_region_outlines">Pobierz również %1$s zawierające wskazówki dojazdu w trybie offline, informacje o miejscach oraz mapę wykraczającą poza ten obszar: około %2$s oraz około %3$s konturów budynków. Dane te są dostępne wyłącznie w postaci całego regionu.</string>
     <string name="navservice_channel_car_name">Połączenie z samochodem</string>
     <string name="navservice_car_title">Połączony z Twoim samochodem</string>
+    <string name="settings_trip_share_whole">Nic nie zostało przycięte, więc plik pokazuje dokładnie gdzie zaczyna się i kończy każda podróż.</string>
+    <plurals name="countdown_action">
+        <!-- format -->
+        <item quantity="one">%1$s, automatycznie za %2$d sekundę</item>
+        <item quantity="few">%1$s, automatycznie za %2$d sekund</item>
+        <item quantity="many">%1$s, automatycznie za %2$d sekund</item>
+        <item quantity="other">%1$s, automatisch in %2$d secondeen</item>
+    </plurals>
+    <string name="mapvm_google_refused">Google obecnie nie odpowiada na wyszukiwania. Spróbuj ponownie za chwilę.</string>
+    <string name="mapvm_google_refused_open">Google obecnie nie udziela odpowiedzi na wyszukiwania. Poniższe wyniki pochodzą z otwartych danych mapowych.</string>
+    <string name="mapvm_google_refused_none">Google obecnie nie odpowiada na wyszukiwania, a w otwartych danych mapowych nie ma żadnych informacji dotyczących „%1$s”.</string>
+    <string name="settings_faster_offer_smaller">Nadal oferują mniejsze oszczędności</string>
+    <string name="car_save_parking">Zapisz miejsce parkingowe</string>
+    <string name="car_parking_saved">Miejsce parkingowe zachowane</string>
+    <string name="car_open_data">Wyniki z otwartych danych mapowych</string>
+    <string name="car_search_down">Wyszukiwanie obecnie nie działa</string>
+    <string name="car_phone_group">Przez telefon</string>
+    <string name="car_phone_map_setting">Pokaż mapę również na telefonie</string>
+    <string name="car_phone_map_setting_hint">Gdy ta opcja jest wyłączona, telefon wyświetla wskazówki dotyczące następnego skrętu zamiast mapy gdy podłączony jest ekran samochodowy a mapa w samochodzie działa płynniej.</string>
+    <string name="car_phone_title">Aplikacja Vela jest wyświetlana na ekranie Twojego samochodu</string>
+    <string name="car_phone_show_map">Pokaż mapę tutaj</string>
 </resources>
