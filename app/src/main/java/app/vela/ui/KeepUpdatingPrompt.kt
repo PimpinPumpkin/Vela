@@ -47,7 +47,7 @@ internal fun KeepUpdatingCheck(vm: MapViewModel) {
         if (kind != KeepUpdating.Prompt.NOT_INSTALLED) {
             delay(KeepUpdating.CHECK_DELAY_MS)
             val due = KeepUpdating.noticeDue(launch.done, launch.lastShownMs, System.currentTimeMillis())
-            kind = KeepUpdating.prompt(force, launch.applicable, switchOn, failed = false, due, Onboarding.promptThisLaunch, busy())
+            kind = KeepUpdating.prompt(force, launch.applicable, switchOn, failed = false, due, Onboarding.promptThisLaunch, busy(), KeepUpdating.noticeOn())
         }
         if (kind == null) return@LaunchedEffect
         // Either one says what the notice says, so the notice waits a week from here.

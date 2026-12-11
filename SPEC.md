@@ -11596,6 +11596,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
+| `keepUpdatingNotice` | 0 | switch | remote+adb | `KeepUpdating.kt` | 1 shows the one-time "Keep Vela updating" notice on a phone with Google's verifier; off until enforcement reaches sideloads (15, Keep Vela updating) |
 | `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test (15, Keep Vela updating) |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
@@ -12200,7 +12201,9 @@ updates of an app whose developer has not registered with Google, unless the use
 a restart, a one-time 24 hour wait, then 7 days or indefinitely, and "Install anyway" on each
 install). Installs with adb are exempt. Only installs from seven stores in four countries are
 checked now; every source is to be checked from January to March 2027. Vela is not registered.
-Nothing in the app depends on whether it ever is: `keepUpdating` turns both prompts off.
+Nothing in the app depends on whether it ever is: `keepUpdating` turns both prompts off. The
+up-front notice also waits for its own switch, `keepUpdatingNotice`, off until enforcement nears;
+the not-installed message and the About row do not.
 
 - An app cannot read the advanced flow's switch, and no intent opens it.
 - Applicable phone (`KeepUpdating.applicable`, pure): from Android 16 QPR2 (`SDK_INT_FULL` 36.1)

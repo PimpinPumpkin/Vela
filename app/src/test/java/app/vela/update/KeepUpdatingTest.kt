@@ -70,6 +70,8 @@ class KeepUpdatingTest {
         assertNull(prompt(due = false))
         assertNull(prompt(otherPrompt = true))
         assertNull(prompt(busy = true))
+        assertNull(KeepUpdating.prompt(0, true, true, failed = false, due = true, otherPrompt = false, busy = false, noticeOn = false))
+        assertEquals(Prompt.NOT_INSTALLED, KeepUpdating.prompt(0, true, true, failed = true, due = true, otherPrompt = false, busy = false, noticeOn = false))
     }
 
     @Test fun `a failed update says so first, but only where Android checks`() {

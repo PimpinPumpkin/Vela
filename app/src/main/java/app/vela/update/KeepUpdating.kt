@@ -70,7 +70,7 @@ object KeepUpdating {
      * (1 the notice, 2 the not-installed message), which skips every other test. Otherwise only on
      * an [applicable] phone with the remote switch on ([switchOn]): the not-installed message
      * when the last hand-off [failed], else the notice when [due], on a launch with no other
-     * one-time prompt ([otherPrompt]) and nothing in the way ([busy]: a drive, driving mode, a car
+     * one-time prompt ([otherPrompt]), with the notice's own switch on ([noticeOn]), and nothing in the way ([busy]: a drive, driving mode, a car
      * session, an open route, place or result list).
      */
     fun prompt(
@@ -81,12 +81,13 @@ object KeepUpdating {
         due: Boolean,
         otherPrompt: Boolean,
         busy: Boolean,
+        noticeOn: Boolean = true,
     ): Prompt? = when {
         force == 2 -> Prompt.NOT_INSTALLED
         force == 1 -> Prompt.NOTICE
         !switchOn || !applicable -> null
         failed -> Prompt.NOT_INSTALLED
-        due && !otherPrompt && !busy -> Prompt.NOTICE
+        due && noticeOn && !otherPrompt && !busy -> Prompt.NOTICE
         else -> null
     }
 
@@ -95,6 +96,11 @@ object KeepUpdating {
 
     /** The remote switch for both prompts (on by default). The About row stays either way. */
     fun switchOn(): Boolean = app.vela.ui.AppTune.on("keepUpdating", true)
+
+    /** The up-front notice's own switch, off by default: no one is blocked before enforcement
+     *  reaches sideloads (2027), and a notice seen months early is forgotten. A signed push turns it
+     *  on when that comes close. The not-installed message does not wait for it. */
+    fun noticeOn(): Boolean = app.vela.ui.AppTune.on("keepUpdatingNotice", false)
 
     /** Record that the installer was handed [code] (a legacy code). Called by [SelfUpdater.install]. */
     fun recordHandOff(context: Context, code: Int) {
