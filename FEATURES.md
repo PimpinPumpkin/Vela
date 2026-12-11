@@ -322,8 +322,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Tap a stop on the map for its departure board, with a countdown, a Live mark and each run's stop
   list.
 - A station served by several transit feeds, or listed one platform per direction, is one icon
-  whose board has every line. A bus or tram stop in the street beside it keeps its own icon and
-  its own departures.
+  whose board has every line, and a train two feeds both list shows once. A bus or tram stop in
+  the street beside it keeps its own icon and its own departures.
 - Lines show in their agency's colors. London's Underground, DLR, tram and cable car lines take
   TfL's colors, which their open feed leaves out.
 - Offline, a stop shows the last board you saw there.

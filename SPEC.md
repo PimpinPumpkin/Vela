@@ -8778,18 +8778,19 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   beside it, and the station's board shows those buses. A stop with no metro or train mode shows
   its own calls only (`Transitous.ownTimes`: the call's stop or parent id is one of the icon's),
   so the bus pair's board is not the Victoria line's.
-- With dial `departureTwins` on (off by default), a run that two feeds list is one row
-  (`Transitous.withoutTwins`). A station whose icon holds several feeds' stops gets each train once
-  per feed that carries it: Prague's main station listed "S9 (Os 9129)" and "S9", both 12:01 to
-  Říčany, and "R9 (R 981)" to "Brno hlavní nádraží" beside "R9" to "Brno hl.n."; Vienna's listed
-  "EC 203" and "IC 203 Danubius" (2026-12-09). Two calls are one run when they come from different
-  feeds (the tag of the stop or trip id), leave in the same scheduled minute, and their line names
-  match (`sameLine`: the same words, one's words in a row inside the other's, or a shared train
-  number of three digits or more), and, unless they share such a number, their destinations
-  share a word of three letters or more that is not a generic one (`sameDestination`). A shared
-  train number decides alone because feeds end one train at different stations ("Ex1 (EC 143)" to
-  Čadca, "EC 143" to Žilina). The copy with a live time stays, then the shorter line name. Within
-  one row, two departures at one time are one vehicle whatever the dial.
+- A run that two feeds list is one row (`Transitous.withoutTwins`; dial `departureTwins`, on by
+  default, 0 lists each feed's copy). A station whose icon holds several feeds' stops gets each
+  train once per feed that carries it: Prague's main station listed "S9 (Os 9129)" and "S9", both
+  12:01 to Říčany, and "R9 (R 981)" to "Brno hlavní nádraží" beside "R9" to "Brno hl.n.";
+  Vienna's listed "EC 203" and "IC 203 Danubius" (2026-12-09). Two calls are one run when they
+  come from different feeds (the tag of the stop or trip id), leave in the same scheduled minute,
+  and their line names match (`sameLine`: the same words, one's words in a row inside the
+  other's, or a shared train number of three digits or more), and, unless they share such a
+  number, their destinations share a word of three letters or more that is not a generic one
+  (`sameDestination`). A shared train number decides alone because feeds end one train at
+  different stations ("Ex1 (EC 143)" to Čadca, "EC 143" to Žilina). The copy with a live time
+  stays, then the shorter line name. Within one row, two departures at one time are one vehicle
+  whatever the dial.
 - A stop's badge follows its modes (`stopKind`): a train calls there, a rounded square with the
   railway glyph; else a subway, tram or light rail, a rounded square with the subway glyph; else
   the round bus badge. A station badge is drawn from z15 and named at once; a bus badge from z16
@@ -11526,7 +11527,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `degradedTries` | 6 | 0 to 10, 0 turns the fast heal off | remote+adb | `RecheckDials.kt` | fast-heal re-checks per degraded route, then the normal interval |
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
 | `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
-| `departureTwins` | 0 | switch | remote+adb | `OpenServiceDials.kt` | a run two transit feeds list is one row on a station's board (8, Stops and boards); 0 lists each feed's copy |
+| `departureTwins` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a run two transit feeds list is one row on a station's board (8, Stops and boards); 0 lists each feed's copy |
 | `detailsCacheSec` | 900 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's details (popular times) are reused |
 | `devCommands` | 0 | switch | adb-only | `DevCommands.kt` | lets the adb developer commands answer and act (14.2, Developer commands) |
 | `directionsRerouteTries` | 1 | 1 to 3 | remote+adb | `DirectionsDials.kt` | Google directions tries on a reroute (urgent fetch) |

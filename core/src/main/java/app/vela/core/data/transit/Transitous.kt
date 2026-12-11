@@ -492,14 +492,14 @@ object Transitous {
     }
 
     /**
-     * [times] with each run that two feeds list kept once (dial `departureTwins`). A station whose
-     * icon holds several feeds' stops gets each train from each feed that carries it: Prague's main
-     * station listed "S9 (Os 9129)" and "S9", both 12:01 to Říčany, Vienna's "EC 203" and "IC 203
-     * Danubius". Two calls are one run when they come from different feeds ([feedOf] of the stop
-     * or trip id), leave in the same scheduled minute, and their lines match ([sameLine]: one
-     * line's words inside the other's, or one train number of three digits or more) and, unless
-     * they share such a train number, their destinations share a word ([sameDestination]). The
-     * copy with a live time is kept, then the shorter line name.
+     * [times] with each run that two feeds list kept once (dial `departureTwins`, on by default). A
+     * station whose icon holds several feeds' stops gets each train from each feed that carries it:
+     * Prague's main station listed "S9 (Os 9129)" and "S9", both 12:01 to Říčany, Vienna's "EC 203"
+     * and "IC 203 Danubius". Two calls are one run when they come from different feeds ([feedOf] of
+     * the stop or trip id), leave in the same scheduled minute, and their lines match ([sameLine]:
+     * one line's words inside the other's, or one train number of three digits or more) and, unless
+     * they share such a train number, their destinations share a word ([sameDestination]). The copy
+     * with a live time is kept, then the shorter line name.
      */
     internal fun withoutTwins(times: List<StopTime>): List<StopTime> {
         if (times.size < 2) return times

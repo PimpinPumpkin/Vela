@@ -82,8 +82,9 @@ object OpenServiceDials {
     fun stationNameMatch(c: Calibration = source()): Boolean = c.dial("stationNameMatch", 1.0) >= 0.5
 
     /** `departureTwins`: a run two transit feeds list is one row on a station's board
-     *  (`Transitous.withoutTwins`, SPEC 8, Stops and boards). Off by default. */
-    fun departureTwins(c: Calibration = source()): Boolean = c.switch("departureTwins")
+     *  (`Transitous.withoutTwins`, SPEC 8, Stops and boards). On by default; 0 lists each feed's
+     *  copy. */
+    fun departureTwins(c: Calibration = source()): Boolean = c.dial("departureTwins", 1.0) >= 0.5
 
     /** `osmStations`: station stops join the OSM station a loaded station table places them in,
      *  and the map draws one icon per OSM station complex under OSM's name (SPEC 8, Stations from

@@ -175,7 +175,7 @@ class TransitousTest {
     // Prague's main station in two feeds (PID and the national timetable, CZPTT) and Vienna's in
     // two, as their merged boards listed them (issue #1114): each run once, the shorter line name.
     @Test
-    fun `a run two feeds list is one row when the twins dial is on`() {
+    fun `a run two feeds list is one row, unless the twins dial is 0`() {
         fun at(feedStop: String, route: String, headsign: String, iso: String, live: Boolean = false) =
             st(route, headsign, iso, realtime = live, mode = "REGIONAL_RAIL").let { it.copy(place = it.place.copy(stopId = feedStop)) }
         val pid = "cz-PID_U142Z301"
@@ -202,6 +202,8 @@ class TransitousTest {
         // The live copy wins over the shorter name.
         assertTrue(board.lines.single { it.label == "R9" }.upcoming.single().realtime)
         assertEquals(11, Transitous.buildBoard(times, null, nowMs = 0, twins = false)!!.lines.sumOf { it.upcoming.size })
+        // On unless the dial says 0.
+        assertTrue(app.vela.core.data.OpenServiceDials.departureTwins(app.vela.core.config.Calibration.DEFAULT))
         assertTrue(Transitous.sameLine("S9", "S9 (Os 9129)"))
         assertTrue(!Transitous.sameLine("S9", "S7"))
         assertTrue(!Transitous.sameDestination("Beroun", "Říčany"))

@@ -394,10 +394,6 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
     Columbia and Philadelphia: the icons, their names and their boards.
   - Measuring the grouping on a Pixel 4a: on a desktop JVM a box took up to 11 ms with the
     table, two to six times the feed rules alone.
-- One row per run on a station board that two feeds list (dial `departureTwins`, off; SPEC 8,
-  Stops and boards): Prague's main station listed each train twice ("S9 (Os 9129)" and "S9"),
-  Vienna's "EC 203" and "IC 203 Danubius". Unit tests. Waits on a look at both boards with the
-  switch on, then the decision to turn it on.
 
 ### Built, not yet checked on a drive
 
@@ -718,6 +714,13 @@ Each says what a check would look at. Take one off the list when it has been see
 - UK fuel prices on a phone in the UK.
 - The Groceries chip asking "Grocery store" (#1038, SPEC 5.6): in a dense city on a phone, the
   store nearest the user near the top, at a close zoom and a wide one.
+
+#### Transit
+
+- One row per run on a station board that two feeds list (dial `departureTwins`, on; SPEC 8,
+  Stops and boards): Prague's main station listed each train twice ("S9 (Os 9129)" and "S9"),
+  Vienna's "EC 203" and "IC 203 Danubius". Unit tests. Not yet seen on a phone: Prague's and
+  Vienna's main station boards, each train once and every other line still there.
 
 #### Lists, backups and imports
 

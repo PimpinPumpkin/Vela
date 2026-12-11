@@ -104,10 +104,11 @@ direction, sorted by next departure.
   agencies' feeds or a merged curb pair, and the trip ids differ between the copies.
 - A station icon that holds several feeds' stops gets a train once from each feed that carries
   it, often under two line names ("S9 (Os 9129)" and "S9" at Prague's main station, "EC 203" and
-  "IC 203 Danubius" at Vienna's). With the `departureTwins` dial on (off by default) two calls from
-  different feeds in the same scheduled minute are one run when their line names match and
-  their destinations share a word, or when they carry one train number. The copy with a live time
-  stays ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
+  "IC 203 Danubius" at Vienna's). Two calls from different feeds in the same scheduled minute are
+  one run when their line names match and their destinations share a word, or when they carry one
+  train number, and the board lists the run once. The copy with a live time stays
+  ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)). The `departureTwins` dial at 0
+  lists each feed's copy again.
 - The route's pill takes the feed's color and text color. Some feeds have none: the UK feed has
   no color for London's Underground, DLR, trams or cable car. Those lines take TfL's own colors
   from a table keyed by agency name and line name (`LineColors`), which the remote settings can
