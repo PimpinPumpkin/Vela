@@ -10533,6 +10533,14 @@ car does not gray Vela out while in gear.
 - A car with an instrument cluster opens a second session (`DISPLAY_TYPE_CLUSTER`). It gets
   `ClusterSession`, one bare `NavigationTemplate`, because that display rejects the place-list
   template. Its content comes from `updateTrip()`.
+- Each session's `CarContext`, the cluster's too, is built on a virtual display named
+  `CarAppService` that the car app library makes when the host creates the session: no surface,
+  the host's screen size in dp at its dpi, so the context's resources measure the car's screen.
+  The library releases it when the session ends from 1.8.0-beta01 on. Earlier versions, 1.7.0
+  included, never did, and each connection left one display until Vela's process ended
+  (`CarSessionDisplayTest`). A host that disconnects and a host that dies both unbind, which ends
+  the session. While a session is up Vela owns that display and, while the live map draws, the
+  live map's `vela-car-map` (below). It owns none once the session ends.
 - `VelaCarSession` runs its own AOSP location feed into the shared `NavSession` (GPS fixes at 50
   m accuracy or better, or the simulated position), so navigation runs with the phone UI closed.
   Its fixes go through the same position filter as the phone's (`GuidanceFix`, one
@@ -10578,7 +10586,9 @@ car does not gray Vela out while in gear.
   limit.
 - The host's `onStopNavigation` ends the drive only while the car session is live and the drive
   screen not destroyed (`CarBridge.live`). On a disconnect the host calls it after both are gone,
-  and the drive goes on on the phone.
+  and the drive goes on on the phone. With the car app library at 1.8.0-rc01 (car API 8) Android
+  Auto draws an X on the arrival estimate card, and a tap on it calls `onStopNavigation` with the
+  screen up, so it ends the drive as End does. At 1.4.0 (car API 7) the card had no X.
 - The host can be gone a moment before the session is. A `HostException` from a call made on a
   state change (the drive screen's `pop` and `invalidate`, the session's push of the drive
   screen) is logged (`VelaCar`, "car host call failed") and dropped; thrown, it ended the app
@@ -10970,6 +10980,15 @@ The map:
   and a 19 px head) and the basemap stay in surface pixels: the map's pixel ratio is 1. Sized by
   density, the overlays keep the host's cards' proportions at any dpi; sized by the screen's short
   side in pixels they drew larger than the cards on a 120 dpi surface and smaller on a 240 dpi one.
+- The arrow and the speed badge and limit sign, the two things read at a glance, take
+  `CarScale.glance`: the same rule on a surface taken to be at least 160 dpi. Dial `carGlanceMin`
+  sets the least scale, `GLANCE_MIN` (0.6), and 0 turns the floor off. The short side still
+  shrinks them, so they never take more of the screen than of an 800 by 480 screen at 160 dpi.
+  0.6 is the largest floor that leaves every surface at 160 dpi or more as it is, and the size at
+  which both are near Google's: its car is about 37 by 44 px at 160 dpi, measured as its sign on
+  I-80 at the Davis fixture. A 720 by 825 surface at 120 dpi draws them at 0.6 against 0.45: the
+  arrow's square is 60 px against 45 (its disc 44 px across) and the US sign 41 by 53 px against
+  31 by 40. The road pill's room leaves the speed corner at that scale.
 - The live map falls back to snapshots for the rest of the session when building or attaching it
   throws, when it has drawn no frame `FIRST_FRAME_MS` (6 s) after it started (a style still
   loading gets up to `STYLE_WAIT_MS`, 20 s), or when MapLibre reports a render error or a failed
@@ -11116,7 +11135,7 @@ The map:
   the visible area's height, as low as Google Maps keeps its car on the same screen (about 0.9 at
   1280 by 720, drive and landing alike), so more of the road ahead shows. In a drive with the road
   pill on, the arrow rises off that row to leave the pill room under it, down to the corner area's
-  bottom: half the arrow's square, then `PILL_GAP` (8), `PILL_H` (46) and `PILL_LOW` (10) px times
+  bottom: half the arrow's square at the glance scale, then `PILL_GAP` (8), `PILL_H` (46) and `PILL_LOW` (10) px times
   the overlay scale (`CarLiveMath.puckRowY`), 68 px at 160 dpi. `PILL_MIN` is 6 px at scale 1
   below `PILL_LOW`, so an arrow drawn a few pixels below its row keeps the pill under it. The arrow rises
   no higher than `PUCK_DOWN_MIN` (0.80) of the way down, where Google's car sits on an 800 by 480
@@ -11197,12 +11216,12 @@ The map:
   as the phone scales its glyphs (0.7 at z14, 1 at z15.5, 1.3 at z17), between 10 and 64 px; a
   light is `LIGHT_TALL` (1.4) times that tall.
 - The speed badge and the limit sign draw during a drive and on the map-only landing
-  (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the overlay scale (issue #817):
+  (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the glance scale (issue #817):
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
   would touch it. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
   route (4.9, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
-  with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the overlay scale wide.
+  with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the glance scale wide.
   The road pill's reserve for the speed corner grows by the same width while it shows.
 
 
@@ -11558,6 +11577,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
 | `carDriveAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | a drive on the car screen with no phone navigation controller gets the speeding and camera alerts along its route from the car's fixes (4.7, Alerts from the fixes); 0 leaves it with none |
 | `carFrameCap` | 0 | 0, or 15 to 60 | remote+adb | `CarLiveMap.kt` | the live car map's frame cap, frames a second (10.6, The map); 0 takes the car display's rate (30 to 60), and a cap below it holds the map there, for a host that sends the car fewer frames than its display reports. Read at each new car surface |
+| `carGlanceMin` | 0.6 | 0 to 1.5 | remote+adb | `CarMapRenderer.kt` | the least overlay scale for the car map's arrow and speed badge and limit sign (`CarScale.glance`, 10.6): they are drawn as on a surface of at least this over 0.6 times 160 dpi, never taking more of the screen than of an 800 by 480 screen at 160 dpi; 0.6 changes nothing at 160 dpi and above, and 0 turns the floor off |
 | `carLiveMap` | 1 | switch | remote+adb | `CarMapRenderer.kt` | the car screen's map is the live `MapView` (10.6); 0 draws it with snapshots. Read at each new car surface |
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
@@ -11608,7 +11628,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
-| `keepUpdatingNotice` | 0 | switch | remote+adb | `KeepUpdating.kt` | 1 shows the one-time "Keep Vela updating" notice on a phone with Google's verifier; off until enforcement reaches sideloads (15, Keep Vela updating) |
+| `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
+| `keepUpdatingNoticeFrom` | 20822 (2027-01-04) | 20454 to 22279 (2026-01-01 to 2030-12-31) | remote+adb | `KeepUpdating.kt` | the first day, in days since 1970-01-01 on the phone's calendar, that the "Keep Vela updating" notice shows while `keepUpdatingNotice` is unset (15, Keep Vela updating) |
 | `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test (15, Keep Vela updating) |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
@@ -12214,8 +12235,7 @@ a restart, a one-time 24 hour wait, then 7 days or indefinitely, and "Install an
 install). Installs with adb are exempt. Only installs from seven stores in four countries are
 checked now; every source is to be checked from January to March 2027. Vela is not registered.
 Nothing in the app depends on whether it ever is: `keepUpdating` turns both prompts off. The
-up-front notice also waits for its own switch, `keepUpdatingNotice`, off until enforcement nears;
-the not-installed message and the About row do not.
+up-front notice also waits for its date; the not-installed message and the About row do not.
 
 - An app cannot read the advanced flow's switch, and no intent opens it.
 - Applicable phone (`KeepUpdating.applicable`, pure): from Android 16 QPR2 (`SDK_INT_FULL` 36.1)
@@ -12224,7 +12244,14 @@ the not-installed message and the About row do not.
   and Play services is a system app (`PlayServices.SYSTEM`). The manifest's `<queries>` names the
   verifier package, without which the package cannot be seen and the platform call answers null.
   The read is local.
-- No per-country logic: the notice shows now on every applicable phone.
+- The notice's date (`KeepUpdating.noticeOn`, pure): `keepUpdatingNotice` at 1 shows it and at 0
+  holds it. Unset or below 0, it shows once the phone's local date reaches `keepUpdatingNoticeFrom`
+  (epoch days, `NOTICE_FROM_DAY` 2027-01-04, clamped to 2026 through 2030): checks start rolling
+  out worldwide in January 2027 and reach every source by March. A signed push moves the date or
+  sets either state. No per-country logic: from that day the notice shows on every applicable
+  phone.
+- The maintainer's private alert job watches the timeline on Google's verification FAQ and
+  distributor page and alerts when it changes, so the date can follow Google's.
 - `KeepUpdatingCheck` (in `VelaRoot`, once per process) decides. The not-installed message arms at
   once; the notice `CHECK_DELAY_MS` (4 s) after the map opens, before the Android Auto card's 8 s,
   and only on a launch with no other one-time prompt (`Onboarding.promptThisLaunch`) and nothing

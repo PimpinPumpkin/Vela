@@ -160,6 +160,12 @@ The method goes wrong three ways, and the live map is built around each:
   the map. The live map takes the display off the surface and pauses, and is released only when
   the car session ends.
 
+The car app library makes a display of its own for every session: the session's `CarContext` is
+built on an empty virtual display named `CarAppService`, sized as the car's screen, so its
+resources measure the car. Before 1.8.0-beta01 the library never released it, and each connection
+left one behind until Vela's process ended. Vela takes a version that releases it when the session
+ends ([SPEC 10.6](../../SPEC.md)).
+
 A Vela process that dies while the car is connected (an update, a crash, a low-memory kill) can
 leave the host's surface connected to it, and a display put on that surface draws nothing and
 reports nothing. So a surface with no display on it is probed first: a copy of the `Surface` object
@@ -377,7 +383,11 @@ has one size rule, `CarScale`: 0.6 times the surface's density, the way the host
 follow it. A host that lends a 120 dpi surface gets them at three quarters of their 160 dpi size,
 as its cards are. At one density the screen's size changes nothing, except that a screen under
 480 dp on its short side takes them smaller in proportion. At 160 dpi the pill and the limit
-sign come out near Google's. The route line, its turn arrows and the map itself stay in surface
+sign come out near Google's. The arrow and the speed badge and limit sign, the things read at a
+glance, have a floor: on a surface under 160 dpi they are drawn as at 160 dpi, so a 120 dpi host
+gets them at their 160 dpi size while its cards and the rest shrink. They still never take more
+of the screen than of an 800 by 480 screen at 160 dpi. The floor is the dial `carGlanceMin`
+(SPEC 10.6), and 0 turns it off. The route line, its turn arrows and the map itself stay in surface
 pixels. Meters per pixel use MapLibre's 512 px tiles (78271.517 at
 zoom 0). The 256 px figure doubles the offset and drops the arrow off the bottom edge.
 
@@ -535,6 +545,9 @@ only and off, as the phone's speaker button does, and its glyph is the mode: a s
 crossed-out speaker. A faster-route offer that saves a minute or more goes first, beside the
 voice button rather than in its place, so the car can always mute. The other buttons are icons, because the host draws a titled action as a text pill across the map. End is
 red and carries the primary flag. The host throws on a background color on any other action.
+Android Auto also draws an X on the arrival estimate card, and it ends the drive as End does,
+through the host's `onStopNavigation` (below). The host draws it for the car app library at
+1.8.0-rc01 (car API 8), and drew none at 1.4.0 (car API 7).
 
 A gas station's price is a second text line on its row in search and nearby: Google's in the US, the UK government's Fuel Finder in the UK ([chapter 2](02-data-and-rebakes.md)).
 The rows show at once; a UK list asks for the Fuel Finder file (downloading it the first time) and
