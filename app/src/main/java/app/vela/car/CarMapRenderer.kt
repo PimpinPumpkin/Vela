@@ -123,6 +123,12 @@ class CarMapRenderer(
     // known, the view is heading-up with no route and stays so at a red light; it lets go when the
     // follow ends (a pan, a zoom button, the overview).
     private var driving = false
+    // The limit sign's latch with no route: set once the smoothed speed passes DRIVE_LATCH_MPS,
+    // held through a pan, a nearby list's framing and a stop, and let go after SIGN_REST_MS at
+    // rest, as the phone arms its limit lookup. The sign then shows beside every list that keeps
+    // the map whenever the car moves.
+    private var signMoving = false
+    private var signRestSinceMs = 0L
     private var driveSpeed = 0.0
     private var lastFix: LatLng? = null
     private var lastFixMs = 0L
@@ -228,6 +234,7 @@ class CarMapRenderer(
         const val PUCK_AIM_PX = 40.0  // how far ahead of the arrow, in ground pixels, its heading is sampled for its turn on screen
         const val DRIVE_LATCH_MPS = 2.5 // the phone's free-drive latch speed, on the smoothed speed
         const val DRIVE_SPEED_TAU_S = 1.0 // the smoothing behind it
+        const val SIGN_REST_MS = 120_000L // the limit sign's free-drive latch lets go after this at rest (the phone's 2 min)
         const val FIX_SPEED_MAX_MPS = 70.0 // a speed made from two fixes past this is a jump, not motion
         const val FIX_COURSE_MIN_M = 3.0   // a course made from two fixes needs this much travel
         const val ATTRIBUTION = "\u00a9 OpenStreetMap" // the phone's map_osm_attribution, verbatim
@@ -674,6 +681,11 @@ class CarMapRenderer(
                 }
                 lastFix = raw; lastFixMs = nowMs
                 driveSpeed += (speedMps - driveSpeed) * (1.0 - exp(-(if (dtFix > 0.0) dtFix else 1.0) / DRIVE_SPEED_TAU_S))
+                if (driveSpeed > DRIVE_LATCH_MPS) { signMoving = true; signRestSinceMs = 0L }
+                else if (signMoving) {
+                    if (signRestSinceMs == 0L) signRestSinceMs = nowMs
+                    else if (nowMs - signRestSinceMs > SIGN_REST_MS) signMoving = false
+                }
                 // Stopped, the heading holds: asking the nearest route segment on every wide fix at
                 // a light before a turn swung the arrow between the two streets.
                 val courseOk = fixCourse != null && speedMps > STOPPED_MPS && (!wide || speedMps >= app.vela.core.location.Stillness.SLOW_MPS)
@@ -693,7 +705,9 @@ class CarMapRenderer(
                 // The posted limit, from the phone badge's sources (CarRoadLimit): the downloaded
                 // region's routing file, else the streamed limit archives. The lookup runs off the
                 // main thread and lands by the next fix; this collector never waits on it.
-                speedLimitKmh = if ((navigating() || driveScreen) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
+                // Read in a free drive too ([signMoving]), so the sign shows beside the car's lists
+                // while the car moves.
+                speedLimitKmh = if ((navigating() || driveScreen || signMoving) && app.vela.ui.SpeedDisplay.on.value) // hidden: no lookup either
                     CarRoadLimit.at(here)
                 else null
                 // The route's lights, signs and cameras: the phone controller's through CarBridge, or
@@ -1769,9 +1783,9 @@ class CarMapRenderer(
             if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
             drawRouteBarIfOn(canvas, state)
             runCatching { drawPuck(canvas, proj, camUsed, tiltUsed, here) }
-            // The speed badge on the drive screen and the map-only landing, unless Settings > Navigation
-            // "Show speed and speed limit" is off (issue #625).
-            if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
+            // The speed badge on the drive screen, the map-only landing and in a free drive, unless
+            // Settings > Navigation "Show speed and speed limit" is off (issue #625).
+            if ((state.navigating || driveScreen || signMoving) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
             if (state.navigating) runCatching { drawRoadName(canvas) }
             runCatching { drawAttribution(canvas) }
         } finally {
@@ -1791,7 +1805,7 @@ class CarMapRenderer(
         if (!state.navigating) resultPins.forEachIndexed { i, at -> runCatching { drawResultPin(canvas, proj, at, i + 1) } }
         drawRouteBarIfOn(canvas, state)
         runCatching { drawPuck(canvas, proj, cam.bearing, cam.tilt, here) }
-        if ((state.navigating || driveScreen) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
+        if ((state.navigating || driveScreen || signMoving) && app.vela.ui.SpeedDisplay.on.value) runCatching { drawSpeed(canvas) }
         if (state.navigating) runCatching { drawRoadName(canvas) }
         runCatching { drawAttribution(canvas) }
     }

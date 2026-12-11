@@ -222,7 +222,10 @@ style layers, so they move with the map in the same frame:
 The arrow, the speed badge and limit sign, the road name pill, the preview's time bubbles, the
 result pins and one credit line, `© OpenStreetMap`, are a view over the map, painted by the same
 canvas code the snapshots use. The library's own logo and attribution are off. The limit sign
-shows while navigating and on the map-only landing, and the speed badge beside it when "Your
+shows while navigating, on the map-only landing and in a free drive: once the car passes
+2.5 m/s, until it has stood still for two minutes, as the phone arms its limit lookup. It then
+shows on the map beside the destinations card, a nearby list and the route preview; Search and
+Saved are full-screen lists that hide the map. The speed badge sits beside it when "Your
 speed on the car screen" is on, unless Settings > Navigation "Show speed and speed limit" is off.
 The sign takes the phone's shape: the US "SPEED LIMIT" rectangle when the phone is set to the US,
 the red ring elsewhere, and a red number past 3 mph or 5 km/h over. `CarRoadLimit` looks the limit
