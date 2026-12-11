@@ -23,14 +23,16 @@ reads Done and closes the pane.
 board you opened before still shows it, marked with when it was last seen.
 
 With "Bike share" on in Layers, each docked bike-share station shows from street zoom as a teal
-badge with its free bikes beside it, gray when it has none. Tap one for its free docks and how
-old the counts are. They refresh every minute while Vela is on screen.
+badge with its free bikes beside it, gray when it has none and gray with no count when it is not
+renting. Tap one for its free docks and how old the counts are, or "No rentals now", "No returns
+now" or "Out of service". They refresh every minute while Vela is on screen. The stations stay on
+during a bike, walk or transit preview and leave the map for a drive and its preview.
 
 With the "Bike share" chip on in the Bike tab, a trip that leaves now also gets bike-share
 trips: a docked bike taken from one station and returned to another, alone or before or after a
 ride. Up to two show above the bike routes, each with the system's pill (teal when the system has
-no color of its own) and the free bikes at the station where the bike is taken. Tap one to draw it
-on the map, and Start guides it leg by leg.
+no color of its own, with "E-bike" beside it for an electric bike) and the free bikes at the
+station where the bike is taken. Tap one to draw it on the map, and Start guides it leg by leg.
 
 ## Where the data comes from
 
@@ -47,8 +49,9 @@ on the map, and Start guides it leg by leg.
 
 Transitous (`api.transitous.org`) is a community-run service with no key or account. It serves
 the GTFS and GTFS-Realtime feeds that agencies publish, through the MOTIS engine. Every call
-carries Vela's own user agent (`VelaConfig.VELA_UA`), never a browser's, and the app language,
-so stop names come back in that language where a feed has them. The remote settings hold its
+carries Vela's own user agent (`VelaConfig.VELA_UA`), never a browser's. The calls that return
+names (boards, stops, runs, the planner, stations) also carry the app language, so stop names
+come back in that language where a feed has them. The remote settings hold its
 address, a switch that stops every request to it (each fallback below then takes over), and the
 fetch limits named in [SPEC section 8](../../SPEC.md#8-transit).
 
@@ -163,7 +166,8 @@ says, with no list of brands. Spots are packed close: more than half of each fre
 operator's spots in ten city centers had another within 80 m, against at most 40% of any station
 system's stations. And some operators' feeds say outright that a bike may be left anywhere, which
 is looked up once per operator. A "station" with more bikes than any station holds is a whole
-service area. The layer is off by default because it is a request of its own, once a minute while
+service area. An operator that gets past both rules can be dropped by name from the remote
+settings (`bikeShareSkip`). The layer is off by default because it is a request of its own, once a minute while
 it is on.
 
 The same stations are often on the map already, without counts: OpenStreetMap maps many of
@@ -172,15 +176,21 @@ them as bike rental points, the places bake takes the named ones, and Google lis
 
 The fetch follows the stops' rules: from zoom 15, the view padded by half on each side, again only
 when the view leaves that box. On top of that the box around the view is asked again every 60 s
-while the app is on screen, and not at all during a drive, with "Use less data" or offline. A
-request that is out is left to land, and only then is a view it no longer covers asked for:
-while the map follows a moving fix the view comes once a second, sooner than a busy city answers,
-and a request canceled for each new view never landed. In central Lyon
+while the app is on screen, and not at all during a drive, on a constrained link (satellite, or a
+network that says it is bandwidth-limited) or offline. A request that is out is left to land,
+and only then is a view it no longer covers asked for: while the map follows a moving fix the
+view comes once a second, sooner than a busy city answers, and a request canceled for each new
+view never landed. One out longer than 15 s is given up for the next view, since a socket read
+that never returns outlives a cancel. A reply draws at most 500 stations, nearest the center of
+the box. In central Lyon
 one answer at zoom 15 on a phone is 13.7 KB, with 58 bike stations among 218 rental stations.
 The box asks for the station systems' stations only, named by a small lookup of the systems in
 the area kept for ten minutes: central Paris is 176 stations in 9.2 KB that way, against 4,251 in
 241 KB with every operator's. A system not seen before has its stations asked for once, which
 is how the rules above learn whether it is one.
+
+A merged station shows the name most of its station stops carry, the shortest on a tie, and a
+name a feed writes in capitals shows in title case.
 
 Free docks need care. A feed with several bike models can give one free-dock count and have it
 repeated under each model, so the station's count is the largest of them, not their sum. Where a
@@ -309,8 +319,9 @@ together. Transitous's stop list returned no such stop in the London and Vienna 
 ([SPEC 8, Stops and boards](../../SPEC.md#stops-and-boards)).
 
 The merged board asks for every id, at most eight, and the headsigns put the two directions on
-separate rows. Names that differ ("NB Station", "SB Station") never merge. Direction is never
-guessed from geometry, because the feed has no bearings.
+separate rows. The same-name link needs equal keys, so "NB Station" and "SB Station" stay two
+icons unless one of the station links above joins them. Direction is never guessed from
+geometry, because the feed has no bearings.
 
 ### The stop list of a run
 
@@ -327,7 +338,8 @@ the timeline shows the one lap whose pass is nearest in time to the tapped depar
 Google's boards carry no run ids. For those, and when the trip request fails, Vela geocodes the
 headsign near the stop, asks for transit directions there, and takes the ride on the tapped line
 that boards nearest. The label must equal the line's name or its first token, so "1" does not
-match "10". This list has no earlier stops and no canceled flags.
+match "10". With no ride on that line it takes the ride that boards nearest within 500 m, else
+the first ride. This list has no earlier stops and no canceled flags.
 
 The list is a page that fills the screen. The map's own buttons and the Street View preview are
 drawn under it, and a map link opened while it is up closes it. While it covers the map, the map
@@ -345,7 +357,9 @@ something are listed first and Google's walk last; with none, Google's walk stan
 Google serves transit itineraries only to a real browser engine. A plain HTTP request in transit
 mode gets a driving route back, measured from OkHttp and curl. `WebDirectionsFetcher` loads the
 desktop directions page logged out and reads the payload from the page's embedded state, taking
-the longest candidate because a short stub sits beside it.
+the longest candidate because a short stub sits beside it. The payload is read up to 6,000,000
+characters, since a long intercity trip in Japanese passes 1.5 MB. A payload cut there does not
+parse, and the planner's trips show instead.
 
 ```
 https://www.google.com/maps/dir/<origin>/<destination>/data=!4m2!4m1!3e3?hl=<language>&gl=us
@@ -364,8 +378,12 @@ The address is the calibration field `transitPageUrl`.
 
 `TransitParser` reads the payload:
 
-- Times are formatted from each tuple's epoch and zone. The clock text beside them changes with
-  the page language.
+- A time is a tuple of the epoch, the zone's name, the clock text and Google's UTC offset. It is
+  shown at that offset, and at the zone's rules only when the tuple has none: a phone without
+  time zone updates keeps a zone's old rules, so in a region that changed its daylight time every
+  time read an hour off. The clock text changes with the page language and is only the fallback.
+- A trip on a line that runs at a headway shows "Every 10 min" on its card, read from the trip's
+  own field and shown for 1 minute to 3 hours. A Google fallback board shows the same on its rows.
 - A line is its text pill, or the file name of an operator's icon when there is no pill
   (`us-ny-mta/2.png` is the 2). An operator's path has a slash. A bare file name such as
   `bus2.png` is the vehicle icon.
@@ -385,6 +403,9 @@ A walk leg's steps come from the walk router when the leg is opened.
 The planner's trips take the same form. They lack a fare, service alerts and walk distances. The
 vehicle chips become its `transitModes`, and `TransitOrder.byPreference` sorts its answers
 because it has no route preference.
+
+With a D-pad, an open trip card's Start button and each of its steps take focus in turn, and an
+open stop list or walk is read one line at a time, scrolling along.
 
 ### Bike-share trips
 
@@ -415,7 +436,7 @@ parameter.
    box per group of stations, for those systems only. The plan names its stations without an id,
    so each is found by name, or by position within 30 m. A trip shows the free bikes at its
    pickup, and its bike leg the free docks at its return where the feed gives them: amber at two
-   or fewer, red at none. "Use less data" skips this step.
+   or fewer, red at none. A constrained link skips this step.
 
 The planner itself takes a bike only from a station with one, and returns it only where a dock
 is free, when the feed says so. Most feeds on the public instance give no dock counts, and there
@@ -427,6 +448,8 @@ any station that takes returns will do.
 Expanding a trip draws its rides in the agency's color (blue when there is none), its stops as
 ringed white dots and its walks as dotted gray links, under the map labels. A bike-share ride
 draws along its own path, teal when its system gives no color, with dots at its two stations.
+The camera frames the expanded trip's legs, or with none expanded every trip's points. In
+landscape the frame sits beside the side panel, not under it.
 
 The planner's trips carry their own paths. Google's have stops and no track, so a ride first
 draws as straight lines through its stops. `MapViewModel.shapeTransitLegs` then looks up each
@@ -434,10 +457,12 @@ ride's path, for at most 5 rides (`TRANSIT_SHAPE_MAX_LEGS`), never offline or on
 link:
 
 1. `Transitous.legShape` asks the planner for a trip between the two stops and takes the path of
-   a ride whose ends are within 300 m of them (`LEG_SHAPE_STOP_M`).
-2. A bus with no path gets the road route through its stops (`busRoadPath`), refused when it is
-   more than 1.8 times the stops' straight-line chain plus 300 m, which is what a stop placed across a barrier
-   produces.
+   a ride whose ends are within 300 m of them (`LEG_SHAPE_STOP_M`). A path that is only the stops
+   again adds nothing and is skipped, and so is one more than 4 times the straight line plus
+   500 m, which is some other way round.
+2. A bus with no path gets the road route through its stops (`busRoadPath`), at most 20 of them
+   spread evenly with both ends kept, refused when it is more than 1.8 times the stops'
+   straight-line chain plus 300 m, which is what a stop placed across a barrier produces.
 3. Rail with no published path keeps its straight lines.
 
 `TransitShapes` holds the paths by step object, because swapping in a copied itinerary would
@@ -511,7 +536,11 @@ again on the way. Its notification names the same two stations, with no "next st
   English because the parser finds departures by their 12-hour clock text.
 - Rail with no published path draws straight between stops.
 - The stop list built from directions fails when the headsign does not geocode or Google
-  proposes no trip on the tapped line. The sheet then says "Route details unavailable".
+  proposes no ride at all. The sheet then says "Route details unavailable". When Google proposes
+  rides but none on the tapped line, the list shows another line's stops under the tapped line's
+  name.
+- Transitous's Korean feed gives Seoul's bus stops the mode TRAM, so they draw and group as tram
+  stops. That is for the feed to fix.
 - The transit time on the mode chip, fetched in the background from another mode, ignores
   preferred vehicles and the route preference.
 - Guidance does not re-plan after a missed connection.

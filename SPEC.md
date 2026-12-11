@@ -8832,7 +8832,7 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   call timeout) is canceled by the next view and its late reply dropped, since a socket read that
   never returns outlives a cancel. While the map follows a moving fix the view comes once a second (`IDLE_WORK_GAP_MS`), and
   canceling there meant a reply slower than that never landed: central Paris took 732 ms after
-  the settle. Nothing is asked during navigation, with "Use less data", or offline. A failure
+  the settle. Nothing is asked during navigation, on a constrained link (`LowDataMode`), or offline. A failure
   keeps what is drawn and is never kept as "no stations".
 - Two requests, with `VELA_UA` and the app language, read from the stream. The systems with
   stations come first (`Transitous.bikeShareGroupsInBox`, the groups-only `rentals` request of
@@ -8931,7 +8931,7 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - In a trip summary an operator icon entry followed directly by a text entry is one line. The
   icon's file name is the line's name only when no text follows.
 - `trip[13]` is `[seconds, "10 min", seconds]` where the service has a headway; the card shows
-  "Every 10 min".
+  "Every 10 min" when the seconds are 60 to 10,800.
 - `Transitous.plan` (`/api/v1/plan`) asks for up to 5 itineraries, with `arriveBy` for arrive-by
   and last-available and `transitModes` from the vehicle chips. Its reply parses into the same
   itinerary shape (walk and ride legs, lines with agency colors, board and alight stops with
@@ -8947,9 +8947,11 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   its stops. Paths are looked up when a trip is expanded (at most five rides, never offline or on
   a constrained link) and held in `ui/map/TransitShapes`. `Transitous.legShape` takes the open
   planner's leg geometry for a ride whose two ends are within 300 m of the stops, and sends no
-  `maxTransfers`: the public instance answers nothing with `maxTransfers=0`. A bus without a
-  path takes the road route through its stops when that is at most 1.8 times their
-  straight-line chain plus 300 m.
+  `maxTransfers`: the public instance answers nothing with `maxTransfers=0`. A path with no more
+  points than the leg's stops plus one, or longer than `LEG_SHAPE_MAX_RATIO` (4) times the
+  straight line plus 500 m, is skipped. A bus without a path takes the road route through its
+  stops (`busRoadPath`, at most `TRANSIT_ROAD_MAX_STOPS` (20) of them, both ends kept and the rest
+  spread evenly) when that is at most 1.8 times their straight-line chain plus 300 m.
 - Guidance in a pocket (issue #880): `startTransitNav` starts `service/TransitGuideService`, a
   location foreground service that keeps the fixes and the voice going with the screen off, and
   `MapViewModel.publishTransitNotice` writes its card into `TransitGuide.notice` at every leg
@@ -9040,7 +9042,7 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   electric bike's pill has "E-bike" beside it. `shapeTransitLegs` skips a bike leg, and guidance
   frames it by its path.
 - Once the trips are on screen, `BikeShareTripSearch.counts` asks for their stations' free bikes
-  and docks, except with "Use less data": `bikeStationsInBox` with `providerGroups` set to the
+  and docks, except on a constrained link (`LowDataMode`): `bikeStationsInBox` with `providerGroups` set to the
   trips' groups, one box per group of ends (`boxes`). An end joins the first group whose first end
   is within 1.5 km (`CLUSTER_M`); each box is padded by 100 m (`COUNTS_PAD_M`); at most 4
   (`MAX_BOXES`). Central Paris on 2026-11-04 with `providerGroups=Paris`: 176 stations in 9.2 KB,
