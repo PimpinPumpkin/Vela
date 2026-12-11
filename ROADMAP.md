@@ -636,8 +636,10 @@ Each says what a check would look at. Take one off the list when it has been see
   basemap's road names (SPEC 4.7b, 6.3).
 - The zoom gestures and their fling during a drive (`MapZoomGestures`): checked on the browse map
   only.
-- The camera's turn toward the next turn capped at 90 degrees: a next turn more than 45 degrees
-  off the heading.
+- Zoom to the next turn heading-up (#1122): a far turn off to the side kept inside the screen's
+  sides (`NavFraming.withSide`), checked in unit tests and a simulated drive on an emulator. Check
+  on a drive with a far exit round a curve, and on the car screen. "Turn toward the next turn"
+  capped at 90 degrees: a next turn more than 45 degrees off the heading.
 - The free-drive follow turns heading-up only on speed held over 4 s (#905): on a phone, and on
   foot.
 - A drive starts with the camera following the car after a simulated drive or a replay ended with

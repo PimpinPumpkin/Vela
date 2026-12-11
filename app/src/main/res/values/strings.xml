@@ -1690,7 +1690,9 @@
     <string name="settings_fused_position">FreeFused</string>
     <string name="settings_fused_position_hint">Guidance blends the GPS fix with the speed and heading the GPS measures, so a jump off a tall building is ignored. Off follows the raw GPS fix, as Vela did before.</string>
     <string name="settings_zoom_to_turn">Zoom to the next turn</string>
-    <string name="settings_zoom_to_turn_hint">The map zooms out until the next turn sits just under the turn card, turns toward a turn off to the side, and zooms back in as you near it. Made for long stretches between turns; street names and traffic lights do not show that far out. On the car screen too.</string>
+    <string name="settings_zoom_to_turn_hint">The map zooms out until the next turn sits just under the turn card, and back in as you near it. Made for long stretches between turns; street names and traffic lights do not show that far out. On the car screen too.</string>
+    <string name="settings_zoom_to_turn_yaw">Turn toward the next turn</string>
+    <string name="settings_zoom_to_turn_yaw_hint">The map also turns toward a far turn off to the side, so the arrow no longer points straight up.</string>
     <string name="settings_zoom_to_turn_floor">Zoom out as far as</string>
     <string name="settings_zoom_to_turn_floor_town">Town</string>
     <string name="settings_zoom_to_turn_floor_region">Region</string>

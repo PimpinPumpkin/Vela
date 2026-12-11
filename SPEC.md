@@ -1058,6 +1058,7 @@ the page fills it after load, and a small stub sits beside it.
 | Appearance > Map | `AppTheme.mapMode`, `theme_map_mode`, `FOLLOW` | the map's light or dark apart from the app: the app's, Light, Dark, or Day and night by the sun under any app theme (`AUTO`, issue #874); 6.2 has the order of the rules |
 | Appearance > Map buttons | `MapButtonShape.mode`, `map_button_shape`, `round` | the locate and parking buttons round, or with 16 dp corners (`square`); the FABs read it through `mapButtonShape`, a getter in place of `CircleShape`'s, so `MapScreen` grows no bytecode |
 | Navigation > Road numbers first | `RoadNumbers`, `road_numbers`, off | mirrored into `core/nav/RoadNumbers.preferred`: `roadLabel` and `instructionRoad` put the number on every road that has one (issue #836) |
+| Navigation > Turn toward the next turn | `ZoomToTurn.turn`, `zoom_to_turn_yaw`, off | shown under Zoom to the next turn while it is on: the drive camera turns toward the turn it frames, up to 90 degrees, instead of staying heading-up with the side fit (4.7, Framing) |
 | Navigation > Zoom out as far as | `ZoomToTurn.floor`, `zoom_to_turn_floor`, 0 | the floor of Zoom to the next turn, 12, 10 or 8 (Town, Region, Far); 0 is no pick, and the `turnZoomMin` dial decides (4.7, Framing) |
 | Navigation > FreeFused | `FreeFused.on`, `fused_position`, true | guidance steers by `PositionFilter`'s position; off, by the fix as it came, and the dot takes the low-pass while navigating (4.6, Fixes). The `freeFusedOff` dial turns it off for every install |
 | Navigation > Show the drive on the lock screen | `LockScreenNav.on`, `nav_on_lock_screen`, true | `MainActivity` shows over the lock screen while a drive runs and is not paused (10.2, Over the lock screen) |
@@ -4401,18 +4402,28 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   (the road-name pass runs from z14.6), lights and stop signs (z15.4) do not draw that far out,
   which the option accepts. Lower would load a region's tiles at each step and show nothing a
   drive needs.
-- The camera turns toward the maneuver it frames (`NavFraming.turnYaw`): the bearing's target is
-  the heading plus the angle from the heading to the point, at most `TURN_YAW_MAX_DEG` (90,
-  so any turn ahead of the car can be brought to the top of the frame; 45 left a turn farther
-  round off the side of the screen on a curving road) either way, scaled from nothing while
-  the speed zoom governs to all of it once the turn's
+- The camera stays heading-up, as Google's does, and the zoom also fits the turn to the side
+  (`NavFraming.sideZoom`, `withSide`): no closer than the zoom at which the point lands the map's
+  half width less `TURN_SIDE_MARGIN_DP` (48 dp, half the callout and a gap) across from the
+  arrow's column. Tilted `p`, a point `g` ground dp beyond the view's center is `d + g sin p` from
+  the camera along its axis, so a ground offset `l` across the heading is drawn `l d / (d + g sin
+  p)` dp from the column; that is solved for the meters per dp. A lower zoom lies flatter and
+  draws the side wider, so the fit is iterated to its fixed point (at most 12 rounds). On the
+  fixture the half width is 157.7 dp: a turn 1 km out frames at z15.8 straight ahead, z15.2 at
+  20 degrees off and z14.0 at 40; 3 km out, z12.8 at 20 degrees and z12.3 at 40, flat.
+- "Turn toward the next turn" (`ZoomToTurn.turn`, under Zoom to the next turn, off by default;
+  issue #1122) turns the camera toward the maneuver instead, with no side fit
+  (`NavFraming.turnYaw`): the bearing's target is the heading plus the angle from the heading to
+  the point, at most `TURN_YAW_MAX_DEG` (90, so any turn ahead of the car can be brought to the
+  top of the frame; 45 left a turn farther round off the side of the screen on a curving road)
+  either way, scaled from nothing while the speed zoom governs to all of it once the turn's
   unfloored zoom is `TURN_YAW_BLEND_LEVELS` (1) under the speed's, so the yaw fades out over the
   last stretch before the turn and the view is heading-up through it. The bearing eases as for a
   turn, and the arrow is drawn turned off vertical by the yaw. North-up and under a pinch there
   is no yaw.
-- The car screen runs the same zoom and yaw on the phone's switch and floor (10.6), from the
-  arrow's row to `TURN_MARGIN_PX` (40) under the top of the visible area, and its tilt flattens
-  with the zoom as the phone's does (`tiltAt`).
+- The car screen runs the same zoom, side fit and yaw on the phone's switches and floor (10.6),
+  from the arrow's row to `TURN_MARGIN_PX` (40) under the top of the visible area and inside its
+  sides by the same 40 px, and its tilt flattens with the zoom as the phone's does (`tiltAt`).
 - The pre-engage camera (the car not yet on the line, a reroute) takes the same zoom, so a
   reroute does not zoom in and back out. It turns with the GPS course at `PRE_ENGAGE_COURSE_MPS`
   (2 m/s) or more and holds its last heading below that, where the course is noise.
@@ -11115,8 +11126,9 @@ The map:
   `ZOOM_NEAR` (17.2) at rest to `ZOOM_FAR` (15.0) at `ZOOM_FAR_KMH` (110) and above, a straight
   line between. In a drive with the phone's "Zoom to the next turn" on, the zoom is the lesser of
   that and the zoom that frames the next maneuver `TURN_MARGIN_PX` (40) under the top of the
-  visible area, with the phone's floor, the camera turns toward the maneuver by
-  `NavFraming.turnYaw`, and the tilt flattens with the zoom (4.7, Framing). The maneuver is
+  visible area and inside its sides (`NavFraming.sideZoom`), with the phone's floor; with
+  the phone's "Turn toward the next turn" on, the camera turns toward the maneuver by
+  `NavFraming.turnYaw` instead of the side fit. The tilt flattens with the zoom (4.7, Framing). The maneuver is
   `NavTurnTarget.pointFor` on the session's route and step, cached per step. Otherwise the zoom
   is the user's. A zoom button, a pinch and a framing (`framePoints`) set the eased target
   (`zoomTarget`) with the zoom, so one made while a snapshot is out holds instead of easing back

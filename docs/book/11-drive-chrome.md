@@ -465,13 +465,18 @@ minor roads and the route. A turn farther than the floor allows sits off the top
 nearer. Street names, lights and stop signs do not draw that far out. Below
 z15 the camera lies flatter, the way it does for a pinch, and the zoom allows for that, as it
 allows for the pitch MapLibre holds the camera under (52.6 degrees on a Pixel 4a, less on a
-denser screen). A turn off to the side pulls the camera toward it, up to 90 degrees off the
-heading, once the framing has taken the zoom a level out, and the camera turns back as the turn
-nears, so the arrow points off vertical by that much on the way and straight up through the turn.
-On a 1080 x 2340 px, 420 dpi phone the speed zoom at 30 m/s frames a turn 1.02 km ahead, a turn
-3 km ahead frames at about z12.8 with the camera at 7.5 degrees, and z12 frames one 5.1 km ahead,
-flat. The car screen runs the same zoom and turn on the phone's switch. The numbers are in SPEC
-4.7, Framing.
+denser screen). The map stays heading-up, as Google's does, so a turn off to the side also needs
+room across: the zoom keeps it 48 dp in from the side of the map, worked out for where the turn
+lands in the tilted view. On a 1080 x 2340 px, 420 dpi phone the speed zoom at 30 m/s frames a
+turn 1.02 km ahead, a turn 3 km ahead frames at about z12.8 with the camera at 7.5 degrees, and
+z12 frames one 5.1 km ahead, flat. A turn 1 km out and 20 degrees off the heading frames at
+z15.2, and 3 km out and 40 degrees off at z12.3.
+
+"Turn toward the next turn", under it and off by default, brings back the older framing: the
+camera turns toward a turn off to the side, up to 90 degrees off the heading, once the framing
+has taken the zoom a level out, and turns back as the turn nears, so the arrow points off
+vertical by that much on the way and straight up through the turn. The car screen runs the same
+zoom, side fit and turn on the phone's switches. The numbers are in SPEC 4.7, Framing.
 
 Start cuts to the car: the camera jumps to the nav zoom, flat, and tilts in with
 `NAV_START_TILT_TAU_S = 3` s. A pan or overview left from the drive before, a simulated drive or a
