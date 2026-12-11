@@ -273,7 +273,8 @@ jobs:
         # turn on "include prereleases"; everyone else keeps tracking the latest stable
         # release, which the weekly promote-stable workflow produces by flipping the
         # newest nightly to a full release (same APK, no rebuild; nothing checks its health).
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        # Only from main: a dispatch run from canary or a pull request branch must never cut a nightly.
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -341,7 +342,8 @@ jobs:
         # basemap-tiles, obf-regions, places-overlays, road-features, flock-cameras, asr-models)
         # are prereleases too and host live download assets - only v0.* tags are app releases;
         # never widen this filter.
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        # Only from main: a dispatch run from canary or a pull request branch must never cut a nightly.
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
