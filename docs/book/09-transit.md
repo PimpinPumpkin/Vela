@@ -13,7 +13,7 @@ struck through. Tap a stop there to open its board.
 Directions in transit mode list trips with their times, lines and walks. A trip's card shows
 its first four lines and a count of the rest. Chips set the time
 (Leave now, Depart at, Arrive by, Last available), the vehicles to prefer, and fewer transfers
-or less walking. A picked time is kept while the sheet is swiped down and back, until its time
+or less walking. When no trip is found the list says so, and nothing else covers the map. A picked time is kept while the sheet is swiped down and back, until its time
 has passed or another destination is chosen. Expanding a trip draws it on the map, and it stays
 expanded while the sheet is swiped down and back. Starting it opens a pane that guides you
 leg by leg, speaks each one and moves on when you reach a leg's end; the last card's button

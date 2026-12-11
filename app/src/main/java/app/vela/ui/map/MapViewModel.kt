@@ -8114,11 +8114,9 @@ class MapViewModel @Inject constructor(
             val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref)
             _state.update {
                 if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
-                else it.copy(
-                    transit = trips,
-                    transitLoading = false,
-                    status = if (trips.isEmpty()) appContext.getString(R.string.mapvm_no_transit_routes) else null,
-                )
+                // No trips is said in the sheet's transit list. No banner: it stayed over the search
+                // and the map after the sheet closed (issue #1132).
+                else it.copy(transit = trips, transitLoading = false)
             }
             if (etaKey != null) {
                 trips.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }
