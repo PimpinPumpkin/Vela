@@ -185,6 +185,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
             app.vela.core.data.RoutingPrefs.avoidHighways = p.getBoolean("avoid_highways", false)
             app.vela.core.data.RoutingPrefs.avoidFerries = p.getBoolean("avoid_ferries", false)
         }
+        app.vela.ui.nav.DriveRemember.init(this) // the drive options' "Remember for next time", off by default (issue #1121)
         app.vela.ui.FlockRouteAlert.init(this) // load the persisted "warn about cameras on route" toggle
         app.vela.ui.FlockDetour.init(this) // side-street detours around cameras (issue #600), nested under it
         app.vela.ui.FlockNavAlert.init(this) // plate-camera card + spoken alert while navigating, off by default

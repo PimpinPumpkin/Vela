@@ -616,6 +616,10 @@ Each says what a check would look at. Take one off the list when it has been see
 - A saved route planned from a place opens from that place (#1126, `SavedRoutes.startOf`): a
   route and a run, opened far from the start and with no fix, and "Save changes" after changing
   the start.
+- Drive options in the step list (#1121, SPEC 4.4): seen in a simulated drive on an emulator.
+  Check on a drive that an avoid chip replans once and the route keeps to it through rechecks,
+  that Cameras picks a route with fewer cameras where one exists, that the trip's choices end
+  with the drive, and the volume sample during a spoken direction.
 
 #### The drive's map
 

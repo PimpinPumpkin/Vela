@@ -80,6 +80,16 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
             navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
         }
     }
+    // The drive's step list opens Settings > Navigation with the hub one Back away (issue #1121).
+    androidx.compose.runtime.DisposableEffect(navController) {
+        app.vela.ui.nav.DriveActions.openNavigationSettings = {
+            app.vela.ui.LockScreenNav.unlockThen(rootContext) {
+                navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
+                navController.navigate(app.vela.ui.settings.SettingsSection.NAVIGATION.route)
+            }
+        }
+        onDispose { app.vela.ui.nav.DriveActions.openNavigationSettings = null }
+    }
     // Location permission launcher for onboarding. The map no longer fires the raw system dialog on
     // its own (see MapScreen); this owns the first ask. A grant starts location immediately (coarse-
     // only works too, via the NETWORK provider); a denial just moves on and leaves search/browse

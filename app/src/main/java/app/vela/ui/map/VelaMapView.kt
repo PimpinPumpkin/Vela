@@ -1753,6 +1753,10 @@ fun VelaMapView(
             val quantumChanged = quantum != lastQuantum || upcomingNow != lastUpcoming
             if (quantumChanged) { dictStaleTicks = 0; emptyPassTicks = 0 } // new area: re-warm the dict as its tiles land
             if (quantumChanged || dictStaleTicks < 3) {
+                // A style reload (satellite, the map look, light or dark, mid-drive from the step
+                // list) kills this style before the effect restarts on the new one, and any call
+                // on it throws. Stop here; the new style starts its own loop.
+                if (!style.isFullyLoaded) return@LaunchedEffect
                 val src = basemapSrc(style)?.let { style.getSource(it) } as? VectorSource
                 // ZOOMED OUT, the pass is skipped (2026-10-04, a Pixel 9 at about 1 fps while
                 // looking around a zoomed-out map mid-drive): the query hands back every road

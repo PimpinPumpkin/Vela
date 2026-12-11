@@ -283,7 +283,7 @@ adb:
 | Choose on map | The map target, engaged | OK confirms, Back cancels |
 | The ruler (`MeasureBar`) | The map target, engaged: OK adds a point. Back disengages, and the arrows reach Undo and Done | Done, or Back once disengaged (it takes a point off, then leaves) |
 | Drawing (`DrawBar`) | No focus is placed: it lands on the search bar. OK on the map target engages it and then adds a point; Back disengages, and the arrows reach the bar | Back once disengaged (it takes a point off, then leaves) |
-| Step list | The first step, or the current step during a drive | Back |
+| Step list | The first step, or the current step during a drive. During a drive Up reaches the Drive options above it: each avoid chip, Remember for next time, each map tile, each volume tier and Settings are stops | Back |
 | Transit route detail (`RouteDetailSheet`) | The back arrow | Back |
 | Navigation | The map stays primary. The banner, bar handle and buttons are focus stops | Back asks to end the drive |
 | The phone's card while a car screen is up (`CarPhoneCard`) | Show map here | During a drive Back asks to end it, as in Navigation. With no drive Back goes to the system, as on the bare map |

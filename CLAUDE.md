@@ -453,6 +453,10 @@ signed file the app fetches at launch (SPEC 11).
 - Never keep a `Layer` object from `style.layers` past the call that fetched it. Keep the id
   and the style, and look the layer up again on that same style: after a reload the old
   objects point into a style that is gone.
+- A coroutine that holds a `Style` across a suspension checks `style.isFullyLoaded` before it
+  touches it again. A reload (satellite, the map look, light or dark, all reachable mid-drive from
+  the step list) kills the old style before an effect keyed on `styleRef` restarts, and any call
+  on it throws.
 - `setAllGesturesEnabled(true)` turns every gesture on, tilt and rotation included. Apply a
   gesture setting after it.
 - Three things move the camera to the fix in the first second of a launch: the first run of the

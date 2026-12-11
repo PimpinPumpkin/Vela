@@ -219,6 +219,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
+- Drive options at the top of the step list: avoid tolls, highways, ferries or cameras, which
+  replans at once (for this drive, or saved with "Remember for next time"), the map look,
+  satellite, traffic, the guidance volume, and a way into Settings > Navigation and back.
 - The time left is green, amber or red by the traffic on the trip still ahead: amber when
   traffic adds more than 15% and at least 2 minutes, red more than 40% and at least 5 minutes, so
   a short trip a few seconds slow stays green, and a jam already behind you does not count. The route

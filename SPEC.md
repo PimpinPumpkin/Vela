@@ -2590,6 +2590,37 @@ time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no le
 trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
 drive is checked on the replanned route, waited for up to 20 s.
 
+#### Drive options
+
+Under the stops row the step sheet carries `DriveOptions` (`ui/nav/DriveOptions.kt`, issue #1121;
+its layout is in 10.2, Drive chrome). It reaches the view model through `DriveActions`, which
+`MapViewModel` fills, because MapScreen takes no new parameter.
+
+- The avoid chips are the route picker's row (`AvoidChipsRow`): Tolls, Highways, Ferries and
+  Cameras, showing what the drive's fetches use (`RoutingPrefs.avoidTollsNow`,
+  `avoidHighwaysNow`, `avoidFerriesNow`, and `tripCameras` over `FlockRouteAlert`). A tap calls
+  `setDriveAvoid`, which asks one replan from the car at once (`NavSession.replanForOptions`):
+  the stops edit's user-ordered replan (`setStops`, swap reason `options-changed`) through the
+  stops still ahead. That fetch and every reroute and recheck after it read the new flags, so a
+  recheck never offers back what the drive now avoids.
+- "Remember for next time" (`DriveRemember`, pref `drive_options_remember`, off by default).
+  Off, a chip sets this drive's own choice (`RoutingPrefs.tripTolls`, `tripHighways`,
+  `tripFerries`, `tripCameras`), which wins over the saved toggle either way, over "Avoid tolls
+  this trip" too, and ends with the drive (`RoutingPrefs.clearTrip` in `NavSession.stop`). On, a
+  chip saves as the route picker's does (`avoid_tolls`, `avoid_highways`, `avoid_ferries`,
+  `FlockRouteAlert`), and turning the switch on saves the drive's four as they stand, with no
+  replan. Google's help sends a driver to the drive's Settings to avoid toll roads and does not
+  say whether the change outlasts the trip, so a change holds for the trip unless the switch is
+  on. A drive resumed after its process died follows the saved toggles.
+- With Avoid cameras on for the drive, the replan's answers are ordered by `DriveCameraRank`
+  before the first drivable one is taken. It is the route picker's rule (`CameraDetour.choose`,
+  4.9): the answer past the fewest mapped cameras leads when it adds at most the lesser of
+  `driveCameraShare` (0.25) of the fastest answer's time and `driveCameraMaxS` (600 s), ties to
+  the faster. Dial `driveCameraRank` turns it off. The silent camera-detour vias still ahead are
+  kept while cameras are avoided and dropped when not. Reroutes and rechecks after it do not
+  weigh cameras, as on any drive.
+- The map tiles, the guidance volume and Settings act at once and need no replan (10.2).
+
 ### 4.5 Offline routing
 
 `ObfRouteEngine` runs OsmAnd's Java router and binary reader over `.obf` region files. The same
@@ -10153,6 +10184,18 @@ or last chip scrolls the row all the way to that end.
   column over a dimmed map in landscape, where a tap on the dimmed part closes it. It has a
   search field, `QuickCategories.forDrive()` as tiles three to a row with fuel and charging
   first, and the six most recent searches. It is drawn last in `MapScreen`.
+- The step list in a drive opens on the stops row and Drive options (4.4, Drive options), then
+  the current step. The block is a child of `StepsSheet` and of the bar's drag preview
+  (`NavStepsPreview`, drawn with `interactive` false), so the handover from the bar moves
+  nothing. In order: the "Drive options" title; the avoid row, which scrolls sideways when it
+  does not fit; "Remember for next time" (the layers panel's `SwitchRow`); the layers panel's
+  map type tiles and Traffic (`DriveLayerTiles`, four to a row: the five looks and Satellite, one
+  chosen, then Traffic), the rest of the panel left out; "Guidance volume" with Softer, Normal
+  and Louder, the 0.6, 1.0 and 1.6 that Settings > Voice writes (`setVoiceVolume`; its Loudest,
+  2.2, shows as Louder), whose sample waits behind a line being spoken; and a Settings row, which
+  closes the list and opens Settings > Navigation over the hub
+  (`DriveActions.openNavigationSettings`, set by `VelaRoot`), so Back twice returns to the drive.
+  Every control is a D-pad stop with a focus ring.
 - The drive buttons and the speed box use `Modifier.popIn()` (a short scale and fade) when they
   return after the step list closes.
 
@@ -11573,6 +11616,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `divergeBackM` | 500 | 100 to 5000 | remote+adb | `DirectionsDials.kt` | meters a point of the open route may be from Google's line before the two go different ways |
 | `divergeBackStepM` | 100 | 25 to 1000 | remote+adb | `DirectionsDials.kt` | the open route is read every this many meters for `divergeBack` |
 | `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt` | logs each fix's distance to the dot and the road snap's timings (`VelaDot`) |
+| `driveCameraMaxS` | 600 | 0 to 3600 | remote+adb | `DriveOptions.kt` | the most seconds a Drive options camera replan's pick may add over the fastest answer (4.4, Drive options) |
+| `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
+| `driveCameraShare` | 0.25 | 0 to 1 | remote+adb | `DriveOptions.kt` | the most a Drive options camera replan's pick may add, as a share of the fastest answer's time; the lesser of this and `driveCameraMaxS` counts |
 | `drivenOfferAlways` | 0 | switch | adb-only | `NavController.kt` | offers to save the route driven after every drive, whether or not it left the planned one |
 | `exitEarly` | 1 | switch | remote+adb | `VoiceDials.kt` | a drive's two-mile line before a freeway exit at the end of a long stretch (4.6, Guidance); 0 turns it off |
 | `exitEarlyM` | 3200 (`EXIT_EARLY_M`) | 1600 to 5000 | remote+adb | `VoiceDials.kt` | meters before the exit the two-mile line is said |

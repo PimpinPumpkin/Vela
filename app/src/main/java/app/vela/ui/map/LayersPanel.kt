@@ -139,48 +139,67 @@ private class Tile(
     val picture: @Composable (on: Boolean) -> Unit,
 )
 
+/** The map type tiles: the five looks and satellite, one chosen. Picking a look while satellite is
+ *  on turns satellite off, which is what choosing a map type means; the satellite tile itself
+ *  toggles, so a second press returns to the look. [onSatellite] is the view model's
+ *  `onSatelliteToggled`. */
+@Composable
+private fun mapTypeTiles(firstTile: FocusRequester?, onSatellite: () -> Unit): List<Tile> {
+    val ctx = LocalContext.current
+    val satellite = SatelliteLayer.on.value
+    val look = MapLook.style.value
+    return MapStyle.entries.mapIndexed { i, s ->
+        Tile(
+            label = stringResource(lookLabel(s)),
+            on = !satellite && look == s,
+            focus = firstTile.takeIf { i == 0 },
+            onClick = {
+                if (look != s) MapLook.set(ctx, s)
+                if (satellite) {
+                    SatelliteLayer.set(ctx, false)
+                    onSatellite()
+                }
+            },
+        ) { LookSwatch(s) }
+    } + Tile(
+        label = stringResource(R.string.map_layers_satellite),
+        on = satellite,
+        onClick = {
+            SatelliteLayer.set(ctx, !satellite)
+            onSatellite()
+        },
+    ) { SatelliteSwatch() }
+}
+
+@Composable
+private fun trafficTile(): Tile {
+    val ctx = LocalContext.current
+    return Tile(stringResource(R.string.map_layers_traffic), Traffic.on.value, { Traffic.set(ctx, !Traffic.on.value) }) {
+        GlyphDisc(Sym.Traffic, it)
+    }
+}
+
+/** The step list's Drive options (issue #1121, `ui/nav/DriveOptions.kt`): the panel's map type and
+ *  traffic tiles. Transit, bike share, terrain, 3D buildings, place icons, Driving mode and Measure
+ *  mean nothing in a drive and are left out. */
+@Composable
+internal fun DriveLayerTiles(onSatellite: () -> Unit) {
+    TileRows(mapTypeTiles(null, onSatellite) + trafficTile())
+}
+
 @Composable
 private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val firstTile = rememberDpadAutoFocus()
-    val satellite = SatelliteLayer.on.value
-    val look = MapLook.style.value
     val googleFree = GoogleFree.on.value
     val placesSource = MapPoiPrefs.effectiveSource
     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        // Map type is one choice: a look, or satellite over it. Picking a look while satellite is
-        // on turns satellite off, which is what choosing a map type means; the satellite tile
-        // itself toggles, so a second press returns to the look.
         GroupTitle(stringResource(R.string.map_layers_type))
-        TileRows(
-            MapStyle.entries.mapIndexed { i, s ->
-                Tile(
-                    label = stringResource(lookLabel(s)),
-                    on = !satellite && look == s,
-                    focus = firstTile.takeIf { i == 0 },
-                    onClick = {
-                        if (look != s) MapLook.set(ctx, s)
-                        if (satellite) {
-                            SatelliteLayer.set(ctx, false)
-                            vm.onSatelliteToggled()
-                        }
-                    },
-                ) { LookSwatch(s) }
-            } + Tile(
-                label = stringResource(R.string.map_layers_satellite),
-                on = satellite,
-                onClick = {
-                    SatelliteLayer.set(ctx, !satellite)
-                    vm.onSatelliteToggled()
-                },
-            ) { SatelliteSwatch() },
-        )
+        TileRows(mapTypeTiles(firstTile, vm::onSatelliteToggled))
         GroupTitle(stringResource(R.string.map_layers_details))
         TileRows(
             listOf(
-                Tile(stringResource(R.string.map_layers_traffic), Traffic.on.value, { Traffic.set(ctx, !Traffic.on.value) }) {
-                    GlyphDisc(Sym.Traffic, it)
-                },
+                trafficTile(),
                 Tile(stringResource(R.string.map_layers_transit), TransitLayer.on.value, { TransitLayer.set(ctx, !TransitLayer.on.value) }) {
                     GlyphDisc(Sym.Train, it)
                 },
@@ -320,9 +339,10 @@ private fun LayerTile(tile: Tile) {
 }
 
 /** The one row that stays a switch: a privacy mode, not a thing drawn on the map. The row is the
- *  single focus stop and tap target; the switch only shows the state. */
+ *  single focus stop and tap target; the switch only shows the state. The step list's Drive
+ *  options use it for "Remember for next time". */
 @Composable
-private fun SwitchRow(text: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+internal fun SwitchRow(text: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
