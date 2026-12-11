@@ -74,6 +74,31 @@ class KeepUpdatingTest {
         assertEquals(Prompt.NOT_INSTALLED, KeepUpdating.prompt(0, true, true, failed = true, due = true, otherPrompt = false, busy = false, noticeOn = false))
     }
 
+    @Test fun `the notice turns itself on from its date`() {
+        val from = KeepUpdating.NOTICE_FROM_DAY
+        assertEquals(java.time.LocalDate.of(2027, 1, 4).toEpochDay(), from)
+        assertFalse(KeepUpdating.noticeOn(dial = null, today = from - 1, fromDay = from))
+        assertTrue(KeepUpdating.noticeOn(dial = null, today = from, fromDay = from))
+        assertTrue(KeepUpdating.noticeOn(dial = null, today = from + 90, fromDay = from))
+        // Below 0 is the same as unset.
+        assertFalse(KeepUpdating.noticeOn(dial = -1.0, today = from - 1, fromDay = from))
+        assertTrue(KeepUpdating.noticeOn(dial = -1.0, today = from, fromDay = from))
+    }
+
+    @Test fun `a set switch decides whatever the date`() {
+        val from = KeepUpdating.NOTICE_FROM_DAY
+        assertTrue(KeepUpdating.noticeOn(dial = 1.0, today = from - 365, fromDay = from))
+        assertFalse(KeepUpdating.noticeOn(dial = 0.0, today = from + 365, fromDay = from))
+        assertFalse(KeepUpdating.noticeOn(dial = 0.4, today = from + 365, fromDay = from))
+    }
+
+    @Test fun `the date is clamped`() {
+        assertEquals(KeepUpdating.NOTICE_FROM_DAY, KeepUpdating.noticeFrom(KeepUpdating.NOTICE_FROM_DAY.toDouble()))
+        assertEquals(java.time.LocalDate.of(2026, 1, 1).toEpochDay(), KeepUpdating.noticeFrom(0.0))
+        assertEquals(java.time.LocalDate.of(2030, 12, 31).toEpochDay(), KeepUpdating.noticeFrom(1e9))
+        assertEquals(20_900L, KeepUpdating.noticeFrom(20_900.7))
+    }
+
     @Test fun `a failed update says so first, but only where Android checks`() {
         assertEquals(Prompt.NOT_INSTALLED, prompt(failed = true))
         assertEquals(Prompt.NOT_INSTALLED, prompt(failed = true, due = false, otherPrompt = true))
