@@ -6265,11 +6265,28 @@ when the feature ids match. Two requests at most.
   address (`Place.isAreaOrAddress`), the search runs over that point with a window of at least
   `OTHER_PLACE_SPAN_M` (20 km), ranks from it, and skips the nearby page: "pizza near sacramento"
   from a view over Davis lists Sacramento's, as Google's site does. Anything else ("jack in the
-  box", where "the box" is a business) searches as typed. So does a town named without one of
-  those words. "starbucks san francisco" over a 20 km Davis window got a first page that, in
-  Google's order, led with the 5 Davis branches before 15 San Francisco ones in one session, while
-  another session's search led with San Francisco's (2026-12-11). A chain is listed nearest first,
-  so the user's own branches lead whenever Google mixes them in.
+  box", where "the box" is a business) searches as typed.
+- A town named last with none of those words ("starbucks san francisco", "pizza sacramento") is
+  read off page one of the whole query (`TrailingTown`, switch `trailingTown`). Google mixes the
+  user's own branches into that page: "starbucks san francisco" over a Davis window came back with
+  the 5 Davis branches, then 15 San Francisco ones (2026-12-11), and a chain is listed nearest
+  first. The last one to `trailingTownWords` (3) words are a town when they are the whole town of
+  at least `trailingTownHits` (1) results' addresses (the part after the street, less any word
+  with a digit: "499 Bay St, San Francisco, CA 94133") and fewer than `trailingTownNameShare`
+  (25%) of the page's names carry them. A business named after a town carries it on nearly every
+  result ("Burger King", "Taco Bell", "UC Davis Medical Center"), and a town at the front of a name
+  ("new york pizza", "san francisco soup company") is never a trailing one. Not read: a query
+  with "near", "in" or "around", a house address, a tail under 3 letters ("ca"), or a single place
+  Google picked. The longest such tail is looked up as for "near" (one request), written as most
+  of its results' addresses write it with the part after it ("San Francisco, CA", "London, United
+  Kingdom"), since a bare town's name over another town's window can find a business. The search
+  runs again over it, ranked from it, with no nearby page, when Google answers with a town, a
+  postal code or an address within `trailingTownKm` (50 km) of a result there. Not when a result
+  there is within `trailingTownHereKm` (5 km) of the user (or the view's center): the user is in
+  that town and the search stays around them. A town found that way costs the lookup and the
+  town's pages on top of page one and the nearby page. Missed: a town Google writes after a ward
+  ("Chiyoda City, Tokyo") or in another script. The Open now chip's search puts its words after
+  the town and "More results" asks the next pages over the view, so neither finds the town again.
 - A name match "near you" that replaces a far view's results must not be permanently closed and
   must be within `HOME_NAME_MAX_M` (40 km) of the user.
 - The "more results" row pulls the next three pages. It goes when a pull adds fewer than five or
@@ -11731,15 +11748,16 @@ posted.
   (`vela.cronetVersion`) is more than one major behind the claimed major. A pin ahead of the
   claim passes. The check reads main, so a pin that has moved on canary counts once canary
   reaches main.
-- `SearchSpotCheckTest` (job `search-spots`) types each of its 42 cases from a fixture view
+- `SearchSpotCheckTest` (job `search-spots`) types each of its 46 cases from a fixture view
   (Davis, Sacramento, San Francisco, DC, London, Tokyo) through both search paths: the
   autocomplete (`GoogleMapsDataSource.suggest`) and the Enter search (`search`, with the nearby
   page, the ranking and other locations), with the window and words the map screen hands them (an
   address widened to 40 km, "nearest gas station" searched as "gas station"). The cases are a
   chain with a place name in both orders, a chain alone, kinds of place, a brand, full and partial
   addresses, an address with its city, cross streets, landmarks and a campus, postal and airport
-  codes, misspellings, a name with digits, another fixture city named in the query, and 2 to 4
-  letter prefixes (typed only).
+  codes, misspellings, a name with digits, another fixture city named in the query (also as its
+  last words), names that end in a town's word ("burger king", "uc davis" from Sacramento), and 2
+  to 4 letter prefixes (typed only).
 - A case is `MISS` when its wanted place (a name pattern, or a house number and street, within a
   distance of a point) is not in the top rows of either path, when the autocomplete's first place
   is more than 30 km (`PARITY_KM`) from the Enter search's first result, or when either first row
@@ -12041,6 +12059,12 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `trafficHeavyDelaySec` | 300 (`TrafficGrade.HEAVY_DELAY_S`) | 0 to 1800, not under `trafficModerateDelaySec` | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.4 times its typical time, for a red time and "heavy traffic" (4.2, Traffic grade) |
 | `trafficHoldM` | 1500 (`TrafficHold.NEAR_M`) | 0 to 5000 | remote+adb | `RecheckDials.kt` | how far ahead of the car a re-check's traffic is held instead of replaced (4.6); 0 turns the hold off |
 | `trafficModerateDelaySec` | 120 (`TrafficGrade.MODERATE_DELAY_S`) | 0 to 900 | remote+adb | `TrafficGrade.kt` | seconds a route's traffic must add, beside over 1.15 times its typical time, for an amber time and "moderate traffic" (4.2, Traffic grade) |
+| `trailingTown` | 1 | switch | remote+adb | `TrailingTown.kt` | a town named last in a search, read off page one, is searched over as for "near" (5.6); 0 searches as typed |
+| `trailingTownHereKm` | 5 (`TrailingTown.HERE_KM`) | 0 to 50 | remote+adb | `TrailingTown.kt` | a result in the town this close to the user (or the view's center) keeps the search around the user; 0 never |
+| `trailingTownHits` | 1 (`TrailingTown.MIN_HITS`) | 1 to 20 | remote+adb | `TrailingTown.kt` | results of page one whose address town is the trailing words, needed to read them as a town |
+| `trailingTownKm` | 50 (`TrailingTown.TOWN_KM`) | 5 to 300 | remote+adb | `TrailingTown.kt` | the town Google answers the lookup with must be this close to one of those results |
+| `trailingTownNameShare` | 0.25 (`TrailingTown.NAME_SHARE`) | 0 to 1 | remote+adb | `TrailingTown.kt` | at this share of page one's names carrying the trailing words they are part of a name, not a town; 0 never reads a town |
+| `trailingTownWords` | 3 (`TrailingTown.MAX_WORDS`) | 1 to 4 | remote+adb | `TrailingTown.kt` | the most words a trailing town may have |
 | `transitAppLanguage` | 1 | switch | remote+adb | `WebDirectionsFetcher.kt` | transit directions in the app's language; 0 in English |
 | `transitHl` | unset | text | adb-only | `WebDirectionsFetcher.kt` | forces one language for transit directions |
 | `transitLineCells` | 24 | 4 to 48 | remote+adb | `OpenServiceDials.kt` | transit line grid cells a view takes |

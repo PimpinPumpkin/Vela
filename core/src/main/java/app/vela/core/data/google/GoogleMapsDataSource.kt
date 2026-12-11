@@ -259,6 +259,40 @@ class GoogleMapsDataSource @Inject constructor(
         if (app.vela.core.data.NoGoogle.enabled) return@io searchOpen(query, near, rankFrom)
         SearchRefusal.check()
         session.ensure()
+        searchGoogle(query, near, spanMeters, rankFrom, lang, town = null)
+    }
+
+    /** A town a search runs over: what is wanted in it ("pizza" of "pizza near sacramento") and
+     *  the point Google answered the town's name with. */
+    private class Town(val what: String, val at: LatLng)
+
+    /** The first result of a search for [place] when Google answers it with a town, a postal code
+     *  or an address (`Place.isAreaOrAddress`), else null. A refusal is thrown: the search would be
+     *  refused too. */
+    private suspend fun lookupTown(place: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, cal: app.vela.core.config.Calibration, lang: String?): Place? =
+        runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }
+            .onFailure { if (it is GoogleRefusedException) throw it }
+            .getOrNull()?.firstOrNull()?.takeIf { it.isAreaOrAddress() }
+
+    /**
+     * "starbucks san francisco" ([app.vela.core.search.TrailingTown]): the town that page one of
+     * the whole query says the last words name, looked up, when the user is not in it already.
+     * Null keeps the search as asked.
+     */
+    private suspend fun trailingTown(query: String, page: List<Place>, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, cal: app.vela.core.config.Calibration, lang: String?): Town? {
+        val split = app.vela.core.search.TrailingTown.split(query, page, cal) ?: return null
+        val anchor = rankFrom ?: near ?: DEFAULT_VIEWPORT
+        val hereM = app.vela.core.search.TrailingTown.hereKm(cal) * 1000.0
+        if (split.hits.any { it.location.distanceTo(anchor) <= hereM }) return null
+        val town = lookupTown(split.lookup, near, spanMeters, rankFrom, cal, lang) ?: return null
+        val townM = app.vela.core.search.TrailingTown.townKm(cal) * 1000.0
+        if (split.hits.none { it.location.distanceTo(town.location) <= townM }) return null
+        diag.record("search", "the last ${split.town.split(' ').size} words name the town of ${split.hits.size} results: searched over it")
+        return Town(split.what, town.location)
+    }
+
+    /** [search] with Google on. [town] set: the search runs over that town (a trailing town). */
+    private suspend fun searchGoogle(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, town: Town?): SearchResult {
         // Results are viewport-driven, so a location is required; callers
         // normally pass the user's location, with a fallback for the rare null.
         val cal = calibration.current()
@@ -266,11 +300,9 @@ class GoogleMapsDataSource @Inject constructor(
         // runs over it, with no nearby page around the user, as Google's site shows Sacramento's
         // pizza from a view over Davis. Only a town, a postal code or an address counts, so a name
         // that holds the words ("Jack in the Box") searches as before.
-        val there = app.vela.core.search.SearchKind.otherPlace(query)?.let { (_, place) ->
-            runCatching { searchPage(place, near ?: DEFAULT_VIEWPORT, spanMeters, rankFrom, 0, cal, lang, rank = false) }
-                .onFailure { if (it is GoogleRefusedException) throw it } // refused: the search would be too
-                .getOrNull()?.firstOrNull()?.takeIf { it.isAreaOrAddress() }?.location
-        }
+        val named = if (town == null) app.vela.core.search.SearchKind.otherPlace(query) else null
+        val there = town?.at ?: named?.let { (_, place) -> lookupTown(place, near, spanMeters, rankFrom, cal, lang)?.location }
+        val what = town?.what ?: named?.first ?: query
         val viewport = there ?: near ?: DEFAULT_VIEWPORT
         val span = if (there != null) maxOf(spanMeters ?: 0.0, OTHER_PLACE_SPAN_M) else spanMeters
         val rankAt = there ?: rankFrom
@@ -294,15 +326,24 @@ class GoogleMapsDataSource @Inject constructor(
         var corrected: String? = null
         val nearbyWanted = there == null && rankFrom != null &&
             (spanMeters == null || (rankFrom.distanceTo(viewport) <= spanMeters / 2 && spanMeters > NEARBY_SPAN_M * 1.5))
-        val (nearby, first) = kotlinx.coroutines.coroutineScope {
+        val pageOne = kotlinx.coroutines.coroutineScope {
             val n = async {
                 if (nearbyWanted) runCatching { searchPage(query, rankFrom!!, NEARBY_SPAN_M, rankFrom, 0, cal, lang, rank = false) }.getOrDefault(emptyList())
                 else emptyList()
             }
             val f = async { searchPage(query, viewport, span, rankAt, 0, cal, lang, rank = false) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus; corrected = it.corrected } }
             n.await() to f.await()
-        }.let { (n, f) ->
-            byName = app.vela.core.search.SearchKind.keepsGoogleOrder(app.vela.core.search.SearchKind.otherPlace(query)?.first ?: query, f)
+        }
+        // "starbucks san francisco": a town named last, with no "near", is found on page one and
+        // the search runs again over it, as for "near" (TrailingTown, dial `trailingTown`). Not
+        // after a single place Google picked, which is its own reading of the words.
+        if (there == null && named == null && !focused && app.vela.core.search.TrailingTown.on(cal)) {
+            trailingTown(query, pageOne.second, near, spanMeters, rankFrom, cal, lang)?.let {
+                return searchGoogle(query, near, spanMeters, rankFrom, lang, it)
+            }
+        }
+        val (nearby, first) = pageOne.let { (n, f) ->
+            byName = app.vela.core.search.SearchKind.keepsGoogleOrder(what, f)
             if (byName) n to f else SearchParser.rankByDistance(n) to SearchParser.rankByDistance(f)
         }.let { (n, f) ->
             // OTHER BRANCHES (discussion #656). Automatic only with the setting on; otherwise the
@@ -339,7 +380,7 @@ class GoogleMapsDataSource @Inject constructor(
         // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
         corrected?.takeIf { places.isEmpty() && first.isEmpty() }?.let { fixed ->
             diag.record("search", "\"$query\" read as \"$fixed\": asked again", firstUrl)
-            return@io search(fixed, near, spanMeters, rankFrom, lang).copy(corrected = fixed)
+            return search(fixed, near, spanMeters, rankFrom, lang).copy(corrected = fixed)
         }
         // detail = the exact request URL so an opted-in user's export is replayable.
         diag.record("search", "\"$query\" near ${near?.lat ?: "?"},${near?.lng ?: "?"} → ${places.size} results (page1 ${first.size}, nearby ${if (nearbyWanted) nearby.size.toString() else "off"})", firstUrl)
@@ -353,7 +394,7 @@ class GoogleMapsDataSource @Inject constructor(
                 "",
             )
         }
-        SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName)
+        return SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName)
     }
 
     /** Google answers a business NAME with one focused branch wherever the map is, and lists only

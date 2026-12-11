@@ -216,8 +216,19 @@ class SearchSpotCheckTest {
             enter = Want("a Sacramento Olive Garden first", At.sacramento.at, 20.0, top = 1, name = re("olive garden")),
             suggest = Want("a Sacramento Olive Garden first", At.sacramento.at, 20.0, top = 1, name = re("olive garden"))),
         Case("other-city-2", "starbucks san francisco", At.davis, spanM = 20_000.0,
-            enter = Want("a San Francisco Starbucks first", At.sf.at, 10.0, top = 1, name = re("starbucks")),
-            known = "in some sessions Google's first page leads with the user's own branches before the named town's, and Vela lists a chain nearest first; a town named without near, in or around is not looked up first (SearchKind.otherPlace)"),
+            enter = Want("a San Francisco Starbucks first", At.sf.at, 10.0, top = 1, name = re("starbucks"))),
+        Case("other-city-3", "starbucks davis", At.sf, spanM = 20_000.0,
+            enter = Want("a Davis Starbucks first", At.davis.at, 5.0, top = 1, name = re("starbucks"))),
+        Case("other-city-kind", "pizza sacramento", At.davis, spanM = 20_000.0,
+            enter = Want("a place in Sacramento first", At.sacramento.at, 12.0, top = 1)),
+        // A chain whose name ends in a word that names towns elsewhere.
+        Case("chain-town-word", "burger king", At.sacramento,
+            enter = Want("a Sacramento Burger King first", At.sacramento.at, 6.0, top = 1, name = re("burger king")),
+            suggest = Want("a Sacramento Burger King first", At.sacramento.at, 6.0, top = 1, name = re("burger king"))),
+        // A town's name inside a name: the words are not read as a town.
+        Case("town-in-name", "uc davis", At.sacramento,
+            enter = Want("a UC Davis place first", At.sacramento.at, 30.0, top = 1, name = re("uc davis|university of california,? davis")),
+            suggest = Want("a UC Davis place first", At.sacramento.at, 30.0, top = 1, name = re("uc davis|university of california,? davis"))),
         // Short prefixes, typed only. A prominent place in the region may lead; a local one follows.
         Case("prefix-2", "st", At.davis, entered = false, suggest = Want("a Davis place in the top 3", At.davis.at, 10.0)),
         Case("prefix-3", "sta", At.davis, entered = false, suggest = Want("a Davis place in the top 3", At.davis.at, 10.0)),

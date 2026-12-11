@@ -755,6 +755,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - UK fuel prices on a phone in the UK.
 - The Groceries chip asking "Grocery store" (#1038, SPEC 5.6): in a dense city on a phone, the
   store nearest the user near the top, at a close zoom and a wide one.
+- A town typed last in a search, "starbucks san francisco" (SPEC 5.6, `TrailingTown`): checked by
+  `SearchSpotCheckTest` only. On a phone, typed, spoken and from a recent, and from inside the
+  named town, where the search stays around the user.
 
 #### Transit
 

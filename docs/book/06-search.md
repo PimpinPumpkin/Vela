@@ -241,6 +241,18 @@ Online, one search is up to four requests:
   up, and when it is a town, a postal code or an address the search runs over it, at least 20 km
   wide, without the nearby pass. "pizza near sacramento" from Davis lists Sacramento's pizza, as
   Google's site does. "jack in the box" finds a business for "the box" and searches as typed.
+- A town typed last with no "near" ("starbucks san francisco", "pizza sacramento") is read off
+  page one (`TrailingTown`). Google's page for "starbucks san francisco" over Davis held the 5 Davis
+  branches and then 15 in San Francisco, and a chain lists nearest first, so without this the Davis
+  ones led. The last one to three words are a town when they are the town in a result's address
+  (the part after the street, postal code dropped) and under a quarter of the page's names carry
+  them. That second test is what keeps a business named after a town from reading as one: every
+  "Burger King" carries "king", every UC Davis listing "davis". A town at the front ("new york
+  pizza", "san francisco soup company") is never looked at. The town is then looked up as its
+  results' addresses write it ("San Francisco, CA"), and the search runs over it as for "near",
+  unless a result in it is within 5 km of you, which means you are in that town already. The Open
+  now chip's reworded search and "More results" still ask around the view. The switch is
+  `trailingTown`; the thresholds are dials (SPEC 11.5).
 
 Google corrects most misspellings itself ("starbuks" comes back as Starbucks). Some come back
 with no place and only the corrected query at `root[0][0]` ("nepture oyster" read as "neptune
@@ -767,11 +779,12 @@ search. A case misses when the wanted place is not in either path's top rows, wh
 autocomplete's first place is far from the Enter search's first result, or when either first row
 is in another state. The queries cover chains with and without a place name in either order,
 kinds of place, a brand, addresses whole and partial, cross streets, landmarks, postal and airport
-codes, misspellings, digits, another fixture city named in the query and short prefixes. With the
+codes, misspellings, digits, another fixture city named in the query (also as its last words),
+names that end in a town's word and short prefixes. With the
 autocomplete's cursor held at the fifth character, two of its seven longer queries miss. A case
 whose miss is Google's own answer is marked known with the reason, and reports without failing.
 A row far from every fixture is printed without its name or distance, since it came from around
-the address that asked. Every request waits 5 s after the last, so a run of 42 cases takes about
+the address that asked. Every request waits 5 s after the last, so a run of 46 cases takes about
 16 minutes. It runs Mondays in the Google health workflow, before the stable promotion, where a refusal is only a warning
 ([SPEC 11, Daily health check](../../SPEC.md#daily-health-check)), and locally with
 `-DvelaSpot=true`. The map screen's own steps (the on-device address hits, the extra search for a
