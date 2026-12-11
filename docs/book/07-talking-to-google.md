@@ -70,7 +70,8 @@ that request. Requests to other services stay on OkHttp.
 
 Endpoints are stored with `hl=en&gl=us`. On search, autocomplete, the map's nearby-places
 searches, the dropped-pin lookup and the per-place requests, `gl` is rewritten to the country
-the phone is in (cell network, then SIM, then locale) and `hl` to the app's language. `hl`
+the phone is in (cell network, then SIM, then the phone's own locale, never the app language's) and
+`hl` to the app's language. `hl`
 changes only for a language the open/closed parser has a word table for
 (`SearchParser.STATUS_LANGS`), because a status line the parser cannot read would leave every
 place with no open or closed state. Chinese is sent as `zh-TW` or `zh-CN` by script and region.

@@ -803,12 +803,13 @@ class MapViewModel @Inject constructor(
         }
         // Region bias for the scrape (gl=): the cell network's country is the honest "where is
         // the phone" signal (roaming-aware, no GPS wait, no permission), falling back to the
-        // locale's region. Refreshed each launch. Fixes the US-shaped results a non-US user got
-        // regardless of language (the gl half of issue #71); a US phone is byte-identical.
+        // device locale's region. Refreshed each launch. Fixes the US-shaped results a non-US user got
+        // regardless of language (the gl half of issue #71); a US phone is byte-identical. The device
+        // locale is Resources.getSystem()'s: Locale.getDefault() is the in-app language by now.
         (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.glRegion = runCatching {
             val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
             tm?.networkCountryIso?.takeIf { it.isNotBlank() } ?: tm?.simCountryIso?.takeIf { it.isNotBlank() }
-        }.getOrNull() ?: java.util.Locale.getDefault().country.takeIf { it.isNotBlank() }
+        }.getOrNull() ?: android.content.res.Resources.getSystem().configuration.locales.get(0)?.country?.takeIf { it.isNotBlank() }
         // A point's address (SPEC 3.1, Reverse geocoding): earlier answers in the cache folder, the
         // downloaded address packs before Nominatim, and no service asked while offline.
         (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.let { ds ->
