@@ -384,7 +384,7 @@ keeps it: "In 500 feet, Davis Food Co-op will be on your right" (dial `lowerAfte
 
 English puts a comma before a sign's "toward", and Vela's own voice starts a new phrase there. A
 phrase that opens with "toward" can lose its first sound and be heard as "Ford". The dial
-`towardJoin` (off) keeps the comma inside one phrase: on the seven fixture lines with "toward",
+`towardJoin` (on) keeps the comma inside one phrase: on the seven fixture lines with "toward",
 eight renders each, "toward" was misheard in 5 of 56 renders that way and in 34 of 56 as a phrase
 of its own ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
 
