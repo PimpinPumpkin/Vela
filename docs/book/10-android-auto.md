@@ -539,6 +539,9 @@ only and off, as the phone's speaker button does, and its glyph is the mode: a s
 crossed-out speaker. A faster-route offer that saves a minute or more goes first, beside the
 voice button rather than in its place, so the car can always mute. The other buttons are icons, because the host draws a titled action as a text pill across the map. End is
 red and carries the primary flag. The host throws on a background color on any other action.
+Android Auto also draws an X on the arrival estimate card, and it ends the drive as End does,
+through the host's `onStopNavigation` (below). The host draws it for the car app library at
+1.8.0-rc01 (car API 8), and drew none at 1.4.0 (car API 7).
 
 A gas station's price is a second text line on its row in search and nearby: Google's in the US, the UK government's Fuel Finder in the UK ([chapter 2](02-data-and-rebakes.md)).
 The rows show at once; a UK list asks for the Fuel Finder file (downloading it the first time) and

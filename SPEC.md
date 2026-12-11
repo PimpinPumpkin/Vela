@@ -10570,7 +10570,9 @@ car does not gray Vela out while in gear.
   limit.
 - The host's `onStopNavigation` ends the drive only while the car session is live and the drive
   screen not destroyed (`CarBridge.live`). On a disconnect the host calls it after both are gone,
-  and the drive goes on on the phone.
+  and the drive goes on on the phone. With the car app library at 1.8.0-rc01 (car API 8) Android
+  Auto draws an X on the arrival estimate card, and a tap on it calls `onStopNavigation` with the
+  screen up, so it ends the drive as End does. At 1.4.0 (car API 7) the card had no X.
 - The host can be gone a moment before the session is. A `HostException` from a call made on a
   state change (the drive screen's `pop` and `invalidate`, the session's push of the drive
   screen) is logged (`VelaCar`, "car host call failed") and dropped; thrown, it ended the app
