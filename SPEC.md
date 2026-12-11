@@ -11911,8 +11911,14 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
 - A page probe logs the path only up to `/@`, where Google puts a coordinate derived from the
   session.
 - `SettingsDump.line` puts the settings on one line in a crash report and at the start of a
-  recorded drive: switches, numbers and short option names. Free text and any key that could
-  hold a position, an address, a contact, a name, a provider or a font are skipped.
+  recorded drive: every key of `vela_settings` and of `vela_units` (prefixed `units.`) that was
+  ever set, so a new setting is on it with no change here. Every switch is written. A number is
+  left out when a word of its key (split on `_`, `.`, `-`) is a position or time word (`lat`,
+  `lng`, `lon`, `loc`, `ms`, `at`, `stamp`, `session`, `seen`, `code`). Text is written only as a
+  short option name, and not when a word of its key could mean a place, a name or a file (those
+  words plus `home`, `work`, `address`, `font`, `provider`, `contact`, `name`, `query`, `recent`,
+  `token`, `key`, `dismissed`). Whole words: `flock_cameras_on` and `spoken_road_names` are
+  written. A setting left at its default has no key and is not on the line.
 - `SettingsDump.location` is the drive's third note, `location:`: the providers that are on,
   and on GrapheneOS its `Settings.Global` choices `network_location` (off, apple,
   grapheneos_proxy, apple_china), `force_disable_supl` (standard, off, grapheneos_proxy),
