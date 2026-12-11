@@ -13,10 +13,12 @@ done on the phone. At the destination, when the phone shows its arrival card, th
 becomes "You've arrived" with the place's name and address, and the buttons become Save parking,
 which saves where the car is as the phone's parking button does (offered after a drive, with that
 button on), and Done, which ends the arrival on the phone too. A second row on the map recenters and shows the rest of the route. The posted limit sits in
-the bottom corner when Vela knows it; your speed sits beside it only if "Your speed on the car
-screen" is on under Settings > Navigation, since the car has a speedometer of its own. "Lane
-guidance on the car screen", there and in the car's settings, turns the lane arrows off. The turn
-card then does not grow as a turn comes near, which would make Zoom to the next turn pull back out.
+the bottom corner when Vela knows it, with the next limit change on the route and its distance
+beside it when "Show upcoming speed limit changes" is on; your speed sits beside it only if "Your
+speed on the car screen" is on under Settings > Navigation, since the car has a speedometer of its
+own. "Lane guidance on the car screen", there and in the car's settings, turns the lane arrows off.
+The turn card then does not grow as a turn comes near, which would make Zoom to the next turn pull
+back out.
 
 The car opens on the map alone, the way Google Maps' car screen does: tilted, turning with the
 car (parked too) and zooming out with speed, with the limit sign in the corner and Search, a list

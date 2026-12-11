@@ -453,7 +453,10 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         ToggleRow(
             label = stringResource(R.string.settings_speed_display),
             checked = app.vela.ui.SpeedDisplay.on.value,
-            onCheckedChange = { app.vela.ui.SpeedDisplay.set(context, it) },
+            onCheckedChange = {
+                app.vela.ui.SpeedDisplay.set(context, it)
+                vm.refreshUpcomingSpeedLimit()
+            },
             hint = stringResource(R.string.settings_speed_display_hint),
         )
         // The car's own badge, nested: off by default since the car has a speedometer.
@@ -464,6 +467,53 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 onCheckedChange = { app.vela.ui.CarSpeed.set(context, it) },
                 hint = stringResource(R.string.settings_car_speed_hint),
             )
+            val upcomingOn = app.vela.ui.SpeedDisplay.upcomingOn.value
+            ToggleRow(
+                label = stringResource(R.string.settings_speed_upcoming),
+                checked = upcomingOn,
+                onCheckedChange = {
+                    app.vela.ui.SpeedDisplay.setUpcoming(context, it)
+                    vm.refreshUpcomingSpeedLimit()
+                },
+                hint = stringResource(R.string.settings_speed_upcoming_hint),
+            )
+            if (upcomingOn) {
+                val distM = app.vela.ui.SpeedDisplay.upcomingMeters.value
+                androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        stringResource(R.string.settings_speed_upcoming_distance, app.vela.ui.formatDistance(distM.toDouble())),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    androidx.compose.material3.Slider(
+                        value = distM.toFloat(),
+                        onValueChange = {
+                            val stepped = (kotlin.math.round(it / 50f) * 50f).toInt()
+                            if (stepped != app.vela.ui.SpeedDisplay.upcomingMeters.value) {
+                                app.vela.ui.SpeedDisplay.setUpcomingMeters(context, stepped)
+                                vm.refreshUpcomingSpeedLimit()
+                            }
+                        },
+                        valueRange = 100f..1000f,
+                        steps = 17,
+                        modifier = Modifier
+                            .onKeyEvent { ev ->
+                                if (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight) {
+                                    if (ev.type == KeyEventType.KeyDown) {
+                                        val cur = app.vela.ui.SpeedDisplay.upcomingMeters.value
+                                        val delta = if (ev.key == Key.DirectionRight) 50 else -50
+                                        val next = (cur + delta).coerceIn(100, 1000)
+                                        if (next != cur) {
+                                            app.vela.ui.SpeedDisplay.setUpcomingMeters(context, next)
+                                            vm.refreshUpcomingSpeedLimit()
+                                        }
+                                    }
+                                    true
+                                } else false
+                            }
+                            .dpadHighlight(DpadShape(12.dp)),
+                    )
+                }
+            }
         }
         // Over-the-limit voice alert (issue #404): its own opt-in, off by default. Sits with the
         // other spoken extras; the timing is in :core SpeedingAlerts.

@@ -1070,6 +1070,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
 | Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
+| Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
@@ -5186,6 +5187,14 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
     the new limit gets nothing. The warning is the card for 6 s, the voice when "Say it out loud"
     is on (a chime in Alerts only), a car toast, and a `K` note in the trip file. A recorded-trip
     replay reads nothing.
+  - Upcoming speed limit preview (`SpeedDisplay.upcomingOn`, off by default, routed navigation
+    only): shares `Route.limitSpans` and `NavController`'s chunked `LimitDrops.sample` pipeline.
+    `LimitDrops.nextChange` finds the first span starting within `SpeedDisplay.upcomingMeters`
+    (100 to 1,000 m, default 300 m) whose limit differs from the current limit (ignoring spans
+    under `MIN_HOLD_M` and bridging gaps up to `GAP_BRIDGE_M`), shown beside the main limit sign
+    on the phone and via `CarBridge.upcomingSpeedLimit` on the car screen. The car's copy carries
+    the route line and the change's place along it, and the car measures the distance itself, so
+    a value left by a phone screen that has closed shows on no other route.
 - The voice has three modes (issue 735), one state shared by Settings > Voice > Spoken
   directions and the drive's speaker button, which opens the three with the current one filled
   and steps On, Alerts only, Off, On on a long press
@@ -11211,7 +11220,10 @@ The map:
   (`setDriveScreen`), with `SpeedDisplay` on. They are sized by the glance scale (issue #817):
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
-  would touch it.
+  would touch it. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
+  route (4.9, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
+  with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the glance scale wide.
+  The road pill's reserve for the speed corner grows by the same width while it shows.
 
 
 ### 10.7 Street View

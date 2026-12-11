@@ -154,6 +154,8 @@ data class MapUiState(
     val speedLimitKmh: Double? = null, // posted limit of the current road (OSM maxspeed via the obf engine),
                                        // km/h; null = unknown/untagged/no offline graph → badge hidden.
                                        // Converted to the display unit at the badge.
+    val upcomingSpeedLimitKmh: Double? = null, // next posted limit change ahead on the active route (km/h)
+    val upcomingSpeedLimitDistM: Double? = null, // distance ahead to that change (meters)
     val navStarved: Boolean = false, // navigating but guidance hasn't received a usable (GPS, ≤50 m
                                      // accuracy) fix in a while — drives the "Searching for GPS" chip
                                      // when coarse fixes keep the ordinary stale timer from firing
@@ -10785,6 +10787,10 @@ class MapViewModel @Inject constructor(
             android.util.Log.i("VelaSpeedB", "overlay maxspeed=$kmh km/h (offline=${_state.value.speedLimitKmh})")
             _state.update { it.copy(speedLimitOverlayKmh = kmh) }
         }
+    }
+
+    fun refreshUpcomingSpeedLimit() {
+        nav.refreshRouteLimits()
     }
 
     @Volatile

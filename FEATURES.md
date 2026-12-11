@@ -260,7 +260,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the car screen.
 - Your speed and the posted limit. The limit's sign is the "SPEED LIMIT" rectangle when the phone
   is set to the US, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
-  hides them.
+  hides them. "Show upcoming speed limit changes" shows the next limit on your route and how far
+  ahead it starts (looking 100 m to 1 km ahead), on the phone and the car screen.
 - Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
   only for now.
 - "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
@@ -510,9 +511,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   so, or says search is not working right now, waiting at most 6 seconds for the open search.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
   half a mile out), the road you are on under the arrow, the arrival estimate and the posted
-  limit, from a downloaded region or streamed as on the phone; your speed too if you switch it
-  on, since the car has its own speedometer. The map turns
-  with the car, tilts and zooms out with speed. The current road's route number stays whole.
+  limit, from a downloaded region or streamed as on the phone, with the next limit change when
+  that is on; your speed too if you switch it on, since the car has its own speedometer. The map
+  turns with the car, tilts and zooms out with speed. The current road's route number stays whole.
 - At the destination the car says "You've arrived" with the place's name and address, offers Save
   parking and Done, and Done ends the arrival on the phone too.
 - On a narrow car map, such as the map beside media in split screen, the turn card shows where

@@ -99,6 +99,7 @@ class CarMapRenderer(
     @Volatile private var targetPuck: LatLng? = null
     @Volatile private var speedMps: Double = 0.0
     @Volatile private var speedLimitKmh: Double? = null
+    private val speedRect = RectF()
     private var center: LatLng? = null
     private var zoom = 16.5
     private var showingWorld = false // the no-location placeholder view is up
@@ -273,6 +274,9 @@ class CarMapRenderer(
         const val PILL_LOW = 10f
         const val PILL_MIN = 4f
         const val PILL_GAP = 8f
+        /** The next limit change beside the limit sign at overlay scale 1: its gap, the smaller sign
+         *  and the distance pill under it. */
+        const val UPCOMING_W = 72f
         /** The route line: the phone's blue ahead, gray where driven, gray alternates, px at
          *  Normal; the phone's Route line thickness multiplies these and the arrows' sizes. */
         const val ROUTE_PX = 20f
@@ -333,6 +337,13 @@ class CarMapRenderer(
     )
 
     private fun navigating() = navSession.state.value.navigating
+
+    /** The phone's next limit change on the route being driven, `(kmh, meters ahead)`, or null. */
+    private fun carUpcomingLimit(): Pair<Double, Double>? {
+        val st = navSession.state.value
+        val route = st.route ?: return null
+        return if (st.navigating) app.vela.car.CarBridge.upcomingFor(route.polyline, st.nav.traveledM) else null
+    }
 
     private var courseKnown = false
     private var heldStill = false // the at-rest sensor is held while a drive is on
@@ -2129,7 +2140,9 @@ class CarMapRenderer(
      *  to its left when it is known: the US "SPEED LIMIT" sign in miles, the round red-ring sign
      *  in kilometers, the same choice the phone makes. The number turns red past the limit. Drawn
      *  after the arrow, and kept clear of it: where the corner would touch the arrow (a short or
-     *  narrow map with the arrow low and to the right), it moves up above the arrow. */
+     *  narrow map with the arrow low and to the right), it moves up above the arrow. During a drive
+     *  with "Show upcoming speed limit changes" on, the next change and its distance sit left of
+     *  the sign ([drawUpcoming]). */
     private fun drawSpeed(canvas: Canvas) {
         val imperial = app.vela.ui.Units.imperial.value
         val v = if (imperial) speedMps * 2.236936 else speedMps * 3.6
@@ -2157,8 +2170,10 @@ class CarMapRenderer(
         val hh = if (rectSign) 44f * k else 42f * k
         val cx = vis.right - rad - 27f * k
         val lx = if (badge) cx - rad - 14f * k - hw else vis.right - 27f * k - hw
-        val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f)
-        val left = if (limit != null) lx - hw else cx - rad
+        // The next limit change, left of the sign, widens the corner and reaches its bottom.
+        val up = upcomingShown(limit, imperial)
+        val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f, if (up != null) 44f * k else 0f)
+        val left = if (limit != null) lx - hw - (if (up != null) UPCOMING_W * k else 0f) else cx - rad
         var cy = vis.bottom - rad - 33f * k
         val gap = 8f * k
         if (puckDrawn && left < puckBox.right + gap && vis.right > puckBox.left - gap &&
@@ -2168,16 +2183,17 @@ class CarMapRenderer(
         val right = if (badge) cx + rad else lx + hw
         cy = minOf(cy, CarLiveMath.clearOfCredit(left, cy - half, right, cy + half, placeCredit(), gap) - half)
         if (badge) {
-            canvas.drawRoundRect(RectF(cx - rad, cy - rad, cx + rad, cy + rad), 20f * k, 20f * k, badgeBg)
+            speedRect.set(cx - rad, cy - rad, cx + rad, cy + rad)
+            canvas.drawRoundRect(speedRect, 20f * k, 20f * k, badgeBg)
             canvas.drawText(num.toString(), cx, cy + 6f * k, badgeNum)
             canvas.drawText(unit, cx, cy + 30f * k, badgeUnit)
         }
         if (limit == null) return
         limitNum.color = if (v > limit + (if (imperial) 3 else 5)) LIMIT_OVER else LIMIT_INK
         if (rectSign) {
-            val sign = RectF(lx - hw, cy - hh, lx + hw, cy + hh)
-            canvas.drawRoundRect(sign, 9f * k, 9f * k, limitDisc)
-            canvas.drawRoundRect(sign, 9f * k, 9f * k, limitEdge)
+            speedRect.set(lx - hw, cy - hh, lx + hw, cy + hh)
+            canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitDisc)
+            canvas.drawRoundRect(speedRect, 9f * k, 9f * k, limitEdge)
             canvas.drawText("SPEED", lx, cy - 24f * k, limitWord)
             canvas.drawText("LIMIT", lx, cy - 10f * k, limitWord)
             canvas.drawText(limit.toString(), lx, cy + 30f * k, limitNum)
@@ -2186,6 +2202,50 @@ class CarMapRenderer(
             canvas.drawCircle(lx, cy, hw, limitRing)
             canvas.drawText(limit.toString(), lx, cy + 14f * k, limitNum)
         }
+        if (up != null) drawUpcoming(canvas, lx - hw, cy, up, rectSign, k)
+    }
+
+    /** The next limit change to show beside the sign, `(limit in the shown unit, meters ahead)`:
+     *  with "Show upcoming speed limit changes" on, during a drive, when it differs from [limit]. */
+    private fun upcomingShown(limit: Int?, imperial: Boolean): Pair<Int, Double>? {
+        if (limit == null || !app.vela.ui.SpeedDisplay.upcomingOn.value) return null
+        val up = carUpcomingLimit() ?: return null
+        val shown = (if (imperial) up.first / 1.609344 else up.first).roundToInt()
+        return if (shown > 0 && shown != limit && up.second > 0.0) shown to up.second else null
+    }
+
+    /** The next limit change left of the sign's left edge [signLeft]: a smaller sign of the same
+     *  shape, with the distance to it in a pill under it ([upcomingShown]). */
+    private fun drawUpcoming(canvas: Canvas, signLeft: Float, cy: Float, up: Pair<Int, Double>, rectSign: Boolean, k: Float) {
+        limitNum.color = LIMIT_INK
+        limitNum.textSize = 25f * k
+        val upCy = cy - 8f * k
+        val upX: Float
+        if (rectSign) {
+            val uw = 25f * k; val uh = 24f * k
+            upX = signLeft - 12f * k - uw
+            speedRect.set(upX - uw, upCy - uh, upX + uw, upCy + uh)
+            limitEdge.strokeWidth = 2.2f * k
+            canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitDisc)
+            canvas.drawRoundRect(speedRect, 7f * k, 7f * k, limitEdge)
+        } else {
+            val ur = 28f * k
+            upX = signLeft - 12f * k - ur
+            limitRing.strokeWidth = 5f * k
+            canvas.drawCircle(upX, upCy, ur, limitDisc)
+            canvas.drawCircle(upX, upCy, ur, limitRing)
+        }
+        canvas.drawText(up.first.toString(), upX, upCy + 9f * k, limitNum)
+        val distText = app.vela.ui.formatDistance(up.second)
+        badgeUnit.textSize = 15f * k
+        val tw = badgeUnit.measureText(distText)
+        val padX = 6f * k
+        speedRect.set(upX - tw * 0.5f - padX, cy + 22f * k, upX + tw * 0.5f + padX, cy + 44f * k)
+        canvas.drawRoundRect(speedRect, 8f * k, 8f * k, badgeBg)
+        val ink = badgeUnit.color
+        badgeUnit.color = Color.WHITE
+        canvas.drawText(distText, upX, cy + 38f * k, badgeUnit)
+        badgeUnit.color = ink
     }
 
     private val roadPill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -2210,8 +2270,11 @@ class CarMapRenderer(
         roadText.textSize = 26f * k
         val padX = 18f * k
         // The speed corner: the badge (92) and the limit sign (up to 84) with their gaps, at scale
-        // 1, drawn at the glance scale.
-        val reserve = 227f * glanceScale()
+        // 1, drawn at the glance scale, and the upcoming limit change beside the sign while it shows.
+        val imperial = app.vela.ui.Units.imperial.value
+        val limit = speedLimitKmh?.let { (if (imperial) it / 1.609344 else it).roundToInt() }?.takeIf { it > 0 }
+        val upcoming = app.vela.ui.SpeedDisplay.on.value && upcomingShown(limit, imperial) != null
+        val reserve = (227f + if (upcoming) UPCOMING_W else 0f) * glanceScale()
         val room = vis.width() - 2f * reserve - 2f * padX
         if (room < 60f * k) return
         val minX = vis.left + 27f * k
