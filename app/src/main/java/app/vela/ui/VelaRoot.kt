@@ -212,6 +212,7 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         }
         SettingsScreen(vm = vm, navController = navController)
         CarPromptCheck(vm)
+        CarAllTimePrompt()
         KeepUpdatingCheck(vm)
         if (!showSettings) {
             // Location is asked via the system dialog fired above (no rationale screen). The voice

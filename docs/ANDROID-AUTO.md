@@ -171,7 +171,9 @@ Auto passes on its own location access, so there the car map keeps its position 
 
 If the car connects while the phone is locked, Android 11 and later may not let Vela read the
 location until you open Vela on the phone once, unless Vela may use location all the time and its
-battery use is unrestricted. After that the car keeps its position with the phone locked.
+battery use is unrestricted. After that the car keeps its position with the phone locked. While
+location is allowed only while Vela is in use, the notification offers to change it, and the car
+screen shows an "Allow location all the time" row when it cannot find you.
 
 ## Why Vela will not bundle the old Android Auto SDK
 

@@ -296,6 +296,8 @@ class MainActivity : ComponentActivity() {
         // A GPX file opened or shared with Vela: ride its track (TrackRide).
         gpxUri(intent)?.let { vm.openGpxFile(it); return }
         when (intent?.action) {
+            // The car notification's ask for location all the time.
+            app.vela.ui.CarAllTime.ACTION -> app.vela.ui.CarAllTime.asked.value = true
             // A trip pinned to the home screen from the route picker (issue #675).
             app.vela.ui.TripShortcut.ACTION -> app.vela.ui.TripShortcut.read(intent)?.let { (points, mode) -> vm.openTripShortcut(points, mode) }
             Intent.ACTION_VIEW -> {

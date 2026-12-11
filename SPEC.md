@@ -10706,6 +10706,21 @@ car does not gray Vela out while in gear.
   the lock. A car that connected with the phone locked gets it the next time Vela opens on the
   phone, which also gives location to a service that started without it. Android 10 has neither
   limit.
+- The ask for location all the time (`CarLocationAccess.wantsAllTheTime`: Android 11 and up,
+  location allowed, all the time not). The car card adds "Allow location all the time so the car
+  map works when the phone is locked." and an Allow action; both open `MainActivity` with
+  `CarAllTime.ACTION`, which shows `CarAllTimePrompt`: why, then `ACCESS_BACKGROUND_LOCATION`,
+  for which Android opens Vela's location page in its settings. After two refusals Android
+  answers at once with no page, so once Vela has asked (`car_all_time_asked` in
+  `vela_onboarding`, not in the settings backup) and Android gives no reason to show
+  (`shouldShowRequestPermissionRationale` false), Vela's app settings open instead. A refusal
+  shows a toast saying what it costs. A grant restarts the car
+  card through `holdForCar`. On the car, the landing screen watches for a fix: none
+  `ALL_TIME_WAIT_MS` (10 s) after it starts, with the same permission state, shows the card
+  (`lockedOut`) with an "Allow location all the time" first row, checked again every
+  `ALL_TIME_POLL_MS` (2 s) and cleared at the first fix. The row's request opens the same
+  settings page on the phone, and opening it puts Vela on the phone's screen, which gives this
+  drive its location either way.
 - The host's `onStopNavigation` ends the drive only while the car session is live and the drive
   screen not destroyed (`CarBridge.live`). On a disconnect the host calls it after both are gone,
   and the drive goes on on the phone. With the car app library at 1.8.0-rc01 (car API 8) Android
@@ -10784,7 +10799,8 @@ car does not gray Vela out while in gear.
   Google still says "Nothing found nearby", or for typed search the hint.
 - Location permission can be missing when a car connects before onboarding ran. The session's
   feed and the renderer wait on `CarLocationAccess.granted`, the landing list leads with an
-  "Allow location" row that calls `CarContext.requestPermissions`, and the renderer draws a world
+  "Allow location" row that calls `CarContext.requestPermissions` (location all the time has its
+  own row, 10.6 above), and the renderer draws a world
   view (`WORLD_CENTER` 20,0 at `WORLD_ZOOM` 1.5) until the first fix. With no center the car map
   stays black.
 - The turn card needs `NavigationManager.navigationStarted()`, `updateTrip()`, and an icon on

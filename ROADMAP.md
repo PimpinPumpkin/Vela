@@ -760,6 +760,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Car screens
 
+- With location allowed only while Vela is in use, the car notification and the car screen ask for
+  location all the time (SPEC 10.6, `CarAllTimePrompt`, the landing's `lockedOut` row): checked on
+  an emulator from the notification's intent. Not yet seen in a car: connect with the phone locked
+  and check the row appears about 10 s in, that its request opens the location page on the phone,
+  and that the car finds you once it is allowed.
 - Vela's voice through the car app (SPEC 10.6, `CarVoiceHandoff`, dial `carVoiceHandoff`): Vela
   hands each spoken line to a Gearslip that offers the map voice service, and Gearslip's own
   turns stay quiet, which also makes Vela's mute reach the car (#927). Needs Gearslip's side

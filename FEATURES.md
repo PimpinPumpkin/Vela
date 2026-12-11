@@ -572,7 +572,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   car disconnects the drive goes on on the phone.
 - While a car shows Vela, a quiet "Connected to your car" notification keeps the car map's
   position moving with the phone locked, which a replacement for Android Auto such as Gearslip or
-  AARE needs. During a drive it is the drive's notification.
+  AARE needs. During a drive it is the drive's notification. With location allowed only while
+  in use, it and the car screen offer location all the time, which a car that connects with the
+  phone locked needs.
 - A car with an instrument-cluster display gets the turns there.
 - A car that runs Android itself can show Vela in its map panel.
 

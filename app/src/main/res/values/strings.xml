@@ -950,6 +950,12 @@
     <string name="navservice_channel_turns_name">Spoken turn alerts</string>
     <string name="navservice_channel_car_name">Car connection</string>
     <string name="navservice_car_title">Connected to your car</string>
+    <string name="navservice_car_all_time">Allow location all the time so the car map works when the phone is locked.</string>
+    <string name="navservice_car_all_time_action">Allow</string>
+    <string name="car_all_time_title">Allow location all the time?</string>
+    <string name="car_all_time_body">When your car connects while the phone is locked, Android only lets Vela see your location if it\'s allowed all the time. On the next screen, choose \"Allow all the time\".</string>
+    <string name="car_all_time_continue">Continue</string>
+    <string name="car_all_time_denied">Without it, the car map can\'t find you if the car connects while the phone is locked.</string>
 
     <string name="update_available_title">Vela %1$s is available</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
@@ -1064,6 +1070,9 @@
     <string name="car_setting_lanes">Lane guidance</string>
     <string name="car_location_title">Allow location</string>
     <string name="car_location_body">Vela needs it to show where you are and give directions</string>
+    <string name="car_all_time_row_title">Allow location all the time</string>
+    <string name="car_all_time_row_body">With the phone locked, Android hides your location from Vela</string>
+    <string name="car_all_time_row_toast">Choose \"Allow all the time\" on your phone</string>
     <string name="car_location_denied">Location is off. Turn it on for Vela in your phone\'s settings.</string>
     <string name="car_no_route">No route available. Check your location.</string>
     <string name="map_parking_saved">Parking spot saved</string>
