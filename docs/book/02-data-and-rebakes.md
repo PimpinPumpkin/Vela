@@ -100,7 +100,9 @@ is an edit to the schedule file.
 Three small jobs keep crons of their own: the camera dataset and the toll prices weekly, and the
 UK fuel prices hourly, because that source changes twice a day. The fuel and toll jobs read what
 they last published as a plain download and upload nothing while their source is unchanged, so
-most runs spend no API request.
+most runs spend no API request. The camera job publishes only a full answer: when Overpass gives
+none, or one under 90% of the published count, the published file stays
+([chapter 3](03-cameras.md#where-the-data-comes-from)).
 
 ### The daily seventh of places
 
@@ -222,6 +224,36 @@ The other workflows still replace rows by id in the old manifest, serialized by 
 group. Road features reads the old manifest through `gh_retry` and fails the merge when it
 cannot, so a dropped download never publishes one run's rows alone; the others start from an
 empty list whenever the download fails.
+
+### Road features
+
+A road-features file is one gzipped list per region of traffic signals, stop signs, level
+crossings, speed humps and fixed speed cameras, each a point and a kind
+(`scripts/road_features_tsv.py`). A row also carries the orientation of the road its node sits
+on, 0 to 179 degrees, which is how the drive tells the stop sign on your road from the one on the
+cross street. Only roads a car drives count, because a stop line's node is often shared with a
+crosswalk that runs along the main road. A sign on a node where several roads meet takes the
+most minor road's orientation. A sign tagged `stop=all`, or one whose minor roads cross, has none
+and is judged on distance alone. A signal tagged `traffic_signals=level_crossing` is written as a
+crossing: it guards the tracks, not a junction, so it never counts as a light before a turn.
+How the drive reads the file is in
+[SPEC 4.9](../../SPEC.md#49-road-furniture-cameras-and-alerts).
+
+### Toll prices
+
+`tolls.yml` runs `scripts/build-tolls.py` over `tools/tolls/roads.json`, which lists each priced
+road with its lines from OpenStreetMap in the direction of traffic. Highway 407 ETR publishes its
+rate chart as a web page, and the weekly run reads it. The A-25 and A-30 toll bridges in Quebec
+publish theirs as PDFs, so their rates are written into the list by hand, each period with its
+source and its last day.
+
+A rate read from a page holds for 60 days (`VOUCH_DAYS`) from the run that read it. A period with
+more than 30 days left and unchanged rates is kept as it was, so a quiet week publishes nothing.
+A page that answers with something the script cannot read fails the run, since the parser needs
+fixing. A page that does not answer ends the run green and the published file stays. Either way
+a road whose page stops answering has no price 60 days later, never an old one. How a route is
+priced from the file is in [chapter 5](05-routing.md) and
+[SPEC 4.3](../../SPEC.md#43-avoids-walking-and-cycling).
 
 ### UK fuel prices
 
