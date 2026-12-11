@@ -16,7 +16,7 @@
     <string name="settings_units_metric">Metryczne (kilometry, metry)</string>
     <string name="settings_language">Język</string>
     <string name="settings_follow_system_language">Zgodnie z językiem systemu</string>
-    <string name="settings_language_hint">Zmienia język aplikacji i mówionych wskazówek. Pobierz pasujący głos w bibliotece głosów.</string>
+    <string name="settings_language_hint">Zmienia język aplikacji i wypowiadanych wskazówek. Pobierz pasujący głos w bibliotece głosów.</string>
     <string name="settings_search">Wyszukiwanie</string>
     <string name="settings_voice_search_toggle">Mikrofon wyszukiwania głosowego</string>
     <string name="settings_voice_search_hint">Pokazuje mikrofon w pasku wyszukiwania do dyktowania.</string>
@@ -600,7 +600,7 @@
     </plurals>
     <string name="navservice_notif_eta">Przyjazd %1$s</string>
     <string name="settings_advanced">Zaawansowane</string>
-    <string name="settings_advanced_hint">Opcje, których większość nigdy nie potrzebuje.</string>
+    <string name="settings_advanced_hint">Opcje których większość nigdy nie potrzebuje.</string>
     <string name="settings_developer">Deweloper</string>
     <string name="settings_developer_hint">Narzędzia do wersji demo, zrzutów ekranu i testów. Wyłącz je do zwykłego użytku.</string>
     <string name="settings_browse_voices">Przeglądaj głosy</string>
@@ -888,7 +888,7 @@
     <string name="settings_clear_history_confirm_body">Ostatnie wyszukiwania, ostatnie miejsca, historia parkowania i każda zapisana podróż zostaną usunięte. Tej operacji nie można cofnąć. Zapisane miejsca i listy pozostają bez zmian.</string>
     <string name="settings_clear_history_done">Wyczyszczono historię</string>
     <string name="settings_trip_share_title">Udostępnij tę podróż</string>
-    <string name="settings_trip_share_explain">Zapisany przejazd zaczyna się i kończy tam gdzie ty. Przycięcie usuwa wszystkie punkty w pobliżu startu, końca, celu oraz twojego Domu i Pracy, zachowując środek w pełnej dokładności.</string>
+    <string name="settings_trip_share_explain">Przycinanie usuwa wszystkie punkty znajdujące się w pobliżu początku, końca, miejsca docelowego oraz lokalizacji „Dom” i „Praca”, zachowując przy tym pełną dokładność środkowej części trasy. Ustawienie 0 m oznacza zachowanie całego śladu.</string>
     <string name="settings_trip_share_radius">Odległość przycięcia</string>
     <string name="settings_trip_share_radius_m">%1$d m</string>
     <string name="settings_trip_share_summary">Usuwa %1$d z zapisanych punktów zachowując %2$d. To %3$d m z początku i %4$d m z końca.</string>
@@ -905,7 +905,7 @@
     <string name="settings_trip_select_all">Zaznacz wszystkie</string>
     <string name="settings_trip_more">Więcej dla tej podróży</string>
     <string name="settings_trip_batch_title">Udostępnij wybrane podróże</string>
-    <string name="settings_trip_batch_explain">Podróże trafiają razem do jednego pliku zip. Każda jest przycinana o tę samą odległość: usuwane są wszystkie punkty w pobliżu jej startu, końca, celu oraz twojego Domu i Pracy, a środek zostaje w pełnej dokładności.</string>
+    <string name="settings_trip_batch_explain">Trasy są eksportowane łącznie w jednym pliku ZIP a każda z nich zostaje przycięta w ten sam sposób: usuwane są wszystkie punkty znajdujące się w pobliżu początku, końca, miejsca docelowego oraz lokalizacji „Dom” i „Praca”. Opcja „0 m” pozwala zachować je w całości.</string>
     <string name="settings_trip_batch_summary">Podróże w pliku zip: %1$d z %2$d. Usunięte punkty: %3$d. Zachowane punkty: %4$d.</string>
     <string name="settings_trip_batch_left_out">Pominięte bo są krótsze niż odległość przycięcia: %1$d. Mniejsza odległość może je zachować.</string>
     <string name="settings_trip_batch_none">Każda wybrana podróż jest krótsza niż odległość przycięcia więc nie zostaje nic do udostępnienia. Spróbuj wybrać krótszą trasę.</string>
@@ -1599,7 +1599,7 @@
     <string name="settings_location_test_stop">Stop</string>
     <string name="diag_location_test_name">Test lokalizacji</string>
     <string name="trip_back_to_start">Powrót do początku</string>
-    <string name="trip_start_point">Punkt wyjścia</string>
+    <string name="trip_start_point">Punkt początkowy</string>
     <string name="nav_turn_may_be_banned">Ten manewr może być niedozwolony. Sprawdź znaki.</string>
     <string name="nav_turn_may_be_banned_short">może nie być dozwolone</string>
     <string name="nav_no_signal">Brak sygnału</string>
@@ -1651,7 +1651,7 @@
     <string name="nav_route_updated_traffic">Trasa zaktualizowana z uwzględnieniem bieżącej sytuacji drogowej</string>
     <string name="nav_reached_stop">Osiągnąłeś %1$s</string>
     <string name="nav_reached_your_stop">Dotarłeś do swojego przystanku</string>
-    <string name="settings_auto_parking_bt_hint">Wymaga dostępu do funkcji „Urządzenia w pobliżu” aby odróżnić samochód od słuchawek oraz stałego dostępu do lokalizacji dzięki czemu działa nawet przy zamkniętej aplikacji Vela.</string>
+    <string name="settings_auto_parking_bt_hint">Wymaga dostępu do funkcji „Urządzenia w pobliżu” aby informować twój samochód ze słuchawek oraz stałego dostępu do lokalizacji dzięki czemu działa nawet przy zamkniętej aplikacji Vela.</string>
     <string name="settings_house_numbers_furthest">Najdalej (wolniej w dużych miastach)</string>
     <string name="settings_location_test_hint">Rejestruje każde ustalenie pozycji, każdy krok oraz położenie kropki w wybranym przedziale czasowym a następnie zatrzymuje się. Każdy test stanowi nową trasę na poniższej liście, gotową do udostępnienia.</string>
     <string name="settings_map_keys_crosshair_hint">Zaznacza miejsce naciśnięcia klawisza wyboru podczas korzystania z klawiszy mapy i znika kilka sekund po ostatnim naciśnięciu.</string>
@@ -1733,7 +1733,7 @@
     <string name="settings_open_now_default_hint">W przypadku wyszukiwania określonych typów miejsc takich jak kawiarnie czy pizzerie, domyślnie włączony jest filtr „Otwarte teraz”. Przy każdym wyniku wyświetlana jest jego nazwa oraz adres.</string>
     <string name="settings_result_tap_zoom">Powiększ wybrany element</string>
     <string name="settings_result_tap_zoom_hint">Gdy ta opcja jest wyłączona, po stuknięciu w pinezkę wyniku na mapie poziom powiększenia pozostaje bez zmian,a mapa przesuwa się tylko wtedy gdy pinezka miałaby zostać ukryta.</string>
-    <string name="settings_maps_links_owned">Link, który jest wyszarzony lub samoczynnie się wyłącza jest powiązany z usługą Google Maps lub aplikacją Google. Najpierw wyłącz opcję „Otwieraj obsługiwane linki w tej aplikacji” w ustawieniach domyślnych tej aplikacji.</string>
+    <string name="settings_maps_links_owned">Link który jest wyszarzony lub samoczynnie się wyłącza jest powiązany z usługą Google Maps lub aplikacją Google. Najpierw wyłącz opcję „Otwieraj obsługiwane linki w tej aplikacji” w ustawieniach domyślnych tej aplikacji.</string>
     <string name="settings_android_auto">Android Auto</string>
     <string name="settings_hub_android_auto_sub">Vela na ekranie Twojego samochodu</string>
     <string name="car_alt_title">Alternatywy dla Android Auto</string>
@@ -1769,7 +1769,7 @@
     <string name="car_prompt_body_no_play">Android Auto nie może działać na tym telefonie bez Usług Google Play. %1$s – bezpłatny zamiennik systemu Android Auto o otwartym kodzie źródłowym umożliwia wyświetlanie aplikacji Vela na ekranie w Twoim samochodzie.</string>
     <string name="car_prompt_open">Pokaż mi</string>
     <string name="settings_faster_auto_min">Tylko wtedy gdy oszczędzi co najmniej</string>
-    <string name="settings_faster_auto_min_any">Każdy</string>
+    <string name="settings_faster_auto_min_any">Dowolnie</string>
     <string name="settings_faster_auto_min_hint">Wciąż dostępna jest szybsza trasa która pozwala zaoszczędzić mniej a Switch i tak ją wybiera. Jeśli pytanie pozostaje bez odpowiedzi zostaje odrzucone.</string>
     <string name="settings_route_bar_hide_empty">Ukryj gdy przed nami nic nie ma</string>
     <string name="settings_route_bar_hide_empty_hint">Ukrywa pasek o ile na kolejnych 5 km nie ma żadnego z nich.</string>
@@ -1794,14 +1794,27 @@
     <string name="mapvm_google_refused">Google obecnie nie odpowiada na wyszukiwania. Spróbuj ponownie za chwilę.</string>
     <string name="mapvm_google_refused_open">Google obecnie nie udziela odpowiedzi na wyszukiwania. Poniższe wyniki pochodzą z otwartych danych mapowych.</string>
     <string name="mapvm_google_refused_none">Google obecnie nie odpowiada na wyszukiwania, a w otwartych danych mapowych nie ma żadnych informacji dotyczących „%1$s”.</string>
-    <string name="settings_faster_offer_smaller">Nadal oferują mniejsze oszczędności</string>
+    <string name="settings_faster_offer_smaller">Nadal oferuje mniejsze oszczędności</string>
     <string name="car_save_parking">Zapisz miejsce parkingowe</string>
-    <string name="car_parking_saved">Miejsce parkingowe zachowane</string>
+    <string name="car_parking_saved">Miejsce parkingowe zapisane</string>
     <string name="car_open_data">Wyniki z otwartych danych mapowych</string>
     <string name="car_search_down">Wyszukiwanie obecnie nie działa</string>
     <string name="car_phone_group">Przez telefon</string>
     <string name="car_phone_map_setting">Pokaż mapę również na telefonie</string>
-    <string name="car_phone_map_setting_hint">Gdy ta opcja jest wyłączona, telefon wyświetla wskazówki dotyczące następnego skrętu zamiast mapy gdy podłączony jest ekran samochodowy a mapa w samochodzie działa płynniej.</string>
+    <string name="car_phone_map_setting_hint">Gdy ta opcja jest wyłączona, telefon wyświetla wskazówki dotyczące następnego skrętu zamiast mapy, gdy podłączony jest ekran samochodowy, i mapa w samochodzie działa płynniej.</string>
     <string name="car_phone_title">Aplikacja Vela jest wyświetlana na ekranie Twojego samochodu</string>
     <string name="car_phone_show_map">Pokaż mapę tutaj</string>
+    <string name="settings_places_source_no_google">Usługa Google jest wyłączona więc mapa korzysta z danych Vela. Po włączeniu usługi Google znów będziesz mieć możliwość wyboru.</string>
+    <string name="settings_open_soon">Uwzględnij miejsca które wkrótce zostaną otwarte</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="few">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="many">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="other">Het filter \'Nu open\' vermeldt ook plaatsen die de volgende %1$d minuten geopend zijn.</item>
+    </plurals>
+    <string name="settings_route_line_width">Pogrubienie linii trasy</string>
+    <string name="settings_route_line_width_normal">Normalne</string>
+    <string name="settings_route_line_width_thick">Pogrubione</string>
+    <string name="settings_route_line_width_hint">Pogrubiona linia trasy jest lepiej widoczna podczas jazdy.</string>
+    <string name="settings_route_line_width_extra">Mocne pogrubienie</string>
 </resources>
