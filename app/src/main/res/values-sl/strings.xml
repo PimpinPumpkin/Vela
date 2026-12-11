@@ -530,7 +530,7 @@
     <string name="place_departments">Oddelki</string>
     <string name="place_collapse_hours">Skrij delovni čas</string>
     <string name="place_expand_hours">Prikaži delovni čas</string>
-    <string name="mapscreen_recenter">Ponovno središči</string>
+    <string name="mapscreen_recenter">Vrni pogled</string>
     <string name="mapscreen_search_this_area">Išči na tem območju</string>
     <string name="mapscreen_place">Lokacija</string>
     <string name="mapscreen_your_location">Tvoja lokacija</string>
@@ -928,12 +928,12 @@
     <string name="settings_google_free_hint">Googlu se ne pošlje nič. Iskanje uporablja OpenStreetMap in prenesene regije, mesta na zemljevidu prihajajo iz Velinih podatkov, poti pa iz odprtega načrtovalnika brez prometa v živo. Ocene, fotografije, Googlovi odpiralni časi, sprotni časi prihoda, Street View in podrobni satelitski posnetki niso na voljo. Navodila za javni prevoz zagotavlja javno dostopni načrtovalnik. Prenesene regije še naprej v celoti delujejo brez povezave.</string>
     <string name="settings_diagnostics_hint">Privzeto je izklopljeno. Ko je vklopljeno, Vela hrani kratek lokalni dnevnik, ki ga lahko izvozite in posredujete razvijalcu. Nič se ne nalaga na strežnik. Ob izklopu se dnevnik izbriše.</string>
     <string name="settings_diag_redact_trips_hint">V izvoženi diagnostiki skrije iskanja, cilje, povezave in imena mest ter koordinate zaokroži na približno 10 km. Časovni podatki, števila in napake ostanejo. Pri deljenju voženj je sprva izbrana največja razdalja obrezovanja.</string>
-    <string name="settings_trip_share_explain">Posnetek vožnje se začne in konča na vašem dejanskem položaju. Obrezovanje izbriše vse točke blizu začetka, konca, cilja ter vašega doma in službe. Srednji del ohrani polno natančnost.</string>
+    <string name="settings_trip_share_explain">Obrezovanje izbriše vse točke v bližini začetka, konca, cilja ter vašega doma in službe, srednji del pa ohrani popolnoma natančen. Pri nastavitvi 0 m se deli celotna sled.</string>
     <string name="settings_trip_share_summary">Odstranjenih bo %1$d posnetih točk, ohranjenih pa %2$d. To pomeni %3$d m na začetku in %4$d m na koncu.</string>
     <string name="settings_trip_share_also">Odstranijo se tudi cilj, ime vožnje, govorna navodila na obeh koncih in začetek črte poti. Časi se preračunajo glede na nov začetek, zato datoteka ne razkriva, kdaj ste vozili.</string>
     <string name="settings_trip_share_first">Prva ohranjena točka: %1$s, %2$s. Preverite, da ne razkriva vaše identitete.</string>
     <string name="settings_trip_scrub_short">Ta vožnja je krajša od razdalje obrezovanja, zato ni preostalega dela za deljenje. Poskusite manjšo razdaljo.</string>
-    <string name="settings_trip_batch_explain">Vožnje se delijo skupaj v eni datoteki zip. Vse se obrežejo za enako razdaljo: izbrišejo se točke blizu začetka, konca, cilja ter vašega doma in službe. Srednji del ohrani polno natančnost.</string>
+    <string name="settings_trip_batch_explain">Vožnje se izvozijo skupaj v eni datoteki zip, pri čemer so vse obrezane na enak način: izbrišejo se vse točke v bližini začetka in konca vožnje, cilja ter vašega doma in službe. Pri nastavitvi 0 m se vožnje izvozijo v celoti.</string>
     <string name="settings_trip_batch_summary">Vožnje v datoteki zip: %1$d od %2$d. Odstranjene točke: %3$d. Ohranjene točke: %4$d.</string>
     <string name="settings_trip_batch_left_out">Izpuščene vožnje, ki so krajše od razdalje obrezovanja: %1$d. Z manjšo razdaljo jih lahko ohranite.</string>
     <string name="settings_trip_batch_none">Vse izbrane vožnje so krajše od razdalje obrezovanja, zato ni preostalega dela za deljenje. Poskusite manjšo razdaljo.</string>
@@ -1750,4 +1750,38 @@
     <string name="toll_warn_avoid">Tokrat se izogni cestninam</string>
     <string name="toll_warn_continue">Nadaljuj vožnjo</string>
     <string name="toll_warn_dont_ask">Ne sprašuj ponovno</string>
+    <string name="settings_open_soon">Vključi mesta, ki se bodo odprla kmalu</string>
+    <string name="settings_places_source_no_google">Google je izklopljen, zato zemljevid uporablja podatke Vela. Vaša izbira bo znova na voljo, ko bo Google vklopljen.</string>
+    <string name="settings_trip_share_whole">Ker ni nič obrezano, datoteka natančno prikazuje začetek in konec vsake poti.</string>
+    <plurals name="countdown_action">
+        <!-- format -->
+        <item quantity="one">%1$s, samodejno čez %2$d sekundo</item>
+        <item quantity="two">%1$s, samodejno čez %2$d sekundi</item>
+        <item quantity="few">%1$s, samodejno čez %2$d sekunde</item>
+        <item quantity="other">%1$s, samodejno čez %2$d sekund</item>
+    </plurals>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">Filter za Odprto zdaj obdrži tudi mesta, ki se odprejo v naslednji %1$d minuti.</item>
+        <item quantity="two">Filter za Odprto zdaj obdrži tudi mesta, ki se odprejo v naslednjih %1$d minutah.</item>
+        <item quantity="few">Filter za Odprto zdaj obdrži tudi mesta, ki se odprejo v naslednjih %1$d minutah.</item>
+        <item quantity="many">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="other">Filter za Odprto zdaj obdrži tudi mesta, ki se odprejo v naslednjih %1$d minutah.</item>
+    </plurals>
+    <string name="mapvm_google_refused">Google se trenutno ne odziva na iskanja. Poskusite znova čez minuto.</string>
+    <string name="mapvm_google_refused_open">Google trenutno ne vrača rezultatov iskanja. Ti rezultati so pridobljeni iz odprtih zemljevidnih podatkov.</string>
+    <string name="mapvm_google_refused_none">Google trenutno ne odgovarja na iskalne poizvedbe, odprti zemljevidni podatki pa ne vsebujejo ničesar za »%1$s«.</string>
+    <string name="car_save_parking">Shrani parkirno mesto</string>
+    <string name="car_parking_saved">Parkirno mesto shranjeno</string>
+    <string name="car_open_data">Rezultati iz odprtih kartografskih podatkov</string>
+    <string name="car_search_down">Iskanje trenutno ne deluje</string>
+    <string name="car_phone_group">Na napravi</string>
+    <string name="car_phone_map_setting">Prikaži zemljevid tudi na napravi</string>
+    <string name="car_phone_map_setting_hint">Ko je ta možnost izklopljena, naprava ob povezavi z zaslonom v vozilu namesto zemljevida prikazuje naslednji zavoj, zemljevid na zaslonu vozila pa deluje bolj tekoče.</string>
+    <string name="car_phone_title">Vela je na ekranu vašega vozila</string>
+    <string name="car_phone_show_map">Prikaži zemljevid tukaj</string>
+    <string name="settings_route_line_width">Debelina linije vodenja</string>
+    <string name="settings_route_line_width_normal">Normalno</string>
+    <string name="settings_route_line_width_thick">Debelo</string>
+    <string name="settings_route_line_width_extra">Poudarjeno debelo</string>
+    <string name="settings_route_line_width_hint">Debelejšo linijo vodenja je lažje opazovati med vožnjo.</string>
 </resources>

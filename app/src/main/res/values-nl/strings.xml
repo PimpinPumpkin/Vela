@@ -1737,4 +1737,24 @@
     <string name="toll_warn_continue">Doorgaan</string>
     <string name="toll_warn_dont_ask">Niet meer vragen</string>
     <string name="settings_route_bar_hide_empty_hint">Verbergt de balk als de komende 5 km er geen heeft.</string>
+    <string name="settings_places_source_no_google">Google is uitgeschakeld, dus de kaart gebruikt Vela-gegevens. Deze keuze komt terug als Google is ingeschakeld.</string>
+    <string name="settings_open_soon">Plaatsen vermelden die snel openen</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">Het filter \'Nu open\' vermeldt ook plaatsen die de volgende %1$d minuut geopend zijn.</item>
+        <item quantity="other">Het filter \'Nu open\' vermeldt ook plaatsen die de volgende %1$d minuten geopend zijn.</item>
+    </plurals>
+    <string name="car_save_parking">Parkeerplaats opslaan</string>
+    <string name="car_parking_saved">Parkeerplaats opgeslagen</string>
+    <string name="car_open_data">Resultaten van open mapgegevens</string>
+    <string name="car_search_down">Zoeken werkt momenteel niet</string>
+    <string name="car_phone_group">Op de telefoon</string>
+    <string name="car_phone_map_setting">Toon de kaart ook op de telefoon</string>
+    <string name="car_phone_map_setting_hint">Wanneer uitgeschakeld met een aangesloten autoscherm, toont de telefoon de volgende afslag in plaats van de kaart, en loopt de kaart van de auto soepeler.</string>
+    <string name="car_phone_title">Vela is op het autoscherm</string>
+    <string name="car_phone_show_map">Kaart hier weergeven</string>
+    <string name="settings_route_line_width">Dikte van de routelijn</string>
+    <string name="settings_route_line_width_normal">Normaal</string>
+    <string name="settings_route_line_width_thick">Dik</string>
+    <string name="settings_route_line_width_extra">Extra dik</string>
+    <string name="settings_route_line_width_hint">Een dikkere routelijn is makkelijker te zien bij het rijden.</string>
 </resources>

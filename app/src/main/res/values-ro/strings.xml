@@ -1744,4 +1744,17 @@
     <string name="car_phone_title">Vela apare pe ecranul mașinii</string>
     <string name="car_phone_show_map">Afișează harta aici</string>
     <string name="settings_faster_offer_smaller">Oferă în continuare salvări mai mici</string>
+    <string name="settings_places_source_no_google">Google este dezactivat, așa că harta folosește datele Vela. Opțiunea va reapărea când Google va fi activat.</string>
+    <string name="settings_open_soon">Include locurile care se vor deschide în curând</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">Filtrul „Deschis acum” include și locurile care se vor deschide în %1$d minut.</item>
+        <item quantity="few">Filtrul „Deschis acum” include și locurile care se vor deschide în următoarele %1$d minute.</item>
+        <item quantity="many">Filtr „Otwarte teraz” uwzględnia również miejsca które zostaną otwarte w ciągu najbliższych %1$d minut.</item>
+        <item quantity="other">Filtrul „Deschis acum” include și locurile care se vor deschide în următoarele %1$d de minute.</item>
+    </plurals>
+    <string name="settings_route_line_width">Grosimea liniei traseului</string>
+    <string name="settings_route_line_width_normal">Normală</string>
+    <string name="settings_route_line_width_thick">Groasă</string>
+    <string name="settings_route_line_width_extra">Foarte groasă</string>
+    <string name="settings_route_line_width_hint">O linie de traseu mai groasă este mai ușor de observat în timp ce conduci.</string>
 </resources>
