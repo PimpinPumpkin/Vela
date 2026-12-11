@@ -896,6 +896,14 @@ Each says what a check would look at. Take one off the list when it has been see
   search, the route preview and its route picks, a simulated drive with turn and lane cards, the
   overview, the voice button, Saved and Settings worked. Not yet seen in a real car, in a car with
   an instrument cluster or on Android Automotive.
+- The road ahead bar on the car screen (#1083, `drawRouteBar`, `CarFraming.routeBarBounds`) and the
+  route's lights, stop signs and speed cameras the car loads itself (`ensureCarCorridor`): on the
+  Desktop Head Unit at 800 by 480, 1280 by 720 and 1920 by 720, at 120 and 160 dpi, day and night,
+  demo drives from Davis kept the bar beside the turn and trip cards, with lanes, the "then" strip,
+  the upcoming limit, a limit drop, the map buttons and the narrow map beside the launcher. A drive
+  started on the car with the phone app closed, on Covell Blvd, read the region's road features
+  file and drew its lights and stop signs on the map and the bar. Not seen: Overpass for a route no
+  region file covers, and a real head unit.
 
 #### Recording and replay
 
