@@ -23,9 +23,9 @@ The page runs top to bottom: the area download and its settings, Keep viewed pla
 offline, Storage, Downloaded, then the catalog as one alphabetical tree. The tree reads its
 hierarchy from the parentheses in the catalog names (`regionTree`), and a parent row
 downloads its pieces one after another. A state the routing catalog lists in parts (California,
-Texas) is offered as those parts, listed under United States with the other states; its
-whole-state file is listed only on a phone that has it. Sizes are installed sizes, shown on
-each row.
+Texas) is offered as those parts, listed under United States with the other states. Its
+whole-state file is listed only on a phone that has it, and that phone is not offered the parts.
+Sizes are installed sizes, shown on each row.
 
 ## Where the data comes from
 
@@ -63,6 +63,11 @@ in the first time the map or a route needs it, while online. No download button 
    left for the row's Get places button, which names the parent and its size first.
 3. The places archives, when Include places with downloads is on (the default).
 4. The basemap archives, then the glyph pack and the world floor if they are missing.
+
+Each piece runs under a foreground service, so a download outlives the screen and a swiped-away
+task, and its card always has a Cancel. A file lands beside the installed copy, is checked (the
+PMTiles or SQLite header, an obf over 1 KB) and only then replaces it, so a failed update keeps
+the old file ([SPEC 7.4](../../SPEC.md#74-download-discipline)).
 
 One message ends the download: `mapvm_region_ready` when every piece arrived,
 `mapvm_region_incomplete` when one failed, which tells the user to tap Update. Nothing says
@@ -137,7 +142,8 @@ capability. Vela's own is `NetHealth`: an HTTP response in the last `FRESH_MS` (
 unreachable host since. When Android reports no network, the flag latches only if, 3 seconds
 later and once Vela's own traffic has gone stale, both tests still say no, so a Wi-Fi to
 cellular handoff does not flash the indicator. The flag clears at once when the network
-returns or any request gets a response.
+returns or any request gets a response. Tapping the globe asks Android to test the network again
+and sends one HEAD request to the host of the remote settings file, never to Google.
 
 The basemap pick is stricter: a network that never validated, such as a car Wi-Fi with no
 data, also counts as offline.
@@ -174,7 +180,9 @@ map's source:
   apart.
 
 Labels need the glyph pack on the phone, because a labeled tile never completes while a
-remote font host fails to answer.
+remote font host fails to answer. The sprite is copied out of the APK for the same reason. The
+pack has a version, and a phone holding an older one replaces it once on an unmetered network
+([SPEC 7.5](../../SPEC.md#75-offline-basemap-rules)).
 
 The car screen makes the same pick but cannot mount the file. It keeps the style's own tile
 source and points it at an address that `LocalBasemapTiles` answers from the files: the region
@@ -237,6 +245,13 @@ and [chapter 6](06-search.md) has the matching and ranking rules:
 - A pack's street id (`sid`) is a 63-bit hash of the normalized name, so the app reads it as a
   Long. Read as an Int it matches no address or centerline row.
 
+The same readers answer online when Google is off or has refused a search. Where no archive is
+downloaded at the search point, the archive the map streams there is read over HTTP range
+requests: one index fetch, cached, then a batch of tiles per ring, out to `MAX_RINGS_STREAMED`
+(8 rings, about 2 km), since every ring costs data. A kind of place is kept near the search
+point, so a downloaded region across the country does not answer
+([SPEC 5.6, When Google refuses a search](../../SPEC.md#when-google-refuses-a-search)).
+
 A pack is one SQLite file per region. Street names are stored once and the millions of
 address and centerline rows point at them by number, so a whole-state pack answers as fast as
 a small one.
@@ -280,17 +295,19 @@ not shrink it. Every saved-area delete and every Clear map cache ends by packing
 (`OfflineMaps.packDatabase`).
 
 With an SD card mounted, the page offers to store downloads on it (`StorageLocation`). The
-move carries the folders in `FOLDERS` and MapLibre's database, checks each file's length, and
-deletes the source only when every file has copied. Voices, speech models, road features and
+move waits while a download, an update or a drive runs, and needs the data's size plus 64 MB
+free on the target. It carries the folders in `FOLDERS` and MapLibre's database, checks each
+file's length, and deletes the source only when every file has copied. Voices, speech models, road features and
 caches stay internal. With the card chosen and missing, the app uses internal storage and the
 page says so. A settings backup leaves the storage choice out, so importing one never points
 the stores at a volume that does not hold the files.
 
 Deleting a region removes its routing file, its cells, its places and basemap archives, and
 its place pack unless another installed piece shares it. Delete all offline data removes
-every saved area and installed file, the saved places and Street View, and the glyph pack. It
-then sweeps the store folders for anything left, such as an archive whose id left the
-catalog, clears the browsing cache and packs the database. Voices and speech models stay.
+every saved area and installed file, the building overlays, the road features, the UK fuel price
+file and the glyph pack. It then sweeps the store folders for anything left, such as an archive
+whose id left the catalog, clears the browsing, place and Street View caches and packs the
+database. Voices and speech models stay.
 
 ### Updates and patches
 
@@ -359,6 +376,11 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
 - Deleting a region leaves its building overlay and road features. Only Delete all offline
   data removes those.
 - House numbers from the address overlay are streamed only, so they are missing offline.
+- Offline search reads the places archive only out to about 3 km. Past that only the OSM place
+  pack answers, and OSM lacks whole chains. A per-region name index baked beside the archive
+  would reach the whole region.
+- The UK fuel price file is not part of a region download. Offline it is whatever the phone
+  last fetched, and prices stop showing two days after that.
 - Automatic updates refresh installed files only. A region download cut short before its map
   or places arrived waits for a tap on Update.
 - A phone that has never fetched the catalog shows an empty catalog offline.
