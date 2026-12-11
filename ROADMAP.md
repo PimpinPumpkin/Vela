@@ -395,6 +395,10 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   - Measuring the grouping on a Pixel 4a: on a desktop JVM a box took up to 11 ms with the
     table, two to six times the feed rules alone.
 
+  It is turned on after that look. Turning it on is one line: `osmStations` 1 in
+  `calibration.json` (a signed push), or a default of 1 in `OpenServiceDials.osmStations`.
+  Installed regions already hold their tables (SPEC 7.1).
+
 ### Built, not yet checked on a drive
 
 Each of these passed its unit tests and has not been seen or heard on a phone where it matters.
