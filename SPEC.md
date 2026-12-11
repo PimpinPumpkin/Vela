@@ -8973,7 +8973,7 @@ OpenStreetMap's own station objects decide.
   call timeout) is canceled by the next view and its late reply dropped, since a socket read that
   never returns outlives a cancel. While the map follows a moving fix the view comes once a second (`IDLE_WORK_GAP_MS`), and
   canceling there meant a reply slower than that never landed: central Paris took 732 ms after
-  the settle. Nothing is asked during navigation, with "Use less data", or offline. A failure
+  the settle. Nothing is asked during navigation, on a constrained link (`LowDataMode`), or offline. A failure
   keeps what is drawn and is never kept as "no stations".
 - Two requests, with `VELA_UA` and the app language, read from the stream. The systems with
   stations come first (`Transitous.bikeShareGroupsInBox`, the groups-only `rentals` request of
@@ -9072,7 +9072,7 @@ OpenStreetMap's own station objects decide.
 - In a trip summary an operator icon entry followed directly by a text entry is one line. The
   icon's file name is the line's name only when no text follows.
 - `trip[13]` is `[seconds, "10 min", seconds]` where the service has a headway; the card shows
-  "Every 10 min".
+  "Every 10 min" when the seconds are 60 to 10,800.
 - `Transitous.plan` (`/api/v1/plan`) asks for up to 5 itineraries, with `arriveBy` for arrive-by
   and last-available and `transitModes` from the vehicle chips. Its reply parses into the same
   itinerary shape (walk and ride legs, lines with agency colors, board and alight stops with
@@ -9088,9 +9088,11 @@ OpenStreetMap's own station objects decide.
   its stops. Paths are looked up when a trip is expanded (at most five rides, never offline or on
   a constrained link) and held in `ui/map/TransitShapes`. `Transitous.legShape` takes the open
   planner's leg geometry for a ride whose two ends are within 300 m of the stops, and sends no
-  `maxTransfers`: the public instance answers nothing with `maxTransfers=0`. A bus without a
-  path takes the road route through its stops when that is at most 1.8 times their
-  straight-line chain plus 300 m.
+  `maxTransfers`: the public instance answers nothing with `maxTransfers=0`. A path with no more
+  points than the leg's stops plus one, or longer than `LEG_SHAPE_MAX_RATIO` (4) times the
+  straight line plus 500 m, is skipped. A bus without a path takes the road route through its
+  stops (`busRoadPath`, at most `TRANSIT_ROAD_MAX_STOPS` (20) of them, both ends kept and the rest
+  spread evenly) when that is at most 1.8 times their straight-line chain plus 300 m.
 - Guidance in a pocket (issue #880): `startTransitNav` starts `service/TransitGuideService`, a
   location foreground service that keeps the fixes and the voice going with the screen off, and
   `MapViewModel.publishTransitNotice` writes its card into `TransitGuide.notice` at every leg
@@ -9181,7 +9183,7 @@ OpenStreetMap's own station objects decide.
   electric bike's pill has "E-bike" beside it. `shapeTransitLegs` skips a bike leg, and guidance
   frames it by its path.
 - Once the trips are on screen, `BikeShareTripSearch.counts` asks for their stations' free bikes
-  and docks, except with "Use less data": `bikeStationsInBox` with `providerGroups` set to the
+  and docks, except on a constrained link (`LowDataMode`): `bikeStationsInBox` with `providerGroups` set to the
   trips' groups, one box per group of ends (`boxes`). An end joins the first group whose first end
   is within 1.5 km (`CLUSTER_M`); each box is padded by 100 m (`COUNTS_PAD_M`); at most 4
   (`MAX_BOXES`). Central Paris on 2026-11-04 with `providerGroups=Paris`: 176 stations in 9.2 KB,
@@ -9832,7 +9834,8 @@ reuses it.
   U+2068..U+2069), so in a right-to-left language a unit stays beside its number.
 - `sidePanelWidth()` is 0.56 of the screen width, between `SIDE_PANEL_WIDTH_MIN` (400 dp) and
   `SIDE_PANEL_WIDTH_MAX` (600 dp).
-- Picture-in-picture: everything after the map call is inside one `if (!pipUi)` gate. The map's
+- Picture-in-picture: a 3:4 window, expandable to 9:16 from Android 13 (`setExpandedAspectRatio`).
+  Everything after the map call is inside one `if (!pipUi)` gate. The map's
   compass and all gestures are off in PiP, because the system's taps on the window reach the map
   as gestures and detach the follow camera. No PiP while a car session is up
   (`CarBridge.liveState`): the phone's map would render beside the car's. A window already open
@@ -10024,8 +10027,8 @@ or last chip scrolls the row all the way to that end.
   percent, and the card's unlit lane arrows are #909090.
 - Lanes (`LaneDiagram`, or `LaneGuide` for the count-based hint) sit on a strip across the card's
   foot, centered, as on Google's card; in both layouts.
-  The arrows are Google's, measured off its card (`laneGlyphs`), in units of a glyph 97 tall: 2.625
-  px to the unit on a 420 dpi screen, so 37 dp on the card, 24 dp on the compact card of a short
+  The arrows are Google's, measured off its card (`laneGlyphs`), in units of a glyph 97 tall: one
+  px to the unit on a 420 dpi screen (2.625 units to the dp), so 37 dp on the card, 24 dp on the compact card of a short
   screen (under 500 dp tall, as in landscape) and 21 dp in the step list. Lanes are 83
   apart, the stroke is 10.1 with a square-cut foot, and every head is a 90 degree chevron with sides
   of 19.2, a sharp point and the corners of its barb ends rounded on a radius of 3.3
@@ -10058,7 +10061,7 @@ or last chip scrolls the row all the way to that end.
   place and the road name hides.
 - The road name (`RoadLabel`, pref `road_label`) defaults to `PUCK`: a pill under the arrow,
   clamped to the window, and kept right of the speed readout (`speedBoxRightPx` plus 8 dp)
-  whenever its top is above the readout's bottom: with large text the readout is wide and the
+  whenever its bottom is below the readout's top: with large text the readout is wide and the
   arrow low enough that a long name slid behind it. The other values are `BAR` (centered above
   the bar), `IN_BAR` (the bar's handle row, `barRoadName`, shortened as the pill is) and `OFF`.
 - What it says is `core/nav/roadLabelAt`, on the phone and in the car, following the leg's
@@ -10593,7 +10596,8 @@ car does not gray Vela out while in gear.
   strip recenter and zoom. The renderer is in its landing mode (`setDriveScreen`): the speed badge
   and limit sign, and tilted heading-up from the start, standing still too, with the phone's
   "Turn the map as you drive" on and "Keep north up" off. The list button shows the destinations
-  card in place (`PlaceListNavigationTemplate`, north-up like the other list screens) and a car
+  card in place (`PlaceListNavigationTemplate`, north-up while parked like the other list
+  screens, heading-up once the free-drive latch takes hold) and a car
   button on it puts the card away (issue #899). Without the location permission the card stays,
   since its first row asks for it.
 - `SearchCarScreen` with nothing typed lists the destinations (`MainCarScreen.destinations`:
@@ -10662,8 +10666,8 @@ car does not gray Vela out while in gear.
   With a stop ahead the stop's time takes the same color: it describes the route, as the line
   does.
 - Every distance on the car (the turn card, the cluster's step, the time-left estimates, the
-  nearby rows and the route preview rows) is `ManeuverMapper.carDistance`: feet under 1,000 ft or
-  meters under 1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the
+  nearby rows and the route preview rows) is `ManeuverMapper.carDistance`: feet under 1,000 ft
+  (yards on a phone set to the UK, `RegionRules.ukEnglish`) or meters under 1,000 m, to the nearest 10 under 100 and the nearest 50 above, 0 allowed at the
   turn; then miles or kilometers to a tenth, sent as `UNIT_MILES_P1` and `UNIT_KILOMETERS_P1`,
   which always show the tenth. A host may draw a plain `UNIT_MILES` without its decimal, and a
   turn a quarter mile off read "0 mi" (issue #1091).
@@ -12115,7 +12119,7 @@ carries `<prefix>-arm64.apk`, `-armv7.apk`, `-x86.apk`, `-x86_64.apk` and `<pref
   `armv7` as the Android chip names; an older Obtainium shows every file, the all-in-one first.
   Its x86 match also takes `x86_64` names, so a 32-bit x86 phone may be offered the x86_64 file.
 - The single APK leaves out Cronet's x86 libraries (108.4 MB). A per-chip build keeps them:
-  arm64 68.7 MB, armv7 27.4, x86 33.1, x86_64 34.6, all-in-one 118.2 (v0.5.3222).
+  arm64 68.8 MB, armv7 27.4, x86 33.2, x86_64 34.6, all-in-one 118.3 (v0.5.3222).
 
 #### In-app updater
 
@@ -12270,3 +12274,9 @@ composable calls and their arguments count. Content lambdas do not.
 | `docs/TRANSLATING.md` | Languages and translating |
 | `docs/dpad.md` | Use without a touchscreen |
 | `docs/ANDROID-AUTO.md` | Android Auto for users |
+
+A commit that changes `app/src/main/` or `core/src/main/` changes one of `README.md`,
+`FEATURES.md`, `SPEC.md`, `ROADMAP.md`, `PRIVACY.md` or a Markdown file under `docs/` too, or
+carries a `Docs: none (<why>)` line in its body. Tests, translations and files a tool writes do not
+count as code, and a commit whose subject starts with `Docs:` is skipped. `scripts/check-docs.sh`
+checks it in the pre-push hook and in `location-guard.yml`: a push fails, a pull request warns.

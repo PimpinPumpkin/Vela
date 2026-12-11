@@ -14,13 +14,15 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   buildings", category shortcuts, house numbers, names on the map (English then romanized,
   English then local, local only, or local and English), where the map opens, and "Save where I
   park" ([chapter 1](01-places.md#saved-places-and-lists)).
-- Places: "Place icons on the map", which places the map draws, how far out place names show,
-  what a place page loads.
+- Places: "Place icons on the map" (Vela's data, Google's or both; with "Use Vela without Google"
+  on, Vela's data alone and the other two grayed), which places the map draws, how far out place
+  names show, what a place page loads.
 - Navigation: the screen during a drive (kept on, over the lock screen, woken before turns),
   route picker, tolls (a transponder, a warning before a route with tolls), turn arrows,
   road-ahead bar, the arrow and the road name, speed limit and its warnings (over the limit, a
   sharp drop ahead), lane guidance on the car screen, road numbers first, map keys, faster
-  routes taken automatically, links from other apps, bridge openings, cameras
+  routes taken automatically (the least saving, and whether smaller ones are still offered),
+  what a link from another app does, bridge openings, cameras
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
 - Voice: spoken directions, street names, the voice library, speed and volume.
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
@@ -31,7 +33,7 @@ Settings opens over the map as a list of thirteen pages with a search field abov
 - Offline maps: area and region downloads, automatic updates, storage
   ([chapter 8](08-offline.md)).
 - Privacy: "Use Vela without Google", every switch for what Google is used for in one list, the
-  Google session, the request counter, Clear history
+  Google session, the request counter, Google Maps links, Clear history
   ([chapter 7](07-talking-to-google.md)).
 - Performance: what loads ahead of time, how the map is drawn.
 - Diagnostics: diagnostics export, saved trips, a location test, the gyroscope-turned arrow, the
@@ -40,6 +42,9 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   phone.
 - About: version, update channel and checks ([chapter 12](12-releases.md)), map data credits,
   support, the project on GitHub.
+
+A fourteenth page, Android Auto, is listed only on a test phone with the readiness check turned on
+([chapter 10](10-android-auto.md#the-install-gate)).
 
 Typing in the search field replaces the list with up to ten matching rows. Tapping one opens
 its page, scrolls to the row and tints it for a moment.
@@ -78,7 +83,10 @@ different paths.
 Opening a page pops back to the hub first, so the stack is never deeper than map, hub, page.
 Voice opened from Offline maps replaces Offline, and the map's no-voice notice pushes the hub
 before Voice. Back from Voice reaches the hub either way. The one exception is Quick search
-buttons, which is pushed on top of Search, so Back from it returns to Search.
+buttons, which is pushed on top of Search, so Back from it returns to Search. Its rows are the
+category chips, each with a switch and a handle: drag to reorder, or with keys move a focused row
+with Up and Down and flip it with OK. "Reset to default" undoes both and is dimmed while nothing is
+changed.
 
 ### Search
 
@@ -99,7 +107,8 @@ export on the Saved places page.
 
 Import asks first, then makes every setting the file covers match it: a setting at its default
 is not written to the file, so import removes that key from the phone. A file from a newer
-version is refused. A font that cannot be put in place leaves the old one and changes nothing.
+version is refused, and so is a file over 17 MB, room for the settings and a custom font of up to
+12 MB written as text. A font that cannot be put in place leaves the old one and changes nothing.
 The app then restarts, since the settings are read once at launch.
 [SPEC 10.4](../../SPEC.md#104-settings) has the format and the full list of skipped keys.
 

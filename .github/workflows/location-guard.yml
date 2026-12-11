@@ -1,6 +1,7 @@
 name: Location guard
 
-# Fails a push or PR whose DIFF adds any term from a private list of place names.
+# Fails a push or PR whose DIFF adds any term from a private list of place names. The same jobs
+# run the writing rules (scripts/check-writing.sh) and the docs check (scripts/check-docs.sh).
 #
 # WHY A SECRET, not a file in the repo: the list is the leak. Writing "never commit <town>" into
 # a tracked file commits <town>. The list lives in the repository secret LOCATION_TERMS instead
@@ -52,6 +53,28 @@ jobs:
           fi
           git cat-file -e "$BASE^{commit}" 2>/dev/null || { echo "::notice::no comparable base; skipping"; exit 0; }
           bash scripts/check-writing.sh "$BASE..$HEAD"
+
+      # Docs go in the same commit (CLAUDE.md): a commit that changes app or core code changes a
+      # doc too, or says "Docs: none (<why>)" in its body. A push fails on a miss. A pull request
+      # gets a warning on each miss instead: the docs can still come in a commit on top, or in the
+      # squash message, before it lands. Fork pull requests get the warning from the job below.
+      - name: Docs in the same commit
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"; HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"; HEAD="${{ github.sha }}"
+            if [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+              BASE="$HEAD~1"
+            fi
+          fi
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || { echo "::notice::no comparable base; skipping"; exit 0; }
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            bash scripts/check-docs.sh --warn "$BASE..$HEAD"
+          else
+            bash scripts/check-docs.sh "$BASE..$HEAD"
+          fi
 
       - name: Scan the diff for location terms
         env:
@@ -111,3 +134,19 @@ jobs:
             exit 1
           fi
           echo "Clean."
+
+  # A fork pull request skips the job above, so the docs check runs for it here, as a warning.
+  docs-fork-pr:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Docs in the same commit
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.pull_request.base.sha }}"; HEAD="${{ github.event.pull_request.head.sha }}"
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || { echo "::notice::no comparable base; skipping"; exit 0; }
+          bash scripts/check-docs.sh --warn "$BASE..$HEAD"

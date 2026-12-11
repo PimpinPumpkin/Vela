@@ -25,6 +25,22 @@ A change to behavior updates the docs it touches in the same commit:
   until it has.
 - This file: only for a new rule or trap.
 
+`scripts/check-docs.sh [range]` checks this. A commit that changes `app/src/main/` or
+`core/src/main/` must also change `SPEC.md`, `FEATURES.md`, `README.md`, `ROADMAP.md`,
+`PRIVACY.md` or a Markdown file under `docs/`. Tests, translations and files a tool writes are not
+code to it, and a commit whose subject starts with `Docs:` is skipped. A change no reader of the
+docs could notice (a refactor, a log line, a crash fix the docs already describe) says so on a
+line of its own in the commit body:
+
+```
+Docs: none (refactor)
+```
+
+The pre-push hook runs it on the range being pushed, and the Location guard workflow fails a push
+that misses. A pull request gets a warning per commit instead. Add the docs before it lands: a docs
+commit on the pull request that the squash merge folds in, or the `Docs: none` line in the squash
+message. A cherry-picked commit is amended the same way.
+
 A new doc file is not published until it is in `PAGES` in `scripts/build-docs-site.py` and in
 the nav in `site/mkdocs.yml`. Run `python3 scripts/build-docs-site.py --strict` before pushing
 a docs change.
