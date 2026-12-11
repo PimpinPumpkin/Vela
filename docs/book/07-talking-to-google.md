@@ -564,7 +564,7 @@ The cost of the switch in user terms is in
 
 `.github/workflows/google-health.yml` runs two jobs daily at 14:20 UTC against the repository's
 `calibration.json`. A third, the search spot checks, runs Mondays at 14:50 UTC, before the stable
-promotion, because it asks Google about 175 times. It types everyday queries from fixture views
+promotion, because it asks Google about 215 times. It types everyday queries from fixture views
 through the autocomplete and the Enter search and is described in
 [chapter 6](06-search.md#checking-search-against-google).
 

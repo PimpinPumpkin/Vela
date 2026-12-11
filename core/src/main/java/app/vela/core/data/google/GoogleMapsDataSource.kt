@@ -484,7 +484,8 @@ class GoogleMapsDataSource @Inject constructor(
         SearchRefusal.check()
         session.ensure()
         val at = near ?: DEFAULT_VIEWPORT
-        val span = RequestShape.span((spanMeters ?: SUGGEST_SPAN_M).coerceIn(2_000.0, 500_000.0))
+        val spanM = (spanMeters ?: SUGGEST_SPAN_M).coerceIn(2_000.0, 500_000.0)
+        val span = RequestShape.span(spanM)
         val cal = calibration.current()
         val pb = SuggestPb.build(cal.suggestPb, query, at, span, BrowserViewport.width, BrowserViewport.height)
         val url = "${cal.suggestEndpoint}&pb=${pb.enc()}&q=${query.enc()}&tch=1&ech=${RequestShape.nextEch()}".localized(lang)
@@ -499,7 +500,10 @@ class GoogleMapsDataSource @Inject constructor(
         android.util.Log.i("VelaSuggest", "${query.length} chars, span $span → ${parsed.places.size} places, ${parsed.queries.size} queries" +
             if (parsed.places.isEmpty() && parsed.queries.isEmpty()) " body[${raw.length}]=${raw.take(120).replace('\n', ' ')}" else "")
         diag.record("suggest", "\"$query\" near ${at.lat},${at.lng} span $span → ${parsed.places.size} places, ${parsed.queries.size} queries", url)
-        SuggestResult(parsed.places, parsed.queries)
+        // A chain's branches near the view lead its far ones, which Google fills from around the
+        // requesting address (SuggestNearFirst).
+        val places = if (SuggestNearFirst.on(cal)) SuggestNearFirst.order(query, parsed.places, at, SuggestNearFirst.radiusM(spanM, cal), cal) else parsed.places
+        SuggestResult(places, parsed.queries)
     }
 
     /** Pages [fromPage] onward of the same query, for the results list's "More results" row

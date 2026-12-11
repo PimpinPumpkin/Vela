@@ -30,7 +30,7 @@ import java.io.File
  * KNOWN is a miss the case table expects, with its reason. BLOCKED is Google refusing the client (a
  * 429, the sorry page, a consent wall) or not answering, which says nothing about Vela. Every
  * request goes through [LiveGoogle.Pace], 5 s apart at least (`-DvelaSpotGapMs=` for more), so a
- * run takes about 16 minutes. `-DvelaSpotCase=<id>,<id>` runs only those cases. Skipped without
+ * run takes about 20 minutes. `-DvelaSpotCase=<id>,<id>` runs only those cases. Skipped without
  * -DvelaSpot=true.
  *
  * Places are fixtures and major cities only (CLAUDE.md, Location hygiene). Google fills the
@@ -133,8 +133,18 @@ class SearchSpotCheckTest {
             suggest = Want("a Davis Chipotle first", At.davis.at, 4.0, top = 1, name = re("chipotle"))),
         Case("chain-none-in-town", "olive garden", At.davis, spanM = 20_000.0, parityKm = 60.0,
             enter = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden")),
-            suggest = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden")),
-            known = "with no branch in the window Google's autocomplete fills its place rows from around the requesting address, ahead of the nearest branch, and Vela keeps its order"),
+            suggest = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden"))),
+        Case("chain-none-in-town-6km", "olive garden", At.davis, parityKm = 60.0,
+            enter = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden")),
+            suggest = Want("an Olive Garden within 40 km first", At.davis.at, 40.0, top = 1, name = re("olive garden"))),
+        Case("chain-none-in-town-2", "cheesecake factory", At.davis, spanM = 20_000.0, parityKm = 60.0,
+            enter = Want("a Cheesecake Factory within 40 km first", At.davis.at, 40.0, top = 1, name = re("cheesecake factory")),
+            // Google's order is kept among the near rows: a branch 48 km out led the Arden Fair one (28 km).
+            suggest = Want("a Cheesecake Factory within 60 km first", At.davis.at, 60.0, top = 1, name = re("cheesecake factory"))),
+        // A far city typed by name: near rows of other names never move ahead of it.
+        Case("far-city", "san francisco", At.davis,
+            enter = Want("San Francisco first", At.sf.at, 8.0, top = 1),
+            suggest = Want("San Francisco first", At.sf.at, 8.0, top = 1)),
         // Kinds of place and a brand. Google's autocomplete lists searches for a kind of place, with
         // a place row at most, so only the Enter search has a wanted place.
         Case("category-pizza", "pizza", At.davis,

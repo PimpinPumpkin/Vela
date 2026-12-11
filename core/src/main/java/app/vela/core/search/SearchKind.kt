@@ -73,7 +73,7 @@ object SearchKind {
 
     /** Words that describe a business and also name areas and streets ([PlaceNames.GENERIC] holds
      *  them for names like "Bay Area Pizza"). A query made only of these is a place's name. */
-    private val AREA_WORDS = setOf(
+    internal val AREA_WORDS = setOf(
         "north", "south", "east", "west", "central", "downtown", "uptown", "midtown", "metro", "city",
         "county", "district", "state", "national", "union", "park", "square", "plaza", "commons",
         "garden", "gardens", "grove", "village", "heights", "hills", "valley", "lake", "river", "bay",

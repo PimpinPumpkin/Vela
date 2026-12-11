@@ -4,7 +4,7 @@ name: Google health
 # repo's calibration.json (GoogleHealthProbeTest), and (2) whether the Chrome version Vela claims is
 # still current and the Cronet pin within a major of it (scripts/check-chrome-ua.py). Mondays, on
 # their own schedule before the 16:00 stable promotion: (3) the search spot checks, typed queries
-# from fixture views through the suggestions and the Enter search (SearchSpotCheckTest), about 175
+# from fixture views through the suggestions and the Enter search (SearchSpotCheckTest), about 215
 # requests. A manual run does all three. A failed run mails the maintainer, which is the alert.
 # Google refusing a datacenter IP outright is reported as BLOCKED and is a warning, not a failure:
 # it says nothing about the calibration or the search. Nothing here publishes anything.

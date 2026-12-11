@@ -6510,12 +6510,22 @@ when the feature ids match. Two requests at most.
   autocomplete mixes the same number on streets abroad into its rows (two of four from a view
   over Paris, 2026-10-10), and a `gl` country code makes no difference to that.
 - Google fills the autocomplete's place rows (four for a chain) from around the requesting
-  address when the window holds fewer branches than that, and Vela keeps Google's order. A
-  chain with no branch in a Davis window of 6 to 60 km listed branches from the requester's own
-  area first, ahead of Sacramento's, and a London window listed the same ones after its one
-  London branch (2026-12-11, `SearchSpotCheckTest` case `chain-none-in-town`). A phone whose
-  address is placed near it sees local rows; one whose address is placed elsewhere (a VPN, a
-  carrier gateway) sees that area's.
+  address when the window holds fewer branches than that: a phone behind a VPN or a far carrier
+  gateway sees that area's. "olive garden" over a Davis window of 6 to 60 km listed three
+  branches far from every fixture, then Sacramento's (2026-12-11, `SearchSpotCheckTest` case
+  `chain-none-in-town`). Every place row carries a location, so `SuggestNearFirst` (switch
+  `suggestNearFirst`) puts a chain's branches near the view first: within `suggestNearKm` (80 km)
+  of the view's center, or `suggestNearSpans` (1) window heights when that is more. A chain is a
+  normalized name (`PlaceNames.normalized`) two or more place rows carry. Its rows are those of
+  that name and those that add only describing words (`PlaceNames.Match.VARIANT`, "Starbucks
+  Coffee Company" to "Starbucks"), none of them an area or street word ("Starbucks Plaza" is not
+  one). They are reordered within the slots they hold, near before far, Google's order kept within
+  each. Rows of other names never move, so a far city typed by name stays ahead of a nearer
+  business that shares a word with it. Query rows are a list of their own and stay as they are.
+  Nothing moves when the query names its place: "near|in|around <place>", a house address, or a
+  trailing town that is a row's address town (`TrailingTown`, with its dials; the switch
+  `trailingTown` does not apply here). The rule runs inside `MapDataSource.suggest`, so the
+  phone's suggestions, the car's search and every other caller get it.
 - Local suggestions (recent queries and places, saved and list places, opted-in contacts) are
   computed synchronously per keystroke and are all that shows offline. Contacts load into
   memory once. They dedupe against network rows by name plus coarse location, and by feature id.
@@ -11730,7 +11740,7 @@ a number is the compiled default.
 #### Daily health check
 
 `.github/workflows/google-health.yml` runs the probe and the Chrome check daily at 14:20 UTC, the
-search spot checks (`search-spots`, about 175 requests) Mondays at 14:50 UTC before the stable
+search spot checks (`search-spots`, about 215 requests) Mondays at 14:50 UTC before the stable
 promotion, and all three on dispatch. A failed scheduled run mails the maintainer. Nothing is
 posted.
 
@@ -11748,7 +11758,7 @@ posted.
   (`vela.cronetVersion`) is more than one major behind the claimed major. A pin ahead of the
   claim passes. The check reads main, so a pin that has moved on canary counts once canary
   reaches main.
-- `SearchSpotCheckTest` (job `search-spots`) types each of its 46 cases from a fixture view
+- `SearchSpotCheckTest` (job `search-spots`) types each of its 49 cases from a fixture view
   (Davis, Sacramento, San Francisco, DC, London, Tokyo) through both search paths: the
   autocomplete (`GoogleMapsDataSource.suggest`) and the Enter search (`search`, with the nearby
   page, the ranking and other locations), with the window and words the map screen hands them (an
@@ -11756,8 +11766,9 @@ posted.
   chain with a place name in both orders, a chain alone, kinds of place, a brand, full and partial
   addresses, an address with its city, cross streets, landmarks and a campus, postal and airport
   codes, misspellings, a name with digits, another fixture city named in the query (also as its
-  last words), names that end in a town's word ("burger king", "uc davis" from Sacramento), and 2
-  to 4 letter prefixes (typed only).
+  last words), names that end in a town's word ("burger king", "uc davis" from Sacramento), a
+  chain with no branch in the window, a far city typed by name, and 2 to 4 letter prefixes (typed
+  only).
 - A case is `MISS` when its wanted place (a name pattern, or a house number and street, within a
   distance of a point) is not in the top rows of either path, when the autocomplete's first place
   is more than 30 km (`PARITY_KM`) from the Enter search's first result, or when either first row
@@ -11769,7 +11780,7 @@ posted.
   address or distances: the autocomplete fills rows from around the requesting address (5.6,
   Suggestions and addresses), and a few distances would place it.
 - Every request starts at least 5 s after the one before (`LiveGoogle.Pace`), on a runner too: a
-  run is about 175 requests and 16 minutes. A refused case waits out the 60 s refusal hold
+  run is about 215 requests and 20 minutes. A refused case waits out the 60 s refusal hold
   and asks once more. A failed reply (Google can answer a whole session with HTTP 400, and the
   core starts a new session at most every 10 minutes, 3.6) starts a new session and asks once
   more. Failed again, the case is `BLOCKED`, and after three such cases in a row the rest are not
@@ -12051,6 +12062,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |
 | `suggestMinChars` | 2 | 2 to 5 | remote+adb | `MapAskDials.kt` | autocomplete is asked from this many characters; local matches still start at 2 |
+| `suggestNearFirst` | 1 | switch | remote+adb | `SuggestNearFirst.kt` | a chain's autocomplete rows near the view lead its far ones (5.6, Suggestions and addresses); 0 keeps Google's order |
+| `suggestNearKm` | 80 (`SuggestNearFirst.NEAR_KM`) | 10 to 1000 | remote+adb | `SuggestNearFirst.kt` | km from the view's center an autocomplete row is near |
+| `suggestNearSpans` | 1 (`SuggestNearFirst.NEAR_SPANS`) | 0 to 5 | remote+adb | `SuggestNearFirst.kt` | window heights from the view's center a row is also near, when that is more than `suggestNearKm` |
 | `synthThreads` | 2 | 1 to 4 | adb-only | `PiperSynth.kt` | speech synthesis threads; read at engine load |
 | `takeoutGapMs` | 400 | 250 to 5000 | remote+adb | `MapAskDials.kt` | gap between two Google lookups of a Takeout import |
 | `tileGoogleKeepClearM` | 150 (`LineNamer.GOOGLE_KEEP_CLEAR_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters from every other step of the tiles such a keep must be |

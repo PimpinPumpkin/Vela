@@ -125,10 +125,17 @@ streets abroad. For a bare number Vela keeps only the rows within `SUGGEST_NEAR_
 bias point when there are any.
 
 The window is not the only bias. When it holds fewer branches of a chain than the four place
-rows Google lists, Google fills the rest from around the phone's internet address, and Vela keeps
-Google's order. On a phone whose address is placed nearby those rows are local. Behind a VPN or a
-far carrier gateway, "olive garden" typed in Davis, which has none, lists that far area's
-branches before Sacramento's.
+rows Google lists, Google fills the rest from around the phone's internet address, ahead of the
+nearest branch. Behind a VPN or a far carrier gateway, "olive garden" typed in Davis, which has
+none, came back with that far area's branches before Sacramento's. Every place row carries its
+location, so `SuggestNearFirst` puts a chain's rows within `suggestNearKm` (80 km) of the view, or
+one window height when that is more, ahead of its far ones. A chain is a name two or more rows
+carry, with the rows that only add describing words ("Starbucks Coffee Company" beside
+"Starbucks"). Its rows trade places among the slots they already hold, and Google's order stays
+within the near and within the far. Rows of other names do not move, so "san francisco" typed
+from Davis keeps the city ahead of a nearer business with those words in its name. When the query
+names its place ("starbucks near davis", an address, or "starbucks davis" whose rows are in
+Davis) Google's order stands. The switch is `suggestNearFirst`.
 
 A suggestion with a location is a place row. One without is a query row ("Starbucks", "cvs
 pharmacy hours"), and tapping it runs that text as a search. So is a row Google marks as a
@@ -780,12 +787,13 @@ autocomplete's first place is far from the Enter search's first result, or when 
 is in another state. The queries cover chains with and without a place name in either order,
 kinds of place, a brand, addresses whole and partial, cross streets, landmarks, postal and airport
 codes, misspellings, digits, another fixture city named in the query (also as its last words),
-names that end in a town's word and short prefixes. With the
+names that end in a town's word, a chain with no branch in the window, a far city typed by
+name, and short prefixes. With the
 autocomplete's cursor held at the fifth character, two of its seven longer queries miss. A case
 whose miss is Google's own answer is marked known with the reason, and reports without failing.
 A row far from every fixture is printed without its name or distance, since it came from around
-the address that asked. Every request waits 5 s after the last, so a run of 46 cases takes about
-16 minutes. It runs Mondays in the Google health workflow, before the stable promotion, where a refusal is only a warning
+the address that asked. Every request waits 5 s after the last, so a run of 49 cases takes about
+20 minutes. It runs Mondays in the Google health workflow, before the stable promotion, where a refusal is only a warning
 ([SPEC 11, Daily health check](../../SPEC.md#daily-health-check)), and locally with
 `-DvelaSpot=true`. The map screen's own steps (the on-device address hits, the extra search for a
 house address the autocomplete missed) are not run here either.
