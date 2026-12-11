@@ -172,6 +172,43 @@ class TransitousTest {
         assertEquals(listOf(2), board.lines.map { it.upcoming.size })
     }
 
+    // Prague's main station in two feeds (PID and the national timetable, CZPTT) and Vienna's in
+    // two, as their merged boards listed them (issue #1114): each run once, the shorter line name.
+    @Test
+    fun `a run two feeds list is one row, unless the twins dial is 0`() {
+        fun at(feedStop: String, route: String, headsign: String, iso: String, live: Boolean = false) =
+            st(route, headsign, iso, realtime = live, mode = "REGIONAL_RAIL").let { it.copy(place = it.place.copy(stopId = feedStop)) }
+        val pid = "cz-PID_U142Z301"
+        val czptt = "cz-CZPTT_czptt:stop:CZ:57076:platform:26b"
+        val times = listOf(
+            at(pid, "S9 (Os 9129)", "Říčany", "2026-01-01T11:01:00Z"),
+            at(czptt, "S9", "Říčany", "2026-01-01T11:01:00Z"),
+            at(pid, "R9 (R 981)", "Brno hlavní nádraží", "2026-01-01T11:05:00Z"),
+            at(czptt, "R9", "Brno hl.n.", "2026-01-01T11:05:00Z", live = true),
+            // One train, two destinations: the train number decides.
+            at(pid, "Ex1 (EC 143)", "Čadca", "2026-01-01T11:10:00Z"),
+            at(czptt, "EC 143", "Žilina", "2026-01-01T11:10:00Z"),
+            at("at-oebb_1", "EC 203", "Wien Westbahnhof", "2026-01-01T11:12:00Z"),
+            at("hu-mav_1", "IC 203 Danubius", "Wien Westbahnhof", "2026-01-01T11:12:00Z"),
+            // Another line in the same minute, and one feed's two runs in one minute, stay.
+            at(czptt, "S7", "Beroun", "2026-01-01T11:01:00Z"),
+            at(pid, "S9 (Os 9131)", "Benešov u Prahy", "2026-01-01T11:20:00Z"),
+            at(pid, "S9 (Os 9133)", "Benešov u Prahy", "2026-01-01T11:20:00Z"),
+        )
+        val board = Transitous.buildBoard(times, null, nowMs = 0, twins = true)!!
+        val rows = board.lines.flatMap { l -> l.upcoming.map { l.label to it.clockText } }
+        assertEquals(7, rows.size)
+        assertEquals(setOf("S9", "R9", "EC 143", "EC 203", "S7", "S9 (Os 9131)", "S9 (Os 9133)"), board.lines.map { it.label }.toSet())
+        // The live copy wins over the shorter name.
+        assertTrue(board.lines.single { it.label == "R9" }.upcoming.single().realtime)
+        assertEquals(11, Transitous.buildBoard(times, null, nowMs = 0, twins = false)!!.lines.sumOf { it.upcoming.size })
+        // On unless the dial says 0.
+        assertTrue(app.vela.core.data.OpenServiceDials.departureTwins(app.vela.core.config.Calibration.DEFAULT))
+        assertTrue(Transitous.sameLine("S9", "S9 (Os 9129)"))
+        assertTrue(!Transitous.sameLine("S9", "S7"))
+        assertTrue(!Transitous.sameDestination("Beroun", "Říčany"))
+    }
+
     @Test
     fun `iso parse and clock text`() {
         val epoch = Transitous.parseIso("2026-01-01T20:26:00Z")!!

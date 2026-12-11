@@ -6,6 +6,7 @@ import app.vela.core.model.TravelMode
 import app.vela.core.nav.SavedRoutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,6 +68,22 @@ class SavedRoutesTest {
             stops = listOf(app.vela.core.model.SavedStop("A", 38.55, -121.74)))
         assertTrue(run.isRun)
         assertFalse(SavedRoutes.matches(run, p(0.0, 0.0), p(0.02, 0.0), TravelMode.DRIVE))
+    }
+
+    @Test fun aRoutePlannedFromAPlaceOpensFromThatPlace() {
+        val r = SavedRoute("c", "Commute", "DRIVE", 38.5449, -121.7405, 38.5816, -121.4944, "Sacramento", "", 0,
+            originLabel = "Davis")
+        val start = SavedRoutes.startOf(r)!!
+        assertEquals("Davis", start.name)
+        assertEquals(LatLng(38.5449, -121.7405), start.location)
+        // Opened from the saved start, the route is offered for its own trip.
+        assertTrue(SavedRoutes.matches(r, start.location, r.dest, TravelMode.DRIVE))
+    }
+
+    @Test fun aRoutePlannedFromYourLocationOpensFromWhereYouAre() {
+        val r = SavedRoute("d", "Route to Sacramento", "DRIVE", 38.5449, -121.7405, 38.5816, -121.4944, "Sacramento", "", 0)
+        assertNull(SavedRoutes.startOf(r))
+        assertNull(SavedRoutes.startOf(r.copy(originLabel = "  ")))
     }
 
     @Test fun aDriveThatLeftThePlannedRouteIsOffered() {

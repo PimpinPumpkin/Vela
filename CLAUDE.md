@@ -25,6 +25,22 @@ A change to behavior updates the docs it touches in the same commit:
   until it has.
 - This file: only for a new rule or trap.
 
+`scripts/check-docs.sh [range]` checks this. A commit that changes `app/src/main/` or
+`core/src/main/` must also change `SPEC.md`, `FEATURES.md`, `README.md`, `ROADMAP.md`,
+`PRIVACY.md` or a Markdown file under `docs/`. Tests, translations and files a tool writes are not
+code to it, and a commit whose subject starts with `Docs:` is skipped. A change no reader of the
+docs could notice (a refactor, a log line, a crash fix the docs already describe) says so on a
+line of its own in the commit body:
+
+```
+Docs: none (refactor)
+```
+
+The pre-push hook runs it on the range being pushed, and the Location guard workflow fails a push
+that misses. A pull request gets a warning per commit instead. Add the docs before it lands: a docs
+commit on the pull request that the squash merge folds in, or the `Docs: none` line in the squash
+message. A cherry-picked commit is amended the same way.
+
 A new doc file is not published until it is in `PAGES` in `scripts/build-docs-site.py` and in
 the nav in `site/mkdocs.yml`. Run `python3 scripts/build-docs-site.py --strict` before pushing
 a docs change.
@@ -320,6 +336,10 @@ signed file the app fetches at launch (SPEC 11).
 - `Locale("zh-TW")` makes a bogus language. Use `Locale.forLanguageTag`.
 - Read the device locale from `Resources.getSystem()`. `Locale.getDefault()` is the in-app
   language once `AppLocale.wrap` has run.
+- `createConfigurationContext` takes an override: a `Configuration()` with only the fields to
+  change. A full copy holds the window size, density and orientation the Activity was created
+  with for its whole life (it handles rotation and picture-in-picture itself), and a context made
+  from another configuration context drops the first one's override.
 - The 12 or 24 hour clock is a device setting, not the locale. Use `Clock24` / `ClockFormat`.
 - `InputStream.readNBytes` is API 33. minSdk is 26.
 - An early `return@forEachIndexed` inside a composable lambda can crash the Compose compiler.
@@ -576,6 +596,10 @@ signed file the app fetches at launch (SPEC 11).
 - A string for a feature still behind a switch is not `translatable="false"`. That flag is
   for the app name and the map credits.
 - A count that can be 1 is a `<plurals>` with the right categories per language.
+- Text made away from the screen reads `AppLocale.appResources`, which a language change replaces.
+  A service's own context is in the phone's language and the car context in the head unit's: a
+  new Service overrides `getResources` with it, and car text goes through `CarContext.appString`.
+  `AppTextLanguageTest` checks both.
 - Names, addresses and reviews are data and are never translated.
 - Text that decides something (open or closed, transit categories, review page labels) is
   matched against per-language word tables that calibration can replace. When a language
@@ -598,7 +622,7 @@ signed file the app fetches at launch (SPEC 11).
 - A fixed time of day for transit and opening hours: `setprop debug.vela.tune.demoClock 720`
   (minutes after midnight). Clear it afterward.
 - Any tuning dial (SPEC 11.5 lists them): `setprop debug.vela.tune.<key> <n>`.
-- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward.
+- Drive Vela or make it speak mid-drive from adb or another agent, over wireless debugging too: `setprop debug.vela.tune.devCommands 1`, then `scripts/dev-command.sh help` (SPEC 14.2, Developer commands). Clear the property afterward. `scripts/devtools-mcp.py` gives an agent the same commands, the dials, Gearslip's debug commands and the car screen as MCP tools.
 - A route without the map matcher (tile names, the nudged line): `setprop debug.vela.tune.noMatch 1`,
   then restart the app. `VelaDirections` logs how each stretch was named and the meters nudged.
 - Low-memory path: `setprop debug.vela.lowram true`.

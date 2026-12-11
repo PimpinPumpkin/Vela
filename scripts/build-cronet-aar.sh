@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs Chromium's own prebuilt Cronet for one Chrome for Android version into a single AAR the app
 # builds against (app/libs/cronet-<version>.aar, gitignored; CI fetches it from the `cronet-runtime`
-# infra release, .github/workflows/cronet-runtime.yml publishes it).
+# infra release, .github/workflows/cronet-build.yml publishes it).
 #
 # The files come from the public `chromium-cronet` bucket that Chromium's official Cronet builders
 # upload to for every version (https://storage.googleapis.com/chromium-cronet/android/<v>/Release/
@@ -56,6 +56,7 @@ cat >> aar/proguard.txt <<'EOF'
 # than the app's compile SDK that Cronet only calls on devices that have it.
 -dontwarn javax.annotation.**
 -dontwarn android.app.privatecompute.**
+-dontwarn android.net.http.FinishedRequestTimings
 EOF
 cp LICENSE aar/LICENSE
 : > aar/R.txt

@@ -32,9 +32,10 @@ downloaded. With Google turned off it searches open data. While a route is up, t
 search field search along it.
 
 With nothing typed, the search page shows Home and Work, the routes and places you pinned, then
-your recent searches and places, newest first. Rows for typed text show only while the box holds
-some. Pins are off by default. The bookmark button's sheet lists everything you
-saved, each row with a pin toggle.
+your recent searches and places, newest first. Picking a start, a stop or a destination puts
+Choose on map above them, and a start also Your location. Rows for typed text show only while the
+box holds some. Pins are off by default. The bookmark button's sheet lists everything you saved,
+each row with a pin toggle.
 
 ## Where the data comes from
 
@@ -108,7 +109,9 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md#56-search-and
    runs: the search endpoint, Photon and the on-device geocoder, merged. When Google refused
    the autocomplete or the search, the open search takes the search endpoint's place.
 
-A reply that lands after the text changed is dropped.
+A reply that lands after the text changed is dropped, and a search of any kind (Enter, a pasted
+link or coordinate) cancels the autocomplete still out, so it cannot fill the rows of a query
+already answered.
 
 #### The autocomplete
 
@@ -209,8 +212,11 @@ cursor at the end.
 `search()` biases to the viewport center, or to your position before the map has one. The text
 first goes to the intent parser (below). If that declines, `runSearch` checks three shapes
 before searching. A pasted Google Maps address, such as a place or a trip planned on a desktop,
-opens the way the same link opens from another app. Pasted coordinates drop a pin. A pasted Google Maps share link opens the place it
-points to, imports a shared list as results with a Save offer, or imports a My Maps custom map.
+opens the way the same link opens from another app. Pasted coordinates drop a pin: two numbers
+with decimal points and a comma or spaces between them, optionally followed by a name in
+parentheses ("38.5449, -121.7405", "38.5449 -121.7405 (Davis)"). A pasted Google Maps share link
+opens the place it points to, imports a shared list as results with a Save offer, or imports a
+My Maps custom map.
 With Google off, list and custom map imports are refused, and a short link is resolved only
 while "Open shared Google Maps links" is on.
 
@@ -261,10 +267,12 @@ Google sometimes refuses a client it takes for a bot: HTTP 429, or a reply that 
 ask again. The open search answers, as with Google off, then the on-device search, and a card
 says Google is not answering searches right now. For the next `searchRefusalHoldS` (60 s) every
 search, suggestion and next page goes straight there without asking Google, so typing does not
-add to the count that got the phone refused. An empty answer from Google is not a refusal and
-still reads "No results". The open search gets 6 s there (`openSearchWaitMs`); a slow or dead
-Photon no longer holds the list for the shared client's 12 s. Vela's own places count there only
-around the point searched, a name as a kind of place, and so do the open search's hits for a kind
+add to the count that got the phone refused. A refused "More results" keeps its row, adds nothing
+and says Google is not answering. An empty answer from Google is not a refusal and still reads "No
+results". HTTP 400 is not a refusal either: Vela starts a new Google session and asks once more
+([chapter 7](07-talking-to-google.md)). The open search gets 6 s there (`openSearchWaitMs`), so a
+slow or dead Photon cannot hold the list for the shared client's 12 s. Vela's own places count
+there only around the point searched, a name as a kind of place, and so do the open search's hits for a kind
 of place, so a downloaded region or a town across the country does not answer. The car's search
 answers a refused or failed search the same way
 ([chapter 10](10-android-auto.md)). The rules are in
@@ -312,8 +320,29 @@ words that only describe a business count ("coffee", "thai food", "pizza near sa
 ("Olive Garden"), a town, anything with a digit, and words that only name an area or a street
 ("Union Square", "Park Avenue") do not, so a restaurant typed by name still shows when it is
 closed. The search is asked once, as "pizza open now near sacramento", and the list opens with the
-chip on. Tapping the chip off shows every result for that search. When nothing is open, the plain
-search runs with the chip off and a toast says so. SPEC 5.6 has the rules.
+chip on. Tapping the chip off shows every result for that search, and it stays off when a place
+is opened and closed. "Search this area" keeps the chip on. When nothing is open, the plain
+search runs with the chip off and a toast says so. While Google is refusing searches the chip only
+filters. SPEC 5.6 has the rules.
+
+Settings > Search > "Include places opening soon" (off by default) makes the chip also keep a
+closed place that opens within the next 30 minutes (`OpenSoon`, the `openSoonMin` dial). The status
+text says whether a place is open, read through the word tables. The weekly hours say when it opens:
+English lines and the lines of Vela's own places parse. Google's hours in another language do not,
+so there the time in the status text ("Fermé · Ouvre à 07:00") counts when today's hours line, the
+first of the seven Google sends, holds it. A status with a word after its time names another day
+("Opens 7 AM Tue") and never counts. A place with no status and no hours is left out, as before.
+
+With it on, the Open now default asks Google's plain words and filters that answer itself, in the
+search's order. On "coffee" at Davis, 57 of 60 results carried a status and hours, and at 6:45 AM
+38 of the 58 places passed where 28 were open. When fewer than 10 pass (`openSoonFew`; at Davis 11 passed
+at 9 PM and 7 at 10:30 PM), Google's open now answer is asked too. Its places inside the view a
+"Search this area" kept join the list, and the two are listed nearest first by the distances both
+carry from where they were ranked, the town for "pizza near sacramento". Turning the chip off and
+on again asks Google's open now answer at most once per search, and its places then follow the
+list, which may be a name's in Google's order. Offline and with Google off the default leaves the
+chip off: Overture's places carry no hours, so the filter would hide every place known only from
+Overture. The chip there still filters by hand.
 
 ### Other locations of a business
 
@@ -413,7 +442,8 @@ like" means an equal Kölner Phonetik code (`core/search/SoundsLike`). The stree
 the map tiles already loaded, from the street tiles around the search center (read while you
 speak, so a map zoomed out to the whole town still knows its small streets), and from downloaded
 regions. A match needs a code of five digits or more and one clear winner, or nothing is changed.
-The rules are in [SPEC section 9.3](../../SPEC.md#93-dictation).
+It runs for app languages written in Latin script; the others get no rewrite. The rules are in
+[SPEC section 9.3](../../SPEC.md#93-dictation).
 
 Guards:
 
@@ -450,7 +480,9 @@ Places come from two sources, ranked together by `OfflineRank`:
 
 - `OfflinePoiStore.search` reads the area-save index and every installed place pack. It matches
   the whole phrase and, for several words, each word of three letters or more, against name and
-  category, and the whole phrase against the address. Category words expand to the
+  category, and the whole phrase against the address. A typed street address is split into its
+  street's own name words only, not its number, type, direction or town, so "Ave" does not match
+  every tavern near the view. Category words expand to the
   OpenStreetMap values stored ("gas" is `Fuel`, "coffee" is `Cafe`). A query that is itself a
   category ("Gas station") is not split, because "station" matched every charging station. Names
   compare with accents folded, apostrophes and periods dropped and hyphens as spaces
@@ -510,7 +542,9 @@ With Settings > Privacy > "Use Vela without Google" on, the data source never ca
   is read from the download or, with none there, streamed from the release host by HTTP range
   requests (`PmtilesReader.Archive.http`), up to `MAX_RINGS_STREAMED` (8 rings, about 2 km). In
   a Delaware downtown, "Restaurants" returned 79 matches from 5 requests and 265 KB in under a
-  second the first time, and from 3 requests in 84 ms once the directory was cached.
+  second the first time, and from 3 requests in 84 ms once the directory was cached. Its rows
+  keep to `OfflineRank.CATEGORY_MAX_M` (100 km) of the search point, or half the view when that is
+  wider, names included, so a downloaded region across the country does not answer.
 - A category query is answered by Vela's data alone when it finds anything. So is a name it
   finds near the view: within the view's height of its center, at least `GOOGLE_FREE_NEAR_M`
   (3 km) and at most `GOOGLE_FREE_NEAR_CAP_M` (25 km). Asking Photon as well took most of ten
@@ -530,9 +564,10 @@ Photon knows names and addresses, not categories. Categories come from Vela's da
 A link that asks for directions opens the route chooser on its destination. `MapLinkParser`
 reads four shapes: `maps?saddr=..&daddr=..` (the last of several places is the destination),
 `maps/dir/?api=1&destination=..&origin=..&travelmode=..`, `maps/dir/A/B/`, and the
-`google.navigation:` intent. A coordinate becomes a pin with its address looked up. A name runs
-a search and takes the top hit. The link's travel mode applies to that trip only. A start within
-150 m of you, "Current Location" or a blank start means from here.
+`google.navigation:` intent. A coordinate, with a comma or a space between its numbers, becomes
+a pin with its address looked up. A name runs a search and takes the top hit. The link's travel
+mode applies to that trip only. A start within 150 m of you, "Current Location" or a blank start
+means from here.
 
 A Street View link opens Vela's own Street View at that spot, on the panorama the link names
 when it names one, facing the way the link looks. Google's web map, its documented
@@ -565,11 +600,20 @@ nothing last ("Choose a start" or "Start where I am"). The card keeps one line, 
 found", with "Fix" to open the dialog again. A destination that finds nothing has no trip to show, so
 the chooser closes and the status says which name failed.
 
-A plain location link (a `geo:` link, a shared place) shows the place. Settings > Navigation >
+A plain location link (a `geo:` link, a shared place) shows the place. A link that gives a name
+at a point searches the name there and opens the result of that exact name within 100 m of the
+point, so a chain's other branches stay in the list behind it. When no result is within 50 km of
+the point, the point itself opens under the link's name, since the one hit was a namesake far
+away. A kind of place named at a point ("cafe") lists what is close by. Settings > Navigation >
 "Links from other apps" changes that. "Open directions" sends location links to the route
 chooser too. "Start navigation" starts the drive for both kinds once a route exists, after the
 same checks the Start button makes (precise location, the notification permission). It suits
 delivery apps that hand over one stop after another.
+
+Text shared to Vela from another app's share sheet is read the same way: a Google Maps share link
+in it imports or opens as if pasted, another map link opens as a link, and anything else, an
+address or a name, is searched. A link or share that would open the map inside the sending app's
+window is handed to Vela's own window instead.
 
 On Android 12 and up a Google Maps web link reaches Vela only after its address is added on
 Vela's Open by default page, because only Google can prove it owns Google's addresses. Settings >
@@ -577,6 +621,22 @@ Privacy > Google Maps links shows whether none, some or all of the addresses are
 opens that page. Android gives each address to one app. Google Maps, or the Google app, keeps
 the addresses it is verified for while its own "Open supported links" is on, so the row says to
 turn that off first ([SPEC 5.6](../../SPEC.md#56-search-and-results)).
+
+### Shared lists and custom maps
+
+A shared Google Maps list link, pasted into the box or opened from another app, is read with no
+account: the link resolves to the list's id, and one request returns the list's title and
+places, each with the owner's note ([SPEC 3.5](../../SPEC.md#35-shared-list-import)). A Google My
+Maps link (`/maps/d/...?mid=`) fetches the map's KML and its public viewer page. Its pins come
+with their colors, icons and up to 12 photos, its lines and areas are drawn on the map, and each
+folder is a layer that a Layers chip can hide. A layer that is one line through 2 to 12 points
+gets a row that routes through those points as a trip. An import stops at 2,000 places and 500
+shapes.
+
+Either one shows as results under the list's title with a Save offer, and nothing is stored until
+Save is tapped. Saving the same list or map again refreshes the list it made, keeping the name,
+icon and color set on it. Both need Google: with "Use Vela without Google" on they are refused
+([SPEC 5.6, Google My Maps](../../SPEC.md#google-my-maps)).
 
 ### Search along a route
 
@@ -609,7 +669,8 @@ search field call `searchAlongRoute`:
   come from the same router, so its free-flow speeds cancel. The place is compared with the
   stretch of the route it sits on, since the router's own road to the destination may not be the
   road the route takes. The distance becomes the road distance from the car. The list goes least
-  detour first, in whole minutes, then better rated, then nearer. A row says "On the way" under 30
+  detour first, in whole minutes, then better rated, then nearer. A place the router cannot reach,
+  and any past the first 30, follows the priced ones in travel order. A row says "On the way" under 30
   seconds and "+N min" above. The search waits 3 seconds for the router, and that wait ends on
   time even when the router is slow to answer. With no answer the list stays in travel order,
   without the detour.
@@ -634,7 +695,7 @@ in-nav search puts Gas and EV charging first (`forDrive`).
 
 Settings > Search > Quick search buttons changes which show and in what order, everywhere at
 once: a switch per chip and a handle to drag it up or down, with Reset to default. The choice is
-stored by the chip's English query (`QuickChipsPref`), so it survives a language change and an
+stored by the chip's fixed English key (`QuickChipsPref`), so it survives a language change and an
 update that adds a chip, which lands at the end of a saved order and in its own place when only
 the switches were changed. On the map the row ends with a More chip that
 lists every chip, the switched-off ones included, and a pick runs that search. A chip switched
@@ -643,7 +704,10 @@ off still works when its words are typed. Custom chips of the user's own are not
 
 Each chip sends a fixed English query, which Google understands in any locale and the offline
 store expands. Only the label is translated. The fuel chip sends "Petrol station" in regions
-whose English says petrol. Bars is removed while "Hide adult categories" is on, since that
+whose English says petrol. The Groceries chip sends "Grocery store", Google's category name, and
+keeps "Groceries" as its stored key: Google ranks the word "Groceries" across the town whatever
+the map shows, and a store a block away can be on none of the pages, while "Grocery store" is
+ranked around the view. Bars is removed while "Hide adult categories" is on, since that
 filter would empty it. A new chip's query must be one the offline store can expand, or the chip
 finds nothing offline.
 
@@ -657,9 +721,11 @@ does:
 - While typing, after a 300 ms pause, it asks the autocomplete over a 20 km window around the
   car's last known position. An empty answer runs the full search.
 - A submit, or a tap on a query row, runs the full search. Only a submit shows the spinner.
-- With no signal, or when both return nothing, it reads the downloaded packs: a typed address
-  first, then places. The car service opens the packs itself, because a session started from
-  the car never runs the phone's view model.
+- When Google refuses or fails, or there is no signal, it answers from open map data the way the
+  phone does (`CarOpenSearch`: Vela's own places, then the open search for a far name), and a row
+  says so. When Google answers with nothing, it reads the downloaded packs: a typed address first,
+  then places within 100 km of the car. The car service opens the packs itself, because a session
+  started from the car never runs the phone's view model.
 - Up to two matching contacts lead when contacts search is on. Six rows show in total. Tapping a
   result previews a route to it.
 
@@ -684,6 +750,12 @@ It writes `core/build/search-parity.md` with both lists side by side. It runs on
 answers move. The map screen's own steps (the geocoded address row, a name match near the user
 replacing a far view) are not run.
 
+Two adb dials try the other paths on a phone that is online. `setprop debug.vela.tune.offline 1`
+sends every search down the offline path, and the `VelaOffline` log line counts the places and
+addresses that answered. `setprop debug.vela.tune.searchRefusalSim` with 1, 2 or 3 answers
+Google's search and autocomplete with HTTP 429, the sorry page or the consent wall, and sends
+nothing, so the open-data answer and its card can be seen. Clear both afterward.
+
 ## Limits
 
 - Photon receives address-shaped typing even when Google answers. Its request starts in
@@ -694,7 +766,8 @@ replacing a far view) are not run.
 - The on-device search that runs after a failed online search is thinner than the offline path.
   It has no address fill and no "businesses at this address" step.
 - Search along a route reaches about 200 km ahead. Farther places come when you search again
-  from closer. It has no offline path and reports that the search failed.
+  from closer. It has no offline path and no open-data answer: offline, or while Google refuses
+  searches, it reports that the search failed.
 - With Google off and no download, a category search reads about 2 km of places around the
   search point. Farther places come only from an installed place pack.
 - The detour of a place along a route uses the open router's free-flow times, with no traffic.

@@ -340,6 +340,61 @@ class CarLiveMathTest {
         assertArrayEquals(intArrayOf(0, 0, 800, 480), CarLiveMath.cornerArea(null, null, 800, 480))
     }
 
+    /** The room a drive's arrow row leaves under the arrow for the road pill, at overlay scale [k]. */
+    private fun pillRoom(k: Float, puckScale: Float = 1f): Double =
+        Math.round(CarMapRenderer.PUCK_PX * k * puckScale) / 2.0 +
+            (CarMapRenderer.PILL_GAP + CarMapRenderer.PILL_H + CarMapRenderer.PILL_LOW) * k
+
+    @Test fun `the arrow keeps its row with no pill and where the pill already fits under it`() {
+        assertEquals(412 * CarMapRenderer.PUCK_DOWN, CarLiveMath.puckRowY(0.0, 412.0, 412.0, 0.0), 1e-9)
+        // Gearslip's 1280 by 720 at 160 dpi: the visible area is 652 px tall.
+        val k = CarScale.of(1280, 720, 160)
+        assertEquals(652 * CarMapRenderer.PUCK_DOWN, CarLiveMath.puckRowY(0.0, 652.0, 652.0, pillRoom(k)), 1e-9)
+    }
+
+    @Test fun `on a short map the arrow rises just enough for the pill, and no higher than PUCK_DOWN_MIN`() {
+        // Gearslip's 800 by 480 at 160 dpi: the visible area is 412 px tall, and 0.86 leaves 58 px.
+        val k = CarScale.of(800, 480, 160)
+        val row = CarLiveMath.puckRowY(0.0, 412.0, 412.0, pillRoom(k))
+        assertEquals(412 - pillRoom(k), row, 1e-9)
+        assertTrue(row > 412 * CarMapRenderer.PUCK_DOWN_MIN && row < 412 * CarMapRenderer.PUCK_DOWN)
+        // The XL arrow would have to go above 0.80 there: it keeps its row, and the pill goes beside.
+        assertEquals(412 * CarMapRenderer.PUCK_DOWN, CarLiveMath.puckRowY(0.0, 412.0, 412.0, pillRoom(k, 1.5f)), 1e-9)
+        // The row is measured in the visible area, the room to the corner area's bottom.
+        assertEquals(420 - pillRoom(k), CarLiveMath.puckRowY(20.0, 432.0, 420.0, pillRoom(k)), 1e-9)
+    }
+
+    @Test fun `the pill sits level with the badge, drops under a low arrow, and gives up where it cannot clear it`() {
+        // Level: the arrow's square ends at 340, and the pill's top at 372 leaves the gap.
+        assertEquals(400f, CarLiveMath.pillUnderBottom(310f, 30f, 5f, 28f, 400f, 416f), 0f)
+        // Lower, just under the square.
+        assertEquals(410f, CarLiveMath.pillUnderBottom(347f, 30f, 5f, 28f, 400f, 416f), 1e-4f)
+        // Down to the low edge and no further.
+        assertEquals(416f, CarLiveMath.pillUnderBottom(353f, 30f, 5f, 28f, 400f, 416f), 1e-4f)
+        assertTrue(CarLiveMath.pillUnderBottom(354f, 30f, 5f, 28f, 400f, 416f).isNaN())
+    }
+
+    @Test fun `in a drive the road pill goes under the arrow at the four checked car sizes`() {
+        // Gearslip's visible areas on its preview: 800 by 480 at 160 dpi, 1280 by 720 at 160,
+        // 1920 by 720 at 240 and 720 by 825 at 120, each with the arrow centered over the pill.
+        for ((size, visBottom) in listOf(Triple(800, 480, 160) to 412.0, Triple(1280, 720, 160) to 652.0, Triple(1920, 720, 240) to 618.0, Triple(720, 825, 120) to 773.0)) {
+            val k = CarScale.of(size.first, size.second, size.third)
+            val half = Math.round(CarMapRenderer.PUCK_PX * k) / 2f
+            val row = CarLiveMath.puckRowY(0.0, visBottom, visBottom, pillRoom(k)).toFloat()
+            val bottom = CarLiveMath.pillUnderBottom(
+                row, half, CarMapRenderer.PILL_GAP * k, CarMapRenderer.PILL_H * k,
+                visBottom.toFloat() - CarMapRenderer.PILL_LEVEL * k, visBottom.toFloat() - CarMapRenderer.PILL_MIN * k,
+            )
+            assertFalse("$size: no room under the arrow", bottom.isNaN())
+            // An arrow drawn a pixel below its row keeps the pill under it.
+            val drift = CarLiveMath.pillUnderBottom(
+                row + 1f, half, CarMapRenderer.PILL_GAP * k, CarMapRenderer.PILL_H * k,
+                visBottom.toFloat() - CarMapRenderer.PILL_LEVEL * k, visBottom.toFloat() - CarMapRenderer.PILL_MIN * k,
+            )
+            assertFalse("$size: a pixel of drift moved the pill", drift.isNaN())
+        }
+    }
+
     @Test fun `a piece on the credit moves up off it, and one clear of it stays`() {
         val credit = floatArrayOf(280f, 732f, 370f, 750f)
         assertEquals(724f, CarLiveMath.clearOfCredit(300f, 710f, 400f, 745f, credit, 8f), 0f)

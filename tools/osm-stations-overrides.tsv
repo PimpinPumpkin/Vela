@@ -1,0 +1,13 @@
+# Fixes to OpenStreetMap's stations for the station tables (scripts/osm_stations.py, SPEC 8,
+# Stations from OSM). The bake of every region applies this file; a fix reaches phones with the
+# next bake of the region it touches. One action per line, fields separated by tabs, # starts a
+# comment. OSM ids are n<node>, w<way>, r<relation>; a stop id is Transitous's, feed tag included.
+#
+#   drop    <osm id>                   not a station, or a duplicate of one
+#   name    <osm id>    <name>         the name its icon shows
+#   join    <osm id>    <osm id>       one icon
+#   split   <osm id>                   an icon of its own, whatever stop area it shares
+#   pin     <stop id>   <osm id>       this Transitous stop (or every stop under this parent id)
+#                                      belongs to this station
+#
+# Fix the map itself first when OSM is wrong, and add a line here only for what OSM cannot say.

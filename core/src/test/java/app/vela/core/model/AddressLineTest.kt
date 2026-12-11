@@ -18,6 +18,24 @@ class AddressLineTest {
         assertFalse(hasHouseNumber(null))
     }
 
+    @Test fun `in a US or Canadian address the house number starts the street`() {
+        assertFalse(hasHouseNumber("California 113, Davis, CA"))
+        assertFalse(hasHouseNumber("CA 113, Davis, CA"))
+        assertFalse(hasHouseNumber("Highway 113, Davis, CA"))
+        assertFalse(hasHouseNumber("State Route 160, Sacramento, CA"))
+        assertFalse(hasHouseNumber("County Road 98, Davis, CA 95616"))
+        assertFalse(hasHouseNumber("Highway 113, Davis, CA, USA"))
+        assertFalse(hasHouseNumber("Highway 7, Toronto, ON M5V 2T6"))
+        assertTrue(hasHouseNumber("26500 CA-113, Davis, CA 95616"))
+        assertTrue(hasHouseNumber("27850 County Road 98, Davis, CA 95616"))
+        assertTrue(hasHouseNumber("1451 Highway 113, Davis, CA 95616, USA"))
+        assertTrue(hasHouseNumber("#5 Main St, Davis, CA"))
+        assertTrue(hasHouseNumber("100 King St W, Toronto, ON M5X 1A9"))
+        // Elsewhere the number can come after the street.
+        assertTrue(hasHouseNumber("Hauptstraße 5, 10115 Berlin"))
+        assertTrue(hasHouseNumber("Via Roma 12, 00184 Roma RM, Italy"))
+    }
+
     @Test fun `a contact shows the address saved in it`() {
         assertEquals("403 3rd St, Davis, CA 95616", contactAddressLine("403 3rd St\nDavis, CA 95616", "Davis, CA 95616"))
         assertEquals("403 3rd St, Davis, CA 95616", contactAddressLine("403 3rd St, Davis, CA 95616", null))

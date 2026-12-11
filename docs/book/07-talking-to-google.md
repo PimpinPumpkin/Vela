@@ -2,13 +2,14 @@
 
 ## What you see
 
-Ratings, opening hours, photos, reviews, popular times, traffic on a route, transit directions,
-Street View and search suggestions come from Google. None of it needs a Google account, Google
-Play services or an API key, and no Vela server sits in between. The phone asks google.com what
-the Maps website asks from a logged-out desktop browser and reads the answers itself, the way
-NewPipe reads YouTube.
+Ratings, opening hours, photos, reviews, popular times, search results and suggestions, the
+line a drive follows and its traffic, transit directions, Street View, a dropped pin's address
+and US gas prices come from Google, and so do the traffic layer and the satellite close-ups.
+None of it needs a Google account, Google Play services or an API key, and no Vela server sits
+in between. The phone asks google.com what the Maps website asks from a logged-out desktop
+browser and reads the answers itself, the way NewPipe reads YouTube.
 
-Most of this is invisible. It shows in four places:
+Most of this is invisible. It shows in a few places:
 
 - A notice card on the map, or rarely a dialog, such as "search is down, a fix is on the way".
   It comes from the signed settings file described below, with no app update.
@@ -16,6 +17,9 @@ Most of this is invisible. It shows in four places:
   for a second. A new session's first answers carry no review counts, and the app asks again.
 - A dim line on a place sheet: "Google is showing a limited view right now, so popular times
   and more reviews may be missing here."
+- A line over the search results when Google turns a search away: "Google isn't answering
+  searches right now. These results are from open map data." When a reply has changed shape so
+  that the app cannot read it, search or directions says it "needs recalibration".
 - Settings > Privacy: "Use Vela without Google", the switches for what Google is asked, how
   long a Google session lives, "Block Google's page telemetry", and "Requests to Google", a
   count of what this phone has sent.
@@ -64,13 +68,14 @@ deadline. When the host is Google's, `GoogleTransport.hook` hands the request to
 and HTTP/2 settings are Chrome's. If Cronet cannot load or fails before answering, OkHttp sends
 that request. Requests to other services stay on OkHttp.
 
-Endpoints are stored with `hl=en&gl=us`. On search, autocomplete, the dropped-pin lookup and the
-per-place requests,
-`gl` is rewritten to the country the phone is in (cell network, then SIM, then locale) and `hl`
-to the app's language. `hl` changes only for a language the open/closed parser has a word table
-for (`SearchParser.STATUS_LANGS`), because a status line the parser cannot read would leave
-every place with no open or closed state. Chinese is sent as `zh-TW` or `zh-CN` by script and
-region. Directions requests are not rewritten.
+Endpoints are stored with `hl=en&gl=us`. On search, autocomplete, the map's nearby-places
+searches, the dropped-pin lookup and the per-place requests, `gl` is rewritten to the country
+the phone is in (cell network, then SIM, then the phone's own locale, never the app language's) and
+`hl` to the app's language. `hl`
+changes only for a language the open/closed parser has a word table for
+(`SearchParser.STATUS_LANGS`), because a status line the parser cannot read would leave every
+place with no open or closed state. Chinese is sent as `zh-TW` or `zh-CN` by script and region.
+Directions requests are not rewritten.
 
 The search box's suggestions come from Google's autocomplete endpoint (`suggestEndpoint`),
 because the search endpoint ranks a partial address by prominence over the whole window. The
@@ -88,8 +93,9 @@ page, and an EU session without the consent cookies lands on `consent.google.com
 `GoogleRefusal` reads both from the reply's status and its last URL (`CronetTransport` reports
 the end of a redirect as OkHttp does). Directions retry an empty or failed reply but never a
 refused one: the next try gets the same answer and adds to the count that caused it. Search does
-not ask again either, and leaves Google's search alone for a minute after
-([chapter 6](06-search.md)).
+not ask again either. For a minute after a refusal (`searchRefusalHoldS`) no search, suggestion
+or next page goes to Google, and the open search answers instead, so typing does not add to the
+count ([chapter 6](06-search.md)).
 
 ### The first answers of a new session
 
@@ -136,9 +142,12 @@ table is in [SPEC 3.6](../../SPEC.md#36-browser-identity).
 
 A value that every install sent identically would pick out Vela's traffic. `BrowserViewport`
 gives each install one common desktop window size, picked once, for its search, directions,
-autocomplete, dropped-pin and photo requests. `RequestShape` fills in the request counters, map spans and
-the directions viewport per session. `Jitter` spreads every fixed wait before a Google request,
-by 25% by default.
+autocomplete, dropped-pin and photo requests. `RequestShape` fills in the request counters, map
+spans and the directions viewport per session: the photo request's `_reqid` starts at a random
+number and climbs by 100000 per call as the page's does, and a directions request's map sits
+around the trip it asks for. `Jitter` spreads every fixed wait before a Google request, by 25%
+by default and 50% on a retry's backoff, so no two installs keep the same rhythm. The table of
+these values is in [SPEC 3.6](../../SPEC.md#36-browser-identity).
 
 The identity is desktop for two reasons. Every parser was calibrated against the desktop
 responses, and mobile web Maps serves different markup and endpoints. And with a mobile user
@@ -147,6 +156,11 @@ agent Google redirects a hidden page to an `intent://` link, which leaves nothin
 Google serves different response shapes to different browser generations, and Chrome ships a
 stable release about every four weeks, so the claimed version follows Chrome's current Windows
 stable major. Moving it is a calibration push.
+
+The handshake comes from the Cronet library the app ships: Chromium's own prebuilt Cronet for
+one Chrome for Android stable version, pinned in `gradle.properties` (`vela.cronetVersion`),
+packed by `scripts/build-cronet-aar.sh` and hosted on the `cronet-runtime` release. Moving it
+takes an app release, so it can trail the major the user agent claims (see Limits).
 
 A pushed `userAgent`, `secChUa`, `chromeFullVersion` or `rpcContext` passes through
 `BrowserHeaders.sanitize`. OkHttp throws on a control character in a header value, inside
@@ -177,8 +191,8 @@ Parsing is field by field. A missing or malformed field keeps the compiled value
 can override only the thing that moved. The bundle carries:
 
 - Request and response shape: endpoint URLs, request templates, `rpcContext`, and the
-  positional paths the search, directions, autocomplete and dropped-pin parsers read. Paths merge key by key
-  over the compiled ones, so a moved field is a one-line edit.
+  positional paths the search, directions, autocomplete and dropped-pin parsers read. Paths
+  merge key by key over the compiled ones, so a moved field is a one-line edit.
 - Every other Google address: the review feed (`reviewFeedEndpoint`), Street View
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
   traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
@@ -197,9 +211,14 @@ can override only the thing that moved. The bundle carries:
 - Notices. Level `urgent` is a dialog and `info`, `warn` and `error` are dismissable cards, both
   on the bare map. Dismissal is remembered per notice `id`. A notice carries English in `title` and
   `body` and any other language under `text`; the app shows its own language when the notice has
-  it and English when not. The file is asked again for notices every 15 minutes while Vela is on
-  screen, so a notice reaches people who already have it open. `scripts/dev-command.sh notice
+  it and English when not. While Vela is on screen the file is asked again every 15 minutes
+  (`noticeCheckMin`), and at once on coming back when that long has passed, so a notice reaches
+  people who already have the app open. Only the notices are taken from it then. The rest of a
+  newer file is cached and applies at the next launch. `scripts/dev-command.sh notice
   @file.json` shows one on a test phone before it is pushed.
+- The open services' addresses, an off switch for each and their limits
+  ([SPEC 11](../../SPEC.md#community-services)), so a server that moves or asks Vela to back off
+  is a push.
 - The project's own links (`links`, [SPEC 11.4](../../SPEC.md#114-the-projects-own-links)), so a
   push can move where the app finds its repository, its downloads and this file.
 - Tuning dials and parsing code, both below.
@@ -225,10 +244,12 @@ the file that reads it. The ones on the Google path:
 | `useCronet` | 1 | 0 sends Google requests over OkHttp |
 | `agedSession` | 1 | 0 sends per-place requests on the app's own session |
 | `sessionHeal400`, `sessionHealGapMin` | 1, 10 | a session request answered HTTP 400 starts a new session and is asked once more, at most once per this many minutes (1 to 1440) |
-| `webProxy` | 0 | 1 sends a Google page's requests from the app |
+| `searchRefusals`, `searchRefusalHoldS` | 1, 60 | a search Google refuses is not asked again, and Google's search is left alone this many seconds (0 to 600) |
+| `webProxy`, `webProxyPosts` | 0, 1 | 1 sends a Google page's requests from the app; the second takes its POSTs too |
 | `nativePlacePhotos` | 1 | 0 reads a place's first photos from the page |
 | `nativeDetails` | 1 | 0 reads a place's details from the page |
 | `nativeReviewFeed` | 0 | 1 asks the review feed for the first reviews |
+| `photoDatesRpc` | 1 | 0 stops the one gallery request a full photo walk sends for the photos' dates |
 | `placeTries`, `placeRetryMs`, `placeRetryStepMs` | 3, 2500, 1000 | the per-place retry schedule |
 | `ambientFanoutPermits` | 4 | parallel parses in the map fan-out, read at process start |
 | `directionsTries`, `directionsRerouteTries`, `directionsRetryMs` | 3, 1, 300 | Google directions tries per planning fetch and per reroute (1 to 3), and the backoff step (200 to 5000 ms) |
@@ -240,6 +261,7 @@ the file that reads it. The ones on the Google path:
 | `modeEtaDrive`, `modeEtaWalk`, `modeEtaBike`, `modeEtaTransit` | 1 each | the other modes' times fetched when directions open |
 | `photosCacheSec`, `reviewsCacheSec`, `detailsCacheSec` | 21600, 21600, 900 | per-place cache ages (60 to 86400 s) |
 | `takeoutGapMs` | 400 | the gap between a Takeout import's lookups (250 to 5000 ms) |
+| `noticeCheckMin` | 15 | minutes between two looks for new notices while Vela is on screen (up to 1440; 0 looks at launch only) |
 
 The dials that set how often the app asks Google are clamped, so a bad push can neither stop a
 feature nor flood Google, and a value that is not a finite number is the compiled default.
@@ -247,6 +269,21 @@ feature nor flood Google, and a value that is not a finite number is the compile
 The live bundle sets `webProxy` to 1 for every install. Its other dials are
 `ambientFanoutPermits`, three browse zooms, `overlayCoverFrac`, `ambientCapMin`,
 `ambientCapMax` and `placesOneSetRev`.
+
+#### When a reply changes shape
+
+Google's replies are nested arrays read by position. When Google moves a field, the parser finds
+nothing where it looks and throws `CalibrationNeededException`, which search and directions show
+as "Search needs recalibration" or "Directions need recalibration" with the place it failed. The
+daily health check (below) usually sees it first. The fix depends on what moved
+([SPEC 3.8](../../SPEC.md#38-recalibration-procedure)):
+
+- A field moved: edit its path in `paths`, `directionsPaths`, `suggestPaths` or `revealPaths`.
+- An endpoint or a request template moved: edit the template, on an allowed host.
+- The reply was reshaped: ship parsing code (below), or an app release.
+
+Each is a signed push with a higher `version`. `Calibration.DEFAULT` catches up at the next
+release.
 
 #### Remote parsing code
 
@@ -297,8 +334,10 @@ The six hidden ones share `HiddenWebView`:
   written.
 
 Every WebView calls `WebViewIdentity.apply`, which sets the calibrated user agent and, through
-androidx.webkit, client-hint metadata that matches it. Without the metadata a WebView with a
-desktop user agent still sends `"Android WebView"`, `?1` and `"Android"` hints.
+androidx.webkit, client-hint metadata that matches it: desktop, Windows, and the full Chrome
+build from `chromeFullVersion`. Without the metadata a WebView with a desktop user agent still
+sends `"Android WebView"`, `?1` and `"Android"` hints. It also turns off file access, content
+access and geolocation, so a Google page cannot open the phone's files or ask where it is.
 
 A script reports back through a JavaScript interface, which sits on the page's `window` where
 the page's own scripts can list it. `web/JsNames` draws the interface names at random once per
@@ -321,6 +360,7 @@ the app over Cronet, with the WebView's own cookies so the page keeps its sessio
 - The WebView passes the interceptor only some of its headers. The proxy adds the missing
   `Sec-Fetch-*` and `Sec-CH-UA` headers the way Chrome derives them.
 - A failed proxy request returns null and the WebView loads it itself.
+- It costs about 0.2 s on a review page's load (2.15 s against 1.92 s on a Pixel 9).
 
 Google's pages also report on themselves. Every hidden page and the All reviews page answer ad,
 analytics and logging requests with an empty body (`web/BlockedHosts`): `play.google.com/log`,
@@ -402,18 +442,23 @@ the rules.
 
 A tap asks Google for each part of the sheet with one plain request where it can, and loads a
 page only as a fallback. A hidden reviews page costs about 137 requests to Google per load,
-counted on a Pixel 9, and most taps never scroll to the reviews.
+counted on a Pixel 9, and most taps never scroll to the reviews. Photos and details start about
+700 ms after the tap resolves, jittered. An address or a dropped pin (no category, rating,
+review count or featured review) asks for no reviews and shows no popular-times placeholder.
 
 For photos, `placePhotoPage` sends one request to the gallery RPC (`hspqX`) for 50 photos, each
 with its date. "More photos" asks for the next page, one request per page, and walks the photo
 page when a page comes back empty twice. If the first request stays empty after every try, the
-sheet keeps the search reply's photo and leaves the page walk to a tap on "More photos".
+sheet keeps the search reply's photo and leaves the page walk to a tap on "More photos". The
+gallery request tags no category, so the Menu tab comes only from the page walk, which also
+sends one gallery request to date its photos (`photoDatesRpc`).
 
-The first reviews are read from the place page, up to `FIRST_REVIEWS = 10`. The one-request
-review feed (`qv9Egd`, `reviewFeed`) is built and off. It answers a plain request, but a new
-session gets only about five reviews with no paging, and for a session with the full view
-Google expects a single-use token that only its own page creates, so a request without it gets
-an empty list. The rest of the reviews are on the All reviews page.
+The first reviews are read from the place page, up to `FIRST_REVIEWS = 10`, and read again up
+to twice when fewer came back than 4 or the place's review count, whichever is smaller. The
+one-request review feed (`qv9Egd`, `reviewFeed`) is built and off. It answers a plain request,
+but a new session gets only about five reviews with no paging, and for a session with the full
+view Google expects a single-use token that only its own page creates, so a request without it
+gets an empty list. The rest of the reviews are on the All reviews page.
 
 Details are popular times, the editorial blurb, the review count, hours and the address.
 Nothing is asked when the search reply already has popular times, a review count, an address
@@ -480,8 +525,10 @@ page shorter. With it on:
 - Search answers from Photon and Vela's own places, which lead the list: the place packs and
   the places archive, downloaded or streamed ([chapter 6](06-search.md)). Google's
   autocomplete returns nothing, so the Photon and on-phone path runs.
-- Places on the map come from Vela's own data. The Google fan-out, "More results" and the tap
-  lookup that matches a pin to its Google listing are off.
+- Places on the map come from Vela's own data, whatever "Place icons on the map" says: it shows
+  Vela data chosen and grays Google and Both, and keeps the pick for when Google is back. The
+  Google fan-out, its cached dots, "More results" and the tap lookup that matches a pin to its
+  Google listing are off.
 - A dropped pin's address comes from the phone's earlier answers, the address packs and
   Nominatim.
 - Directions come from the open routers alone, with no traffic and no live arrival time.
@@ -516,24 +563,34 @@ The cost of the switch in user terms is in
 
 `GoogleHealthProbeTest` runs the app's own request builders and parsers against Google from the
 Davis fixture: search, directions to Sacramento, the same trip with avoid-highways (which must
-come back at least 3 km longer), autocomplete, a dropped pin's address (a street and "Davis"),
-the review feed and the photo gallery (which prove `rpcContext` still works). `-DvelaChecks=`
-runs only the checks it names. A reply the parsers cannot read fails the run and mails the
-maintainer. Google refusing a datacenter IP outright is only a warning, because it says nothing
-about the calibration.
+come back at least 3 km longer), a tolled trip on I-95 out of Delaware (which must carry
+Google's toll note), autocomplete, a dropped pin's address (a street and "Davis"), the review
+feed and the photo gallery (which prove `rpcContext` still works). `-DvelaChecks=` runs only
+the checks it names. A reply the parsers cannot read fails the run and mails the maintainer.
+Google refusing a datacenter IP outright is only a warning, because it says nothing about the
+calibration. The review feed is asked again after 3 s and 8 s before it counts, since a new
+session's first answer is often empty.
 
 `scripts/check-chrome-ua.py` compares the Chrome major Vela claims with Chrome's Windows stable.
 It fails when stable has been a major ahead for 7 days (`GRACE_DAYS`, since a new major reaches
 people in stages), when Vela claims a Chrome that has not shipped, when the pushed `secChUa` is
-not what Chrome of that major sends, or when `chromeFullVersion` is not a build of that major. Builds that predate the derived hint send the pushed
-`secChUa` as it is, so the bundle has to carry the right string.
+not what Chrome of that major sends, when `chromeFullVersion` is not a build of that major, or
+when the Cronet pin is more than one major behind the claimed one (`CRONET_LAG`).
+Builds that predate the derived hint send the pushed `secChUa` as it is, so the bundle has to
+carry the right string.
 
 ## Limits
 
 - The handshake is Chrome's only while Cronet carries the request. After a Cronet failure, and
   on an x86 phone running a build made without the per-chip split (a local build), Google
   requests go over OkHttp with OkHttp's handshake.
-- Chrome sends an `X-Client-Data` header to Google and Vela does not.
+- The Cronet build is pinned apart from the claimed version and moves only with an app release,
+  so the handshake can be an older Chrome's than the user agent names, by one major at most
+  before the daily check fails. Cronet also strips `zstd` from `Accept-Encoding`, which Chrome
+  offers.
+- Chrome sends `X-Client-Data` and four `x-browser-*` headers to Google, and Vela sends none of
+  them. A made-up `X-Client-Data` would be the same on every install, and
+  `x-browser-validation` is a hash that needs Chrome's own key.
 - One phone is two sessions from one IP address: search, autocomplete and directions on the
   app's session, the per-place requests on the WebView's.
 - `X-Requested-With: app.vela` still goes out on whatever a WebView sends itself: a POST the
@@ -549,9 +606,9 @@ not what Chrome of that major sends, or when `chromeFullVersion` is not a build 
   map engine's HTTP client. They do not carry the browser identity and are not counted.
 - Nothing moves the claimed Chrome version on its own. A person edits, signs and commits.
 - The bundle is fetched once per process, after start. Requests sent before it lands use the
-  previous bundle, and a process that keeps running does not see a later push. Some values are
-  read once: `ambientFanoutPermits` at process start, and the user agent and the POST shim when
-  a WebView is built.
+  previous bundle, and a process that keeps running takes only the notices from a later push.
+  Some values are read once: `ambientFanoutPermits` at process start, and the user agent and the
+  POST shim when a WebView is built.
 - There is no rollback. A bundle only replaces one with a lower version, so undoing a push
   means publishing the old content under a higher number.
 - `transformsJs` hooks the search parser only. A reshaped directions, autocomplete, map
@@ -572,6 +629,12 @@ Each of these was probed and found closed.
 - Street View's old GET lookup, `GeoPhotoService.SingleImageSearch`, answers that it was
   turned down. Street View asks the POST lookup (`streetViewSearchUrl`) alone
   ([SPEC 10.7](../../SPEC.md#107-street-view)).
+- Questions and answers on a place page. The logged-out page renders no such section.
+- Google's driving time for a later departure. The web client's directions request has no time
+  field, and every field tried was ignored or answered HTTP 400.
+
+The full list is in the roadmap history,
+[Data Google does not give a logged-out session](../ROADMAP-HISTORY.md#data-google-does-not-give-a-logged-out-session).
 
 Before calling an endpoint closed, send the page's own headers and ask twice. The photo gallery
 answers zero photos without `x-maps-diversion-context-bin`, and popular times come back on a
