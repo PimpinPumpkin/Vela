@@ -3723,7 +3723,16 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             job.join()
             val s = _state.value
-            if (s.query != label || s.navigating || s.directionsOpen || s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
+            if (s.query != label || s.navigating || s.directionsOpen) return@launch
+            // The place itself: a hit of exactly the link's name at its point (a shared place, whose
+            // point is the place's own) opens over the list of the name's other branches.
+            val named = s.results.filter { app.vela.core.util.PlaceNames.same(it.name, label) && it.location.distanceTo(at) <= LINK_NAMED_HIT_M }
+                .minByOrNull { it.location.distanceTo(at) }
+            if (named != null) {
+                if (s.selected?.id != named.id) selectPlace(named)
+                return@launch
+            }
+            if (s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
             // The search may have opened its far top hit already: only that, or nothing, is replaced.
             if (s.selected != null && s.results.none { it.id == s.selected.id }) return@launch
             android.util.Log.i("VelaLink", "named point: ${s.results.size} result(s), none near the link's point; showing the point")
@@ -12080,6 +12089,8 @@ class MapViewModel @Inject constructor(
         private const val LINK_ORIGIN_HERE_M = 150.0
         /** A link's named point: a search hit farther than this from the point is not it. */
         private const val LINK_ANCHOR_MAX_M = 50_000.0
+        /** A hit of exactly a link's name this close to its point is the place it names. */
+        private const val LINK_NAMED_HIT_M = 100.0
         /** The most points dragged onto a link's route that are kept. */
         private const val LINK_VIAS_MAX = 12
         /** How long one place of a link's trip may take to look up before it counts as not found. */

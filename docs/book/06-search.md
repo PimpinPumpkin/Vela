@@ -588,7 +588,9 @@ nothing last ("Choose a start" or "Start where I am"). The card keeps one line, 
 found", with "Fix" to open the dialog again. A destination that finds nothing has no trip to show, so
 the chooser closes and the status says which name failed.
 
-A plain location link (a `geo:` link, a shared place) shows the place. Settings > Navigation >
+A plain location link (a `geo:` link, a shared place) shows the place. A link that gives a name
+at a point searches the name there and opens the result of that exact name within 100 m of the
+point, so a chain's other branches stay in the list behind it. Settings > Navigation >
 "Links from other apps" changes that. "Open directions" sends location links to the route
 chooser too. "Start navigation" starts the drive for both kinds once a route exists, after the
 same checks the Start button makes (precise location, the notification permission). It suits

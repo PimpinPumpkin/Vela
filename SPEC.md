@@ -6549,7 +6549,10 @@ when the feature ids match. Two requests at most.
 - The link's mode applies to its trip only (the next `routeToSelected` for a single
   destination) and is not made sticky.
 - A link that names something at a point (`geo:lat,lng?q=Name`) searches the name near the
-  point. When no result lies within `LINK_ANCHOR_MAX_M` (50 km) of it, the point itself opens
+  point. A result with exactly that name (`PlaceNames.same`) within `LINK_NAMED_HIT_M` (100 m) of
+  the point opens, the nearest one, with the other results behind it: a shared place's point is
+  the place's own, and a chain's other branches are not what was sent. When no result lies within
+  `LINK_ANCHOR_MAX_M` (50 km) of it, the point itself opens
   under the link's name (`anchorLinkSearch`): the sender gave a position, and the one hit was a
   namesake on another continent. A category near a point finds places close by and is kept.
 - A `geo:` link's `z=` sets the camera's zoom. It is applied after the pin is dropped, which
