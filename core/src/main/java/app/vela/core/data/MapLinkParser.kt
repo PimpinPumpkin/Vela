@@ -30,6 +30,9 @@ data class MapLink(
     /** A `?cid=` link's place id (decimal), which says nothing about where the place is; the app
      *  has Google's page rewrite it to the place's own URL (issue #1020). */
     val cid: String? = null,
+    /** A geo: link's `q=lat,lng(Label)`: a point given with its own name. It opens at that point
+     *  (or the place of that name right there), never as a search for the name. */
+    val pinned: Boolean = false,
 ) {
     val hasTarget: Boolean get() = !query.isNullOrBlank() || (lat != null && lng != null) || (streetView && panoId != null) || cid != null
 
@@ -309,11 +312,12 @@ object MapLinkParser {
             // anywhere in it with a comma.
             val qPair = pairOf(q.substringBefore('('))
             val qc = qPair ?: findPair(q)
+            val pinned = label != null && qPair != null
             if (qc != null && lat == null) {
-                return MapLink(query = label, lat = qc.first, lng = qc.second, zoom = zoom)
+                return MapLink(query = label, lat = qc.first, lng = qc.second, zoom = zoom, pinned = pinned)
             }
             val text = label ?: q.takeUnless { qPair != null }
-            return MapLink(query = text, lat = lat, lng = lng, zoom = zoom)
+            return MapLink(query = text, lat = lat, lng = lng, zoom = zoom, pinned = pinned)
         }
         return MapLink(lat = lat, lng = lng, zoom = zoom)
     }

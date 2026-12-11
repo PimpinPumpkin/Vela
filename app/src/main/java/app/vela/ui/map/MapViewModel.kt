@@ -3665,7 +3665,7 @@ class MapViewModel @Inject constructor(
                 _state.update { it.copy(query = q, center = near ?: it.center, centerZoom = link.zoom) }
                 runSearch(q, near ?: _state.value.myLocation ?: _state.value.center)
                 val key = app.vela.core.data.TakeoutCsv.featureKey(link.featureId)
-                if (key != null) pickLinkHit(q, key) else if (near != null) anchorLinkSearch(q, near)
+                if (key != null) pickLinkHit(q, key) else if (near != null) anchorLinkSearch(q, near, link.pinned)
             }
             near != null -> {
                 onMapLongPress(near)
@@ -3720,9 +3720,10 @@ class MapViewModel @Inject constructor(
      * messengers send). The name is searched near the point; when nothing found is anywhere
      * near it, the point itself opens under the link's name. The sender gave a position, and a
      * namesake across the world is not what it meant. A category ("restaurants" near a point)
-     * finds places close by and is left alone.
+     * finds places close by and is left alone. A [pinned] link (`q=lat,lng(Label)`) named the
+     * point itself: it opens there even when places of that name are nearby.
      */
-    private fun anchorLinkSearch(label: String, at: LatLng) {
+    private fun anchorLinkSearch(label: String, at: LatLng, pinned: Boolean = false) {
         val job = searchJob ?: return
         viewModelScope.launch {
             job.join()
@@ -3736,10 +3737,10 @@ class MapViewModel @Inject constructor(
                 if (s.selected?.id != named.id) selectPlace(named)
                 return@launch
             }
-            if (s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
+            if (!pinned && s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
             // The search may have opened its far top hit already: only that, or nothing, is replaced.
-            if (s.selected != null && s.results.none { it.id == s.selected.id }) return@launch
-            android.util.Log.i("VelaLink", "named point: ${s.results.size} result(s), none near the link's point; showing the point")
+            if (!pinned && s.selected != null && s.results.none { it.id == s.selected.id }) return@launch
+            android.util.Log.i("VelaLink", "named point${if (pinned) " (pinned)" else ""}: ${s.results.size} result(s), no place of that name at it; showing the point")
             _state.update { it.copy(results = emptyList(), status = null, resultsMoreQuery = null, query = "") }
             selectContactPlace(Place(id = "pin:${at.lat},${at.lng}", name = label, location = at))
         }

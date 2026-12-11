@@ -2,6 +2,7 @@ package app.vela.core
 
 import app.vela.core.data.MapLinkParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,6 +71,16 @@ class MapLinkParserTest {
         val l = MapLinkParser.parse("geo:38.5449,-121.7405?q=38.5449,-121.7405(Temple%20Coffee")!!
         assertEquals("Temple Coffee", l.query)
         assertEquals(-121.7405, l.lng!!, 1e-6)
+        assertTrue(l.pinned)
+    }
+
+    /** A point given with its own name is pinned; a name searched near a point is not. */
+    @Test fun aLabeledPointIsPinnedAndANameNearAPointIsNot() {
+        assertTrue(MapLinkParser.parse("geo:0,0?q=38.5449,-121.7405(Temple%20Coffee)")!!.pinned)
+        assertTrue(MapLinkParser.parse(MapLinkParser.geoShareLink(38.5449, -121.7405, "Temple Coffee"))!!.pinned)
+        assertFalse(MapLinkParser.parse("geo:38.5449,-121.7405?q=Temple%20Coffee")!!.pinned)
+        assertFalse(MapLinkParser.parse("geo:38.5449,-121.7405?q=38.5449,-121.7405")!!.pinned)
+        assertFalse(MapLinkParser.parse("geo:0,0?q=Temple%20Coffee")!!.pinned)
     }
 
     /** That link's text pasted into the search box drops the pin, with or without a space. */

@@ -6639,9 +6639,12 @@ when the feature ids match. Two requests at most.
   `LINK_ANCHOR_MAX_M` (50 km) of it, the point itself opens
   under the link's name (`anchorLinkSearch`): the sender gave a position, and the one hit was a
   namesake on another continent. A category near a point finds places close by and is kept.
+  A point given with its own name (`q=<lat>,<lng>(Name)`, closed or not; `MapLink.pinned`) opens
+  that point under the name whenever no result of exactly that name is within
+  `LINK_NAMED_HIT_M`, however many places of that name are nearby.
 - A `geo:` link's `z=` sets the camera's zoom. It is applied after the pin is dropped, which
   clears it.
-- The `geo:` link a shared trip carries is `MapLinkParser.geoShareLink`:
+- The `geo:` link a shared trip and the place sheet's Share > "Map pin" carry is `MapLinkParser.geoShareLink`:
   `geo:<lat>,<lng>?q=<lat>,<lng>%28<name>%29`, the parentheses percent-encoded with the name, so
   a mail or chat app that makes the link tappable keeps the closing one. Read back, the label
   runs from the first "(" to the end of `q`, closed or not, so a link cut off before its ")"

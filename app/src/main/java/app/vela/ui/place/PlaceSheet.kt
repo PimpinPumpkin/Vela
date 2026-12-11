@@ -4772,7 +4772,7 @@ private fun SharePill(place: Place) {
             item(stringResource(R.string.place_copy_link)) { copyLink() }
             // A geo: URI opens in ANY maps app (incl. Vela) — no google.com, the
             // degoogled-friendly way to send a pin.
-            item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\ngeo:$lat,$lng?q=$lat,$lng(${Uri.encode(place.name)})") }
+            item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\n${app.vela.core.data.MapLinkParser.geoShareLink(lat, lng, place.name)}") }
             item(stringResource(R.string.place_share_coordinates)) { share("$lat, $lng") }
             shareAddressText(place)?.let { text ->
                 item(stringResource(R.string.place_share_address)) { share(text) }

@@ -604,7 +604,9 @@ A plain location link (a `geo:` link, a shared place) shows the place. A link th
 at a point searches the name there and opens the result of that exact name within 100 m of the
 point, so a chain's other branches stay in the list behind it. When no result is within 50 km of
 the point, the point itself opens under the link's name, since the one hit was a namesake far
-away. A kind of place named at a point ("cafe") lists what is close by. Settings > Navigation >
+away. A link that gives the point and its name together (`q=lat,lng(Name)`, what a map pin
+share carries) always opens that point, or the place of that name right on it, never a list of
+the name's namesakes nearby. A kind of place named at a point ("cafe") lists what is close by. Settings > Navigation >
 "Links from other apps" changes that. "Open directions" sends location links to the route
 chooser too. "Start navigation" starts the drive for both kinds once a route exists, after the
 same checks the Start button makes (precise location, the notification permission). It suits
