@@ -18,10 +18,10 @@ With "Use Vela without Google" on, the map draws Vela data whatever the pick, an
 shows Google and Both grayed with a line saying why. The pick is kept and applies again when
 Google is turned back on (`MapPoiPrefs.effectiveSource`, [SPEC 5.1](../../SPEC.md#51-sources)).
 
-Where no archive covers the view, every mode draws Google's places, or the basemap's own points
-without Google. A Google place's icon comes
-from its type, which Google sends the same in every language, before its category, which comes
-in the phone's language ([SPEC 5.1, Icon groups](../../SPEC.md#icon-groups)). The default is
+Where no archive covers the view, every mode draws Google's places, or, without Google, the
+basemap's own named points. A Google place's icon comes from its type, which Google sends the
+same in every language, before its category, which comes in the phone's language
+([SPEC 5.1, Icon groups](../../SPEC.md#icon-groups)). The default is
 `Calibration.defaultPlacesSource = "open"`, and a remote change to it reaches only people who
 never used the picker. "Show places" off hides every pin. "Parks, schools and civic places" off
 hides the park, education and civic groups.
@@ -37,35 +37,62 @@ relation, so a wrong place can be fixed at its source. "Hide website & external 
 removes the link.
 
 While Google is asked, the rating, review tabs and photos pulse as gray bars. The listing then
-replaces the sheet in place.
+replaces the sheet in place. Where its photos, reviews and details come from is in
+[chapter 7](07-talking-to-google.md#a-place-tap-photos-reviews-and-details). A long press on the
+address, phone, website or hours copies it.
 
-### Route preview
+A gas station shows its price on its result bubble, its row and its sheet. In the US the price is
+in Google's search reply. In the UK it is not, and Vela fills it from the government's Fuel
+Finder file ([chapter 2](02-data-and-rebakes.md#uk-fuel-prices)): the nearest forecourt within
+75 m, or one of the station's own brand a little farther, with "Updated N days ago" after the
+price. A forecourt whose last report is over 21 days old shows none, and nothing shows at all
+once the file's newest report is two days old, since then the feed has stopped
+([SPEC 5.8](../../SPEC.md#58-uk-fuel-prices)). A charging station has no price or plug detail:
+Google's keyless replies carry only its type.
+
+### Route preview and drives
 
 While the route chooser is open the map shows no places: the archive's icons and dots, the
 basemap's points, transit icons, stop badges and saved pins all hide. The destination keeps its
-pin. During a drive the archive shows fuel only ([chapter 11](11-drive-chrome.md)).
+pin.
+
+During a drive the archive shows fuel only, with no dots, and nothing for the first 7 s while
+the camera flies in from the overview. On a Pixel 4a demo drive, frames in seconds 4 to 6 after
+Start ran 16, 7 and 23 fps with the places up against 29, 45 and 50 with them hidden. "Tap
+places while driving" adds food and lets a tap offer a place as a stop
+([chapter 11](11-drive-chrome.md#stops-during-the-drive)).
 
 ### Saved places and lists
 
-What you saved draws as pins in its list's icon and color at every zoom, smaller far out. Each
-list's editor has "Show on map". Turned off, that list's pins and lines leave the map, as Google
-Maps' "Hide on your map" does, so a few lists can stay on screen without the rest. Opening the
-list from Your lists still shows everything in it. A place that is also in a list still on the
-map keeps its pin, and a starred place outside any list always draws. Search and the list
-pickers still offer every list. A saved pin opens its place the way the Saved list does, so the
-sheet finds the Google listing and shows its rating, hours and photos.
+What you saved draws as pins in its list's icon and color at every zoom, smaller far out and
+with its name from z14. Each list's editor has "Show on map". Turned off, that list's pins and
+lines leave the map, as Google Maps' "Hide on your map" does, so a few lists can stay on screen
+without the rest. Opening the list from Your lists still shows everything in it. A place that is
+also in a list still on the map keeps its pin, and a starred place outside any list always
+draws. Search and the list pickers still offer every list. A saved pin opens its place the way
+the Saved list does, so the sheet finds the Google listing and shows its rating, hours and
+photos.
+
+A list can have a sound. With the map open or a drive running, passing within 150 m of one of
+its places at 2 m/s or more plays it, once until you are 250 m away and at most once in 15
+minutes. The "name" sound speaks the place's name. During a drive, places within 150 m of the
+destination or a stop stay quiet, and the first fix of a session sounds nothing.
 
 The P button saves where you parked. The spot draws as its own pin, and each save keeps the one
 before in a parking history. With Settings > Map > "Save where I park" on (off by default), the
 spot saves itself after a drive: when you walk away from the car (Vela counts your steps while
-it is on screen), when the car screen disconnects, or when Vela leaves the screen within 400 m
-of the destination, so leaving Vela at a light saves nothing. Each of these also needs the car
-to have stood still after the drive and a fix under two minutes old within 25 m of where it
-stopped. "Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which
-works with Vela closed. It asks for Nearby devices, to tell a car from headphones, and for
-location all the time. A drop while Vela's last fix, under 5 s old, shows the car moving saves
-nothing. After an older one, such as a drive ended before the car parked, a new fix decides.
-The rules are in
+it is on screen), when a drive ends with you walking off, when the car screen disconnects, or
+when Vela leaves the screen within 400 m of the destination, so leaving Vela at a light saves
+nothing. Vela counts steps, because a crawl in a queue moves at walking pace too. Each of
+these also needs the car to have stood still after the drive and a fix under two minutes old
+within 25 m of where it stopped. When Vela was away for more than two minutes and comes back
+over 25 m from the stop, it forgets both the drive and the stop, because what the car did in
+the gap is unknown. Fixes from the simulated location never count.
+
+"Also when the car's Bluetooth disconnects" adds the car's Bluetooth dropping, which works with
+Vela closed. It asks for Nearby devices, to tell a car from headphones, and for location all the
+time. A drop while Vela's last fix, under 5 s old, shows the car moving saves nothing. After an
+older one, such as a drive ended before the car parked, a new fix decides. The rules are in
 [SPEC 5.7](../../SPEC.md#57-saved-places-lists-parking-and-imports).
 
 ## Where the data comes from
@@ -73,7 +100,9 @@ The rules are in
 **Overture Maps Places** is the base: an open business dataset from Meta, Microsoft and others,
 read from its public S3 bucket at bake time, newest release unless one is pinned. Its rows come
 mostly from Meta and Bing, so a business with no Facebook page and no Bing entry is absent,
-chains included.
+chains included. Overture renamed about a third of its categories when it moved them to a
+`taxonomy` column. `tools/overture-taxonomy-map.csv` maps the new names back, so every rule
+below reads one set of names.
 
 **AllThePlaces** (CC0) fills that gap. It scrapes each chain's store locator weekly and
 publishes the world as one PMTiles file. The bake takes the region's z15 tiles from the newest
@@ -83,13 +112,15 @@ OSM-syntax `opening_hours`, which Overture lacks.
 **OpenStreetMap**, from the region's Geofabrik extract, does three jobs. Named business nodes
 are a third source, because OSM is the one dataset anyone can correct. An OSM node is the first
 choice for a place's coordinate. And OSM supplies the landmarks: parks, schools, museums,
-places of worship, civic and famous buildings.
+places of worship, civic and famous buildings. A region whose OSM extract will not download
+fails and keeps its last archive until the retry, because without OSM almost nothing could back
+a row (below).
 
 Foursquare OS Places, OSM's lifecycle tags and Wikidata say what has closed.
 
 The result is one PMTiles archive per region on the `places-overlays` release, streamed by HTTP
-range request or downloaded with a region. A seventh of the catalog rebakes every night, so an
-OSM edit reaches the map within a week ([chapter 2](02-data-and-rebakes.md)).
+range request or downloaded with a region. A seventh of the catalog rebakes each day, so an OSM
+edit reaches the map within a week ([chapter 2](02-data-and-rebakes.md)).
 
 A tap also reads downloaded place packs (the OSM SQLite files offline search uses) and, unless
 switched off, Google's keyless search.
@@ -116,8 +147,9 @@ locator point with the same leading name words or brand within about 150 m, or a
 of the same name. Confidence cannot do this job. In the Delaware box 99% of the Microsoft-only
 and Foursquare-only rows score 0.75 or more, while a restaurant that only one of the three lists
 is found by health inspectors about a tenth as often as one a mapper confirmed (Vela Almanac).
-Hospitals, emergency rooms, urgent care, gas stations and charging, pharmacies, post offices,
-colleges, libraries, fire and police stations, courthouses, town halls and airports are exempt:
+Hospitals, emergency rooms, urgent care, gas stations, truck stops and charging, pharmacies, post
+offices, colleges, libraries, fire and police stations, courthouses, town halls and airports are
+exempt (`lonekeep`):
 a missing one costs more than a phantom one. The rule removed 19,191 of 48,694 rows inside
 Delaware, and kept 270 for their category, and removed 39,094 of 86,238 in the Davis and
 Sacramento box. None of them had a brand. The largest kinds were medical practices, offices,
@@ -144,7 +176,9 @@ pass, after scoring, folds rows that share a street address.
 2. Rows with an equal core key, when every word of one name is in the other. The core key is
    the snap key minus the generic words in `tools/place-generic-words.txt` (generated from
    `PlaceNames.GENERIC`; a unit test keeps them equal), so `<Brand> Gas Station` folds onto
-   `<Brand>`. A core key that is only a street number or one short word is skipped.
+   `<Brand>`. A core key that is only a street number or one word under five letters is
+   skipped. The word test is what keeps a shared core from folding the Empire State Building
+   into "Empire Beauty School".
 3. Rows with an equal snap key, street line and postcode, at any distance. Overture also
    carries one business at points kilometers apart under the same name and address, in two
    thirds of the Delaware groups from two different suppliers. The row kept is the one nearest
@@ -180,13 +214,17 @@ locator data is incomplete per brand, so it hid open stores.
 #### Prominence
 
 Prominence is a category prior plus signals. The prior is 4.5 for anchors (hospital,
-university, airport, museum, mall, supermarket), 3.2 for hotels, banks and big-box retail, 2.6
-for food, 2.2 for everyday shops and services, 1.6 with no category, 1.0 for everything else
-and 0.5 for offices, so a crowded block's budget goes to places people walk into.
+university, airport, museum, mall, supermarket), 3.2 for hotels, pharmacies, banks, gyms,
+cinemas, big-box retail and the attraction-type landmarks (an attraction, a town hall, a
+theater), 2.6 for food, 2.2 for everyday shops and services and for parks, schools and places
+of worship, 1.6 with no category, 1.0 for everything else and 0.5 for offices, so a crowded
+block's budget goes to places people walk into.
 
 Added to it: +1.6 for a brand, +0.5 for a website, +0.4 for a phone, +0.2 for an address and
 `(confidence - 0.5) * 1.6`. Agreement between sources adds more (`srcbonus`): +0.6 for a paired
-OSM node, +0.6 for a locator match, +0.8 for a Wikidata link on the OSM node or its brand.
+OSM node, +0.6 for a locator match, and +0.8 for a Wikidata link on the OSM node or its brand,
+which a landmark with Wikidata credit raises to +2.0, so a famous park keeps its slot among a
+downtown's shops.
 
 Three adjustments follow.
 
@@ -208,10 +246,13 @@ Parks, schools and museums come from OSM, as points and outlines, with any named
 tower that has a Wikidata link. One archive then holds every map point.
 
 A row is a **landmark** when it is a hospital, university, airport, stadium, mall, museum, zoo,
-aquarium, amusement park, convention center or casino. A supermarket, grocery store or department
+aquarium, amusement park, convention center or casino. An airport row named as a seaplane base,
+heliport, helipad, airstrip or airfield is not one. A supermarket, grocery store or department
 store takes the anchor prior but is not a landmark. An OSM park, attraction, historic or
 civic building or place of worship is one when it has a Wikidata link, an outline of a hectare
-or more, or names in five or more languages. Landmarks are ordered by notability: outline size
+or more, or names in five or more languages. An object that is only a building earns the
+Wikidata credit only with names in three or more languages, so an office block's link does not
+make it a landmark. Landmarks are ordered by notability: outline size
 (log10 of the area in square meters minus 2, capped at 3), +1.5 for a Wikidata link, and fame,
 `0.6 * log2(1 + languages)` capped at 3. Fame counts `name:<lang>` tags; size alone ranks a
 famous tower below every large park. Size and the Wikidata link also add to prominence.
@@ -281,7 +322,7 @@ after z15 (`LATE|...`). The workflow copies both to the run summary.
 ### Which of the places in a tile get an icon, a label, or a dot
 
 `VelaMapView` decides per zoom by rank, before collision. The named dials are `AppTune` keys
-and can be tuned remotely.
+that the remote settings can tune, each held to a safe range.
 
 Below z13 everything in the tile gets an icon; those tiles hold only landmarks. After that a
 place must be near the top of its cell: the top two per 1.6 km cell from z13, the top one per
@@ -347,7 +388,31 @@ Labels are tiered. Below z15.5 only prominence 6.0 or more is named, from z15.5 
 from z16.5 it takes 3.0, and from z17.5 everything is named. "Place names" moves these steps
 out by one or two zooms, as on the Vela data layer. An unnamed symbol skips label
 placement, which is most of the layer's cost. The layer keeps the top of the ranking, up to
-`ambientCapMin` (45) places at z14 and `ambientCapMax` (140) at z17.5.
+`ambientCapMin` (45) places at z14 and `ambientCapMax` (140) at z17.5. Its icons may overlap
+from z17, one zoom before the Vela data layer's.
+
+### When Google is asked for the view
+
+The fan-out runs from z14, below which the Google dots clear. A pan of 180 m or a zoom change of
+0.8 asks again, 300 ms after the view settles (Both mode waits longer, below). A fetch under 3
+minutes old that still covers the view is drawn as it is, because Google's order jitters between
+identical requests and the small camera shift of opening a place would otherwise ask again. Each
+of these is a dial the remote settings can change within a clamped range
+([SPEC 5.4](../../SPEC.md#54-google-ambient-ranking)).
+
+The fan-out runs at most four of its searches at a time. Each reply parses into a JSON tree of
+about 30 MB in a dense area; unbounded, a fresh launch on a Pixel 9 held about 400 MB of them.
+Results paint in growing batches (25 places, then 50 more, then 80), because each paint re-runs
+placement for the whole layer, and a partial paint never shrinks what is drawn.
+
+A fresh Google session answers its first seconds without review counts. When at least three
+places are rated and most of them have no count, the fan-out asks once more about 1.2 s later
+and keeps the full copies.
+
+The last 32 areas, 200 places each, are kept on disk for 14 days (`ambient_cache.json`), so a
+visited area paints at once on the next launch and keeps its dots offline or with Google off.
+An empty answer is never cached: each search turns a network error into an empty list, so an
+empty pool means a failure, and the painted set stays while the next settle tries again.
 
 ### Why the map does not reshuffle while you look at it
 
@@ -411,9 +476,10 @@ places drawn, and hides an archive pin when:
 - `sameBusiness` agrees within `DEDUPE_NAME_M` (80 m).
 
 The pin's `name_en` is tested too, because Google answers in English. A hidden pin is released
-when its Google partner is no longer drawn. An archive pin that matches a permanently closed
-Google listing within 80 m, with no live listing of that name within 150 m, joins the persisted
-closed set.
+when its Google partner is no longer drawn, and offline nothing is hidden. A pass costs 80 to
+190 ms in Manhattan on a Pixel 4a, which is why it waits for a still map. An archive pin that
+matches a permanently closed Google listing within 80 m, with no live listing of that name
+within 150 m, joins the persisted closed set.
 
 ### What happens when you tap
 
@@ -422,8 +488,16 @@ closed set.
 A parking pin, a search pin or a saved pin wins outright. Otherwise the nearest of a transit
 stop icon, a bike-share station, a Google place and a basemap or archive place wins. The map
 first asks which icon is rendered at the tapped pixel. When a named place is there, only those
-compete, so a dot a few meters away cannot beat the icon under the finger. With nothing at the
-pixel, a 48 dp box decides, so a lone dot stays tappable.
+compete, so a dot a few meters away cannot beat the icon under the finger: a pin is anchored at
+its tip, about 40 px below the blob the finger aims at, while a dot sits on its own point. With
+nothing at the pixel, a 48 dp box decides, so a lone dot stays tappable. Distance is measured
+on screen, in pixels from the finger.
+
+With no place in the box, the next in order are a house-number label, which opens that house
+with its own number; an unnamed icon, which opens the address at the tap; a custom map's line or
+area, which opens its own sheet; and a building footprint, which opens the address at the tap.
+A tap on bare ground does nothing; a long press drops a pin
+([SPEC 5.5](../../SPEC.md#55-tap-resolution)).
 
 A bike-share station opens its free bikes and docks with no Google lookup
 ([chapter 9](09-transit.md#bike-share-stations)). While stations draw, Google's and the
@@ -544,6 +618,8 @@ describe an ordinary week. Syntax it does not understand is shown as its own tex
   are gone until OSM maps them.
 - A non-Latin place without `name_en` cannot match Google's English name in Both mode, so both
   copies can draw.
+- Where no archive covers the view, offline or without Google, only areas browsed in the last 14
+  days keep Google's dots, and only the last 32 of them.
 - Legal forms written with dots survive. Each word is checked against the legal-form list
   before single letters are joined, so "S.r.l." becomes "srl" too late.
 - The locality borrow can miss an east or west neighbor above about 47.5 degrees latitude,
