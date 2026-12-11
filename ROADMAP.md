@@ -818,6 +818,17 @@ Each says what a check would look at. Take one off the list when it has been see
   sign, the pins, the bubbles, the glyphs and the credit at 0.6 times the surface's density. Seen
   in Gearslip's car preview on an emulator at 720 by 825 and 120 dpi, 800 by 480 and 160 dpi, and
   1920 by 720 and 240 dpi. Not seen on a real head unit or on the Desktop Head Unit.
+- The floor for the car arrow and the speed badge and limit sign (`CarScale.glance`, dial
+  `carGlanceMin`, SPEC 10.6): under 160 dpi they keep their 160 dpi size. Seen in Gearslip's car
+  preview on an emulator on I-80 at the Davis fixture: at 720 by 825 and 120 dpi they grow from
+  0.45 to 0.6, and at 800 by 480 and 160 dpi and 1920 by 720 and 240 dpi they do not change. On
+  the Desktop Head Unit on a demo drive from the Davis fixture, the US sign measured 42 by 54 px
+  against 31 by 41 with the floor off at 1280 by 720 and 120 dpi, full screen and in split screen,
+  and 36 by 47 against 31 by 41 at 800 by 480 and 120 dpi; at 160 dpi it was the same with the
+  floor on or off. The road pill, the glyphs, the time bubbles and the credit kept their size, and
+  the arrow and the sign stayed clear of the host's cards, the map buttons and the road pill. Not
+  seen on a real head unit: a check would look at whether the sign reads at a glance on a 120 dpi
+  screen.
 - The car map's corner pieces in the visible part of the stable area (SPEC 10.6,
   `CarLiveMath.cornerArea`): the credit out from under Gearslip's trip card, the badge and pill
   moved up off the credit. Seen in Gearslip's car preview on an emulator with its cards on the
@@ -865,6 +876,16 @@ Each says what a check would look at. Take one off the list when it has been see
   mid-drive, the new copy of the line showing 3 to 6 frames after a move and no color behind the
   arrow in about 350 screenshots. Not seen: traffic colors on the piece, the setting changed during
   a drive, and a real head unit.
+- The car app library at 1.8.0-rc01, up from 1.4.0, which releases each session's display (SPEC
+  10.6). With Gearslip's car preview on the alyo_phone emulator, nine connections ended by Back
+  or by force-stopping Gearslip left no Vela display, where 1.4.0 left one per connection; car
+  API level 8 is agreed with Gearslip, and the landing map, the place list, the route preview and
+  a drive drew. On the Desktop Head Unit through Android Auto (car API 8 agreed), about 20
+  connections ended by quitting the head unit left no Vela display once each session ended, where
+  1.4.0 left one per connection (8 after 8); the landing map, the destinations card, nearby, typed
+  search, the route preview and its route picks, a simulated drive with turn and lane cards, the
+  overview, the voice button, Saved and Settings worked. Not yet seen in a real car, in a car with
+  an instrument cluster or on Android Automotive.
 
 #### Recording and replay
 
@@ -922,8 +943,8 @@ Each says what a check would look at. Take one off the list when it has been see
 - The remote limits of the open services (SPEC 11, Community services): no bundle sets any yet.
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
-  phone with Google's verifier, where the notice should come on its own, nor after an update
-  Android really blocked.
+  phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
+  after an update Android really blocked.
 
 #### Parking
 

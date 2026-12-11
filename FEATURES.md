@@ -546,7 +546,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - In a drive the car map shows the driven road's number along the route about once a mile, as
   the phone does, in place of a number on every road in view.
 - The arrow, the road name, the limit sign, the pins and the credit on the car map follow the
-  car screen's density, as the car's own cards and buttons do.
+  car screen's density, as the car's own cards and buttons do. On a screen under 160 dpi the arrow
+  and the limit sign keep their 160 dpi size, so they still read at a glance.
 - Camera, speeding and closing-soon alerts appear as car toasts.
 - With no route, the car map shows the plate cameras in view, and the speeding, speed camera and
   plate camera alerts run as in driving mode, with the phone locked and Vela never opened on it.

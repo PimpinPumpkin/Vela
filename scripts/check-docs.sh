@@ -3,6 +3,9 @@
 #
 #   scripts/check-docs.sh [<git range>]          default: origin/main..HEAD
 #   scripts/check-docs.sh --warn [<git range>]   report the misses and exit 0 (contributor pull requests)
+#   scripts/check-docs.sh --new-only [<range>]   only commits on no branch of origin yet (the pre-push
+#                                                hook: a branch with canary merged in is not held to
+#                                                commits canary already has)
 #
 # A commit that changes app or core code also changes a doc: SPEC.md, FEATURES.md, README.md,
 # ROADMAP.md, PRIVACY.md, or a Markdown file under docs/ (the book, the roadmap history, the user
@@ -23,7 +26,14 @@
 # "Docs: none (follow-up in the next commit)".
 set -euo pipefail
 WARN=0
-if [ "${1:-}" = "--warn" ]; then WARN=1; shift; fi
+NEW_ONLY=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --warn) WARN=1; shift ;;
+    --new-only) NEW_ONLY=1; shift ;;
+    *) break ;;
+  esac
+done
 RANGE="${1:-origin/main..HEAD}"
 
 CODE='^(app|core)/src/main/'
@@ -52,7 +62,7 @@ while read -r sha; do
   git diff-tree --no-commit-id --name-only -r --root "$sha" | grep -qE "$DOCS" && continue
   git log -1 --format=%b "$sha" | grep -qE "$ESCAPE" && continue
   FAILED+=("$sha")
-done < <(git rev-list --no-merges --reverse "$RANGE" 2>/dev/null || true)
+done < <(if [ "$NEW_ONLY" -eq 1 ]; then git rev-list --no-merges --reverse "$RANGE" --not --remotes=origin; else git rev-list --no-merges --reverse "$RANGE"; fi 2>/dev/null || true)
 
 if [ "${#FAILED[@]}" -eq 0 ]; then
   echo "docs check passed ($CHECKED code commits in $RANGE)"

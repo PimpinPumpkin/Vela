@@ -32,7 +32,7 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   fi
   bash "$ROOT/scripts/check-writing.sh" "$RANGE" || FAIL=1
   [ -x "$ROOT/scripts/check-location.sh" ] && { bash "$ROOT/scripts/check-location.sh" "$RANGE" || FAIL=1; }
-  [ -x "$ROOT/scripts/check-docs.sh" ] && { bash "$ROOT/scripts/check-docs.sh" "$RANGE" || FAIL=1; }
+  [ -x "$ROOT/scripts/check-docs.sh" ] && { bash "$ROOT/scripts/check-docs.sh" --new-only "$RANGE" || FAIL=1; }
 done
 if [ "$FAIL" -ne 0 ]; then
   echo "push blocked by the writing or docs rules. A commit cannot be fixed after it is pushed:" >&2

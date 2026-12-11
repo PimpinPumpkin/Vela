@@ -97,10 +97,32 @@ object KeepUpdating {
     /** The remote switch for both prompts (on by default). The About row stays either way. */
     fun switchOn(): Boolean = app.vela.ui.AppTune.on("keepUpdating", true)
 
-    /** The up-front notice's own switch, off by default: no one is blocked before enforcement
-     *  reaches sideloads (2027), and a notice seen months early is forgotten. A signed push turns it
-     *  on when that comes close. The not-installed message does not wait for it. */
-    fun noticeOn(): Boolean = app.vela.ui.AppTune.on("keepUpdatingNotice", false)
+    /** The first day the notice shows by itself (`keepUpdatingNoticeFrom`'s default, epoch days):
+     *  2027-01-04. Google's checks start rolling out worldwide in January 2027 and reach every
+     *  install source by March 2027. */
+    const val NOTICE_FROM_DAY = 20_822L
+
+    /** The clamp on `keepUpdatingNoticeFrom`: 2026-01-01 to 2030-12-31, in epoch days. */
+    const val NOTICE_FROM_MIN = 20_454L
+    const val NOTICE_FROM_MAX = 22_279L
+
+    /**
+     * The up-front notice may show on [today] (epoch days). [dial] is `keepUpdatingNotice`: 1 on,
+     * 0 off; unset (null) or below 0, the notice waits for [fromDay] (`keepUpdatingNoticeFrom`):
+     * no one is blocked before enforcement reaches sideloads, and a notice seen months early is
+     * forgotten. The not-installed message does not wait for it.
+     */
+    fun noticeOn(dial: Double?, today: Long, fromDay: Long): Boolean =
+        if (dial != null && dial >= 0.0) dial >= 0.5 else today >= fromDay
+
+    /** `keepUpdatingNoticeFrom` as read, clamped to [NOTICE_FROM_MIN]..[NOTICE_FROM_MAX]. */
+    fun noticeFrom(dial: Double): Long = dial.coerceIn(NOTICE_FROM_MIN.toDouble(), NOTICE_FROM_MAX.toDouble()).toLong()
+
+    fun noticeOn(): Boolean = noticeOn(
+        app.vela.ui.AppTune.value("keepUpdatingNotice", Double.NaN).takeIf { !it.isNaN() },
+        java.time.LocalDate.now().toEpochDay(),
+        noticeFrom(app.vela.ui.AppTune.value("keepUpdatingNoticeFrom", NOTICE_FROM_DAY.toDouble())),
+    )
 
     /** Record that the installer was handed [code] (a legacy code). Called by [SelfUpdater.install]. */
     fun recordHandOff(context: Context, code: Int) {

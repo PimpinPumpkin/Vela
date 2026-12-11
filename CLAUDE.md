@@ -36,8 +36,9 @@ line of its own in the commit body:
 Docs: none (refactor)
 ```
 
-The pre-push hook runs it on the range being pushed, and the Location guard workflow fails a push
-that misses. A pull request gets a warning per commit instead. Add the docs before it lands: a docs
+The pre-push hook runs it on the commits being pushed that no branch on GitHub has yet
+(`--new-only`, so a branch with canary merged in is not held to canary's older commits), and the
+Location guard workflow fails a push that misses. A pull request gets a warning per commit instead. Add the docs before it lands: a docs
 commit on the pull request that the squash merge folds in, or the `Docs: none` line in the squash
 message. A cherry-picked commit is amended the same way.
 
