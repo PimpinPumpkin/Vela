@@ -509,4 +509,5 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_update_auto to SettingsSection.ABOUT,
     R.string.settings_update_channel to SettingsSection.ABOUT,
     R.string.settings_update_check_now to SettingsSection.ABOUT,
+    R.string.keep_updating_title to SettingsSection.ABOUT,
 )

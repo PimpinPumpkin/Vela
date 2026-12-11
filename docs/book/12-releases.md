@@ -212,6 +212,30 @@ started the install (`InstallSource.setForCar`). A tool sets that record so that
 list Vela, and a self-install would replace it. A dialog offers Save the file, for that tool, or
 Update anyway. [Chapter 10](10-android-auto.md#the-install-gate) explains the gate.
 
+### Keep Vela updating
+
+Google's developer verification moves a check into Android's installer. On a phone with Google's
+verifier, an app whose developer has not registered with Google installs and updates only once
+the user has turned on "Allow apps from unverified developers" in Developer options, a one-time
+setup with a 24 hour wait. The check sits in the installer, so Vela's updater, Obtainium and the
+F-Droid clients all meet it. Only adb is exempt. Vela is not registered, and the app is built so
+that either choice later needs no release: the remote dial `keepUpdating` turns its prompts off.
+
+Vela cannot read that setting, so it works from what it can see:
+
+- Whether the phone checks at all. From Android 16 QPR2 the platform names its verification
+  service; before that, Google's verifier package is installed and Play services is part of the
+  system. A phone that checks gets the "Keep Vela updating" notice once, with "Show me how" and
+  "Don't remind me". Closed without a choice, it comes back after a week.
+- Whether the last update took. The installer answers nothing to the `ACTION_VIEW` hand-off, so
+  the updater records the code it handed over and the next launch compares it with the build that
+  runs. A lower build on a phone that checks gets "The update didn't install" and the guide. A
+  canceled install looks the same, so the message says "if Android blocked it".
+
+Settings > About > Keep Vela updating opens the guide (`docs/keep-updating.md`) and Developer
+options, or the device info page while Developer options is off. The rules are in
+[SPEC 15, Keep Vela updating](../../SPEC.md#keep-vela-updating).
+
 ### What's new
 
 `ui/WhatsNew.kt` compares the build's versionName with `last_seen_version` at launch. With no
@@ -319,3 +343,6 @@ under `VelaUpdate`.
   offered the x86_64 file. An update with five files on a release has not yet been seen through
   Obtainium, the F-Droid repository or the in-app updater.
 - F-Droid installs are counted nowhere. Pages serves the files with no counter.
+- The "didn't install" message cannot tell an update Android blocked from one the user canceled.
+  Reading the reason needs a `PackageInstaller` session in place of the `ACTION_VIEW` hand-off
+  (`EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`, Android 16 QPR2 and later).

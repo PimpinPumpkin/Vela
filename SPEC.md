@@ -214,7 +214,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   voice/          AsrRecognizer, AsrEngine, PiperSynth, VoiceInstaller, KokoroInstaller
   service/        NavigationService, NavGlyphs
   download/       DownloadService (DownloadWork)
-  update/         SelfUpdater, ApkChoice, InstallSource
+  update/         SelfUpdater, ApkChoice, InstallSource, KeepUpdating
   diag/           DiagExporter, DiagScrub, NavTrace, CrashCatcher
   replay/         TripStore
   streetview/     PanoramaView, StreetViewTiles
@@ -10368,7 +10368,10 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   popular-times miss count, speech model strikes, the simulators, the Google session
   (`google_session_started`, `browser_viewport`, `google_limited_session`), the cached sun
   position, the location and notification permission prompts, the Android Auto card's answer
-  (`car_prompt_done`, read against this phone's install), and where the downloads live
+  (`car_prompt_done`, read against this phone's install), the Keep Vela updating notice's answer,
+  stamp and the update last handed to the installer (`keep_updating_done`,
+  `keep_updating_shown_ms`, `update_handed_off_code`: the setting they point to is the phone's
+  own), and where the downloads live
   (`offline_storage`: set alone it would point the stores at another volume without moving the
   files, and every region would read as gone). Import applies the same rules, so a
   hand-edited file cannot set a skipped key and a file made without places sets none. It reads
@@ -11463,7 +11466,8 @@ its API, the download releases, the raw files on main, the website (`site`, vela
 GitHub Pages address (`pages`, where the map fonts, the F-Droid repository and the docs live)
 and the donate page, and the files derived from them (the settings file, each data manifest,
 the world basemap, the map fonts, the speech models, the UK fuel file, the painted roads, and
-the Android Auto guide on the docs site, `androidAutoGuide`).
+the Android Auto guide on the docs site, `androidAutoGuide`, and the guide to Google's developer
+verification, `keepUpdatingGuide`).
 The website and the Pages address are separate keys on purpose: the site can move without
 touching what installed apps fetch. Settings > About offers both the website and the
 repository, each through its own key, so either host can go away without the other door
@@ -11585,6 +11589,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
+| `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
+| `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test (15, Keep Vela updating) |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |
@@ -12177,6 +12183,47 @@ carries `<prefix>-arm64.apk`, `-armv7.apk`, `-x86.apk`, `-x86_64.apk` and `<pref
   is Play, which AAEnabler and King Installer set and a self-install overwrites. When the
   installing or initiating package is Play, the downloaded APK is offered as a file for that
   tool. "Update anyway" installs it and loses the listing.
+
+#### Keep Vela updating
+
+Google's developer verification (issue #1128, guide `docs/keep-updating.md` at
+`VelaLinks.keepUpdatingGuide`). On a phone with Google's verifier, Android refuses installs and
+updates of an app whose developer has not registered with Google, unless the user has turned on
+"Allow apps from unverified developers" in Developer options (the advanced flow: a confirmation,
+a restart, a one-time 24 hour wait, then 7 days or indefinitely, and "Install anyway" on each
+install). Installs with adb are exempt. Only installs from seven stores in four countries are
+checked now; every source is to be checked from January to March 2027. Vela is not registered.
+Nothing in the app depends on whether it ever is: `keepUpdating` turns both prompts off.
+
+- An app cannot read the advanced flow's switch, and no intent opens it.
+- Applicable phone (`KeepUpdating.applicable`, pure): from Android 16 QPR2 (`SDK_INT_FULL` 36.1)
+  `PackageInstaller.getDeveloperVerificationServiceProvider()` is non-null; a call that throws
+  falls back to the older test. Before it, `com.google.android.verifier` is installed and enabled
+  and Play services is a system app (`PlayServices.SYSTEM`). The manifest's `<queries>` names the
+  verifier package, without which the package cannot be seen and the platform call answers null.
+  The read is local.
+- No per-country logic: the notice shows now on every applicable phone.
+- `KeepUpdatingCheck` (in `VelaRoot`, once per process) decides. The not-installed message arms at
+  once; the notice `CHECK_DELAY_MS` (4 s) after the map opens, before the Android Auto card's 8 s,
+  and only on a launch with no other one-time prompt (`Onboarding.promptThisLaunch`) and nothing
+  in the way (a drive, driving mode, a car session, a route, a place or results). Arming either sets
+  `promptThisLaunch` and `keepUpdatingArmed`, so the Android Auto card and the routing offer wait
+  for another launch. The dialog sits in `VelaRoot`'s prompt chain after What's new, and a drive or
+  driving mode that starts takes it down for the launch.
+- The notice: "Keep Vela updating", with "Show me how" (opens the guide) and "Don't remind me".
+  Either button writes `keep_updating_done` and it never shows again. Closed any other way it
+  comes back after `REMIND_MS` (7 days) from `keep_updating_shown_ms`, which is written when
+  either prompt is put up. A stamp in the future counts as long ago.
+- Update failure: `SelfUpdater.install` records the legacy code in the file's name
+  (`vela-<code>.apk`) as `update_handed_off_code` after handing it to the installer, which returns
+  nothing. The next process reads and clears it. When the running build's legacy code is lower and
+  the phone is applicable, "The update didn't install" offers the guide and Close and stores
+  nothing. A block and a cancel look the same. A launch straight into a drive drops it.
+- Settings > About > Keep Vela updating, on every phone: the row opens the guide; the button opens
+  `ACTION_APPLICATION_DEVELOPMENT_SETTINGS`, or while Developer options is off
+  (`Settings.Global.DEVELOPMENT_SETTINGS_ENABLED`, read again on resume)
+  `ACTION_DEVICE_INFO_SETTINGS` with a toast to tap Build number seven times.
+- `keepUpdatingShow` (adb) forces either prompt for testing.
 
 #### F-Droid and GitHub Pages
 
