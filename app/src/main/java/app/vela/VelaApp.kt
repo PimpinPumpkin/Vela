@@ -35,7 +35,14 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
         // The shared client (Google hosts go over Cronet and are counted), with Chrome's image
         // headers put on Google image requests first; Coil's own client said "okhttp/4.12.0".
-        .okHttpClient { http.newBuilder().apply { interceptors().add(0, app.vela.core.net.GoogleTransport.imageHeaders) }.build() }
+        // A photo is a download, not an API call: under the shared client's 12 s deadline a sheet's
+        // photos loading together on a slow link all failed at once. Cronet waits as long as this.
+        .okHttpClient {
+            http.newBuilder()
+                .callTimeout(IMAGE_CALL_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+                .apply { interceptors().add(0, app.vela.core.net.GoogleTransport.imageHeaders) }
+                .build()
+        }
         .memoryCache {
             coil.memory.MemoryCache.Builder(this)
                 .maxSizeBytes(if (app.vela.ui.MemoryPressure.lowRam) 16 * 1024 * 1024 else 48 * 1024 * 1024)
@@ -275,5 +282,10 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // Persist any fatal crash (stack trace + breadcrumbs) so it survives the
         // restart and can be exported from Settings → Diagnostics next launch.
         CrashCatcher.install(this) { diag.snapshot() }
+    }
+
+    private companion object {
+        /** The image loader's deadline for one image (SPEC 3.6). */
+        const val IMAGE_CALL_TIMEOUT_S = 45L
     }
 }

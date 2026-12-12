@@ -696,7 +696,11 @@ OkHttp (no GREASE, ECH or ALPS)
 - Cronet advertises `gzip, deflate, br` and strips `zstd` from a caller's `Accept-Encoding`, so
   `zstd` is not sent.
 - Coil loads images through the shared client with `GoogleTransport.imageHeaders` in front, so
-  photos carry the browser headers and ride Cronet.
+  photos carry the browser headers and ride Cronet. Its call timeout is 45 s
+  (`VelaApp.IMAGE_CALL_TIMEOUT_S`), not the shared 12 s. A sheet's photos load together and share
+  the link: on an emulator held to 400 kbps, over San Francisco places, none of the strip's
+  photos at 1024 px loaded in 70 s, and at the tile's size (3.7) all six on screen loaded within
+  6 s.
 - Redirects are followed, and the reply's `request` is the last hop's, as OkHttp reports it, so
   `GoogleRefusal` (4.1) sees a reply that landed on the sorry page or the consent wall.
 
@@ -861,6 +865,13 @@ requests per load, measured on a Pixel 9.
 - Each details reply is merged as it lands (`mergeDetails`). Only popular times wait on the
   retries.
 - Photos and details start a jittered 700 ms after the tap resolves.
+- Each surface asks Google for a photo at the width it draws (`atWidth`): the sheet's strip
+  1.3 times its 152 dp tile in pixels (`photoWidthPx`, 200 to 1024; 543 px at 2.75x, so a 16:9
+  photo still covers the tile), the Photos tab 360, a result card 400, the viewer 1280. The
+  stored URL keeps the reply's size (`=w1024-h768` from `hspqX`, `=w500-h350` from search).
+- A photo tile (the strip, the Photos and Menu tabs; `PlacePhoto`) that fails to load asks
+  again twice, a jittered 4 s and then 12 s later (`PHOTO_RETRY_MS`). Coil does not ask again
+  by itself, so a tile that failed once would stay gray while the sheet is open.
 - Per-place cache, process lifetime, 80 places each: photos and the feed 6 hours
   (`PHOTOS_CACHE_MS`, `REVIEWS_CACHE_MS`), details 15 minutes (`DETAILS_CACHE_MS`). Dials
   `photosCacheSec`, `reviewsCacheSec` and `detailsCacheSec` (`PlaceCacheDials`), each 60 to

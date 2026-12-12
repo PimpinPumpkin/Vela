@@ -776,15 +776,17 @@ fun PlaceSheet(
                 // (The All/Menu category chips that used to sit here are gone — the Menu TAB is
                 // the menu surface now, and the other categories read as noise; user 2026-07-10.)
                 val shown = remember(place.photoUrls) { place.photoUrls.indices.toList() }
+                // Each tile asks for a photo its own size, not the gallery's 1024 px: ten of those at
+                // once on a slow link all ran out of time together and the strip stayed gray.
+                val stripPx = photoWidthPx(152.dp)
                 LazyRow(
                     Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(shown, key = { it }) { i ->
-                        AsyncImage(
-                            model = place.photoUrls[i],
+                        PlacePhoto(
+                            url = place.photoUrls[i].atWidth(stripPx),
                             contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(width = 152.dp, height = 110.dp)
                                 .clip(RoundedCornerShape(12.dp))
@@ -3871,10 +3873,9 @@ private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (I
                             .dpadHighlight(RoundedCornerShape(12.dp))
                             .clickable { onOpen(i) },
                     ) {
-                        AsyncImage(
-                            model = place.photoUrls.getOrNull(i),
+                        PlacePhoto(
+                            url = place.photoUrls.getOrNull(i),
                             contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
                         place.photoDates.getOrNull(i)?.let { date ->
@@ -5279,10 +5280,9 @@ private fun PhotosTab(
                             Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(8.dp))
                                 .background(dim.copy(alpha = 0.2f)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpen(i) },
                         ) {
-                            AsyncImage(
-                                model = place.photoUrls.getOrNull(i)?.atWidth(360),
+                            PlacePhoto(
+                                url = place.photoUrls.getOrNull(i)?.atWidth(360),
                                 contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
