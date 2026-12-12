@@ -3155,6 +3155,13 @@ class MapViewModel @Inject constructor(
                     openDeepLink(single)
                     return@launch
                 }
+                // A share.google link can point at a search result, a video or a web page as well as
+                // a place. Say so instead of trying to import it as a list.
+                if (target != null && !app.vela.core.data.ShortLinks.isList(target) && !MapLinkParser.isMapsUrl(target)) {
+                    _state.update { it.copy(searching = false) }
+                    toast(R.string.map_link_unreadable)
+                    return@launch
+                }
                 if (googleOff) {
                     _state.update { it.copy(searching = false) }
                     toast(if (target != null && app.vela.core.data.ShortLinks.isList(target)) R.string.map_import_needs_google else R.string.map_link_unreadable)

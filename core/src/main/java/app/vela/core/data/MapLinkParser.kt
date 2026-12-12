@@ -116,7 +116,7 @@ object MapLinkParser {
     fun isShareLink(raw: String): Boolean {
         val t = raw.trim()
         if (t.any { it.isWhitespace() }) return false
-        return "maps.app.goo.gl/" in t || "goo.gl/maps/" in t || "google.com/maps/placelists" in t || myMapId(t) != null
+        return "maps.app.goo.gl/" in t || "goo.gl/maps/" in t || "share.google/" in t || "google.com/maps/placelists" in t || myMapId(t) != null
     }
 
     private val MY_MAP = Regex("""google\.[a-z.]+/maps/d/[^\s]*?[?&]mid=([A-Za-z0-9_.-]{10,})""")
