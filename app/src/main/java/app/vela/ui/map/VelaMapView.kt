@@ -2993,7 +2993,10 @@ fun VelaMapView(
                     ),
                 ),
             )
-            listOf("poi_r1", "poi_r7", "poi_r20").forEach { id ->
+            // The unnamed car parks (issue #935) draw the same marker at the same 0.8 base, so they
+            // scale with the tiers. Left out, they kept a fixed size while every other place icon
+            // followed the screen density and the Place icon size setting.
+            listOf("poi_r1", "poi_r7", "poi_r20", OSM_PARKING_LAYER).forEach { id ->
                 st.getLayer(id)?.setProperties(PropertyFactory.iconSize(0.8f * sc))
             }
             st.getLayer(TRANSIT_STOPS_LAYER)?.setProperties(
