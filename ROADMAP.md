@@ -533,6 +533,11 @@ Each says what a check would look at. Take one off the list when it has been see
 - Arrivals: "You have arrived" with no side when the car was last off the line in the
   destination zone (`NavState.endOffLine`); a side from the address when the router gives none,
   with the approach prompt saying it; arrival short of the last turn only after 10 stopped fixes.
+- On a line that runs on into a lot, no arrival by the 40 m straight-line test before its last
+  corner (SPEC 4.6, Guidance, `arriveOnLine`, `arriveDetourM`): unit tests on the Davis Food Co-op
+  fixture lot and the recorded drives (6 of 75 arrived 3 to 20 m short of a last corner). Drive into
+  a big lot whose line turns between the aisles, and one to a house round a corner: "You have
+  arrived" in the lot or past the corner, not at the entrance.
 - With music playing: "You've reached" a stop before the turn line said at it (`FocusLead`), a
   mute during the 350 ms focus lead, and the speaker mode after a replay seek's run-up
   (`NavController.runUpGen`).

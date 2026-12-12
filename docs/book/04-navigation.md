@@ -1068,6 +1068,16 @@ The drive arrives when any of these holds:
   step's rhythm. This is what ends a drive parked at the back of a big lot, since the car
   disconnecting does not end a drive.
 
+The two straight-line tests wait while you are still on the line and it turns before its end
+(`NavEngine.straightLineArrives`): the line left must be at most 5 m longer than the straight
+line to the end (`ARRIVE_DETOUR_M`), unless you are within 25 m of the end in a straight line
+(`ARRIVE_NEAR_M`) or 20 m or more off the line (`ARRIVE_OFF_LINE_M`). Google's line to a place
+ends at its entrance point, often inside its lot after the turn off the street and a turn between
+the aisles, and 40 m from that end in a straight line can be the lot's entrance or the street
+before the turn into it. On the Davis Food Co-op fixture line, with no step for the turn between
+the aisles, the drive arrives in the lot 29 m before the end; without the rule (dial
+`arriveOnLine` at 0) it arrives on G Street, 45 m before the end.
+
 The voice says which side the destination is on when the route knows it, else "You have
 arrived". Within `DEST_ZONE_M = 150` of the destination nothing reroutes, so parking short of
 the snapped endpoint counts as arriving. If you drive back out of the zone still off route, the

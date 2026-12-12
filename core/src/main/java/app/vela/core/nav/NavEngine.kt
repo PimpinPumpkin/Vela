@@ -1133,10 +1133,13 @@ object NavEngine {
             // Stationary clause requires crow ≤ 60 (not 120): a red light 45 m along-route short
             // of a just-past-the-intersection destination must not end the session from the
             // stop line (arrival tears the whole nav session + service down).
+            // The two straight-line tests wait while the line still turns ahead of a car on it
+            // ([straightLineArrives]): where Google's line runs on into a lot, 40 m from its end in
+            // a straight line was the lot's entrance, or the street before it.
             val arrivedNow = parkedAtEnd || (idxCur == maneuvers.lastIndex && (
                 dtn <= ARRIVE_RADIUS_M ||
-                    crow <= ARRIVE_PROX_M ||
-                    (remaining <= 50.0 && !moving && crow <= 60.0)
+                    (crow <= ARRIVE_PROX_M || remaining <= 50.0 && !moving && crow <= 60.0) &&
+                    straightLineArrives(dtn, crow, offDist)
                 ))
             if (arrivedNow) {
                 events += NavEvent.Arrived
@@ -1942,6 +1945,36 @@ object NavEngine {
     /** [ARRIVE_AHEAD_DEG], dial `arriveAheadDeg`: 0 turns the rule off, else up to 80. */
     internal fun arriveAheadDeg(): Double =
         app.vela.core.config.CalibrationStore.latest.tune("arriveAheadDeg", ARRIVE_AHEAD_DEG).takeIf { it.isFinite() }?.coerceIn(0.0, 80.0) ?: ARRIVE_AHEAD_DEG
+
+    /** The straight-line arrival waits while the line left to the arrival is more than this longer
+     *  than the straight line to it: a corner still ahead (dial `arriveDetourM`). A bend of 90
+     *  degrees spread over 40 m adds 4 m; a right-angle corner with 9 m on each side adds 5. */
+    const val ARRIVE_DETOUR_M = 5.0
+    /** ...unless the car is this far or more off the line: it has left it, into a lot or a driveway
+     *  beside an end on the road (dial `arriveOffLineM`). The arrival's side uses the same 20 m. */
+    const val ARRIVE_OFF_LINE_M = 20.0
+    /** ...or this near the arrival in a straight line, the reach of the arrival along the line
+     *  (dial `arriveNearM`): a car that cuts across a lot to an end its line goes round to. */
+    const val ARRIVE_NEAR_M = 25.0
+
+    /**
+     * Whether the straight-line arrivals ([ARRIVE_PROX_M] moving, 60 m stopped) may end the drive
+     * for a car [crowM] from the arrival with [alongM] of the line left to it, [offLineM] from the
+     * line. They stand for a car that leaves the line to park beside an end that a router put on
+     * the road. A car still on a line that turns before its end has not got there: Google's line
+     * into a lot, asked as the place, turns off the street and often between the aisles, and 40 m
+     * from its end in a straight line was the lot's entrance, or the street before the turn into
+     * it. That car arrives [ARRIVE_NEAR_M] from the end, along the line or straight, or parked
+     * ([PARK_STILL_FIXES]). Dial `arriveOnLine` (on) turns the rule off.
+     */
+    internal fun straightLineArrives(alongM: Double, crowM: Double, offLineM: Double): Boolean {
+        val cal = app.vela.core.config.CalibrationStore.latest
+        if (cal.tune("arriveOnLine", 1.0) < 0.5) return true
+        val offM = cal.tune("arriveOffLineM", ARRIVE_OFF_LINE_M).takeIf { it.isFinite() }?.coerceIn(5.0, 60.0) ?: ARRIVE_OFF_LINE_M
+        val detourM = cal.tune("arriveDetourM", ARRIVE_DETOUR_M).takeIf { it.isFinite() }?.coerceIn(0.0, 40.0) ?: ARRIVE_DETOUR_M
+        val nearM = cal.tune("arriveNearM", ARRIVE_NEAR_M).takeIf { it.isFinite() }?.coerceIn(0.0, 40.0) ?: ARRIVE_NEAR_M
+        return crowM <= nearM || offLineM >= offM || alongM - crowM <= detourM
+    }
 
     /** The turns that can take a trip off its street into a driveway for [endsDownDriveway]. */
     private val DRIVEWAY_TURNS = setOf(

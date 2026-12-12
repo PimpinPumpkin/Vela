@@ -3482,6 +3482,22 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   `PARK_STILL_FIXES` (10) fixes in a row (`NavState.stillFixes`), has arrived: the step does not
   move on at a standstill, so a car parked short of a last turn into a lot never reaches the
   last step. The count keeps a car waiting to turn in from arriving at the entrance.
+- The two straight-line tests are for a car that leaves the line to park beside an end a router
+  put on the road. They count only when the line left to the arrival is at most
+  `ARRIVE_DETOUR_M` (5 m) longer than the straight line to it, when the car is
+  `ARRIVE_OFF_LINE_M` (20 m) or more off the line, or when it is within `ARRIVE_NEAR_M` (25 m)
+  of the arrival in a straight line (`NavEngine.straightLineArrives`). Google's line to a place
+  ends at the place's entrance point, often inside its lot after the turn off the street and a
+  turn between the aisles, and 40 m from that end in a straight line can be the lot's entrance
+  or the street before the turn into it. A bend of 90 degrees spread over 40 m adds 4 m; a
+  right-angle corner with 9 m on each side adds 5. On the Davis Food Co-op fixture line (right
+  off G Street into the lot 43 m before the end, left between the aisles 25 m before it) with no
+  step for the aisle turn, the drive arrives 29 m before the end, in the lot, and without the rule
+  45 m before it, on G Street; with the aisle step, 27 m before it, at that corner
+  (`LotArrivalTest`). Of the 75 recorded drives (`DriveReplayTest`), 6 arrive 3 to 20 m short of
+  a last corner of the line without the rule, 2 of them in a lot; their recordings stop there, so
+  with it the replay shows no arrival. Dial `arriveOnLine` (on) turns the rule off;
+  `arriveDetourM`, `arriveOffLineM` and `arriveNearM` are its thresholds.
 - Walking off counts as arriving (`WalkAwayArrival`, driving with no stop ahead). Standing still
   (`STILL_MPS` 0.5 m/s) for `PARKED_S` (15 s) within `RADIUS_M` (250 m) straight-line of the
   destination sets `NavSession.walkWatch`; `NavigationService` then collects `WalkSense.steps`
@@ -11921,6 +11937,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientZoomDelta` | 0.8 | 0.3 to 3 | remote+adb | `MapAskDials.kt` | a zoom change this large asks again |
 | `arriveAheadDeg` | 35 (`NavEngine.ARRIVE_AHEAD_DEG`) | 0 turns it off, else up to 80 | remote+adb | `NavEngine.kt` | a destination within this many degrees of straight on past the end of the route's line, its direction over the last 8 m, has no side: "You will arrive at your destination", "You have arrived" (4.6, Guidance) |
 | `arriveAheadRouterDeg` | 20 (`NavEngine.ARRIVE_AHEAD_ROUTER_DEG`) | 0 keeps every such side, else up to `arriveAheadDeg` | remote+adb | `NavEngine.kt` | the same for a side the router read against its own line (an OSRM, Valhalla or on-phone route): taken away only this near straight on |
+| `arriveDetourM` | 5 (`NavEngine.ARRIVE_DETOUR_M`) | 0 to 40 | remote+adb | `NavEngine.kt` | the straight-line arrivals (40 m moving, 60 m stopped) count on the line only when the line left to the arrival is at most this longer than the straight line to it: no arriving before a last corner, such as the turn into a lot (4.6, Guidance) |
+| `arriveNearM` | 25 (`NavEngine.ARRIVE_NEAR_M`) | 0 to 40 | remote+adb | `NavEngine.kt` | within this of the arrival in a straight line the straight-line arrivals count whatever the line does |
+| `arriveOffLineM` | 20 (`NavEngine.ARRIVE_OFF_LINE_M`) | 5 to 60 | remote+adb | `NavEngine.kt` | a car this far or more off the line has left it, and the straight-line arrivals count as before |
+| `arriveOnLine` | 1 | switch | remote+adb | `NavEngine.kt` | the straight-line arrivals wait for a car on a line that still turns before its end (`arriveDetourM`, `arriveNearM`, `arriveOffLineM`); 0 off |
 | `bikeShareGroupsMin` | 10 | 5 to 120 | remote+adb | `OpenServiceDials.kt` | how long the bike-share systems found around the view or a trip are kept |
 | `bikeShareRefreshSec` | 60 | 30 to 600 | remote+adb | `OpenServiceDials.kt` | how often the bike-share stations around the view are asked again |
 | `browseZoom` | 15.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of the launch fly-to, of Re-center with nothing open, and of a fly to a place with its sheet up |
