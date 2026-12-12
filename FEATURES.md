@@ -395,7 +395,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A storage breakdown, "Clear map cache" and "Delete all offline data".
 - "Include places with downloads" adds place data to a region. "Keep viewed places for offline"
   keeps the places you opened.
-- A globe with a slash in the search bar marks offline. Tap it to check again.
+- A globe with a slash and "Offline" in the search bar mark offline. With text left in the bar, a
+  round globe under the category chips does. Tap it to check again.
 - Downloads run in the background and each has a Cancel.
 - On a satellite or data-limited connection Vela skips photos and asks for less.
 

@@ -277,7 +277,8 @@ fun SearchBar(
                 }
             }
             // Quiet offline indicator: a grayed globe-with-a-slash + "Offline", shown when there's no
-            // connection (replaces the old banner). Hidden while typing so it doesn't crowd the clear "X".
+            // connection (replaces the old banner). Hidden while typing so it doesn't crowd the clear "X";
+            // with text left in the bar, MapScreen's OfflineQueryChip stands in under the chips.
             if (offline && query.isEmpty() && onBack == null) {
                 val recheckLabel = stringResource(R.string.search_offline_recheck)
                 Row(

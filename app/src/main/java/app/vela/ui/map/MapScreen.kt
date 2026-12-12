@@ -1517,27 +1517,9 @@ fun MapScreen(
                         )
                     }
 
-                    // Quiet offline marker: a small globe-with-a-slash chip tucked just under the category
-                    // chips, near the search box (pairs with the grayed "Offline" in the bar). Only on the
-                    // bare map — the same state the chips show in — so it never trails a results list.
-                    if (state.offline && !searchOpen && !state.navigating && !state.replaying &&
-                        state.selected == null && state.results.isEmpty()
-                    ) {
-                        Surface(
-                            onClick = vm::recheckConnectivity,
-                            color = SheetPalette.bg(darkTheme).copy(alpha = 0.82f),
-                            shape = CircleShape,
-                            shadowElevation = 2.dp,
-                            modifier = Modifier.padding(top = 8.dp, start = 2.dp).size(34.dp).dpadHighlight(CircleShape),
-                        ) {
-                            Icon(
-                                Sym.PublicOff,
-                                contentDescription = stringResource(R.string.search_offline_recheck),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(7.dp),
-                            )
-                        }
-                    }
+                    // Offline shows in the bar; this globe stands in only while text in the bar has
+                    // put the bar's marker away (issue #1140).
+                    OfflineQueryChip(state, vm, searchOpen)
                 }
             }
         }
@@ -4586,6 +4568,33 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
         onRemoveSaved = vm::removeSaved,
         onRenameSaved = vm::renameSaved,
     )
+}
+
+/**
+ * The round offline globe under the category chips. The gray globe and "Offline" in the search bar
+ * are the marker; this one shows only in the bare-map state where the bar has none of its own:
+ * text left in the bar, where the clear button takes the marker's place (issue #1140). A tap
+ * checks the network again, as the bar's marker does.
+ */
+@Composable
+private fun OfflineQueryChip(state: MapUiState, vm: MapViewModel, searchOpen: Boolean) {
+    if (!state.offline || state.query.isEmpty() || searchOpen || state.navigating || state.replaying ||
+        state.selected != null || state.results.isNotEmpty()
+    ) return
+    Surface(
+        onClick = vm::recheckConnectivity,
+        color = SheetPalette.bg(isAppInDarkTheme()).copy(alpha = 0.82f),
+        shape = CircleShape,
+        shadowElevation = 2.dp,
+        modifier = Modifier.padding(top = 8.dp, start = 2.dp).size(34.dp).dpadHighlight(CircleShape),
+    ) {
+        Icon(
+            Sym.PublicOff,
+            contentDescription = stringResource(R.string.search_offline_recheck),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(7.dp),
+        )
+    }
 }
 
 @Composable

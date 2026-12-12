@@ -12,8 +12,9 @@ card, and one message says whether the region is ready or only partly there.
 With that data and no connection, the map draws streets, names and buildings, businesses show
 as pins, search finds places and typed addresses, a dropped pin gets an address, and a route
 can be planned and driven with spoken turns and the posted speed limit. A globe with a slash
-and a gray "Offline" in the search bar are the only sign. Tapping the globe checks the
-connection again.
+and a gray "Offline" in the search bar are the only sign. With text left in the bar, its clear
+button takes their place, and a round globe under the category chips stands in. Tapping either
+globe checks the connection again.
 
 Anything only Google or a live feed can answer is absent, with no error shown: traffic,
 reviews, photos, current opening status, transit directions, live departures. A transit stop

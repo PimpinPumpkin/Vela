@@ -8556,6 +8556,10 @@ job's next cycle. `PBF_GEOFABRIK=<base>` replaces Geofabrik's host, for a test.
 - The system check uses the callback's last default network when `getActiveNetwork()` returns
   null, which Android does for an app whose access is blocked (backgrounding, doze, standby).
   `onBlockedStatusChanged` and every activity resume re-check.
+- The offline marker is the gray globe and "Offline" in the search bar, shown while the bar is
+  empty and the search page is closed. With text left in the bar its clear button takes that
+  place, and on the bare map a round globe under the category chips stands in
+  (`OfflineQueryChip`). There is no other marker.
 - Tapping the offline marker calls `recheckConnectivity`: `reportNetworkConnectivity`, one HEAD
   to the calibration host (no Google contact), then a status line.
 
