@@ -1443,7 +1443,7 @@ class MapViewModel @Inject constructor(
     // ~3 s blind then decays, and the ENGINE only advances on fixes, so the banner/ETA/voice all
     // stopped (real drive 2026-07-14; Google keeps estimating along the route). When the feed goes
     // quiet mid-drive while solidly ON route, this loop synthesizes fixes ALONG THE ROUTE at the
-    // last speed (decaying, tau DR_DECAY_S) and feeds them through the normal navSession path, so
+    // last speed (held for DR_HOLD_S, then decaying with tau DR_DECAY_S) and feeds them through the normal navSession path, so
     // guidance keeps counting down and turns still announce. Honesty: navStarved stays true, so
     // the "Searching for GPS" chip shows over the moving arrow. Never in replays/demos, never
     // off-route, never from a standstill, bounded by DR_MAX_M; the first real fix re-anchors
@@ -12307,7 +12307,8 @@ class MapViewModel @Inject constructor(
         // solidly on-route, keep advancing along the route at the last speed (decaying) so the
         // puck, banner, ETA and voice keep working through the outage - Google's behavior.
         const val DR_START_MS = 3_500L    // feed gap before synthesis starts (the view's own 3 s blind reckon covers less)
-        const val DR_DECAY_S = 60.0       // the assumed speed decays with this tau (no evidence we're still moving)
+        const val DR_HOLD_S = 30.0        // the last speed is held this long into the outage before it decays
+        const val DR_DECAY_S = 60.0       // then the assumed speed decays with this tau (no evidence we're still moving)
         const val DR_MIN_SPEED = 1.5      // stop synthesizing below this (and never start from a standstill)
         const val DR_MAX_M = 3_000.0      // hard cap on blind travel - longer than any common tunnel, short enough to bound a wrong guess
         const val DR_TURN_HOLD_M = 15.0   // blind travel holds this short of the next turn: it never takes a turn the driver may not (issue #745)
