@@ -4423,7 +4423,7 @@ leaves visible. At the default display and font size the frame is unchanged.
   glyph), plus the road-name pill when it is pinned under the arrow.
 - North-up, the road ahead can run any way on screen, so the arrow takes the middle of the map
   between the turn card's bottom and the bar's top, never lower than its heading-up place, and
-  the zoom is the speed's.
+  the speed's zoom takes no pull-back.
 - The bottom chrome is the bar's top edge, the road-name pill when it sits above the bar
   (`BAR_PILL_GAP_DP`, 10 dp, over it), and the speed box once its right edge reaches the arrow's
   column (`ARROW_HALF_PX`, 101 px, times the arrow size). At default size the box stays in the
@@ -4464,7 +4464,19 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   pick under Navigation (`ZoomToTurn.floor`, 12, 10 or 8), else the `turnZoomMin` dial, else
   `ZOOM_TURN_MIN` (12). The zoom eases like the speed zoom
   (0.5 s), so a passed turn eases out to the next one and a near one eases in to the speed's.
-  North-up, and under a pinch, the zoom is what it was.
+  Under a pinch the zoom is what it was.
+- North-up (the compass or "Keep north up") the camera is flat with north at the top and the
+  turn can lie any way from the arrow (`NavFraming.northUpZoom`). The zoom is the lesser of the
+  speed's and the one that keeps the point inside a box around the arrow: `TURN_MARGIN_DP` under
+  the top chrome's edge, and `TURN_SIDE_MARGIN_DP` in from each side and above the bottom chrome
+  (the bar's top, or the road-name pill above it; the bottom of the map when nothing covers it).
+  Flat, a dp is the same ground anywhere on the map, so the meters per dp are the larger of the
+  point's north or south meters over the room that way and its east-west meters over the half
+  width. The floor is the same, the camera stays north-up and flat, and nothing turns toward the
+  turn. On the fixture with the card at 230 dp and the bar 140 dp above the bottom, the arrow sits
+  491 dp down with 189 dp of room up, 213 down and 158 to each side: a turn 1 km north frames at
+  z13.5, 1 km east at z13.2, 1 km south at z13.7, and z12 frames 2.8 km north, 2.4 km to the side
+  and 3.2 km south (`ZoomToTurnTest`).
 - Measured on the 4a over a 13 mile simulated drive with the `VelaFps` framing fields: the
   projection model and MapLibre's own projection agree within 1 dp at every tilt and zoom;
   framed for 55 degrees while the camera held 52.6, the turn sat 27 dp above the aimed row,
@@ -4511,7 +4523,8 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   is no yaw.
 - The car screen runs the same zoom, side fit and yaw on the phone's switches and floor (10.6),
   from the arrow's row to `TURN_MARGIN_PX` (40) under the top of the visible area and inside its
-  sides by the same 40 px, and its tilt flattens with the zoom as the phone's does (`tiltAt`).
+  sides by the same 40 px, and its tilt flattens with the zoom as the phone's does (`tiltAt`). It
+  frames heading-up only: with "Keep north up" its zoom is the speed's.
 - The pre-engage camera (the car not yet on the line, a reroute) takes the same zoom, so a
   reroute does not zoom in and back out. It turns with the GPS course at `PRE_ENGAGE_COURSE_MPS`
   (2 m/s) or more and holds its last heading below that, where the course is noise.

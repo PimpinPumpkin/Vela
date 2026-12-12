@@ -4001,10 +4001,12 @@ fun VelaMapView(
                     // the speed's and never below the floor (turnZoomMin). The same ease as the speed zoom.
                     // With "Turn toward the next turn" on (#1122) the camera also turns toward the
                     // maneuver, up to 90 degrees off the heading (NavFraming.turnYaw); off, it stays
-                    // heading-up and the zoom also fits the turn's distance to the side.
+                    // heading-up and the zoom also fits the turn's distance to the side. North-up
+                    // (#1138) the zoom keeps the maneuver inside the flat map around the arrow,
+                    // whichever way it lies (NavFraming.northUpZoom), and the bearing stays 0.
                     val turnToward = app.vela.ui.ZoomToTurn.turn.value
-                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && !navNorthUpHolder.value && navUserZoom[0].isNaN())
-                        navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble()) else Double.NaN
+                    val turnZoomRaw = if (app.vela.ui.ZoomToTurn.on.value && navUserZoom[0].isNaN())
+                        navPuck.framer.turnZoom(context, cam.width.toInt(), cam.height.toInt(), pt, tiltForTurn, if (turnToward) Double.NaN else navPuck.displayBearing.toDouble(), navNorthUpHolder.value) else Double.NaN
                     val tgtZoom = if (!navUserZoom[0].isNaN()) navUserZoom[0] else NavFraming.withTurn(speedZoom, turnZoomRaw, NavFraming.turnFloor())
                     val navYaw = if (!turnToward) 0.0 else NavTurnTarget.point?.let { t -> NavFraming.turnYaw(navPuck.displayBearing.toDouble(), bearingDeg(pt, t).toDouble(), speedZoom, turnZoomRaw) } ?: 0.0
                     if (camState[0].isNaN()) { // (re)seed from the live camera for a smooth hand-off
@@ -6176,8 +6178,8 @@ fun VelaMapView(
                         // zoom in while the car is off the line and back out when it is on the new one.
                         val zoom = when {
                             !navUserZoom[0].isNaN() -> navUserZoom[0]
-                            app.vela.ui.ZoomToTurn.on.value && !navNorthUpOn ->
-                                NavFraming.withTurn(speedZoom, navPuck.framer.turnZoom(context, map.width.toInt(), map.height.toInt(), loc, if (navTiltCeiling[0].isNaN()) 55.0 else minOf(55.0, navTiltCeiling[0]), if (app.vela.ui.ZoomToTurn.turn.value) Double.NaN else brg.toDouble()), NavFraming.turnFloor())
+                            app.vela.ui.ZoomToTurn.on.value ->
+                                NavFraming.withTurn(speedZoom, navPuck.framer.turnZoom(context, map.width.toInt(), map.height.toInt(), loc, if (navTiltCeiling[0].isNaN()) 55.0 else minOf(55.0, navTiltCeiling[0]), if (app.vela.ui.ZoomToTurn.turn.value) Double.NaN else brg.toDouble(), navNorthUpOn), NavFraming.turnFloor())
                             else -> speedZoom
                         }
                         val preTilt = NavFraming.tiltAt(zoom, 55.0) // flatter when that zoom is far out

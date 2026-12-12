@@ -262,6 +262,34 @@ internal object NavFraming {
      *  inside a few. */
     private const val SIDE_FIT_ROUNDS = 12
 
+    /**
+     * North-up (the compass or "Keep north up") the camera is flat with north at the top, and the
+     * turn can lie any way from the arrow. The zoom at which a point [groundM] meters from the
+     * arrow at [bearingDeg] stays inside the box [upDp] above the arrow, [downDp] below it and
+     * [halfWidthDp] to either side, at latitude [latDeg]. Flat, a dp is the same ground anywhere on
+     * the map, so the meters per dp are the larger of the point's north or south meters over the
+     * room that way and its east-west meters over [halfWidthDp]. NaN with nothing to frame, or
+     * with no room toward the point. Not floored.
+     */
+    fun northUpZoom(groundM: Double, bearingDeg: Double, upDp: Double, downDp: Double, halfWidthDp: Double, latDeg: Double): Double {
+        if (groundM <= 0.0) return Double.NaN
+        val b = Math.toRadians(bearingDeg)
+        val north = groundM * cos(b)
+        val east = abs(groundM * sin(b))
+        var mPerDp = 0.0
+        if (abs(north) >= 1.0) {
+            val room = if (north > 0.0) upDp else downDp
+            if (room <= 0.0) return Double.NaN
+            mPerDp = abs(north) / room
+        }
+        if (east >= 1.0) {
+            if (halfWidthDp <= 0.0) return Double.NaN
+            mPerDp = max(mPerDp, east / halfWidthDp)
+        }
+        if (mPerDp <= 0.0) return Double.NaN
+        return log2(EARTH_CIRCUMFERENCE_M * cos(Math.toRadians(latDeg)) / (WORLD_PX_Z0 * mPerDp))
+    }
+
     /** The tilt the drive camera takes at [zoom] when it wants [wantedDeg]: flatter below
      *  `NAV_TILT_FULL_ZOOM` (`navTiltCap`), whether a pinch or the zoom to the next turn took it there. */
     fun tiltAt(zoom: Double, wantedDeg: Double): Double = min(wantedDeg, navTiltCap(zoom))
@@ -401,10 +429,15 @@ internal class NavFramer {
     var chromeTopPx = 0.0
         private set
 
-    // [map height dp, density x 100, default density x 100, top dp, bottom dp, below-puck dp, north-up x 100]
-    private val cur = FloatArray(7)
-    private val seen = FloatArray(7) { Float.NaN }
-    private val adopted = FloatArray(7) { Float.NaN }
+    /** The bottom chrome's top edge a north-up turn is kept above, px, as the frame was taken: the
+     *  bar, or the road-name pill above it; 0 when nothing covers the map's bottom. */
+    var chromeBottomPx = 0.0
+        private set
+
+    // [map height dp, density x 100, default density x 100, top dp, bottom dp, below-puck dp, north-up x 100, turn bottom dp]
+    private val cur = FloatArray(8)
+    private val seen = FloatArray(8) { Float.NaN }
+    private val adopted = FloatArray(8) { Float.NaN }
     private var seenAtMs = 0L
     private var adoptedOnce = false
 
@@ -418,6 +451,7 @@ internal class NavFramer {
         bottomPx: Float,
         belowPuckPx: Float,
         northUp: Boolean = false,
+        turnBottomPx: Float = bottomPx,
     ): Boolean {
         if (density <= 0f) return false
         cur[0] = mapHeightPx / density
@@ -427,6 +461,7 @@ internal class NavFramer {
         cur[4] = bottomPx / density
         cur[5] = belowPuckPx / density
         cur[6] = if (northUp) 100f else 0f
+        cur[7] = turnBottomPx / density
         if (differs(cur, seen)) {
             cur.copyInto(seen)
             seenAtMs = nowMs
@@ -443,6 +478,7 @@ internal class NavFramer {
         pad = f.pad
         zoomOffset = f.zoomOffset
         chromeTopPx = topPx.coerceAtLeast(0f).toDouble()
+        chromeBottomPx = turnBottomPx.coerceAtLeast(0f).toDouble()
         return changed
     }
 
@@ -451,17 +487,24 @@ internal class NavFramer {
      * top chrome this frame was taken with (the top of the map when nothing is there), seen from
      * the arrow at [from] with the camera wanting [tiltDeg]. With [headingDeg] (the camera is not
      * turned toward the turn) it also stays [NavFraming.TURN_SIDE_MARGIN_DP] in from the side of a
-     * map [mapWidthPx] wide ([NavFraming.sideZoom]); NaN leaves that out. NaN with no maneuver
-     * ahead or no room. Per frame, no allocation; the floor and the speed zoom are applied by
-     * [NavFraming.withTurn].
+     * map [mapWidthPx] wide ([NavFraming.sideZoom]); NaN leaves that out. [northUp] (flat, north at
+     * the top) keeps it inside the box around the arrow instead ([NavFraming.northUpZoom]), and
+     * [tiltDeg] and [headingDeg] are not read. NaN with no maneuver ahead or no room. Per frame, no
+     * allocation; the floor and the speed zoom are applied by [NavFraming.withTurn].
      */
-    fun turnZoom(context: android.content.Context, mapWidthPx: Int, mapHeightPx: Int, from: app.vela.core.model.LatLng, tiltDeg: Double, headingDeg: Double): Double {
+    fun turnZoom(context: android.content.Context, mapWidthPx: Int, mapHeightPx: Int, from: app.vela.core.model.LatLng, tiltDeg: Double, headingDeg: Double, northUp: Boolean = false): Double {
         val target = NavTurnTarget.point ?: return Double.NaN
         val d = context.resources.displayMetrics.density
         if (d <= 0f || mapHeightPx <= 0) return Double.NaN
         val groundM = from.distanceTo(target)
         val arrowY = mapHeightPx * (1 + pad) / 2
         val upDp = (arrowY - chromeTopPx) / d - NavFraming.TURN_MARGIN_DP
+        if (northUp) {
+            val bottomPx = if (chromeBottomPx > 0.0) chromeBottomPx else mapHeightPx.toDouble()
+            val downDp = (bottomPx - arrowY) / d - NavFraming.TURN_SIDE_MARGIN_DP
+            val halfDp = mapWidthPx / 2.0 / d - NavFraming.TURN_SIDE_MARGIN_DP
+            return NavFraming.northUpZoom(groundM, from.bearingTo(target), upDp, downDp, halfDp, from.lat)
+        }
         val heightDp = mapHeightPx / d.toDouble()
         val ahead = NavFraming.turnZoomFlattening(groundM, upDp, heightDp, tiltDeg, from.lat)
         if (headingDeg.isNaN()) return ahead
@@ -491,7 +534,8 @@ internal class NavFramer {
         // North-up the arrow centers between the card and the bar itself: the pill and the speed
         // box sit under a low arrow, and the middle is clear of both.
         val edge = if (northUp && !clear && barTopPx > 0f) barTopPx.toDouble() else bottom
-        return update(nowMs, mapHeightPx, d, if (defaultD > 0f) defaultD else d, top.toFloat(), edge.toFloat(), below.toFloat(), northUp)
+        // A north-up turn below the arrow is kept above the bar and the pill over it.
+        return update(nowMs, mapHeightPx, d, if (defaultD > 0f) defaultD else d, top.toFloat(), edge.toFloat(), below.toFloat(), northUp, bottom.toFloat())
     }
 
     private fun differs(a: FloatArray, b: FloatArray): Boolean {

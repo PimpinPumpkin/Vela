@@ -505,6 +505,14 @@ turn 1.02 km ahead, a turn 3 km ahead frames at about z12.8 with the camera at 7
 z12 frames one 5.1 km ahead, flat. A turn 1 km out and 20 degrees off the heading frames at
 z15.2, and 3 km out and 40 degrees off at z12.3.
 
+North-up, from the compass or "Keep north up", the map stays north-up and flat, and the road to
+the turn can run toward any edge. The zoom keeps the turn inside the map around the arrow: 72 dp
+under the turn card, and 48 dp in from the sides and above the bar (or the road-name pill over
+it). A flat map shows less road per dp than a tilted one, so north-up zooms out sooner: on the
+same phone a turn 1 km north frames at about z13.5, 1 km east at z13.2 and 1 km south at z13.7,
+and z12 reaches about 2.4 to 3.2 km depending on the direction. The car screen frames the turn
+heading-up only.
+
 "Turn toward the next turn", under it and off by default, brings back the older framing: the
 camera turns toward a turn off to the side, up to 90 degrees off the heading, once the framing
 has taken the zoom a level out, and turns back as the turn nears, so the arrow points off

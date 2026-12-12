@@ -655,6 +655,9 @@ Each says what a check would look at. Take one off the list when it has been see
   sides (`NavFraming.withSide`), checked in unit tests and a simulated drive on an emulator. Check
   on a drive with a far exit round a curve, and on the car screen. "Turn toward the next turn"
   capped at 90 degrees: a next turn more than 45 degrees off the heading.
+- Zoom to the next turn north-up (#1138, `NavFraming.northUpZoom`): checked in unit tests and
+  simulated drives on an emulator, from the compass and from "Keep north up", with the turn held
+  on the top, side and bottom edges of its box. Check on a phone drive, and after a reroute.
 - The free-drive follow turns heading-up only on speed held over 4 s (#905): on a phone, and on
   foot.
 - A drive starts with the camera following the car after a simulated drive or a replay ended with

@@ -207,4 +207,50 @@ class ZoomToTurnTest {
         // Nothing ahead to frame stays nothing.
         assertTrue(NavFraming.withSide(Double.NaN, 3000.0, 40.0, halfDp, 55.0, heightDp, lat).isNaN())
     }
+
+    /** North-up (#1138): flat, north at the top, the arrow in the middle between the card (230 dp)
+     *  and the bar (140 dp above the bottom), the turn kept inside the box around it. */
+    @Test fun `north-up the turn is kept inside the map around the arrow`() {
+        val barDp = heightDp - 140.0
+        val f = NavFraming.frame(2340.0, 2.625, 2.625, 230 * 2.625, barDp * 2.625, NavFraming.belowPuck(true, 40 * 2.625), northUp = true)
+        val arrow = heightDp * (1 + f.pad) / 2
+        assertEquals(490.71, arrow, 0.01)
+        val up = arrow - 230.0 - NavFraming.TURN_MARGIN_DP
+        val down = barDp - arrow - NavFraming.TURN_SIDE_MARGIN_DP
+        val half = 1080 / 2.625 / 2 - NavFraming.TURN_SIDE_MARGIN_DP
+        fun z(g: Double, brg: Double) = NavFraming.northUpZoom(g, brg, up, down, half, lat)
+        /** Where the point lands from the arrow at [zoom], in dp: right and up. */
+        fun at(g: Double, brg: Double, zoom: Double): Pair<Double, Double> {
+            val m = NavFraming.metersPerDp(zoom, lat)
+            val b = Math.toRadians(brg)
+            return Pair(g * Math.sin(b) / m, g * Math.cos(b) / m)
+        }
+        // North lands on the top of the box, east on its side, south on its bottom.
+        assertEquals(13.50, z(1000.0, 0.0), 0.01)
+        assertEquals(up, at(1000.0, 0.0, z(1000.0, 0.0)).second, 1e-6)
+        assertEquals(13.24, z(1000.0, 90.0), 0.01)
+        assertEquals(half, at(1000.0, 90.0, z(1000.0, 90.0)).first, 1e-6)
+        assertEquals(z(1000.0, 90.0), z(1000.0, 270.0), 1e-9)
+        assertEquals(13.67, z(1000.0, 180.0), 0.01)
+        assertEquals(-down, at(1000.0, 180.0, z(1000.0, 180.0)).second, 1e-6)
+        // A diagonal is held by whichever edge it reaches first, and stays inside the other.
+        for (brg in listOf(30.0, 45.0, 135.0, 200.0, 300.0)) {
+            val zz = z(1500.0, brg)
+            val (x, y) = at(1500.0, brg, zz)
+            assertTrue("brg $brg", Math.abs(x) <= half + 1e-6 && y <= up + 1e-6 && -y <= down + 1e-6)
+            assertTrue("brg $brg", Math.abs(Math.abs(x) - half) < 1e-6 || Math.abs(y - up) < 1e-6 || Math.abs(-y - down) < 1e-6)
+        }
+        // Farther is farther out; the floor holds 2.8 km north, 2.4 km to the side, 3.2 km south.
+        assertTrue(z(2000.0, 0.0) < z(1000.0, 0.0))
+        assertEquals(2821.0, up * NavFraming.metersPerDp(NavFraming.ZOOM_TURN_MIN, lat), 1.0)
+        assertEquals(2357.0, half * NavFraming.metersPerDp(NavFraming.ZOOM_TURN_MIN, lat), 1.0)
+        assertEquals(3179.0, down * NavFraming.metersPerDp(NavFraming.ZOOM_TURN_MIN, lat), 1.0)
+        // The speed zoom wins near the turn: at 30 m/s (z15.8) a turn 150 m north is in already.
+        assertEquals(15.8, NavFraming.withTurn(15.8, z(150.0, 0.0)), 1e-9)
+        // Nothing to frame, or no room toward the turn, is NaN; no room the other way does not matter.
+        assertTrue(z(0.0, 0.0).isNaN())
+        assertTrue(NavFraming.northUpZoom(1000.0, 0.0, 0.0, down, half, lat).isNaN())
+        assertTrue(NavFraming.northUpZoom(1000.0, 90.0, up, down, 0.0, lat).isNaN())
+        assertEquals(z(1000.0, 0.0), NavFraming.northUpZoom(1000.0, 0.0, up, -5.0, half, lat), 1e-9)
+    }
 }

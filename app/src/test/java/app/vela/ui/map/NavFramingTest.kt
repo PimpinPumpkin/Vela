@@ -126,6 +126,22 @@ class NavFramingTest {
         assertTrue(f.zoomOffset < 0.0)
     }
 
+    @Test fun `the bottom a north-up turn is kept above is taken with the frame`() {
+        val f = NavFramer()
+        // Heading-up it is the frame's own bottom edge.
+        f.update(0, 2340, 2.625f, 2.625f, 600f, 1950f, 200f)
+        assertEquals(1950.0, f.chromeBottomPx, 1e-9)
+        // North-up the arrow centers on the bar while the turn stays above the pill over it.
+        f.update(10, 2340, 2.625f, 2.625f, 600f, 1970f, 200f, northUp = true, turnBottomPx = 1860f)
+        assertEquals(1950.0, f.chromeBottomPx, 1e-9)
+        assertTrue(f.update(10 + NavFraming.SETTLE_MS, 2340, 2.625f, 2.625f, 600f, 1970f, 200f, northUp = true, turnBottomPx = 1860f))
+        assertEquals(1860.0, f.chromeBottomPx, 1e-9)
+        // The pill moving onto the arrow changes only the turn's bottom, and it is still taken.
+        f.update(1000, 2340, 2.625f, 2.625f, 600f, 1970f, 200f, northUp = true, turnBottomPx = 1970f)
+        f.update(1000 + NavFraming.SETTLE_MS, 2340, 2.625f, 2.625f, 600f, 1970f, 200f, northUp = true, turnBottomPx = 1970f)
+        assertEquals(1970.0, f.chromeBottomPx, 1e-9)
+    }
+
     @Test fun `sub-dp jitter and a passing drag never move the frame`() {
         val f = NavFramer()
         f.update(0, 2340, 3.4125f, 2.625f, 800f, 1800f, 300f)
