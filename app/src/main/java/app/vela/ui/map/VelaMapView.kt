@@ -5442,7 +5442,7 @@ fun VelaMapView(
                     map.cameraPosition.target?.let { t ->
                         val mpp = map.projection.getMetersPerPixelAtLatitude(t.latitude)
                         mPerPxHolder[0] = mpp
-                        // This fires on EVERY camera-move frame. Only push to compose state when the
+                        // This fires on EVERY camera-change frame. Only push to compose state when the
                         // value moved enough to change the drawn bar (>1%): an unconditional write
                         // recomposed the scale bar per pan frame for invisible sub-percent latitude
                         // drift — wasted main-thread work right when a slow phone can least afford it.
@@ -5455,8 +5455,10 @@ fun VelaMapView(
                     }
                     Unit
                 }
+                // Native camera transitions, including double-tap and button zooms, do not all
+                // reach MapLibreMap's move listener. The MapView callback covers them per frame.
+                mv.addOnCameraIsChangingListener { reportScale() }
                 map.addOnCameraMoveListener {
-                    reportScale()
                     // Keep the walk/bike dot spacing constant WHILE zooming, not just at idle —
                     // gated to ~0.2-zoom steps so it's a handful of cheap regens per zoom doubling.
                     if (dashDotPoly.isNotEmpty() &&
@@ -5465,12 +5467,9 @@ fun VelaMapView(
                         map.getStyle { st -> regenRouteDots(map, st, dashDotPoly) }
                     }
                 }
-                // And when an animated camera change ends: a zoom by the +/- buttons or a key
-                // (`MapDpadController.zoomBy`, MapLibre's `setZoom`) goes straight to the native
-                // map, so neither the move nor the idle listener hears it, and the bar kept the old
-                // scale until the next pan. Only the end of a transition: the drive's per-frame
-                // `moveCamera` ends unanimated and the move listener has already reported it.
-                mv.addOnCameraDidChangeListener { animated -> if (animated) reportScale() }
+                // Double-tap zoom is a Java animator that issues an unanimated native setZoom
+                // each frame. Those changes end with animated=false, not onCameraIsChanging.
+                mv.addOnCameraDidChangeListener { reportScale() }
                 reportScale()
                 // Press-and-hold anywhere → drop a pin and reverse-geocode it.
                 map.addOnMapLongClickListener { p ->
