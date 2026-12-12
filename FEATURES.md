@@ -278,7 +278,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   default) shows it on the car screen too, beside the car's cards, whatever the phone's switch says.
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
-  the part you have driven over disappears under the car.
+  the part you have driven over disappears under the car. On a trip with stops they show the turns
+  to the next stop; the next leg's appear when you reach it.
 - "Current road name" goes above the bottom bar, under the arrow, inside the bar, or off. A
   freeway shows its number, with the compass direction when the signs give one ("I 80 E").
 - Directions and the voice name an Interstate or a named freeway by its number ("Merge onto

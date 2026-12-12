@@ -72,7 +72,7 @@ object NavEngine {
      *  (projectAlong): a fix moves progress 40 m at most at highway speed. */
     private const val JUMP_COURSE_M = 80.0
     private const val JUMP_COURSE_DEG = 60.0
-    private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
+    internal const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
     /** A pass of the line running more than this against the car's course is the other way of a
      *  road the route drives twice ([projectAlong], [AGAINST_PASS_M]). */
     private const val AGAINST_PASS_DEG = 120.0

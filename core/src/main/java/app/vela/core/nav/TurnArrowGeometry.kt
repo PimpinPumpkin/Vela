@@ -4,6 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.bearingTo
+import app.vela.core.model.distanceTo
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -12,7 +13,8 @@ import kotlin.math.hypot
  * The arrows drawn on the route at its turns while navigating (issue #804): a short stretch of the
  * route from [BEFORE_M] before the maneuver point through the corner to [AFTER_M] past it, with the
  * bearing the stretch ends on for the arrowhead. One arrow per maneuver that bends the course,
- * from the step in hand onward; a continue, a merge or a roundabout's entry gets none.
+ * from the step in hand onward to the next stop; a continue, a merge or a roundabout's entry gets
+ * none.
  *
  * The corner is found on the line rather than taken from the maneuver point: a fork's or a
  * ramp's split sits past the point the route puts the maneuver at, and an arrow cut at a fixed
@@ -108,23 +110,41 @@ object TurnArrowGeometry {
         ManeuverType.KEEP_LEFT, ManeuverType.KEEP_RIGHT,
     )
 
-    /** The arrows for [route] from [fromStep] on, cut from [line], the line the map draws for it. */
-    fun arrows(route: Route, fromStep: Int, line: List<LatLng> = route.polyline): List<Arrow> {
+    /**
+     * The arrows for [route] from [fromStep] on, cut from [line], the line the map draws for it.
+     * Steps placed past [untilM] meters along the route's own line are left out: during a drive
+     * with stops it is the next stop's mark, so the turns after the stop wait until it is reached.
+     * [byLeg] places a route cut at its stops leg by leg ([placeSteps]); off, the steps are placed
+     * as the drive engine places them.
+     */
+    fun arrows(
+        route: Route,
+        fromStep: Int,
+        line: List<LatLng> = route.polyline,
+        untilM: Double = Double.POSITIVE_INFINITY,
+        byLeg: Boolean = true,
+    ): List<Arrow> {
         val poly = line
         if (poly.size < 2) return emptyList()
         val cum = RouteProjection.cumulative(poly)
         val total = cum.last()
         val guide = route.polyline
+        if (guide.size < 2) return emptyList()
         val guideCum = if (guide === poly) cum else RouteProjection.cumulative(guide)
-        val scale = if (guide === poly || guideCum.isEmpty() || guideCum.last() <= 0.0) 1.0 else total / guideCum.last()
+        val scale = if (guide === poly || guideCum.last() <= 0.0) 1.0 else total / guideCum.last()
         val out = ArrayList<Arrow>()
         val maneuvers = route.maneuvers
+        val placed = if (byLeg) placeSteps(route, guideCum) else NavEngine.placeSteps(route, guideCum)
         for (i in maxOf(fromStep, 0) until maneuvers.size) {
             val m = maneuvers[i]
+            val g = placed[i]
+            if (g > untilM) continue
             if (m.type !in TYPES) continue
-            val at = if (guide === poly) RouteProjection.alongMeters(poly, cum, m.location, MATCH_M) ?: continue else {
-                val g = RouteProjection.alongMeters(guide, guideCum, m.location, MATCH_M) ?: continue
-                val (a, off) = NavEngine.projectAlong(poly, cum, m.location, g * scale - DRAWN_WINDOW_M, g * scale + DRAWN_WINDOW_M)
+            if (RouteProjection.pointAt(guide, guideCum, g).distanceTo(m.location) > MATCH_M) continue
+            val at = if (guide === poly) g else {
+                // Nearest the scaled point: the drawn line puts both passes of a road driven twice on
+                // its center, and the other pass can lie inside the window.
+                val (a, off) = NavEngine.projectAlong(poly, cum, m.location, g * scale - DRAWN_WINDOW_M, g * scale + DRAWN_WINDOW_M, anchorM = g * scale)
                 if (off > MATCH_M) continue
                 a
             }
@@ -142,6 +162,64 @@ object TurnArrowGeometry {
             out += Arrow(pts, chord(pts, pc, maxOf(0.0, pc.last() - HEAD_CHORD_M), pc.last()), s0, s1, along, pc)
         }
         return out
+    }
+
+    /**
+     * Where each step of [route] sits along its line, meters ([cum] its running length). A route cut
+     * at its stops, one [app.vela.core.model.RouteLeg] per leg (`StopLegs`), is cut into the legs'
+     * stretches by their lengths, as [NavEngine.stopMarks] cuts it, and each leg's steps are placed
+     * in order inside its own stretch, the first anchored at the stretch's start, so on a road
+     * driven out to a stop and back each turn sits on its own pass: placed on the whole line, a turn
+     * took whichever pass lay nearest its point. A route of one leg is placed as the drive engine
+     * places it ([NavEngine.placeSteps]).
+     */
+    internal fun placeSteps(route: Route, cum: DoubleArray): DoubleArray {
+        val legs = route.legs
+        val total = cum.lastOrNull() ?: 0.0
+        val sum = legs.sumOf { it.distanceMeters }
+        if (legs.size < 2 || sum <= 0.0 || total <= 0.0) return NavEngine.placeSteps(route, cum)
+        val line = route.polyline
+        val out = DoubleArray(route.maneuvers.size)
+        var k = 0
+        var from = 0.0
+        var legStart = 0.0
+        var acc = 0.0
+        for ((j, leg) in legs.withIndex()) {
+            acc += leg.distanceMeters
+            val legEnd = if (j == legs.lastIndex) total else (acc * total / sum).coerceIn(legStart, total)
+            for ((i, m) in leg.maneuvers.withIndex()) {
+                // Past the step before and inside the leg. The half meter keeps the step before's own
+                // point from winning a tie with a later pass, as in NavEngine.placeSteps.
+                val lo = minOf(maxOf(from, legStart) + 0.5, legEnd)
+                out[k] = nearestIn(line, cum, m.location, lo, legEnd, anchorM = if (i == 0) legStart else null)
+                from = out[k]
+                k++
+            }
+            legStart = legEnd
+        }
+        return out
+    }
+
+    /** The meters along [line] of the point nearest [p] from [lo] to [hi], neither end overstepped;
+     *  with [anchorM], a point that much farther from it costs [NavEngine.ANCHOR_PENALTY] a meter. */
+    private fun nearestIn(line: List<LatLng>, cum: DoubleArray, p: LatLng, lo: Double, hi: Double, anchorM: Double?): Double {
+        val kx = 111_320.0 * cos(Math.toRadians(p.lat))
+        var best = Double.MAX_VALUE
+        var bestM = lo
+        for (i in 0 until line.size - 1) {
+            val c0 = cum[i]
+            val c1 = cum[i + 1]
+            if (c1 < lo || c0 > hi || c1 <= c0) continue
+            val ax = (line[i].lng - p.lng) * kx; val ay = (line[i].lat - p.lat) * 111_320.0
+            val dx = (line[i + 1].lng - line[i].lng) * kx; val dy = (line[i + 1].lat - line[i].lat) * 111_320.0
+            val len2 = dx * dx + dy * dy
+            val t = (if (len2 == 0.0) 0.0 else -(ax * dx + ay * dy) / len2)
+                .coerceIn(((lo - c0) / (c1 - c0)).coerceIn(0.0, 1.0), ((hi - c0) / (c1 - c0)).coerceIn(0.0, 1.0))
+            val along = c0 + t * (c1 - c0)
+            val score = hypot(ax + t * dx, ay + t * dy) + if (anchorM == null) 0.0 else NavEngine.ANCHOR_PENALTY * abs(along - anchorM)
+            if (score < best) { best = score; bestM = along }
+        }
+        return bestM
     }
 
     /** The vertex the course turns at, from [CORNER_BACK_M] before [at] to [SEEK_M] past it: the

@@ -210,10 +210,10 @@ style layers, so they move with the map in the same frame:
   the line's colors for those frames. The piece and the line ahead therefore have two copies, as the phone's
   route has: a move goes into the hidden copy, drawn almost transparent, and it takes over once
   the map's tiles hold it.
-- During a drive, turn arrows for the next `CAR_ARROWS` (3) turns, cut by the phone's
-  `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a triangle head,
-  under the light and stop sign glyphs, as on the phone, so the sign at a turn shows on top of its
-  arrow. Settings > Navigation "Turn arrows on the route" turns them off here too.
+- During a drive, turn arrows for the next `CAR_ARROWS` (3) turns up to the next stop, cut by
+  the phone's `TurnArrowGeometry` and drawn its way: a white shaft with an indigo edge and a
+  triangle head, under the light and stop sign glyphs, as on the phone, so the sign at a turn
+  shows on top of its arrow. Settings > Navigation "Turn arrows on the route" turns them off here too.
 - During a drive, the driven road's number along the route, one a mile apart, as the phone draws
   it. The basemap's own road numbers are off in a drive: every numbered road in view carried them,
   the other carriageway's too, and the tilted map packed them together toward the horizon. With

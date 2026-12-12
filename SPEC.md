@@ -2608,7 +2608,8 @@ During a drive:
   whenever the list ahead changes), the place the destination stands for (`place_text`,
   `place_fid`, given back to `DestinationPlaces`) and the saved route's name (`way_name`). A
   silent point the car left behind while the app was gone is still asked through.
-- `NavSession.State.nextStop` (`NextStop`: label, distance, seconds) is published with every fix,
+- `NavSession.State.nextStop` (`NextStop`: label, distance, seconds, and `atM`, the stop's mark,
+  where the turn arrows end, 6.3) is published with every fix,
   at `start`, and with every route swap (`seededNextStop`: a reroute, a faster route, a healed
   one, a stops edit), measured from the new route's start, so the figures never show the old
   route's stop. A stop added or the stops edited mid-drive clear it at once; the new one shows
@@ -7798,7 +7799,10 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   for the maneuvers in `TYPES` (turns, forks, ramps, keeps, a U-turn, a roundabout's exit; not a
   continue, a merge or the roundabout's entry) from the step it is given onward: on the phone the
   step before the one in hand, whose arrow the car is still driving through past the corner, and
-  on the car screen the step in hand. The corner is found
+  on the car screen the step in hand. They end at the next stop: a step placed past `untilM`, the
+  next stop's mark (`NextStop.atM`, 4.4), is left out, so the next leg's turns, which on a round
+  trip lie on the streets the drive takes out, draw once the stop is reached (within
+  `STOP_ARRIVE_TOL_M` of its mark). The route preview draws no arrows. The corner is found
   on the line, from `CORNER_BACK_M` (10 m) before the point to `SEEK_M` (150 m) past it: the
   first vertex where the chords `HOLD_M` (25 m) long on either side differ by `BEND_DEG` (12)
   or more, moved on to a sharper vertex within `CORNER_NEAR_M` (15 m). A fork's or a ramp's
@@ -7828,12 +7832,22 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   `drawPolyline` moved to road centers and smoothed), passed as `arrows`'s `line`, not from the
   guidance line: a Google route is guided on Google's own line, which runs in a lane up to about
   9 m from the drawn one, and arrows cut from it sat beside the blue line in places. Each
-  maneuver is placed on the drawn line within `DRAWN_WINDOW_M` (120 m) of where the guidance line
-  puts it, scaled by the two lengths, so a U-turn's other carriageway is never taken for it.
+  maneuver is placed on the guidance line first (`TurnArrowGeometry.placeSteps`): a route cut at
+  its stops (one `RouteLeg` per leg, `StopLegs`) is cut into the legs' stretches by their lengths,
+  as `NavEngine.stopMarks` cuts it, and each leg's steps are placed in order inside their own
+  stretch, the first anchored at its start (`ANCHOR_PENALTY`, 0.02 m a meter); a route of one leg
+  is placed as the engine places it (`NavEngine.placeSteps`). Placed on the whole line, a step on
+  a road driven out to a stop and back took whichever pass lay nearest its point, and its arrow
+  pointed the wrong way on the way out or was missing on the way back. Then it is placed on the
+  drawn line within `DRAWN_WINDOW_M` (120 m) of where the guidance line puts it, scaled by the two
+  lengths, the pass nearest that point winning (the drawn line puts both passes of a road driven
+  twice on its center), so a U-turn's other carriageway is never taken for it.
 - `TurnArrows` (holder, `turn_arrows_on`, on by default under Settings > Navigation) is written
-  by `NavController` per tick, change-gated on the route and the step like `NavTurnTarget`; it
-  publishes the route and step (`input`), and `VelaMapView` builds the arrows on its drawn line
-  off the main thread, so `MapScreen` carries nothing for it. The layers sit above the topmost
+  by `NavController` per tick, change-gated on the route, the step and the leg's end like
+  `NavTurnTarget`, so the arrows are built again only when one of those changes, never per frame;
+  it publishes the route, step and `untilM` (`input`). The `turnArrowsByLeg` dial (on) turns the
+  end at the next stop and the placing by leg off together. `VelaMapView` builds the arrows on
+  its drawn line off the main thread, so `MapScreen` carries nothing for it. The layers sit above the topmost
   `vela-route*` line layer, the pieces' pending "-b" copies included, and are seated again when a
   piece has come in above them (the drive's `vela-route-cut-b` hid the bodies on a 4a), from
   z14, in this order: `vela-turn-arrows-casing`, `vela-turn-arrows-head-casing`,
@@ -7848,8 +7862,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   its base sits `TURN_ARROW_HEAD_TUCK_DP` (1 dp) behind the shaft's end, so no dark line crosses
   the joint. Empty outside a drive.
 - The car map draws the same arrows on its canvas (`CarMapRenderer.drawTurnArrows`) for the next
-  `CAR_ARROWS` (3) turns, cut from the line it draws (`CarLine`) and kept until the route or the
-  step changes: a 13 px indigo edge and a 9.5 px white body inside the route line, and a head 19
+  `CAR_ARROWS` (3) turns up to the next stop, cut from the line it draws (`CarLine`) and kept
+  until the route, the step or the leg's end changes: a 13 px indigo edge and a 9.5 px white body inside the route line, and a head 19
   px across, in surface pixels like the line. Drawn before the corridor
   glyphs, as the phone stacks them, so a turn's light or stop sign shows on top of its arrow.
 
@@ -12123,6 +12137,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitLineConcurrency` | 3 | 1 to 6 | remote+adb | `OpenServiceDials.kt` | transit line cells asked at once |
 | `transitousOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Transitous request; each call answers as a failed one |
 | `transitStopsMinZoom` | 15 | 15 to 18 | remote+adb | `OpenServiceDials.kt` | zoom transit stops are fetched from (the layer draws from 15, so it can only be raised) |
+| `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop and a route cut at its stops places its steps leg by leg (6.3, Turn arrows); 0 draws every turn ahead, placed as the engine places them |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |

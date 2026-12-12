@@ -2792,17 +2792,17 @@ fun VelaMapView(
         val style = styleRef ?: return@LaunchedEffect
         runCatching { ensureShapes(style, savedShapes) }.onFailure { android.util.Log.w("VelaShapes", "shapes: ${it.message}") }
     }
-    // Turn arrows on the route at the turns ahead (issue #804), during a drive alone. Cut from the
-    // line drawn here (routePolyline), not the guidance line, which can run meters to one side of
-    // it; off the main thread, since the drawn line is the long, smoothed one. The step before the
-    // one in hand keeps its arrow: the car is still driving through the part past the corner, and
-    // the drive ticker cuts it away as the car goes (TurnArrowCut).
+    // Turn arrows on the route at the turns ahead (issue #804), during a drive alone, up to the next
+    // stop. Cut from the line drawn here (routePolyline), not the guidance line, which can run
+    // meters to one side of it; off the main thread, since the drawn line is the long, smoothed one.
+    // The step before the one in hand keeps its arrow: the car is still driving through the part
+    // past the corner, and the drive ticker cuts it away as the car goes (TurnArrowCut).
     val turnArrowsFor = app.vela.ui.TurnArrows.input.value
     LaunchedEffect(turnArrowsFor, routePolyline, navMode, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         val f = turnArrowsFor
         val arrows = if (!navMode || f == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(f.route, f.step - 1, routePolyline.takeIf { it.size >= 2 } ?: f.route.polyline) }
+            runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(f.route, f.step - 1, routePolyline.takeIf { it.size >= 2 } ?: f.route.polyline, f.untilM, f.byLeg) }
                 .getOrDefault(emptyList())
         }
         runCatching { ensureTurnArrows(style, arrows, turnArrowCut) }.onFailure { android.util.Log.w("VelaTurnArrows", "arrows: ${it.message}") }

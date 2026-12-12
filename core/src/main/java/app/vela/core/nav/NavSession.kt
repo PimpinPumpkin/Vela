@@ -85,8 +85,9 @@ class NavSession @Inject constructor(
     }
 
     /** Distance and time to the next stop ([NavSession.nextStop]), the time carrying the same
-     *  live-traffic calibration as the whole trip's. */
-    data class NextStop(val label: String, val distanceM: Double, val seconds: Double)
+     *  live-traffic calibration as the whole trip's, and the stop's mark: [atM] meters along the
+     *  route's line, where the leg being driven ends (the turn arrows stop there). */
+    data class NextStop(val label: String, val distanceM: Double, val seconds: Double, val atM: Double = Double.POSITIVE_INFINITY)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -2821,6 +2822,7 @@ class NavSession @Inject constructor(
                 label = stops[i].label,
                 distanceM = (mark - nav.traveledM).coerceIn(0.0, nav.remainingDistance.coerceAtLeast(0.0)),
                 seconds = (toMark * NavEngine.legScale(route, mark, legStart) * etaScale).coerceIn(0.0, tripS.coerceAtLeast(0.0)),
+                atM = mark,
             )
         }
 

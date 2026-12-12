@@ -358,6 +358,14 @@ Small items, one pull request each.
 - Timed speed limits from a downloaded region. The hosted tiles apply `maxspeed:conditional`;
   the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
   130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
+- The drive engine places a trip's steps on the whole line (`NavEngine.placeSteps`). On a round
+  trip with a stop that drives the same streets out and back, a turn out whose point sits on the
+  junction's middle lands on the way back: on a Davis fixture trip the first turn was counted
+  3.4 km in, on the way back, so the turn card showed the stop instead of the turns out, and at
+  that junction on the way back the card said "turn right" where the route turns left. Place each
+  leg's steps inside its own stretch, as the turn arrows do
+  (`TurnArrowGeometry.placeSteps`, SPEC 6.3), behind a dial, and check with `StepAudit`, the
+  naming study and drives with stops.
 
 ### Built, switched off
 
@@ -631,6 +639,9 @@ Each says what a check would look at. Take one off the list when it has been see
   Check on a drive that an avoid chip replans once and the route keeps to it through rechecks,
   that Cameras picks a route with fewer cameras where one exists, that the trip's choices end
   with the drive, and the volume sample during a spoken direction.
+- Turn arrows end at the next stop and are placed leg by leg (#1134, SPEC 6.3): seen in a
+  simulated round trip on an emulator. Check on a drive with a stop and the way back on the same
+  streets, and on the car screen.
 
 #### The drive's map
 

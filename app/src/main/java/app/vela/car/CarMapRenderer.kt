@@ -1909,9 +1909,12 @@ class CarMapRenderer(
         val route = st.route ?: return emptyList()
         if (st.paused || !app.vela.ui.TurnArrows.on.value) return emptyList()
         val step = st.nav.stepIndex
-        if (arrowsFor?.first !== route || arrowsFor?.second != step) {
-            arrowsFor = route to step
-            arrows = runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(route, step, lineFor(route).poly) }.getOrDefault(emptyList()).take(CAR_ARROWS)
+        val byLeg = app.vela.ui.TurnArrows.byLeg()
+        val until = app.vela.ui.TurnArrows.untilM(st, byLeg)
+        val key = ArrowsKey(route, step, until, byLeg)
+        if (arrowsFor != key) {
+            arrowsFor = key
+            arrows = runCatching { app.vela.core.nav.TurnArrowGeometry.arrows(route, step, lineFor(route).poly, until, byLeg) }.getOrDefault(emptyList()).take(CAR_ARROWS)
         }
         return arrows
     }
@@ -2029,9 +2032,15 @@ class CarMapRenderer(
 
     // The turn arrows (issue #804), as the phone draws them: a white shaft with Google's indigo
     // edge inside the route line, and a triangle head. Cut by the shared [TurnArrowGeometry] from
-    // the line drawn here, for the next [CAR_ARROWS] turns, and kept until the route or the step
-    // changes. Settings > Navigation "Turn arrows" turns them off here too.
-    private var arrowsFor: Pair<Route, Int>? = null
+    // the line drawn here, for the next [CAR_ARROWS] turns up to the next stop, and kept until the
+    // route, the step or the leg changes. Settings > Navigation "Turn arrows" turns them off here too.
+    private class ArrowsKey(val route: Route, val step: Int, val untilM: Double, val byLeg: Boolean) {
+        // The route by identity: a new route object is a new set of arrows.
+        override fun equals(other: Any?) = other is ArrowsKey && other.route === route && other.step == step &&
+            other.untilM == untilM && other.byLeg == byLeg
+        override fun hashCode() = System.identityHashCode(route) * 31 + step
+    }
+    private var arrowsFor: ArrowsKey? = null
     private var arrows: List<app.vela.core.nav.TurnArrowGeometry.Arrow> = emptyList()
     private val arrowEdge = strokePaint("#1A1470", ARROW_EDGE_PX)
     private val arrowBody = strokePaint("#FFFFFF", ARROW_BODY_PX)
