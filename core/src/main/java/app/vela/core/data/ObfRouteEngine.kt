@@ -137,7 +137,10 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
                     }
                     val config = builder().build(
                         profile,
-                        RoutingConfiguration.RoutingMemoryLimits(MEMORY_MB, NATIVE_MEMORY_MB),
+                        // No deadline means the caller has nothing else to show (the offline fallback):
+                        // that search keeps a larger budget even on a constrained phone, since failing
+                        // it is no route at all.
+                        RoutingConfiguration.RoutingMemoryLimits(routeMemoryMb(LowRamMode.enabled, soleAnswer = maxMs == null), NATIVE_MEMORY_MB),
                         params,
                     )
                     // A reroute starts the way the car is pointing (issue #557 fallback). OsmAnd's
@@ -487,6 +490,27 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
         // already runs near the ceiling (CLAUDE.md memory rules) and the router allocates within
         // this bound, spilling to more tile loads instead of OOMing.
         private const val MEMORY_MB = 256
+
+        /** The same budget on a constrained phone ([LowRamMode]), for a search that runs beside an
+         *  online route (it carries a deadline). On a 32-bit process with a ~480 MB heap the map
+         *  already shares, a few route plans in a row let the plain search grow toward 256 MB each:
+         *  the live heap climbed from 25 MB to almost 400 MB in two minutes, the collector stalled
+         *  allocations for up to 5 s and the app froze (ANR). A highway-hierarchy route needs 30 to
+         *  80 MB and still fits; a plain search past this gives up with "not enough memory", which
+         *  is caught and leaves the online route in charge. */
+        internal const val LOW_RAM_MEMORY_MB = 96
+
+        /** The constrained-phone budget when the on-device route is the only answer (no signal, no
+         *  deadline). 96 MB would fail a plain search of a few tens of km on a file without the
+         *  highway hierarchy, or a trip across two files, and offline that leaves no route at all.
+         *  One search at a time (routeLock), so this is a single bound. */
+        internal const val LOW_RAM_SOLE_MEMORY_MB = 160
+
+        internal fun routeMemoryMb(lowRam: Boolean, soleAnswer: Boolean = false): Int = when {
+            !lowRam -> MEMORY_MB
+            soleAnswer -> LOW_RAM_SOLE_MEMORY_MB
+            else -> LOW_RAM_MEMORY_MB
+        }
         /** An end of the trip farther than this from any road in the installed files is outside their data. */
         private const val ENDPOINT_SNAP_M = 2_000.0
         private const val NATIVE_MEMORY_MB = 64
