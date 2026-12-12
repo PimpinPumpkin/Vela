@@ -1350,7 +1350,7 @@
     <string name="place_updates">Novosti</string>
     <string name="place_updates_all">Prikaži vseh %1$d novosti</string>
     <string name="settings_nav_north_up_hint">Med vožnjo ostane zemljevid raven, sever pa je na vrhu. Med vožnjo tapnite kompas za preklop.</string>
-    <string name="settings_zoom_to_turn_hint">Zemljevid se pomanjša, da je naslednji zavoj tik pod kartico z navodilom, se obrne proti zavoju ob strani in znova poveča, ko se mu približate. Namenjeno dolgim odsekom med zavoji; pri veliki pomanjšavi se imena ulic in semaforji ne prikažejo. Deluje tudi na zaslonu vozila.</string>
+    <string name="settings_zoom_to_turn_hint">Zemljevid se pomanjša, dokler ni naslednji zavoj tik pod kartico z navodilom, nato pa se ob približevanju znova poveča. Funkcija je namenjena dolgim odsekom med zavoji; pri veliki oddaljitvi imena ulic in semaforji niso prikazani. Deluje tudi na zaslonu v vozilu.</string>
     <string name="settings_zoom_to_turn_floor_hint">Določa največjo pomanjšavo zemljevida, da naslednji zavoj ostane na zaslonu. Vsaka stopnja prikaže približno štirikrat večjo razdaljo; pri največjih pomanjšavah se imena ulic skrijejo, da je viden daljši odsek poti.</string>
     <string name="settings_road_numbers">Najprej številke cest</string>
     <string name="settings_road_numbers_hint">Cesta s številko se prikaže po številki, ne po imenu, kot je Dwight D. Eisenhower Highway. Velja pod ikono navigacije, na zaslonu vozila in v navodilih za naslednjo pot.</string>
@@ -1784,4 +1784,27 @@
     <string name="settings_route_line_width_thick">Debelo</string>
     <string name="settings_route_line_width_extra">Poudarjeno debelo</string>
     <string name="settings_route_line_width_hint">Debelejšo linijo vodenja je lažje opazovati med vožnjo.</string>
+    <string name="settings_car_route_bar">Vrstica s potekom poti na zaslonu vozila</string>
+    <string name="settings_car_route_bar_hint">Prikaže vrstico s prikazom ceste pred vami v sistemu Android Auto, ne glede na to, ali je omogočena v napravi. Pri majhnem zaslonu vozila je vrstica ozka.</string>
+    <string name="keep_updating_title">Ohranjajte Velo posodobljeno</string>
+    <string name="keep_updating_body">Leta 2027 bo Android začel preprečevati posodabljanje aplikacij, kot je Vela, če ne omogočite določene nastavitve. Za omogočanje je potrebnih nekaj korakov in en dan čakanja.</string>
+    <string name="keep_updating_show_me">Pokaži mi kako</string>
+    <string name="keep_updating_never">Ne opomni me več</string>
+    <string name="update_not_installed_title">Posodobitev ni nameščena</string>
+    <string name="update_not_installed_body">Če je namestitev blokiral Android, vodič pokaže nastavitev, ki omogoča namestitev posodobitev.</string>
+    <string name="settings_keep_updating_hint">Leta 2027 bo Android začel blokirati posodobitve aplikacij, kot je Vela, če v možnostih za razvijalce ne bo omogočena določena nastavitev.</string>
+    <string name="settings_keep_updating_dev_options">Odpri možnosti za razvijalce</string>
+    <string name="settings_keep_updating_dev_off">Omogoči možnosti za razvijalce</string>
+    <string name="settings_keep_updating_not_needed">Na tej napravi ni treba ničesar spreminjati. Posodobitve aplikacij, kot je Vela, delujejo nemoteno.</string>
+    <string name="settings_keep_updating_build_number">Sedemkrat se dotaknite možnosti »Delovna različica«, da omogočite možnosti za razvijalce.</string>
+    <string name="settings_speed_upcoming">Prikaži prihajajoče omejitve hitrosti</string>
+    <string name="settings_speed_upcoming_hint">Prikaži naslednjo omejitev hitrosti in razdaljo na poti.</string>
+    <string name="settings_speed_upcoming_distance">Razdalja predogleda: %1$s</string>
+    <string name="settings_turn_instruction_text">Besedilna navodila na kartici zavoja</string>
+    <string name="settings_turn_instruction_text_hint">Če je možnost izklopljena, kartica z navodili za zavijanje na vrhu zaslona med vožnjo prikazuje samo puščico, razdaljo, prometne znake in vozne pasove; glasovno vodenje je neodvisno od te nastavitve in se ne spremeni.</string>
+    <string name="settings_zoom_to_turn_yaw">Usmeri zemljevid proti naslednjemu zavoju</string>
+    <string name="settings_zoom_to_turn_yaw_hint">Zemljevid se tudi zasuka proti oddaljenemu zavoju ob strani, zato puščica ne kaže več naravnost navzgor.</string>
+    <string name="drive_options_title">Možnosti vožnje</string>
+    <string name="drive_options_remember">Zapomni si za naslednjič</string>
+    <string name="drive_options_avoiding">Izogibanje: %1$s</string>
 </resources>
