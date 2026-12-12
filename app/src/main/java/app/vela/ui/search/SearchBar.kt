@@ -59,6 +59,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.vela.R
 
+/** The bar's height. The layers button and the compass hang under it when the chips are gone
+ *  (`TopButtons`). */
+internal val SEARCH_BAR_HEIGHT = 52.dp
+
 @Composable
 fun SearchBar(
     query: String,
@@ -130,7 +134,7 @@ fun SearchBar(
         border = if (dark) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(SEARCH_BAR_HEIGHT).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A back arrow while the full-screen search page is open, else the

@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +29,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,10 +50,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.vela.R
 import app.vela.core.data.tiles.MapStyle
@@ -66,8 +78,10 @@ import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 import app.vela.ui.rememberDpadAutoFocus
+import app.vela.ui.search.SEARCH_BAR_HEIGHT
 import app.vela.ui.theme.isMapAmoled
 import app.vela.ui.theme.isMapDark
+import kotlin.math.roundToInt
 
 /**
  * The browse map's top-right layers button and the panel it opens (issue #782): picture tiles in
@@ -78,29 +92,31 @@ import app.vela.ui.theme.isMapDark
  * the gate that decides when the button shows.
  */
 @Composable
-internal fun BoxScope.LayersCorner(vm: MapViewModel, landscapeChrome: Boolean, darkTheme: Boolean) {
+internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     var open by remember { mutableStateOf(false) }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
     val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .statusBarsPadding()
             // Beside a navigation bar on the side (landscape on Android 8 head units and older
             // phones), the button sat half under it; the other map buttons already keep clear.
             .navigationBarsPadding()
-            // One-line landscape chrome: the chips sit beside the bar, so the button rises a
-            // whole row (matches the compass margin in VelaMapView). 23 dp from the end puts
-            // this 42 dp button's center on the line the other map buttons share (#778).
-            .padding(top = if (landscapeChrome) 74.dp else 128.dp, end = 23.dp),
+            // 23 dp from the end puts this 42 dp button's center on the line the other map
+            // buttons share (#778).
+            .padding(end = 23.dp)
+            // Under the chips, or under the bar while they are hidden (TopButtons). Read in
+            // layout, so the move costs no recomposition.
+            .offset { IntOffset(0, TopButtons.topPx(this, statusBars.getTop(this))) },
     ) {
         Surface(
             color = mapButtonColor(darkTheme),
             shape = CircleShape,
             border = mapButtonRing(darkTheme),
             shadowElevation = 3.dp,
-            modifier = Modifier.size(42.dp).dpadHighlight(CircleShape),
+            modifier = Modifier.size(LAYERS_BUTTON_SIZE).dpadHighlight(CircleShape),
         ) {
             IconButton(onClick = { open = true }) {
                 Icon(
@@ -117,6 +133,76 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, landscapeChrome: Boolean, d
             LayersPanel(vm, onClose = { open = false })
         }
     }
+}
+
+private val LAYERS_BUTTON_SIZE = 42.dp
+
+/**
+ * Where the browse map's right-hand buttons start: the layers button, and the compass under it
+ * (VelaMapView). They hang [GAP] under the lowest thing at the top: the category chips while they
+ * show, the directions endpoints card while it is up, else the search bar (issue #1141). The
+ * bar's slot counts while the bar itself is hidden (a landscape place panel, an expanded sheet),
+ * so the buttons stay put rather than jump to the top edge. The move is not animated: nothing
+ * else in the corner is.
+ *
+ * The edges are measured from the top of the chrome column's content, which sits [CHROME_PAD]
+ * under the status bar (MapScreen's top column). The column slides in when a drive ends; a
+ * measure against the column, not the screen, does not move with it.
+ */
+internal object TopButtons {
+    /** The chips' visible bottom below the column's top, px; 0 while no chip shows. */
+    val chipsBottom = mutableIntStateOf(0)
+    /** The endpoints card's bottom below the column's top, px; 0 while it is not up, and in
+     *  landscape, where it sits in the left column clear of the buttons. */
+    val cardBottom = mutableIntStateOf(0)
+
+    /** MapScreen's top column pads its content by this much. */
+    private val CHROME_PAD = 12.dp
+    private val GAP = 12.dp
+
+    /** The buttons' top edge in window px, the status bar's height being [statusTopPx]. */
+    fun topPx(density: Density, statusTopPx: Int): Int = with(density) {
+        statusTopPx + (CHROME_PAD + GAP).roundToPx() +
+            maxOf(SEARCH_BAR_HEIGHT.roundToPx(), chipsBottom.intValue, cardBottom.intValue)
+    }
+
+    /** For the compass: how far below [topPx] it sits. Under the layers button, or in its place
+     *  with the button switched off. Landscape is a row shorter, so the step is too. */
+    fun compassStepPx(density: Density, landscape: Boolean): Int = with(density) {
+        if (!app.vela.ui.LayersButton.on.value) 0 else (if (landscape) 66.dp else 72.dp).roundToPx()
+    }
+}
+
+/** Reports a bottom edge to [TopButtons] while it is on screen: the category chip row's
+ *  ([chips]) or the directions endpoints card's. A chip row is as tall as a chip's 48 dp touch
+ *  target, the chip itself [AssistChipDefaults.Height] centered in it, and the gap counts from
+ *  the chip. */
+@Composable
+internal fun rememberTopEdge(chips: Boolean): Modifier {
+    val edge = if (chips) TopButtons.chipsBottom else TopButtons.cardBottom
+    DisposableEffect(edge) { onDispose { edge.intValue = 0 } }
+    val chip = with(LocalDensity.current) { AssistChipDefaults.Height.roundToPx() }
+    val counts = chips || LocalConfiguration.current.let { it.screenWidthDp <= it.screenHeightDp }
+    return remember(edge, chip, counts) {
+        Modifier.onGloballyPositioned { c ->
+            val h = c.size.height
+            val inset = if (chips) ((h - chip) / 2).coerceAtLeast(0) else 0
+            val bottom = if (counts) c.positionInParent().y.roundToInt() + h - inset else 0
+            if (edge.intValue != bottom) edge.intValue = bottom
+        }
+    }
+}
+
+/** The layers button's bottom edge plus 8 dp, window px: a place sheet whose top edge is below it
+ *  leaves the button standing (`SheetEdge.clearLayers`). The chips are read without observing them:
+ *  they never share the screen with a place sheet, and their coming and going must not recompose
+ *  MapScreen. */
+@Composable
+internal fun layersButtonClearPx(): Float {
+    val density = LocalDensity.current
+    val status = WindowInsets.statusBars.getTop(density)
+    val top = Snapshot.withoutReadObservation { TopButtons.topPx(density, status) }
+    return top + with(density) { (LAYERS_BUTTON_SIZE + 8.dp).toPx() }
 }
 
 /** Tiles per row. Four keeps the panel inside a 4a-sized portrait screen under the button. */

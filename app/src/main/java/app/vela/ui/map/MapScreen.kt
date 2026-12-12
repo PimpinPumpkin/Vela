@@ -2404,7 +2404,8 @@ fun MapScreen(
                 }
             }
 
-            // Layers/satellite toggle, top-right under the search bar + chips. Shown on the browse
+            // Layers/satellite toggle, top-right under the chips, or under the bar while the chips
+            // are hidden (TopButtons, issue #1141). Shown on the browse
             // map AND while a place sheet is open, WHENEVER the button's corner actually clears the
             // sheet (user 2026-07-20: never hide it just for orientation, only for overlap - the
             // compass coexists the same way). The gate compares the sheet's MEASURED top edge
@@ -2415,12 +2416,9 @@ fun MapScreen(
             // Street View / pick-on-map keep a selected place with NO sheet composed, so the stale
             // measurement must not show the button over the pano/picker - both are excluded. Street
             // View opened from a link or a map tap has no selected place and is excluded too.
-            val layersDensity = LocalDensity.current
-            val layersButtonBottomPx = WindowInsets.statusBars.getTop(layersDensity) +
-                with(layersDensity) { ((if (landscapeChrome) 74.dp else 128.dp) + 42.dp + 8.dp).toPx() }
             // Landscape short-circuits the vertical test: the sheet is the width-capped LEFT
             // panel there, which never reaches the top-right corner whatever its detent.
-            sheetEdge.layersBottom = layersButtonBottomPx
+            sheetEdge.layersBottom = layersButtonClearPx()
             val clearOfPlaceSheet = state.streetView == null && !state.streetViewLoading &&
                 (state.selected == null || state.pickOnMap == null && (landscapeChrome || sheetEdge.clearLayers.value))
             // The expanded/results hides are portrait-only too: the landscape panel caps below
@@ -2435,7 +2433,7 @@ fun MapScreen(
             ) {
                 // The button and its tile panel (LayersPanel.kt); the gate above is the one thing
                 // MapScreen keeps.
-                LayersCorner(vm, landscapeChrome, darkTheme)
+                LayersCorner(vm, darkTheme)
             }
 
         // Tap-through: the stop timeline for a route tapped on the departure board. It fills the
@@ -4593,7 +4591,8 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
 @Composable
 private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     // Driving mode keeps the search bar alone at the top (issue #727). The row's place stays
-    // taken, so the landscape bar keeps its half width and the compass its corner.
+    // taken, so the landscape bar keeps its half width. Nothing shows, so nothing is reported to
+    // TopButtons and the compass sits under the bar.
     if (app.vela.ui.DrivingMode.on.value) { Spacer(modifier); return }
     // (localized label, STABLE English search query, icon) — the query is the logic key sent to Google
     // search (works in any locale), the label is what the user sees, so the chips localize without
@@ -4605,7 +4604,7 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
         app.vela.ui.CategoryChipsPref.Mode.HIDDEN -> return
         app.vela.ui.CategoryChipsPref.Mode.BUTTON -> {
             var open by remember { mutableStateOf(false) }
-            Box(modifier) {
+            Box(modifier.then(rememberTopEdge(chips = true))) {
                 ElevatedAssistChip(
                     onClick = { open = true },
                     modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
@@ -4642,7 +4641,7 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     Row(
-        modifier.fillMaxWidth()
+        modifier.then(rememberTopEdge(chips = true)).fillMaxWidth()
             .layout { measurable, constraints ->
                 val start = if (bleedStart) edge.roundToPx() - navStartPx else 0
                 val end = edge.roundToPx() - navEndPx

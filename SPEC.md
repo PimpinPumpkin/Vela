@@ -10139,6 +10139,16 @@ reuses it.
   the compass's bottom, the compass moves `COMPASS_BESIDE_ZOOM_DP` (64 dp) in, beside them. A
   landscape phone always meets this. The worst case decides, so the compass stays put when the
   results bar comes and goes.
+- The layers button and the browse compass start 12 dp under the lowest thing at the top
+  (`TopButtons`): the category chips' visible bottom while they show, the directions endpoints
+  card in portrait (in landscape it is in the left column), else the search bar
+  (`SEARCH_BAR_HEIGHT`, 52 dp). A chip row is as tall as its 48 dp touch target, and the gap
+  counts from the 32 dp chip inside it. When a place opens and the chips go, both rise under the
+  bar. The bar's slot holds while the bar is hidden (a landscape place panel, an expanded
+  sheet). The edges are measured from the top of the chrome column, which the end of a drive
+  slides in, so the buttons do not ride the slide. With the layers button on, the compass sits
+  72 dp below the button's top, 66 dp in landscape; with it off, the compass takes the
+  button's place. The move is not animated.
 - The layers button (`LayersCorner`, `ui/map/LayersPanel.kt`) opens a `VelaMenu` of picture
   tiles, four to a row, with a label under each. Three groups: Map type has the five looks
   (`MapStyle`, the same pick as Settings > Appearance > Map look) and Satellite; Map details has

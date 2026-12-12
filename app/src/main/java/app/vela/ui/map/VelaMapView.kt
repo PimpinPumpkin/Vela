@@ -1059,26 +1059,12 @@ fun VelaMapView(
         navMode && landscapeNow -> statusBarTopPx + gap8Px
         navMode && navBannerBottomPx > 0 -> navBannerBottomPx + gap8Px
         navMode -> statusBarTopPx + with(density) { 176.dp.roundToPx() }
-        // Browse: below the floating search bar AND the category-chip row - 8dp under the
-        // status bar put the compass exactly behind the bar (a half-hidden circle peeking
-        // out its right end, clearly visible in light mode). The LAYERS button owns the
-        // statusBar+128dp slot in the same corner (42dp circle + its 48dp IconButton touch
-        // overflow reaches ~190dp), which sat exactly on the compass (user 2026-07-15) - with
-        // the button enabled the compass drops below its touch target, not just the circle.
-        // LANDSCAPE: the bare-map chrome is ONE line (chips beside the bar, MapScreen's
-        // landscapeChrome) and the layers button rises to statusBar+74dp, so both compass
-        // slots rise a row too - the stacked offsets pushed the compass down into the
-        // parking/locate FABs on a ~390dp-tall landscape phone (user 2026-07-15).
-        else -> statusBarTopPx + with(density) {
-            val landscape = landscapeNow
-            val layersOn = app.vela.ui.LayersButton.on.value
-            when {
-                layersOn && landscape -> 140.dp
-                layersOn -> 200.dp
-                landscape -> 95.dp
-                else -> 122.dp
-            }.roundToPx()
-        }
+        // Browse: in the layers button's column, under the category chips while they show and
+        // under the search bar once they go (TopButtons, issue #1141). 8dp under the status bar
+        // put the compass exactly behind the bar. With the layers button on, the compass drops
+        // below the button's touch target, not just its circle; landscape (chips beside the bar)
+        // takes a shorter step, or the compass met the parking/locate FABs on a ~390dp-tall phone.
+        else -> TopButtons.topPx(density, statusBarTopPx) + TopButtons.compassStepPx(density, landscapeNow)
     }
     // The nav FAB stack (overview, mute, search, and re-center when detached) grows UP the right
     // edge from the bottom bar. Portrait it never gets near the compass; a landscape phone is only
