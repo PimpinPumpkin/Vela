@@ -72,7 +72,7 @@ object NavEngine {
      *  (projectAlong): a fix moves progress 40 m at most at highway speed. */
     private const val JUMP_COURSE_M = 80.0
     private const val JUMP_COURSE_DEG = 60.0
-    internal const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
+    private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
     /** A pass of the line running more than this against the car's course is the other way of a
      *  road the route drives twice ([projectAlong], [AGAINST_PASS_M]). */
     private const val AGAINST_PASS_DEG = 120.0
@@ -2684,10 +2684,20 @@ object NavEngine {
     /** A diverge farther than this from the route's line is not on it ([geomFor]). */
     const val DIVERGE_ON_LINE_M = 15.0
 
-    /** Where each step of [route] sits along its line, meters ([cum] its running length): its
-     *  location projected onto the line, in order. What the engine counts turns and distances
-     *  from, and what [StepFit] checks a turn against. */
-    internal fun placeSteps(route: Route, cum: DoubleArray): DoubleArray {
+    /**
+     * Where each step of [route] sits along its line, meters ([cum] its running length): its
+     * location projected onto the line, in order. What the engine counts turns and distances from,
+     * what [StepFit] checks a turn against and where the turn arrows are drawn ([TurnArrowGeometry]).
+     *
+     * With [byLeg] (dial `stepsByLeg`, on), a route cut at its stops, one [app.vela.core.model.RouteLeg]
+     * per leg (`StopLegs`), is cut into the legs' stretches by their lengths, as [stopMarks] cuts it,
+     * and each leg's steps are placed in order inside their own stretch ([placeByLeg]). Placed on the
+     * whole line, a turn on a road driven out to a stop and back took whichever pass lay nearest its
+     * point: counted on the way back, it left the way out with no turn to make. A route of one leg is
+     * placed on the whole line.
+     */
+    internal fun placeSteps(route: Route, cum: DoubleArray, byLeg: Boolean = stepsByLeg()): DoubleArray {
+        if (byLeg) placeByLeg(route, cum)?.let { return it }
         val total = cum.lastOrNull() ?: 0.0
         val maneuvers = route.maneuvers
         val manAlong = DoubleArray(maneuvers.size)
@@ -2705,6 +2715,62 @@ object NavEngine {
             fromM = manAlong[k]
         }
         return manAlong
+    }
+
+    /** Switch `stepsByLeg`, on: [placeSteps] places a route cut at its stops leg by leg; off, on
+     *  the whole line. */
+    fun stepsByLeg(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stepsByLeg", 1.0) >= 0.5
+
+    /** [placeSteps] for a route of two or more legs: each leg's steps in order inside the leg's own
+     *  stretch of the line, the first anchored at the stretch's start ([ANCHOR_PENALTY]). Null for a
+     *  route of one leg, or one whose legs or line have no length. */
+    private fun placeByLeg(route: Route, cum: DoubleArray): DoubleArray? {
+        val legs = route.legs
+        val total = cum.lastOrNull() ?: 0.0
+        val sum = legs.sumOf { it.distanceMeters }
+        if (legs.size < 2 || sum <= 0.0 || total <= 0.0 || route.polyline.size < 2) return null
+        val line = route.polyline
+        val out = DoubleArray(route.maneuvers.size)
+        var k = 0
+        var from = 0.0
+        var legStart = 0.0
+        var acc = 0.0
+        for ((j, leg) in legs.withIndex()) {
+            acc += leg.distanceMeters
+            val legEnd = if (j == legs.lastIndex) total else (acc * total / sum).coerceIn(legStart, total)
+            for ((i, m) in leg.maneuvers.withIndex()) {
+                // Past the step before and inside the leg. The half meter keeps the step before's own
+                // point from winning a tie with a later pass, as on the whole line.
+                val lo = minOf(maxOf(from, legStart) + 0.5, legEnd)
+                out[k] = nearestIn(line, cum, m.location, lo, legEnd, anchorM = if (i == 0) legStart else null)
+                from = out[k]
+                k++
+            }
+            legStart = legEnd
+        }
+        return out
+    }
+
+    /** The meters along [line] of the point nearest [p] from [lo] to [hi], neither end overstepped;
+     *  with [anchorM], a point that much farther from it costs [ANCHOR_PENALTY] a meter. */
+    private fun nearestIn(line: List<LatLng>, cum: DoubleArray, p: LatLng, lo: Double, hi: Double, anchorM: Double?): Double {
+        val kx = 111_320.0 * cos(Math.toRadians(p.lat))
+        var best = Double.MAX_VALUE
+        var bestM = lo
+        for (i in 0 until line.size - 1) {
+            val c0 = cum[i]
+            val c1 = cum[i + 1]
+            if (c1 < lo || c0 > hi || c1 <= c0) continue
+            val ax = (line[i].lng - p.lng) * kx; val ay = (line[i].lat - p.lat) * 111_320.0
+            val dx = (line[i + 1].lng - line[i].lng) * kx; val dy = (line[i + 1].lat - line[i].lat) * 111_320.0
+            val len2 = dx * dx + dy * dy
+            val t = (if (len2 == 0.0) 0.0 else -(ax * dx + ay * dy) / len2)
+                .coerceIn(((lo - c0) / (c1 - c0)).coerceIn(0.0, 1.0), ((hi - c0) / (c1 - c0)).coerceIn(0.0, 1.0))
+            val along = c0 + t * (c1 - c0)
+            val score = hypot(ax + t * dx, ay + t * dy) + if (anchorM == null) 0.0 else ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)
+            if (score < best) { best = score; bestM = along }
+        }
+        return bestM
     }
 
     internal fun cumulative(path: List<LatLng>): DoubleArray {

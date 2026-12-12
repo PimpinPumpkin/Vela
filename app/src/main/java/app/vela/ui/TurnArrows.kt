@@ -15,9 +15,9 @@ import app.vela.core.nav.NavSession
 object TurnArrows {
     val on = mutableStateOf(true)
 
-    /** The route and the step in hand the arrows are for, the end of the leg being driven
-     *  ([untilM], meters along the route's line) and whether the steps are placed leg by leg. */
-    class Input(val route: Route, val step: Int, val untilM: Double, val byLeg: Boolean)
+    /** The route and the step in hand the arrows are for, and the end of the leg being driven
+     *  ([untilM], meters along the route's line). */
+    class Input(val route: Route, val step: Int, val untilM: Double)
 
     /** Null outside a drive or with the switch off. */
     val input = mutableStateOf<Input?>(null)
@@ -25,7 +25,6 @@ object TurnArrows {
     private var route: Route? = null
     private var step = -1
     private var lastUntil = Double.NaN
-    private var lastByLeg = true
 
     fun init(context: Context) {
         on.value = prefs(context).getBoolean(KEY, true)
@@ -40,7 +39,7 @@ object TurnArrows {
     /**
      * The arrows stop at the next stop during a drive with stops: the turns after it, the next
      * leg's, are drawn once the stop is reached. Dial `turnArrowsByLeg` (on); off draws every turn
-     * ahead and places the steps as the drive engine does.
+     * ahead. Where each turn is placed is the drive engine's (`NavEngine.placeSteps`).
      */
     fun byLeg(): Boolean = AppTune.on("turnArrowsByLeg", true)
 
@@ -50,15 +49,13 @@ object TurnArrows {
         if (leg) s.nextStop?.atM ?: Double.POSITIVE_INFINITY else Double.POSITIVE_INFINITY
 
     fun update(route: Route?, s: NavSession.State) {
-        val leg = byLeg()
-        val until = untilM(s, leg)
+        val until = untilM(s)
         val stepIndex = s.nav.stepIndex
-        if (route === this.route && stepIndex == step && until == lastUntil && leg == lastByLeg) return
+        if (route === this.route && stepIndex == step && until == lastUntil) return
         this.route = route
         step = stepIndex
         lastUntil = until
-        lastByLeg = leg
-        input.value = if (route == null || !on.value) null else Input(route, stepIndex, until, leg)
+        input.value = if (route == null || !on.value) null else Input(route, stepIndex, until)
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)

@@ -2961,6 +2961,21 @@ found forward of the one before (`geomFor`), and the depart step's is scored fro
 `ANCHOR_PENALTY`, so a depart point a meter nearer the way back does not put every step at the
 end.
 
+`NavEngine.placeSteps` is that placement, and what `StepFit` checks a turn against (4.2, Steps
+on the line), what a route swap carries the said lines over by (`carrySaid`, `RouteHeal`) and
+where the turn arrows are drawn (6.3, Turn arrows). A route cut at its stops (one `RouteLeg` per
+leg, `StopLegs`) is cut into the legs' stretches by their lengths, as `stopMarks` cuts it, and
+each leg's steps are placed in order inside their own stretch, the first scored from the
+stretch's start with `ANCHOR_PENALTY`. Placed on the whole line, a turn on a road driven out to a
+stop and back took whichever pass lay nearest its point. On a Davis fixture trip north 300 m,
+right 300 m to a stop and back the same way, each way in its own lane and both turns on the
+junction's middle, the right turn out was counted 900 m in, on the way back: it went unsaid on the
+way out, the card showed the stop from the start (`stopFirst`), the junction on the way back was
+said as the right turn, and `StepFit` dropped the turn from the route. Leg by leg it is 297 m in
+(`StepsByLegTest`). Dial `stepsByLeg` (0 places every route on the whole line). A route of one leg
+is placed on the whole line, so a turn on a road it drives twice (out to a U-turn and back, or an
+open router's route through stops, which is one leg) can still take the other pass.
+
 `NavEngine.offRouteCorridor(mode, accuracyM)` scales the corridor with the fix's accuracy,
 clamped to 3 to 40 m and taken as `DEFAULT_ACC_M` (12 m) when absent. `farOffDistance` is twice
 the corridor, capped.
@@ -7848,21 +7863,17 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   `drawPolyline` moved to road centers and smoothed), passed as `arrows`'s `line`, not from the
   guidance line: a Google route is guided on Google's own line, which runs in a lane up to about
   9 m from the drawn one, and arrows cut from it sat beside the blue line in places. Each
-  maneuver is placed on the guidance line first (`TurnArrowGeometry.placeSteps`): a route cut at
-  its stops (one `RouteLeg` per leg, `StopLegs`) is cut into the legs' stretches by their lengths,
-  as `NavEngine.stopMarks` cuts it, and each leg's steps are placed in order inside their own
-  stretch, the first anchored at its start (`ANCHOR_PENALTY`, 0.02 m a meter); a route of one leg
-  is placed as the engine places it (`NavEngine.placeSteps`). Placed on the whole line, a step on
-  a road driven out to a stop and back took whichever pass lay nearest its point, and its arrow
-  pointed the wrong way on the way out or was missing on the way back. Then it is placed on the
-  drawn line within `DRAWN_WINDOW_M` (120 m) of where the guidance line puts it, scaled by the two
-  lengths, the pass nearest that point winning (the drawn line puts both passes of a road driven
-  twice on its center), so a U-turn's other carriageway is never taken for it.
+  maneuver is placed on the guidance line first, where the engine counts it
+  (`NavEngine.placeSteps`, 4.6, Progress and off route: leg by leg on a route cut at its stops), so
+  an arrow is drawn at the turn the card and the voice are on. Then it is placed on the drawn line
+  within `DRAWN_WINDOW_M` (120 m) of where the guidance line puts it, scaled by the two lengths,
+  the pass nearest that point winning (the drawn line puts both passes of a road driven twice on
+  its center), so a U-turn's other carriageway is never taken for it.
 - `TurnArrows` (holder, `turn_arrows_on`, on by default under Settings > Navigation) is written
   by `NavController` per tick, change-gated on the route, the step and the leg's end like
   `NavTurnTarget`, so the arrows are built again only when one of those changes, never per frame;
   it publishes the route, step and `untilM` (`input`). The `turnArrowsByLeg` dial (on) turns the
-  end at the next stop and the placing by leg off together. `VelaMapView` builds the arrows on
+  end at the next stop off. `VelaMapView` builds the arrows on
   its drawn line off the main thread, so `MapScreen` carries nothing for it. The layers sit above the topmost
   `vela-route*` line layer, the pieces' pending "-b" copies included, and are seated again when a
   piece has come in above them (the drive's `vela-route-cut-b` hid the bodies on a 4a), from
@@ -12122,6 +12133,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `startQuiet` | 1 | switch | remote+adb | `StartJoin.kt` | a reroute asked before the car has been on its route, in the first `startJoinS` plus 10 fixes of a drive, plans again quietly, once per start: no chime, no "Rerouting" (4.6, Rerouting); 0 announces it |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
+| `stepsByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a route cut at its stops places each leg's steps on that leg's stretch of the line, for the drive, `StepFit` and the turn arrows (4.6, Progress and off route); 0 places them on the whole line |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
@@ -12157,7 +12169,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitLineConcurrency` | 3 | 1 to 6 | remote+adb | `OpenServiceDials.kt` | transit line cells asked at once |
 | `transitousOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Transitous request; each call answers as a failed one |
 | `transitStopsMinZoom` | 15 | 15 to 18 | remote+adb | `OpenServiceDials.kt` | zoom transit stops are fetched from (the layer draws from 15, so it can only be raised) |
-| `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop and a route cut at its stops places its steps leg by leg (6.3, Turn arrows); 0 draws every turn ahead, placed as the engine places them |
+| `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop (6.3, Turn arrows); 0 draws every turn ahead |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |

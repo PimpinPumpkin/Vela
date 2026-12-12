@@ -1,5 +1,6 @@
 package app.vela.core.nav
 
+import app.vela.core.config.TuneOverride
 import app.vela.core.model.LatLng
 import app.vela.core.model.Maneuver
 import app.vela.core.model.ManeuverType
@@ -203,11 +204,18 @@ class TurnArrowGeometryTest {
         assertEquals(1, TurnArrowGeometry.arrows(r, 2, untilM = Double.POSITIVE_INFINITY).size)
     }
 
-    /** A route of one leg is placed as the drive engine places it. */
-    @Test fun oneLegIsPlacedAsTheEngineDoes() {
-        val r = route(listOf(a, corner, b), m(ManeuverType.DEPART, a), m(ManeuverType.TURN_RIGHT, corner), m(ManeuverType.ARRIVE, b))
-        val cum = RouteProjection.cumulative(r.polyline)
-        assertTrue(NavEngine.placeSteps(r, cum).contentEquals(TurnArrowGeometry.placeSteps(r, cum)))
+    /** The arrows sit where the drive engine counts the turns: with its `stepsByLeg` dial off, the
+     *  turn out that is nearer the way back is placed there, by the engine and the arrows alike. */
+    @Test fun theArrowsFollowTheEnginesPlacement() {
+        try {
+            TuneOverride.reader = { key -> if (key == "stepsByLeg") 0.0 else null }
+            val r = outAndBack(300.0, lane = 3.0)
+            val stop = r.legs[0].distanceMeters
+            val arrows = TurnArrowGeometry.arrows(r, 0)
+            assertTrue("no arrow on the way out: ${arrows.map { it.fromM }}", arrows.isNotEmpty() && arrows.none { it.toM < stop })
+        } finally {
+            TuneOverride.reader = null
+        }
     }
 
     /** On a curve the shaft stays on the line: no segment's middle is more than 2 m off it. */

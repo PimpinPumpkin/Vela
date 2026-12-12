@@ -977,6 +977,16 @@ Google's leg lengths, the point nearest the stop's pin near the end of its leg (
 The point of the whole line nearest the pin could be the far side of a divided road after the
 route had already turned round, or a street round the next corner.
 
+The turns are counted the same way. On a trip with stops built on Google's line, each leg's turns
+are placed on that leg's stretch of the line, in order (`NavEngine.placeSteps`). A trip out to a
+stop and back the same way passes each junction twice, once in each lane, and a turn placed on
+the whole line took whichever pass lay nearer its point. When that was the way back, the way out
+had no turn to make: the card showed the stop from the start, as the rule above has it for a step
+past the stop, and at the junction on the way back the voice said the way out's turn. The
+`stepsByLeg` dial turns this off. A route of one leg (out to a U-turn and back, or the open
+router's route through stops) is still placed on the whole line
+([SPEC 4.6, Progress and off route](../../SPEC.md#progress-and-off-route)).
+
 While a stop is ahead, the bottom bar's time, distance and arrival clock are for that stop, with
 "To <stop>" under them and the whole trip under that ("Trip 1 hr 5 min · 3:40 PM"). The step
 list's stops row has it in full: "Whole trip: 1 hr 5 min · 42 mi · arrive 3:40 PM". The

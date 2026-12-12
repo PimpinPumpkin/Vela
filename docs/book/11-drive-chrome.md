@@ -333,10 +333,10 @@ and a roundabout's entry get none.
 
 On a trip with stops the arrows end at the next stop. The turns of the leg after it appear when
 the stop is reached, so on a round trip the turns of the way back do not show on the streets the
-drive takes out. Each leg's turns are placed on that leg's stretch of the line: where the trip
-drives a road out and back, a turn placed on the whole line could land on the other pass and
-point the wrong way. The route preview draws no arrows. The `turnArrowsByLeg` dial turns both
-rules off ([SPEC 6.3, Turn arrows](../../SPEC.md#turn-arrows)).
+drive takes out. Each arrow sits where the drive counts its turn, which on a trip with stops is on
+that leg's stretch of the line ([chapter 4, Stops](04-navigation.md#stops)), so it is at the turn
+the card and the voice are on. The route preview draws no arrows. The `turnArrowsByLeg` dial
+turns the end at the next stop off ([SPEC 6.3, Turn arrows](../../SPEC.md#turn-arrows)).
 
 The part of an arrow the car has driven over is not drawn. As the car reaches an arrow its tail
 shortens under the car every frame, through the corner and out the other side, until the head
