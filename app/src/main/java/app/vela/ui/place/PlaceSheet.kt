@@ -2473,6 +2473,8 @@ fun TransitNavSheet(
     onBack: () -> Unit,
     onEnd: () -> Unit,
     onWalkDirections: suspend (LatLng, LatLng) -> List<String>,
+    // Where the rider is, for the live stop count on a ride leg. Null leaves the planned count.
+    here: LatLng? = null,
     modifier: Modifier = Modifier,
 ) {
     val dark = isAppInDarkTheme()
@@ -2511,7 +2513,23 @@ fun TransitNavSheet(
                 if (step != null && !nav.arrived) key(nav.stepIndex) {
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SheetPalette.row(dark)).padding(14.dp),
-                    ) { TransitStepRow(step, ink, dim, onWalkDirections) }
+                    ) {
+                        // On a ride, the stops still to go, counted from where the phone is (the
+                        // count the guidance notification already shows). The leg's own figure
+                        // below is the planned total and never moves, so a rider read "8 stops"
+                        // all the way to the last one.
+                        val left = if (step.mode != TransitMode.BIKE_SHARE && here != null) {
+                            app.vela.core.nav.TransitProgress.stopsLeft(step, here)
+                        } else null
+                        if (left != null && left > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.transit_notice_stops_left, left, left),
+                                style = MaterialTheme.typography.titleMedium, color = ink,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                        }
+                        TransitStepRow(step, ink, dim, onWalkDirections)
+                    }
                 } else {
                     Text(itin.arrivalText?.let { stringResource(R.string.place_arrive_approx, it) } ?: "", style = MaterialTheme.typography.bodyLarge, color = ink)
                 }
