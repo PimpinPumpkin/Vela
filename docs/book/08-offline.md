@@ -342,10 +342,12 @@ format.
 
 Update downloaded regions sets what happens unasked: Never on its own, On Wi-Fi (the
 default), or On Wi-Fi and mobile data, where "Wi-Fi" means a network the system calls
-unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours
-and when a working network appears, at most once in 20 hours, and skips a drive in progress.
-It brings every installed places archive, basemap archive, place pack and routing file with a
-newer bake up to date, and pulls newer grid cells. A file takes its patch when one fits.
+unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours,
+when a working network appears and 30 seconds after a drive ends, at most once in 20 hours, and
+skips a drive in progress. It brings every installed places archive, basemap archive, place pack
+and routing file with a newer bake up to date, fetches any places or basemap archive a region
+should have and lacks, and pulls newer grid cells. A routing file installed before revisions
+were recorded counts as older than any bake. A file takes its patch when one fits.
 Otherwise it downloads whole, the same way Update does, and only on Wi-Fi: on mobile data the
 file waits for the next pass on Wi-Fi. A bake publishes no patch over a third of the archive,
 which a rebake after a change to the bake script usually is. A whole download needs 1.3 times
@@ -390,8 +392,6 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
   would reach the whole region.
 - The UK fuel price file is not part of a region download. Offline it is whatever the phone
   last fetched, and prices stop showing two days after that.
-- Automatic updates refresh installed files only. A region download cut short before its map
-  or places arrived waits for a tap on Update.
 - A phone that has never fetched the catalog shows an empty catalog offline.
 - Away from the downloaded regions the offline map has only what MapLibre cached online: 50 MB,
   least recently used out first, and only tiles of OpenFreeMap's snapshot the phone saw last.

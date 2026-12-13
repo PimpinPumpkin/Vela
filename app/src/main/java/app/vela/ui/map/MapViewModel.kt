@@ -8524,6 +8524,13 @@ class MapViewModel @Inject constructor(
                 delay(AUTO_PATCH_POLL_MS)
             }
         }
+        // No pass runs during a drive, and a head unit is on mostly during drives: each drive's end
+        // is a chance. The daily gate still holds.
+        viewModelScope.launch {
+            _state.map { it.navigating }.distinctUntilChanged().drop(1).collectLatest { nav ->
+                if (!nav) { delay(AUTO_PATCH_DRIVE_END_DELAY_MS); maybeAutoPatch("drive end") }
+            }
+        }
     }
 
     private var autoPatchJob: Job? = null
@@ -8575,9 +8582,11 @@ class MapViewModel @Inject constructor(
             if (catalog.isNotEmpty() && _state.value.routingRegions.isEmpty()) _state.update { it.copy(routingRegions = catalog) }
             val items = withContext(Dispatchers.IO) {
                 val out = ArrayList<AutoItem>()
+                val archiveRows = HashMap<Int, List<app.vela.offline.PmtilesRegionStore.Region>>()
                 for ((store, url, fileStep) in listOf(Triple(placesStore, links.placesManifest(), 1), Triple(basemapStore, links.basemapManifest(), 2))) {
                     val rows = runCatching { store.manifest(url) }.getOrDefault(emptyList())
                     if (rows.isNotEmpty()) read = true
+                    archiveRows[fileStep] = rows
                     for (r in store.updatable(rows)) {
                         val key = (if (fileStep == 1) "places:" else "map:") + r.id
                         val have = store.installedRev(r.id)
@@ -8617,10 +8626,10 @@ class MapViewModel @Inject constructor(
                         download = { downloadPoiPack(region, update = true, tryDelta = false) },
                     )
                 }
-                // A routing file with no recorded rev predates revs; its row offers no Update either.
+                // A routing file with no recorded rev was installed before revs existed: older than any bake.
                 for (r in catalog) {
                     val have = obfStore.installedRev(r.id)
-                    if (r.id !in obfIds || have <= 0 || r.rev <= have) continue
+                    if (r.id !in obfIds || r.rev <= have) continue
                     val key = "routing:${r.id}"
                     out += AutoItem(
                         key, r.rev, (if (r.installedMb > 0) r.installedMb else r.sizeMb).toDouble(),
@@ -8628,6 +8637,40 @@ class MapViewModel @Inject constructor(
                         whole = whole(key, have, r.rev),
                         download = { try { replaceRoutingFile(r) } finally { _state.update { it.copy(regionDownloadName = null) } } },
                     )
+                }
+                // An archive a region should have and lacks (a download cut short, or one made before
+                // that kind of file existed) is an update on the region's row, so the pass fetches it
+                // too, whole, under the same rule as any whole file.
+                val queued = out.mapTo(HashSet()) { it.key }
+                for (r in catalog) {
+                    if (r.id !in obfIds) continue
+                    for ((store, fileStep) in listOf(placesStore to 1, basemapStore to 2)) {
+                        if (fileStep == 1 && !app.vela.ui.MapPoiPrefs.placesWithDownloads.value) continue
+                        val have = store.installedIds()
+                        for (p in archivesFor(r, archiveRows[fileStep].orEmpty())) {
+                            val key = (if (fileStep == 1) "places:" else "map:") + p.id
+                            if (p.id in have || !queued.add(key)) continue
+                            out += AutoItem(
+                                key, p.rev, p.sizeMb,
+                                patch = null,
+                                whole = whole(key, 0, p.rev),
+                                download = {
+                                    _state.update { it.copy(regionUpdatingId = r.id, regionDownloadName = r.name, regionFileStep = fileStep, regionFilePct = 0, updateStage = 0) }
+                                    try {
+                                        val ok = store.download(p, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(regionFilePct = pct) } }
+                                        if (ok && fileStep == 2) {
+                                            app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
+                                            ensureWorldBasemap()
+                                        }
+                                        note("${p.id}: missing archive ${if (ok) "fetched" else "FAILED"}")
+                                        ok
+                                    } finally {
+                                        _state.update { it.copy(regionUpdatingId = null, regionDownloadName = null, regionFileStep = null, updateStage = 0) }
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
                 out
             }
@@ -11845,7 +11888,8 @@ class MapViewModel @Inject constructor(
         for (r in regions) {
             if (r.id !in _state.value.routingInstalledIds) continue
             val kinds = ArrayList<String>()
-            if (r.rev > obfStore.installedRev(r.id) && obfStore.installedRev(r.id) > 0) kinds += "routing"
+            // No recorded rev: installed before revs existed, older than any bake.
+            if (r.rev > obfStore.installedRev(r.id)) kinds += "routing"
             fun inside(s: Double, w: Double, n: Double, e: Double) = r.covers((s + n) / 2, (w + e) / 2)
             // A piece that never arrived counts as an update too (2026-09-23): a region download cut
             // short before its map (Wi-Fi off, the app killed) left a gray map with no way to fetch it.
@@ -12302,6 +12346,8 @@ class MapViewModel @Inject constructor(
         const val AUTO_PATCH_EVERY_MS = 20 * 60 * 60 * 1000L
         const val AUTO_PATCH_POLL_MS = 3 * 60 * 60 * 1000L
         const val AUTO_PATCH_NET_DELAY_MS = 15_000L
+        /** After a drive ends, before the pass it allows. */
+        const val AUTO_PATCH_DRIVE_END_DELAY_MS = 30_000L
         const val KEY_AUTO_PATCH_AT = "region_autopatch_at"
         /** Set when a pass left a whole file for Wi-Fi: the next pass on Wi-Fi skips the 20 h gate. */
         const val KEY_AUTO_WHOLE_OWED = "region_autowhole_owed"

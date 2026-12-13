@@ -8514,7 +8514,7 @@ table is downloaded again when the manifest's `updatedAt` differs from the store
 UK fuel price file when the manifest's `fileSha256` differs from the stored manifest's (5.8).
 
 `MapViewModel.refreshRegionUpdates` lists each installed region's update kinds: `routing` (a
-newer rev than the installed one), `places` and `map` (a newer archive whose box center lies
+newer rev than the installed one, or none recorded), `places` and `map` (a newer archive whose box center lies
 inside the region, or one the region should have and lacks). The row's Update button
 (`updateRegion`) refreshes the pack when its rev is newer, then the places and basemap
 archives, then the station table when it is missing or rebaked, then the routing file. A rebaked
@@ -8588,12 +8588,15 @@ version 2).
 `wifi` means an unmetered network as the system reports it (`unmeteredNow`).
 
 `maybeAutoPatch` runs `AUTO_PATCH_DELAY_MS` (1 min) after start, every `AUTO_PATCH_POLL_MS`
-(3 h), and `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears. It works at most
+(3 h), `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears, and
+`AUTO_PATCH_DRIVE_END_DELAY_MS` (30 s) after a drive ends. It works at most
 once per `AUTO_PATCH_EVERY_MS` (20 h; stamp `region_autopatch_at`, written only after a
 manifest was read), never during a drive, and not while a region download, update or storage
 move runs. It takes every installed places archive, basemap archive, place pack and routing
-file whose manifest rev is newer than the installed one (a routing file only with a recorded
-rev, as for its row's Update), and pulls installed grid cells with a newer rev again.
+file whose manifest rev is newer than the installed one (a routing file with no recorded rev was
+installed before revs existed and counts as rev 0, as for its row's Update), every places or
+basemap archive an installed region should have and lacks (`archivesFor`, the row's own test;
+places only with that setting on), and pulls installed grid cells with a newer rev again.
 `AutoUpdate.step` decides each file:
 
 - A published patch whose `fromRev` is the installed rev applies on any network the setting

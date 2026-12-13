@@ -1037,6 +1037,10 @@ Each says what a check would look at. Take one off the list when it has been see
 - The project's links from one place (`VelaLinks`, SPEC 11.4): no `links` push yet, so a move has
   not been rehearsed.
 - The remote limits of the open services (SPEC 11, Community services): no bundle sets any yet.
+- Old regions catch up by themselves (SPEC 7.3, Automatic updates): a routing file installed
+  before revisions were recorded is offered Update and updated by the automatic pass, the pass
+  fetches a places or basemap archive a region lacks, and a pass runs 30 seconds after each
+  drive ends. Not yet seen on a phone with such an old region.
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
   phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
