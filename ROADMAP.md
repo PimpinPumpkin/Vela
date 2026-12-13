@@ -1047,6 +1047,10 @@ Each says what a check would look at. Take one off the list when it has been see
   goes when you reach that turn (SPEC 4.6, dial `fasterTurnOff`). Unit-tested; seen on a recorded
   drive, where a route taken 150 m past its turn led straight to "Rerouting". To check: an offer
   on a drive, and one left to run out with "take faster routes" on.
+- A star put on a tapped map label before the tap resolved stays filled once the sheet shows
+  the listing, and a second tap takes it off (`MapUiState.savedForSheet`, SPEC 5.7): unit tests;
+  a star inside the resolve window could not be hit on an emulator. Check on a phone on a slow
+  connection.
 - After a reroute only the newest route's map strip is kept (SPEC 7.1a, `stripsToDelete`).
 - Automatic updates download a whole file when no patch fits (#1105, SPEC 7.3, `AutoUpdate`): a
   region with an out-of-date basemap and no patch replaced on Wi-Fi, and Cancel on the card.
@@ -1124,9 +1128,7 @@ Found reading everything since 0.4.1912 and not fixed yet.
   and step. It needs a pass over a copy of that state, installed in one step.
 - A star put on a picked suggestion or a list row, with the sheet closed before its details
   load, is still kept as a point: the mark comes off only when that suggestion or list row is
-  opened again and its details load, not when the place is opened from Saved. A star put on a
-  tapped map label un-fills when the tap resolves, because the sheet takes Google's id
-  (`isSaved` compares ids).
+  opened again and its details load, not when the place is opened from Saved.
 - Map: where the basemap itself draws the house numbers (no address overlay mounted), their box
   still changes its filter about every three quarters of a screen of panning at house-number
   zoom, and each change re-lays out every basemap tile. A free drive with no route does not hold the

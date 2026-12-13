@@ -2041,7 +2041,7 @@ fun MapScreen(
                 // Row-level Menu button (results list): open the sheet on its Menu tab.
                 initialTab = sheetMenuAsk?.takeIf { it == state.selected?.id }?.let { "Menu" },
                 onExpandedChange = { placeSheetExpanded = it },
-                isSaved = state.saved.any { it.id == state.selected!!.id },
+                isSaved = state.savedForSheet() != null,
                 reviews = state.reviews,
                 reviewsLoading = state.reviewsLoading,
                 reviewsFound = state.reviewsFound,

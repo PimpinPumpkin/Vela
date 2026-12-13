@@ -499,6 +499,15 @@ data class MapUiState(
  * [NavSession] (driven by the foreground service so it survives backgrounding);
  * this VM just starts/stops it and mirrors its state for the UI.
  */
+/** The star on the open place: saved under its id, or under the map label's id it had when the
+ *  star went on before the tap resolved ([MapUiState.sheetAlias]). The sheet takes Google's id
+ *  when the tap resolves, and a check by its id alone un-filled the star. */
+internal fun MapUiState.savedForSheet(): SavedPlace? {
+    val id = selected?.id ?: return null
+    val alias = sheetAlias?.takeIf { it.first == id }?.second
+    return saved.firstOrNull { it.id == id } ?: alias?.let { a -> saved.firstOrNull { it.id == a } }
+}
+
 @HiltViewModel
 class MapViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -2313,10 +2322,13 @@ class MapViewModel @Inject constructor(
 
     fun toggleSave() {
         val p = _state.value.selected ?: return
+        // The star already on the open place, under the label's id when the tap resolved after it
+        // was put on (sheetAlias): a second tap takes that one off instead of adding another.
+        val held = _state.value.savedForSheet()
         // A pin or an address is kept as a label on its point; reopening it never looks up a listing.
         // A map label starred before its listing loaded gets the same mark, and is told apart by
         // its id (SavedPlace.awaitsListing): that one is looked up when it is next opened online.
-        savedStore.toggle(SavedPlace.of(p).copy(bare = !p.isListing()))
+        savedStore.toggle(held ?: SavedPlace.of(p).copy(bare = !p.isListing()))
         _state.update { it.copy(saved = savedStore.saved()) }
     }
 

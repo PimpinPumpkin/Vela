@@ -6841,7 +6841,10 @@ when the feature ids match. Two requests at most.
   written back (`linkSaved`, `linkListing`): the star loses `bare` and takes the listing's
   point and address, and every list entry kept from that label takes the feature id and
   address. The kept name, note and icon are not changed, and a sheet opened from the kept
-  place keeps its id and name, so the star and the list marks hold. A basemap label's id is
+  place keeps its id and name, so the star and the list marks hold. A sheet whose tap resolved
+  after the star went on shows the listing's id with the label's as its alias (`sheetAlias`);
+  the star is looked up under either (`MapUiState.savedForSheet`), so it stays filled, and a
+  second tap takes that star off instead of adding one under the listing's id. A basemap label's id is
   shared by every place of that name, so only a copy within `LabelPlace.SAME_LABEL_M` (30 m)
   of the opened one is written.
 - A star put on a sheet that has a feature id before its details loaded (a picked suggestion)
