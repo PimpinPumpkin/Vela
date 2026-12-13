@@ -7503,6 +7503,9 @@ shares (`widenStreets`, the road edges, label colors, the hide list, borders).
 - `VelaTheme` puts the AMOLED surfaces on whichever dark scheme is in use
   (`ColorScheme.onTrueBlack`): Vela's own, or the wallpaper's with "Material You colors" on,
   whose accents are kept.
+- The full-screen search page is black under `isAppInAmoled()` (`SheetPalette.bg(dark, amoled)`),
+  like the settings pages and the recent rows painted on it. The place and results sheets keep
+  `SheetPalette.Dark` (#131314) over the black map.
 - `styleKey` carries the style URI, the dark and AMOLED flags, the palette, satellite, the
   house-number level, the names mode and the offline basemap archive. A change in any of them
   reloads the style. The navigation icon is not in it: its image is replaced on the loaded style.

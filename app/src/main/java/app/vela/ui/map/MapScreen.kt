@@ -1354,8 +1354,9 @@ fun MapScreen(
                         if (searchOpen && !pickingResults) {
                             // Same fixed sheet gray as the place sheet / results rows,
                             // not the wallpaper-tinted Material surface (which read as a
-                            // slightly different shade).
-                            Modifier.fillMaxSize().background(SheetPalette.bg(darkTheme))
+                            // slightly different shade). True black on AMOLED, like the
+                            // settings pages and the recent rows painted on it.
+                            Modifier.fillMaxSize().background(SheetPalette.bg(darkTheme, amoled))
                         } else {
                             Modifier.fillMaxWidth()
                         },
