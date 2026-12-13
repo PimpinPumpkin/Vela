@@ -564,7 +564,10 @@ Each fix changes a hit count:
   drive at 5 m/s or more, a pass of the line that runs against the car's course counts 20 m
   farther off than it is, and a jump ahead to the pass back is taken on its second fix in a row,
   so one course reading turned round skips nothing (dials `againstPassM`, `againstPassFixes`). A
-  road the route drives only once has no other pass, so turning round on it still counts.
+  road the route drives only once has no other pass, so turning round on it still counts. The
+  steps the jump goes past are turns the car did not make, the turn at the mouth of a loop it cut
+  short among them: they are skipped with no line and no buzz, as after a GPS gap, and the voice
+  goes on with the turn ahead (dial `againstPassSkip`).
 - Off the route, until a new route lands, the map draws the car where it is, the way it does with
   no route, and the camera keeps its angle. When a route is back the arrow takes it from the fix
   already in hand, so the

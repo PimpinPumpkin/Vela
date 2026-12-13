@@ -2948,8 +2948,17 @@ from 0.6 and 1 m/s, have no such rule. A pass the other way still wins where it 
 so a car that turns round on a road the route drives once reads as against it as before. On a
 Davis fixture route out 300 m, back 500 m and right, a car that turns round 100 m out and drives
 back is on the route at the pass back with no reroute, and one fix with its course turned round
-on the way out moves nothing (`AgainstPassTest`). Dials `againstPassM` (0 turns it off) and
-`againstPassFixes`.
+on the way out moves nothing (`AgainstPassTest`). When progress lands by that jump, every step
+from the old progress up to the landing point is skipped with nothing said, as after a GPS gap,
+and guidance goes on with the step ahead (`passLandM` in `stepUpdate`): without it the first
+step within `PASSED_SLACK_M` behind the landing point, a turn the car never made, said its line
+and buzzed. The skip has no threshold of its own; it follows the jump. On a Davis
+fixture route with a loop out and back at its start (right, left at the loop's mouth, a U-turn,
+back to the mouth, right, then left onto the road it started on), a car that turns round on that
+road short of the loop lands 36 and 24 m past the two turns at the mouth and hears no line and no
+buzz for them, and its next line is the far line of the turn 400 m on; a car that drives the loop
+as told hears each turn (`TurnRoundSkipTest`). Dials `againstPassM` (0 turns it off),
+`againstPassFixes` and `againstPassSkip` (0 turns the skip off).
 
 A route whose start lies within `ARRIVE_PROX_M` (40 m) of its end, and under a third of its
 length from it, is a round trip (`NavEngine.loopGuardM`). Until progress is a third of the way
@@ -3409,7 +3418,9 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   the car slowed to 5 m/s for the turn and pulling away at 1.5 m/s², where it was two 8 to 10 s
   apart; 400 m past a turn on a 20 m/s leg, one line at a steady 20 m/s and pulling away at 2
   m/s²; 1500 m past it, both lines. `FarNearGapTest`.
-- Maneuvers more than `PASSED_SLACK_M` (75 m) behind are caught up silently.
+- Maneuvers more than `PASSED_SLACK_M` (75 m) behind are caught up silently, and so is every
+  maneuver up to the landing point of the against-pass rule's jump (Progress and off route,
+  `againstPassSkip`).
 - Lights and stop signs in directions (Settings > Navigation, pref `nav_traffic_lights`, on by
   default, `NAV_TRAFFIC_LIGHTS_DEFAULT`; a switch set either way keeps its value; "go past this light" is in English, Hungarian, Romanian and Persian, "at the light"
   and the stop-sign phrases in English only). Not on a walk (switch `walkLightCues`,
@@ -11932,6 +11943,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | --- | --- | --- | --- | --- | --- |
 | `againstPassFixes` | 2 (`NavEngine.AGAINST_PASS_FIXES`) | 1 to 2: with 3 the car collects the reroute's hits first | remote+adb | `NavEngine.kt` | fixes in a row a match that rule moves more than 80 m ahead must hold for before progress takes it |
 | `againstPassM` | 20 (`NavEngine.AGAINST_PASS_M`) | 0 turns it off, else up to 100 | remote+adb | `NavEngine.kt` | on a drive at 5 m/s or more, meters added to a match on a pass of the line running more than 120 degrees against the car's course, so on a route that drives a road twice the car is placed on the pass going its way (4.6, Progress and off route) |
+| `againstPassSkip` | 1 | switch | remote+adb | `NavEngine.kt` | when progress lands on the pass back by the against-pass rule's jump, the steps it went past are skipped with nothing said and guidance goes on with the step ahead (4.6, Progress and off route); 0 leaves the steps within 75 m behind the landing point to be said |
 | `agedSession` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | per-place requests (details, photos, the review feed) ride the WebView's aged Google session; 0 sends them on the app's own |
 | `alongWindows` | 10 (`RouteCorridor.MAX_WINDOWS`) | 1 to 10 | remote+adb | `MapViewModel.kt` | search windows along a long route (5.6) |
 | `ambientBothSettleMs` | 1500 | 300 to 5000 | remote+adb | `MapAskDials.kt` | the same wait in Both mode |

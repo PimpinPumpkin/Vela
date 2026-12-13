@@ -432,6 +432,9 @@ object NavEngine {
         val total = cum.lastOrNull() ?: 0.0
         var reacquireHits = state.reacquireHits
         var passHits = 0
+        // Where progress landed when the against-pass rule's jump was taken on this fix, so the
+        // steps it went past are skipped ([passSkip]); minus infinity on every other fix.
+        var passLandM = Double.NEGATIVE_INFINITY
         val traveled: Double
         val offDist: Double
         if (route.polyline.size < 2) {
@@ -469,6 +472,7 @@ object NavEngine {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
                 reacquireHits = 0
+                if (jumps && wM == byPass?.first && passSkip()) passLandM = traveled
             } else {
                 // Re-acquire globally, but prefer the candidate NEAREST our last progress: a plain
                 // nearest-perpendicular global search on a route that reuses the same asphalt
@@ -655,9 +659,11 @@ object NavEngine {
         // ("Turn left!" buzz, "Turn right!" buzz) for turns already made. The slack is bigger
         // than one fix's travel at highway speed, so a normally-approached turn still gets its
         // spoken turn-now via the advance logic below.
+        // A car that turned round onto the pass back of a road the route drives twice skips every
+        // step up to where it landed ([passSkip]): those within the slack are turns it never made.
         var idxCur = state.stepIndex.coerceIn(0, maneuvers.lastIndex)
         while (idxCur < maneuvers.lastIndex && route.polyline.size >= 2 &&
-            traveled - maneuverAlong(idxCur) > PASSED_SLACK_M
+            (traveled - maneuverAlong(idxCur) > PASSED_SLACK_M || maneuverAlong(idxCur) <= passLandM)
         ) {
             idxCur += 1
             // The step the fixes before looked at past a quiet one keeps what was said for it.
@@ -2844,6 +2850,14 @@ object NavEngine {
     /** [AGAINST_PASS_FIXES], dial `againstPassFixes`: 1 to 5. */
     internal fun againstPassFixes(): Int =
         app.vela.core.config.CalibrationStore.latest.tune("againstPassFixes", AGAINST_PASS_FIXES.toDouble()).takeIf { it.isFinite() }?.toInt()?.coerceIn(1, 2) ?: AGAINST_PASS_FIXES
+
+    /** Dial `againstPassSkip`: when progress lands on the pass back by the jump of the
+     *  against-pass rule ([AGAINST_PASS_FIXES]), the steps from the old progress to where it landed
+     *  are skipped with nothing said, as after a GPS gap, and guidance goes on with the step ahead.
+     *  Without it a car that turned round short of a loop out and back heard the line of the turn
+     *  at the loop's mouth, within [PASSED_SLACK_M] behind it, with its buzz. 0 turns it off. */
+    internal fun passSkip(): Boolean =
+        app.vela.core.config.CalibrationStore.latest.tune("againstPassSkip", 1.0) >= 0.5
 
     /** [AGAINST_PASS_M], dial `againstPassM`: 0 turns the rule off, else up to 100. */
     internal fun againstPassM(): Double =
