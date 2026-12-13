@@ -19,7 +19,7 @@
     <string name="settings_language_hint">Wijzigt de taal van de app en de gesproken aanwijzingen. Haal een passende stem uit de stemmenbibliotheek.</string>
     <string name="settings_search">Zoeken</string>
     <string name="settings_voice_search_toggle">Microfoon voor spraakzoeken</string>
-    <string name="settings_voice_search_hint">Toont een microfoon in de zoekbalk om je zoekopdracht in te spreken.</string>
+    <string name="settings_voice_search_hint">Toont een microfoon in de zoekbalk om de zoekopdracht in te spreken.</string>
     <string name="search_voice_cd">Zoeken met stem</string>
     <string name="search_voice_prompt">Spreek om te zoeken</string>
     <string name="settings_voice">Stem</string>
@@ -1009,7 +1009,7 @@
     <string name="settings_bike_safe_hint">Fietsroutes geven de voorkeur aan bewegwijzerde fietsroutes, fietspaden en woonstraten boven de snelste weg, zoals Google fietsroutes berekent. Gebruikt de offlinekaart indien gedownload, en anders online een open router. Uit geeft de gewone snelste fietsroute.</string>
     <string name="settings_route_picker">Routekiezer in Google-stijl</string>
     <string name="settings_route_picker_hint">Toont één route tegelijk, met de andere achter een tik en hun tijden op de kaart, en Start onderaan. Zet dit uit voor het klassieke paneel van Vela, dat alle routes tegelijk toont.</string>
-    <string name="settings_route_bar">Balk met het traject</string>
+    <string name="settings_route_bar">Balk met de weg verderop</string>
     <string name="settings_route_bar_hint">Een strook naast de kaart die het verkeer toont en wat er op de rest van je route aankomt. Toont alleen wat Vela echt weet: files, verkeerslichten, stopborden, spoorwegovergangen, verkeersdrempels en camera\'s. Alleen staand.</string>
     <string name="settings_font">Lettertype</string>
     <string name="settings_font_system">Systeemlettertype</string>
@@ -1487,7 +1487,7 @@
     <string name="settings_zoom_key_press">Druk op de te gebruiken toets. De pijlen, OK en Terug worden geaccepteerd.</string>
     <string name="settings_zoom_key_clear">Wissen</string>
     <string name="settings_zoom_to_turn">Zoom naar de volgende afslag</string>
-    <string name="settings_zoom_to_turn_hint">De kaart zoomt uit totdat de volgende bocht net onder de afslagkaart zit, draait naar een afslag opzij en zoomt weer in terwijl je hem nadert. Gemaakt voor lange stukken tussen bochten; straatnamen en verkeerslichten laten niet zo ver zien. Op het autoscreen ook.</string>
+    <string name="settings_zoom_to_turn_hint">De kaart zoomt uit totdat de volgende bocht net onder de afslagkaart zit, en zoomt weer in wanneer u deze nadert. Gemaakt voor lange stukken tussen bochten; straatnamen en verkeerslichten worden niet zo ver vooruit getoond. Ook op het autoscherm.</string>
     <string name="settings_zoom_to_turn_floor">Uitzoomen tot</string>
     <string name="settings_zoom_to_turn_floor_town">Stad</string>
     <string name="settings_zoom_to_turn_floor_region">Regio</string>
@@ -1612,7 +1612,7 @@
     <string name="settings_smooth_zoom">Vloeiend zoomen</string>
     <string name="settings_smooth_zoom_hint">Een knijpgebaar zoomt met elke snelheid en glijdt na een veeggebaar verder. Uit: de oudere gebaren.</string>
     <string name="settings_limit_drop_alert">Waarschuwen voordat de snelheidslimiet daalt</string>
-    <string name="settings_limit_drop_alert_hint">Toont een kaart voordat de aangegeven limiet op de route scherp daalt, tot een kilometer verderop bij snelwegsnelheid, en markeert deze op de weg vooruit. Eén keer per daling, en niet als je al langzaam genoeg gaat.</string>
+    <string name="settings_limit_drop_alert_hint">Toont een kaart voordat de aangegeven limiet op de route scherp daalt, tot een kilometer vooruit bij snelwegsnelheid, en markeert deze in de balk voor de weg verderop. Eén keer per daling, en niet als je al langzaam genoeg gaat.</string>
     <string name="settings_limit_drop_min">Waarschuwen voor een daling van tenminste</string>
     <string name="settings_limit_drop_voice">Luid uitspreken</string>
     <string name="settings_limit_drop_voice_hint">Zegt ook de nieuwe limiet door de navigatiestem. Uit toont alleen de kaart.</string>
@@ -1757,4 +1757,27 @@
     <string name="settings_route_line_width_thick">Dik</string>
     <string name="settings_route_line_width_extra">Extra dik</string>
     <string name="settings_route_line_width_hint">Een dikkere routelijn is makkelijker te zien bij het rijden.</string>
+    <string name="keep_updating_title">Blijf Vela bijwerken</string>
+    <string name="keep_updating_body">In 2027 zal Android het bijwerken van apps zoals Vela blokkeren, tenzij een instelling is ingeschakeld. Het inschakelen hiervan vergt enkele stappen en een wachttijd van een dag.</string>
+    <string name="keep_updating_show_me">Laat me zien hoe</string>
+    <string name="keep_updating_never">Herinner me er niet aan</string>
+    <string name="update_not_installed_title">De update is niet geïnstalleerd</string>
+    <string name="update_not_installed_body">Als Android het heeft geblokkeerd, toont de gids de instelling die updates doorlaat.</string>
+    <string name="settings_keep_updating_hint">In 2027 zal Android het bijwerken van apps zoals Vela blokkeren, tenzij een instelling in de Opties voor ontwikkelaars is ingeschakeld.</string>
+    <string name="settings_keep_updating_dev_options">Opties voor ontwikkelaars openen</string>
+    <string name="settings_keep_updating_dev_off">Opties voor ontwikkelaars inschakelen</string>
+    <string name="settings_keep_updating_not_needed">Er is niets te doen op deze telefoon. Het blokkeert geen updates van apps zoals Vela.</string>
+    <string name="settings_keep_updating_build_number">Tik zeven keer op het bouwnummer om de opties voor ontwikkelaars in te schakelen.</string>
+    <string name="settings_speed_upcoming">Wijzigingen in de snelheidslimiet weergeven</string>
+    <string name="settings_speed_upcoming_hint">Toont de volgende snelheidslimiet en de afstand tot deze op uw route.</string>
+    <string name="settings_speed_upcoming_distance">Vooruitkijkafstand: %1$s</string>
+    <string name="settings_turn_instruction_text_hint">Uit, de afslagkaart bovenaan een rit behoudt alleen zijn pijl, afstand, verkeerstekens en rijstroken; gesproken aanwijzingen zijn apart en veranderen niet.</string>
+    <string name="settings_turn_instruction_text">Geschreven aanwijzingen op de afslagkaart</string>
+    <string name="settings_zoom_to_turn_yaw">Naar de volgende afslag draaien</string>
+    <string name="settings_zoom_to_turn_yaw_hint">De kaart buigt ook naar een verre afslag aan de zijkant, waardoor de pijl niet langer recht omhoog wijst.</string>
+    <string name="drive_options_title">Rit-opties</string>
+    <string name="drive_options_remember">Onthoud voor de volgende keer</string>
+    <string name="drive_options_avoiding">Vermijden: %1$s</string>
+    <string name="settings_car_route_bar">Balk voor de weg verderop op het autoscherm</string>
+    <string name="settings_car_route_bar_hint">Toont de balk voor de weg verderop op Android Auto, ongeacht of deze voor de telefoon is ingeschakeld. Op een klein autoscherm is deze smal.</string>
 </resources>
