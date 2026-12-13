@@ -7805,9 +7805,9 @@ collision. Hidden in the overview with the other `vela-nav-` layers.
   (`restrictHouseNumbers`). The basemap tiles stop at z14, so past that every number in a tile
   draws each frame, on screen or not. The throttled idle work moves the box when the view comes
   within a quarter screen of its edge or has shrunk to under a fifth of the view it was built for.
-  In a drive the box only moves below `HOUSE_NUMBER_NAV_MAX_MPS` (4.5 m/s): a filter change
-  re-lays out every basemap tile, and the follow camera reaches the box's edge every few
-  hundred meters.
+  In a drive, with a route or with none while the map follows the car (`driveFollowing`), the box
+  only moves below `HOUSE_NUMBER_NAV_MAX_MPS` (4.5 m/s): a filter change re-lays out every basemap
+  tile, and the follow camera reaches the box's edge every few hundred meters.
   The box does not move while the layer is hidden (an address overlay mounted, the overview, a
   turn): the relayout would be for nothing on screen. The address-overlay effect moves it in
   the frame it shows the layer again; otherwise the next idle work does.

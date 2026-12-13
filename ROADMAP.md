@@ -1139,9 +1139,9 @@ Found reading everything since 0.4.1912 and not fixed yet.
   and step. It needs a pass over a copy of that state, installed in one step.
 - Map: where the basemap itself draws the house numbers (no address overlay mounted), their box
   still changes its filter about every three quarters of a screen of panning at house-number
-  zoom, and each change re-lays out every basemap tile. A free drive with no route does not hold the
-  box back by speed as a drive with a route does. A wider box means fewer moves and more numbers
-  drawn per frame; which wins needs measuring on a phone.
+  zoom, and each change re-lays out every basemap tile. A wider box means fewer moves and more
+  numbers drawn per frame; which wins needs measuring on a phone. (A free drive whose map follows
+  the car now holds the box back by speed, as a drive with a route does.)
 
 ### From the first drives on 0.5
 

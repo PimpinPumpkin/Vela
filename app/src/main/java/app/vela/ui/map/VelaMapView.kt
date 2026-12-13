@@ -5198,8 +5198,10 @@ fun VelaMapView(
                     // A filter change re-lays out every basemap tile, and in a drive the view
                     // reaches the box's edge every few hundred meters. The box waits for the car
                     // to be slow: nobody reads house numbers at speed, and the relayout is a
-                    // dropped frame under a moving map.
-                    if (!(navModeHolder.value && (mySpeedHolder.value ?: 0f) > HOUSE_NUMBER_NAV_MAX_MPS)) restrictHouseNumbers(map, b, houseNumberBox)
+                    // dropped frame under a moving map. A drive with no route whose map follows
+                    // the car is a drive too.
+                    val driving = navModeHolder.value || driveFollowingHolder.value
+                    if (!(driving && (mySpeedHolder.value ?: 0f) > HOUSE_NUMBER_NAV_MAX_MPS)) restrictHouseNumbers(map, b, houseNumberBox)
                     viewport.value(
                         b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast,
                         map.cameraPosition.zoom,
