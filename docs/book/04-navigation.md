@@ -987,7 +987,12 @@ the whole line took whichever pass lay nearer its point. When that was the way b
 had no turn to make: the card showed the stop from the start, as the rule above has it for a step
 past the stop, and at the junction on the way back the voice said the way out's turn. The
 `stepsByLeg` dial turns this off. A route of one leg (out to a U-turn and back, or the open
-router's route through stops) is still placed on the whole line
+router's route through stops) has no legs to cut it by. There, and inside each leg, a turn is
+looked for near where the step lengths put it: the turn before's place plus the meters the route
+gives between them. A pass farther from that point has to be nearer the turn's point by 2 cm a
+meter to win. On a 300 m out and back the other pass is 600 m from where the lengths put the turn,
+which costs it 12 m, and two passes of one road are a lane or two apart. The `stepsByLength` dial
+turns this off
 ([SPEC 4.6, Progress and off route](../../SPEC.md#progress-and-off-route)).
 
 While a stop is ahead, the bottom bar's time, distance and arrival clock are for that stop, with

@@ -2981,9 +2981,24 @@ right 300 m to a stop and back the same way, each way in its own lane and both t
 junction's middle, the right turn out was counted 900 m in, on the way back: it went unsaid on the
 way out, the card showed the stop from the start (`stopFirst`), the junction on the way back was
 said as the right turn, and `StepFit` dropped the turn from the route. Leg by leg it is 297 m in
-(`StepsByLegTest`). Dial `stepsByLeg` (0 places every route on the whole line). A route of one leg
-is placed on the whole line, so a turn on a road it drives twice (out to a U-turn and back, or an
-open router's route through stops, which is one leg) can still take the other pass.
+(`StepsByLegTest`). Dial `stepsByLeg` (0 places every route on the whole line).
+
+Each step after the first of a route, or of a leg, is also scored from where the step lengths put
+it: the step before's mark plus that step's length (`Maneuver.distanceMeters`), the lengths scaled
+by the line's length over their sum. A pass a meter farther from that point has to be
+`stepsByLengthCm` (2 cm) nearer the step's point to win. Without it, a route of one leg that
+drives a road twice (out to a U-turn and back, or an open router's route through stops, which is
+one leg with the stops folded in) put a turn on the way out on the way back whenever that pass lay
+nearer its point, and every step after it followed. Steps with no length, or whose lengths add up to farther than `stepsByLengthSlack` (half) of the
+line's length from it, are placed nearest past the step before. On a Davis fixture route of one
+leg north 300 m, right 400 m to a U-turn and back, left at the junction and south, each way in its
+own lane and both turns on the junction's middle, the right turn out was counted on the way back,
+about 1,100 m in, and the U-turn and the left turn piled up after it; by the lengths the right turn
+is 297 m in and each step is on its own pass, and a loop ramp with lengths 20% long and short in
+turn keeps every step (`StepsByLengthTest`). Of the 184 route blocks of the recorded drives
+(`DriveReplayTest`), 9 have steps that move more than 20 m, each onto the pass where its point lies
+on the line and its lengths put it, and in 6 of them `StepFit` no longer drops or moves a turn.
+Dial `stepsByLength` (0 off).
 
 `NavEngine.offRouteCorridor(mode, accuracyM)` scales the corridor with the fix's accuracy,
 clamped to 3 to 40 m and taken as `DEFAULT_ACC_M` (12 m) when absent. `farOffDistance` is twice
@@ -7875,7 +7890,8 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   guidance line: a Google route is guided on Google's own line, which runs in a lane up to about
   9 m from the drawn one, and arrows cut from it sat beside the blue line in places. Each
   maneuver is placed on the guidance line first, where the engine counts it
-  (`NavEngine.placeSteps`, 4.6, Progress and off route: leg by leg on a route cut at its stops), so
+  (`NavEngine.placeSteps`, 4.6, Progress and off route: leg by leg on a route cut at its stops,
+  each step near where the step lengths put it), so
   an arrow is drawn at the turn the card and the voice are on. Then it is placed on the drawn line
   within `DRAWN_WINDOW_M` (120 m) of where the guidance line puts it, scaled by the two lengths,
   the pass nearest that point winning (the drawn line puts both passes of a road driven twice on
@@ -12146,6 +12162,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
 | `stepsByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a route cut at its stops places each leg's steps on that leg's stretch of the line, for the drive, `StepFit` and the turn arrows (4.6, Progress and off route); 0 places them on the whole line |
+| `stepsByLength` | 1 | switch | remote+adb | `NavEngine.kt` | each step after a route's or a leg's first is scored from where the step lengths put it, the step before's mark plus its length scaled to the line, so a route that drives a road twice keeps each turn on its own pass, for the drive, `StepFit` and the turn arrows (4.6, Progress and off route); 0 takes the nearest pass past the step before |
+| `stepsByLengthCm` | 2 (`NavEngine.STEPS_BY_LENGTH_CM`) | 0.5 to 20 | remote+adb | `NavEngine.kt` | centimeters a pass farther from where the step lengths put a step must be nearer the step's point, per meter, to win |
+| `stepsByLengthSlack` | 0.5 (`NavEngine.STEPS_BY_LENGTH_SLACK`) | 0.05 to 1 | remote+adb | `NavEngine.kt` | steps whose lengths add up to farther than this share of the line's length from it are placed without them |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |

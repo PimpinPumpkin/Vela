@@ -204,11 +204,12 @@ class TurnArrowGeometryTest {
         assertEquals(1, TurnArrowGeometry.arrows(r, 2, untilM = Double.POSITIVE_INFINITY).size)
     }
 
-    /** The arrows sit where the drive engine counts the turns: with its `stepsByLeg` dial off, the
-     *  turn out that is nearer the way back is placed there, by the engine and the arrows alike. */
+    /** The arrows sit where the drive engine counts the turns: with its `stepsByLeg` and
+     *  `stepsByLength` dials off, the turn out that is nearer the way back is placed there, by the
+     *  engine and the arrows alike. */
     @Test fun theArrowsFollowTheEnginesPlacement() {
         try {
-            TuneOverride.reader = { key -> if (key == "stepsByLeg") 0.0 else null }
+            TuneOverride.reader = { key -> if (key == "stepsByLeg" || key == "stepsByLength") 0.0 else null }
             val r = outAndBack(300.0, lane = 3.0)
             val stop = r.legs[0].distanceMeters
             val arrows = TurnArrowGeometry.arrows(r, 0)

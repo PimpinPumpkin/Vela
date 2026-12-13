@@ -358,12 +358,6 @@ Small items, one pull request each.
 - Timed speed limits from a downloaded region. The hosted tiles apply `maxspeed:conditional`;
   the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
   130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
-- A route of one leg has its steps placed on the whole line (`NavEngine.placeSteps`, SPEC 4.6),
-  so a turn on a road it drives twice can take the other pass, and every step after it follows:
-  out to a U-turn and back, or the open router's route through stops, which is one leg with the
-  stops folded in. Score each step from the point its step lengths put it (`ANCHOR_PENALTY`, as
-  `NavReplay` does) behind a dial, and check with the naming study and `DriveReplayTest`, whose
-  recorded drives have such routes.
 
 ### Built, switched off
 
@@ -495,6 +489,12 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Guidance and the voice
 
+- On a route of one leg that drives a road twice (out to a U-turn and back, or the open router's
+  route through stops), each turn is placed near where the step lengths put it (`stepsByLength`,
+  SPEC 4.6): unit tests, the naming study, the recorded drives, where 9 of 184 route blocks move
+  steps onto their own pass, and a simulated drive on an emulator of the open router's route out to
+  a stop and back as one leg. Check on a drive out to a U-turn and back on the same street:
+  the turn card and the voice for the turn on the way out, and the same junction on the way back.
 - With the dial `towardJoin` at 1, the neural voice says a sign's "toward" inside the phrase before
   it, after the comma, instead of as a phrase of its own (SPEC 9.1): on fixture lines Whisper
   misheard "toward" in 5 of 56 renders against 34 of 56. Off by default. A check: a drive with

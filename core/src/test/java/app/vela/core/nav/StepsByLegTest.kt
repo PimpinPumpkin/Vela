@@ -16,7 +16,8 @@ import java.util.Locale
 /**
  * A trip out to a stop and back the same way, cut at its stop (`StopLegs`): each leg's steps are
  * placed on that leg's stretch of the line (SPEC 4.6, Progress and off route, dial `stepsByLeg`).
- * Davis fixture, drawn in meters north and east.
+ * The step lengths (dial `stepsByLength`) place this route too, so the old behavior is both dials
+ * off. Davis fixture, drawn in meters north and east.
  */
 class StepsByLegTest {
     private val lat = 38.5449
@@ -30,6 +31,7 @@ class StepsByLegTest {
     }
 
     private val lane = 3.0
+    private val bothOff: (String) -> Double? = { key -> if (key == "stepsByLeg" || key == "stepsByLength") 0.0 else null }
     private val stopE = 300.0
     private val junction = p(300.0, 0.0)
     private val stopPin = p(300.0, stopE)
@@ -66,21 +68,25 @@ class StepsByLegTest {
         )
     }
 
-    /** On the whole line the right turn out lands on the way back, past the stop; leg by leg it
-     *  sits at the junction on the way out, and the left turn back at the junction on the way back. */
+    /** On the whole line, nearest past the step before, the right turn out lands on the way back,
+     *  past the stop; leg by leg it sits at the junction on the way out, and the left turn back at
+     *  the junction on the way back. */
     @Test fun eachTurnIsPlacedOnItsOwnPass() {
         val r = outAndBack()
         val cum = RouteProjection.cumulative(r.polyline)
         val stopM = r.legs[0].distanceMeters
-        val whole = NavEngine.placeSteps(r, cum, byLeg = false)
+        val whole = NavEngine.placeSteps(r, cum, byLeg = false, byLength = false)
         assertEquals("on the whole line the right turn is counted on the way back, past the stop at $stopM", 903.0, whole[1], 4.0)
         val placed = NavEngine.placeSteps(r, cum)
         assertEquals(0.0, placed[0], 0.5)
         assertEquals("the right turn at the junction on the way out", 300.0 - lane, placed[1], 1.0)
         assertTrue("the left turn on the way back, at ${placed[2]}", placed[2] > stopM && placed[2] < stopM + stopE + 2 * lane + 1.0)
         assertEquals(cum.last(), placed[3], 0.5)
-        // The dial off places it on the whole line again.
+        // With the leg dial off the step lengths still put the right turn on the way out.
         TuneOverride.reader = { key -> if (key == "stepsByLeg") 0.0 else null }
+        assertEquals(300.0 - lane, NavEngine.placeSteps(r, cum)[1], 1.0)
+        // Both dials off place it on the whole line again.
+        TuneOverride.reader = bothOff
         assertTrue(NavEngine.placeSteps(r, cum).contentEquals(whole))
     }
 
@@ -141,11 +147,11 @@ class StepsByLegTest {
         assertTrue("the card showed the stop at ${d.stopFirstAt}", d.stopFirstAt.none { it < 250.0 })
     }
 
-    /** The dial off is the whole line again: nothing is said on the way out, the card shows the
+    /** Both dials off is the whole line again: nothing is said on the way out, the card shows the
      *  stop the whole way, and the junction on the way back is said as the right turn. */
-    @Test fun withTheDialOffTheWayOutHasNoTurn() {
+    @Test fun withTheDialsOffTheWayOutHasNoTurn() {
         NavStringsRegistry.setLocale(Locale.US)
-        TuneOverride.reader = { key -> if (key == "stepsByLeg") 0.0 else null }
+        TuneOverride.reader = bothOff
         val r = outAndBack()
         val stopM = r.legs[0].distanceMeters
         val d = drive(r)
@@ -156,11 +162,11 @@ class StepsByLegTest {
     }
 
     /** `StepFit` checks each turn where the engine places it. Leg by leg the right turn out is on
-     *  its bend and kept; on the whole line it was looked for on the way back, where the line bends
-     *  left, and dropped. */
+     *  its bend and kept; on the whole line, nearest past the step before, it was looked for on the
+     *  way back, where the line bends left, and dropped. */
     @Test fun stepFitKeepsTheTurnOut() {
         assertEquals(false, StepFit.fit(outAndBack()).changed)
-        TuneOverride.reader = { key -> if (key == "stepsByLeg") 0.0 else null }
+        TuneOverride.reader = bothOff
         assertTrue(StepFit.fit(outAndBack()).route.maneuvers.none { it.type == ManeuverType.TURN_RIGHT })
     }
 }

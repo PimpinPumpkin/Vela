@@ -2699,12 +2699,22 @@ object NavEngine {
      * per leg (`StopLegs`), is cut into the legs' stretches by their lengths, as [stopMarks] cuts it,
      * and each leg's steps are placed in order inside their own stretch ([placeByLeg]). Placed on the
      * whole line, a turn on a road driven out to a stop and back took whichever pass lay nearest its
-     * point: counted on the way back, it left the way out with no turn to make. A route of one leg is
-     * placed on the whole line.
+     * point: counted on the way back, it left the way out with no turn to make.
+     *
+     * With [byLength] (dial `stepsByLength`, on), each step after the first is also scored from
+     * where the step lengths put it: the step before's mark plus that step's
+     * [app.vela.core.model.Maneuver.distanceMeters], scaled by the line's length over the lengths'
+     * sum ([lengthScale]), at [stepsByLengthPenalty] a meter. A route of one leg that drives a road
+     * twice (out to a U-turn and back, or the open router's route through stops, one leg with the
+     * stops folded in) has no legs to cut it by: nearest past the step before, a turn on the way out
+     * took the way back whenever that pass lay nearer its point, and every step after it followed.
+     * A leg can drive a road twice too.
      */
-    internal fun placeSteps(route: Route, cum: DoubleArray, byLeg: Boolean = stepsByLeg()): DoubleArray {
-        if (byLeg) placeByLeg(route, cum)?.let { return it }
+    internal fun placeSteps(route: Route, cum: DoubleArray, byLeg: Boolean = stepsByLeg(), byLength: Boolean = stepsByLength()): DoubleArray {
         val total = cum.lastOrNull() ?: 0.0
+        val scale = if (byLength) lengthScale(route, total) else null
+        val penalty = if (scale != null) stepsByLengthPenalty() else ANCHOR_PENALTY
+        if (byLeg) placeByLeg(route, cum, scale, penalty)?.let { return it }
         val maneuvers = route.maneuvers
         val manAlong = DoubleArray(maneuvers.size)
         var fromM = 0.0
@@ -2713,10 +2723,16 @@ object NavEngine {
             // overlaps the window and its (earlier) projection would win the strict-less tie.
             // The first step is anchored at the start: a round trip passes its start again at the
             // end, and a depart point a meter nearer the way back put every step at the end.
-            val (wm, wd) = projectAlong(route.polyline, cum, maneuvers[k].location, fromM + 0.5, total, anchorM = if (k == 0) 0.0 else null)
+            val anchor = when {
+                k == 0 -> 0.0
+                scale != null -> fromM + scale * stepLength(maneuvers[k - 1])
+                else -> null
+            }
+            val pen = if (k == 0) ANCHOR_PENALTY else penalty
+            val (wm, wd) = projectAlong(route.polyline, cum, maneuvers[k].location, fromM + 0.5, total, anchorM = anchor, penalty = pen)
             manAlong[k] = (
                 if (wd <= ON_ROUTE_M) wm
-                else projectNearAnchor(route.polyline, cum, maneuvers[k].location, fromM).first
+                else projectNearAnchor(route.polyline, cum, maneuvers[k].location, anchor ?: fromM, penalty = pen).first
                 ).coerceAtLeast(fromM)
             fromM = manAlong[k]
         }
@@ -2727,10 +2743,44 @@ object NavEngine {
      *  the whole line. */
     fun stepsByLeg(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stepsByLeg", 1.0) >= 0.5
 
+    /** Switch `stepsByLength`, on: [placeSteps] scores each step from where the step lengths put
+     *  it; off, the nearest pass past the step before wins. */
+    fun stepsByLength(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stepsByLength", 1.0) >= 0.5
+
+    /** [placeSteps]' cost of a meter between a pass and where the step lengths put the step:
+     *  [STEPS_BY_LENGTH_CM], dial `stepsByLengthCm`, in centimeters, 0.5 to 20. */
+    internal fun stepsByLengthPenalty(): Double =
+        (app.vela.core.config.CalibrationStore.latest.tune("stepsByLengthCm", STEPS_BY_LENGTH_CM).takeIf { it.isFinite() }?.coerceIn(0.5, 20.0) ?: STEPS_BY_LENGTH_CM) / 100.0
+
+    /** [placeSteps]: a pass this many centimeters a meter farther from where the step lengths put a
+     *  step has to be that much nearer the step's point to win. The pass where the lengths put a
+     *  step is 600 m from the other on a 300 m out and back, 12 m at this rate; two passes of one
+     *  road are a lane or two apart. */
+    const val STEPS_BY_LENGTH_CM = 2.0
+
+    /** Steps whose lengths add up to more than this share of the line's length away from it
+     *  describe some other path ([lengthScale], dial `stepsByLengthSlack`). */
+    const val STEPS_BY_LENGTH_SLACK = 0.5
+
+    /** The line's meters per meter of step length, for [placeSteps]: null when the steps have no
+     *  length, or when the lengths' sum is farther from the line's length than
+     *  [STEPS_BY_LENGTH_SLACK] of it (dial `stepsByLengthSlack`, 0.05 to 1). */
+    private fun lengthScale(route: Route, total: Double): Double? {
+        val sum = route.maneuvers.sumOf { stepLength(it) }
+        if (sum <= 0.0 || total <= 0.0 || route.polyline.size < 2) return null
+        val slack = app.vela.core.config.CalibrationStore.latest.tune("stepsByLengthSlack", STEPS_BY_LENGTH_SLACK)
+            .takeIf { it.isFinite() }?.coerceIn(0.05, 1.0) ?: STEPS_BY_LENGTH_SLACK
+        return if (kotlin.math.abs(sum - total) <= slack * total) total / sum else null
+    }
+
+    /** A step's length for [placeSteps]: a negative or broken one is none. */
+    private fun stepLength(m: Maneuver): Double = m.distanceMeters.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+
     /** [placeSteps] for a route of two or more legs: each leg's steps in order inside the leg's own
-     *  stretch of the line, the first anchored at the stretch's start ([ANCHOR_PENALTY]). Null for a
-     *  route of one leg, or one whose legs or line have no length. */
-    private fun placeByLeg(route: Route, cum: DoubleArray): DoubleArray? {
+     *  stretch of the line, the first anchored at the stretch's start ([ANCHOR_PENALTY]), the rest,
+     *  with [scale], where the step lengths put them ([penalty] a meter). Null for a route of one
+     *  leg, or one whose legs or line have no length. */
+    private fun placeByLeg(route: Route, cum: DoubleArray, scale: Double?, penalty: Double): DoubleArray? {
         val legs = route.legs
         val total = cum.lastOrNull() ?: 0.0
         val sum = legs.sumOf { it.distanceMeters }
@@ -2746,9 +2796,14 @@ object NavEngine {
             val legEnd = if (j == legs.lastIndex) total else (acc * total / sum).coerceIn(legStart, total)
             for ((i, m) in leg.maneuvers.withIndex()) {
                 // Past the step before and inside the leg. The half meter keeps the step before's own
-                // point from winning a tie with a later pass, as on the whole line.
+                // point from winning a tie with a later pass, as on the whole line. A leg can drive a
+                // road twice too: past its first step, a step is scored from where the lengths put it.
                 val lo = minOf(maxOf(from, legStart) + 0.5, legEnd)
-                out[k] = nearestIn(line, cum, m.location, lo, legEnd, anchorM = if (i == 0) legStart else null)
+                out[k] = when {
+                    i == 0 -> nearestIn(line, cum, m.location, lo, legEnd, anchorM = legStart, penalty = ANCHOR_PENALTY)
+                    scale != null -> nearestIn(line, cum, m.location, lo, legEnd, anchorM = from + scale * stepLength(leg.maneuvers[i - 1]), penalty = penalty)
+                    else -> nearestIn(line, cum, m.location, lo, legEnd, anchorM = null, penalty = ANCHOR_PENALTY)
+                }
                 from = out[k]
                 k++
             }
@@ -2758,8 +2813,8 @@ object NavEngine {
     }
 
     /** The meters along [line] of the point nearest [p] from [lo] to [hi], neither end overstepped;
-     *  with [anchorM], a point that much farther from it costs [ANCHOR_PENALTY] a meter. */
-    private fun nearestIn(line: List<LatLng>, cum: DoubleArray, p: LatLng, lo: Double, hi: Double, anchorM: Double?): Double {
+     *  with [anchorM], a point that much farther from it costs [penalty] a meter. */
+    private fun nearestIn(line: List<LatLng>, cum: DoubleArray, p: LatLng, lo: Double, hi: Double, anchorM: Double?, penalty: Double): Double {
         val kx = 111_320.0 * cos(Math.toRadians(p.lat))
         var best = Double.MAX_VALUE
         var bestM = lo
@@ -2773,7 +2828,7 @@ object NavEngine {
             val t = (if (len2 == 0.0) 0.0 else -(ax * dx + ay * dy) / len2)
                 .coerceIn(((lo - c0) / (c1 - c0)).coerceIn(0.0, 1.0), ((hi - c0) / (c1 - c0)).coerceIn(0.0, 1.0))
             val along = c0 + t * (c1 - c0)
-            val score = hypot(ax + t * dx, ay + t * dy) + if (anchorM == null) 0.0 else ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)
+            val score = hypot(ax + t * dx, ay + t * dy) + if (anchorM == null) 0.0 else penalty * kotlin.math.abs(along - anchorM)
             if (score < best) { best = score; bestM = along }
         }
         return bestM
@@ -2803,6 +2858,8 @@ object NavEngine {
         // The course the against-pass rule reads ([AGAINST_PASS_M]): a drive's, at the heading
         // term's speed (stepUpdate). Null leaves every pass scored alike.
         passCourseDeg: Double? = null,
+        // Meters a meter of distance from [anchorM] costs ([placeSteps] passes its own).
+        penalty: Double = ANCHOR_PENALTY,
     ): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
@@ -2836,7 +2893,7 @@ object NavEngine {
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on
             // lies on itself inside it.
-            val score = (if (anchorM == null) d else d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)) +
+            val score = (if (anchorM == null) d else d + penalty * kotlin.math.abs(along - anchorM)) +
                 (if (againstM > 0.0 && offOf(passCourseDeg) > AGAINST_PASS_DEG) againstM else 0.0)
             if (score < bestScore) {
                 bestScore = score
@@ -2870,8 +2927,8 @@ object NavEngine {
      *  perpendicular-closer per km of along-distance to beat a near match — impossible inside
      *  the ON_ROUTE acceptance band, so re-acquire can no longer teleport progress onto the
      *  return leg. Returns (meters-along-route, ACTUAL perpendicular meters of the winner).
-     *  Nothing past [capM] is matched. */
-    internal fun projectNearAnchor(path: List<LatLng>, cum: DoubleArray, p: LatLng, anchorM: Double, capM: Double = Double.POSITIVE_INFINITY): Pair<Double, Double> {
+     *  Nothing past [capM] is matched. [penalty]: [placeSteps] passes its own. */
+    internal fun projectNearAnchor(path: List<LatLng>, cum: DoubleArray, p: LatLng, anchorM: Double, capM: Double = Double.POSITIVE_INFINITY, penalty: Double = ANCHOR_PENALTY): Pair<Double, Double> {
         val total = cum.lastOrNull() ?: 0.0
         var bestScore = Double.MAX_VALUE
         var bestD = Double.MAX_VALUE
@@ -2892,7 +2949,7 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
-            val score = d + ANCHOR_PENALTY * kotlin.math.abs(along - anchorM)
+            val score = d + penalty * kotlin.math.abs(along - anchorM)
             if (score < bestScore) {
                 bestScore = score
                 bestD = d
