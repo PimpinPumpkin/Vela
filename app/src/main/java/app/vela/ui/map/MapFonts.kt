@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.compose.runtime.mutableStateMapOf
 import app.vela.BuildConfig
@@ -33,7 +34,9 @@ import java.util.concurrent.TimeUnit
  * each, and each look keeps its own cache file. Guards, in order of what actually
  * goes wrong:
  *  - with no validated network the refresh does nothing: the cache is what an
- *    installed offline basemap loads, and the probe below could only fail;
+ *    installed offline basemap loads, and the probe below could only fail. It runs
+ *    when the default network comes back validated instead, so a process that
+ *    started offline, or a look picked offline, gets its patched style then;
  *  - the font host is PROBED (range 0-255) before the patched style is used or
  *    kept; an unreachable host EVICTS the cache, because a style whose glyph URLs
  *    fail renders a map with no labels at all - falling back to the plain style
@@ -53,6 +56,10 @@ object MapFonts {
     private val patched = mutableStateMapOf<String, String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private const val STALE_EVICT_MS = 7L * 24 * 3600 * 1000
+    // Looks whose last refresh found no network: the next validated network runs it.
+    private val skipped: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    // Looks being refreshed now: a second refresh of the same look would share its temp file.
+    private val running: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** The style the map should load: the patched copy of an OpenFreeMap look when ready, else
      *  [base] untouched. */
@@ -79,12 +86,41 @@ object MapFonts {
             if (f.isFile && f.length() > 0) patched[look.key] = "file://${f.absolutePath}"
         }
         ensure(context, app.vela.ui.MapLook.style.value)
+        watchNetwork(context.applicationContext)
     }
 
-    /** Refreshes [look]'s patched style in the background: at launch for the chosen look, and
-     *  when the user picks another one. */
+    /** Refreshes [look]'s patched style in the background: at launch for the chosen look, when
+     *  the user picks another one, and when the network comes back after a refresh found none. */
     fun ensure(context: Context, look: MapStyle) {
-        scope.launch { runCatching { refresh(context, look) } }
+        scope.launch {
+            if (!running.add(look.key)) return@launch
+            try { runCatching { refresh(context, look) } } finally { running.remove(look.key) }
+        }
+    }
+
+    /** The chosen look's refresh again when the default network comes back validated, if its last
+     *  one found no network. Signal and bandwidth ticks on a validated network do not ask
+     *  ([app.vela.core.net.ValidatedEdge]). The phone map and the car map both follow the patched
+     *  style once it is written. */
+    private fun watchNetwork(context: Context) {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val edge = app.vela.core.net.ValidatedEdge()
+        fun usable(caps: NetworkCapabilities?) = caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        fun onNet(validated: Boolean, blocked: Boolean? = null) {
+            if (!edge.back(validated, blocked)) return
+            val look = app.vela.ui.MapLook.style.value
+            if (look.key in skipped) ensure(context, look)
+        }
+        runCatching {
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = onNet(usable(caps))
+                override fun onLost(network: Network) = onNet(false)
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) =
+                    onNet(usable(runCatching { cm.getNetworkCapabilities(network) }.getOrNull()), blocked)
+            })
+        }
     }
 
     /** Liberty keeps the file name it has had since the patch began, so an update finds it. */
@@ -107,8 +143,13 @@ object MapFonts {
 
     private fun refresh(context: Context, look: MapStyle) {
         // No network: the probe can only fail, and the cache it would evict is what the offline
-        // basemap loads. The eviction below is for a live network with a dead font host.
-        if (!online(context)) return
+        // basemap loads. The eviction below is for a live network with a dead font host. The
+        // network coming back runs this again (watchNetwork).
+        if (!online(context)) {
+            skipped += look.key
+            return
+        }
+        skipped -= look.key
         val f = cacheFile(context, look)
         val http = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)

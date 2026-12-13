@@ -547,6 +547,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The car map has the phone's place icons and its parking lot, plaza, field and trail fills, and
   shows the traffic layer when it is on.
 - With no internet, the car map draws a downloaded region, as the phone's map does.
+- The car map changes with the map look picked on the phone, while connected too.
 - The car map's route line runs down the middle of the road, the phone's drawn line.
 - The car, UFO, pirate ship and duck icons stand on the car map's tilted road in 3D, as on the
   phone; the plain arrow lies flat on it.

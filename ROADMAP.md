@@ -283,10 +283,6 @@ Small items, one pull request each.
   (SPEC 7.2, Basemap, offline; 7.5 rule 5). A fix needs a car style that keeps the streamed
   source with the fonts from files, and a snapshot that does not fail whole on a tile the cache
   lacks.
-- The car map does not follow a map look change while connected; the look loaded with the
-  surface stays until the next size change. Offline with a look that was never cached, the
-  car gets no style at all, where the phone falls back to the bundled one. A session that
-  started offline never picks up the patched style until the process restarts.
 - Hebrew lines are timed at the alphabet's 13 characters a second (`NavStrings.speechCps`),
   unmeasured; Chinese and Japanese now take 5 (`cjkSpeechCps`), also not measured on Vela's
   voices. Time a few lines of each on a phone and set the paces from that.
@@ -826,6 +822,16 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Car screens
 
+- The car map follows a map look picked on the phone while connected, moves onto the look's
+  patched style once it is written, also after a start with no internet (the phone now runs the
+  skipped refresh when the network comes back), and offline draws the bundled Liberty light or dark
+  as the look is, as the phone does (SPEC 10.6, the style watch; SPEC 6.1, `MapFonts`): unit tests,
+  and on an emulator with Gearslip's car preview, live map and snapshots, one style build per look
+  change (Fiord to Vela to Black, Black to Positron), the patched style one build after the plain
+  one on a fresh start, and Fiord with no saved style drawn dark from the downloaded files, then
+  moved onto its patched style seconds after airplane mode went off. Not yet seen on a real head
+  unit or with Android Auto: watch for a flash or a second build when a look is picked, and for the
+  patched style arriving on a drive that started with no signal.
 - With location allowed only while Vela is in use, the car notification and the car screen ask for
   location all the time (SPEC 10.6, `CarAllTimePrompt`, the landing's `lockedOut` row): checked on
   an emulator from the notification's intent. Not yet seen in a car: connect with the phone locked

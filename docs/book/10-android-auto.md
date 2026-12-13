@@ -57,7 +57,8 @@ Android Auto app sends it. Vela's car code is a service inside the ordinary app
   or guidance logic of its own. [Chapter 4](04-navigation.md) covers the drive.
 - The map is the phone's map look (Vela's own, or one of OpenFreeMap's) on OpenFreeMap vector
   tiles, with the font-patched style file when the phone has one, rendered by MapLibre on the
-  phone. The look is read when the car's map loads its style. Tiles inside a downloaded region
+  phone. A look picked on the phone while the car is connected shows on the car within a second.
+  Tiles inside a downloaded region
   are read from that file through the phone map's hook (`LocalBasemapTiles`). With no internet the
   whole map comes from the downloaded files ([chapter 8](08-offline.md)).
 - Routes come from the phone's directions call ([chapter 5](05-routing.md)). Search and nearby
@@ -303,7 +304,9 @@ traffic raster, hidden until wanted. They carry the phone's layer ids, so the pa
 the same way. The traffic raster is shown with no route when the phone's Traffic layer is on, as
 on the phone, and the place icon tiers take the phone's filters (no vegetation icons; fuel only
 during a drive) and leave out places with no name, as a freshly loaded phone style does. Until
-the patched style exists on a fresh install, the plain style URL loads without any of this.
+the patched style exists (a fresh install, a look picked for the first time, a phone that started
+with no internet) the plain style URL loads without any of this, and once the file is written the
+car builds its style again on it.
 
 The palette points the basemap's place layers at Vela's category markers, the colored dots on a
 gray pin, which the phone draws at runtime. The car draws them too and adds them to its style,
@@ -333,9 +336,18 @@ the answered tiles are web requests as far as it knows, so while the car draws f
 tells MapLibre the network is up. Every 4 s the renderer asks the two questions again and builds
 the style again when the answer changes, at most once every 10 s: back on the streamed map when
 the internet returns, or onto the next file when the view moves into another downloaded region.
+A look that was never opened with internet has no saved style of its own, so the files are drawn
+with the bundled Liberty in Vela's colors, light or dark as the look is, as on the phone. Back
+online, the phone writes that look's style as soon as the network has reached the internet, and
+the car moves onto it.
 The snapshot path builds a new snapshotter; the live map loads the new style into the same map,
 under its cover until the palette is on. The rules are in
 [SPEC 7.5](../../SPEC.md#75-offline-basemap-rules) and [SPEC 10.6](../../SPEC.md#106-android-auto).
+
+Once a second the renderer also checks that the style it loaded was made for the map look the
+phone has now, and with that look's saved style if the phone has one. When either has changed it
+builds the style again, once per change: the new look picked in Settings, or the saved style that
+appeared once the network came back. Nothing is asked again while a style is being built.
 
 All screens share one renderer and switch its mode: following (the landing screen and the
 drive), preview (the chosen route framed in blue, the other listed routes in gray under
@@ -499,7 +511,9 @@ as proof that the style is loaded, applies the palette, discards that frame and 
 | Follow system | the car's own day or night signal |
 
 On a map look Vela does not paint (one of OpenFreeMap's), light or dark is the look's own, whatever
-the theme, and only the traffic raster is added to its style.
+the theme, and only the traffic raster is added to its style. Offline, when the bundled Liberty
+stands in for such a look, Liberty takes Vela's palette in the look's light or dark, as on the
+phone.
 
 An explicit choice on the phone holds on the car, so a driver who set Vela to dark does not get a
 light map because the head unit says day. Before each frame the renderer checks that the look it
@@ -862,10 +876,6 @@ phone. It says nothing about the gate either.
 - Android Auto's guidance stream is 16 kHz mono, so every navigation voice sounds duller in the
   car than on the phone, Google's included. A head unit set to play prompts over the phone-call
   link makes it 8 kHz. No setting in Vela changes either.
-- The car map does not follow a map look changed while connected; the look loaded with the
-  surface stays until the next size change. Offline with a look that was never cached, the car
-  gets no style at all, where the phone falls back to the bundled one. A session that started
-  offline never picks up the patched style until the process restarts.
 - The End button draws blue on the Desktop Head Unit though Vela asks for red.
 - The Automotive declarations were checked on the emulator, which trusts the
   `distractionOptimized` mark from any app. A production car also wants an install source it

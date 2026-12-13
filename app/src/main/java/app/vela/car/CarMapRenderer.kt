@@ -333,6 +333,8 @@ class CarMapRenderer(
         const val OVERVIEW_STEP_M = 25.0
         /** The loaded-style key of the streamed map; a map drawn from downloaded files has its own. */
         const val STREAM_KEY = "stream"
+        /** How often the car checks the loaded style against the map look and its patched style. */
+        const val STYLE_CHECK_MS = 1_000L
         /** How often the car checks the network and which downloaded file the view is in. */
         const val BASEMAP_CHECK_MS = 4_000L
         /** The least time between two builds of the style (a new snapshotter, or a new style on
@@ -653,9 +655,10 @@ class CarMapRenderer(
      *  light car map because the head unit said day (user 2026-09-22); Google's app follows the
      *  car, but Vela has a theme setting and the car is one more screen it applies to. */
     private fun isNight(): Boolean {
-        // A look Vela does not paint is as dark as it comes.
-        val look = app.vela.ui.MapLook.style.value
-        if (!stylePainted) return look.darkLook
+        // A look Vela does not paint is as dark as it comes, as on the phone, also when the bundled
+        // Liberty stands in for it offline. The look the loaded style was planned for: a look
+        // picked a moment ago does not repaint the old style before the new one loads.
+        CarStyleWatch.lookDark(loadedLook ?: app.vela.ui.MapLook.style.value)?.let { return it }
         return when (app.vela.ui.theme.AppTheme.mode.value) {
             app.vela.ui.theme.ThemeMode.LIGHT -> false
             app.vela.ui.theme.ThemeMode.DARK, app.vela.ui.theme.ThemeMode.AMOLED -> true
@@ -780,7 +783,7 @@ class CarMapRenderer(
             }
         }
         startTicker()
-        startBasemapWatch()
+        startStyleWatch()
     }
 
     /** Steady loop that eases the displayed puck/bearing toward the GPS targets, so the map glides
@@ -850,8 +853,8 @@ class CarMapRenderer(
         tickerJob?.cancel()
         tickerJob = null
         clearCarCorridor()
-        basemapJob?.cancel()
-        basemapJob = null
+        styleWatchJob?.cancel()
+        styleWatchJob = null
         buildJob?.cancel()
         buildJob = null
         // Session teardown: release the native snapshotter too (onSurfaceDestroyed may not fire on an
@@ -860,6 +863,7 @@ class CarMapRenderer(
         snapshotter = null
         lastSnapshot = null
         loadedKey = null
+        loadedLook = null
         holdEngineOnline(false)
         live?.release()
         live = null
@@ -995,21 +999,27 @@ class CarMapRenderer(
     private var loadedKey: String? = null
     @Volatile private var loadedFile: java.io.File? = null
     @Volatile private var fromFiles = false
-    @Volatile private var stylePainted = true // the loaded style takes Vela's palette (applyTheme, isNight)
+    @Volatile private var stylePainted = true // the loaded style takes Vela's palette (applyTheme)
+    // The map look the loaded style was planned for, and whether that look's patched style was
+    // listed then (CarStyleWatch). Null before the first plan.
+    @Volatile private var loadedLook: MapStyle? = null
+    private var loadedPatched = false
     private var lastSwapMs = 0L
     private var forcedOnline = false
     private var buildJob: Job? = null
-    private var basemapJob: Job? = null
+    private var styleWatchJob: Job? = null
 
     /** What the map loads, snapshotter or live map: [json], or [uri] when that is null. [file] is
-     *  the downloaded file the map draws from, null when it streams. [plain] is the plain URL,
-     *  without the car layers. [layerIds] are the style's layers, for the palette's blanket passes. */
+     *  the downloaded file the map draws from, null when it streams. [look] is the map look it was
+     *  planned for and [patched] whether that look's patched style was listed then. [layerIds] are
+     *  the style's layers, for the palette's blanket passes. */
     internal class StylePlan(
         val json: String?,
         val uri: String,
         val key: String,
         val file: java.io.File?,
-        val plain: Boolean,
+        val look: MapStyle,
+        val patched: Boolean,
         val painted: Boolean,
         val layerIds: List<String>,
     )
@@ -1041,11 +1051,12 @@ class CarMapRenderer(
         }
     }
 
-    /** [planStyle], or the look's plain URL when planning throws. */
+    /** [planStyle], or the look's plain URL when planning throws. The patched file counts as seen
+     *  as it is now, so a plan that throws is not made again each second for it. */
     private fun planOrStream(at: LatLng?): StylePlan = runCatching { planStyle(at) }.getOrElse {
         android.util.Log.w("VelaCar", "style plan failed: ${it.javaClass.simpleName}")
         val look = app.vela.ui.MapLook.style.value
-        StylePlan(null, look.uri, STREAM_KEY, null, plain = true, painted = look.painted, layerIds = emptyList())
+        StylePlan(null, look.uri, STREAM_KEY, null, look, patchedListed(look), painted = look.painted, layerIds = emptyList())
     }
 
     /** The network has reached the internet. A car Wi-Fi or a hotspot with no data does not count,
@@ -1086,16 +1097,17 @@ class CarMapRenderer(
     /**
      * The style for the map at [at]. Online, as the phone streams it: MapFonts' Roboto-patched copy
      * of the look when its cache is ready (read and handed over as JSON), else the plain URL,
-     * without the car layers until the patched copy exists ([reloadIfPatched]). With no internet
-     * and a downloaded basemap, the phone's offline style (the look's cache, else the bundled
-     * Liberty), the car layers, then the files rewrite (OfflineStyleJson.fromFiles). Picked before
-     * the first style load, as the phone does (SPEC 7.5).
+     * without the car layers until the patched copy exists ([startStyleWatch] builds the style
+     * again then). With no internet and a downloaded basemap, the phone's offline style (the look's
+     * cache, else the bundled Liberty), the car layers, then the files rewrite
+     * (OfflineStyleJson.fromFiles). Picked before the first style load, as the phone does (SPEC 7.5).
      */
     private fun planStyle(at: LatLng?): StylePlan {
         val look = app.vela.ui.MapLook.style.value
         val traffic = app.vela.core.config.CalibrationStore.latest.trafficTileUrl
         val effective = app.vela.ui.map.MapFonts.effective(look.uri)
-        val cached = if (effective.startsWith("file://")) {
+        val listed = effective.startsWith("file://")
+        val cached = if (listed) {
             runCatching { java.io.File(effective.removePrefix("file://")).readText() }.getOrNull()?.takeIf { it.isNotBlank() }
         } else null
         val asset = { runCatching { carContext.assets.open("styles/liberty-roboto.json").bufferedReader().use { it.readText() } }.getOrNull() }
@@ -1111,7 +1123,11 @@ class CarMapRenderer(
                     sprite = app.vela.offline.GlyphPackStore.spriteUrl(carContext),
                 )
             }
-            if (base != null && json != null) return StylePlan(json, look.uri, pick.key, pick.file, plain = false, painted = base.painted, layerIds = layerIdsOf(json))
+            if (base != null && json != null) {
+                // Which style stands under the files, for the log: never a place or a file name.
+                android.util.Log.i("VelaCar", "offline style: ${if (cached != null) "the look's patched copy" else "the bundled Liberty"}")
+                return StylePlan(json, look.uri, pick.key, pick.file, look, listed, painted = base.painted, layerIds = layerIdsOf(json))
+            }
             android.util.Log.w("VelaCar", "no style to draw the downloaded files with; streaming")
         }
         // The phone's runtime layers (the plaza and parking fills, the traffic raster) go into
@@ -1121,10 +1137,13 @@ class CarMapRenderer(
         // The layer ids: the patched JSON's, else the bundled Liberty asset's (the same ids as the
         // live style).
         return StylePlan(
-            patched, look.uri, pick?.key ?: STREAM_KEY, null, plain = patched == null, painted = look.painted,
+            patched, look.uri, pick?.key ?: STREAM_KEY, null, look, listed, painted = look.painted,
             layerIds = (patched ?: asset())?.let { layerIdsOf(it) }.orEmpty(),
         )
     }
+
+    /** Whether [look]'s patched style (MapFonts) is on disk, the test [planStyle] makes. */
+    private fun patchedListed(look: MapStyle): Boolean = app.vela.ui.map.MapFonts.effective(look.uri).startsWith("file://")
 
     private fun layerIdsOf(json: String): List<String> = runCatching {
         val layers = org.json.JSONObject(json).getJSONArray("layers")
@@ -1134,7 +1153,8 @@ class CarMapRenderer(
     /** The map, snapshotter or live map, is about to load [plan]: its source, the palette's look
      *  and the engine's network hold follow it. */
     internal fun adoptPlan(plan: StylePlan) {
-        loadedPlain = plan.plain
+        loadedLook = plan.look
+        loadedPatched = plan.patched
         loadedKey = plan.key
         loadedFile = plan.file
         fromFiles = plan.file != null
@@ -1142,7 +1162,8 @@ class CarMapRenderer(
         styleLayerIds = plan.layerIds
         lastSwapMs = android.os.SystemClock.elapsedRealtime()
         holdEngineOnline(fromFiles)
-        android.util.Log.i("VelaCar", if (fromFiles) "map drawn from the downloaded files" else "map streamed")
+        val how = if (fromFiles) "map drawn from the downloaded files" else if (plan.json == null) "map streamed, plain style" else "map streamed"
+        android.util.Log.i("VelaCar", "$how (look ${plan.look.key})")
     }
 
     private fun createSnapshotter(plan: StylePlan, w: Int, h: Int) {
@@ -1209,26 +1230,48 @@ class CarMapRenderer(
         app.vela.offline.EngineOnline.hold("car", on)
     }
 
-    /** Every [BASEMAP_CHECK_MS], the source the map should draw from: streamed with internet, else
-     *  the downloaded file the view is in. A change builds the style again, a new snapshotter or a
-     *  new style on the live map, at most once per [BASEMAP_SWAP_MS]. */
-    private fun startBasemapWatch() {
-        basemapJob?.cancel()
-        if (basemapStore == null) return
-        basemapJob = scope.launch {
+    /**
+     * Whether the loaded style still fits, every [STYLE_CHECK_MS]: the map look and its patched
+     * style as the plan saw them ([CarStyleWatch]). A look picked on the phone, or a patched style
+     * written once the network is back, builds the style again at once, one build per change:
+     * nothing is asked again while a build is under way. Every [BASEMAP_CHECK_MS] also the source
+     * the map should draw from: streamed with internet, else the downloaded file the view is in. A
+     * change of source builds the style again at most once per [BASEMAP_SWAP_MS].
+     */
+    private fun startStyleWatch() {
+        styleWatchJob?.cancel()
+        styleWatchJob = scope.launch {
+            var basemapDue = 0L
             while (true) {
-                kotlinx.coroutines.delay(BASEMAP_CHECK_MS)
+                kotlinx.coroutines.delay(STYLE_CHECK_MS)
                 val liveMap = live
                 if (surface == null || buildJob?.isActive == true) continue
                 if (liveMap == null && snapshotter == null || liveMap?.planning() == true) continue
+                val look = app.vela.ui.MapLook.style.value
+                val stale = CarStyleWatch.stale(loadedLook, loadedPatched, look, patchedListed(look))
+                if (stale != null) {
+                    if (reloadStyle()) android.util.Log.i("VelaCar", "style built again: ${stale.name.lowercase(java.util.Locale.US)}")
+                    continue
+                }
+                if (basemapStore == null) continue
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now < basemapDue) continue
+                basemapDue = now + BASEMAP_CHECK_MS
                 val at = center
                 val want = withContext(Dispatchers.IO) { runCatching { pickFile(at)?.key ?: STREAM_KEY }.getOrNull() } ?: continue
                 if (want == loadedKey) continue
                 if (android.os.SystemClock.elapsedRealtime() - lastSwapMs < BASEMAP_SWAP_MS) continue
                 android.util.Log.i("VelaCar", if (want == STREAM_KEY) "internet back: streaming the map" else "no internet: drawing the downloaded files")
-                if (live != null) live?.reloadStyle() else rebuild()
+                reloadStyle()
             }
         }
+    }
+
+    /** Plans and loads the style again: a new style on the live map, else a new snapshotter. False
+     *  when there is nothing to load it into yet (the live map between two presentations). */
+    private fun reloadStyle(): Boolean {
+        val liveMap = live ?: run { rebuild(); return true }
+        return liveMap.reloadStyle()
     }
 
     /** A new snapshotter on the current surface, for a new style. */
@@ -1480,7 +1523,6 @@ class CarMapRenderer(
         val here = center
         if (snap == null || here == null) return
         if (rendering) { dirty = true; return }
-        if (reloadIfPatched()) return // the rebuilt snapshotter renders on its own
         rendering = true
         // The car flipped day/night since the palette went on: re-theme before this frame.
         if (themed && themedNight != isNight()) applyTheme(snap)
@@ -1596,24 +1638,6 @@ class CarMapRenderer(
     private var trafficShown: Boolean? = null
     private var fuelOnlyShown: Boolean? = null
     private var shieldsHidden: Boolean? = null
-    // The style loaded from the plain URL, without the car layers, because the patched file did
-    // not exist yet (a first launch, or the font host down). Once it exists the style is built
-    // again, so the Traffic switch and the fills do not stay dead until the next connection.
-    private var loadedPlain = false
-
-    internal fun patchedStyleReady(): Boolean = app.vela.ui.map.MapFonts.effective(app.vela.ui.MapLook.style.value.uri).startsWith("file://")
-
-    // Once per session: a patched file that is listed but cannot be read would otherwise rebuild
-    // the snapshotter from inside its own surface callback without end.
-    private var reloadedForPatched = false
-
-    /** Rebuilds the snapshotter on the patched style when it has appeared since the plain one loaded. */
-    private fun reloadIfPatched(): Boolean {
-        if (!loadedPlain || reloadedForPatched || !patchedStyleReady() || surface == null) return false
-        reloadedForPatched = true
-        rebuild()
-        return true
-    }
 
     /** The style's switchable layers, set when their state changes: Google's traffic raster with
      *  no route when the phone's Traffic layer is on (and Google is allowed), as the phone shows

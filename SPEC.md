@@ -7478,7 +7478,11 @@ Roboto for Cyrillic and Greek, Noto for every other script. The folders keep the
   fetch the live style JSON, point `glyphs` at the font host, write the cache. Picking a look
   refreshes that look's (`MapFonts.ensure`).
 - With no validated network (`ConnectivityManager`, INTERNET and VALIDATED) the refresh does
-  nothing and the cache stays: it is what an installed offline basemap loads.
+  nothing and the cache stays: it is what an installed offline basemap loads. The look is marked,
+  and when the default network next comes back validated (`ValidatedEdge`, so signal ticks do not
+  count) the chosen look's refresh runs if it is marked. So a process that started offline, or a
+  look picked offline, gets its patched style without a restart, and the phone and car maps load
+  it once it is written. One refresh per look runs at a time.
 - A font host that fails the probe evicts the cache, and the map loads the plain style in Noto. A
   style whose glyph URLs fail draws no labels at all.
 - A failed style fetch keeps the last cache for at most 7 days (`STALE_EVICT_MS`). A cached style
@@ -11472,13 +11476,13 @@ The map:
   drive's overview is framed again once the car has moved `OVERVIEW_STEP_M` (25 m), or when the
   route or the fit area changed.
 - The live map loads the snapshots' style, from the same plan (`planStyle`, below): the patched
-  style JSON through `CarStyle.inject`, or the plain URL until that file exists, checked every 2 s
-  and then loaded again, or with no internet the downloaded files. The palette goes on through
-  `StyleHost` when the style loads. Until then the overlay view covers the map, since a style
-  handed over as JSON can draw a frame before its load callback. The cover, the presentation's
-  window and MapLibre's load color are light or dark as the map will be (`coverColor` by
-  `isNight`, 6.2): the light palette's land (`COVER_DAY`, #f8f7f7) or navy (`COVER_NIGHT`,
-  #0f1420).
+  style JSON through `CarStyle.inject`, or the plain URL until that file exists, or with no
+  internet the downloaded files. The style watch below loads it again when the look or its patched
+  file changes. The palette goes on through `StyleHost` when the style loads. Until then the
+  overlay view covers the map, since a style handed over as JSON can draw a frame before its load
+  callback. The cover, the presentation's window and MapLibre's load color are light or dark as
+  the map will be (`coverColor` by `isNight`, 6.2): the light palette's land (`COVER_DAY`,
+  #f8f7f7) or navy (`COVER_NIGHT`, #0f1420).
   `applyOverlays` (the traffic raster, the place icon tiers) runs on each frame step and sets a
   layer only when its state changes.
 - On the live map the route, the preview's routes, the turn arrows, the destination and the
@@ -11623,20 +11627,33 @@ The map:
   `none`. The water names move under the roads, as the phone's `sinkWaterLabels` does
   (`MapLayerOrder.waterSink`). The ids are the phone's, so the palette functions
   color them. On a look Vela does not paint only the raster goes in (`twins = look.painted`). The twins' filters and anchors are kept the same as `ensureLayers` by hand. While
-  the patched style does not exist yet the plain URL loads, without them; the next render after
-  the file appears rebuilds the snapshotter on it (`reloadIfPatched`), so the Traffic switch and
-  the fills do not wait for the next connection.
+  the patched style does not exist yet the plain URL loads, without them; once the file appears
+  the style watch builds the style again on it, so the Traffic switch and the fills do not wait
+  for the next connection.
 - With no validated network (a car Wi-Fi or a hotspot with no internet counts as none, as on the
   phone) and a downloaded basemap installed, the map draws from the downloaded files (SPEC 7.5,
   rules 5 and 6). The style is the phone's offline one (`MapFonts.offlineStyle`: the look's
   patched cache, else the bundled Liberty painted as the Vela look), then `CarStyle.inject`, then
-  `OfflineStyleJson.fromFiles`. The file is `BasemapTileStore.installedFor(center, keepMounted =
-  true)`, else any region, else the world file. The source's max zoom is that file's, or under
+  `OfflineStyleJson.fromFiles`. A look Vela does not paint is light or dark as the look is, also
+  when the Liberty asset stands in for it (`CarStyleWatch.lookDark`, the phone's `isMapDark`): the
+  asset under Fiord or Black takes the night palette, under Bright or Positron the day one. The
+  file is `BasemapTileStore.installedFor(center, keepMounted = true)`, else any region, else the
+  world file. The source's max zoom is that file's, or under
   the world file the deepest region's. The style is planned off the main thread (`planStyle`)
   before the snapshotter is built or the live map loads it (`planLiveStyle`), and both take the
   plan through `adoptPlan`, which sets the engine's network hold. The frame on screen stays until
   the new style is set; the live map then covers it until the palette is on.
-- Every `BASEMAP_CHECK_MS` (4 s) the renderer asks again, network first, then the file, and
+- The style watch (`startStyleWatch`) runs every `STYLE_CHECK_MS` (1 s) while the map has a
+  surface and no style is being planned. Each plan records the map look it was made for and
+  whether that look's patched style was listed then (`StylePlan.look`, `patched`), and the watch
+  builds the style again when either differs now (`CarStyleWatch.stale`): a look picked in
+  Settings > Appearance while connected, a patched style written once the network is back (SPEC
+  6.1, `MapFonts`), or one evicted for a dead font host. That is one build per change, since
+  nothing is asked while a build is under way, and a listed file that cannot be read is not
+  planned again because the plan records it as listed. The day and night of the loaded style
+  follow the look it was planned for, so a look picked a moment ago does not repaint the old
+  style first.
+- Every `BASEMAP_CHECK_MS` (4 s) the watch also asks the network, then the file, and
   when the answer changed builds the style again, at most once per `BASEMAP_SWAP_MS` (10 s): a
   new snapshotter, or a new style loaded into the live map (`CarLiveMap.reloadStyle`). The same
   check keeps `LocalBasemapTiles`' list of files current in a process the car started. The live

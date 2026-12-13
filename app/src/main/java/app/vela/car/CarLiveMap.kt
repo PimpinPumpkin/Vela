@@ -73,7 +73,6 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         private const val TAG = "VelaCar"
         private const val DISPLAY_NAME = "vela-car-map"
         private const val PROBE_RETRY_MS = 500L
-        private const val PATCHED_CHECK_MS = 2_000L
         /** Presentations Android may dismiss in a session before the live map gives up. */
         private const val DISMISSALS_MAX = 3
         // The arrow moving less than this on the screen does not draw the overlay again.
@@ -113,11 +112,8 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
     private var createdAt = 0L
     private var framesSeen = 0
     private var styleLoaded = false
-    private var loadedPlain = false
     // The style being planned off the main thread ([loadStyle]).
     private var styleJob: kotlinx.coroutines.Job? = null
-    private var reloadedPatched = false
-    private var patchedCheckedAt = 0L
 
     // The frame loop.
     private var looping = false
@@ -206,12 +202,15 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         target = null
     }
 
-    /** The map's source changed (the network came or went, the view moved into another downloaded
-     *  file): the style is planned and loaded again ([CarMapRenderer.planLiveStyle]). */
-    fun reloadStyle() {
-        val m = map ?: return
-        if (released) return
+    /** The map's source or look changed (the network came or went, the view moved into another
+     *  downloaded file, another map look, the look's patched style written): the style is planned
+     *  and loaded again ([CarMapRenderer.planLiveStyle]). False with no map to load it into yet; a
+     *  map made later plans its style anyway. */
+    fun reloadStyle(): Boolean {
+        val m = map ?: return false
+        if (released) return false
         loadStyle(m)
+        return true
     }
 
     /** A style is being planned and has not been set yet. */
@@ -472,7 +471,6 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         styleJob = r.planLiveStyle { plan ->
             if (released || map !== m) return@planLiveStyle
             r.adoptPlan(plan)
-            loadedPlain = plan.plain
             styleLoaded = false
             layers = null
             style = null
@@ -580,7 +578,6 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             if (r.themeStale()) r.applyTheme(host)
             r.applyOverlays(host, r.nav())
             if (layers?.update(sc) == true) busy = true
-            reloadIfPatched(m, now)
         }
         applyCap()
         val proj = m.projection
@@ -599,16 +596,6 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
             overlay?.invalidate()
         }
         return busy
-    }
-
-    /** The plain style loaded because the patched file did not exist yet; once it does, the
-     *  style loads again, so the car layers do not wait for the next connection. */
-    private fun reloadIfPatched(m: MapLibreMap, now: Long) {
-        if (!loadedPlain || reloadedPatched || now - patchedCheckedAt < PATCHED_CHECK_MS) return
-        patchedCheckedAt = now
-        if (!r.patchedStyleReady()) return
-        reloadedPatched = true
-        loadStyle(m)
     }
 
     private fun onRendered() {
