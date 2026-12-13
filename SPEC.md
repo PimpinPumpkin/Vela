@@ -4145,7 +4145,14 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   saves more than `FASTER_THRESHOLD_S`, its ETA is between 0.4 and 0.9 of the time left (Google's
   time for the current road when an alternate on it came back, above), and in
   a car it does not set off against the car or behind it. Accepted, such a route has the car off
-  it at once. Nor does a same-course gain take one. A
+  it at once. Nor does a same-course gain take one. Nor is one offered whose turn off the road
+  being driven (`partsAtM`) is, against where the car is when the answer lands, less than
+  `fasterTurnOffLeadS` (12 s) at the car's speed and less than `fasterTurnOffMinM` (150 m) ahead;
+  an offer up is withdrawn, not counted as a dismissal, once its turn is less than
+  `fasterTurnOffDropS` (4 s, at least 40 m) ahead, and one taken past its turn (a late tap, or the
+  countdown with "take faster routes" on) is withdrawn instead of taken. Taken past its turn, the
+  car was off the new route at once and "Rerouting" followed the line announcing it. Dial
+  `fasterTurnOff`. A
   trafficless candidate is never offered and never calibrates, because free-flow always appears
   to beat traffic. The voice, the phone's card and the car's button all say the saving in whole
   minutes rounded half up, at least 1 (`NavSession.savedMinutes`). A dismissed candidate returns
@@ -12204,6 +12211,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `exitFarM` | 850 (`EXIT_FAR_M`) | 400 to 1250, 0 turns it off | remote+adb | `VoiceDials.kt` | the farthest out a drive's freeway exit says its first approach line, "In half a mile" |
 | `farNearGapS` | 12 (`NavEngine.FAR_NEAR_GAP_S`) | 0 turns it off, else 1 to 30 | remote+adb | `VoiceDials.kt` | on a drive, a roundabout's or U-turn's far line due less than this many seconds before its near line, at 15 m/s or the car's speed when faster, is not said, and the near line is the step's one approach line (4.6, Guidance) |
 | `fasterOfferTtlS` | 45 (`FASTER_OFFER_TTL_S`) | 0, or 15 to 600 | remote+adb | `NavSession.kt` | an unanswered faster-route offer is dropped as a dismissal after this many seconds, so re-checks go on (4.6, Rechecks and faster routes); 0 never drops it |
+| `fasterTurnOff` | 1 | switch | remote+adb | `NavSession.kt` | a faster route is offered only with its turn off the road being driven far enough ahead, and an offer up goes when the car reaches that turn (4.6, Rechecks and faster routes); 0 offers and takes it wherever the turn is |
+| `fasterTurnOffDropS` | 4 (`FASTER_TURN_OFF_DROP_S`) | 0 to 30 | remote+adb | `NavSession.kt` | an offer up is withdrawn once its turn off this road is this many seconds ahead at the car's speed (at least 40 m) |
+| `fasterTurnOffLeadS` | 12 (`FASTER_TURN_OFF_LEAD_S`) | 0 to 60 | remote+adb | `NavSession.kt` | a faster route is offered only when its turn off this road is at least this many seconds ahead at the car's speed, or `fasterTurnOffMinM` |
+| `fasterTurnOffMinM` | 150 (`FASTER_TURN_OFF_MIN_M`) | 0 to 2000 | remote+adb | `NavSession.kt` | the least meters ahead that turn must be when offered |
 | `feedDump` | 0 | switch | adb-only | `VelaApp.kt` | saves raw review-feed replies to the app's files; read at launch |
 | `fitFlipDeg` | 60 (`StepFit.FLIP_DEG`) | 0 (off), else 30 to 179 | remote+adb | `StepFit.kt` | a bare turn with no bend its way, on a bend the other way this sharp within 20 m, takes the line's side instead of being dropped (4.2, Steps on the line); 0 turns it off |
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |

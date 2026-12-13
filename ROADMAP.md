@@ -1033,6 +1033,10 @@ Each says what a check would look at. Take one off the list when it has been see
   Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
   drive through a tunnel with a turn soon after its end says nothing of the turn until a fix
   comes back.
+- A faster route is offered only while its turn off your road is far enough ahead, and the offer
+  goes when you reach that turn (SPEC 4.6, dial `fasterTurnOff`). Unit-tested; seen on a recorded
+  drive, where a route taken 150 m past its turn led straight to "Rerouting". To check: an offer
+  on a drive, and one left to run out with "take faster routes" on.
 - After a reroute only the newest route's map strip is kept (SPEC 7.1a, `stripsToDelete`).
 - Automatic updates download a whole file when no patch fits (#1105, SPEC 7.3, `AutoUpdate`): a
   region with an out-of-date basemap and no patch replaced on Wi-Fi, and Cancel on the card.

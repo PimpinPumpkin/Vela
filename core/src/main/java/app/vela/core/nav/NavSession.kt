@@ -1289,6 +1289,13 @@ class NavSession @Inject constructor(
 
     fun acceptFasterRoute() {
         val faster = _state.value.fasterRoute ?: return
+        // Taken (a tap, or the countdown with "take faster routes" on) after the car passed the
+        // road it turns onto: the car is off it at once, and "Rerouting" follows the line that
+        // announced it.
+        if (turnOffCheckOn() && fasterPartAtM.isFinite() && _state.value.nav.traveledM >= fasterPartAtM) {
+            withdrawFasterRoute("the car passed its turn off this road")
+            return
+        }
         lastSwapReason = "faster"
         val first = faster.maneuvers.firstOrNull()?.instruction.orEmpty()
         // Spoken half of the same split as the opener: the card keeps the road name, the voice
@@ -1332,6 +1339,18 @@ class NavSession @Inject constructor(
     /** When the faster-route offer now up was made (elapsedRealtime), for its expiry
      *  ([fasterOfferExpired]). */
     @Volatile private var fasterOfferedAtMs = 0L
+
+    /** Meters along the route being driven where the offer up leaves it ([partsAtM]); NaN when
+     *  unknown. */
+    @Volatile private var fasterPartAtM = Double.NaN
+
+    /** The offer up goes without counting as a dismissal: the car is at or past the road it
+     *  turns onto, so it can no longer be taken. */
+    private fun withdrawFasterRoute(why: String) {
+        _state.update { it.copy(fasterRoute = null, fasterSavingSeconds = 0.0) }
+        fasterPartAtM = Double.NaN
+        note("faster route offer withdrawn: $why")
+    }
 
     /** True when the offer up was made longer ago than the dial `fasterOfferTtlS` (0: never). The
      *  phone's card counts it down and takes or drops it, but no card counts with the screen off
@@ -1517,6 +1536,11 @@ class NavSession @Inject constructor(
         val now = SystemClock.elapsedRealtime()
         // An offer nobody answered goes, as a dismissal, so re-checks go on (fasterOfferExpired).
         if (fasterOfferExpired(now)) { dismissFasterRoute(); note("faster route offer expired") }
+        // An offer whose turn off this road is upon the car goes: taken now, it would put the car
+        // off its route at once.
+        if (_state.value.fasterRoute != null && turnOffCheckOn() && fasterPartAtM.isFinite() &&
+            turnOffTooClose(fasterPartAtM, nav.traveledM, lastTrustedSpeedMps, turnOffDropS(), FASTER_DROP_MIN_M)
+        ) withdrawFasterRoute("the car is at its turn off this road")
         // A DEGRADED adopted route (abbreviated steps from the Google fallback, or no live
         // traffic) already has a silent heal below - but on the ~2 min cadence the driver sat
         // with a nameless banner disagreeing with the blue line for minutes after a reroute
@@ -1759,7 +1783,18 @@ class NavSession @Inject constructor(
                         "${app.vela.core.data.RoutingPrefs.fasterMinMinutes} min minimum)")
                     return@launch
                 }
+                // Where it leaves this road, against where the car is now (the answer took a
+                // moment): too close, the car passes it before the driver can take it, and the
+                // route it offers is gone by the time it is accepted.
+                val partAt = partsAtM(current, candidate, 0.0)
+                val nowAt = _state.value.nav.traveledM
+                if (turnOffCheckOn() && turnOffTooClose(partAt, nowAt, lastTrustedSpeedMps, turnOffLeadS(), turnOffMinM())) {
+                    note("recheck: kept current route (its turn off this road is ${partAt?.let { (it - nowAt).toInt() } ?: 0} m ahead, " +
+                        "too close to take; saves ${saving.toInt()} s)")
+                    return@launch
+                }
                 note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
+                fasterPartAtM = partAt ?: Double.NaN
                 fasterOfferedAtMs = SystemClock.elapsedRealtime()
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }
                 voice.fasterRouteChime()
@@ -2661,6 +2696,37 @@ class NavSession @Inject constructor(
          *  phone's card counts down 10 s; this is for when no card is counting. */
         const val FASTER_OFFER_TTL_S = 45.0
         /** The dial behind [FASTER_OFFER_TTL_S]: 0 never expires an offer, else 15 to 600 s. */
+        /**
+         * True when the turn a faster route takes off the road being driven, at [partAtM] meters
+         * along it (null: where the car is), is less than [leadS] seconds at [speedMps], and less
+         * than [minM], ahead of the car at [traveledM].
+         */
+        internal fun turnOffTooClose(partAtM: Double?, traveledM: Double, speedMps: Double, leadS: Double, minM: Double): Boolean {
+            val at = partAtM ?: return true
+            return at - traveledM < maxOf(minM, speedMps.coerceAtLeast(0.0) * leadS)
+        }
+
+        /** Dial `fasterTurnOff`: a faster route is offered only with its turn off this road far
+         *  enough ahead, and goes when the car reaches it. */
+        internal fun turnOffCheckOn(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("fasterTurnOff", 1.0) >= 0.5
+
+        /** Dial `fasterTurnOffLeadS`: the least seconds ahead the turn must be when offered. */
+        internal fun turnOffLeadS(): Double =
+            app.vela.core.config.CalibrationStore.latest.tune("fasterTurnOffLeadS", FASTER_TURN_OFF_LEAD_S).takeIf { it.isFinite() }?.coerceIn(0.0, 60.0) ?: FASTER_TURN_OFF_LEAD_S
+
+        /** Dial `fasterTurnOffMinM`: the least meters ahead the turn must be when offered. */
+        internal fun turnOffMinM(): Double =
+            app.vela.core.config.CalibrationStore.latest.tune("fasterTurnOffMinM", FASTER_TURN_OFF_MIN_M).takeIf { it.isFinite() }?.coerceIn(0.0, 2000.0) ?: FASTER_TURN_OFF_MIN_M
+
+        /** Dial `fasterTurnOffDropS`: an offer up goes once its turn is this many seconds ahead. */
+        internal fun turnOffDropS(): Double =
+            app.vela.core.config.CalibrationStore.latest.tune("fasterTurnOffDropS", FASTER_TURN_OFF_DROP_S).takeIf { it.isFinite() }?.coerceIn(0.0, 30.0) ?: FASTER_TURN_OFF_DROP_S
+
+        const val FASTER_TURN_OFF_LEAD_S = 12.0
+        const val FASTER_TURN_OFF_MIN_M = 150.0
+        const val FASTER_TURN_OFF_DROP_S = 4.0
+        const val FASTER_DROP_MIN_M = 40.0
+
         internal fun fasterOfferTtlMs(): Long {
             val v = app.vela.core.config.CalibrationStore.latest.tune("fasterOfferTtlS", FASTER_OFFER_TTL_S)
             return if (!v.isFinite() || v <= 0.0) 0L else (v.coerceIn(15.0, 600.0) * 1000).toLong()

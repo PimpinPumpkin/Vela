@@ -807,7 +807,10 @@ happens next depends on the candidate:
 - Another course: it is offered when it saves more than 90 seconds, has live traffic and full
   steps, passes every remaining stop, takes between 40% and 90% of the time left (your road's
   time from Google's alternate, when there is one), and does not start against you or behind
-  you. Accepted, such a route would have you off it at once. A candidate without traffic never
+  you. Accepted, such a route would have you off it at once. Its turn off your road must also be
+  at least 12 seconds ahead at your speed, or 150 m, when the answer lands, and an offer goes once
+  that turn is 4 seconds away: taken past it, you were off the new route at once and heard
+  "Rerouting" right after the line that announced it. A candidate without traffic never
   counts, because free-flow time always looks faster. The voice, the card and the car's button
   say the saving in the same whole minutes. A dismissed candidate comes back only when it beats
   the dismissed saving by another minute.
