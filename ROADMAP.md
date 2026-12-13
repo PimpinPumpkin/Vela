@@ -1003,6 +1003,9 @@ Each says what a check would look at. Take one off the list when it has been see
   (`adb shell dumpsys audio`), the voice picked in the engine kept, and Louder and Loudest through
   `SystemVoiceBoost`. Neither test phone has a system engine.
 - The 700 ms lead-in on a Bluetooth output (#802, `SpeechLeadIn.BLUETOOTH_MS`).
+- Guidance as call audio during a call (#1107, `CallVoice`, dial `voiceInCall`): read in
+  `dumpsys` on an emulator call, which plays on the speaker. Not yet heard on a Bluetooth call in
+  a car or a headset, on the earpiece, or during an internet call, or with a system speech engine.
 - A line waiting until it can play through (`StreamStart`, #795) on a slow phone or at a raised
   voice speed.
 - A drive's opener in a voice that reads the street's own script (Russian, Hebrew, Thai, Chinese,

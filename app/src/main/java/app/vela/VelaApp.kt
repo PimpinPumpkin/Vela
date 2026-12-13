@@ -269,6 +269,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.SpokenRoadNames.init(this)
         app.vela.ui.RoadNumbers.init(this) // numbered roads go by their number (issue #836), off by default
         app.vela.ui.SpokenDetail.init(this)
+        app.vela.ui.VoiceInCalls.init(this) // mirrors into CallVoice (issue #1107)
         app.vela.ui.RoutePicker.init(this)
         app.vela.ui.VoiceSearch.init(this)
         app.vela.ui.ContactsSearch.init(this) // contacts-in-search toggle (issue #243)

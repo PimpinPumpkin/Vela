@@ -445,6 +445,7 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Voice
     R.string.settings_spoken_directions to SettingsSection.VOICE,
     R.string.settings_spoken_road_names to SettingsSection.VOICE,
+    R.string.settings_voice_in_calls to SettingsSection.VOICE,
     R.string.settings_spoken_detail to SettingsSection.VOICE,
     R.string.settings_voice_volume to SettingsSection.VOICE,
     R.string.settings_voice_library to SettingsSection.VOICE,

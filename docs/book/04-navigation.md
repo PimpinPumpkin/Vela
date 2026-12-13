@@ -440,9 +440,17 @@ map's names to load ([SPEC 9.2](../../SPEC.md#92-foreign-scripts)).
 Guidance plays as navigation audio, Vela's own voice and the phone's speech engine alike, so a car
 or a projection app ducks the music under it instead of mixing it in. Prompts duck other audio
 (`VoiceGuide`). Focus is held for `FOCUS_HOLD_MS = 1500` after a line so music does not come back
-up between two prompts, and a phone call that takes focus silences guidance. Every line starts
-with a short silence, 300 ms, or 700 ms when the audio goes to a Bluetooth output: an output
-waking from standby, a car's head unit above all, drops the first syllables otherwise.
+up between two prompts. Every line starts with a short silence, 300 ms, or 700 ms when the audio
+goes to a Bluetooth output: an output waking from standby, a car's head unit above all, drops the
+first syllables otherwise.
+
+A call coming in cuts the line being spoken. During the call, lines and chimes play as call audio
+(`CallVoice`). Android already sends navigation audio to the call's output in a call, a car on a
+Bluetooth call included, but at that output's media volume. On a Bluetooth link that volume is one
+the user has no control to set, and on a Pixel 4a it sits about 33 dB under the call. As call
+audio the voice plays at the call's own volume. "Play voice during
+phone calls" (Settings > Voice) is on by default, as Google Maps' switch of that name is; off, the
+voice is silent while a call is on ([SPEC 9.1](../../SPEC.md#91-spoken-guidance)).
 
 Vela's own voice renders ahead of time. It prepares the lines `NavEngine.upcomingPrompts` predicts
 for the turn in hand and the one after it, and the destination's lines when they are next, in the

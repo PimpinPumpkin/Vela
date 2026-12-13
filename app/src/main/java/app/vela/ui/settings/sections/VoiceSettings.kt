@@ -87,6 +87,13 @@ internal fun VoiceSettingsScreen(vm: MapViewModel, onBack: () -> Unit, openLibra
                 onCheckedChange = { app.vela.ui.SpokenRoadNames.set(context, it) },
                 hint = stringResource(R.string.settings_spoken_road_names_hint),
             )
+            // Directions during a call, as call audio (issue #1107, CallVoice).
+            ToggleRow(
+                label = stringResource(R.string.settings_voice_in_calls),
+                checked = app.vela.ui.VoiceInCalls.on.value,
+                onCheckedChange = { app.vela.ui.VoiceInCalls.set(context, it) },
+                hint = stringResource(R.string.settings_voice_in_calls_hint),
+            )
             // How much is said (issue #718): the step between everything and the switch above.
             GroupDivider()
             Text(

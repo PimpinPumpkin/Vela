@@ -902,6 +902,8 @@
     <string name="settings_voice_mode_hint">Alerts only keeps the speeding and camera alerts as a short chime and says nothing else. The speaker button during a drive opens the same three.</string>
     <string name="settings_spoken_road_names">Say street names</string>
     <string name="settings_spoken_road_names_hint">Off, turns are announced without the street name: \"Turn left\" instead of \"Turn left onto Maple Street\". The map and the step list still show it.</string>
+    <string name="settings_voice_in_calls">Play voice during phone calls</string>
+    <string name="settings_voice_in_calls_hint">Directions play over the call at the call\'s volume, on the car or headset the call is on. Off, the voice is quiet during calls.</string>
     <string name="settings_spoken_detail">How much the voice says</string>
     <string name="settings_spoken_detail_full">Everything</string>
     <string name="settings_spoken_detail_brief">Brief</string>

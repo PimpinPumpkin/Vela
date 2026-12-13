@@ -9839,7 +9839,7 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   (`selectBestVoice`). Always taking the best-rated voice spoke with one the user had not picked,
   in engines with several voices a language.
 - A system TTS speaks with `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` and `CONTENT_TYPE_SPEECH`
-  (`setAudioAttributes` in `onInit`), as Vela's own voice and the focus request do. Unlabeled,
+  (`setAudioAttributes`), as Vela's own voice and the focus request do, outside a call. Unlabeled,
   its prompts played as music, and a car or a projection app that routes audio by usage mixed
   them into the music instead of ducking it.
 - Audio focus is refcounted through the utterance callbacks. A system TTS `speak()` returning
@@ -9853,6 +9853,26 @@ the process alone; an engine already started is left alone (`VoiceGuide.initedFo
   first.
   A line still waiting out the lead is dropped by `stop()`, which a mute calls, and by a focus
   loss, as a line playing is (`FocusLead`).
+- In a call (audio mode `MODE_IN_CALL`, or `MODE_IN_COMMUNICATION` for an internet call: the two
+  modes AOSP's `is_state_in_call` counts) a line or chime plays as call audio,
+  `USAGE_VOICE_COMMUNICATION` (`CallVoice`), decided as it starts to play; a line keeps the
+  attributes it started with.
+  Ringing is not a call. In a call AOSP's default audio policy engine (Android 10 and up) routes
+  navigation guidance, which is in the media strategy and the music volume group, to the phone
+  strategy's output, the call's own, and caps the music group at the call volume plus 3 dB
+  (`IN_CALL_EARPIECE_HEADROOM_DB`). On a Bluetooth call the call plays at full scale and the music
+  volume of the call's link is one no control sets: a Pixel 4a holds the default, 8 of 25, which
+  its headset curve puts at about -33 dB. Call audio takes the call's volume group on the same
+  output. On an Android 14 emulator tablet, whose calls play on the speaker, a line in a call
+  played unmuted on the call's output at the media volume, -33 dB, beside the call at -12 dB; as
+  call audio it plays at -12 dB. Audio focus is still asked for as navigation guidance; a phone
+  call holds focus locked, so the request fails and the line plays without it. The focus the ring
+  takes cuts the line playing when a call comes in, as any focus loss does.
+  "Play voice during phone calls" (Settings > Voice, `voice_in_calls`, on by default: Google Maps'
+  switch, whose help page says directions are heard during a call unless it is turned off) off
+  drops the lines and chimes asked during a call, and a trip shows them as muted. Dial
+  `voiceInCall` 0 keeps the navigation attributes in a call. A line Vela's voice plays as call
+  audio adds a "voice: in a call" note to the trip.
 - Text is fixed before the phonemizer. `SpeechText.spokenNumbers` expands three-digit street
   ordinals ("128th" as "one twenty eighth", space not hyphen). `SpeechText.spokenClock`
   (English) spells out clock times, which otherwise read as a measurement. With AM or PM a time
@@ -12370,6 +12390,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |
+| `voiceInCall` | 1 | switch | remote+adb | `CallVoice.kt` | in a phone or internet call, guidance and its chimes play as call audio, at the call's volume (9.1); 0 keeps the navigation attributes, which Android plays at the media volume of the call's output |
 | `voiceText` | unset | text | adb-only | `MapViewModel.kt` | dictation returns these words as heard |
 | `walkDistanceOnly` | 1 | switch | remote+adb | `WalkDials.kt` | a walk leaves its route by distance only: the course never counts against it (4.6, Progress and off route); 0 counts the course from the walking floor, as a ride's |
 | `walkJogM` | 25 | 5 to 40 | remote+adb | `WalkDials.kt` | a walk's turn followed within this many meters by another is one movement, dropped when the two end within 30 degrees of the way they began (4.3, Walking) |

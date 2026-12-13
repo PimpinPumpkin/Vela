@@ -1,7 +1,6 @@
 package app.vela.voice
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Log
@@ -59,6 +58,8 @@ class PiperSynth @Inject constructor(
 
     @Volatile private var tts: OfflineTts? = null
     @Volatile private var track: AudioTrack? = null
+    // What [track] was built for: navigation guidance, or call audio in a call.
+    @Volatile private var trackRoute = app.vela.core.voice.CallVoice.Route.GUIDANCE
     @Volatile private var loadFailed = false
     @Volatile private var generation = 0
 
@@ -437,7 +438,13 @@ class PiperSynth @Inject constructor(
             if (left == null) {
                 if (!line.aborted()) Thread.sleep(INTER_PROMPT_GAP_MS)
             } else {
-                val at = ensureTrack(rate)
+                // In a call a line plays as call audio (CallVoice). A guidance line asked in a call
+                // with "Play voice during phone calls" off was dropped before it got here.
+                val route = if (app.vela.core.voice.CallVoice.now(context) == app.vela.core.voice.CallVoice.Route.CALL) {
+                    app.vela.diag.TripNote.add("voice: in a call, played as call audio")
+                    app.vela.core.voice.CallVoice.Route.CALL
+                } else app.vela.core.voice.CallVoice.Route.GUIDANCE
+                val at = ensureTrack(rate, route)
                 val written = play(at, rate, line.queue, left) { line.aborted() }
                 // DRAIN before finishing: the last write returns while the track buffer's tail (~1 s:
                 // bufferSize is sampleRate*4 bytes = 1 s of float mono) is still PLAYING, and the NEXT
@@ -729,19 +736,16 @@ class PiperSynth @Inject constructor(
         return out
     }
 
-    private fun ensureTrack(sampleRate: Int): AudioTrack {
+    /** The track for a line at [sampleRate] played on [route]: navigation guidance, or call audio
+     *  in a call ([app.vela.core.voice.CallVoice]). A change of either makes a new track. */
+    private fun ensureTrack(sampleRate: Int, route: app.vela.core.voice.CallVoice.Route): AudioTrack {
         track?.let {
-            if (it.sampleRate == sampleRate) return it
+            if (it.sampleRate == sampleRate && trackRoute == route) return it
             it.release(); track = null
         }
         val min = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val t = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
+            .setAudioAttributes(app.vela.core.voice.CallVoice.attributes(route))
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
@@ -753,6 +757,7 @@ class PiperSynth @Inject constructor(
             .setBufferSizeInBytes(maxOf(min, sampleRate * 4))
             .build()
         track = t
+        trackRoute = route
         return t
     }
 

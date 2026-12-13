@@ -25,7 +25,8 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   faster routes taken automatically (the least saving, and whether smaller ones are still
   offered), what a link from another app does, bridge openings, cameras
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
-- Voice: spoken directions, street names, the voice library, speed and volume.
+- Voice: spoken directions, street names, voice during phone calls, the voice library, speed and
+  volume.
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
   "Include places opening soon", whether a tapped result pin zooms in
   ([chapter 6](06-search.md)), and Quick search buttons, a

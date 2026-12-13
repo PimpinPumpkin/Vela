@@ -409,6 +409,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Spoken directions use a neural voice that runs on the phone. The Vela voice downloads once.
 - The "Voice library" has about 40 Piper voices. Any text-to-speech voice on the phone works too.
 - "Spoken directions" is the on and off switch, the same as mute in a drive.
+- "Play voice during phone calls", on by default: during a call directions play at the call's
+  volume, on the car or headset the call is on. Off, the voice is quiet during calls.
 - "Guidance volume", "Voice speed" and "Test voice". The Vela voice is leveled to a standard
   loudness, and the volume setting scales from there. Louder and Loudest also raise a voice
   from the phone, such as Google's or Samsung's.

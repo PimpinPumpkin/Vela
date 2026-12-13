@@ -143,9 +143,13 @@ class VoiceGuide @Inject constructor(
         chime(listOf(1046.5 to 110, 1046.5 to 110), ignoreMute = true)
     }
 
-    /** Plays [notes] (hertz to milliseconds, 30 ms apart) on the navigation-guidance stream. */
+    /** Plays [notes] (hertz to milliseconds, 30 ms apart) as navigation guidance, or as call audio
+     *  in a call ([CallVoice]). */
     private fun chime(notes: List<Pair<Double, Int>>, ignoreMute: Boolean = false) {
         if (muted && !ignoreMute) return
+        // In a call: as call audio, or nothing with "Play voice during phone calls" off (CallVoice).
+        val route = CallVoice.now(context)
+        if (route == CallVoice.Route.SILENT) return
         Thread {
             runCatching {
                 val sr = 22050
@@ -168,12 +172,7 @@ class VoiceGuide @Inject constructor(
                     }
                 }
                 val track = android.media.AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    )
+                    .setAudioAttributes(CallVoice.attributes(route, AudioAttributes.CONTENT_TYPE_SONIFICATION))
                     .setAudioFormat(
                         android.media.AudioFormat.Builder()
                             .setSampleRate(sr)
@@ -385,19 +384,25 @@ class VoiceGuide @Inject constructor(
         // Labeled as navigation guidance, as the focus request and Vela's own voice are (issue
         // #949). Unlabeled, the engine played as music: a car or a projection app routing audio by
         // usage mixed the prompts into the music instead of ducking it.
-        runCatching {
-            t.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
-        }
+        systemRoute = null
+        applySystemRoute(t, CallVoice.Route.GUIDANCE)
         systemReady = true
         systemInitFailed = false
         lastSystemLang = null // force setLanguage on the first utterance
         if (!useNeural) { ready = true; working = true } // this system engine is the PRIMARY voice
         drainPendingLatest()
+    }
+
+    // The attributes last handed to the system engine; its speak() takes them from there.
+    @Volatile private var systemRoute: CallVoice.Route? = null
+
+    /** The system engine's attributes for the next line: navigation guidance, or call audio in a
+     *  call ([CallVoice]). Set only when they change. */
+    private fun applySystemRoute(t: TextToSpeech, route: CallVoice.Route) {
+        if (route == systemRoute) return
+        if (runCatching { t.setAudioAttributes(CallVoice.attributes(route)) }.getOrDefault(TextToSpeech.ERROR) == TextToSpeech.SUCCESS) {
+            systemRoute = route
+        }
     }
 
     /** Speak only the MOST RECENT queued line when a voice (re-)attaches, never the whole backlog.
@@ -473,8 +478,9 @@ class VoiceGuide @Inject constructor(
      *  this so a shared drive shows what was said, verbatim, at what time. Set by `:app`. */
     var onSpoken: ((String) -> Unit)? = null
 
-    /** Fired instead of [onSpoken] for a line guidance would have said with the voice muted or on
-     *  alerts only, so a trip still shows what the drive meant to say. */
+    /** Fired instead of [onSpoken] for a line guidance would have said with the voice muted, on
+     *  alerts only or silenced by a call ([CallVoice]), so a trip still shows what the drive meant
+     *  to say. */
     var onMuted: ((String) -> Unit)? = null
 
     /** Fired beside [onSpoken] on every line guidance actually speaks. The nav service taps this
@@ -510,6 +516,11 @@ class VoiceGuide @Inject constructor(
 
     fun speak(text: String, interrupt: Boolean = false, ignoreMute: Boolean = false) {
         if (muted && !ignoreMute) {
+            runCatching { onMuted?.invoke(text) }
+            return
+        }
+        // "Play voice during phone calls" off: a call silences guidance as the mute does (CallVoice).
+        if (!ignoreMute && CallVoice.now(context) == CallVoice.Route.SILENT) {
             runCatching { onMuted?.invoke(text) }
             return
         }
@@ -675,6 +686,9 @@ class VoiceGuide @Inject constructor(
         // A car app that takes Vela's voice gets the system voice's lines too (speakViaCar).
         if (CarVoice.takesNow() && speakViaCar(engine, text, interrupt, t)) return
         val mode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+        // As call audio in a call (CallVoice). A guidance line asked in a call with "Play voice
+        // during phone calls" off was dropped in speak().
+        applySystemRoute(engine, if (CallVoice.now(context) == CallVoice.Route.CALL) CallVoice.Route.CALL else CallVoice.Route.GUIDANCE)
         val setting = volume
         val session = boostSessionFor(setting)
         // Same foreign-name romanizing as the neural path (issue #184): the system voice for [t]
