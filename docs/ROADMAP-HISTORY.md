@@ -565,6 +565,13 @@ Once listed as dead and since fixed. Do not trust older notes that say otherwise
 
 ### Routing and navigation
 
+- Saying Google's last turn between a parking lot's aisles. Google's directions for a business
+  end with that turn as a step (the Davis Food Co-op from downtown Davis, December 2026: a bare
+  left 26 m before the end), and putting it into Vela's steps was built. Google Maps itself, on
+  a mock drive along that same line, said "Then you'll turn right into the parking lot", "Turn
+  right into the parking lot" and "Davis Food Co-op is on the right", and nothing for the aisle
+  turn. Vela already leaves it unsaid, as Google does.
+
 - Always snapping a route through sampled points of Google's line. With dense OSRM vias, a
   via that lands on a turn is swallowed and about 1 named turn in 10 is lost. A sampled
   point on a flyover or the far carriageway makes out-and-back spurs and loops. The hybrid
