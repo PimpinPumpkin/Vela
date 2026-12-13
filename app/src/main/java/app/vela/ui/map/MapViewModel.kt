@@ -2334,6 +2334,10 @@ class MapViewModel @Inject constructor(
 
     fun selectSaved(sp: SavedPlace) {
         if (consumeAssign(sp)) return
+        // Starred from a suggestion or a list row before its details loaded: kept as a point, but
+        // it carries its Google id, so it opens as that listing (selectPlace looks it up by the
+        // id), and the mark comes off when its details land.
+        if (sp.listingAwaitingDetails) { selectPlace(sp.toPlace()); return }
         // A contact's address from history opens as it was saved: the person's name and the address.
         // So does a saved pin or address (discussion #681): searching "505 2nd Street" on its own
         // point found a business in the same building and opened that under the saved row.

@@ -1047,6 +1047,11 @@ Each says what a check would look at. Take one off the list when it has been see
   goes when you reach that turn (SPEC 4.6, dial `fasterTurnOff`). Unit-tested; seen on a recorded
   drive, where a route taken 150 m past its turn led straight to "Rerouting". To check: an offer
   on a drive, and one left to run out with "take faster routes" on.
+- A star put on a suggestion or a list row whose sheet closed before its details loaded opens
+  from Saved as the listing and loses its point mark there (`SavedPlace.listingAwaitingDetails`,
+  SPEC 5.7): on an emulator a star planted that way opened from Saved as the full listing and
+  lost the mark. Check on a phone: star a suggestion and close the sheet at once, then open it
+  from Saved.
 - A star put on a tapped map label before the tap resolved stays filled once the sheet shows
   the listing, and a second tap takes it off (`MapUiState.savedForSheet`, SPEC 5.7): unit tests;
   a star inside the resolve window could not be hit on an emulator. Check on a phone on a slow
@@ -1126,9 +1131,6 @@ Found reading everything since 0.4.1912 and not fixed yet.
   catch-up shares the fix filters and the session with the main thread, so it cannot simply move
   to another thread, and run in slices the map and the turn card would play every earlier route
   and step. It needs a pass over a copy of that state, installed in one step.
-- A star put on a picked suggestion or a list row, with the sheet closed before its details
-  load, is still kept as a point: the mark comes off only when that suggestion or list row is
-  opened again and its details load, not when the place is opened from Saved.
 - Map: where the basemap itself draws the house numbers (no address overlay mounted), their box
   still changes its filter about every three quarters of a screen of panning at house-number
   zoom, and each change re-lays out every basemap tile. A free drive with no route does not hold the

@@ -6848,7 +6848,11 @@ when the feature ids match. Two requests at most.
   shared by every place of that name, so only a copy within `LabelPlace.SAME_LABEL_M` (30 m)
   of the opened one is written.
 - A star put on a sheet that has a feature id before its details loaded (a picked suggestion)
-  loses `bare` when that sheet becomes a listing (`mergeDetails`: same id, same name).
+  loses `bare` when that sheet becomes a listing (`mergeDetails`: same id, same name). The star
+  keeps the feature id (`SavedPlace.featureId`), so one whose sheet closed first opens from Saved
+  as that listing (`SavedPlace.listingAwaitingDetails`: `bare`, a feature id, not a pin and not
+  named for its own address line; `selectSaved` hands it to `selectPlace`, which looks it up by
+  the id), and loses `bare` the same way when its details land.
 - None of this asks anything at launch, offline or under "Use Vela without Google". With "Look
   up tapped places on Google" off, an `overture:` entry opened from a list is not looked up.
 - Any other saved or recent place takes a listing's details only from one within 30 m, or
