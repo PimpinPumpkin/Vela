@@ -45,11 +45,25 @@ class PoiPackStore @Inject constructor(
     /** Register every installed pack with the core stores. Call at startup and after install/delete. */
     fun registerPacks() = OfflinePacks.reload(installedPaths())
 
-    /** Fetch the pack catalog. Same base shape as the routing manifest plus the update fields
-     *  (rev / row counts / optional delta), so rows reuse [RoutingRegion]. */
-    suspend fun manifest(manifestUrl: String): List<RoutingRegion> = withContext(Dispatchers.IO) {
+    /** Fetch the pack catalog, or an empty list when it cannot be read. Same base shape as the
+     *  routing manifest plus the update fields (rev / row counts / optional delta), so rows reuse
+     *  [RoutingRegion]. */
+    suspend fun manifest(manifestUrl: String): List<RoutingRegion> = fetchManifest(manifestUrl, http).orEmpty()
+
+    /** The pack catalog for a download, null when it cannot be read: a second try, and
+     *  [MANIFEST_TIMEOUT_S] per try instead of the shared client's 12 s. A region download must
+     *  not take an unreadable catalog for "no pack published here". */
+    suspend fun manifestOrNull(manifestUrl: String): List<RoutingRegion>? =
+        fetchManifest(manifestUrl, manifestHttp)
+            ?: run { kotlinx.coroutines.delay(MANIFEST_RETRY_MS); fetchManifest(manifestUrl, manifestHttp) }
+
+    private val manifestHttp: OkHttpClient = http.newBuilder()
+        .callTimeout(MANIFEST_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+
+    private suspend fun fetchManifest(manifestUrl: String, client: OkHttpClient): List<RoutingRegion>? = withContext(Dispatchers.IO) {
         runCatching {
-            val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
+            val json = client.newCall(Request.Builder().url(manifestUrl).build()).execute()
                 .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
             val arr = JSONObject(json).getJSONArray("regions")
             (0 until arr.length()).map { i ->
@@ -70,7 +84,7 @@ class PoiPackStore @Inject constructor(
                     deltaSizeMb = delta?.optInt("sizeMb") ?: 0,
                 )
             }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     /** The installed revision of [id]'s pack, 0 when unknown (deleted, or installed before revs existed). */
@@ -127,7 +141,11 @@ class PoiPackStore @Inject constructor(
             registerPacks()
             onProgress(100)
             true
-        }.getOrElse { tmp.delete(); false }
+        }.getOrElse { e ->
+            android.util.Log.w("VelaRegion", "${region.id}: pack download failed (${e.javaClass.simpleName})")
+            tmp.delete()
+            false
+        }
     }
 
     /**
@@ -253,5 +271,9 @@ class PoiPackStore @Inject constructor(
             "addr" to listOf("hn", "sid", "city", "lat", "lng"),
             "streetpt" to listOf("sid", "lat", "lng"),
         )
+
+        /** A download's catalog read, per try, and the pause before the second try. */
+        private const val MANIFEST_TIMEOUT_S = 30L
+        private const val MANIFEST_RETRY_MS = 2_000L
     }
 }

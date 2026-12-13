@@ -283,6 +283,8 @@ abstract class PmtilesRegionStore(
 
     fun installedIds(): Set<String> = installed().keys
 
+    /** The manifest, or an empty list when it cannot be read. For the map's own lookups, which
+     *  run on camera idle: a download asks [manifestOrNull], which can tell the two apart. */
     suspend fun manifest(manifestUrl: String): List<Region> {
         // The memo EXPIRES. A bake publishes a new revision while the app is running, and a process
         // that lives for days would otherwise never see it: no Update offered, no delta taken.
@@ -290,29 +292,43 @@ abstract class PmtilesRegionStore(
         // A missing or unreachable manifest is remembered for a while: this runs on every camera
         // idle, and without the memo each pan retried the fetch.
         if (SystemClock.elapsedRealtime() - lastMissMs < MISS_MEMO_MS) return emptyList()
-        val fetched = withContext(Dispatchers.IO) {
-            runCatching {
-                val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                    .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
-                val arr = JSONObject(json).getJSONArray("regions")
-                (0 until arr.length()).map { i ->
-                    val o = arr.getJSONObject(i)
-                    val b = o.getJSONArray("bbox") // [S, W, N, E]
-                    val d = o.optJSONObject("delta")
-                    Region(
-                        o.getString("id"), o.optString("name", o.getString("id")), o.getString("url"), o.optDouble("sizeMb", 0.0),
-                        b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3), o.optInt("rev"),
-                        d?.let { Delta(it.optInt("fromRev"), it.getString("url"), it.optDouble("sizeMb", 0.0)) },
-                    )
-                }
-            }.getOrDefault(emptyList())
-        }
-        if (fetched.isNotEmpty()) {
-            cached = fetched
-            cachedAtMs = SystemClock.elapsedRealtime()
-        } else lastMissMs = SystemClock.elapsedRealtime()
+        val fetched = fetchManifest(manifestUrl, http).orEmpty()
+        if (fetched.isNotEmpty()) remember(fetched) else lastMissMs = SystemClock.elapsedRealtime()
         return fetched
     }
+
+    /**
+     * The manifest for a download: the memo while it is fresh, else fetched now, and null when it
+     * cannot be read. A recent miss does not count here, and the read gets [MANIFEST_TIMEOUT_S]
+     * and a second try. An empty list from [manifest] can also mean unreachable, which a region
+     * download must not take for nothing published: it would call the region ready with no map.
+     */
+    suspend fun manifestOrNull(manifestUrl: String): List<Region>? {
+        cached?.let { if (SystemClock.elapsedRealtime() - cachedAtMs < MANIFEST_TTL_MS) return it }
+        val fetched = fetchManifest(manifestUrl, manifestHttp)
+            ?: run { kotlinx.coroutines.delay(MANIFEST_RETRY_MS); fetchManifest(manifestUrl, manifestHttp) }
+        if (!fetched.isNullOrEmpty()) remember(fetched)
+        return fetched
+    }
+
+    private fun remember(regions: List<Region>) {
+        cached = regions
+        cachedAtMs = SystemClock.elapsedRealtime()
+        lastMissMs = 0L
+    }
+
+    private suspend fun fetchManifest(url: String, client: OkHttpClient): List<Region>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val json = client.newCall(Request.Builder().url(url).build()).execute()
+                .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
+            parseManifest(json)
+        }.getOrNull()
+    }
+
+    // The manifests are a few hundred KB: past the shared client's 12 s on a slow link.
+    private val manifestHttp: OkHttpClient = http.newBuilder()
+        .callTimeout(MANIFEST_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
 
     /** The ONE source URI for [center]: the smallest installed archive covering it, else the smallest
      *  manifest region covering it. One, not every match: regions nest (a city test box inside its
@@ -406,7 +422,11 @@ abstract class PmtilesRegionStore(
                 }
                 onProgress(100)
                 true
-            }.getOrElse { tmp.delete(); false }
+            }.getOrElse { e ->
+                android.util.Log.w("VelaRegion", "${region.id}: $folder download failed (${e.javaClass.simpleName})")
+                tmp.delete()
+                false
+            }
         }
     }
 
@@ -593,13 +613,31 @@ abstract class PmtilesRegionStore(
         app.vela.core.util.AtomicFiles.writeText(indexFile, arr.toString())
     }
 
-    private companion object {
+    companion object {
+        /** A `{regions:[...]}` manifest's rows. Throws on anything that is not one. */
+        internal fun parseManifest(json: String): List<Region> {
+            val arr = JSONObject(json).getJSONArray("regions")
+            return (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val b = o.getJSONArray("bbox") // [S, W, N, E]
+                val d = o.optJSONObject("delta")
+                Region(
+                    o.getString("id"), o.optString("name", o.getString("id")), o.getString("url"), o.optDouble("sizeMb", 0.0),
+                    b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3), o.optInt("rev"),
+                    d?.let { Delta(it.optInt("fromRev"), it.getString("url"), it.optDouble("sizeMb", 0.0)) },
+                )
+            }
+        }
+
         /** Installed archives mounted at once by [sourcesFor]: each is three layers, and a
          *  state-wide view over small cells would otherwise mount dozens. */
-        const val MAX_MOUNTED = 8
-        const val MISS_MEMO_MS = 10 * 60 * 1000L
+        private const val MAX_MOUNTED = 8
+        private const val MISS_MEMO_MS = 10 * 60 * 1000L
+        /** A download's manifest read, per try, and the pause before the second try. */
+        private const val MANIFEST_TIMEOUT_S = 30L
+        private const val MANIFEST_RETRY_MS = 2_000L
         /** Dead space a patched archive may carry before it is rewritten without it. */
-        const val DEAD_LIMIT_DIVISOR = 5
+        private const val DEAD_LIMIT_DIVISOR = 5
 
         /** `adb shell setprop debug.vela.compact true` rewrites after EVERY patch, so the rewrite
          *  can be watched on a device without waiting for a tenth update. The same escape hatch as
@@ -611,6 +649,6 @@ abstract class PmtilesRegionStore(
         }.getOrDefault("") == "true"
         /** How long a fetched catalog is reused. Bakes are daily at most, so an hour is plenty and
          *  still cheap: this runs on camera idle, not per frame. */
-        const val MANIFEST_TTL_MS = 60 * 60 * 1000L
+        private const val MANIFEST_TTL_MS = 60 * 60 * 1000L
     }
 }

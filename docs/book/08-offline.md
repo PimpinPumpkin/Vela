@@ -73,7 +73,11 @@ the old file ([SPEC 7.4](../../SPEC.md#74-download-discipline)).
 One message ends the download: `mapvm_region_ready` when every piece arrived,
 `mapvm_region_incomplete` when one failed, which tells the user to tap Update. Nothing says
 "ready" before the map is in, so nobody turns Wi-Fi off with places drawn on a gray map. A
-piece the catalog has nothing published for counts as complete.
+piece the catalog has nothing published for counts as complete. A catalog that could not be
+read counts as failed. The download reads the pack, places and basemap catalogs through
+`manifestOrNull`, which gets 30 seconds and a second try and ignores the miss the map's own
+lookups remember for 10 minutes; the empty list those lookups answer meanwhile would read as
+nothing published and announce the region ready with no map.
 
 The places and basemap catalogs are cut differently from the routing catalog. `archivesFor`
 takes the archive with the region's own id, else every archive whose box center lies inside

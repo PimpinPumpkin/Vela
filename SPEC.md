@@ -8121,7 +8121,9 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 6. After the basemap archive: the glyph pack and the world low-zoom basemap, if missing.
 
 The status says "ready" once, after the last piece, or "incomplete" when one failed. A places
-or basemap piece that never arrived shows as an update on the region's row (7.3).
+or basemap piece that never arrived shows as an update on the region's row (7.3). A piece with
+nothing published for the region counts as complete; a pack, places or basemap manifest that
+could not be read counts as failed (`manifestOrNull`, 7.3, Manifest caches).
 
 Saving an area with the whole-region box checked runs the same download for the region
 `RegionPick` names for the area's center (7.2) and also pulls the smallest covering building
@@ -8636,7 +8638,11 @@ applied.
 
 `PmtilesRegionStore.manifest` runs on every camera idle. It caches a fetch for
 `MANIFEST_TTL_MS` (1 h), so a long-lived process still sees a new rev, and a failed fetch for
-`MISS_MEMO_MS` (10 min). `CellStore` caches both for 10 min. `RegionCatalog.manifest` keeps the
+`MISS_MEMO_MS` (10 min), answering an empty list meanwhile. A download reads
+`PmtilesRegionStore.manifestOrNull` and `PoiPackStore.manifestOrNull` instead: the fresh cache,
+else a fetch past the miss memo with `MANIFEST_TIMEOUT_S` (30 s) per try and a second try
+`MANIFEST_RETRY_MS` (2 s) later, and null when it still cannot be read. A good read refills the
+cache and clears the miss. `CellStore` caches both for 10 min. `RegionCatalog.manifest` keeps the
 last obf catalog on disk, so the Offline maps page lists regions with no signal.
 
 #### Bake schedule

@@ -94,7 +94,11 @@ class ObfStore @Inject constructor(
             synchronized(indexLock) { writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e))) }
             onProgress(100)
             true
-        }.getOrElse { tmp.delete(); false }
+        }.getOrElse { e ->
+            android.util.Log.w("VelaRegion", "${region.id}: routing download failed (${e.javaClass.simpleName})")
+            tmp.delete()
+            false
+        }
     }
 
     /** Install an obf already on disk (a grid cell's part, unpacked from its zip) as [id] over [box]

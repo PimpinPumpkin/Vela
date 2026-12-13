@@ -11749,8 +11749,8 @@ class MapViewModel @Inject constructor(
                 // The whole region now holds everything its grid cells did (SPEC 7.6.5): drop them,
                 // or offline search answers from both packs and lists every place twice.
                 // Only once the region's own files are really on the phone: both steps above also
-                // answer "complete" when nothing is published for the region, when its pack is a
-                // big shared one that does not ride along, and when a manifest could not be read.
+                // answer "complete" when nothing is published for the region and when its pack is a
+                // big shared one that does not ride along.
                 if (packOk && placesOk && cellStore.installed().any { it.regionId == region.id } && regionPlacesInstalled(region)) {
                     kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { cellStore.deleteRegion(region.id) } }
                     _state.update { it.copy(cellsInstalled = cellStore.installed()) }
@@ -11805,7 +11805,13 @@ class MapViewModel @Inject constructor(
     ): Boolean {
         // The region's own pack, or its parent's for a split country or state (RegionPacks). A big
         // shared parent does not ride along with a region download; "Get places" asks for it.
-        val pack = app.vela.offline.RegionPacks.packFor(region, poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()), poiPackStore.installedIds())
+        // A catalog that could not be read is a failure, never "no pack published here".
+        val packs = poiPackStore.manifestOrNull(app.vela.core.config.VelaLinks.poiPackManifest()) ?: run {
+            android.util.Log.w("VelaRegion", "${region.id}: pack manifest unreadable")
+            if (!chained) _state.update { it.copy(regionDownloadName = null) }
+            return false
+        }
+        val pack = app.vela.offline.RegionPacks.packFor(region, packs, poiPackStore.installedIds())
         val installed = pack != null && pack.id in poiPackStore.installedIds()
         if (pack == null || (installed && !update) || (chained && !app.vela.offline.RegionPacks.autoWith(region, pack))) {
             if (!chained) _state.update { it.copy(regionDownloadName = null) }
@@ -11859,7 +11865,13 @@ class MapViewModel @Inject constructor(
         manifestUrl: String,
         step: Int,
     ): Boolean {
-        val picks = archivesFor(region, runCatching { store.manifest(manifestUrl) }.getOrDefault(emptyList()))
+        // A manifest that could not be read is a failed step: taken as "nothing published", it
+        // announced the region ready with no map and no places.
+        val all = store.manifestOrNull(manifestUrl) ?: run {
+            android.util.Log.w("VelaRegion", "${region.id}: ${if (step == 1) "places" else "map"} manifest unreadable")
+            return false
+        }
+        val picks = archivesFor(region, all)
         var ok = true
         for (p in picks) {
             if (regionCancel.get()) return false
