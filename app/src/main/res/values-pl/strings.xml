@@ -1714,7 +1714,7 @@
     <string name="settings_backup_empty">Ten plik nie zawiera żadnych ustawień.</string>
     <string name="settings_bike_share_layer_hint">Wyświetla stacje wypożyczania rowerów miejskich (z dostępnymi jednośladami) w widoku ulicy, korzystając z otwartego serwisu Transitous. Stuknij wybraną stację, aby sprawdzić liczbę wolnych stanowisk. Dane są aktualizowane co minutę, gdy aplikacja Vela jest otwarta.</string>
     <string name="transit_nav_bike_take">Wypożycz rower w %1$s.</string>
-    <string name="transit_nav_bike_return">Zwróć to w %1$s.</string>
+    <string name="transit_nav_bike_return">Zwróć w %1$s.</string>
     <string name="settings_backup_title">Kopia zapasowa ustawień</string>
     <string name="settings_backup_hint">Utwórz kopię zapasową ustawień urządzenia Vela w pliku lub przywróć je na innym urządzeniu. Kopia obejmuje: motyw, mapę, jednostki miar, nawigację, komunikaty głosowe, ustawienia prywatności, czcionkę interfejsu oraz – opcjonalnie – lokalizacje takie jak „Dom”, „Praca” i inne zapisane miejsca. Importowanie danych zastępuje bieżące ustawienia tymi zawartymi w pliku i powoduje ponowne uruchomienie aplikacji Vela.</string>
     <string name="settings_backup_export_title">Eksportuj ustawienia</string>
@@ -1754,7 +1754,7 @@
     <string name="car_check_record_yes_body">Android Auto wyświetla tylko te aplikacje nawigacyjne które zostały zainstalowane za pośrednictwem sklepu Play przy czym system Android traktuje taką instalację jako jedną.</string>
     <string name="car_check_record_body">Android Auto wyświetla tylko te aplikacje nawigacyjne które zostały zainstalowane za pośrednictwem sklepu Play. Instalacja za pomocą aplikacji King Installer liczy się jako jedna.</string>
     <string name="car_check_guide">Zapoznaj się z instrukcją konfiguracji</string>
-    <string name="car_check_manual">Kroki których Vela nie może sprawdzić</string>
+    <string name="car_check_manual">Etapy których Vela nie może sprawdzić</string>
     <string name="car_check_unknown_title">Nieznane źródła w Android Auto</string>
     <string name="car_check_unknown_body">W ustawieniach Android Auto stuknij dziesięciokrotnie pozycję „Wersja” a następnie w menu opcji programistycznych włącz ustawienie „Nieznane źródła”. Aplikacja Vela nie jest w stanie wykryć czy ta opcja jest włączona.</string>
     <string name="car_check_updates_title">Aktualizacje</string>
@@ -1837,4 +1837,16 @@
     <string name="settings_car_route_bar_hint">Wyświetla pasek trasy w systemie Android Auto, niezależnie od tego czy jest on włączony w telefonie. Na małym ekranie samochodowym pasek ten jest wąski.</string>
     <string name="settings_turn_instruction_text_hint">Wyłączone, na karcie manewru skrętu znajdującej się na górze trasy pozostają jedynie strzałka, odległość, znaki drogowe i pasy ruchu. Wskazówki głosowe są oddzielne i nie ulegają zmianie.</string>
     <string name="settings_zoom_to_turn_yaw">Skręć w stronę kolejnego zakrętu</string>
+    <string name="settings_speed_upcoming_distance">Zasięg podglądu: %1$s</string>
+    <string name="navservice_car_all_time">Zezwól na dostęp do lokalizacji przez cały czas aby mapa samochodowa działała nawet wtedy gdy telefon jest zablokowany.</string>
+    <string name="navservice_car_all_time_action">Zezwól</string>
+    <string name="car_all_time_title">Zezwolić na dostęp do lokalizacji przez cały czas?</string>
+    <string name="car_all_time_body">Gdy samochód nawiąże połączenie a telefon jest zablokowany, system Android zezwala aplikacji Vela na dostęp do twojej lokalizacji tylko wtedy gdy opcja ta jest włączona przez cały czas. Na kolejnym ekranie wybierz opcję „Zezwalaj zawsze”.</string>
+    <string name="car_all_time_continue">Kontynuuj</string>
+    <string name="car_all_time_denied">Bez tego mapa w samochodzie nie będzie w stanie Cię zlokalizować jeśli połączenie z autem nastąpi w momencie gdy telefon jest zablokowany.</string>
+    <string name="car_all_time_row_title">Lokalizacja przez cały czas</string>
+    <string name="car_all_time_row_body">Wymagane przy zablokowanym telefonie</string>
+    <string name="car_all_time_row_toast">Wybierz „Zezwalaj zawsze” na swoim telefonie</string>
+    <string name="settings_zoom_to_turn_yaw_hint">Mapa obraca się też w stronę odległego zakrętu, przez co strzałka nie jest już skierowana prosto w górę.</string>
+    <string name="drive_options_avoiding">Unikanie: %1$s</string>
 </resources>
