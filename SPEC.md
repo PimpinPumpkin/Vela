@@ -12214,9 +12214,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |
 | `placeTries` | 3 | 1 to 5 | remote+adb | `MapViewModel.kt` | tries per place load while Settings retries them |
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
+| `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `puckPassByHeading` | 1 | switch | remote+adb | `VelaMapView.kt` | a fix against the nearest pass of a street the route drives both ways is drawn on the pass that runs its way (4.7, the drawn arrow); 0 frees the arrow as for a wrong turn |
 | `puckPassTieM` | 8 (`PUCK_PASS_TIE_M`) | 0 to 30 | remote+adb | `VelaMapView.kt` | how much farther than the nearest point the pass that runs the car's way may be |
-| `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
 | `quickZoomPerHeight` | 4 | 1 to 10 | remote+adb | `MapZoomGestures.kt` | one-finger zoom levels per map height of drag |
 | `recheckSec` | 120 (`RECHECK_INTERVAL_MS`) | 60 to 600 | remote+adb | `RecheckDials.kt` | a drive's re-check interval before its 25% spread (4.6) |
