@@ -350,8 +350,9 @@ the app restarts. [SPEC 7.3](../../SPEC.md#archive-patches) has the format.
 
 Update downloaded regions sets what happens unasked: Never on its own, On Wi-Fi (the
 default), or On Wi-Fi and mobile data, where "Wi-Fi" means a network the system calls
-unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours,
-when a working network appears and 30 seconds after a drive ends, at most once in 20 hours, and
+unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours by
+the clock (a car stereo's sleep does not stop it), when a working network appears, when Wi-Fi joins
+while a file waits for it, and 30 seconds after a drive ends, at most once in 20 hours, and
 skips a drive in progress. It brings every installed places archive, basemap archive, place pack
 and routing file with a newer bake up to date, fetches any places or basemap archive a region
 should have and lacks, and pulls newer grid cells. A routing file installed before revisions

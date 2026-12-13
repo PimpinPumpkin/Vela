@@ -8622,8 +8622,10 @@ version 2).
 `wifi` means an unmetered network as the system reports it (`unmeteredNow`).
 
 `maybeAutoPatch` runs `AUTO_PATCH_DELAY_MS` (1 min) after start, every `AUTO_PATCH_POLL_MS`
-(3 h), `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears, and
-`AUTO_PATCH_DRIVE_END_DELAY_MS` (30 s) after a drive ends. It works at most
+(3 h) by the wall clock, checked each minute (a delay counts uptime, which stops while a head unit
+sleeps with the car off), `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears or
+after the network turns unmetered while a whole file waits for Wi-Fi (Wi-Fi joining with mobile
+data still up), and `AUTO_PATCH_DRIVE_END_DELAY_MS` (30 s) after a drive ends. It works at most
 once per `AUTO_PATCH_EVERY_MS` (20 h; stamp `region_autopatch_at`, written only after the places,
 basemap and pack manifests were all read), never during a drive, and not while a region download, update or storage
 move runs. It takes every installed places archive, basemap archive, place pack and routing

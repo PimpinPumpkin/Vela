@@ -2797,6 +2797,9 @@ class MapViewModel @Inject constructor(
     private var offlineLatchJob: Job? = null
 
     private var lastValidated: Boolean? = null
+    /** The default network was unmetered at the last callback: Wi-Fi taking over from mobile data
+     *  changes this without the network ever losing its validation. */
+    private var lastUnmetered: Boolean? = null
     /** The default network the system last handed the callback. getActiveNetwork() answers null
      *  while the app's network access is BLOCKED (backgrounding, doze, app standby) even though the
      *  phone is online, which latched "offline" and stuck there (user 2026-10-03). */
@@ -2824,6 +2827,15 @@ class MapViewModel @Inject constructor(
                 lastValidated = validated
                 refreshBasemapArchive()
                 if (validated) viewModelScope.launch { delay(AUTO_PATCH_NET_DELAY_MS); maybeAutoPatch("network") }
+            }
+            // Wi-Fi joining while mobile data stays up: a file left for Wi-Fi goes now.
+            val unmetered = app.vela.ui.RegionUpdates.unmeteredNow(appContext)
+            if (unmetered != lastUnmetered) {
+                val was = lastUnmetered
+                lastUnmetered = unmetered
+                if (unmetered && was == false && validated && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)) {
+                    viewModelScope.launch { delay(AUTO_PATCH_NET_DELAY_MS); maybeAutoPatch("wifi") }
+                }
             }
             if (!off) {
                 // Online applies IMMEDIATELY (and cancels a pending offline latch).
@@ -8519,9 +8531,17 @@ class MapViewModel @Inject constructor(
     private fun scheduleAutoRegionPatches() {
         viewModelScope.launch {
             delay(AUTO_PATCH_DELAY_MS)
+            // The wall clock, checked every minute: a delay counts uptime, which stops while the
+            // device sleeps, and a head unit sleeps whenever the car is off, so a 3 h delay could
+            // take days of driving.
+            var last = 0L
             while (true) {
-                maybeAutoPatch("timer")
-                delay(AUTO_PATCH_POLL_MS)
+                val now = System.currentTimeMillis()
+                if (now - last >= AUTO_PATCH_POLL_MS || now < last) {
+                    last = now
+                    maybeAutoPatch("timer")
+                }
+                delay(60_000L)
             }
         }
         // No pass runs during a drive, and a head unit is on mostly during drives: each drive's end
@@ -10824,7 +10844,7 @@ class MapViewModel @Inject constructor(
         // online. That style keeps the streamed source and needs the fonts and sprite on disk and
         // the look's streamed style on disk: the bundled Liberty pins an older tile snapshot than
         // the one the cache holds (SPEC 7.2, Basemap, offline).
-        val world = file != null && file.name == "${app.vela.offline.BasemapTileStore.WORLD_ID}.pmtiles"
+        val world = file != null && app.vela.offline.PmtilesRegionStore.idOf(file) == app.vela.offline.BasemapTileStore.WORLD_ID
         val zoom = viewport?.getOrNull(4) ?: _state.value.startZoom ?: app.vela.ui.StartView.HOME_ZOOM
         val cachedOn = app.vela.ui.AppTune.on("offlineCachedStreets", true)
         val worldBelow = app.vela.ui.AppTune.value("offlineCachedStreetsZoom", OFFLINE_WORLD_BELOW_ZOOM).coerceIn(0.0, 22.0)

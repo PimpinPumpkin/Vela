@@ -297,7 +297,7 @@
     <string name="settings_routing_places_downloading">Saving places · %1$d%%</string> <!-- format -->
     <string name="settings_get_places">Get places</string>
     <string name="settings_update_places">Update places</string>
-    <string name="settings_routing_update_available">Installed · places update available</string>
+    <string name="settings_routing_update_available">Installed · update available</string>
     <string name="settings_routing_size_installed_here">About %1$s once installed · covers your location</string> <!-- format -->
     <string name="settings_routing_size_installed">About %1$s once installed</string> <!-- format -->
     <string name="settings_storage_title">Storage</string>
