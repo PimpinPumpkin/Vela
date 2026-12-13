@@ -12579,11 +12579,17 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   words plus `home`, `work`, `address`, `font`, `provider`, `contact`, `name`, `query`, `recent`,
   `token`, `key`, `dismissed`). Whole words: `flock_cameras_on` and `spoken_road_names` are
   written. A setting left at its default has no key and is not on the line.
-- `SettingsDump.location` is the drive's third note, `location:`: the providers that are on,
-  and on GrapheneOS its `Settings.Global` choices `network_location` (off, apple,
-  grapheneos_proxy, apple_china), `force_disable_supl` (standard, off, grapheneos_proxy),
-  `psds_server` (grapheneos, standard, off) and `geocoder` (off, openstreetmap, grapheneos),
-  absent elsewhere. Words only.
+- `SettingsDump.location` is the drive's fourth note, `location:`, after `build:`, `settings:`
+  and `routing:`: `location off` when the phone's location switch is off (Android 9 and later),
+  the providers that are on and, in parentheses, those that are off
+  (`providers gps,passive (off network)`), `geocoder present` or
+  `none` (`Geocoder.isPresent`), and GrapheneOS's `Settings.Global` choices `network_location`
+  (off, apple, grapheneos_proxy, apple_china), `force_disable_supl` (standard, off,
+  grapheneos_proxy), `psds_server` (grapheneos, standard, off) and `geocoder` (off,
+  openstreetmap, grapheneos), absent elsewhere. Words only. GrapheneOS declares those four keys
+  without `@Readable`, so its settings provider refuses an app's read with a SecurityException.
+  Each key is read on its own, so a refused one is written `unreadable` and cannot empty the note
+  (`locationNote`, `SettingsDumpTest`).
 - The debug export's `input` field (`SettingsDump.input`): `touchscreen=yes|no`,
   `keypadFirst=yes|no` (`isDpadFirstDevice`) and `dpadDevices=`, the driver names of the
   physical input devices that report a D-pad, so a report where taps do nothing (a head unit's

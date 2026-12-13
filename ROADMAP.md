@@ -285,8 +285,6 @@ Small items, one pull request each.
   phone's turn card shows the stop (`stopFirst`).
 - A trip with stops gets no avoiding route without Google or a downloaded region (#878).
 - Offline, a downloaded region beside the mounted one draws blank (#902).
-- The drive's `location:` note (#818, `SettingsDump.location`) comes out empty in recent trip
-  exports. It should list the providers that are on and GrapheneOS's location choices.
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
   them today), asked before the two-house estimate (SPEC 3.1).
@@ -998,6 +996,11 @@ Each says what a check would look at. Take one off the list when it has been see
   its turns on the route's corners.
 - Saved drives deleted after 30 days (`trip_auto_clear`).
 - The debug export's `input` line (#744).
+- The drive's `location:` note (#818, SPEC 14.2) is no longer empty on GrapheneOS, whose settings
+  provider refuses an app's read of its location keys: the providers that are on and off, whether
+  the phone has a geocoder, and each GrapheneOS choice or `unreadable`. Unit tests only; a
+  simulated drive records no trip. Look at the note in a trip shared from a real drive on
+  GrapheneOS and on another phone.
 - The adb developer commands (SPEC 14.2, `devCommands`), seen on an emulator: `say` on a real
   drive over wireless debugging, with music playing and with a system speech engine.
 

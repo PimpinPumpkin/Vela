@@ -1,5 +1,6 @@
 package app.vela.diag
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,5 +33,37 @@ class SettingsDumpTest {
         assertFalse(SettingsDump.keep("voice_search_provider", "org.example.asr"))
         assertFalse(SettingsDump.keep("home", "x"))
         assertFalse(SettingsDump.keep("route_line_width", "a long free text value here"))
+    }
+
+    // ---- The drive's location: note ----
+
+    private val allProviders = listOf("passive", "network", "fused", "gps")
+
+    @Test fun aPhoneWithoutTheGrapheneOsKeysListsItsProviders() {
+        val note = SettingsDump.locationNote(true, allProviders, listOf("passive", "gps", "fused"), false) { -1 }
+        assertEquals("providers passive,gps,fused (off network); geocoder none", note)
+    }
+
+    @Test fun aRefusedGrapheneOsKeyKeepsTheProviders() {
+        // GrapheneOS declares its keys without @Readable: its settings provider throws for an app.
+        val note = SettingsDump.locationNote(true, allProviders, listOf("passive", "network", "gps"), true) {
+            throw SecurityException("Settings key: <$it> is not readable")
+        }
+        assertEquals(
+            "providers passive,network,gps (off fused); geocoder present; grapheneos network_location=unreadable " +
+                "force_disable_supl=unreadable psds_server=unreadable geocoder=unreadable",
+            note,
+        )
+    }
+
+    @Test fun aReadableGrapheneOsChoiceIsNamed() {
+        val values = mapOf("network_location" to 2, "force_disable_supl" to 1, "psds_server" to 0, "geocoder" to 9)
+        val note = SettingsDump.locationNote(null, listOf("gps"), listOf("gps"), null) { values[it] ?: -1 }
+        assertEquals("providers gps; grapheneos network_location=grapheneos_proxy force_disable_supl=off psds_server=grapheneos geocoder=9", note)
+    }
+
+    @Test fun theNoteIsNeverEmpty() {
+        assertEquals("location off; providers none (off passive,network,fused,gps)", SettingsDump.locationNote(false, allProviders, emptyList(), null) { -1 })
+        assertEquals("providers unknown", SettingsDump.locationNote(null, null, null, null) { -1 })
     }
 }
