@@ -1053,6 +1053,10 @@ Each says what a check would look at. Take one off the list when it has been see
   the map reads it at once: on an emulator, panning after a whole download or a compaction of a
   mounted DC places archive failed no tile, against 29 failures at the old name. Not yet seen on
   a phone or a head unit that keeps the app running for days.
+- Offline routing reads a region's routing file again once an update replaced it (SPEC 4.5):
+  on an emulator the engine's open handle moved from the deleted old DC file to the new one at
+  the next lookup. Not yet seen on a phone: after an update, the next offline route should come
+  from the new file with no restart.
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
   phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor

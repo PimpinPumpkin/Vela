@@ -2710,6 +2710,11 @@ Data and selection:
   the router joins the nearest roads it has, tens of kilometers from each end.
 - `index.json` is parsed once and kept until the file changes. `covers` and `currentRoadLimit`
   are asked several times a second during a drive.
+- A region's reader is opened once and kept with the file's modified time and length. When
+  those change (an Update or the automatic pass replaced the file) every reader is dropped
+  (`shutdown`) and the new file is opened at the next lookup. A kept reader held the replaced
+  file open after its deletion, so routes and limits came from the old file and its space stayed
+  in use until the app restarted.
 
 Memory and highway hierarchy (HH):
 

@@ -287,6 +287,7 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
             limitCtxKey = ""
             readers.values.forEach { runCatching { it.close() } }
             readers.clear()
+            readerStamps.clear()
             failed.clear()
         }
     }
@@ -313,15 +314,24 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
         list
     }.getOrDefault(emptyList())
 
+    /** The file each cached reader was opened on, as its modified time and length. */
+    private val readerStamps = ConcurrentHashMap<String, String>()
+
+    private fun stampOf(f: File) = "${f.lastModified()}|${f.length()}"
+
     private fun reader(region: Region): BinaryMapIndexReader? {
-        readers[region.id]?.let { return it }
+        val f = File(obfRoot, "${region.id}.obf")
+        // A file replaced on disk (a region's Update or the automatic pass) drops every reader: the
+        // cached one still holds the old file open, deleted, so routes and limits kept reading it and
+        // its space stayed in use until the app restarted.
+        readers[region.id]?.let { r -> if (readerStamps[region.id] == stampOf(f)) return r else shutdown() }
         if (region.id in failed) return null
         synchronized(routeLock) {
             readers[region.id]?.let { return it }
-            val f = File(obfRoot, "${region.id}.obf")
             if (!f.exists()) return null
             return try {
-                BinaryMapIndexReader(RandomAccessFile(f, "r"), f).also { readers[region.id] = it }
+                val stamp = stampOf(f)
+                BinaryMapIndexReader(RandomAccessFile(f, "r"), f).also { readers[region.id] = it; readerStamps[region.id] = stamp }
             } catch (e: Throwable) {
                 android.util.Log.w(TAG, "open ${f.name} failed", e)
                 failed.add(region.id)
