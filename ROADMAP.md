@@ -675,6 +675,10 @@ Each says what a check would look at. Take one off the list when it has been see
 - Zoom to the next turn north-up (#1138, `NavFraming.northUpZoom`): checked in unit tests and
   simulated drives on an emulator, from the compass and from "Keep north up", with the turn held
   on the top, side and bottom edges of its box. Check on a phone drive, and after a reroute.
+- The north-up arrow's slide away from the next turn (#1138, `NavFramer.slideTarget`, dial
+  `northUpSlide`): checked in unit tests and a simulated drive on an emulator with the turn north,
+  east, south and west. Check on a phone drive: the glide at each new turn, a reroute, a pinch,
+  and a long street name under the arrow beside the button column.
 - The free-drive follow turns heading-up only on speed held over 4 s (#905): on a phone, and on
   foot.
 - A drive starts with the camera following the car after a simulated drive or a replay ended with

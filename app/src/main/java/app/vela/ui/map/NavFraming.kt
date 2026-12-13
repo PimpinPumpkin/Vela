@@ -271,23 +271,158 @@ internal object NavFraming {
      * room that way and its east-west meters over [halfWidthDp]. NaN with nothing to frame, or
      * with no room toward the point. Not floored.
      */
-    fun northUpZoom(groundM: Double, bearingDeg: Double, upDp: Double, downDp: Double, halfWidthDp: Double, latDeg: Double): Double {
+    fun northUpZoom(groundM: Double, bearingDeg: Double, upDp: Double, downDp: Double, halfWidthDp: Double, latDeg: Double): Double =
+        northUpZoom(groundM, bearingDeg, upDp, downDp, halfWidthDp, halfWidthDp, latDeg)
+
+    /** [northUpZoom] with the arrow off the middle: [leftDp] of room to the west and [rightDp] to the east. */
+    fun northUpZoom(groundM: Double, bearingDeg: Double, upDp: Double, downDp: Double, leftDp: Double, rightDp: Double, latDeg: Double): Double {
         if (groundM <= 0.0) return Double.NaN
         val b = Math.toRadians(bearingDeg)
         val north = groundM * cos(b)
-        val east = abs(groundM * sin(b))
+        val east = groundM * sin(b)
         var mPerDp = 0.0
         if (abs(north) >= 1.0) {
             val room = if (north > 0.0) upDp else downDp
             if (room <= 0.0) return Double.NaN
             mPerDp = abs(north) / room
         }
-        if (east >= 1.0) {
-            if (halfWidthDp <= 0.0) return Double.NaN
-            mPerDp = max(mPerDp, east / halfWidthDp)
+        if (abs(east) >= 1.0) {
+            val room = if (east > 0.0) rightDp else leftDp
+            if (room <= 0.0) return Double.NaN
+            mPerDp = max(mPerDp, abs(east) / room)
         }
         if (mPerDp <= 0.0) return Double.NaN
         return log2(EARTH_CIRCUMFERENCE_M * cos(Math.toRadians(latDeg)) / (WORLD_PX_Z0 * mPerDp))
+    }
+
+    /** North-up with Zoom to the next turn, the most the arrow slides from the middle away from the
+     *  next turn, dp (dial `northUpSlideMax`). On the fixture it is what the room behind leaves
+     *  up and down, so a turn north or south takes the whole of it. */
+    const val SLIDE_MAX_DP = 160.0
+
+    /** The visible map kept behind the slid arrow, dp, to the first chrome or the map's edge the
+     *  way it slid (dial `northUpSlideBehind`). Heading-up at default size the arrow has 105 dp of
+     *  map between it and the bar on the fixture; at z15.8 (30 m/s) 100 dp is 107 m of road, a
+     *  Davis block and its cross street. */
+    const val SLIDE_BEHIND_DP = 100.0
+
+    /** The slide is solved again when the bearing to the same next turn has moved this far
+     *  (dial `northUpSlideDeg`), so the GPS's and the arrow's wander never move it. */
+    const val SLIDE_DEAD_DEG = 20.0
+
+    /** The slide eases to a new place in this long (95 percent of the way): a critically damped
+     *  spring, so it starts and ends gently and a new target mid-way keeps its speed. */
+    const val SLIDE_EASE_S = 1.2
+
+    /**
+     * The map the drive chrome leaves for the north-up slide, in dp from the map's top left. The
+     * map's edges are the turn card's bottom ([top], 0 with no card), the bar's top or the road-name
+     * pill over it ([bottom], the map's bottom with neither) and the map's sides. Two corners are
+     * chrome too: the speed box bottom left (right edge [speedRight], 0 when it is not shown, top
+     * [speedTop]) and the button column on the right with the compass over it (left edge
+     * [fabLeft], top [fabTop], 0 when not measured). Around the arrow's point: [side] for half its
+     * glyph and a gap, [below] for the glyph, the road-name pill when it hangs under the arrow and a
+     * gap, [pillHalf] for half that pill's width.
+     */
+    class SlideRoom {
+        var width = 0.0
+        var height = 0.0
+        var top = 0.0
+        var bottom = 0.0
+        var speedRight = 0.0
+        var speedTop = 0.0
+        var fabLeft = 0.0
+        var fabTop = 0.0
+        var side = 0.0
+        var below = 0.0
+        var pillHalf = 0.0
+    }
+
+    /** How far a ray from ([x], [y]) along ([dx], [dy]) runs before it leaves the box [l], [t],
+     *  [r], [b] through a side it heads for. Negative when the point is already past that side. */
+    fun rayExit(x: Double, y: Double, dx: Double, dy: Double, l: Double, t: Double, r: Double, b: Double): Double {
+        var s = Double.POSITIVE_INFINITY
+        if (dx > 1e-9) s = min(s, (r - x) / dx) else if (dx < -1e-9) s = min(s, (l - x) / dx)
+        if (dy > 1e-9) s = min(s, (b - y) / dy) else if (dy < -1e-9) s = min(s, (t - y) / dy)
+        return s
+    }
+
+    /** How far a ray from ([x], [y]) along ([dx], [dy]) runs before it enters the box [l], [t],
+     *  [r], [b]: 0 when the point is inside, infinite when the ray misses it. */
+    fun rayEnter(x: Double, y: Double, dx: Double, dy: Double, l: Double, t: Double, r: Double, b: Double): Double {
+        var lo = 0.0
+        var hi = Double.POSITIVE_INFINITY
+        if (abs(dx) < 1e-9) {
+            if (x < l || x > r) return Double.POSITIVE_INFINITY
+        } else {
+            val a = (l - x) / dx
+            val c = (r - x) / dx
+            lo = max(lo, min(a, c))
+            hi = min(hi, max(a, c))
+        }
+        if (abs(dy) < 1e-9) {
+            if (y < t || y > b) return Double.POSITIVE_INFINITY
+        } else {
+            val a = (t - y) / dy
+            val c = (b - y) / dy
+            lo = max(lo, min(a, c))
+            hi = min(hi, max(a, c))
+        }
+        return if (lo > hi) Double.POSITIVE_INFINITY else lo
+    }
+
+    /**
+     * North-up, how much farther than the arrow's middle place ([room]'s half width, [homeY] down)
+     * leaves toward a next turn [groundM] meters away at [bearingDeg] the turn needs, in dp, for it to
+     * stay inside its box (as [northUpZoom]) at [speedZoom]. 0 or less: it fits with the arrow in
+     * the middle. Flat, sliding the arrow away from the turn by s adds exactly s to that reach, so the
+     * answer is also the slide that lets the zoom stay at the speed's. NaN with nothing to frame.
+     */
+    fun slideNeed(groundM: Double, bearingDeg: Double, speedZoom: Double, latDeg: Double, room: SlideRoom, homeY: Double): Double {
+        if (groundM <= 0.0 || room.width <= 0.0 || room.height <= 0.0) return Double.NaN
+        val b = Math.toRadians(bearingDeg)
+        val tx = sin(b)
+        val ty = -cos(b)
+        val bottom = if (room.bottom > 0.0) room.bottom else room.height
+        val reach = rayExit(room.width / 2, homeY, tx, ty, TURN_SIDE_MARGIN_DP, room.top + TURN_MARGIN_DP, room.width - TURN_SIDE_MARGIN_DP, bottom - TURN_SIDE_MARGIN_DP)
+        if (!(reach > 0.0)) return Double.NaN
+        return groundM / metersPerDp(speedZoom, latDeg) - reach
+    }
+
+    /**
+     * The most the arrow may slide from its middle place ([room]'s half width, [homeY] down) away
+     * from a turn at [bearingDeg], in dp, not over [maxDp]. It stays inside the turn's own box, so
+     * the reach toward the turn grows by the whole slide; its glyph and what hangs under it stay on
+     * the map between the card and the bar and clear of the speed box and the button column; and
+     * [behindDp] of map is kept behind it, to the first chrome or edge the way it slid.
+     */
+    fun slideLimit(bearingDeg: Double, room: SlideRoom, homeY: Double, behindDp: Double, maxDp: Double): Double {
+        if (room.width <= 0.0 || room.height <= 0.0 || maxDp <= 0.0) return 0.0
+        val b = Math.toRadians(bearingDeg)
+        val ux = -sin(b)
+        val uy = cos(b)
+        val x0 = room.width / 2
+        val w = room.width
+        val bottom = if (room.bottom > 0.0) room.bottom else room.height
+        val inf = Double.POSITIVE_INFINITY
+        var s = maxDp
+        // Inside the turn's box.
+        s = min(s, rayExit(x0, homeY, ux, uy, TURN_SIDE_MARGIN_DP, room.top + TURN_MARGIN_DP, w - TURN_SIDE_MARGIN_DP, bottom - TURN_SIDE_MARGIN_DP))
+        // The glyph and what hangs under it between the chrome.
+        s = min(s, rayExit(x0, homeY, ux, uy, room.side, room.top + room.side, w - room.side, bottom - room.below))
+        // Map behind it, to the first chrome the way back meets.
+        var edge = rayExit(x0, homeY, ux, uy, 0.0, room.top, w, bottom)
+        val speed = room.speedRight > 0.0 && room.speedTop > 0.0
+        val fab = room.fabTop > 0.0 && room.fabLeft > 0.0 && room.fabLeft < w
+        if (speed) edge = min(edge, rayEnter(x0, homeY, ux, uy, -inf, room.speedTop, room.speedRight, inf))
+        if (fab) edge = min(edge, rayEnter(x0, homeY, ux, uy, room.fabLeft, room.fabTop, inf, inf))
+        s = min(s, edge - behindDp)
+        // Clear of the corner chrome: each corner grown by the arrow's footprint, its pill's half
+        // width included.
+        val half = max(room.side, room.pillHalf + MARGIN_DP)
+        if (speed) s = min(s, rayEnter(x0, homeY, ux, uy, -inf, room.speedTop - room.below, room.speedRight + half, inf))
+        if (fab) s = min(s, rayEnter(x0, homeY, ux, uy, room.fabLeft - half, room.fabTop - room.below, inf, inf))
+        return if (s > 0.0) s else 0.0
     }
 
     /** The tilt the drive camera takes at [zoom] when it wants [wantedDeg]: flatter below
@@ -402,6 +537,9 @@ internal object NavChromeEdges {
     /** The road-name pill's height at full text size: the tallest measured at the current density
      *  and font scale (the text shrinks to 80 percent for a long name). */
     @JvmField var pillHeightPx = 0
+
+    /** The road-name pill's width as last measured, for the north-up slide. */
+    @JvmField var pillWidthPx = 0
     private var pillKey = Float.NaN
 
     fun pill(heightPx: Int, densityKey: Float) {
@@ -433,6 +571,46 @@ internal class NavFramer {
      *  bar, or the road-name pill above it; 0 when nothing covers the map's bottom. */
     var chromeBottomPx = 0.0
         private set
+
+    /** North-up with Zoom to the next turn (SPEC 4.7, Framing): the arrow's offset from its middle
+     *  place, px, right and down, as drawn this frame. 0 and 0 otherwise. */
+    var slideX = 0.0
+        private set
+    var slideY = 0.0
+        private set
+    private var slideVX = 0.0
+    private var slideVY = 0.0
+    /** Where the slide is easing to, px, right and down. */
+    var slideTgtX = 0.0
+        private set
+    var slideTgtY = 0.0
+        private set
+
+    /** What the slide was last solved for: the turn's point (by identity), the bearing to it, the
+     *  room's adoption count and the dials; null while the slide is off. */
+    private var slideFor: app.vela.core.model.LatLng? = null
+    private var slideBrg = 0.0
+    private var slideEpoch = -1
+    private var slideMaxDp = Double.NaN
+    private var slideBehindDp = Double.NaN
+
+    /** Landscape or picture-in-picture as the last [track] saw it: no slide there. */
+    private var clearNow = false
+
+    /** Counts adoptions of the frame and of the slide's room; a new count solves the slide again. */
+    private var epoch = 0
+
+    /** The slide's room, dp, as last adopted ([NavFraming.SlideRoom]), and the pill's half width as
+     *  last measured, which is read when the slide is solved but does not trigger it. */
+    private val room = NavFraming.SlideRoom()
+    private var pillHalfDp = 0.0
+
+    // The slide room's inputs, dp: [width, height, top, bottom, speed right, speed top, fab left,
+    // fab top, side, below], adopted like the frame's: after they hold still for SETTLE_MS.
+    private val roomCur = FloatArray(10)
+    private val roomSeen = FloatArray(10) { Float.NaN }
+    private val roomAdopted = FloatArray(10) { Float.NaN }
+    private var roomSeenAtMs = 0L
 
     // [map height dp, density x 100, default density x 100, top dp, bottom dp, below-puck dp, north-up x 100, turn bottom dp]
     private val cur = FloatArray(8)
@@ -474,6 +652,7 @@ internal class NavFramer {
         )
         seen.copyInto(adopted)
         adoptedOnce = true
+        epoch++
         val changed = abs(f.pad - pad) > 1e-6 || abs(f.zoomOffset - zoomOffset) > 1e-6
         pad = f.pad
         zoomOffset = f.zoomOffset
@@ -500,10 +679,14 @@ internal class NavFramer {
         val arrowY = mapHeightPx * (1 + pad) / 2
         val upDp = (arrowY - chromeTopPx) / d - NavFraming.TURN_MARGIN_DP
         if (northUp) {
+            // From where the arrow is drawn: slid away from the turn by [slideX], [slideY].
+            val ay = arrowY + slideY
+            val ax = mapWidthPx / 2.0 + slideX
             val bottomPx = if (chromeBottomPx > 0.0) chromeBottomPx else mapHeightPx.toDouble()
-            val downDp = (bottomPx - arrowY) / d - NavFraming.TURN_SIDE_MARGIN_DP
-            val halfDp = mapWidthPx / 2.0 / d - NavFraming.TURN_SIDE_MARGIN_DP
-            return NavFraming.northUpZoom(groundM, from.bearingTo(target), upDp, downDp, halfDp, from.lat)
+            val downDp = (bottomPx - ay) / d - NavFraming.TURN_SIDE_MARGIN_DP
+            val leftDp = ax / d - NavFraming.TURN_SIDE_MARGIN_DP
+            val rightDp = (mapWidthPx - ax) / d - NavFraming.TURN_SIDE_MARGIN_DP
+            return NavFraming.northUpZoom(groundM, from.bearingTo(target), upDp + slideY / d, downDp, leftDp, rightDp, from.lat)
         }
         val heightDp = mapHeightPx / d.toDouble()
         val ahead = NavFraming.turnZoomFlattening(groundM, upDp, heightDp, tiltDeg, from.lat)
@@ -534,8 +717,190 @@ internal class NavFramer {
         // North-up the arrow centers between the card and the bar itself: the pill and the speed
         // box sit under a low arrow, and the middle is clear of both.
         val edge = if (northUp && !clear && barTopPx > 0f) barTopPx.toDouble() else bottom
+        clearNow = clear
+        if (northUp && !clear) trackRoom(nowMs, d, mapWidthPx, mapHeightPx, top, barTopPx, mode, pillH, below)
         // A north-up turn below the arrow is kept above the bar and the pill over it.
         return update(nowMs, mapHeightPx, d, if (defaultD > 0f) defaultD else d, top.toFloat(), edge.toFloat(), below.toFloat(), northUp, bottom.toFloat())
+    }
+
+    /** The north-up slide's room ([NavFraming.SlideRoom]) from the measured chrome, adopted after
+     *  it holds still for [NavFraming.SETTLE_MS] like the frame. The speed box and the button column
+     *  are corners here, not a bottom edge: the slide can take the arrow sideways. */
+    private fun trackRoom(nowMs: Long, d: Float, mapWidthPx: Int, mapHeightPx: Int, topPx: Int, barTopPx: Float, mode: String, pillH: Double, belowPx: Double) {
+        if (d <= 0f) return
+        val bottom = NavFraming.bottomEdge(
+            mapWidthPx.toDouble(), d.toDouble(), barTopPx.toDouble(),
+            pillAboveBar = mode == app.vela.ui.RoadLabel.BAR, pillHeightPx = pillH,
+            speedTopPx = 0.0, speedRightPx = 0.0, arrowHalfPx = 0.0,
+        )
+        val speedOn = app.vela.ui.SpeedDisplay.on.value && NavChromeEdges.speedTopPx > 0 && NavChromeEdges.speedRightPx > 0
+        // The drive's button column, measured by its top; the compass stands 56 + 10 dp over it.
+        val fabTop = navFabTopPx.intValue
+        val pillW = NavChromeEdges.pillWidthPx
+        roomUpdate(
+            nowMs, mapWidthPx / d, mapHeightPx / d, topPx / d, (bottom / d).toFloat(),
+            if (speedOn) NavChromeEdges.speedRightPx / d else 0f,
+            if (speedOn) NavChromeEdges.speedTopPx / d else 0f,
+            if (fabTop > 0) mapWidthPx / d - NAV_FAB_COLUMN_DP.value else 0f,
+            if (fabTop > 0) (fabTop / d - COMPASS_STEP_DP).coerceAtLeast(1f) else 0f,
+            NavFraming.ARROW_HALF_PX * app.vela.ui.PuckStyle.phoneScale() / d + NavFraming.MARGIN_DP.toFloat(),
+            (belowPx / d + NavFraming.MARGIN_DP).toFloat(),
+            if (mode == app.vela.ui.RoadLabel.PUCK && pillW > 0) pillW / 2.0 / d else 0.0,
+        )
+    }
+
+    /** [trackRoom]'s settle and adoption, in dp, in the order of [NavFraming.SlideRoom]; the
+     *  pill's half width is taken as it is. */
+    internal fun roomUpdate(
+        nowMs: Long, width: Float, height: Float, top: Float, bottom: Float, speedRight: Float, speedTop: Float,
+        fabLeft: Float, fabTop: Float, side: Float, below: Float, pillHalf: Double,
+    ) {
+        roomCur[0] = width
+        roomCur[1] = height
+        roomCur[2] = top
+        roomCur[3] = bottom
+        roomCur[4] = speedRight
+        roomCur[5] = speedTop
+        roomCur[6] = fabLeft
+        roomCur[7] = fabTop
+        roomCur[8] = side
+        roomCur[9] = below
+        pillHalfDp = pillHalf
+        if (differs(roomCur, roomSeen)) {
+            roomCur.copyInto(roomSeen)
+            roomSeenAtMs = nowMs
+        }
+        if (!differs(roomSeen, roomAdopted)) return
+        if (!roomAdopted[0].isNaN() && nowMs - roomSeenAtMs < NavFraming.SETTLE_MS) return
+        roomSeen.copyInto(roomAdopted)
+        epoch++
+        room.width = roomAdopted[0].toDouble()
+        room.height = roomAdopted[1].toDouble()
+        room.top = roomAdopted[2].toDouble()
+        room.bottom = roomAdopted[3].toDouble()
+        room.speedRight = roomAdopted[4].toDouble()
+        room.speedTop = roomAdopted[5].toDouble()
+        room.fabLeft = roomAdopted[6].toDouble()
+        room.fabTop = roomAdopted[7].toDouble()
+        room.side = roomAdopted[8].toDouble()
+        room.below = roomAdopted[9].toDouble()
+    }
+
+    /**
+     * The north-up slide's target (SPEC 4.7, Framing), solved again only when what it depends on
+     * changed: a new next turn, the bearing to it moved past the dead band (`northUpSlideDeg`), the
+     * frame or the room adopted anew, a dial changed, or the slide just came on. A move of the
+     * bearing alone while the turn fits with the arrow in the middle keeps the slide where it is,
+     * so the arrow does not swing back and forth through the last of a turn. [on]: north-up with
+     * Zoom to the next turn; with the `northUpSlide` dial off, in landscape, in picture-in-picture
+     * or with no turn ahead the target is the middle. [hold] (a pinch's zoom in force) keeps the
+     * target. [speedZoom] is the zoom the turn should fit at, [d] the px per dp. Per frame, no
+     * allocation.
+     */
+    fun slideTarget(d: Float, on: Boolean, hold: Boolean, from: app.vela.core.model.LatLng, speedZoom: Double, mapHeightPx: Int) {
+        val target = NavTurnTarget.point
+        if (!on || clearNow || target == null || d <= 0f || room.width <= 0.0 || mapHeightPx <= 0 ||
+            !app.vela.ui.AppTune.on("northUpSlide", true)
+        ) {
+            slideTgtX = 0.0
+            slideTgtY = 0.0
+            slideFor = null
+            return
+        }
+        if (hold) return
+        val maxDp = app.vela.ui.AppTune.value("northUpSlideMax", NavFraming.SLIDE_MAX_DP).coerceIn(0.0, 400.0)
+        val behindDp = app.vela.ui.AppTune.value("northUpSlideBehind", NavFraming.SLIDE_BEHIND_DP).coerceIn(48.0, 400.0)
+        val deadDeg = app.vela.ui.AppTune.value("northUpSlideDeg", NavFraming.SLIDE_DEAD_DEG).coerceIn(5.0, 90.0)
+        val brg = from.bearingTo(target)
+        val fresh = target !== slideFor || epoch != slideEpoch || maxDp != slideMaxDp || behindDp != slideBehindDp
+        if (!fresh && abs(((brg - slideBrg + 540.0) % 360.0) - 180.0) <= deadDeg) return
+        val homeY = mapHeightPx * (1 + pad) / 2 / d
+        room.pillHalf = pillHalfDp
+        val need = NavFraming.slideNeed(from.distanceTo(target), brg, speedZoom, from.lat, room, homeY)
+        slideBrg = brg
+        if (!fresh && !(need > 0.0)) return
+        slideFor = target
+        slideEpoch = epoch
+        slideMaxDp = maxDp
+        slideBehindDp = behindDp
+        val s = if (need > 0.0) min(need, NavFraming.slideLimit(brg, room, homeY, behindDp, maxDp)) else 0.0
+        val b = Math.toRadians(brg)
+        slideTgtX = -sin(b) * s * d
+        slideTgtY = cos(b) * s * d
+    }
+
+    /** Eases the drawn slide toward its target over [NavFraming.SLIDE_EASE_S]: the exact step of a
+     *  critically damped spring over [dtS], so a long frame cannot overshoot. False once it rests. */
+    fun easeSlide(dtS: Double): Boolean {
+        if (slideX == slideTgtX && slideY == slideTgtY && slideVX == 0.0 && slideVY == 0.0) return false
+        val w = SLIDE_OMEGA
+        val dt = dtS.coerceAtLeast(0.0)
+        val e = kotlin.math.exp(-w * dt)
+        val ex = slideX - slideTgtX
+        val cx = slideVX + w * ex
+        slideX = slideTgtX + (ex + cx * dt) * e
+        slideVX = (slideVX - w * cx * dt) * e
+        val ey = slideY - slideTgtY
+        val cy = slideVY + w * ey
+        slideY = slideTgtY + (ey + cy * dt) * e
+        slideVY = (slideVY - w * cy * dt) * e
+        if (abs(slideX - slideTgtX) < 0.5 && abs(slideY - slideTgtY) < 0.5 && abs(slideVX) < 3.0 && abs(slideVY) < 3.0) {
+            slideX = slideTgtX
+            slideY = slideTgtY
+            slideVX = 0.0
+            slideVY = 0.0
+        }
+        return true
+    }
+
+    /**
+     * A camera re-attached to the car takes the slide from the [livePadding] it holds (left, top,
+     * right, bottom), the left inset [leftInsetPx] and the top padding the eased pad is seeded
+     * with, so the arrow does not jump; the slide then eases to its target. With the slide off
+     * ([on] false) it is put back to the middle at once, as the padding always was.
+     */
+    fun seedSlide(livePadding: DoubleArray?, leftInsetPx: Double, on: Boolean) {
+        slideVX = 0.0
+        slideVY = 0.0
+        if (!on || clearNow || livePadding == null || livePadding.size < 4 || !app.vela.ui.AppTune.on("northUpSlide", true)) {
+            slideX = 0.0
+            slideY = 0.0
+            return
+        }
+        slideX = (livePadding[0] - livePadding[2] - leftInsetPx) / 2
+        slideY = -livePadding[3] / 2
+    }
+
+    /** The arrow back in the middle at once, the target kept: the drive's start and its cut back from far out. */
+    fun slideHome() {
+        slideX = 0.0
+        slideY = 0.0
+        slideVX = 0.0
+        slideVY = 0.0
+    }
+
+    /** All of the slide forgotten: the drive ended. */
+    fun resetSlide() {
+        slideHome()
+        slideTgtX = 0.0
+        slideTgtY = 0.0
+        slideFor = null
+    }
+
+    /** The camera padding that puts the arrow where it is drawn: the padding without the slide
+     *  ([baseLeftPx], [baseTopPx]) moved by twice the slide, a negative side going to the right or
+     *  the bottom. With no slide these are the base padding and zero. */
+    fun padLeft(baseLeftPx: Double): Double = max(baseLeftPx + 2 * slideX, 0.0)
+    fun padRight(baseLeftPx: Double): Double = max(-(baseLeftPx + 2 * slideX), 0.0)
+    fun padTop(baseTopPx: Double): Double = max(baseTopPx + 2 * slideY, 0.0)
+    fun padBottom(baseTopPx: Double): Double = max(-(baseTopPx + 2 * slideY), 0.0)
+
+    private companion object {
+        /** The spring's rate: a critically damped step is 95 percent of the way at 4.744 / w. */
+        const val SLIDE_OMEGA = 4.744 / NavFraming.SLIDE_EASE_S
+
+        /** The drive's compass stands this far over the button column's top (`compassTopPx`). */
+        const val COMPASS_STEP_DP = 66f
     }
 
     private fun differs(a: FloatArray, b: FloatArray): Boolean {

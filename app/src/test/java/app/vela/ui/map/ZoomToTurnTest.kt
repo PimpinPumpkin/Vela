@@ -252,5 +252,121 @@ class ZoomToTurnTest {
         assertTrue(NavFraming.northUpZoom(1000.0, 0.0, 0.0, down, half, lat).isNaN())
         assertTrue(NavFraming.northUpZoom(1000.0, 90.0, up, down, 0.0, lat).isNaN())
         assertEquals(z(1000.0, 0.0), NavFraming.northUpZoom(1000.0, 0.0, up, -5.0, half, lat), 1e-9)
+        // With the room split unevenly the side the turn lies on is the one that counts.
+        assertEquals(z(1000.0, 90.0), NavFraming.northUpZoom(1000.0, 90.0, up, down, 20.0, half, lat), 1e-9)
+        assertEquals(z(1000.0, 270.0), NavFraming.northUpZoom(1000.0, 270.0, up, down, half, 20.0, lat), 1e-9)
+    }
+
+    /** The north-up slide's room on the same fixture: the card at 230 dp, the bar 140 dp above the
+     *  bottom, the road-name pill (40 dp) under the arrow, no speed box and no button column. */
+    private fun slideRoom() = NavFraming.SlideRoom().apply {
+        width = 1080 / 2.625
+        height = heightDp
+        top = 230.0
+        bottom = heightDp - 140.0
+        side = NavFraming.ARROW_HALF_PX / 2.625 + NavFraming.MARGIN_DP
+        below = NavFraming.belowPuck(true, 40 * 2.625) / 2.625 + NavFraming.MARGIN_DP
+    }
+
+    private class Slid(val slide: Double, val x: Double, val y: Double, val zoom: Double)
+
+    /** The slide and the zoom for a turn [g] meters off at [brg], at the speed zoom [sz], the way
+     *  `NavFramer.slideTarget` and `NavFramer.turnZoom` take them. */
+    private fun slid(room: NavFraming.SlideRoom, g: Double, brg: Double, sz: Double = 15.8): Slid {
+        val f = NavFraming.frame(2340.0, 2.625, 2.625, room.top * 2.625, room.bottom * 2.625, NavFraming.belowPuck(true, 40 * 2.625), northUp = true)
+        val home = heightDp * (1 + f.pad) / 2
+        val need = NavFraming.slideNeed(g, brg, sz, lat, room, home)
+        val s = if (need > 0.0) minOf(need, NavFraming.slideLimit(brg, room, home, NavFraming.SLIDE_BEHIND_DP, NavFraming.SLIDE_MAX_DP)) else 0.0
+        val b = Math.toRadians(brg)
+        val x = room.width / 2 - Math.sin(b) * s
+        val y = home + Math.cos(b) * s
+        val z = NavFraming.northUpZoom(
+            g, brg, y - room.top - NavFraming.TURN_MARGIN_DP, room.bottom - NavFraming.TURN_SIDE_MARGIN_DP - y,
+            x - NavFraming.TURN_SIDE_MARGIN_DP, room.width - NavFraming.TURN_SIDE_MARGIN_DP - x, lat,
+        )
+        return Slid(s, x, y, NavFraming.withTurn(sz, z))
+    }
+
+    /** North-up with the slide (#1138): the arrow goes away from the turn as far as the room
+     *  behind it allows, and the zoom comes in by as much as the reach toward the turn grew. */
+    @Test fun `north-up the arrow slides away from the turn and the zoom comes in`() {
+        val room = slideRoom()
+        // 1 km north: down 160 dp (the most), z13.50 was, z14.38 now.
+        val n = slid(room, 1000.0, 0.0)
+        assertEquals(160.0, n.slide, 1e-9)
+        assertEquals(14.38, n.zoom, 0.01)
+        // The map kept behind it, to the bar, is the 100 dp asked for, give or take the cap.
+        assertTrue(room.bottom - n.y >= NavFraming.SLIDE_BEHIND_DP)
+        // Its glyph and the pill under it stay clear of the bar.
+        assertTrue(n.y + room.below <= room.bottom)
+        // 1 km east: left until 100 dp of map stay behind it (105.7 dp), z13.24 was, z13.98 now.
+        val e = slid(room, 1000.0, 90.0)
+        assertEquals(1080 / 2.625 / 2 - NavFraming.SLIDE_BEHIND_DP, e.slide, 1e-6)
+        assertEquals(13.98, e.zoom, 0.01)
+        assertEquals(NavFraming.SLIDE_BEHIND_DP, e.x, 1e-6)
+        // West mirrors it on this fixture.
+        assertEquals(e.zoom, slid(room, 1000.0, 270.0).zoom, 1e-9)
+        // 1 km south: up 160 dp, z13.67 was, z14.48 now.
+        val s = slid(room, 1000.0, 180.0)
+        assertEquals(160.0, s.slide, 1e-9)
+        assertEquals(14.48, s.zoom, 0.01)
+        assertTrue(s.y - room.top >= NavFraming.SLIDE_BEHIND_DP)
+        // The turn lands on the edge of its box from where the arrow is now.
+        val m = NavFraming.metersPerDp(n.zoom, lat)
+        assertEquals(n.y - room.top - NavFraming.TURN_MARGIN_DP, 1000.0 / m, 1e-6)
+        // A near turn that fits with the arrow in the middle: no slide, the speed's zoom.
+        val near = slid(room, 150.0, 0.0)
+        assertEquals(0.0, near.slide, 1e-9)
+        assertEquals(15.8, near.zoom, 1e-9)
+        assertTrue(NavFraming.slideNeed(150.0, 0.0, 15.8, lat, room, near.y) < 0.0)
+        // Only as much as it needs: 300 m north takes 91 dp, and the zoom stays the speed's.
+        val mid = slid(room, 300.0, 0.0)
+        assertEquals(90.9, mid.slide, 0.1)
+        assertEquals(15.8, mid.zoom, 1e-9)
+        // The floor (z12) now frames 5.2 km north, 3.9 km to the side and 5.6 km south.
+        val z12 = NavFraming.metersPerDp(NavFraming.ZOOM_TURN_MIN, lat)
+        val far = slid(room, 5000.0, 0.0)
+        assertEquals(5212.0, (far.y - room.top - NavFraming.TURN_MARGIN_DP) * z12, 1.0)
+        val farE = slid(room, 5000.0, 90.0)
+        assertEquals(3937.0, (room.width - NavFraming.TURN_SIDE_MARGIN_DP - farE.x) * z12, 1.0)
+        val farS = slid(room, 5000.0, 180.0)
+        assertEquals(5571.0, (room.bottom - NavFraming.TURN_SIDE_MARGIN_DP - farS.y) * z12, 1.0)
+        // A diagonal goes the same 160 dp, and stays inside every edge.
+        val ne = slid(room, 1000.0, 45.0)
+        assertEquals(160.0, ne.slide, 1e-9)
+        assertEquals(14.52, ne.zoom, 0.01)
+        // Nothing to frame, or no room: no slide.
+        assertTrue(NavFraming.slideNeed(0.0, 0.0, 15.8, lat, room, 490.0).isNaN())
+        assertEquals(0.0, NavFraming.slideLimit(0.0, room, 490.0, NavFraming.SLIDE_BEHIND_DP, 0.0), 1e-9)
+        assertEquals(0.0, NavFraming.slideLimit(0.0, room, 490.0, 400.0, 160.0), 1e-9)
+    }
+
+    /** The speed box (bottom left) and the button column with the compass (right) are corners the
+     *  arrow and the pill under it keep clear of, and map behind it ends at them. */
+    @Test fun `the slide keeps clear of the speed box and the button column`() {
+        val room = slideRoom().apply {
+            speedRight = 100.0
+            speedTop = 727.0
+            fabLeft = width - 72.0
+            fabTop = 529.0
+            pillHalf = 40.0
+        }
+        // East: left along the arrow's row, which the speed box does not reach: as before.
+        assertEquals(105.7, slid(room, 1000.0, 90.0).slide, 0.1)
+        // West: right until the pill under the arrow meets the column, 86 dp.
+        val w = slid(room, 1000.0, 270.0)
+        assertEquals(room.fabLeft - room.pillHalf - NavFraming.MARGIN_DP, w.x, 1e-6)
+        assertTrue(w.slide < 105.0)
+        // A longer name gives it less room still.
+        room.pillHalf = 90.0
+        assertTrue(slid(room, 1000.0, 270.0).slide < w.slide)
+        // North-east slides down and left past the speed box's top without reaching it.
+        room.pillHalf = 40.0
+        val ne = slid(room, 1000.0, 45.0)
+        assertTrue(ne.y + room.below <= room.speedTop || ne.x - maxOf(room.side, room.pillHalf + NavFraming.MARGIN_DP) >= room.speedRight)
+        // With the box wide under the arrow (large text) there is no room down at all.
+        room.speedRight = 300.0
+        room.speedTop = 560.0
+        assertEquals(0.0, slid(room, 1000.0, 0.0).slide, 0.5)
     }
 }

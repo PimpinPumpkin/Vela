@@ -3581,6 +3581,7 @@ fun VelaMapView(
             navTiltCeiling[0] = Double.NaN // the next drive's padding may differ
             navStartCutMs[0] = 0L
             navStartTilting[0] = false
+            navPuck.framer.resetSlide()
             // Camera padding is STICKY MapLibre state: the nav view's puck-low offset (top padding,
             // set on every follow frame + the pre-engage case) would otherwise shift the browse
             // camera's center for the rest of the session. Bearing + tilt are sticky the same way.
@@ -3648,7 +3649,7 @@ fun VelaMapView(
         // skipped when it would not change anything, and once the puck is stopped and nothing has
         // been written for a second the loop checks 8 times a second instead of every frame. Any
         // movement brings it straight back to full rate.
-        val lastCamWrite = DoubleArray(7) { Double.NaN }
+        val lastCamWrite = DoubleArray(9) { Double.NaN }
         var idleFrames = 0
         val detachedCam = DoubleArray(5) { Double.NaN } // live camera last frame, while detached
         val detachedMovedMs = longArrayOf(0L) // when the detached camera last moved (a gesture)
@@ -3982,6 +3983,10 @@ fun VelaMapView(
                     val liveTilt = cam.cameraPosition.tilt
                     if (navTiltEase[0] - liveTilt > 0.3) navTiltCeiling[0] = liveTilt
                     val tiltForTurn = if (navTiltCeiling[0].isNaN()) tiltWanted else minOf(tiltWanted, navTiltCeiling[0])
+                    // NORTH-UP SLIDE (#1138, SPEC 4.7 Framing): with Zoom to the next turn the arrow slides
+                    // away from the next turn so the zoom can stay closer. Solved again only on a new
+                    // turn, a bearing change past the dead band or new room; held under a pinch's zoom.
+                    navPuck.framer.slideTarget(context.resources.displayMetrics.density, navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value, !navUserZoom[0].isNaN(), pt, speedZoom, cam.height.toInt())
                     // ZOOM TO THE NEXT TURN (issue #781, SPEC 4.7 Framing): heading-up, the zoom
                     // pulls out until the next maneuver sits under the turn card, never closer than
                     // the speed's and never below the floor (turnZoomMin). The same ease as the speed zoom.
@@ -4009,6 +4014,7 @@ fun VelaMapView(
                         // jolt). Both now ease in with the same k as everything else.
                         navTiltEase[0] = cp.tilt
                         navPadEase[0] = (cp.padding?.getOrNull(1) ?: 0.0) / cam.height.toDouble().coerceAtLeast(1.0)
+                        navPuck.framer.seedSlide(cp.padding, leftInsetHolder.value.toDouble(), navNorthUpHolder.value && app.vela.ui.ZoomToTurn.on.value)
                         if (navStartCutMs[0] != 0L && cp.zoom < tgtZoom - CUT_BACK_ZOOM_GAP) {
                             // Back to the car from far out (the overview, a wide pan): the same cut as
                             // the start, flat then tilting in, instead of flying down through every
@@ -4020,6 +4026,7 @@ fun VelaMapView(
                             camState[3] = tgtZoom
                             navTiltEase[0] = 0.0
                             navPadEase[0] = navPad
+                            navPuck.framer.slideHome()
                             cutReveal()
                         }
                         if (navStartCutMs[0] == 0L) {
@@ -4031,6 +4038,7 @@ fun VelaMapView(
                             camState[3] = tgtZoom
                             navTiltEase[0] = 0.0
                             navPadEase[0] = navPad
+                            navPuck.framer.slideHome()
                             cutReveal()
                         }
                     }
@@ -4101,8 +4109,9 @@ fun VelaMapView(
                     if (navStartTilting[0] && kotlin.math.abs(tiltTgt - navTiltEase[0]) < 0.5) navStartTilting[0] = false
                     navPadEase[0] += (navPad - navPadEase[0]) * kPos
                     if (kotlin.math.abs(navPad - navPadEase[0]) < 0.002) navPadEase[0] = navPad // terminate exactly
-                    val camNow = doubleArrayOf(camState[0], camState[1], camState[2], camState[3], navTiltEase[0], navPadEase[0], leftInsetHolder.value.toDouble())
-                    val camTol = doubleArrayOf(1e-7, 1e-7, 0.01, 0.0005, 0.01, 0.0005, 0.5)
+                    navPuck.framer.easeSlide(dtEase.toDouble())
+                    val camNow = doubleArrayOf(camState[0], camState[1], camState[2], camState[3], navTiltEase[0], navPadEase[0], leftInsetHolder.value.toDouble(), navPuck.framer.slideX, navPuck.framer.slideY)
+                    val camTol = doubleArrayOf(1e-7, 1e-7, 0.01, 0.0005, 0.01, 0.0005, 0.5, 0.5, 0.5)
                     val camSettled = camNow.indices.all { k -> kotlin.math.abs(camNow[k] - lastCamWrite[k]).let { d -> !d.isNaN() && d < camTol[k] } }
                     if (camSettled) idleFrames++ else { idleFrames = 0; camNow.copyInto(lastCamWrite) }
                     if (!camSettled && !hidden) cam.moveCamera(
@@ -4122,8 +4131,12 @@ fun VelaMapView(
                                 // column (issue #297): this per-frame write replaces the whole
                                 // padding, so without it here the setPadding call in the inset
                                 // effect was undone on the first frame and the puck sat on the
-                                // column's seam (review 2026-09-12).
-                                .padding(leftInsetHolder.value.toDouble(), cam.height * navPadEase[0], 0.0, 0.0)
+                                // column's seam (review 2026-09-12). The north-up slide moves both
+                                // (NavFramer.padLeft and the rest); with none they are these two and zero.
+                                .padding(
+                                    navPuck.framer.padLeft(leftInsetHolder.value.toDouble()), navPuck.framer.padTop(cam.height * navPadEase[0]),
+                                    navPuck.framer.padRight(leftInsetHolder.value.toDouble()), navPuck.framer.padBottom(cam.height * navPadEase[0]),
+                                )
                                 .build(),
                         ),
                     )
@@ -5309,9 +5322,10 @@ fun VelaMapView(
                                     val arrowY = m.height * (1 + navPuck.framer.pad) / 2
                                     val pred = if (from == null) Double.NaN else arrowY - NavFraming.screenUp(dist / NavFraming.metersPerDp(cp.zoom, from.lat), cp.tilt, m.height / dens) * dens
                                     val sp = m.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(t.lat, t.lng))
-                                    " turnX=%.0f turnY=%.0f pred=%.0f card=%d top=%.0f tilt=%.1f dist=%.0f pad=%.3f hdg=%.0f".format(
+                                    " turnX=%.0f turnY=%.0f pred=%.0f card=%d top=%.0f tilt=%.1f dist=%.0f pad=%.3f hdg=%.0f slide=%.0f,%.0f".format(
                                         sp.x, sp.y, pred,
                                         NavChromeEdges.bannerBottomPx, navPuck.framer.chromeTopPx, cp.tilt, dist, navPuck.framer.pad, navPuck.displayBearing,
+                                        navPuck.framer.slideX, navPuck.framer.slideY,
                                     )
                                 }
                             } ?: ""
@@ -6187,7 +6201,7 @@ fun VelaMapView(
                                         .zoom(zoom)
                                         .tilt(0.0)
                                         .bearing(if (navNorthUpOn) 0.0 else brg.toDouble())
-                                        .padding(0.0, map.height * navPuck.framer.pad, 0.0, 0.0)
+                                        .padding(navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * navPuck.framer.pad), navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * navPuck.framer.pad))
                                         .build(),
                                 ),
                             )
@@ -6203,7 +6217,8 @@ fun VelaMapView(
                                         preTilt * (1.0 - kotlin.math.exp(-(now - navStartCutMs[0]) / 1000.0 / NAV_START_TILT_TAU_S))
                                         else preTilt)
                                     .bearing(if (navNorthUpOn) 0.0 else brg.toDouble())
-                                    .padding(0.0, map.height * navPuck.framer.pad, 0.0, 0.0)
+                                    // The north-up slide held where the drive left it (NavFramer.slideTarget).
+                                    .padding(navPuck.framer.padLeft(0.0), navPuck.framer.padTop(map.height * navPuck.framer.pad), navPuck.framer.padRight(0.0), navPuck.framer.padBottom(map.height * navPuck.framer.pad))
                                     .build(),
                             ),
                             550,

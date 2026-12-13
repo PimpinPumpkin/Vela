@@ -6786,7 +6786,7 @@ private fun RoadPillText(name: String) {
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { if (it.hasVisualOverflow && scale.floatValue > 0.8f) scale.floatValue = (scale.floatValue * 0.94f).coerceAtLeast(0.8f) },
         modifier = Modifier
-            .onSizeChanged { NavChromeEdges.pill(it.height, pillKey) }
+            .onSizeChanged { NavChromeEdges.pill(it.height, pillKey); NavChromeEdges.pillWidthPx = it.width }
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
 }

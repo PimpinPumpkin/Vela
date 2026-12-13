@@ -4490,9 +4490,10 @@ leaves visible. At the default display and font size the frame is unchanged.
   It rises until what hangs under its point clears the bottom chrome by `MARGIN_DP` (8 dp), and
   never above `MIN_PUCK_FRAC` (55 percent). Under the point: `ARROW_BELOW_PX` (62 px, the arrow's
   glyph), plus the road-name pill when it is pinned under the arrow.
-- North-up, the road ahead can run any way on screen, so the arrow takes the middle of the map
-  between the turn card's bottom and the bar's top, never lower than its heading-up place, and
-  the speed's zoom takes no pull-back.
+- North-up, the road ahead can run any way on screen, so the arrow's place is the middle of the
+  map between the turn card's bottom and the bar's top, never lower than its heading-up place, and
+  the speed's zoom takes no pull-back. With Zoom to the next turn on, the arrow slides off that
+  place away from the next turn (below).
 - The bottom chrome is the bar's top edge, the road-name pill when it sits above the bar
   (`BAR_PILL_GAP_DP`, 10 dp, over it), and the speed box once its right edge reaches the arrow's
   column (`ARROW_HALF_PX`, 101 px, times the arrow size). At default size the box stays in the
@@ -4536,16 +4537,67 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
   Under a pinch the zoom is what it was.
 - North-up (the compass or "Keep north up") the camera is flat with north at the top and the
   turn can lie any way from the arrow (`NavFraming.northUpZoom`). The zoom is the lesser of the
-  speed's and the one that keeps the point inside a box around the arrow: `TURN_MARGIN_DP` under
-  the top chrome's edge, and `TURN_SIDE_MARGIN_DP` in from each side and above the bottom chrome
-  (the bar's top, or the road-name pill above it; the bottom of the map when nothing covers it).
-  Flat, a dp is the same ground anywhere on the map, so the meters per dp are the larger of the
-  point's north or south meters over the room that way and its east-west meters over the half
-  width. The floor is the same, the camera stays north-up and flat, and nothing turns toward the
-  turn. On the fixture with the card at 230 dp and the bar 140 dp above the bottom, the arrow sits
-  491 dp down with 189 dp of room up, 213 down and 158 to each side: a turn 1 km north frames at
-  z13.5, 1 km east at z13.2, 1 km south at z13.7, and z12 frames 2.8 km north, 2.4 km to the side
-  and 3.2 km south (`ZoomToTurnTest`).
+  speed's and the one that keeps the point inside a box: `TURN_MARGIN_DP` under the top chrome's
+  edge, and `TURN_SIDE_MARGIN_DP` in from each side and above the bottom chrome (the bar's top,
+  or the road-name pill above it; the bottom of the map when nothing covers it). Flat, a dp is
+  the same ground anywhere on the map, so the meters per dp are the larger of the point's north
+  or south meters over the room from the arrow to the box that way and its east or west meters
+  over the room that way. The floor is the same, the camera stays north-up and flat, and nothing
+  turns toward the turn.
+- The arrow slides away from the turn (`NavFramer.slideTarget`; dial `northUpSlide`, 0 keeps it
+  in the middle), so the box reaches farther toward the turn and the zoom stays closer. Flat, a
+  slide of s dp straight away from the turn adds exactly s dp to the reach toward it, so slide
+  and zoom are one solve: the slide is what the turn still needs to fit at the speed's zoom
+  (`NavFraming.slideNeed`), none when it fits with the arrow in the middle, and at most
+  `slideLimit`. That is `SLIDE_MAX_DP` (160 dp, dial `northUpSlideMax`); the arrow inside the
+  turn's box; its glyph (`ARROW_HALF_PX` times the arrow size, plus `MARGIN_DP`) and what hangs
+  under it (`belowPuck` plus `MARGIN_DP`) between the card and the bottom chrome; and
+  `SLIDE_BEHIND_DP` (100 dp, dial `northUpSlideBehind`) of map kept behind it, to the first chrome
+  or map edge the way it slid. Heading-up at default size the fixture has 105 dp of map between
+  the arrow and the bar, and at z15.8, 100 dp is 107 m, a Davis block and its cross street. The
+  zoom then frames the turn from where the arrow is drawn, each side's room counted on its own,
+  and what still does not fit is taken by zooming out.
+- The speed box (bottom left, its measured right and top edges) and the drive's button column
+  (`NAV_FAB_COLUMN_DP` in from the right, from the compass 66 dp over the column's measured top,
+  `navFabTopPx`) are corners: map behind the arrow ends at them, and the arrow's footprint stays
+  clear of them, widened to half the road-name pill's measured width (`NavChromeEdges.pillWidthPx`)
+  when the pill hangs under the arrow. A long street name leaves less room to the right.
+- It is solved again only for a new next turn, the bearing to it moving more than
+  `SLIDE_DEAD_DEG` (20 degrees, dial `northUpSlideDeg`) from the bearing it was solved at, a new
+  frame or new room (the measured chrome, taken after it holds still for `SETTLE_MS` like the
+  frame), a changed dial, or the slide coming on. A bearing move alone while the turn fits with
+  the arrow in the middle keeps the slide where it is, so the arrow does not swing back through
+  the last stretch before a turn. Between solves the arrow holds while the turn comes nearer.
+  Under a pinch's zoom the slide is held as the zoom is.
+- It eases as a critically damped spring stepped exactly over each frame's `dtEase`: 95 percent
+  of the way in `SLIDE_EASE_S` (1.2 s), at rest by about 2.3 s, never past the target, and a new
+  target mid-way keeps the speed it has. The ticker's change gate counts the slide, so at rest and
+  parked nothing is written.
+- The camera padding carries it. The arrow sits at `((W + L - R) / 2, (H + T - B) / 2)` for
+  padding L, T, R, B, so the slide moves left minus right and top minus bottom by twice its size,
+  and a side that would go below zero goes to the opposite one (`NavFramer.padLeft` and the
+  rest). With no slide the padding is exactly what it was. The pre-engage camera (a reroute) keeps
+  the slide where the drive left it. A camera that re-attaches takes the slide from the padding it
+  holds and eases on; the start cut and the cut back from far out put the arrow in the middle and
+  let it slide in. A switch back to heading-up eases it to nothing, and the drive's end resets the
+  padding to zero as before.
+- Landscape and picture-in-picture have no slide: the framer counts nothing as covering the map
+  there (above), so there is no measured room to slide in, and the picture-in-picture window is too
+  small for the arrow to move in.
+- On the fixture with the card at 230 dp, the bar 140 dp above the bottom and a 40 dp pill under
+  the arrow, at 30 m/s (z15.8): the arrow's middle place is 491 dp down with 189 dp of room up, 213
+  down and 158 to each side. A turn 1 km north slides it 160 dp down and frames at z14.38 (z13.50
+  in the middle); 1 km east, 106 dp left, to 100 dp from the edge, at z13.98 (z13.24); 1 km south,
+  160 dp up, at z14.48 (z13.67); 1 km north-east, 160 dp, at z14.52 (z13.74). A turn 150 m north
+  needs no slide, and 300 m north takes 91 dp and keeps the speed's zoom (z15.23 in the middle).
+  z12 frames 5.2 km north, 3.9 km to the side and 5.6 km south (2.8, 2.4 and 3.2 in the middle).
+  With the speed box 100 dp wide from 727 dp down, the button column 72 dp wide from 529 dp and an
+  80 dp pill, a turn 1 km west slides 86 dp (`ZoomToTurnTest`).
+- Simulated Davis drives on a 1080 x 2340 px, 420 dpi emulator, the turn 1.2 to 2 km off: the
+  slide settled at 160 dp for a turn north and for one south, 106 dp left for one east, and 53 dp
+  right for one west, where the road-name pill met the compass. Each turn sat on its box's edge,
+  and the zoom came in 0.75, 0.70, 0.73 and 0.42 levels against the dial at 0. Between solves the
+  slide held for minutes of driving, and under a pinch.
 - Measured on the 4a over a 13 mile simulated drive with the `VelaFps` framing fields: the
   projection model and MapLibre's own projection agree within 1 dp at every tilt and zoom;
   framed for 55 degrees while the camera held 52.6, the turn sat 27 dp above the aimed row,
@@ -12076,6 +12128,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `noMatch` | 0 | switch | adb-only | `VelaApp.kt` | routes without the map matcher (`ValhallaRouter.matchOff`); read at launch |
 | `nominatimGapMs` | 0 | 0 (off), else 1000 to 10000 | remote+adb | `OpenServiceDials.kt` | least time between two Nominatim lookups on a phone; a second caller waits its turn |
 | `nominatimOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no reverse lookup; each caller gets null, as from a failed lookup |
+| `northUpSlide` | 1 | switch | remote+adb | `NavFraming.kt` | north-up with Zoom to the next turn, the arrow slides away from the next turn so the zoom stays closer; 0 keeps it in the middle (4.7, Framing). Read every frame |
+| `northUpSlideBehind` | 100 (`SLIDE_BEHIND_DP`) | 48 to 400 | remote+adb | `NavFraming.kt` | dp of map the north-up slide keeps behind the arrow, to the first chrome or map edge the way it slid (4.7) |
+| `northUpSlideDeg` | 20 (`SLIDE_DEAD_DEG`) | 5 to 90 | remote+adb | `NavFraming.kt` | degrees the bearing to the same next turn moves before the north-up slide is solved again (4.7) |
+| `northUpSlideMax` | 160 (`SLIDE_MAX_DP`) | 0 to 400 | remote+adb | `NavFraming.kt` | the most the north-up slide moves the arrow, dp; 0 keeps it in the middle (4.7) |
 | `noticeCheckMin` | 15 | 0 (launch only), else 1 to 1440 | remote+adb | `MapViewModel.kt` | minutes between two looks at the settings file for notices while Vela is on screen; only its notices are taken before the next launch (11, `notices`) |
 | `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
 | `offLineRecheckM` | 300 | 100 to 1500 | remote+adb | `RecheckDials.kt` | a route off Google's line still re-checks this near the end while its fast heal lasts |

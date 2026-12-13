@@ -172,7 +172,8 @@ The compass shows for the whole drive, and a tap switches between heading-up and
 to switch and fades at north as it does on the browse map. It also turns off two-finger rotation
 everywhere, and the map goes back to north at the next camera rest if anything else turns it.
 North-up, the arrow sits in the middle of the map between the turn card and the bar, because the
-road ahead can run toward any edge of the screen.
+road ahead can run toward any edge of the screen. With "Zoom to the next turn" on it slides away
+from the next turn (below).
 
 "Current road name" (Settings > Navigation) puts the name under the arrow (the default), above
 the bar, inside the bar, or nowhere. Under the arrow it stays clear of the speed readout, so a
@@ -513,12 +514,25 @@ z12 frames one 5.1 km ahead, flat. A turn 1 km out and 20 degrees off the headin
 z15.2, and 3 km out and 40 degrees off at z12.3.
 
 North-up, from the compass or "Keep north up", the map stays north-up and flat, and the road to
-the turn can run toward any edge. The zoom keeps the turn inside the map around the arrow: 72 dp
-under the turn card, and 48 dp in from the sides and above the bar (or the road-name pill over
-it). A flat map shows less road per dp than a tilted one, so north-up zooms out sooner: on the
-same phone a turn 1 km north frames at about z13.5, 1 km east at z13.2 and 1 km south at z13.7,
-and z12 reaches about 2.4 to 3.2 km depending on the direction. The car screen frames the turn
-heading-up only.
+the turn can run toward any edge. The zoom keeps the turn inside the map: 72 dp under the turn
+card, and 48 dp in from the sides and above the bar (or the road-name pill over it). A flat map
+shows less road per dp than a tilted one, so with the arrow in the middle a turn 1 km north
+would frame at about z13.5, 1 km east at z13.2 and 1 km south at z13.7. So the arrow slides away
+from the turn, toward the bottom for a turn to the north, toward the left for one to the east.
+On a flat map every dp the arrow moves away is a dp more toward the turn, so the slide is what
+the turn needs to fit at the speed's zoom, and the zoom goes out only for what still does not
+fit. It slides at most 160 dp, and keeps 100 dp of map behind the arrow, about one block at
+highway zoom, before the bar, the card, the map's edge, the speed box or the button column, and
+its glyph and the street name under it stay clear of all of them. The same turns then frame at
+about z14.4 north, z14.0 east and z14.5 south, and z12 reaches 3.9 to 5.6 km instead of 2.4 to
+3.2. A turn near enough to fit with the arrow in the middle does not move it.
+
+The slide is worked out again only for a new next turn, when the bearing to the turn has moved
+more than 20 degrees, or when the chrome around the map changes, so the GPS and the line's wiggles
+never move it, and a bearing change in the last stretch before a turn leaves it where it is. It
+glides over about a second and a quarter, and a pinch holds it as it holds the zoom. Landscape
+and picture-in-picture keep the arrow in the middle, and the car screen frames the turn
+heading-up only. The constants and the dials are in SPEC 4.7, Framing.
 
 "Turn toward the next turn", under it and off by default, brings back the older framing: the
 camera turns toward a turn off to the side, up to 90 degrees off the heading, once the framing
