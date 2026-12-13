@@ -10813,6 +10813,13 @@ class MapViewModel @Inject constructor(
     }
 
     private var basemapArchiveJob: Job? = null
+    /** The region picked first while several are joined (#902): kept as the mounted one. */
+    @Volatile private var joinedFirst: java.io.File? = null
+
+    override fun onCleared() {
+        app.vela.offline.EngineOnline.hold("phone", false)
+        super.onCleared()
+    }
     private var lastBasemapSwapMs = 0L
     private var glyphRefreshTried = false // one stale-glyph-pack refresh attempt per run
 
@@ -10822,8 +10829,9 @@ class MapViewModel @Inject constructor(
         app.vela.offline.LocalBasemapTiles.refresh(
             basemapStore.installed(), app.vela.offline.BasemapTileStore.WORLD_ID, app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM,
         )
-        val mountedNow = _state.value.basemapArchive?.takeIf { app.vela.offline.BasemapPick.mounts(it) }
-            ?.removePrefix("pmtiles://file://")?.let { java.io.File(it) }
+        val mountedNow = if (app.vela.offline.BasemapPick.joinedParts(_state.value.basemapArchive) != null) joinedFirst
+            else _state.value.basemapArchive?.takeIf { app.vela.offline.BasemapPick.mounts(it) }
+                ?.removePrefix("pmtiles://file://")?.let { java.io.File(it) }
         val corners = viewport?.let { v -> listOf(LatLng(v[0], v[1]), LatLng(v[0], v[3]), LatLng(v[2], v[1]), LatLng(v[2], v[3])) }.orEmpty()
         // Offline the archive in use is kept while any of the view is still inside it: there is
         // nothing to stream in its place (issue #552, fourth round). "Offline" here also means a
@@ -10866,11 +10874,26 @@ class MapViewModel @Inject constructor(
             cachedOn = cachedOn, worldBelowZoom = worldBelow, filesReady = filesReady,
         )
         if (shallow && !world) android.util.Log.i("VelaBasemap", "installed basemap is shallow (max zoom < ${app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM}); using it only offline")
+        // Another downloaded region on screen beside the one picked (#902): the map draws from all
+        // of them through the file-tile hook, which joins the tiles across the border, instead of
+        // leaving the neighbor blank.
+        val others = if (use == app.vela.offline.BasemapPick.Use.MOUNT && file != null && !world && !shallow &&
+            app.vela.ui.AppTune.on("offlineJoinRegions", true)
+        ) runCatching { basemapStore.othersInView(file, center, corners) }.getOrDefault(emptyList()) else emptyList()
         val uri = when (use) {
-            app.vela.offline.BasemapPick.Use.MOUNT -> file?.let { "pmtiles://file://${it.absolutePath}" }
+            app.vela.offline.BasemapPick.Use.MOUNT -> file?.let { f ->
+                if (others.isEmpty()) "pmtiles://file://${f.absolutePath}"
+                else {
+                    val id = app.vela.offline.PmtilesRegionStore.idOf(f)
+                    val depth = (listOf(f) + others).mapNotNull { basemapStore.maxZoomOf(it) }.minOrNull()
+                        ?: app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM
+                    app.vela.offline.BasemapPick.joined(app.vela.offline.LocalBasemapTiles.fileTiles(id), depth)
+                }
+            }
             app.vela.offline.BasemapPick.Use.CACHED -> app.vela.offline.BasemapPick.CACHED
             app.vela.offline.BasemapPick.Use.STREAM -> null
         }
+        joinedFirst = if (others.isNotEmpty()) file else null
         if (uri != _state.value.basemapArchive) {
             // Swapping the source re-points every basemap layer, which re-tiles and re-lays out the
             // whole map: a visible freeze. At the edge of a downloaded region the honest answer
@@ -10882,13 +10905,20 @@ class MapViewModel @Inject constructor(
             if (since < BASEMAP_SWAP_COOLDOWN_MS) kotlinx.coroutines.delay(BASEMAP_SWAP_COOLDOWN_MS - since)
             lastBasemapSwapMs = android.os.SystemClock.elapsedRealtime()
             val fonts = app.vela.offline.GlyphPackStore.installed(appContext)
-            val shown = if (use == app.vela.offline.BasemapPick.Use.CACHED) "streamed, from the map cache" else uri?.substringAfterLast('/') ?: "none"
+            val shown = when {
+                use == app.vela.offline.BasemapPick.Use.CACHED -> "streamed, from the map cache"
+                others.isNotEmpty() -> "${others.size + 1} downloaded regions joined"
+                else -> uri?.substringAfterLast('/') ?: "none"
+            }
             val why = "offline basemap for the view: $shown " +
                 "(offline=${_state.value.offline} validated=$validated shallow=$shallow glyphs=$fonts " +
                 "cachedStreets=$cachedOn filesReady=$filesReady zoom=${kotlin.math.round(zoom * 10) / 10} worldBelow=$worldBelow)"
             android.util.Log.i("VelaBasemap", why)
             diag.record("basemap", why) // so a Diagnostics export says why a map went gray
             _state.update { it.copy(basemapArchive = uri) }
+            // The joined source's tiles are HTTP requests a hook answers, which MapLibre holds while
+            // it thinks there is no network.
+            app.vela.offline.EngineOnline.hold("phone", app.vela.offline.BasemapPick.joinedParts(uri) != null)
             // An archive without the glyph pack (an interrupted first download) heals itself the
             // next time there is a connection: labels need the pack, and without it the tiles
             // with labels never complete offline.

@@ -105,6 +105,10 @@ class BasemapTileStore @Inject constructor(
                 if (viewTouches(f, tx, ty, view)) return f
                 if (unreadable == null && coverage(f, tx, ty) == null) unreadable = f
             }
+            // A region on screen that none of those points reach (it fills the top of the screen
+            // while the center is past its edge, or sits whole inside a wide view), found by the
+            // tile in the middle of the part of its box on screen (#902).
+            onScreen(points, index, except = null).firstOrNull()?.let { return it }
             return unreadable ?: worldArchive()
         }
         val covering = installed().entries
@@ -149,6 +153,42 @@ class BasemapTileStore @Inject constructor(
         // the world archive down while there is a connection, so this only ever draws when there
         // is nothing else at all.
         return if (unreadable) covering.first().value else worldArchive()
+    }
+
+    /**
+     * The other installed regions on screen beside [mounted], smallest box first, at most
+     * [MAX_JOINED] - 1 (#902): see [onScreen].
+     */
+    fun othersInView(mounted: File, center: LatLng?, view: List<LatLng>): List<File> {
+        val c = center ?: return emptyList()
+        return onScreen(listOf(c) + view, readIndexPublic(), except = mounted).take(MAX_JOINED - 1)
+    }
+
+    /** Installed regions, not the world file nor [except], whose box meets the box of [points]
+     *  (the center first, then the viewport corners) and whose roads reach the center tile, the
+     *  ring around it, a corner, or the tile in the middle of the part of the region's box on
+     *  screen; smallest box first. */
+    private fun onScreen(points: List<LatLng>, index: Map<String, DoubleArray>, except: File?): List<File> {
+        if (points.isEmpty()) return emptyList()
+        val c = points[0]
+        val view = points.drop(1)
+        val s = points.minOf { it.lat }; val n = points.maxOf { it.lat }
+        val w = points.minOf { it.lng }; val e = points.maxOf { it.lng }
+        val (tx, ty) = PmtilesReader.tileOf(c.lat, c.lng, COVERAGE_PROBE_Z)
+        return installed().entries
+            .filter { (id, f) -> id != WORLD_ID && f != except && f.exists() }
+            .mapNotNull { (id, f) -> index[id]?.let { b -> f to b } }
+            .filter { (_, b) -> b[0] <= n && b[2] >= s && b[1] <= e && b[3] >= w }
+            .sortedBy { (_, b) -> (b[2] - b[0]) * (b[3] - b[1]) }
+            .filter { (f, b) ->
+                if (viewTouches(f, tx, ty, view)) return@filter true
+                // The middle of the part of its box on screen: inside a small region shown whole,
+                // and on the visible side of a big one only partly in view.
+                val mid = LatLng((maxOf(b[0], s) + minOf(b[2], n)) / 2, (maxOf(b[1], w) + minOf(b[3], e)) / 2)
+                val (bx, by) = PmtilesReader.tileOf(mid.lat, mid.lng, COVERAGE_PROBE_Z)
+                coverage(f, bx, by) == true
+            }
+            .map { it.first }
     }
 
     /** The whole planet at low zoom (`WORLD_ID`), the floor under everything else: coastlines,
@@ -232,6 +272,8 @@ class BasemapTileStore @Inject constructor(
          *  fine enough to tell a neighboring state's archive from the right one, coarse enough
          *  that a lake or a stretch of farmland inside the right region still has a tile. */
         const val COVERAGE_PROBE_Z = 12
+        /** Regions drawn together offline when several are on screen (#902). */
+        const val MAX_JOINED = 3
 
         /** The id of the global low-zoom archive, kept out of the per-region candidate list. */
         const val WORLD_ID = "world"

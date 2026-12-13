@@ -173,12 +173,19 @@ map's source:
   land cover tiles across its whole box.
 - An archive is mounted, and the mounted one kept, while its roads reach the center tile, one
   of the eight around it, or a corner of the screen. One corner is enough, so a downloaded state
-  stays drawn when another corner sits over a lake.
+  stays drawn when another corner sits over a lake. A region that none of those points reach but
+  that is on screen (it fills the top of the screen while the center is past its edge, or sits
+  whole inside a wide view) is found by the tile in the middle of the part of its box on screen.
 - The mounted one gives way when the center tile has none of its roads and another downloaded
   region's roads are there, so the region centered on screen is drawn while part of the view is
   still over the one the map came from.
-- One archive draws at a time, so past the edge of the mounted region the map is blank even
-  where a neighbor is downloaded.
+- With another downloaded region on screen beside it (up to three in all), the map draws them
+  together instead: the style's source points at the address `LocalBasemapTiles` answers from
+  the files, as the car's does (below). A tile inside one region's boundary comes from that file;
+  a tile across a border is read from every region whose file bounds meet it and joined into one
+  tile (`MvtMerge`), so both sides draw. MapLibre holds requests to that address while it thinks
+  there is no network, so `EngineOnline` tells it it is connected while the phone or the car
+  draws from the files. Dial `offlineJoinRegions`.
 - Where nothing qualifies and the camera is zoomed out under `offlineCachedStreetsZoom` (8),
   the world floor draws coastlines, borders and place names.
 - From zoom 8 in, the map keeps its streamed source instead (`BasemapPick.CACHED`), and

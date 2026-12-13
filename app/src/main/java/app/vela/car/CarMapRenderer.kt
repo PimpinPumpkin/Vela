@@ -1206,7 +1206,7 @@ class CarMapRenderer(
     private fun holdEngineOnline(on: Boolean) {
         if (on == forcedOnline) return
         forcedOnline = on
-        runCatching { MapLibre.setConnected(if (on) true else null) }
+        app.vela.offline.EngineOnline.hold("car", on)
     }
 
     /** Every [BASEMAP_CHECK_MS], the source the map should draw from: streamed with internet, else

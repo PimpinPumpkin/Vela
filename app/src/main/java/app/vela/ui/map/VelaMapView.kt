@@ -5940,7 +5940,16 @@ fun VelaMapView(
                     // The local source goes in AFTER the style has loaded and the layers using it
                     // are re-attached, the order the places archives use; a source declared in the
                     // JSON or handed to Style.Builder never got past the z0 tile (device 2026-09-14).
-                    runCatching { style.addSource(VectorSource(LOCAL_BASEMAP_SRC, basemapArchive)) }
+                    // Several downloaded regions on screen come joined through the file-tile hook (#902).
+                    val joined = app.vela.offline.BasemapPick.joinedParts(basemapArchive)
+                    runCatching {
+                        style.addSource(
+                            if (joined == null) VectorSource(LOCAL_BASEMAP_SRC, basemapArchive)
+                            else VectorSource(LOCAL_BASEMAP_SRC, org.maplibre.android.style.sources.TileSet("2.2.0", joined.first).apply {
+                                minZoom = 0f; maxZoom = joined.second.toFloat()
+                            }),
+                        )
+                    }
                         .onFailure { android.util.Log.w("VelaBasemap", "local source add failed", it) }
                     runCatching {
                         style.layers.forEachIndexed { i, l ->
@@ -9483,7 +9492,8 @@ private fun withLocalBasemap(context: android.content.Context, json: String, arc
         )
         localBasemapLayerIds.clear()
         localBasemapLayerIds += mounted.layerIds
-        android.util.Log.i("VelaBasemap", "style tile source -> ${archive.substringAfterLast('/')} (${mounted.layerIds.size} layers re-pointed)")
+        val shown = if (app.vela.offline.BasemapPick.joinedParts(archive) != null) "downloaded regions joined" else archive.substringAfterLast('/')
+        android.util.Log.i("VelaBasemap", "style tile source -> $shown (${mounted.layerIds.size} layers re-pointed)")
         mounted.json
     }.getOrElse { android.util.Log.w("VelaBasemap", "style rewrite failed", it); json }
 }

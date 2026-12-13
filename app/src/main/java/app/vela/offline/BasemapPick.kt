@@ -15,8 +15,26 @@ object BasemapPick {
 
     enum class Use { STREAM, MOUNT, CACHED }
 
-    /** True when [value] names a downloaded file to mount, as opposed to null or [CACHED]. */
+    /** True when [value] names downloaded data to mount (a file or [joined] files), as opposed to
+     *  null or [CACHED]. */
     fun mounts(value: String?): Boolean = value != null && value != CACHED
+
+    private const val JOINED = "vela-files://"
+
+    /**
+     * The map's basemap value for several downloaded regions on screen at once (#902): the style's
+     * source takes its tiles from [tiles] (`LocalBasemapTiles.fileTiles`), which answers each tile
+     * from the region that holds it and joins a tile across a border from both, down to [maxZoom].
+     */
+    fun joined(tiles: String, maxZoom: Int): String = "$JOINED$maxZoom/$tiles"
+
+    /** The tile template and max zoom of a [joined] value, or null for any other value. */
+    fun joinedParts(value: String?): Pair<String, Int>? {
+        if (value == null || !value.startsWith(JOINED)) return null
+        val rest = value.removePrefix(JOINED)
+        val z = rest.substringBefore('/').toIntOrNull() ?: return null
+        return rest.substringAfter('/') to z
+    }
 
     /**
      * @param cantStream offline, or on a network that never reached the internet

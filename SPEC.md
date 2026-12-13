@@ -8485,8 +8485,11 @@ returns the first of:
    instead: the region being looked at is drawn, not the one the view came from.
 2. The smallest installed archive whose box holds the center or a corner and whose roads reach
    one of those tiles.
-3. An archive in view that the probe could not read.
-4. The world archive.
+3. The smallest installed archive whose box meets the view and whose roads reach the tile in the
+   middle of the part of its box on screen: a region filling the top of the screen while the
+   center is past its edge, or a small region inside a wide view (#902).
+4. An archive in view that the probe could not read.
+5. The world archive.
 
 The probe is `PmtilesReader.hasRoads` at `COVERAGE_PROBE_Z` (12): whether the tile carries the
 `transportation` layer. Tile presence cannot answer, because a bake emits tiles across its
@@ -8504,6 +8507,16 @@ tile. The pick runs off the main thread on camera idle and after every download 
 
 - A region archive mounts at every zoom. A shallow one gives way on a drive while the view is
   on the map saved along the route (`OfflineMaps.stripCovers`).
+- With other installed full-depth regions on screen beside it (`BasemapTileStore.othersInView`:
+  the same tests as rules 2 and 3; at most `MAX_JOINED` (3) regions in all),
+  the style's source is the file-tile template instead (`BasemapPick.joined`, the car's
+  `LocalBasemapTiles.fileTiles`), at the shallowest of their depths. The hook answers a tile from
+  the region whose boundary holds the whole tile, else joins the tile from every region whose
+  file bounds meet it (`MvtMerge`: one layer per name, the keys and values tables joined and the
+  later tiles' tags moved onto them, geometry copied), else the picked file, else the world file.
+  The car's file tiles go through the same hook, so its border tiles join too. Those tiles are
+  HTTP requests, so `EngineOnline` tells MapLibre it is connected while the phone or the car draws
+  from them (7.5 rule 6). Dial `offlineJoinRegions`.
 - The world archive mounts only under camera zoom `offlineCachedStreetsZoom` (8). Under 8
   MapLibre draws the archive's own z7 tiles, its deepest, and a street-zoom session leaves few
   tiles that far out in the cache.
@@ -12250,6 +12263,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
 | `offlineCachedStreets` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with no downloaded region in view, the map keeps its streamed source, so MapLibre's tile cache draws the streets seen online (7.2, Basemap, offline); 0 mounts the world file there at every zoom |
 | `offlineCachedStreetsZoom` | 8 (`MapViewModel.OFFLINE_WORLD_BELOW_ZOOM`) | 0 to 22 | remote+adb | `MapViewModel.kt` | under this camera zoom the world file still mounts where `offlineCachedStreets` keeps the streamed source; 0 never, 22 always |
+| `offlineJoinRegions` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with several downloaded regions on screen, the map draws them together through the file-tile hook and joins the tiles across a border (7.2, Basemap, offline); 0 mounts one region at a time |
 | `offLineRecheckM` | 300 | 100 to 1500 | remote+adb | `RecheckDials.kt` | a route off Google's line still re-checks this near the end while its fast heal lasts |
 | `onewayTwins` | 1 | switch, above 0 | adb-only | `VelaMapView.kt` | one-way roads drawn on a twin layer; 0 for the single layer |
 | `openGenericBlockTop` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | a generic place (default, health) keeps its icon only in its block's top this many (5.3) |

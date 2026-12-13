@@ -32,7 +32,7 @@ object LocalBasemapTiles : Interceptor {
     private val FILE_URL = Regex("""^https://vela-basemap\.invalid/([0-9a-f]+)/[0-9a-f]+/(\d+)/(\d+)/(\d+)\.pbf""")
     private const val EDGE_PAD_DEG = 0.05
 
-    private class Archive(val id: String, val file: File, val maxZoom: Int)
+    private class Archive(val id: String, val file: File, val maxZoom: Int, val box: DoubleArray? = null)
 
     @Volatile private var installed = false
 
@@ -82,9 +82,10 @@ object LocalBasemapTiles : Interceptor {
         archives = installed.filter { (id, f) -> id != worldId && f.exists() }
             .mapNotNull { (id, f) ->
                 val h = PmtilesReader.header(f) ?: return@mapNotNull null
-                if (h.maxZoom < fullZoom) null else Archive(id, f, h.maxZoom)
+                if (h.maxZoom < fullZoom) null else Archive(id, f, h.maxZoom, h.bounds)
             }
         synchronized(coveredCache) { coveredCache.clear() }
+        synchronized(touchingCache) { touchingCache.clear() }
         android.util.Log.i("VelaLocalTiles", "downloaded basemaps usable online: ${archives.joinToString { it.id }.ifEmpty { "none" }} (of ${installed.size} installed)")
     }
 
@@ -121,6 +122,7 @@ object LocalBasemapTiles : Interceptor {
         val want = m.groupValues[1]
         val preferred = files.entries.firstOrNull { keyOf(it.key) == want }?.value
         val bytes = archives.takeIf { it.isNotEmpty() }?.let { tile(it, z, x, y) }
+            ?: archives.takeIf { it.isNotEmpty() }?.let { joinedTile(it, z, x, y) }
             ?: preferred?.let { PmtilesReader.tileBytes(it, z, x, y) }
             ?: worldFile?.takeIf { it != preferred }?.let { PmtilesReader.tileBytes(it, z, x, y) }
             ?: return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(204).message("No Content")
@@ -150,6 +152,46 @@ object LocalBasemapTiles : Interceptor {
         val a = list.firstOrNull { it.id == id } ?: return null
         if (z > a.maxZoom) return null
         return PmtilesReader.tileBytes(a.file, z, x, y)
+    }
+
+    /**
+     * A tile no single region holds whole, from every full-depth region whose boundary reaches it,
+     * joined into one ([MvtMerge]) so a border tile draws both sides (#902). The one region's tile
+     * when only one reaches it; null when none does.
+     */
+    private fun joinedTile(list: List<Archive>, z: Int, x: Int, y: Int): ByteArray? {
+        val ids = touchingIds(list, z, x, y)
+        if (ids.isEmpty()) return null
+        val tiles = list.filter { it.id in ids && z <= it.maxZoom }.mapNotNull { PmtilesReader.tileBytes(it.file, z, x, y) }
+        return MvtMerge.merge(tiles)
+    }
+
+    private val touchingCache = object : LinkedHashMap<String, Set<String>>(512, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Set<String>>?) = size > 4096
+    }
+
+    /** The regions whose file's bounds meet the tile; without bounds in its header, a region
+     *  whose boundary, padded, holds the tile's center or one of its corners. A low-zoom tile can
+     *  hold a whole region and none of its corners. */
+    private fun touchingIds(list: List<Archive>, z: Int, x: Int, y: Int): Set<String> {
+        val key = "$z/$x/$y"
+        synchronized(touchingCache) { touchingCache[key] }?.let { return it }
+        val n = 1 shl z
+        val w = x.toDouble() / n * 360.0 - 180.0
+        val e = (x + 1).toDouble() / n * 360.0 - 180.0
+        fun lat(ty: Double) = Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1 - 2.0 * ty / n))))
+        val north = lat(y.toDouble()); val south = lat(y + 1.0); val mid = lat(y + 0.5)
+        val pts = listOf(
+            mid to (w + e) / 2,
+            north + EDGE_PAD_DEG to w - EDGE_PAD_DEG, north + EDGE_PAD_DEG to e + EDGE_PAD_DEG,
+            south - EDGE_PAD_DEG to w - EDGE_PAD_DEG, south - EDGE_PAD_DEG to e + EDGE_PAD_DEG,
+        )
+        val ids = list.filter { a ->
+            a.box?.let { b -> b[0] <= north && b[2] >= south && b[1] <= e && b[3] >= w }
+                ?: pts.any { (la, lo) -> RegionPolys.covers(a.id, la, lo) == true }
+        }.mapTo(HashSet()) { it.id }
+        synchronized(touchingCache) { touchingCache[key] = ids }
+        return ids
     }
 
     /** The region whose boundary holds the whole tile with a margin, or null. */

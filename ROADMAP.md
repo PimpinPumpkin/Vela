@@ -282,7 +282,6 @@ Small items, one pull request each.
 - On a trip with stops, Android Auto and the notification show the step after the stop while the
   phone's turn card shows the stop (`stopFirst`).
 - A trip with stops gets no avoiding route without Google or a downloaded region (#878).
-- Offline, a downloaded region beside the mounted one draws blank (#902).
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
   them today), asked before the two-house estimate (SPEC 3.1).
@@ -1060,6 +1059,13 @@ Each says what a check would look at. Take one off the list when it has been see
   rev behind applied on an emulator with every table count matching. The published deltas predate
   it and all fall back to the whole pack. Next: after the next pack bake, see a pack update by
   its delta on a phone (Diagnostics, kind `delta`, "update applied").
+- Offline, several downloaded regions on screen draw together and the tiles across a border are
+  joined (#902, SPEC 7.2, Basemap, offline; dial `offlineJoinRegions`). Joining checked on real
+  DC and Delaware tiles at the desk, and on an emulator in airplane mode with both downloaded:
+  zoomed out, both draw; at street zoom one file mounts as before. Two neighboring regions have
+  not been tried. To check on a phone: two neighboring regions downloaded, airplane mode, a pan
+  across their border at street zoom and at zoom 8 shows both sides, with no blank strip at the
+  line.
 - A replaced places or basemap archive goes under a new file name (SPEC 7.3, Archive patches), so
   the map reads it at once: on an emulator, panning after a whole download or a compaction of a
   mounted DC places archive failed no tile, against 29 failures at the old name. Not yet seen on
