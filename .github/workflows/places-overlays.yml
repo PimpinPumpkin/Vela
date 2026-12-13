@@ -214,6 +214,10 @@ jobs:
             fi
             rm -f check.pmtiles prev.pmtiles patch.vpatch
           fi
+          # This region's older patches are never asked for: the manifest names only the one
+          # from the revision before this (scripts/prune-patches.sh).
+          KEEP=""; [ "$DELTA" != "null" ] && KEEP="$PNAME"
+          bash scripts/prune-patches.sh places-overlays "places-${{ matrix.id }}" "$KEEP" || echo "::warning::could not prune older patches for ${{ matrix.id }}"
           jq -n --arg id "${{ matrix.id }}" --arg name "${{ matrix.name }}" \
             --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/places-overlays/places-${{ matrix.id }}.pmtiles" \
             --argjson sizeMb "$(echo "scale=2; $SIZE/1000000" | bc)" --argjson bbox '${{ toJson(matrix.bbox) }}' --argjson rev "$REV" \

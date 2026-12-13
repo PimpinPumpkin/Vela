@@ -8658,7 +8658,10 @@ version 2).
   only when that passes and the patch is under a third of the archive. A bake with the same rev
   as the published one makes no patch; the `rev` input overrides the date stamp. A rebake after
   a bake-script change usually fails the one-third test. `scripts/archive-churn.py`
-  (`places-churn.yml`) measures the churn between two bakes of one script.
+  (`places-churn.yml`) measures the churn between two bakes of one script. After that the bake
+  deletes the region's older patches (`scripts/prune-patches.sh`, one request to list the
+  release, one per patch deleted; `PRUNE_DRY=1` prints instead): the manifest only names the
+  patch from the revision before, and a release holds at most 1,000 assets.
 - Dead space. A patch leaves the replaced tiles behind, and `dead.json` holds those bytes per
   archive. Past a fifth of the file (`DEAD_LIMIT_DIVISOR` 5) `PmtilesCompact` rewrites the
   archive in tile-id order to a temporary file, checks its fingerprint against the original and

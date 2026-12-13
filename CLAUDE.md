@@ -246,6 +246,9 @@ map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist
   `tools/bake-schedule.json`. A new bake is an entry there. The exceptions are `fuel-gb.yml` (UK
   fuel prices, hourly) and `tolls.yml` (toll prices, weekly), each on its own cron: each fetches
   one small file and spends no API request while its source is unchanged.
+- A release holds at most 1,000 assets. A bake that adds a file per run deletes the ones its
+  manifest can no longer name (`scripts/prune-patches.sh` for archive patches), or new regions
+  stop uploading.
 - Every OSM extract download goes through `scripts/fetch-pbf.sh`.
 - A manifest is derived from the files on its release (`scripts/repair-*-manifest.sh`), never
   from one run's own output. A pending job in a concurrency group is canceled when a newer

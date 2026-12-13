@@ -354,6 +354,10 @@ patch against the old archive.
 
 - The bake applies the patch to a copy of the published archive and publishes it only if the
   copy has the new archive's fingerprint and the patch is under a third of the archive.
+- It then deletes the region's older patches (`scripts/prune-patches.sh`). Only the patch from
+  the revision before is ever named in the manifest, and a release holds at most 1,000 files:
+  one stale patch per region per bake filled the places release, and new regions could no longer
+  upload.
 - The phone applies it in place (`PmtilesPatch`). It appends the changed tiles and a rebuilt
   directory, checks the fingerprint, and only then rewrites the header, so an interrupted apply
   leaves the old archive readable.
