@@ -8603,8 +8603,8 @@ version 2).
 `maybeAutoPatch` runs `AUTO_PATCH_DELAY_MS` (1 min) after start, every `AUTO_PATCH_POLL_MS`
 (3 h), `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears, and
 `AUTO_PATCH_DRIVE_END_DELAY_MS` (30 s) after a drive ends. It works at most
-once per `AUTO_PATCH_EVERY_MS` (20 h; stamp `region_autopatch_at`, written only after a
-manifest was read), never during a drive, and not while a region download, update or storage
+once per `AUTO_PATCH_EVERY_MS` (20 h; stamp `region_autopatch_at`, written only after the places,
+basemap and pack manifests were all read), never during a drive, and not while a region download, update or storage
 move runs. It takes every installed places archive, basemap archive, place pack and routing
 file whose manifest rev is newer than the installed one (a routing file with no recorded rev was
 installed before revs existed and counts as rev 0, as for its row's Update), every places or
@@ -8638,7 +8638,8 @@ applied.
 
 `PmtilesRegionStore.manifest` runs on every camera idle. It caches a fetch for
 `MANIFEST_TTL_MS` (1 h), so a long-lived process still sees a new rev, and a failed fetch for
-`MISS_MEMO_MS` (10 min), answering an empty list meanwhile. A download reads
+`MISS_MEMO_MS` (10 min), answering an empty list meanwhile. A download, the automatic update pass,
+the rows' update check (`refreshRegionUpdates`) and the download sizes (`regionExtrasMb`) read
 `PmtilesRegionStore.manifestOrNull` and `PoiPackStore.manifestOrNull` instead: the fresh cache,
 else a fetch past the miss memo with `MANIFEST_TIMEOUT_S` (30 s) per try and a second try
 `MANIFEST_RETRY_MS` (2 s) later, and null when it still cannot be read. A good read refills the

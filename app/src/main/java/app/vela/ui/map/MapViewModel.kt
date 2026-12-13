@@ -8576,6 +8576,8 @@ class MapViewModel @Inject constructor(
             fun whole(key: String, have: Int, rev: Int) = auto.step(have, rev, null, unmetered, updates.tries(appContext, key), now)
             fun patchFits(have: Int, rev: Int, from: Int?) = auto.step(have, rev, from, unmetered) == app.vela.ui.AutoUpdate.Step.PATCH
             var read = false
+            // A manifest that could not be read leaves the daily gate open, so the next pass checks it.
+            var missed = false
             // The routing catalog also names the region a pack updates through. Its disk copy answers
             // with no signal, so it does not count as a manifest read.
             val catalog = runCatching { regionCatalog.manifest(links.obfManifest()) }.getOrDefault(emptyList())
@@ -8584,7 +8586,7 @@ class MapViewModel @Inject constructor(
                 val out = ArrayList<AutoItem>()
                 val archiveRows = HashMap<Int, List<app.vela.offline.PmtilesRegionStore.Region>>()
                 for ((store, url, fileStep) in listOf(Triple(placesStore, links.placesManifest(), 1), Triple(basemapStore, links.basemapManifest(), 2))) {
-                    val rows = runCatching { store.manifest(url) }.getOrDefault(emptyList())
+                    val rows = runCatching { store.manifestOrNull(url) }.getOrNull() ?: emptyList<app.vela.offline.PmtilesRegionStore.Region>().also { missed = true }
                     if (rows.isNotEmpty()) read = true
                     archiveRows[fileStep] = rows
                     for (r in store.updatable(rows)) {
@@ -8605,7 +8607,7 @@ class MapViewModel @Inject constructor(
                         )
                     }
                 }
-                val packRows = runCatching { poiPackStore.manifest(links.poiPackManifest()) }.getOrDefault(emptyList())
+                val packRows = runCatching { poiPackStore.manifestOrNull(links.poiPackManifest()) }.getOrNull() ?: emptyList<app.vela.offline.RoutingRegion>().also { missed = true }
                 if (packRows.isNotEmpty()) read = true
                 val packIds = poiPackStore.installedIds()
                 val obfIds = obfStore.installedIds()
@@ -8679,7 +8681,8 @@ class MapViewModel @Inject constructor(
             if (!read) { note("manifests unreachable, will retry"); return@launch }
             val waiting = items.count { it.patch == null && it.whole == app.vela.ui.AutoUpdate.Step.WAIT_FOR_WIFI }
             var owedNow = waiting > 0
-            settingsPrefs.edit().putLong(KEY_AUTO_PATCH_AT, now).putBoolean(KEY_AUTO_WHOLE_OWED, owedNow).apply()
+            if (missed) note("a manifest was unreachable, will check again")
+            settingsPrefs.edit().apply { if (!missed) putLong(KEY_AUTO_PATCH_AT, now) }.putBoolean(KEY_AUTO_WHOLE_OWED, owedNow).apply()
             if (waiting > 0) note("$waiting file(s) with no patch wait for Wi-Fi")
             items.filter { it.patch == null && it.whole == app.vela.ui.AutoUpdate.Step.HELD }
                 .forEach { note("${it.key}: whole download failed lately, tried again later") }
@@ -10667,10 +10670,11 @@ class MapViewModel @Inject constructor(
      *  id. The Offline page and the routing offer add it to their size, which used to show routing and search only
      *  (a Northern California download read 126 MB and installed about 800). */
     private suspend fun regionExtrasMb(routing: List<app.vela.offline.RoutingRegion>): Map<String, Int> {
+        // Read past a recent miss, or the sizes leave out the map and places.
         val places = if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value) {
-            runCatching { placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()) }.getOrDefault(emptyList())
+            runCatching { placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()) }.getOrNull().orEmpty()
         } else emptyList()
-        val maps = runCatching { basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrDefault(emptyList())
+        val maps = runCatching { basemapStore.manifestOrNull(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrNull().orEmpty()
         val stationsKb = runCatching { app.vela.data.OsmStationFiles.sizesKb(appContext) }.getOrDefault(emptyMap())
         return routing.associate { r ->
             r.id to ((archivesFor(r, places) + archivesFor(r, maps)).sumOf { it.sizeMb } + (stationsKb[r.id] ?: 0) / 1024.0).toInt()
@@ -11892,8 +11896,9 @@ class MapViewModel @Inject constructor(
      *  inside the region. Runs with the catalog refresh (Offline maps open) and after an update. */
     private suspend fun refreshRegionUpdates() {
         val regions = _state.value.routingRegions
-        val placesAll = runCatching { placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()) }.getOrDefault(emptyList())
-        val mapsAll = runCatching { basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrDefault(emptyList())
+        // Read past a recent miss: the "partly downloaded" line sends people to this row's Update.
+        val placesAll = runCatching { placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()) }.getOrNull().orEmpty()
+        val mapsAll = runCatching { basemapStore.manifestOrNull(app.vela.core.config.VelaLinks.basemapManifest()) }.getOrNull().orEmpty()
         val places = placesStore.updatable(placesAll)
         val maps = basemapStore.updatable(mapsAll)
         val out = HashMap<String, MutableList<String>>()
