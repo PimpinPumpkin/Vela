@@ -706,6 +706,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Position and the dot
 
+- On a route that drives a street both ways on one line (out to a U-turn and back), the arrow
+  stays on the route for the way back (SPEC 4.7, dial `puckPassByHeading`). Check on a drive the
+  route sends to a U-turn and back: after the U-turn the arrow should glide on the line, not hop
+  once a second.
 - With no route, a car on wide fixes keeps its dot with it (SPEC 4.6, `vehicleRun`): downtown or
   on a head unit's weak receiver, with the `VelaDot` log.
 - With no route, the map turns with the road under the car instead of the GPS course, on the phone

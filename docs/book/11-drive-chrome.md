@@ -546,6 +546,11 @@ replay ended with the map moved, is cleared at every start, however the drive be
 zoom it crosses. On a Pixel 4a, seconds 2 to 4 after Start ran 6 to 20 fps flying and 29 to 59
 cutting.
 
+A route that drives a street both ways on one line, out to a U-turn and back, puts two passes at
+the same distance from the car. The arrow is drawn on the pass that runs the car's way when the
+nearest one runs against it. It used to let go at the U-turn and show the raw fix, which moves once
+a second with no smoothing, for the whole way back (SPEC 4.7, dial `puckPassByHeading`).
+
 A phone in a driveway can be farther from the route than the arrow's 22 m snap tolerance. Until
 the car reaches the road the icon is drawn off the line at the fused position, and the map still
 tilts in. Before the car is on the line, and while a reroute is asked, the camera turns with the

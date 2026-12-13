@@ -10624,8 +10624,9 @@ private fun progressAlong(polyline: List<LatLng>, me: LatLng): Float {
  *  we're not genuinely following the route, so a missed exit / off-road shows reality rather
  *  than gluing the arrow to where it "should" be: either the nearest point is farther than
  *  [maxM] (≈ one road width + GPS error), OR the device heading doesn't match the road's
- *  (you've turned off it). No GPS heading (e.g. stopped) falls back to distance only. */
-private fun snapToRouteWindowed(
+ *  (you've turned off it). No GPS heading (e.g. stopped) falls back to distance only. A street the
+ *  route drives both ways on one line is matched on the pass that runs the car's way (SPEC 4.7). */
+internal fun snapToRouteWindowed(
     me: LatLng,
     gpsBearing: Float?,
     polyline: List<LatLng>,
@@ -10656,9 +10657,44 @@ private fun snapToRouteWindowed(
     val routeBearing = bearingDeg(bestA, bestB)
     // Heading gate: if the device is clearly NOT going the road's way, don't snap — let
     // the real position show (then the off-route reroute kicks in), Google-style.
-    if (gpsBearing != null && angleDelta(gpsBearing, routeBearing) > 55f) return null
+    if (gpsBearing != null && angleDelta(gpsBearing, routeBearing) > 55f) {
+        // A route that drives a street both ways on one line (out to a U-turn and back) has
+        // two passes at the same distance. The nearest can be the one against the car, and
+        // the gate then freed the arrow for the whole way back. Take the pass that runs the
+        // car's way when it is about as near (dial `puckPassByHeading`).
+        if (angleDelta(gpsBearing, routeBearing) < PUCK_PASS_AGAINST_DEG ||
+            !app.vela.ui.AppTune.on("puckPassByHeading", true)
+        ) return null
+        val tie = bestD + app.vela.ui.AppTune.value("puckPassTieM", PUCK_PASS_TIE_M).coerceIn(0.0, 30.0)
+        var passD = Double.MAX_VALUE
+        var pass: Triple<LatLng, Float, Double>? = null
+        for (i in 1 until polyline.size) {
+            if (cum[i] < loM || cum[i - 1] > hiM) continue
+            val a = polyline[i - 1]
+            val b = polyline[i]
+            val brg = bearingDeg(a, b)
+            if (angleDelta(gpsBearing, brg) > 55f) continue
+            val (proj, t) = projectOnSegment(me, a, b)
+            val d = me.distanceTo(proj)
+            if (d <= tie && d <= maxM && d < passD) {
+                passD = d
+                pass = Triple(proj, brg, cum[i - 1] + t * a.distanceTo(b))
+            }
+        }
+        return pass
+    }
     return Triple(pt, routeBearing, bestM)
 }
+
+/** [snapToRouteWindowed]: the nearest point runs against the car at least this far off its
+ *  course before another pass is looked for, so a car that turned off at a junction (the route's
+ *  turn 90 degrees off) still frees the arrow. */
+internal const val PUCK_PASS_AGAINST_DEG = 120f
+
+/** [snapToRouteWindowed]: a pass that runs the car's way is taken when it is at most this much
+ *  farther than the nearest point against it (dial `puckPassTieM`). Two passes on one line are
+ *  the same distance; a divided road's own carriageway is the nearer one anyway. */
+internal const val PUCK_PASS_TIE_M = 8.0
 
 /** How far off the route line a fix may sit and still be drawn ON it. Driving: 22 m plus up
  *  to 13 m with speed (a lane offset plus fix lag on a wide road). On foot or by bike: 8 m plus
