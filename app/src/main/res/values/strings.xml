@@ -1244,6 +1244,12 @@
         <item quantity="other">%1$d places need Google to be looked up, so %2$s was not made.</item>
     </plurals>
     <string name="settings_takeout_busy">A list is still being imported, so wait for it to finish first.</string>
+    <string name="settings_takeout_notice">places for %1$s</string> <!-- format: the list name; shown after "Downloading" in the download notice -->
+    <!-- format: the count of places, then the list's name -->
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Import stopped. %1$d place kept in %2$s.</item>
+        <item quantity="other">Import stopped. %1$d places kept in %2$s.</item>
+    </plurals>
     <string name="settings_places_imported">Imported %1$d place(s)</string> <!-- format -->
     <string name="settings_no_lists">No lists to export yet</string>
     <string name="mapvm_export_lists_subject">Vela lists (%1$d)</string>

@@ -7236,11 +7236,15 @@ the shared 12 s timeout cuts it off.
   hit with another id is another place. The choice is `TakeoutCsv.pick`. A row that finds
   nothing is counted and left out, never guessed at. Note and Comment become the
   place's note. With "Use Vela without Google" on, only pin rows import and the listing rows
-  are counted as `needGoogle`, not as misses. The lookups run in `viewModelScope`
-  (`importTakeoutCsv` starts them with `async` and awaits), one import at a time
-  (`ImportResult.Busy` for a second), so leaving Settings neither loses nor cancels them; the
-  outcome (`MapViewModel.takeoutOutcome`) goes to the status card as well as to the caller's
-  toast. Listing rows are looked up `TAKEOUT_LOOKUP_GAP_MS` (400 ms, dial `takeoutGapMs`, 250
+  are counted as `needGoogle`, not as misses. The lookups run in the download scope
+  (`DownloadWork.scope`; `importTakeoutCsv` starts them with `async` and awaits) under the
+  download service's foreground notice ("Downloading places for <list>"), one import at a time
+  (`ImportResult.Busy` for a second), so leaving Settings or the app neither loses nor stops
+  them; the outcome (`MapViewModel.takeoutOutcome`) goes to the status card as well as to the
+  caller's toast. `MapUiState.takeoutProgress` (rows done, rows in all) drives a row in Saved
+  places settings, under Lists, with a Cancel (`cancelTakeoutImport`). It stops after the row in
+  hand, saves the places found as a running save does, and says "Import stopped" with the count
+  kept (`ListAdded.stopped`). The status card, inside `MapScreen`, has no Cancel of its own. Listing rows are looked up `TAKEOUT_LOOKUP_GAP_MS` (400 ms, dial `takeoutGapMs`, 250
   to 5,000) apart; a pin row waits for nothing. The status card shows
   `settings_takeout_progress` every five rows.
   The list is saved every `TAKEOUT_SAVE_EVERY` (25) lookups as well as at the end, so an import
@@ -7249,7 +7253,8 @@ the shared 12 s timeout cuts it off.
   of an earlier import. A listing row whose feature key is already in the list
   (`TakeoutCsv.keyed`) takes that place with no lookup, so the same file imported again goes
   straight through the rows it already matched (issue #761).
-  `ImportResult.ListAdded` carries the name, the count, the misses and the `needGoogle` count.
+  `ImportResult.ListAdded` carries the name, the count, the misses, the `needGoogle` count and
+  whether it was stopped.
   Rows are capped at `MAX_ROWS` (2,000). The Takeout zip itself is not read; pick the CSV inside it.
 - Trip shortcuts: the route card's menu pins the trip as a launcher shortcut. Its intent
   (action `app.vela.action.OPEN_TRIP`) carries names, latitudes and longitudes as parallel

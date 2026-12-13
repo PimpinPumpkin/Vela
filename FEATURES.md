@@ -445,7 +445,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Export saved places and lists to a file and import them, or one list on its own from its
   editor. Import also reads GPX, KML and GeoJSON,
   and a list from Google Takeout's Saved folder (one CSV per list) becomes a list of the same name,
-  each place looked up by its Google id.
+  each place looked up by its Google id. A long list carries on in the background and can be
+  stopped from Saved places settings, keeping what it found.
 - Export Vela's settings to one file and import it on another phone (Settings > Settings
   backup): every choice, the tips already seen, your interface font, and, when you
   include them, Home and Work, saved routes, search history and the parking spot. Import

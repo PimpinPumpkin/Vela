@@ -447,6 +447,9 @@ data class MapUiState(
     // Installed region data with a newer bake published: region id -> which pieces ("routing",
     // "places", "map"). The place pack's own rev check stays as it was (poiPackRegions).
     val regionUpdates: Map<String, List<String>> = emptyMap(),
+    // A Takeout list import in flight: rows done and rows in all, for its row in Saved places
+    // settings with the Cancel. Null when none runs.
+    val takeoutProgress: Pair<Int, Int>? = null,
     // MB the row's Update downloads for those pieces: a patch's size where one fits the installed
     // revision, else the whole file. The place pack is added by regionUpdateMb.
     val regionUpdateMb: Map<String, Double> = emptyMap(),
@@ -8996,9 +8999,14 @@ class MapViewModel @Inject constructor(
         return display?.substringBeforeLast('.')?.trim()?.takeIf { it.isNotBlank() } ?: appContext.getString(R.string.settings_takeout_list_default)
     }
 
-    /** The Takeout import in flight. It runs in [viewModelScope], so leaving Settings does not lose it. */
+    /** The Takeout import in flight. It runs in the download scope under the download service, so
+     *  leaving Settings, or the app, does not lose it. */
     private var takeoutImport: kotlinx.coroutines.Deferred<app.vela.core.data.ImportResult.ListAdded>? = null
     private val takeoutLock = Any()
+    private val takeoutCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Stops the Takeout import after the row in hand; what it found so far is kept. */
+    fun cancelTakeoutImport() = takeoutCancel.set(true)
 
     /**
      * One of Google Takeout's per-list CSVs (issue #761) as a list named [name]. A row with a pin
@@ -9008,9 +9016,11 @@ class MapViewModel @Inject constructor(
      * refreshed the way a shared list's save is (`importTarget`), so importing the same file
      * again replaces its places and keeps its name, icon and color.
      *
-     * The lookups take minutes on a long list, so they run in [viewModelScope], one import at a
-     * time: a caller that leaves the screen neither loses nor cancels them, and the outcome goes to
-     * the status card as well as to the caller. Listing rows are looked up [TakeoutDials.gapMs]
+     * The lookups take minutes on a long list (a quarter hour for 2,000 rows), so they run one
+     * import at a time in the download scope under the download service's foreground notice: a
+     * caller that leaves the screen, or the app, neither loses nor stops them, and the outcome goes
+     * to the status card as well as to the caller. Saved places settings shows the progress with
+     * a Cancel ([cancelTakeoutImport]), which stops after the row in hand and keeps what was found. Listing rows are looked up [TakeoutDials.gapMs]
      * apart (default [TAKEOUT_LOOKUP_GAP_MS]), so a long list does not read as a bot; a pin row
      * waits for nothing.
      */
@@ -9020,7 +9030,17 @@ class MapViewModel @Inject constructor(
         if (rows.isEmpty()) return app.vela.core.data.ImportResult.ListAdded(name, 0, 0, 0)
         val job = synchronized(takeoutLock) {
             takeoutImport?.takeIf { it.isActive }?.let { return app.vela.core.data.ImportResult.Busy }
-            viewModelScope.async(Dispatchers.IO) { importTakeoutRows(rows, name) }.also { takeoutImport = it }
+            takeoutCancel.set(false)
+            val label = appContext.getString(R.string.settings_takeout_notice, name)
+            app.vela.download.DownloadWork.scope.async(Dispatchers.IO) {
+                app.vela.download.DownloadService.begin(appContext, label)
+                try {
+                    importTakeoutRows(rows, name)
+                } finally {
+                    _state.update { it.copy(takeoutProgress = null) }
+                    app.vela.download.DownloadService.end(appContext, label)
+                }
+            }.also { takeoutImport = it }
         }
         return job.await()
     }
@@ -9047,7 +9067,10 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(lists = lists) }
         }
         var nextSave = TAKEOUT_SAVE_EVERY
-        rows.forEachIndexed { i, row ->
+        var stopped = false
+        for ((i, row) in rows.withIndex()) {
+            if (takeoutCancel.get()) { stopped = true; break }
+            _state.update { it.copy(takeoutProgress = i to rows.size) }
             if (i % 5 == 0) withContext(Dispatchers.Main) { flashStatus(appContext.getString(R.string.settings_takeout_progress, i + 1, rows.size), 60_000L) }
             val link = app.vela.core.data.TakeoutCsv.readLink(row.url)
             val title = row.title.ifBlank { link?.name ?: "" }
@@ -9087,8 +9110,9 @@ class MapViewModel @Inject constructor(
                 nextSave = lookups + TAKEOUT_SAVE_EVERY
             }
         }
-        if (places.isNotEmpty()) save(places)
-        val result = app.vela.core.data.ImportResult.ListAdded(name, places.size, missed, needGoogle)
+        // Stopped part way, the places it did not reach are kept from the list as it was.
+        if (places.isNotEmpty()) save(if (stopped) app.vela.core.data.TakeoutCsv.partial(places, previous) else places)
+        val result = app.vela.core.data.ImportResult.ListAdded(name, places.size, missed, needGoogle, stopped)
         withContext(Dispatchers.Main) { flashStatus(takeoutOutcome(result), 6_000L) }
         return result
     }
@@ -9096,6 +9120,7 @@ class MapViewModel @Inject constructor(
     /** What a finished Takeout import says, on the status card and in the toast. */
     fun takeoutOutcome(r: app.vela.core.data.ImportResult.ListAdded): String {
         val res = appContext.resources
+        if (r.stopped) return res.getQuantityString(R.plurals.settings_takeout_stopped, r.added, r.added, r.name)
         if (r.added == 0 && r.missed == 0 && r.needGoogle > 0) {
             return res.getQuantityString(R.plurals.settings_takeout_need_google_none, r.needGoogle, r.needGoogle, r.name)
         }

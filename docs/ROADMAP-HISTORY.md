@@ -11,6 +11,9 @@ says so.
 
 ### December 2026
 
+- A Takeout list import runs under the download service's foreground notice and stops on a
+  Cancel in Saved places settings, keeping what it found (SPEC 5.7). A 2,000-row list is
+  about a quarter hour, which the process could not be sure to survive before.
 - The car map after a switch from night to day kept the night's labels, white on a dark halo,
   until the style loaded again: the night palettes color every label and the day palette leaves
   Liberty's own. The renderer now puts the style's own paint back before each palette

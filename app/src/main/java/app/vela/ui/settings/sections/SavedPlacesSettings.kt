@@ -97,6 +97,7 @@ internal fun SavedPlacesSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
         }
         SettingsGroup(title = stringResource(R.string.mapscreen_section_lists)) {
         app.vela.ui.settings.Hint(stringResource(R.string.settings_lists_export_hint))
+        TakeoutProgressRow(vm)
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             // Same L/R sibling wiring as the saved-places pair above (issue #24).
             val listsFocus = remember { List(2) { FocusRequester() } }
@@ -120,6 +121,25 @@ internal fun SavedPlacesSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
         Spacer(Modifier.height(8.dp))
         ParkingHistoryGroup(vm)
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** A Takeout list import in flight (it can run a quarter hour): how far it is, and its Cancel,
+ *  which stops after the row in hand and keeps what was found. */
+@Composable
+private fun TakeoutProgressRow(vm: MapViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val (done, total) = state.takeoutProgress ?: return
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.settings_takeout_progress, done + 1, total),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.TextButton(
+            onClick = { vm.cancelTakeoutImport() },
+            modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape),
+        ) { Text(stringResource(R.string.settings_cancel)) }
     }
 }
 
