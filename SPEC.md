@@ -8854,6 +8854,9 @@ job's next cycle. `PBF_GEOFABRIK=<base>` replaces Geofabrik's host, for a test.
 - The system check uses the callback's last default network when `getActiveNetwork()` returns
   null, which Android does for an app whose access is blocked (backgrounding, doze, standby).
   `onBlockedStatusChanged` and every activity resume re-check.
+- While a search runs, its spinner sits beside the search bar's settings gear, never in its
+  place, so Settings stays one tap away when a search cannot finish (no connection, a blocked
+  host).
 - The offline marker is the gray globe and "Offline" in the search bar, shown while the bar is
   empty and the search page is closed. With text left in the bar its clear button takes that
   place, and on the bare map a round globe under the category chips stands in

@@ -328,22 +328,23 @@ fun SearchBar(
                     )
                 }
             }
+            // The spinner sits beside the gear, never in its place: a search that cannot finish
+            // (no connection, a blocked host) left no way into Settings (issue #1153).
             if (searching) {
-                // padding BEFORE size: sizing the indicator itself to 22dp keeps it a true circle.
-                // The old `.size(22.dp).padding(end=10.dp)` squeezed the arc into a 12x22 box, so it
-                // drew as an ellipse and looked like it was spinning off-axis (user report).
-                CircularProgressIndicator(Modifier.padding(end = 10.dp).size(22.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(onClick = onOpenSettings) {
-                    // Explicit soft ink: this row is not a Surface, so an untinted Icon fell
-                    // back to LocalContentColor's BLACK and the gear read darker than the mic
-                    // beside it (user 2026-07-11). Glyphs wear onSurfaceVariant, text keeps ink.
-                    Icon(
-                        SymOutlined.Settings,
-                        contentDescription = stringResource(R.string.search_settings_cd),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // padding BEFORE size: sizing the indicator itself keeps it a true circle. The old
+                // `.size(22.dp).padding(end=10.dp)` squeezed the arc into a 12x22 box, so it drew
+                // as an ellipse and looked like it was spinning off-axis (user report).
+                CircularProgressIndicator(Modifier.padding(horizontal = 6.dp).size(20.dp), strokeWidth = 2.dp)
+            }
+            IconButton(onClick = onOpenSettings) {
+                // Explicit soft ink: this row is not a Surface, so an untinted Icon fell
+                // back to LocalContentColor's BLACK and the gear read darker than the mic
+                // beside it (user 2026-07-11). Glyphs wear onSurfaceVariant, text keeps ink.
+                Icon(
+                    SymOutlined.Settings,
+                    contentDescription = stringResource(R.string.search_settings_cd),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
