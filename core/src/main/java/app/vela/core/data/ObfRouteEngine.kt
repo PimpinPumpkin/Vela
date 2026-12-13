@@ -372,72 +372,28 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
         val totalDist = segments.sumOf { it.distance.toDouble() }
         val totalTime = segments.sumOf { it.segmentTime.toDouble() }
 
-        val maneuvers = ArrayList<Maneuver>()
-        var pendingDist = 0.0
-        var pendingTime = 0.0
-        segments.forEachIndexed { i, seg ->
-            val turn = seg.turnType
-            val isFirst = i == 0
-            if (isFirst || turn != null) {
-                // Close out the previous maneuver's distance: each maneuver's distance is the road
-                // driven FROM it to the next one, same convention as the OSRM/GraphHopper paths.
-                if (maneuvers.isNotEmpty()) {
-                    val last = maneuvers.removeAt(maneuvers.size - 1)
-                    maneuvers.add(last.copy(distanceMeters = pendingDist, durationSeconds = pendingTime))
-                }
-                pendingDist = 0.0
-                pendingTime = 0.0
-                val obj = seg.`object`
-                val forward = seg.startPointIndex <= seg.endPointIndex
-                val name = obj.getName()?.takeIf { it.isNotBlank() }
-                val ref = runCatching { obj.getRef(null, false, forward) }.getOrNull()
-                    ?.takeIf { it.isNotBlank() }?.split(';', ',')?.first()?.trim()?.takeIf { it.isNotEmpty() }
-                    .let { app.vela.core.nav.signedRef(it) }
-                val dest = runCatching { obj.getDestinationName(null, false, forward) }.getOrNull()?.takeIf { it.isNotBlank() }
-                val road = app.vela.core.nav.instructionRoad(name, ref)
-                val type = if (isFirst) ManeuverType.DEPART else spokenType(turn!!)
-                val rbExit = turn?.takeIf { it.isRoundAbout }?.exitOut?.takeIf { it > 0 }
-                val at = LatLng(
+        val segs = segments.map { seg ->
+            val obj = seg.`object`
+            val forward = seg.startPointIndex <= seg.endPointIndex
+            val name = obj.getName()?.takeIf { it.isNotBlank() }
+            val ref = runCatching { obj.getRef(null, false, forward) }.getOrNull()
+                ?.takeIf { it.isNotBlank() }?.split(';', ',')?.first()?.trim()?.takeIf { it.isNotEmpty() }
+                .let { app.vela.core.nav.signedRef(it) }
+            Seg(
+                turn = seg.turnType,
+                ferry = runCatching { obj.getRoute() == "ferry" }.getOrDefault(false),
+                road = app.vela.core.nav.instructionRoad(name, ref),
+                ref = ref,
+                dest = runCatching { obj.getDestinationName(null, false, forward) }.getOrNull()?.takeIf { it.isNotBlank() },
+                at = LatLng(
                     MapUtils.get31LatitudeY(obj.getPoint31YTile(seg.startPointIndex)),
                     MapUtils.get31LongitudeX(obj.getPoint31XTile(seg.startPointIndex)),
-                )
-                maneuvers.add(
-                    Maneuver(
-                        type = type,
-                        instruction = OfflinePhrases.phrase(type, road, rbExit, dest, null),
-                        instructionNoRoad = OfflinePhrases.phrase(type, null, rbExit, dest, null),
-                        roundaboutExit = rbExit,
-                        location = at,
-                        distanceMeters = 0.0,
-                        durationSeconds = 0.0,
-                        road = road,
-                        ref = ref,
-                    ),
-                )
-            }
-            pendingDist += seg.distance
-            pendingTime += seg.segmentTime
-        }
-        if (maneuvers.isNotEmpty()) {
-            val last = maneuvers.removeAt(maneuvers.size - 1)
-            maneuvers.add(last.copy(distanceMeters = pendingDist, durationSeconds = pendingTime))
-        }
-        // OsmAnd's last segment carries no arrive turn - append one at the route end, like both
-        // other engines' outputs (NavEngine keys arrival off it).
-        poly.lastOrNull()?.let { end ->
-            maneuvers.add(
-                Maneuver(
-                    type = ManeuverType.ARRIVE,
-                    instruction = OfflinePhrases.phrase(ManeuverType.ARRIVE, null),
-                    location = end,
-                    distanceMeters = 0.0,
-                    durationSeconds = 0.0,
-                    road = null,
-                    ref = null,
                 ),
+                distance = seg.distance.toDouble(),
+                time = seg.segmentTime.toDouble(),
             )
         }
-        val folded = RouteGeometry.exitTowardNext(RouteGeometry.stayOnForks(RouteGeometry.foldTurnLanes(poly, RouteGeometry.rampTurns(RouteGeometry.foldSameRoadMerges(RouteGeometry.foldRenames(maneuvers))))))
+        val folded = maneuversOf(segs, poly)
         // Every road the route drives, local name -> Latin alias, from the file's own name:en /
         // name:latin tags (the obf keeps them per way, so no sidecar download is needed).
         val latin = LinkedHashMap<String, String>()
@@ -463,7 +419,103 @@ class ObfRouteEngine(private val obfRootOf: () -> File) : RouteEngine {
         )
     }
 
+    /** One router segment as [maneuversOf] reads it: OsmAnd's turn at its start (null where the
+     *  router puts none), whether its way is a ferry (`route=ferry`), the road it enters, where it
+     *  starts, and its length and time. */
+    internal class Seg(
+        val turn: TurnType?,
+        val ferry: Boolean,
+        val road: String?,
+        val ref: String?,
+        val dest: String?,
+        val at: LatLng,
+        val distance: Double,
+        val time: Double,
+    )
+
     internal companion object {
+        /** The switch `obfFerry` (SPEC 11.5): a ferry leg is its own step. */
+        internal fun ferrySteps(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("obfFerry", 1.0) >= 0.5
+
+        /**
+         * The steps of a route from its segments [segs] and line [poly]: a departure, a step at each
+         * segment with a turn, then the arrival at the line's end, each carrying the distance and
+         * time to the next (the OSRM convention), folded by the passes the other routers' steps take.
+         *
+         * With [ferrySteps], a ferry leg is phrased as the other routers phrase it (SPEC 4.2, Step
+         * fixes; 4.5): where the route boards, a STRAIGHT step with the language's `ferry()` phrase
+         * ("Take the ferry") that names the ferry, whatever turn OsmAnd put there; no step while on
+         * board; and where it leaves, a CONTINUE onto the road ashore, which folds into the ferry
+         * step as a rename, unless OsmAnd turns there. OsmAnd puts no turn where a crossing goes
+         * straight on, and gives a ferry boarded from a pier the turn it takes there ("Make a
+         * U-turn onto" the ferry's name).
+         */
+        internal fun maneuversOf(segs: List<Seg>, poly: List<LatLng>, ferrySteps: Boolean = ferrySteps()): List<Maneuver> {
+            val ferryPhrase = app.vela.core.i18n.NavStringsRegistry.current().ferry()
+            val maneuvers = ArrayList<Maneuver>()
+            var pendingDist = 0.0
+            var pendingTime = 0.0
+            segs.forEachIndexed { i, s ->
+                val prevFerry = i > 0 && segs[i - 1].ferry
+                val boards = ferrySteps && i > 0 && s.ferry && !prevFerry
+                val aboard = ferrySteps && s.ferry && prevFerry
+                val ashore = ferrySteps && !s.ferry && prevFerry
+                if (i == 0 || boards || ashore || (s.turn != null && !aboard)) {
+                    // Close out the previous maneuver's distance: each maneuver's distance is the road
+                    // driven FROM it to the next one, same convention as the OSRM/GraphHopper paths.
+                    if (maneuvers.isNotEmpty()) {
+                        val last = maneuvers.removeAt(maneuvers.size - 1)
+                        maneuvers.add(last.copy(distanceMeters = pendingDist, durationSeconds = pendingTime))
+                    }
+                    pendingDist = 0.0
+                    pendingTime = 0.0
+                    val turn = s.turn
+                    val type = when {
+                        i == 0 -> ManeuverType.DEPART
+                        boards -> ManeuverType.STRAIGHT
+                        turn == null -> ManeuverType.CONTINUE // ashore with no turn
+                        else -> spokenType(turn)
+                    }
+                    val rbExit = if (boards) null else turn?.takeIf { it.isRoundAbout }?.exitOut?.takeIf { it > 0 }
+                    maneuvers.add(
+                        Maneuver(
+                            type = type,
+                            instruction = if (boards) ferryPhrase else OfflinePhrases.phrase(type, s.road, rbExit, s.dest, null),
+                            instructionNoRoad = if (boards) ferryPhrase else OfflinePhrases.phrase(type, null, rbExit, s.dest, null),
+                            roundaboutExit = rbExit,
+                            location = s.at,
+                            distanceMeters = 0.0,
+                            durationSeconds = 0.0,
+                            road = s.road,
+                            ref = s.ref,
+                        ),
+                    )
+                }
+                pendingDist += s.distance
+                pendingTime += s.time
+            }
+            if (maneuvers.isNotEmpty()) {
+                val last = maneuvers.removeAt(maneuvers.size - 1)
+                maneuvers.add(last.copy(distanceMeters = pendingDist, durationSeconds = pendingTime))
+            }
+            // OsmAnd's last segment carries no arrive turn - append one at the route end, like both
+            // other engines' outputs (NavEngine keys arrival off it).
+            poly.lastOrNull()?.let { end ->
+                maneuvers.add(
+                    Maneuver(
+                        type = ManeuverType.ARRIVE,
+                        instruction = OfflinePhrases.phrase(ManeuverType.ARRIVE, null),
+                        location = end,
+                        distanceMeters = 0.0,
+                        durationSeconds = 0.0,
+                        road = null,
+                        ref = null,
+                    ),
+                )
+            }
+            return RouteGeometry.exitTowardNext(RouteGeometry.stayOnForks(RouteGeometry.foldTurnLanes(poly, RouteGeometry.rampTurns(RouteGeometry.foldSameRoadMerges(RouteGeometry.foldRenames(maneuvers))))))
+        }
+
         /** The indices of [boxes] (each `[s, w, n, e]`) that intersect the trip's padded box: a quarter
          *  of the span each way, floored at ~30 km, so a detour that bows out of the endpoints' box
          *  still has its tiles. Pure, so the phone-first reroute's coverage test is unit-tested. */

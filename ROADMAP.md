@@ -285,7 +285,6 @@ Small items, one pull request each.
   phone's turn card shows the stop (`stopFirst`).
 - A trip with stops gets no avoiding route without Google or a downloaded region (#878).
 - Offline, a downloaded region beside the mounted one draws blank (#902).
-- The on-phone router's ferry legs are not phrased "Take the ferry" (#824).
 - The drive's `location:` note (#818, `SettingsDump.location`) comes out empty in recent trip
   exports. It should list the providers that are on and GrapheneOS's location choices.
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
@@ -491,6 +490,11 @@ Each says what a check would look at. Take one off the list when it has been see
   shared trips. The reroute that replaces a remembered ban has unit tests only.
 - A shared run whose open piece leaves Google's line by more than 15 m drawn on Google's line
   (#895): not yet seen on a route that needed it.
+- The on-phone router says "Take the ferry" where a route boards a ferry, and no longer "Make a
+  U-turn onto" a ferry boarded from a pier (#824, SPEC 4.5, switch `obfFerry`): unit tests and a
+  probe on the Delaware file (`ObfFerryProbeTest`: the Woodland Ferry by car, bicycle and on foot,
+  the Pea Patch Island ferry by bicycle and on foot). Not yet seen on a phone: look at the step
+  list and the turn card of a trip across a ferry with a region downloaded and no network.
 
 #### Guidance and the voice
 

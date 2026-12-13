@@ -1976,8 +1976,8 @@ no steps.
   - No lane that is not the route's goes straight on (`continueHasGenuineFork`).
 - A ferry leg says the language's `ferry()` phrase ("Take the ferry") with a straight arrow: an
   OSRM step with mode `ferry` (foot) or the intersection class `ferry` (bicycle, where the mode
-  is `pushing bike`), and Valhalla's ferry entry (type 28). Leaving the ferry is a continue.
-  `FerryStepTest`.
+  is `pushing bike`), Valhalla's ferry entry (type 28), and the on-phone router's ferry way
+  (4.5, Engine rules). Leaving the ferry is a continue. `FerryStepTest`.
 
 `RouteGeometry.rampTurns`, all three routers. A turn whose road has no name or ref, followed
 within `RAMP_TURN_MAX_M` (600 m) by a merge onto a named road, is the turn onto that road's
@@ -2749,6 +2749,15 @@ Engine rules:
   A left or right with under `STRAIGHT_TURN_DEG` (20) of measured turn is a CONTINUE too, and a
   sharp turn with under `RouteGeometry.SHARP_TURN_DEG` (135) is a plain left or right (OsmAnd
   calls a turn sharp from 120). Roundabouts keep their type.
+- A segment on a way tagged `route=ferry` (`RouteDataObject.getRoute()`) is a ferry leg
+  (`ObfRouteEngine.maneuversOf`, switch `obfFerry`). Where the route boards, the step is a
+  STRAIGHT with the language's `ferry()` phrase, named after the ferry, whatever turn OsmAnd put
+  there. A turn on a later ferry segment is dropped. Where the route leaves, a segment with no
+  turn is a CONTINUE onto the road ashore, which folds into the ferry step as a rename; a turn
+  there stays the turn. Without the rule a crossing that goes straight on has no step (OsmAnd
+  puts no turn there) and a ferry boarded from a pier reads "Make a U-turn onto" the ferry.
+  `FerryStepTest`; `ObfFerryProbeTest` (`-DvelaObf=<dir with delaware.obf>`: the Woodland Ferry
+  by car, bicycle and on foot, the Pea Patch Island ferry by bicycle and on foot).
 - The departure heading reaches the engine as `RoutingConfiguration.initialDirection`, in
   compass radians.
 - A caller that waits a bounded time passes it as `route(maxMs =)`. Past it the engine sets
@@ -12237,6 +12246,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `northUpSlideDeg` | 20 (`SLIDE_DEAD_DEG`) | 5 to 90 | remote+adb | `NavFraming.kt` | degrees the bearing to the same next turn moves before the north-up slide is solved again (4.7) |
 | `northUpSlideMax` | 160 (`SLIDE_MAX_DP`) | 0 to 400 | remote+adb | `NavFraming.kt` | the most the north-up slide moves the arrow, dp; 0 keeps it in the middle (4.7) |
 | `noticeCheckMin` | 15 | 0 (launch only), else 1 to 1440 | remote+adb | `MapViewModel.kt` | minutes between two looks at the settings file for notices while Vela is on screen; only its notices are taken before the next launch (11, `notices`) |
+| `obfFerry` | 1 | switch | remote+adb | `ObfRouteEngine.kt` | the on-phone router's ferry leg is a "Take the ferry" step where the route boards and a continue where it leaves (4.5, Engine rules); 0 keeps OsmAnd's own turns there |
 | `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
 | `offlineCachedStreets` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with no downloaded region in view, the map keeps its streamed source, so MapLibre's tile cache draws the streets seen online (7.2, Basemap, offline); 0 mounts the world file there at every zoom |
 | `offlineCachedStreetsZoom` | 8 (`MapViewModel.OFFLINE_WORLD_BELOW_ZOOM`) | 0 to 22 | remote+adb | `MapViewModel.kt` | under this camera zoom the world file still mounts where `offlineCachedStreets` keeps the streamed source; 0 never, 22 always |

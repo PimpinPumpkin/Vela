@@ -817,7 +817,9 @@ which failed past about 28 km on that file. Where the app waits a fixed time for
 
 OsmAnd marks a turn where a road only bends as one not to speak, and Vela folds it into the step
 before as a rename. A left or right of under 20 degrees is a continue, and a turn is sharp only
-from 135 degrees, as on the other routers. A reroute passes the car's heading as the search's
+from 135 degrees, as on the other routers. A ferry leg has a "Take the ferry" step where the
+route boards, as on the online routers. OsmAnd itself gives a crossing that goes straight on no
+step at all, and a ferry boarded from a pier the U-turn onto it. A reroute passes the car's heading as the search's
 starting direction. The same files answer the posted speed limit, and give the Latin names the
 voice and the banner use for a road named in another script than the guidance language's
 ([SPEC 9.2](../../SPEC.md#92-foreign-scripts)).
