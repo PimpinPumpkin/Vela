@@ -447,6 +447,9 @@ data class MapUiState(
     // Installed region data with a newer bake published: region id -> which pieces ("routing",
     // "places", "map"). The place pack's own rev check stays as it was (poiPackRegions).
     val regionUpdates: Map<String, List<String>> = emptyMap(),
+    // MB the row's Update downloads for those pieces: a patch's size where one fits the installed
+    // revision, else the whole file. The place pack is added by regionUpdateMb.
+    val regionUpdateMb: Map<String, Double> = emptyMap(),
     val regionQueueLeft: Int = 0,
     val regionQueueTotal: Int = 0,
     val areaDownloadPct: Int? = null,                  // non-null while a map-area tile download runs
@@ -11922,23 +11925,32 @@ class MapViewModel @Inject constructor(
         val places = placesStore.updatable(placesAll)
         val maps = basemapStore.updatable(mapsAll)
         val out = HashMap<String, MutableList<String>>()
+        val mb = HashMap<String, Double>()
+        // What a newer archive costs: its patch when the patch starts from the installed rev.
+        fun cost(store: app.vela.offline.PmtilesRegionStore, a: app.vela.offline.PmtilesRegionStore.Region) =
+            a.delta?.takeIf { it.fromRev == store.installedRev(a.id) && it.sizeMb > 0 }?.sizeMb ?: a.sizeMb
         for (r in regions) {
             if (r.id !in _state.value.routingInstalledIds) continue
             val kinds = ArrayList<String>()
+            var size = 0.0
             // No recorded rev: installed before revs existed, older than any bake.
-            if (r.rev > obfStore.installedRev(r.id)) kinds += "routing"
+            if (r.rev > obfStore.installedRev(r.id)) { kinds += "routing"; size += r.sizeMb }
             fun inside(s: Double, w: Double, n: Double, e: Double) = r.covers((s + n) / 2, (w + e) / 2)
             // A piece that never arrived counts as an update too (2026-09-23): a region download cut
             // short before its map (Wi-Fi off, the app killed) left a gray map with no way to fetch it.
-            val placesMissing = app.vela.ui.MapPoiPrefs.placesWithDownloads.value &&
-                archivesFor(r, placesAll).any { it.id !in placesStore.installedIds() }
-            val mapMissing = archivesFor(r, mapsAll).any { it.id !in basemapStore.installedIds() }
-            if (placesMissing || places.any { inside(it.s, it.w, it.n, it.e) }) kinds += "places"
-            if (mapMissing || maps.any { inside(it.s, it.w, it.n, it.e) }) kinds += "map"
-            if (kinds.isNotEmpty()) out[r.id] = kinds
+            val placesLacking = if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value)
+                archivesFor(r, placesAll).filter { it.id !in placesStore.installedIds() } else emptyList()
+            val mapLacking = archivesFor(r, mapsAll).filter { it.id !in basemapStore.installedIds() }
+            val placesNewer = places.filter { inside(it.s, it.w, it.n, it.e) }
+            val mapNewer = maps.filter { inside(it.s, it.w, it.n, it.e) }
+            if (placesLacking.isNotEmpty() || placesNewer.isNotEmpty()) kinds += "places"
+            if (mapLacking.isNotEmpty() || mapNewer.isNotEmpty()) kinds += "map"
+            size += placesLacking.sumOf { it.sizeMb } + mapLacking.sumOf { it.sizeMb } +
+                placesNewer.sumOf { cost(placesStore, it) } + mapNewer.sumOf { cost(basemapStore, it) }
+            if (kinds.isNotEmpty()) { out[r.id] = kinds; mb[r.id] = size }
         }
         val cellUpdates = runCatching { newerCells() }.getOrDefault(emptyMap())
-        _state.update { it.copy(regionUpdates = out, cellUpdates = cellUpdates) }
+        _state.update { it.copy(regionUpdates = out, regionUpdateMb = mb, cellUpdates = cellUpdates) }
     }
 
     /** Installed grid cells whose manifest rev is newer than the installed one, by region
@@ -12020,6 +12032,19 @@ class MapViewModel @Inject constructor(
             r.id in s.routingInstalledIds && (s.regionUpdates.containsKey(r.id) ||
                 packFor(r)?.let { p -> p.id in s.poiPackInstalledIds && p.rev > (s.poiPackInstalledRevs[p.id] ?: 0) } == true)
         }
+
+    /** MB [region]'s Update downloads: [MapUiState.regionUpdateMb] plus the place pack when its rev
+     *  is newer, as its delta when the delta starts from the installed rev, else whole. A patch that
+     *  does not apply falls back to the whole file, so this is what the update costs when it fits. */
+    fun regionUpdateMb(region: app.vela.offline.RoutingRegion, s: MapUiState = _state.value): Double {
+        var mb = s.regionUpdateMb[region.id] ?: 0.0
+        val p = packFor(region)
+        if (p != null && p.id in s.poiPackInstalledIds) {
+            val have = s.poiPackInstalledRevs[p.id] ?: 0
+            if (p.rev > have) mb += if (p.deltaUrl != null && p.deltaFromRev == have && p.deltaSizeMb > 0) p.deltaSizeMb.toDouble() else p.sizeMb.toDouble()
+        }
+        return mb
+    }
 
     @Volatile private var updatingAll = false
 

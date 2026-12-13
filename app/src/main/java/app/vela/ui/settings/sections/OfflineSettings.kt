@@ -131,7 +131,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                 onClick = { vm.updateAllRegions() },
                 enabled = state.routingDownloadingId == null && state.poiPackDownloadingId == null && state.regionUpdatingId == null,
                 modifier = Modifier.padding(start = 20.dp, top = 8.dp).dpadHighlight(androidx.compose.foundation.shape.CircleShape),
-            ) { Text(stringResource(R.string.settings_update_all_regions, pending.size)) }
+            ) { Text(stringResource(R.string.settings_update_all_regions, pending.size) + fmtUpdateMb(pending.sumOf { vm.regionUpdateMb(it, state) }).let { if (it.isEmpty()) "" else " · $it" }) }
         }
         app.vela.ui.RegionUpdates.lastResult.value?.let { Hint(it) }
         }
@@ -607,7 +607,8 @@ private fun RegionRow(
                     (packDownloading || updating) && state.updateStage == 2 -> stringResource(R.string.settings_routing_full, if (packDownloading) state.poiPackDownloadPct else state.regionFilePct)
                     packDownloading -> stringResource(R.string.settings_routing_places_downloading, state.poiPackDownloadPct)
                     updating -> stringResource(R.string.settings_routing_updating, state.regionFilePct)
-                    updateAvailable -> stringResource(R.string.settings_routing_update_available) + updatedOn(vm.regionInstalledRev(region))
+                    updateAvailable -> stringResource(R.string.settings_routing_update_available) +
+                        updateSize(vm.regionUpdateMb(region, state)) + updatedOn(vm.regionInstalledRev(region))
                     installed && packInstalled -> stringResource(R.string.settings_routing_installed_places) + updatedOn(vm.regionInstalledRev(region))
                     installed -> stringResource(R.string.settings_routing_installed) + updatedOn(vm.regionInstalledRev(region))
                     here -> stringResource(R.string.settings_routing_size_installed_here, fmtMb(regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)))
@@ -770,6 +771,16 @@ private fun CacheRow(
 
 internal fun fmtMb(mb: Int): String =
     if (mb >= 1024) String.format(java.util.Locale.getDefault(), "%.1f GB", mb / 1024f) else "$mb MB"
+
+/** "4 MB", what an Update downloads, so a patch reads as small next to the region's own size;
+ *  empty when the size is unknown. */
+internal fun fmtUpdateMb(mb: Double): String = when {
+    mb <= 0.0 -> ""
+    mb < 1.0 -> String.format(java.util.Locale.getDefault(), "%.1f MB", maxOf(mb, 0.1))
+    else -> fmtMb(kotlin.math.ceil(mb).toInt())
+}
+
+private fun updateSize(mb: Double): String = fmtUpdateMb(mb).let { if (it.isEmpty()) "" else " ($it)" }
 
 /** " · updated Sep 30, 2026" from a catalog revision of the form yyyymmdd (issue #801), or nothing
  *  for a revision that is not a date. */

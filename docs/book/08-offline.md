@@ -363,8 +363,10 @@ which a rebake after a change to the bake script usually is. A whole download ne
 the file's size free, shows the download card with its Cancel, and after a failure is tried
 again a day later, then 2, 4 and at most 7 days apart until a newer bake comes out. Under the
 same heading, "Update all" with the count does every region that has an update, one after
-another, the same as each row's own Update button. Each installed region's row ends with the
-date of its newest installed bake.
+another, the same as each row's own Update button. A row with an update shows what its Update
+downloads, the patch's size when one fits the installed file and the whole file's otherwise, and
+"Update all" shows the total. Each installed region's row ends with the date of its newest
+installed bake.
 
 The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a process that
 lives for days still sees a new revision. The routing catalog is also written to disk on

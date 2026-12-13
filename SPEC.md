@@ -8539,7 +8539,11 @@ archives, then the station table when it is missing or rebaked, then the routing
 station table alone offers no update. Routing files have no patches and download whole. "Update
 all" under Update downloaded regions (`updateAllRegions`, shown with the count when any row
 has one, issue #801) runs the same for every such region in turn, under one download card;
-Cancel stops after the region in hand. An installed region's row ends with "updated <date>"
+Cancel stops after the region in hand. A row with an update says how much its Update
+downloads, "update available (4 MB)", and "Update all" adds the total (`regionUpdateMb`): each
+newer archive or place pack counts its patch when the patch starts from the installed rev, else
+its whole size, and a lacking archive and a routing file count whole. A patch that does not apply
+falls back to the whole file, so the figure is the cost when the patch fits. An installed region's row ends with "updated <date>"
 from the newest installed revision of its routing file or place pack (`regionInstalledRev`;
 the catalog's revisions are yyyymmdd dates, anything else shows nothing).
 
