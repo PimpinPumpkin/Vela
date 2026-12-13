@@ -2615,7 +2615,16 @@ During a drive:
   one, a stops edit), measured from the new route's start, so the figures never show the old
   route's stop. A stop added or the stops edited mid-drive clear it at once; the new one shows
   when its route lands. The stop is the first one not passed and not silent (`nextStopIndex`); null when
-  there is none, when that stop has no mark, or when the engine's route is not `planRoute`. The
+  there is none or when the engine's route is not `planRoute`. A stop with no mark gets a place
+  for these figures only (`NavEngine.stopFigureMarks`, dial `stopBarUnmarked`): with one leg per
+  stop, the end of its leg, where the router's line arrives at it (the line cut at the stops,
+  `Route.legs`, else the lengths of `Route.legTimes` stretched onto the line); with neither, the
+  point of the line nearest its pin past the mark before, within `STOP_ON_LINE_M` (250 m), the
+  distance at which a router's line counts as passing a stop. Farther, the route may not go to the
+  stop at all (a reroute that could not fit the stops) and the figures are null. Each place lies
+  between the marks either side of it, and the bar moves on to the next stop past it; the cues and
+  the counting of stops keep the null mark. No place is given while the marks are held for a stops
+  edit (`marksHeldOn`): the route is still the old one, and its legs end at the old stops. The
   distance is along the line to its mark. The time is the engine's remaining time less
   `NavEngine.secondsBeyond(route, mark)` (the same per-maneuver pro-rating and traffic ratio as
   the whole trip, so it reaches zero at the mark), times the leg's own scale, times `etaScale`;
@@ -12365,6 +12374,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stepsByLengthCm` | 2 (`NavEngine.STEPS_BY_LENGTH_CM`) | 0.5 to 20 | remote+adb | `NavEngine.kt` | centimeters a pass farther from where the step lengths put a step must be nearer the step's point, per meter, to win |
 | `stepsByLengthSlack` | 0.5 (`NavEngine.STEPS_BY_LENGTH_SLACK`) | 0.05 to 1 | remote+adb | `NavEngine.kt` | steps whose lengths add up to farther than this share of the line's length from it are placed without them |
 | `stepsByNumber` | 1 | switch | remote+adb | `RouteRef.kt` | a direction names an Interstate or a named freeway by its number ("Merge onto I 80", 10.2, Drive chrome); 0 says its name |
+| `stopBarUnmarked` | 1 | switch | remote+adb | `NavEngine.kt` | a next stop with no mark on the route gives the drive bar its time and distance to the end of its leg, or to the nearest point of the line within 250 m (4.4, During a drive); 0 leaves the bar on the whole trip |
 | `stopDepartOnLine` | 1 | switch | remote+adb | `StopLegs.kt` | a leg after a stop departs on the road Google's line leaves on when the open router's leg starts on another road and turns onto it (4.4, Trips with stops on Google's line); 0 keeps the open router's departure |
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |

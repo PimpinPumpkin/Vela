@@ -1011,8 +1011,12 @@ time past the stop's mark (`NavSession.nextStop`, `NavEngine.secondsBeyond`), so
 add up. Google answers a trip through stops with a time per leg and the route keeps them
 (`Route.legTimes`), so a stop starts on its own leg's figure, traffic where it sits, and counts
 down to zero at the stop with the trip's own reckoning; a route without them is worked out over
-the maneuvers' own legs and traffic ratio the way the trip's is. Past the last stop, or when the
-next stop has no mark on the route, the bar shows the whole trip again.
+the maneuvers' own legs and traffic ratio the way the trip's is. A stop too far from the road for
+a mark (below), such as one in the middle of a mall or a park, is measured to the end of its leg,
+where the router's line arrives at it, or on a route without legs to the point of the line nearest
+its pin when that is within 250 m (`NavEngine.stopFigureMarks`, dial `stopBarUnmarked`). Only the
+bar's figures use that point; the stop is still reached as below. Past the last stop, or for a
+stop that cannot be placed either way, the bar shows the whole trip again.
 
 - A stop added during the drive goes last among the stops still ahead. The stops editor, which
   is open during a drive, drags it into place. Stops are added on the phone; the car screen has

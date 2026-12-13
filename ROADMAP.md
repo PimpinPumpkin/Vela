@@ -277,8 +277,6 @@ Small items, one pull request each.
 - A Takeout CSV import runs in the view model's scope and saves as it goes, with no Cancel and
   no foreground service, so a 2,000-row file is a quarter hour the process must survive. Run it
   through `downloadLaunch` with a Cancel on the status card.
-- A stop whose pin finds no mark on the route shows no time or distance on the drive bar (SPEC
-  4.4, `nextStop`).
 - On a trip with stops, Android Auto and the notification show the step after the stop while the
   phone's turn card shows the stop (`stopFirst`).
 - A trip with stops gets no avoiding route without Google or a downloaded region (#878).
@@ -655,6 +653,12 @@ Each says what a check would look at. Take one off the list when it has been see
   on an emulator. Check on a drive with a stop and the way back on the same streets: the turn card
   and the voice on the way out, at the stop and at the junctions on the way back, and the car
   screen.
+- A stop too far from the road for a mark gives the drive bar its time and distance to the end of
+  its leg, or to the nearest point of the line within 250 m (SPEC 4.4, `stopFigureMarks`, dial
+  `stopBarUnmarked`): unit tests only. Check on a drive with a stop pinned in the middle of a mall
+  or a park, more than 150 m from the road: "To <stop>" with figures from the start, counting
+  down to where the route reaches it, then the next stop or the whole trip once past it, and the
+  same figures on the notification and Android Auto.
 
 #### The drive's map
 

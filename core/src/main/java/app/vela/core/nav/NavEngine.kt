@@ -2626,6 +2626,58 @@ object NavEngine {
      *  ([stopMarks]); off, the nearest pass of the whole line. */
     fun stopMarksByLeg(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stopMarksByLeg", 1.0) >= 0.5
 
+    /**
+     * [marks] ([stopMarks]) with a place on [route] for each stop that has no mark, for the drive
+     * bar's figures only ([NavSession.nextStop]); the cues and the counting of stops keep [marks].
+     * A pin farther than [STOP_ON_ROUTE_M] from the line (the middle of a mall or a park) gets no
+     * mark, though the router was asked through it and its line goes there. With one leg per stop
+     * the place is the end of the stop's leg, where the router's line arrives at it: the line cut
+     * at the stops ([Route.legs], `StopLegs`), else the router's leg lengths ([Route.legTimes])
+     * stretched onto the line, as [legEndingAt] reads them. Without, it is the point of the line
+     * nearest the pin past the mark before, when that is within `RouteGeometry.STOP_ON_LINE_M`
+     * (250 m), the distance at which a router's line counts as passing a stop
+     * (`RouteGeometry.stopsOnLine`). Farther, the route may not go to the stop at all (a reroute
+     * that could not fit the stops) and it stays without a place. Each place lies between the
+     * marks either side of it.
+     */
+    fun stopFigureMarks(route: Route, stops: List<LatLng>, marks: List<Double?>): List<Double?> {
+        if (marks.size != stops.size || marks.none { it == null } || route.polyline.size < 2) return marks
+        figureCache?.let { if (it.route === route && it.marks === marks && it.stops == stops) return it.out }
+        val cum = geomFor(route).cum
+        val total = cum.last()
+        val n = stops.size
+        val lengths = route.legs.takeIf { it.size == n + 1 }?.map { it.distanceMeters }?.takeIf { it.sum() > 0.0 }
+            ?: route.legTimes.takeIf { it.size == n + 1 }?.map { it.distanceMeters }?.takeIf { it.sum() > 0.0 }
+        val ends = lengths?.let { ls ->
+            val k = total / ls.sum()
+            var at = 0.0
+            DoubleArray(n) { i -> at += ls[i] * k; at }
+        }
+        val out = marks.toMutableList()
+        var before = 0.0
+        for (i in 0 until n) {
+            val m = marks[i]
+            if (m != null) { before = maxOf(before, m); continue }
+            val after = maxOf(before, (i + 1 until n).firstNotNullOfOrNull { marks[it] } ?: total)
+            val place = if (ends != null) ends[i] else {
+                val (along, off) = projectAlong(route.polyline, cum, stops[i], before + 0.5, after)
+                along.takeIf { off <= app.vela.core.data.RouteGeometry.STOP_ON_LINE_M }
+            }
+            if (place != null) {
+                out[i] = place.coerceIn(before, after)
+                before = out[i]!!
+            }
+        }
+        return out.also { figureCache = FigureMarks(route, marks, stops, it) }
+    }
+
+    private class FigureMarks(val route: Route, val marks: List<Double?>, val stops: List<LatLng>, val out: List<Double?>)
+    @Volatile private var figureCache: FigureMarks? = null
+
+    /** Switch `stopBarUnmarked`, on: the drive bar gives a stop with no mark its figures from
+     *  [stopFigureMarks]; off, such a stop leaves the bar on the whole trip. */
+    fun stopBarUnmarked(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("stopBarUnmarked", 1.0) >= 0.5
+
     /** How many of the stops the drive has passed at [traveledM], counting on from [from] ([marks]
      *  from [stopMarks], [tolM] the arrival tolerance). A stop with no mark is not on this route: it
      *  counts as passed only once a LATER stop with a mark is passed, so it never blocks the cues

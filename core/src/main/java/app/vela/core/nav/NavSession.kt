@@ -85,8 +85,9 @@ class NavSession @Inject constructor(
     }
 
     /** Distance and time to the next stop ([NavSession.nextStop]), the time carrying the same
-     *  live-traffic calibration as the whole trip's, and the stop's mark: [atM] meters along the
-     *  route's line, where the leg being driven ends (the turn arrows stop there). */
+     *  live-traffic calibration as the whole trip's, and the stop's mark (its place from
+     *  [NavEngine.stopFigureMarks] when it has none): [atM] meters along the route's line, where
+     *  the leg being driven ends (the turn arrows stop there). */
     data class NextStop(val label: String, val distanceM: Double, val seconds: Double, val atM: Double = Double.POSITIVE_INFINITY)
 
     private val _state = MutableStateFlow(State())
@@ -405,6 +406,8 @@ class NavSession @Inject constructor(
             this.stopMarks = NavEngine.stopMarks(route, stops.map { it.location })
             this.passedStops = 0
             this.planRoute = route
+            // Measured on this route just now: nothing is held for a stops edit.
+            marksHeldOn = null
             markedPins.clear()
         }
         logRouteFigures("start", route)
@@ -912,7 +915,7 @@ class NavSession @Inject constructor(
         // The figures to the next stop, measured on this fix's progress. Only while the marks were
         // measured on this very route (planRoute): against another route they mean nothing.
         val scale = etaScale
-        val toStop = synchronized(stopLock) { if (route === planRoute) nextStop(route, stops, stopMarks, passedStops, next, scale) else null }
+        val toStop = synchronized(stopLock) { if (route === planRoute) nextStop(route, stops, stopMarks, passedStops, next, scale, planRoute !== marksHeldOn) else null }
         // Off the route with no signal and no way back planned: where the route is, for the banner.
         // Cleared by a real return to the line, not by the off-route latch a failed reroute lets
         // go so it can ask again.
@@ -1082,7 +1085,7 @@ class NavSession @Inject constructor(
      *  is the plan the marks were measured on. */
     private fun seededNextStop(route: Route, tripSeconds: Double): NextStop? = synchronized(stopLock) {
         logRouteFigures("swap", route)
-        if (route === planRoute) nextStop(route, stops, stopMarks, passedStops, seedNav(route, tripSeconds)) else null
+        if (route === planRoute) nextStop(route, stops, stopMarks, passedStops, seedNav(route, tripSeconds), placeUnmarked = planRoute !== marksHeldOn) else null
     }
 
     /** Counts and seconds only, for a test on a phone: the figures the bar shows come from these.
@@ -2874,15 +2877,25 @@ class NavSession @Inject constructor(
          * trip through stops does, starts the countdown at that leg's figure instead of the trip's
          * even share), and it takes the live calibration [etaScale] the whole trip's published time
          * carries. Neither figure can exceed the whole trip's.
+         *
+         * A stop with no mark is measured to its place from [NavEngine.stopFigureMarks] (the end of
+         * its leg, or the nearest point of the line), and the bar moves on past it there. Not when
+         * [placeUnmarked] is false: the marks are held for a stops edit whose route has not landed,
+         * and [route] is the old one, whose legs end at the old stops.
          */
-        fun nextStop(route: Route, stops: List<NavStop>, marks: List<Double?>, passed: Int, nav: NavState, etaScale: Double = 1.0): NextStop? {
-            val i = nextStopIndex(stops.map { it.silent }, marks, passed, nav.traveledM)
+        fun nextStop(
+            route: Route, stops: List<NavStop>, marks: List<Double?>, passed: Int, nav: NavState, etaScale: Double = 1.0,
+            placeUnmarked: Boolean = true,
+        ): NextStop? {
+            val shown = if (placeUnmarked && marks.any { it == null } && NavEngine.stopBarUnmarked())
+                NavEngine.stopFigureMarks(route, stops.map { it.location }, marks) else marks
+            val i = nextStopIndex(stops.map { it.silent }, shown, passed, nav.traveledM)
             if (i < 0) return null
-            val mark = marks[i] ?: return null
+            val mark = shown[i] ?: return null
             val tripS = nav.remainingDuration * etaScale
             // The stop's leg starts at the stop before it that has a mark (a silent via is one
             // too), or at the route's start.
-            val legStart = (0 until i).mapNotNull { marks[it] }.lastOrNull() ?: 0.0
+            val legStart = (0 until i).mapNotNull { shown[it] }.lastOrNull() ?: 0.0
             val toMark = nav.remainingDuration - NavEngine.secondsBeyond(route, mark)
             return NextStop(
                 label = stops[i].label,
