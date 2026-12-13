@@ -13,28 +13,28 @@ class AutoUpdateTest {
     private val now = 100 * day
 
     @Test fun aPatchFromTheInstalledRevisionIsTakenOnAnyNetwork() {
-        assertEquals(Step.PATCH, AutoUpdate.step(20261101, 20261128, 20261101, unmetered = true))
-        assertEquals(Step.PATCH, AutoUpdate.step(20261101, 20261128, 20261101, unmetered = false))
+        assertEquals(Step.PATCH, AutoUpdate.step(20261101, 20261128, 20261101, wholeOk = true))
+        assertEquals(Step.PATCH, AutoUpdate.step(20261101, 20261128, 20261101, wholeOk = false))
     }
 
     @Test fun noPatchOnAnUnmeteredNetworkDownloadsTheWholeFile() {
-        assertEquals(Step.WHOLE, AutoUpdate.step(20261101, 20261128, null, unmetered = true))
+        assertEquals(Step.WHOLE, AutoUpdate.step(20261101, 20261128, null, wholeOk = true))
     }
 
     @Test fun noPatchOnAMeteredNetworkWaitsForWifi() {
-        assertEquals(Step.WAIT_FOR_WIFI, AutoUpdate.step(20261101, 20261128, null, unmetered = false))
+        assertEquals(Step.WAIT_FOR_WIFI, AutoUpdate.step(20261101, 20261128, null, wholeOk = false))
     }
 
     @Test fun aPatchFromAnotherRevisionCountsAsNoPatch() {
         // Two bakes behind: the published patch starts from the bake in between.
-        assertEquals(Step.WHOLE, AutoUpdate.step(20261001, 20261128, 20261101, unmetered = true))
-        assertEquals(Step.WAIT_FOR_WIFI, AutoUpdate.step(20261001, 20261128, 20261101, unmetered = false))
+        assertEquals(Step.WHOLE, AutoUpdate.step(20261001, 20261128, 20261101, wholeOk = true))
+        assertEquals(Step.WAIT_FOR_WIFI, AutoUpdate.step(20261001, 20261128, 20261101, wholeOk = false))
     }
 
     @Test fun anUpToDateFileIsLeftAlone() {
-        assertEquals(Step.NONE, AutoUpdate.step(20261128, 20261128, null, unmetered = true))
-        assertEquals(Step.NONE, AutoUpdate.step(20261128, 20261128, 20261101, unmetered = true))
-        assertEquals(Step.NONE, AutoUpdate.step(20261128, 20261101, null, unmetered = true))
+        assertEquals(Step.NONE, AutoUpdate.step(20261128, 20261128, null, wholeOk = true))
+        assertEquals(Step.NONE, AutoUpdate.step(20261128, 20261128, 20261101, wholeOk = true))
+        assertEquals(Step.NONE, AutoUpdate.step(20261128, 20261101, null, wholeOk = true))
     }
 
     @Test fun aFailedWholeDownloadWaitsADayThenLongerUpToAWeek() {

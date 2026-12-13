@@ -2800,9 +2800,9 @@ class MapViewModel @Inject constructor(
     private var offlineLatchJob: Job? = null
 
     private var lastValidated: Boolean? = null
-    /** The default network was unmetered at the last callback: Wi-Fi taking over from mobile data
-     *  changes this without the network ever losing its validation. */
-    private var lastUnmetered: Boolean? = null
+    /** The default network allowed whole region files at the last callback: Wi-Fi taking over
+     *  from mobile data changes this without the network ever losing its validation. */
+    private var lastWholeOk: Boolean? = null
     /** The default network the system last handed the callback. getActiveNetwork() answers null
      *  while the app's network access is BLOCKED (backgrounding, doze, app standby) even though the
      *  phone is online, which latched "offline" and stuck there (user 2026-10-03). */
@@ -2831,12 +2831,12 @@ class MapViewModel @Inject constructor(
                 refreshBasemapArchive()
                 if (validated) viewModelScope.launch { delay(AUTO_PATCH_NET_DELAY_MS); maybeAutoPatch("network") }
             }
-            // Wi-Fi joining while mobile data stays up: a file left for Wi-Fi goes now.
-            val unmetered = app.vela.ui.RegionUpdates.unmeteredNow(appContext)
-            if (unmetered != lastUnmetered) {
-                val was = lastUnmetered
-                lastUnmetered = unmetered
-                if (unmetered && was == false && validated && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)) {
+            // Wi-Fi joining while mobile data stays up: a file left waiting goes now.
+            val wholeOk = app.vela.ui.RegionUpdates.allowedNow(appContext).whole
+            if (wholeOk != lastWholeOk) {
+                val was = lastWholeOk
+                lastWholeOk = wholeOk
+                if (wholeOk && was == false && validated && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)) {
                     viewModelScope.launch { delay(AUTO_PATCH_NET_DELAY_MS); maybeAutoPatch("wifi") }
                 }
             }
@@ -8575,19 +8575,25 @@ class MapViewModel @Inject constructor(
         val download: suspend () -> Boolean,
     )
 
+    /** A change to Update downloaded regions may open networks the pass skipped: try one now. */
+    fun regionUpdateSettingChanged() {
+        viewModelScope.launch { delay(AUTO_PATCH_SETTING_DELAY_MS); maybeAutoPatch("setting") }
+    }
+
     /** One automatic pass: at start, every [AUTO_PATCH_POLL_MS] while the process lives (a head
      *  unit never restarts the app), and when a validated network appears. The daily gate is
      *  stamped only after the manifests were actually read, so a pass on a dead link retries. A
-     *  pass that left a whole file for Wi-Fi lets the next pass on an unmetered network through. */
+     *  pass that left a whole file waiting lets the next pass on a network that allows it through. */
     private fun maybeAutoPatch(reason: String) {
         if (autoPatchJob?.isActive == true) return
         autoPatchJob = viewModelScope.launch {
             val updates = app.vela.ui.RegionUpdates
             val auto = app.vela.ui.AutoUpdate
-            if (!updates.allowedNow(appContext) || !isValidated() || _state.value.navigating || regionWorkBusy()) return@launch
-            val unmetered = updates.unmeteredNow(appContext)
+            val net = updates.allowedNow(appContext)
+            if (!net.pass || !isValidated() || _state.value.navigating || regionWorkBusy()) return@launch
+            val wholeOk = net.whole
             val now = System.currentTimeMillis()
-            val owed = unmetered && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)
+            val owed = wholeOk && settingsPrefs.getBoolean(KEY_AUTO_WHOLE_OWED, false)
             if (now - settingsPrefs.getLong(KEY_AUTO_PATCH_AT, 0L) < AUTO_PATCH_EVERY_MS && !owed) return@launch
             val note: (String) -> Unit = { line ->
                 updates.lastResult.value = line
@@ -8596,8 +8602,8 @@ class MapViewModel @Inject constructor(
             }
             val links = app.vela.core.config.VelaLinks
             // The step for a file no patch fits: WHOLE, WAIT_FOR_WIFI or HELD.
-            fun whole(key: String, have: Int, rev: Int) = auto.step(have, rev, null, unmetered, updates.tries(appContext, key), now)
-            fun patchFits(have: Int, rev: Int, from: Int?) = auto.step(have, rev, from, unmetered) == app.vela.ui.AutoUpdate.Step.PATCH
+            fun whole(key: String, have: Int, rev: Int) = auto.step(have, rev, null, wholeOk, updates.tries(appContext, key), now)
+            fun patchFits(have: Int, rev: Int, from: Int?) = auto.step(have, rev, from, wholeOk) == app.vela.ui.AutoUpdate.Step.PATCH
             var read = false
             // A manifest that could not be read leaves the daily gate open, so the next pass checks it.
             var missed = false
@@ -8729,7 +8735,7 @@ class MapViewModel @Inject constructor(
                             app.vela.ui.AutoUpdate.Step.WAIT_FOR_WIFI -> owedNow = true
                             app.vela.ui.AutoUpdate.Step.WHOLE -> {
                                 // The phone may have left Wi-Fi while the patches ran.
-                                if (!updates.unmeteredNow(appContext)) { owedNow = true; continue }
+                                if (!updates.allowedNow(appContext).whole) { owedNow = true; continue }
                                 val free = app.vela.offline.StorageLocation.root(appContext).usableSpace
                                 if (!auto.hasRoom(free, item.needMb)) {
                                     note("${item.key}: not enough free space for ${"%.0f".format(item.needMb)} MB")
@@ -12413,6 +12419,8 @@ class MapViewModel @Inject constructor(
         const val KEY_AUTO_PATCH_AT = "region_autopatch_at"
         /** Set when a pass left a whole file for Wi-Fi: the next pass on Wi-Fi skips the 20 h gate. */
         const val KEY_AUTO_WHOLE_OWED = "region_autowhole_owed"
+        /** From a change to Update downloaded regions to the pass it starts. */
+        const val AUTO_PATCH_SETTING_DELAY_MS = 3_000L
         const val TRANSIT_LINES_MIN_ZOOM = 8.0   // colored rail lines: trains from here
         const val TRANSIT_LINES_METRO_ZOOM = 10.5 // and subway, tram and light rail from here
         /** Transit line grid cells, degrees: ~5 km at subway level, ~50 km for rail only. */

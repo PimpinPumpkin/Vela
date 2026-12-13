@@ -350,15 +350,17 @@ the app restarts. [SPEC 7.3](../../SPEC.md#archive-patches) has the format.
 
 Update downloaded regions sets what happens unasked: Never on its own, On Wi-Fi (the
 default), or On Wi-Fi and mobile data, where "Wi-Fi" means a network the system calls
-unmetered. On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours by
+unmetered. An Android phone's hotspot tells the devices on it that it is metered, so a car stereo
+on one never updated on "On Wi-Fi". "Include metered Wi-Fi", under that choice, counts any Wi-Fi.
+On an automatic setting `maybeAutoPatch` runs a minute after start, every 3 hours by
 the clock (a car stereo's sleep does not stop it), when a working network appears, when Wi-Fi joins
-while a file waits for it, and 30 seconds after a drive ends, at most once in 20 hours, and
+while a whole file waits, 30 seconds after a drive ends and when the setting changes, at most once in 20 hours, and
 skips a drive in progress. It brings every installed places archive, basemap archive, place pack
 and routing file with a newer bake up to date, fetches any places or basemap archive a region
 should have and lacks, and pulls newer grid cells. A routing file installed before revisions
 were recorded counts as older than any bake. A file takes its patch when one fits.
-Otherwise it downloads whole, the same way Update does, and only on Wi-Fi: on mobile data the
-file waits for the next pass on Wi-Fi. A bake publishes no patch over a third of the archive,
+Otherwise it downloads whole, the same way Update does, on any network the setting allows,
+except a metered one under Data Saver or a satellite link, where the file waits for a later pass. A bake publishes no patch over a third of the archive,
 which a rebake after a change to the bake script usually is. A whole download needs 1.3 times
 the file's size free, shows the download card with its Cancel, and after a failure is tried
 again a day later, then 2, 4 and at most 7 days apart until a newer bake comes out. Under the

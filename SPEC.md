@@ -8623,13 +8623,23 @@ version 2).
 #### Automatic updates
 
 `app.vela.ui.RegionUpdates`, pref `region_update_mode`: `off`, `wifi` (default) or `mobile`.
-`wifi` means an unmetered network as the system reports it (`unmeteredNow`).
+`RegionUpdates.allows` decides from the active network whether a pass runs and whether whole
+files may download in it:
+
+- `wifi` runs on an unmetered network as the system reports it. With "Include metered Wi-Fi"
+  (pref `region_update_metered_wifi`, off by default, shown under `wifi`) it also runs on a Wi-Fi
+  network the system marks metered. An Android phone's hotspot tells the devices on it that it is
+  metered, so a car stereo on one counts as metered.
+- `mobile` runs on any network.
+- Whole files wait on a metered network while Data Saver is on, and on a bandwidth-constrained
+  link such as satellite (`ConstrainedNetwork`). The pass still takes patches there.
 
 `maybeAutoPatch` runs `AUTO_PATCH_DELAY_MS` (1 min) after start, every `AUTO_PATCH_POLL_MS`
 (3 h) by the wall clock, checked each minute (a delay counts uptime, which stops while a head unit
 sleeps with the car off), `AUTO_PATCH_NET_DELAY_MS` (15 s) after a validated network appears or
-after the network turns unmetered while a whole file waits for Wi-Fi (Wi-Fi joining with mobile
-data still up), and `AUTO_PATCH_DRIVE_END_DELAY_MS` (30 s) after a drive ends. It works at most
+after the network starts allowing whole files while one waits (Wi-Fi joining with mobile data
+still up), `AUTO_PATCH_DRIVE_END_DELAY_MS` (30 s) after a drive ends, and
+`AUTO_PATCH_SETTING_DELAY_MS` (3 s) after the setting or its metered Wi-Fi switch changes. It works at most
 once per `AUTO_PATCH_EVERY_MS` (20 h; stamp `region_autopatch_at`, written only after the places,
 basemap and pack manifests were all read), never during a drive, and not while a region download, update or storage
 move runs. It takes every installed places archive, basemap archive, place pack and routing
@@ -8643,8 +8653,8 @@ places only with that setting on), and pulls installed grid cells with a newer r
   allows.
 - With no such patch, or one that does not apply, the whole file downloads through the Update
   button's own path (`wholeArchive`, `downloadPoiPack`, `replaceRoutingFile`) over the installed
-  copy, on an unmetered network only. On `mobile` over mobile data the file waits: the pass sets
-  `region_autowhole_owed`, and the next pass on an unmetered network skips the 20 h gate.
+  copy, on a network that allows whole files. Elsewhere the file waits: the pass sets
+  `region_autowhole_owed`, and the next pass on a network that allows it skips the 20 h gate.
 - A whole download needs free space of `ROOM_FACTOR` (1.3) times the file's installed size in
   the storage folder, or it waits for a later pass.
 - After a failed or canceled whole download of one rev, the next automatic try waits 1 day,

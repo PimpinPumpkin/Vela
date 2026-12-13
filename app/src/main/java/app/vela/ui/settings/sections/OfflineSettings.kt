@@ -107,7 +107,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         )
         GroupDivider()
         // What a rebaked region does on its own (RegionUpdates): on an automatic setting a published
-        // patch applies once a day, and a file with no patch downloads whole on Wi-Fi only.
+        // patch applies once a day, and a file with no patch downloads whole, on the setting's networks.
         Text(
             stringResource(R.string.settings_region_updates),
             style = MaterialTheme.typography.titleMedium,
@@ -121,7 +121,16 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             SelectableRow(
                 label = stringResource(label),
                 selected = app.vela.ui.RegionUpdates.mode.value == m,
-                onClick = { app.vela.ui.RegionUpdates.set(context, m) },
+                onClick = { app.vela.ui.RegionUpdates.set(context, m); vm.regionUpdateSettingChanged() },
+            )
+        }
+        // A phone's hotspot reads as metered, so "On Wi-Fi" never ran on one without this.
+        if (app.vela.ui.RegionUpdates.mode.value == app.vela.ui.RegionUpdates.Mode.WIFI) {
+            ToggleRow(
+                label = stringResource(R.string.settings_region_updates_metered_wifi),
+                checked = app.vela.ui.RegionUpdates.meteredWifi.value,
+                onCheckedChange = { app.vela.ui.RegionUpdates.setMeteredWifi(context, it); vm.regionUpdateSettingChanged() },
+                hint = stringResource(R.string.settings_region_updates_metered_wifi_hint),
             )
         }
         // Every region with an update in one go, the rows' Update in turn (issue #801).

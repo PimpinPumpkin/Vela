@@ -390,9 +390,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   traffic, and keeps its estimate. With signal again it takes fresh traffic at once.
 - A drive on an offline route switches to Google's route with live traffic once the signal is
   back, on other roads too, with a chime and "Route updated with live traffic".
-- "Update downloaded regions" keeps downloaded regions current on Wi-Fi (the default), with small
-  updates on mobile data too, or never by itself. A file with no small update downloads whole, on
-  Wi-Fi only. A region with an update says how much it downloads, so a small update reads as
+- "Update downloaded regions" keeps downloaded regions current on Wi-Fi (the default), on Wi-Fi
+  and mobile data, or never by itself. "Include metered Wi-Fi" lets "On Wi-Fi" use a phone's
+  hotspot. A file with no small update downloads whole, except under Data Saver on mobile data. A region with an update says how much it downloads, so a small update reads as
   small. An "Update all" button does every region with an update in turn. Each installed region
   says when it was last updated.
 - "Store downloaded regions on" moves offline data to an SD card or back.

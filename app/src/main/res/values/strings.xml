@@ -201,6 +201,8 @@
     <string name="settings_region_updates_off">Never on its own</string>
     <string name="settings_region_updates_wifi">On Wi-Fi</string>
     <string name="settings_region_updates_mobile">On Wi-Fi and mobile data</string>
+    <string name="settings_region_updates_metered_wifi">Include metered Wi-Fi</string>
+    <string name="settings_region_updates_metered_wifi_hint">Also update on Wi-Fi marked as metered, like a phone\'s hotspot.</string>
     <string name="settings_offline_places_with_downloads">Include places with downloads</string>
     <string name="settings_offline_route_strip">Save the map along the route</string>
     <string name="settings_offline_route_strip_hint">A drive that starts with signal saves the map along its route, so it still shows without one. The map server gets the route\'s tiles all at once.</string>
