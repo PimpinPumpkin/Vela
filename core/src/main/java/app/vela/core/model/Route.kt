@@ -389,6 +389,11 @@ data class Route(
      *  telling where Google's directions have no step (`HybridRoute.stitch`). Empty for every
      *  other router. */
     val stepPoints: List<LatLng> = emptyList(),
+    /** Google's side of the road for the end of each of its legs, the last one the destination
+     *  (read by `DirectionsParser`): "left", "right", "" where Google's reply gives no side, or null
+     *  where the reply lacks the leg's end block. The arrival says Google's side
+     *  (`NavEngine.withArrivalSide`). Empty for every other router. */
+    val googleLegSides: List<String?> = emptyList(),
     /** The posted limits along [polyline], when the router read them from its own data (the
      *  on-device obf router). Empty for every other source: the drive samples those ahead of the
      *  car instead ([app.vela.core.nav.LimitDrops.sample]). */

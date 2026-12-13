@@ -522,6 +522,7 @@ them one at a time.
 | `start`, `end` | `summary[7][3][2]`, `summary[7][3][3]` | `[_, _, lat, lng]` |
 | `summaryText` | `summary[1]` | |
 | `spans` | `route[3][5][0]` | `[level, startMeters, lengthMeters]`, congested stretches only |
+| `legEnd`, `legEndSide` | `leg[4]`, `legEnd[3][0][15]` | a leg's end block, its address first, and in it the code of the destination's side: 1 left, 2 right, beside "Destination will be on the left" in the reply's language. A block with no side has null at `[3]` (`DirectionsParser.legSides`, `Route.googleLegSides`; 4.6, Guidance). The live health probe's `directions-arrive-side` asks a Davis fixture trip and fails when no route carries a side |
 | `advisories` | `summary[9]` | the route's notes, each `[1, text, ..., [_, _, _, _, [[iconUrl, ...], ...]]]`; null with none. A note whose icon is `.../directions/advisory/svg/toll2.svg` ("This route has tolls.") sets `Route.tolls` `MAY_HAVE_TOLLS` (`DirectionsParser.tolled`, read by the icon so any language works). The live health probe's `directions-tolls` asks a Wilmington, DE to Baltimore trip and fails when no route carries it |
 
 Steps are `<step maneuver='..' meters='..'>` markup strings under the route node. The
@@ -3557,6 +3558,14 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   the same way: for a point on the road it said the side the house is on. With neither, or an
   arrive step that has a side, the route is left as it was. OSRM (`MINIMAL_RELATIVE_DISTANCE`)
   and Valhalla (`street_side_tolerance`) use the same 5 m.
+- A route from Google's answer says Google's side, before every rule here and below: the last
+  leg's code from its end block (3.4, `legEndSide`; `Route.googleLegSides`, which a rejoined route
+  takes from the old route) goes on the arrive step, and where Google gives no side the step says
+  none. A leg without the end block is no word from Google, and the rules decide as for the other
+  routers. The pin, the address, the ahead cone and the driveway rule stand for routes from the
+  open routers, offline and Google-free. Of two Davis fixture trips asked on 2026-12-12, one had a
+  side on both of its routes (right on one, left on the other) and the other none. Dial
+  `googleArriveSide` (on) turns it off.
 - A destination pin more than `SIDE_MIN_OFF_M` past the end of the line and within
   `ARRIVE_AHEAD_DEG` (35 degrees) of straight on has no side (`NavEngine.aheadAngle`): the car
   drives toward it, so the approach says "You will arrive at your destination" and the arrival
@@ -5598,7 +5607,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   map, as when the drive is ended on the phone.
 - `RD` carries the route's provenance flags and source name, then `named=KofN` (how many of
   its lefts, rights and U-turns name a road or a number; ramps, exits, merges, forks and
-  roundabouts are not counted, since a sign names them) and `Route.made`, how the steps were put
+  roundabouts are not counted, since a sign names them), `gSide=` with Google's side for the
+  destination (`left`, `right` or `none`; absent on a route with no word from Google) and
+  `Route.made`, how the steps were put
   together:
   the open route's source and step count, the stretches where Google's line left it and their
   meters, how many were matched, named from tiles or left bare, the naming time, `namingLate`
@@ -12126,6 +12137,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `fixLead` | 1 | switch | remote+adb | `VelaMapView.kt` | carries each fix forward by its age along its course (`FixAge`); 0 takes it as it is |
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
+| `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |
 | `googleKeepSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a keep or slight turn of Google's off onto another road needs a step where the line does not bend, in the exit's window (4.2, Stretches); 0 counts only Google's turns that bend 45 degrees |
 | `googleLatinAfterM` | 40 (`GoogleLatinNames.AFTER_M`) | 0 to 150 | remote+adb | `NamingDials.kt` | meters after a step along the line that Google's step naming its street in Latin letters may sit and still give it its Latin name (4.2, LineNamer) |
 | `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer); also the end of the departure's stretch left out for the same reason |

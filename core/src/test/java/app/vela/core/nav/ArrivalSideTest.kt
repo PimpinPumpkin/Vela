@@ -301,4 +301,28 @@ class ArrivalSideTest {
         TuneOverride.reader = { key -> if (key == "arriveAheadDeg") 0.0 else null }
         assertEquals("right", NavEngine.withArrivalSide(intoLot(60.0), pt(320.0, 150.0)).maneuvers.last().side)
     }
+
+    @Test fun `a route from Google's answer says Google's side over the pin's`() {
+        // The pin is north of the eastbound end (left); Google says right.
+        val g = route().copy(googleLegSides = listOf("right"))
+        val r = NavEngine.withArrivalSide(g, pt(400.0, 30.0))
+        assertEquals("right", r.maneuvers.last().side)
+        assertEquals("Your destination is on the right", said(r).last())
+        // Google gives no side: none is said, whatever the pin.
+        assertNull(NavEngine.withArrivalSide(route(side = "left").copy(googleLegSides = listOf("")), pt(400.0, 30.0)).maneuvers.last().side)
+        // A reply without the leg's end block, and other routers, read the pin.
+        assertEquals("left", NavEngine.withArrivalSide(route().copy(googleLegSides = listOf(null)), pt(400.0, 30.0)).maneuvers.last().side)
+        assertEquals("left", NavEngine.withArrivalSide(route(), pt(400.0, 30.0)).maneuvers.last().side)
+    }
+
+    @Test fun `with googleArriveSide off the pin decides again`() {
+        TuneOverride.reader = { key -> if (key == "googleArriveSide") 0.0 else null }
+        val g = route().copy(googleLegSides = listOf("right"))
+        assertEquals("left", NavEngine.withArrivalSide(g, pt(400.0, 30.0)).maneuvers.last().side)
+    }
+
+    @Test fun `the last leg's side is the destination's`() {
+        val g = route().copy(googleLegSides = listOf("left", "right"))
+        assertEquals("right", NavEngine.withArrivalSide(g, pt(400.0, 30.0)).maneuvers.last().side)
+    }
 }

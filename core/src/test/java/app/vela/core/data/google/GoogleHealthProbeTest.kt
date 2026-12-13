@@ -143,6 +143,17 @@ class GoogleHealthProbeTest {
             "$tolled of ${routes.size} routes marked as tolled"
         }
 
+        check("directions-arrive-side", results) {
+            // Google's side for the destination (DirectionsParser.legSides): a pin beside a street in
+            // downtown Davis had a side on every route on 2026-12-12, so none means the field moved.
+            val to = LatLng(38.5480, -121.7445)
+            val url = "${cal.directionsEndpoint}&pb=${enc(DirectionsPb.build(davis, to, TravelMode.DRIVE, cal.directionsPb))}"
+            val routes = DirectionsParser.parse(GoogleResponse.parse(get(cal, url)), cal.directionsPaths)
+            val sided = routes.count { it.googleLegSides.lastOrNull() in setOf("left", "right") }
+            check(sided > 0) { "no route of ${routes.size} carries a destination side" }
+            "$sided of ${routes.size} routes say a side"
+        }
+
         check("directions-avoid-highways", results) {
             val url = "${cal.directionsEndpoint}&pb=${enc(DirectionsPb.build(davis, sacramento, TravelMode.DRIVE, cal.directionsPb, avoidHighways = true))}"
             val top = DirectionsParser.parse(GoogleResponse.parse(get(cal, url)), cal.directionsPaths).firstOrNull() ?: error("no routes")

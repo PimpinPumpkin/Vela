@@ -301,8 +301,9 @@ Wording rules that live in the routers and are heard here:
 
 - The destination gets one line at the near distance, as each stop does (see Stops below), and one
   on arriving. Both say its side, "Your destination will be on the right", then "Your destination
-  is on the right". The side comes from the router or, when the router gives none, from where the
-  destination's pin sits against the end of the line. A pin on the line itself, such as a point
+  is on the right". On a route from Google's answer the side is Google's, and where Google gives
+  none, none is said. On other routes the side comes from the router or, when the router gives
+  none, from where the destination's pin sits against the end of the line. A pin on the line itself, such as a point
   dropped on the road, gives no side, so the house its address lookup matched is read instead, as
   Google reads an address's own house. With neither, the approach says "You will arrive at your
   destination" and the arrival is "You have arrived". On a drive a destination within 150 m of the

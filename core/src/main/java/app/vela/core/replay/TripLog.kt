@@ -20,7 +20,7 @@ import app.vela.core.nav.NavReplay
  * - `RP,<encoded-polyline>` — the navigated route's blue line (optional)
  * - `RD,<distanceM>,<durationS>,<durationInTrafficS?>,<reason>,<flags>` — route totals; reason
  *   (start/start-replan/reroute/faster/heal/stop-added) and flags (provisional;abbreviated;offline;standIn;traffic;
- *   source=X;steps=N;named=KofN, then how the steps were made, [Route.made]) are appended fields,
+ *   source=X;steps=N;named=KofN;gSide=left|right|none, then how the steps were made, [Route.made]) are appended fields,
  *   absent on older trips
  * - `M,<type>,<lat>,<lng>,<distanceM>,<instruction>`: one per maneuver (instruction last; may hold
  *   commas), then tab-separated: the road entered, its ref, the step's seconds, and from 2026-12-06
@@ -180,6 +180,8 @@ object TripLog {
             add("named=${route.namedTurns}of${route.turns}")
             // A trip through stops whose router timed each leg: the stop figures were its own.
             if (route.legTimes.size >= 2) add("legs=${route.legTimes.size}")
+            // Google's side for the destination, "none" where its reply gave none.
+            route.googleLegSides.lastOrNull()?.let { add("gSide=" + it.ifEmpty { "none" }) }
             route.made.split(';').filter { it.isNotBlank() }.forEach { add(it.replace(',', ' ').replace('\n', ' ')) }
         }.joinToString(";")
         append("RD,${route.distanceMeters},${route.durationSeconds},${route.durationInTrafficSeconds ?: ""},$reason,$flags\n")

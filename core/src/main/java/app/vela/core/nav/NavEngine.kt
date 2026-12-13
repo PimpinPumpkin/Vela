@@ -1875,11 +1875,17 @@ object NavEngine {
      * [SIDE_SPAN_M], as [stopSide] reads a stop, and the step's words say it too. A pin on the line
      * says nothing of a side: then [addressAt], where the pin's looked-up address stands
      * (`Place.addressAt`), is read the same way, as Google reads an address's own house. A route
-     * with a side, or with neither telling, comes back as it was.
+     * with a side, or with neither telling, comes back as it was. A route from Google's answer says
+     * Google's side, or none where Google gives none ([googleArriveSide]); everything above is for
+     * the other routers, offline and Google-free.
      */
     fun withArrivalSide(route: Route, dest: LatLng?, addressAt: LatLng? = null): Route {
         val last = route.maneuvers.lastOrNull() ?: return route
         if (last.type != ManeuverType.ARRIVE || route.legs.isEmpty()) return route
+        googleArriveSide(route)?.let { g ->
+            val side = g.ifEmpty { null }
+            return if (side == last.side) route else arriveSaying(route, side)
+        }
         // A destination mostly straight on past the end of the line (a store across its parking
         // lot, a house at the end of the road) is ahead, whichever side the router gave.
         // A side the router read against this very line stands unless the pin is clearly straight
@@ -1896,6 +1902,14 @@ object NavEngine {
         val said = side.takeUnless { drivewaySideContradicts(route, it) }
         if (said == last.side) return route
         return arriveSaying(route, said)
+    }
+
+    /** Google's side for [route]'s end: "left", "right", "" for none, or null when the route has no
+     *  word from Google on it (another router, a reply without the leg's end block) or dial
+     *  `googleArriveSide` (on) is off. */
+    internal fun googleArriveSide(route: Route): String? {
+        if (app.vela.core.config.CalibrationStore.latest.tune("googleArriveSide", 1.0) < 0.5) return null
+        return route.googleLegSides.lastOrNull()
     }
 
     /** [route] with its arrive step saying [side] ("left", "right" or null), in its words too. */

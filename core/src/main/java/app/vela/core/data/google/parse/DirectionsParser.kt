@@ -122,6 +122,7 @@ object DirectionsParser {
             stepNames = runCatching { stepNames(route) }.getOrDefault(emptyList()),
             stepHeads = runCatching { stepHeads(route) }.getOrDefault(emptyList()),
             stepPoints = runCatching { stepPoints(route) }.getOrDefault(emptyList()),
+            googleLegSides = runCatching { legSides(route, P) }.getOrDefault(emptyList()),
             tolls = if (runCatching { tolled(summary.atPath(P, "advisories", 9)) }.getOrDefault(false)) TollNote.MAY_HAVE_TOLLS else null,
         )
     }
@@ -440,6 +441,22 @@ object DirectionsParser {
         ArrayList<app.vela.core.model.StepName>().also { out -> forEachStep(route) { st, _ -> stepName(st)?.let { out += it } } }
 
     /** The point of every step of [route] (`[7][2]`), in the reply's order. */
+    /**
+     * The side of the road Google gives for the end of each leg of [route], in order: "left" or
+     * "right" from the code in the leg's end block (`[4][3][0][15]`, 1 left, 2 right, beside the
+     * words "Destination will be on the left" in the reply's language), "" when the block is there
+     * with no side, and null when the leg has no end block at all.
+     */
+    internal fun legSides(route: JsonElement, P: Map<String, List<Int>> = Calibration.DEFAULT_DIRECTIONS_PATHS): List<String?> =
+        route.atPath(P, "legs", 1).arr()?.map { leg ->
+            val end = leg.atPath(P, "legEnd", 4).arr() ?: return@map null
+            when (end.atPath(P, "legEndSide", 3, 0, 15).dbl()?.toInt()) {
+                1 -> "left"
+                2 -> "right"
+                else -> ""
+            }
+        }.orEmpty()
+
     internal fun stepPoints(route: JsonElement): List<LatLng> =
         ArrayList<LatLng>().also { out ->
             forEachStep(route) { st, _ ->

@@ -494,6 +494,9 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Guidance and the voice
 
+- The arrival's side from Google's answer (SPEC 4.6, Guidance; dial `googleArriveSide`): a route
+  from Google says Google's side, or none where Google gives none; the pin rules stay for the other
+  routers. Unit tests and the live probe only; not yet heard on a drive.
 - On a route of one leg that drives a road twice (out to a U-turn and back, or the open router's
   route through stops), each turn is placed near where the step lengths put it (`stepsByLength`,
   SPEC 4.6): unit tests, the naming study, the recorded drives, where 9 of 184 route blocks move
