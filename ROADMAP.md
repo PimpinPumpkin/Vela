@@ -291,6 +291,11 @@ Small items, one pull request each.
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
   them today), asked before the two-house estimate (SPEC 3.1).
+- Offline away from the downloaded regions, the car map draws the world file at every zoom. Its
+  file tiles never reach MapLibre's cache of streamed tiles, which the phone map keeps there
+  (SPEC 7.2, Basemap, offline; 7.5 rule 5). A fix needs a car style that keeps the streamed
+  source with the fonts from files, and a snapshot that does not fail whole on a tile the cache
+  lacks.
 - The car map does not follow a map look change while connected; the look loaded with the
   surface stays until the next size change. Offline with a look that was never cached, the
   car gets no style at all, where the phone falls back to the bundled one. A session that
@@ -1036,6 +1041,14 @@ Each says what a check would look at. Take one off the list when it has been see
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
   phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
   after an update Android really blocked.
+- Offline away from the downloaded regions, the streets seen online stay on the map from
+  MapLibre's cache (SPEC 7.2, Basemap, offline; dials `offlineCachedStreets` and
+  `offlineCachedStreetsZoom`). Seen on an Android 14 emulator at the Davis fixture with the world
+  file and the District of Columbia installed: the views looked at online drew with their labels
+  after airplane mode and after a cold start offline, the world file took over under zoom 8 and
+  gave way above it, and after an offline cold start the District of Columbia's file drew its
+  labels. Not yet seen on a phone, on a drive, more than an hour after the last online look (the
+  cached TileJSON expired), or after OpenFreeMap moves to a new snapshot.
 
 #### Parking
 

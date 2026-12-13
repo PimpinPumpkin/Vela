@@ -381,6 +381,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   where the route is ("The route is 300 m to your left") instead of rerouting forever.
 - "Save the map along the route" (on by default): a drive that starts with signal saves the map
   along its route, so the streets around it still show without one.
+- Outside downloaded regions, the streets you looked at while online stay on the map with no
+  signal, from the map cache.
 - Leaving Google's route with no signal, the offline reroute goes back onto it a few km on and
   keeps the rest of Google's route, its roads, names, lanes and exits, unless that is a long way
   round.

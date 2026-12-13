@@ -4,10 +4,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The style rewrites that let a downloaded basemap draw with no signal (SPEC 7.5). The phone map
- * mounts the archive as a source of its own ([mount]). The car map's snapshotter cannot remove and
- * re-add layers, which the mounted source needs, so the car keeps `openmaptiles` and points its
- * tiles at [LocalBasemapTiles] ([fromFiles]). Both take the fonts and the sprite from disk.
+ * The style rewrites that let a basemap draw with no signal (SPEC 7.5). The phone map mounts a
+ * downloaded archive as a source of its own ([mount]), or keeps the streamed source for the tiles
+ * MapLibre cached online ([filesFonts]). The car map's snapshotter cannot remove and re-add
+ * layers, which the mounted source needs, so the car keeps `openmaptiles` and points its tiles at
+ * [LocalBasemapTiles] ([fromFiles]). All three take the fonts and the sprite from disk.
  */
 object OfflineStyleJson {
     /** The source id the phone map mounts a downloaded archive under. */
@@ -36,6 +37,17 @@ object OfflineStyleJson {
         }
         localResources(root, glyphs, sprite)
         return Mounted(root.toString(), moved)
+    }
+
+    /**
+     * The phone's rewrite for the streamed map with no internet ([BasemapPick.CACHED]): the
+     * sources stay as they are, so MapLibre's tile cache answers for `openmaptiles`, and the fonts
+     * and sprite come from disk as in [mount]. Throws on a style that is not JSON.
+     */
+    fun filesFonts(json: String, glyphs: String?, sprite: String?): String {
+        val root = JSONObject(json)
+        localResources(root, glyphs, sprite)
+        return root.toString()
     }
 
     /**

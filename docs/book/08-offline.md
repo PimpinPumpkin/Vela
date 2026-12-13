@@ -175,21 +175,29 @@ map's source:
   still over the one the map came from.
 - One archive draws at a time, so past the edge of the mounted region the map is blank even
   where a neighbor is downloaded.
-- Where nothing qualifies the world floor draws coastlines, borders and place names at low
-  zoom.
-- A swap reloads the whole style, so swaps are at least `BASEMAP_SWAP_COOLDOWN_MS` (2 s)
-  apart.
+- Where nothing qualifies and the camera is zoomed out under `offlineCachedStreetsZoom` (8),
+  the world floor draws coastlines, borders and place names.
+- From zoom 8 in, the map keeps its streamed source instead (`BasemapPick.CACHED`), and
+  MapLibre's own tile cache draws what was seen online: the streets just looked at stay, and a
+  street never seen shows only what a coarser cached tile holds there, often nothing. Under 8
+  the world floor draws its deepest tiles, and a session at street zoom leaves few cached tiles
+  that far out. This needs the glyph pack and the look's streamed style on the phone; without
+  them, or with the `offlineCachedStreets` dial at 0, the world floor draws at every zoom.
+- A swap reloads the whole style, crossing zoom 8 away from the regions included, so swaps are
+  at least `BASEMAP_SWAP_COOLDOWN_MS` (2 s) apart.
 
 Labels need the glyph pack on the phone, because a labeled tile never completes while a
-remote font host fails to answer. The sprite is copied out of the APK for the same reason. The
-pack has a version, and a phone holding an older one replaces it once on an unmetered network
+remote font host fails to answer, so the streamed map held offline takes its fonts from the pack
+too. The sprite is copied out of the APK for the same reason. The pack has a version, and a
+phone holding an older one replaces it once on an unmetered network
 ([SPEC 7.5](../../SPEC.md#75-offline-basemap-rules)).
 
 The car screen makes the same pick but cannot mount the file. It keeps the style's own tile
 source and points it at an address that `LocalBasemapTiles` answers from the files: the region
 whose boundary holds the tile, else the picked file, else the world floor, else an empty tile.
-Inside the downloaded regions' boundaries that draws a neighbor too. [Chapter 10](10-android-auto.md)
-has the rest.
+Inside the downloaded regions' boundaries that draws a neighbor too. That address never reaches
+the engine's cache of streamed tiles, so away from the regions the car draws the world floor at
+every zoom. [Chapter 10](10-android-auto.md) has the rest.
 
 The places layer (`PmtilesRegionStore.sourcesFor`) mounts every installed archive whose box
 touches the view, nearest first, at most `MAX_MOUNTED` (8), minus any nested inside another,
@@ -385,3 +393,6 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
 - Automatic updates refresh installed files only. A region download cut short before its map
   or places arrived waits for a tap on Update.
 - A phone that has never fetched the catalog shows an empty catalog offline.
+- Away from the downloaded regions the offline map has only what MapLibre cached online: 50 MB,
+  least recently used out first, and only tiles of OpenFreeMap's snapshot the phone saw last.
+  The car screen draws the world floor there instead.

@@ -42,6 +42,20 @@ class OfflineStyleJsonTest {
         assertEquals(sprite, o.getString("sprite"))
     }
 
+    @Test fun `the streamed map held offline keeps its sources and reads fonts and sprite from disk`() {
+        val out = OfflineStyleJson.filesFonts(style, glyphs, sprite)
+        val o = JSONObject(out)
+        val sources = o.getJSONObject("sources")
+        assertEquals("https://t.example/planet", sources.getJSONObject("openmaptiles").getString("url"))
+        assertTrue(sources.has("ne2_shaded"))
+        assertFalse(sources.has(OfflineStyleJson.LOCAL_SRC))
+        assertEquals(JSONObject(style).getJSONArray("layers").length(), layers(out).size)
+        assertTrue(layers(out).filter { it.has("source") && it.getString("type") != "raster" }.all { it.getString("source") == "openmaptiles" })
+        assertEquals("Noto Sans Regular", layers(out).last().getJSONObject("layout").getJSONArray("text-font").getString(0))
+        assertEquals(glyphs, o.getString("glyphs"))
+        assertEquals(sprite, o.getString("sprite"))
+    }
+
     @Test fun `without the pack on disk the phone keeps the remote glyphs`() {
         val o = JSONObject(OfflineStyleJson.mount(style, null, null).json)
         assertEquals("https://fonts.example/{fontstack}/{range}.pbf", o.getString("glyphs"))

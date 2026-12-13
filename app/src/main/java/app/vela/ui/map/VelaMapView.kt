@@ -996,7 +996,7 @@ fun VelaMapView(
     inNavOverview: Boolean = false, // the view model's word on whether the route overview is up
     navTapPlaces: Boolean = false, // drive nav: show the divert-worthy places and let a tap offer one as a stop
     placesOverlays: List<String> = emptyList(),   // pmtiles:// URIs of the open-data places layer (Overture), file:// or streamed
-    basemapArchive: String? = null,               // pmtiles://file:// of an installed offline basemap covering the view; swaps the style's tile source
+    basemapArchive: String? = null,               // pmtiles://file:// of an installed offline basemap covering the view (swaps the style's tile source), BasemapPick.CACHED (streamed, offline: fonts and sprite from files), or null
     onOpenPlaceTap: (app.vela.core.model.Place) -> Unit = {}, // a tapped open-places feature, seeded from its tile attributes
     onRoadLimitKmh: (Double?, LatLng?) -> Unit = { _, _ -> }, // reports the maxspeed (km/h) read under the sampled fix, or null
     speedOverlayOn: Boolean = false, // only query the overlay while it can matter (driving / navigating)
@@ -5887,13 +5887,15 @@ fun VelaMapView(
         // Palette in the key so a Settings color-set switch reloads the style, same as a theme flip.
         // The navigation icon does not: its image is swapped in place (below, at the overlay).
         // The offline basemap rides the key: entering or leaving an installed region reloads the
-        // style with its tile source pointed at the local archive (or back at OpenFreeMap).
+        // style with its tile source pointed at the local archive (or back at OpenFreeMap), and so
+        // does the streamed map going offline (fonts and sprite from files, SPEC 7.5).
         val styleKey = "$styleUri|dark=$darkTheme|amoled=$amoled|pal=${app.vela.ui.MapColors.current()}|sat=$satelliteOn|hn=${app.vela.ui.HouseNumbers.level.value}|names=${app.vela.ui.MapNames.mode.value}|base=${basemapArchive ?: ""}"
         if (appliedStyleKey != styleKey) {
             appliedStyleKey = styleKey
-            // An installed offline basemap wins over every style source: the remote Liberty URL
-            // cannot load with no signal, and the swap needs the JSON in hand anyway. The MapFonts
-            // patch (Roboto glyphs) is used when it exists, else the bundled Liberty asset.
+            // An installed offline basemap, or the streamed map held offline, wins over every style
+            // source: the remote Liberty URL cannot load with no signal, and the rewrite needs the
+            // JSON in hand anyway. The MapFonts patch (Roboto glyphs) is used when it exists, else
+            // the bundled Liberty asset.
             val look = app.vela.ui.MapLook.style.value
             val offline = basemapArchive?.let {
                 // The chosen look's patched cache; a look never cached yet falls back to the
@@ -5934,7 +5936,7 @@ fun VelaMapView(
             styleRef = null
             map.setStyle(builder) { style ->
                 styleRef = style
-                if (basemapArchive != null) {
+                if (app.vela.offline.BasemapPick.mounts(basemapArchive)) {
                     // The local source goes in AFTER the style has loaded and the layers using it
                     // are re-attached, the order the places archives use; a source declared in the
                     // JSON or handed to Style.Builder never got past the z0 tile (device 2026-09-14).
@@ -9455,9 +9457,22 @@ private fun namesAgree(a: String, b: String): Boolean = app.vela.core.util.Place
 
 /** The style JSON with its `openmaptiles` vector source pointed at [archive] (a `pmtiles://file://`
  *  URI of a planetiler bake in the same OpenMapTiles schema OpenFreeMap serves), so an installed
- *  region draws from disk. Same layers, same look; only the source changes. Null = unchanged. */
+ *  region draws from disk. Same layers, same look; only the source changes. `BasemapPick.CACHED`
+ *  keeps the source and takes only the fonts and sprite from disk. Null = unchanged. */
 private fun withLocalBasemap(context: android.content.Context, json: String, archive: String?): String {
     if (archive == null) return json
+    if (archive == app.vela.offline.BasemapPick.CACHED) return runCatching {
+        // Offline away from the downloaded regions: the streamed source stays for MapLibre's tile
+        // cache, and the fonts and sprite come from files/ as for a mounted archive.
+        localBasemapLayerIds.clear()
+        val out = app.vela.offline.OfflineStyleJson.filesFonts(
+            json,
+            glyphs = app.vela.offline.GlyphPackStore.glyphUrl(context),
+            sprite = app.vela.offline.GlyphPackStore.spriteUrl(context),
+        )
+        android.util.Log.i("VelaBasemap", "style tile source -> streamed, from the map cache (fonts and sprite from files)")
+        out
+    }.getOrElse { android.util.Log.w("VelaBasemap", "style rewrite failed", it); json }
     return runCatching {
         // Every layer moves to a NEW id the map adds after the style loads (OfflineStyleJson.mount),
         // and the glyphs and sprite come from files/.

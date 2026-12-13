@@ -2960,7 +2960,7 @@ class MapViewModel @Inject constructor(
         val here = s.myLocation
         val routing = here != null && limitsOnPhone(here)
         return "data: routing " + (if (routing) "on phone" else "online only") +
-            ", map " + (if (s.basemapArchive != null) "on phone" else "streamed") +
+            ", map " + (if (app.vela.offline.BasemapPick.mounts(s.basemapArchive)) "on phone" else if (s.basemapArchive != null) "map cache" else "streamed") +
             ", places " + split(s.placesOverlays) +
             ", buildings " + split(s.buildingOverlays) +
             ", addresses " + split(s.addressOverlays) +
@@ -10746,7 +10746,8 @@ class MapViewModel @Inject constructor(
         app.vela.offline.LocalBasemapTiles.refresh(
             basemapStore.installed(), app.vela.offline.BasemapTileStore.WORLD_ID, app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM,
         )
-        val mountedNow = _state.value.basemapArchive?.removePrefix("pmtiles://file://")?.let { java.io.File(it) }
+        val mountedNow = _state.value.basemapArchive?.takeIf { app.vela.offline.BasemapPick.mounts(it) }
+            ?.removePrefix("pmtiles://file://")?.let { java.io.File(it) }
         val corners = viewport?.let { v -> listOf(LatLng(v[0], v[1]), LatLng(v[0], v[3]), LatLng(v[2], v[1]), LatLng(v[2], v[3])) }.orEmpty()
         // Offline the archive in use is kept while any of the view is still inside it: there is
         // nothing to stream in its place (issue #552, fourth round). "Offline" here also means a
@@ -10771,9 +10772,29 @@ class MapViewModel @Inject constructor(
         // On a drive, the map saved along the route (OfflineMaps.saveRouteStrip) has the streets a
         // shallow archive lacks, so offline the streamed map stays while the view is on it.
         val onStrip = _state.value.navigating && center != null && app.vela.offline.OfflineMaps.stripCovers(center)
-        val usable = file?.takeUnless { shallow && (!cantStream || onStrip) }
-        if (shallow) android.util.Log.i("VelaBasemap", "installed basemap is shallow (max zoom < ${app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM}); using it only offline")
-        val uri = usable?.let { "pmtiles://file://${it.absolutePath}" }
+        // Away from every downloaded region the pick is the world file, which has no roads. Past
+        // its depth the streamed map stays instead, so MapLibre's tile cache draws the streets seen
+        // online. That style keeps the streamed source and needs the fonts and sprite on disk and
+        // the look's streamed style on disk: the bundled Liberty pins an older tile snapshot than
+        // the one the cache holds (SPEC 7.2, Basemap, offline).
+        val world = file != null && file.name == "${app.vela.offline.BasemapTileStore.WORLD_ID}.pmtiles"
+        val zoom = viewport?.getOrNull(4) ?: _state.value.startZoom ?: app.vela.ui.StartView.HOME_ZOOM
+        val cachedOn = app.vela.ui.AppTune.on("offlineCachedStreets", true)
+        val worldBelow = app.vela.ui.AppTune.value("offlineCachedStreetsZoom", OFFLINE_WORLD_BELOW_ZOOM).coerceIn(0.0, 22.0)
+        val filesReady = app.vela.offline.GlyphPackStore.installed(appContext) &&
+            MapFonts.effective(app.vela.ui.MapLook.style.value.uri).startsWith("file://")
+        val use = app.vela.offline.BasemapPick.use(
+            cantStream = cantStream,
+            file = when { file == null -> app.vela.offline.BasemapPick.FileKind.NONE; world -> app.vela.offline.BasemapPick.FileKind.WORLD; else -> app.vela.offline.BasemapPick.FileKind.REGION },
+            shallow = shallow, onStrip = onStrip, zoom = zoom,
+            cachedOn = cachedOn, worldBelowZoom = worldBelow, filesReady = filesReady,
+        )
+        if (shallow && !world) android.util.Log.i("VelaBasemap", "installed basemap is shallow (max zoom < ${app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM}); using it only offline")
+        val uri = when (use) {
+            app.vela.offline.BasemapPick.Use.MOUNT -> file?.let { "pmtiles://file://${it.absolutePath}" }
+            app.vela.offline.BasemapPick.Use.CACHED -> app.vela.offline.BasemapPick.CACHED
+            app.vela.offline.BasemapPick.Use.STREAM -> null
+        }
         if (uri != _state.value.basemapArchive) {
             // Swapping the source re-points every basemap layer, which re-tiles and re-lays out the
             // whole map: a visible freeze. At the edge of a downloaded region the honest answer
@@ -10785,8 +10806,10 @@ class MapViewModel @Inject constructor(
             if (since < BASEMAP_SWAP_COOLDOWN_MS) kotlinx.coroutines.delay(BASEMAP_SWAP_COOLDOWN_MS - since)
             lastBasemapSwapMs = android.os.SystemClock.elapsedRealtime()
             val fonts = app.vela.offline.GlyphPackStore.installed(appContext)
-            val why = "offline basemap for the view: ${uri?.substringAfterLast('/') ?: "none"} " +
-                "(offline=${_state.value.offline} validated=$validated shallow=$shallow glyphs=$fonts)"
+            val shown = if (use == app.vela.offline.BasemapPick.Use.CACHED) "streamed, from the map cache" else uri?.substringAfterLast('/') ?: "none"
+            val why = "offline basemap for the view: $shown " +
+                "(offline=${_state.value.offline} validated=$validated shallow=$shallow glyphs=$fonts " +
+                "cachedStreets=$cachedOn filesReady=$filesReady zoom=${kotlin.math.round(zoom * 10) / 10} worldBelow=$worldBelow)"
             android.util.Log.i("VelaBasemap", why)
             diag.record("basemap", why) // so a Diagnostics export says why a map went gray
             _state.update { it.copy(basemapArchive = uri) }
@@ -12251,6 +12274,10 @@ class MapViewModel @Inject constructor(
          *  layer and re-lays out the map, so at a downloaded region's edge this is what keeps a pan
          *  along the border from stuttering on every camera idle (issue #552). */
         const val BASEMAP_SWAP_COOLDOWN_MS = 2_000L
+        /** Offline away from every downloaded region, the camera zoom under which the world file
+         *  still mounts (dial `offlineCachedStreetsZoom`). Under 8 MapLibre draws the file's own z7
+         *  tiles, its deepest; a street-zoom session leaves few tiles that far out in the cache. */
+        const val OFFLINE_WORLD_BELOW_ZOOM = 8.0
         const val SAT_DEEP_PROBE_ZOOM = 15.0 // probe deep-imagery availability once this close (a cover from 15.6 where Esri ends at 17, issue #1018)
         // One glyph per intersection: per-approach OSM nodes within this radius merge before draw.
         // 30 m was the spoken pass-the-light radius and it is too tight for a real four-way, where
