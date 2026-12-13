@@ -343,8 +343,10 @@ patch was 4.4 MB against a 183 MB archive. The patch is applied in place, with t
 written last, so an interrupted apply leaves the old archive intact. A fingerprint over every
 tile must then equal that of a fresh download, or the region is downloaded whole. The tiles a
 patch replaced stay behind as dead bytes. Past a fifth of the file `PmtilesCompact` rewrites
-the archive without them, with no network. [SPEC 7.3](../../SPEC.md#archive-patches) has the
-format.
+the archive without them, with no network. MapLibre keeps an archive's directory in memory by
+its path, so a whole download or a compaction goes under a new file name and the map mounts it
+as a new source. A patched file keeps its name, and the map shows the old revision of it until
+the app restarts. [SPEC 7.3](../../SPEC.md#archive-patches) has the format.
 
 Update downloaded regions sets what happens unasked: Never on its own, On Wi-Fi (the
 default), or On Wi-Fi and mobile data, where "Wi-Fi" means a network the system calls

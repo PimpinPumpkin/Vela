@@ -8593,7 +8593,7 @@ version 2).
 - Dead space. A patch leaves the replaced tiles behind, and `dead.json` holds those bytes per
   archive. Past a fifth of the file (`DEAD_LIMIT_DIVISOR` 5) `PmtilesCompact` rewrites the
   archive in tile-id order to a temporary file, checks its fingerprint against the original and
-  swaps it in. The result is the published layout (header, directory, metadata, clustered tile
+  installs it as the archive's next copy (below). The result is the published layout (header, directory, metadata, clustered tile
   data, no leaves) and needs room for a second copy. Past half the file in dead space
   `updateWithDelta` refuses the patch and the region downloads whole.
   `scripts/pmtiles-compact.py` is the same code: a patched 3.36 MB places archive compacted to
@@ -8601,6 +8601,15 @@ version 2).
   17 bytes are the leaf directory a fresh bake writes).
   `adb shell setprop debug.vela.compact true` compacts after every patch. `PmtilesCompactTest`
   runs a fixture from `scripts/pmtiles-test-fixture.py` through the real producer and applier.
+- File names. MapLibre keeps an archive's header and directories in memory by its path for the
+  life of the process. A whole download, a compaction or a cell slice installed again therefore
+  goes under a new name, `<id>@<n>.pmtiles` with `n` one past the installed copy's (the first
+  copy is `<id>.pmtiles`), and the old file is removed. The map mounts the new name as a new
+  source. At the old path, every tile the map had not drawn yet failed ("unknown pbf field type")
+  until the app restarted. A patch keeps the name: the map goes on reading the directory it
+  holds, whose tiles are all still in the file, so it shows the old revision of that archive
+  until the app restarts or the next compaction. Hard links would avoid that and SELinux refuses
+  them to apps. `installed()` reads the id before the `@` and takes the highest `n`.
 
 #### Automatic updates
 

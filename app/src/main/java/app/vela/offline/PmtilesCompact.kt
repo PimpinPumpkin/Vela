@@ -32,7 +32,9 @@ object PmtilesCompact {
         data class Refused(val why: String) : Outcome()
     }
 
-    fun compact(file: File): Outcome {
+    /** Rewrites [file] into [into], which may be [file] itself. The caller removes [file] when
+     *  [into] is another name. */
+    fun compact(file: File, into: File = file): Outcome {
         val h = PmtilesReader.header(file) ?: return Outcome.Refused("unreadable header")
         val entries = PmtilesReader.entries(file) ?: return Outcome.Refused("unreadable directory")
         if (entries.isEmpty()) return Outcome.Refused("no tiles")
@@ -104,11 +106,11 @@ object PmtilesCompact {
             tmp.delete()
             return Outcome.Refused(it.message ?: it.javaClass.simpleName)
         }
-        if (!ok || !tmp.renameTo(file)) {
+        if (!ok || !tmp.renameTo(into)) {
             tmp.delete()
             return Outcome.Refused("could not replace the archive")
         }
-        return Outcome.Done(before, file.length())
+        return Outcome.Done(before, into.length())
     }
 
     /** The directory as PMTiles writes it: counts and then four varint columns, gzipped.

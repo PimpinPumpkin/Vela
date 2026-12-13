@@ -1049,6 +1049,10 @@ Each says what a check would look at. Take one off the list when it has been see
   rev behind applied on an emulator with every table count matching. The published deltas predate
   it and all fall back to the whole pack. Next: after the next pack bake, see a pack update by
   its delta on a phone (Diagnostics, kind `delta`, "update applied").
+- A replaced places or basemap archive goes under a new file name (SPEC 7.3, Archive patches), so
+  the map reads it at once: on an emulator, panning after a whole download or a compaction of a
+  mounted DC places archive failed no tile, against 29 failures at the old name. Not yet seen on
+  a phone or a head unit that keeps the app running for days.
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
   phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor

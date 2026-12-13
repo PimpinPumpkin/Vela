@@ -66,7 +66,7 @@ class BasemapTileStore @Inject constructor(
         // With [keepMounted] the archive in use is kept as long as its roads still reach the
         // center, the ring around it or any corner of the viewport; only a view entirely outside
         // its data lets go of it.
-        if (keepMounted && mounted != null && mounted.name != "$WORLD_ID.pmtiles" && mounted.exists()) {
+        if (keepMounted && mounted != null && idOf(mounted) != WORLD_ID && mounted.exists()) {
             val (mx, my) = PmtilesReader.tileOf(c.lat, c.lng, COVERAGE_PROBE_Z)
             if (viewTouches(mounted, mx, my, view)) {
                 // Unless the center is in another downloaded region's roads and in none of this
@@ -274,12 +274,33 @@ abstract class PmtilesRegionStore(
     @Volatile private var cachedAtMs = 0L
     @Volatile private var lastMissMs = 0L
 
-    private fun fileFor(id: String) = File(root, "$id.pmtiles")
+    /** The installed file of [id], or where a first copy goes. */
+    private fun fileFor(id: String) = installed()[id] ?: File(root, "$id.pmtiles")
+
+    /**
+     * Where a new copy of [id] goes: `<id>.pmtiles` when none is installed, else the next
+     * `<id>@<n>.pmtiles`. MapLibre keeps an archive's header and directories in memory by its path
+     * for the life of the process, so a new file at the old path was read at the old offsets and
+     * every tile it had not drawn yet failed until the app restarted. Under a new name the map
+     * mounts it as a new source.
+     */
+    private fun nextFileFor(id: String): File {
+        val current = installed()[id] ?: return File(root, "$id.pmtiles")
+        return File(root, "$id@${generationOf(current) + 1}.pmtiles")
+    }
+
+    /** Every copy of [id] but [keep] removed: the copies an update replaced. */
+    private fun dropOtherCopies(id: String, keep: File) {
+        root.listFiles { f -> f.extension == "pmtiles" && idOf(f) == id && f.name != keep.name }.orEmpty().forEach { it.delete() }
+    }
 
     /** Installed archives: id -> file. Anything in the folder counts, indexed or not (a dropped-in
-     *  test archive still renders); the index only adds the bbox. */
+     *  test archive still renders); the index only adds the bbox. Of two copies of one id (an update
+     *  cut off before it removed the old one) the newer counts. */
     fun installed(): Map<String, File> =
-        root.listFiles { f -> f.extension == "pmtiles" }.orEmpty().associateBy { it.nameWithoutExtension }
+        root.listFiles { f -> f.extension == "pmtiles" }.orEmpty()
+            .groupBy { idOf(it) }
+            .mapValues { (_, copies) -> copies.maxBy { generationOf(it) } }
 
     fun installedIds(): Set<String> = installed().keys
 
@@ -389,9 +410,9 @@ abstract class PmtilesRegionStore(
      *  leaves the region as it was (the Update button used to delete first, 2026-09-22). */
     suspend fun download(region: Region, replace: Boolean = false, active: () -> Boolean = { true }, onProgress: (Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
         downloadMutex.withLock {
-            if (!replace && fileFor(region.id).exists()) { onProgress(100); return@withLock true }
+            if (!replace && installed()[region.id] != null) { onProgress(100); return@withLock true }
             root.mkdirs()
-            val file = fileFor(region.id)
+            val file = nextFileFor(region.id)
             val tmp = File(root, "${region.id}.pmtiles.tmp")
             runCatching {
                 downloadHttp.newCall(Request.Builder().url(region.url).build()).execute().use { resp ->
@@ -415,6 +436,7 @@ abstract class PmtilesRegionStore(
                 }
                 check(tmp.length() > 127 && tmp.inputStream().use { s -> ByteArray(7).let { s.read(it); String(it) } } == "PMTiles") { "not a PMTiles archive" }
                 check(tmp.renameTo(file)) { "rename failed" }
+                dropOtherCopies(region.id, file)
                 synchronized(indexLock) {
                     writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e)))
                     writeRev(region.id, region.rev)
@@ -498,10 +520,15 @@ abstract class PmtilesRegionStore(
                         // local: every live tile is already here, so it costs a pass over the file
                         // and nothing on the network, and the result is the layout the bake
                         // publishes. A refusal is fine - the archive is correct either way.
+                        // The patched file keeps its name: the map goes on reading the old
+                        // directory it holds in memory, whose tiles are all still in the file, until
+                        // the app restarts. A compaction is a new file and takes a new name.
                         if (carried > file.length() / DEAD_LIMIT_DIVISOR || compactAlways()) {
-                            when (val c = PmtilesCompact.compact(file)) {
+                            val into = nextFileFor(region.id)
+                            when (val c = PmtilesCompact.compact(file, into)) {
                                 is PmtilesCompact.Outcome.Done -> {
                                     carried = 0
+                                    dropOtherCopies(region.id, into)
                                     log("${region.id}: compacted ${c.beforeBytes / 1024} KB to ${c.afterBytes / 1024} KB")
                                 }
                                 is PmtilesCompact.Outcome.Refused ->
@@ -533,9 +560,9 @@ abstract class PmtilesRegionStore(
             runCatching {
                 root.mkdirs()
                 check(tmp.length() > 127 && tmp.inputStream().use { s -> ByteArray(7).let { s.read(it); String(it) } } == "PMTiles") { "not a PMTiles archive" }
-                val file = fileFor(id)
-                file.delete()
+                val file = nextFileFor(id)
                 if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                dropOtherCopies(id, file)
                 synchronized(indexLock) {
                     writeIndex(readIndex() + (id to box))
                     writeRev(id, rev)
@@ -547,7 +574,7 @@ abstract class PmtilesRegionStore(
     }
 
     fun delete(id: String) {
-        fileFor(id).delete()
+        root.listFiles { f -> f.extension == "pmtiles" && idOf(f) == id }.orEmpty().forEach { it.delete() }
         synchronized(indexLock) { writeIndex(readIndex() - id); writeRev(id, 0); writeDead(id, 0) }
     }
 
@@ -614,6 +641,12 @@ abstract class PmtilesRegionStore(
     }
 
     companion object {
+        /** The region id of an archive file: `<id>.pmtiles` or a later copy, `<id>@<n>.pmtiles`. */
+        fun idOf(f: File): String = f.nameWithoutExtension.substringBefore('@')
+
+        /** Which copy of its id [f] is: 0 for `<id>.pmtiles`, n for `<id>@<n>.pmtiles`. */
+        internal fun generationOf(f: File): Long = f.nameWithoutExtension.substringAfter('@', "0").toLongOrNull() ?: 0L
+
         /** A `{regions:[...]}` manifest's rows. Throws on anything that is not one. */
         internal fun parseManifest(json: String): List<Region> {
             val arr = JSONObject(json).getJSONArray("regions")
