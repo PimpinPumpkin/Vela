@@ -12374,6 +12374,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitLineConcurrency` | 3 | 1 to 6 | remote+adb | `OpenServiceDials.kt` | transit line cells asked at once |
 | `transitousOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Transitous request; each call answers as a failed one |
 | `transitStopsMinZoom` | 15 | 15 to 18 | remote+adb | `OpenServiceDials.kt` | zoom transit stops are fetched from (the layer draws from 15, so it can only be raised) |
+| `tunnelHoldScaled` | 1 | switch | remote+adb | `NavController.kt` | blind travel in a tunnel holds short of `NavEngine.atTurnM` at its speed as well as 15 m short of the next turn, so it never says that turn or moves the step on (4.6, Tunnels); 0 holds only the 15 m |
 | `turnArrowsByLeg` | 1 | switch | remote+adb | `TurnArrows.kt` | the turn arrows end at the next stop (6.3, Turn arrows); 0 draws every turn ahead |
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |

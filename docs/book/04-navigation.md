@@ -884,9 +884,11 @@ NAV_STARVED_MS  = 10_000   // no guidance-quality fix for this long: show the ch
 ```
 
 It feeds one synthetic fix a second along the route through the normal loop, so the banner, the
-voice and the arrow keep working. It stops 15 m short of the next turn (`DR_TURN_HOLD_M`) and
-waits there for a fix, so it never takes a turn the driver may not. The first real fix takes
-over. A recorded trip keeps the synthetic fixes among the engine's inputs and leaves them out of
+voice and the arrow keep working. It stops short of the next turn and waits there for a fix, so
+it never takes a turn the driver may not: 15 m (`DR_TURN_HOLD_M`) beyond the distance at which
+the engine takes a point as at the turn (`NavEngine.atTurnM`, the speed times 2.5 s, 25 to 90 m).
+Held any closer, the engine said the turn and moved to the next step for a car it could not see.
+The first real fix takes over. A recorded trip keeps the synthetic fixes among the engine's inputs and leaves them out of
 the GPS trace.
 
 ### Pause

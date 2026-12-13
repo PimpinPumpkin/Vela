@@ -1280,8 +1280,10 @@ internal class NavController(
                 drProgressM = s.nav.traveledM
                 // Never through the next turn blindly (issue #745): a feed that stalls at a
                 // junction used to carry the puck down the turn the driver may not take. The
-                // reckoning holds just short of the maneuver until a fix says where the car went.
-                drCapM = s.nav.traveledM + s.nav.distanceToNextManeuver - MapViewModel.DR_TURN_HOLD_M
+                // reckoning holds short of the maneuver until a fix says where the car went, and
+                // short of where the engine takes a point as at the turn: from there it said the
+                // turn and moved to the next step for a car it could not see.
+                drCapM = MapViewModel.drCapM(s.nav.traveledM, s.nav.distanceToNextManeuver, drSpeed, app.vela.ui.AppTune.on("tunnelHoldScaled", true))
                 drTotalM = 0.0
                 drLastMs = now
                 continue

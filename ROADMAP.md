@@ -277,8 +277,6 @@ Small items, one pull request each.
 - A Takeout CSV import runs in the view model's scope and saves as it goes, with no Cancel and
   no foreground service, so a 2,000-row file is a quarter hour the process must survive. Run it
   through `downloadLaunch` with a Cancel on the status card.
-- The blind-travel hold short of a turn (#745) holds the arrow, but the engine still advances
-  the step and says the turn line from the held point once the reckoned speed is over 6 m/s.
 - A stop whose pin finds no mark on the route shows no time or distance on the drive bar (SPEC
   4.4, `nextStop`).
 - On a trip with stops, Android Auto and the notification show the step after the stop while the
@@ -1032,6 +1030,10 @@ Each says what a check would look at. Take one off the list when it has been see
   To check on the first one: no new item in a follower's feed, the tag on the pushed commit,
   canary still near the top of the releases page, `target_commitish` the pushed commit, no
   fallback warning in the run, and the in-app updater offering the build.
+- Blind travel in a tunnel holds short of where the engine says the turn (#745, SPEC 4.6,
+  Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
+  drive through a tunnel with a turn soon after its end says nothing of the turn until a fix
+  comes back.
 - After a reroute only the newest route's map strip is kept (SPEC 7.1a, `stripsToDelete`).
 - Automatic updates download a whole file when no patch fits (#1105, SPEC 7.3, `AutoUpdate`): a
   region with an out-of-date basemap and no patch replaced on Wi-Fi, and Cancel on the card.

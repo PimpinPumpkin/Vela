@@ -30,6 +30,16 @@ object NavEngine {
     private const val ARRIVE_RADIUS_M = 25.0
     /** The step advances no farther than this from its turn at a crawl or a standstill. */
     private const val ADVANCE_MIN_M = 5.0
+
+    /** Meters out from a turn at which its line at the turn plays: about 2.5 s at [v] m/s. */
+    internal fun turnNowM(v: Double): Double = (v * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
+
+    /** Meters out from a turn at which the step moves on to the next one, at [v] m/s. */
+    internal fun advanceM(v: Double): Double = (v * 2.5).coerceIn(ADVANCE_MIN_M, 90.0)
+
+    /** Meters out from a turn inside which a point at [v] m/s counts as at the turn: its line at
+     *  the turn plays, or the step moves on. Blind travel holds short of it (#745). */
+    fun atTurnM(v: Double): Double = maxOf(turnNowM(v), advanceM(v))
     /** In [NavState.spoken]: the turn-now line of the step has been said (0 and 1 are the bands). */
     const val TURN_NOW_SLOT = 2
     /** In [NavState.spoken]: the step's turn-now WORDS were already said as the "then" of the line
@@ -769,7 +779,7 @@ object NavEngine {
         }
         // The line at the turn, ~2.5 s before it (the fixed 25 m fired ≤1 s before a 75 mph gore
         // point). Needed by the approach prompts too, which must end before it cuts in.
-        val turnNowM = (v * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
+        val turnNowM = turnNowM(v)
 
         // The next stop is said after the last maneuver before it ("Turn left onto Covell
         // Boulevard, then Davis Food Co-op will be on your right"), and "into the parking lot"
@@ -1068,7 +1078,7 @@ object NavEngine {
         // voice says it. Both used to happen 25 m out, so a car waiting at a stop line 20 m short
         // of its left turn was shown the turn after it, 0.9 miles on, and the road name under the
         // car was the next road's (a real drive, 2026-10-07). At speed the two still coincide.
-        val advanceM = (v * 2.5).coerceIn(ADVANCE_MIN_M, 90.0)
+        val advanceM = advanceM(v)
         // Parked just short of the last turn (the lot's entrance, a driveway round the corner):
         // the step stays on that turn until the car is at it, so without this the arrival test
         // below, which runs on the last step, is never reached and the drive never ends.
@@ -2103,7 +2113,7 @@ object NavEngine {
         val far = farBand(speedMps, trackRide)
         val near = nearBand(speedMps, trackRide)
         val pace = speedMps.coerceAtLeast(MIN_PACE_MPS)
-        val turnNowM = (speedMps * 2.5).coerceIn(ARRIVE_RADIUS_M, 90.0)
+        val turnNowM = turnNowM(speedMps)
         val detail = SpokenDetail.mode
         fun bandsOf(k: Int): List<Double> {
             val f = minOf(if (k == fromStep) maxOf(far, heldFarM) else far, exitFarM(ms, k, cornerQuiet, trackRide))
@@ -2140,7 +2150,7 @@ object NavEngine {
             val entries = when {
                 i != fromStep -> {
                     val v = if (turnLeftOf(ms[prev].type) != null) minOf(pace, TURN_PACE_MPS) else pace
-                    val adv = (v * 2.5).coerceIn(ADVANCE_MIN_M, 90.0)
+                    val adv = advanceM(v)
                     // Past a quiet corner the first line waits until the car is clear of it.
                     if (cornerQuiet && !trackRide && driveQuiet(ms, prev)) listOf(legM - CORNER_CLEAR_M, legM - CORNER_CLEAR_M - v)
                     else listOf(legM + adv - v, legM + adv - 2 * v)
