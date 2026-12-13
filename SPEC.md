@@ -8664,7 +8664,10 @@ the rows' update check (`refreshRegionUpdates`) and the download sizes (`regionE
 `PmtilesRegionStore.manifestOrNull` and `PoiPackStore.manifestOrNull` instead: the fresh cache,
 else a fetch past the miss memo with `MANIFEST_TIMEOUT_S` (30 s) per try and a second try
 `MANIFEST_RETRY_MS` (2 s) later, and null when it still cannot be read. A good read refills the
-cache and clears the miss. `CellStore` caches both for 10 min. `RegionCatalog.manifest` keeps the
+cache and clears the miss. `CellStore` caches both for 10 min. Its manifest is about 25 MB with
+no compression on the wire, so it is read with the download client (no call timeout, 60 s per
+read): through the shared client's 12 s it never arrived below 2 MB/s, and no installed cell saw
+its update. `RegionCatalog.manifest` keeps the
 last obf catalog on disk, so the Offline maps page lists regions with no signal.
 
 #### Bake schedule

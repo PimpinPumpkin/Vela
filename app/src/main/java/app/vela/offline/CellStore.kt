@@ -60,7 +60,9 @@ class CellStore @Inject constructor(
         if (SystemClock.elapsedRealtime() - lastMissMs < MISS_MEMO_MS) return emptyList()
         val fetched = withContext(Dispatchers.IO) {
             runCatching {
-                val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
+                // About 25 MB with no compression on the wire: the shared client's 12 s cut it off
+                // below 2 MB/s, so on a slow link no cell ever saw its update.
+                val json = downloadHttp.newCall(Request.Builder().url(manifestUrl).build()).execute()
                     .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
                 parseManifest(json)
             }.getOrDefault(emptyList())

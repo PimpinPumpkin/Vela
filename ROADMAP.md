@@ -1057,6 +1057,10 @@ Each says what a check would look at. Take one off the list when it has been see
   on an emulator the engine's open handle moved from the deleted old DC file to the new one at
   the next lookup. Not yet seen on a phone: after an update, the next offline route should come
   from the new file with no restart.
+- The grid cell manifest (about 25 MB) is read with no 12 s cut-off (SPEC 7.3, Manifest caches):
+  on an emulator at 1 MB/s it took 20 s and an installed DC cell took its newer bake, where the
+  shared client had cut it at 12 s. Not yet seen on a phone on a slow link. Parsing it still
+  takes about 80 MB of heap for a moment.
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
   phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
