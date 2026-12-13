@@ -332,9 +332,11 @@ the places archives, the basemap archives, then the routing file.
 
 The place pack takes a row-level delta when the manifest has one from exactly the installed
 revision, applied in one transaction and checked against the manifest's row counts before it
-commits. A places or basemap archive takes a patch on the same condition (`PmtilesPatch`).
-Anything else, and the routing file always, is downloaded whole beside the installed file
-and replaces it only when complete.
+commits. The bake diffs rows with their counts, since a pack repeats some rows, and publishes a
+delta only after applying it to a copy of the old pack the way the phone does. A places or
+basemap archive takes a patch on the same condition (`PmtilesPatch`). Anything else, and the
+routing file always, is downloaded whole beside the installed file and replaces it only when
+complete.
 
 A rebaked archive changes little. Kentucky over seven days moved 1.3% of its tiles, and the
 patch was 4.4 MB against a 183 MB archive. The patch is applied in place, with the header

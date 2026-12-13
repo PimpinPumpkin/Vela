@@ -8541,8 +8541,15 @@ the catalog's revisions are yyyymmdd dates, anything else shows nothing).
 #### Place pack deltas
 
 `poipack_delta.py` writes, per table, the rows to delete and to insert (`del_<table>`,
-`ins_<table>`, one SQL EXCEPT each). The bake publishes `<id>.delta.zip` and
-`delta: {fromRev, url, sizeMb}` only when the delta is under half the full zip.
+`ins_<table>`). It diffs distinct rows with their counts: the packs repeat rows (`streetpt`
+repeats a point two ways share; DC's pack has 10,591 repeated points), and the phone deletes
+every copy of a `del_` row, so a row whose count changed is deleted and inserted again as many
+times as the new pack holds it. It then applies the delta to a copy of the old pack the way the
+phone does, and writes no delta unless every table matches the new pack. A plain EXCEPT per
+table, as before December 2026, lost the copies: the published DC (2 to 3) and Delaware (5 to 6)
+deltas leave `streetpt` 45 and 46 rows short, fail the count check, and every phone downloads
+the whole pack. The bake publishes `<id>.delta.zip` and `delta: {fromRev, url, sizeMb}` only
+when the delta is under half the full zip.
 `PoiPackStore.applyDelta` runs when the installed rev equals `fromRev`. In one transaction it
 deletes by full-row match (NULL-safe `IS`, through each table's index), inserts, and checks
 every table's row count against the manifest's `counts` before committing. A delta that fails

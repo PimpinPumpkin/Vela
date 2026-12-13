@@ -1044,6 +1044,11 @@ Each says what a check would look at. Take one off the list when it has been see
   before revisions were recorded is offered Update and updated by the automatic pass, the pass
   fetches a places or basemap archive a region lacks, and a pass runs 30 seconds after each
   drive ends. Not yet seen on a phone with such an old region.
+- Place pack deltas that apply (SPEC 7.3, Place pack deltas): the bake diffs rows with their
+  counts and publishes a delta only after a trial apply. A delta built this way from a DC pack one
+  rev behind applied on an emulator with every table count matching. The published deltas predate
+  it and all fall back to the whole pack. Next: after the next pack bake, see a pack update by
+  its delta on a phone (Diagnostics, kind `delta`, "update applied").
 - Keep Vela updating (#1128, SPEC 15): the notice, "The update didn't install" and the About
   row, seen on an Android 14 emulator through the adb dial `keepUpdatingShow`. Not yet seen on a
   phone with Google's verifier, where the notice should come on its own from 2027-01-04, nor
