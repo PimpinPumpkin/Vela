@@ -277,8 +277,6 @@ Small items, one pull request each.
 - A Takeout CSV import runs in the view model's scope and saves as it goes, with no Cancel and
   no foreground service, so a 2,000-row file is a quarter hour the process must survive. Run it
   through `downloadLaunch` with a Cancel on the status card.
-- On a trip with stops, Android Auto and the notification show the step after the stop while the
-  phone's turn card shows the stop (`stopFirst`).
 - A trip with stops gets no avoiding route without Google or a downloaded region (#878).
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
@@ -659,6 +657,17 @@ Each says what a check would look at. Take one off the list when it has been see
   or a park, more than 150 m from the road: "To <stop>" with figures from the start, counting
   down to where the route reaches it, then the next stop or the whole trip once past it, and the
   same figures on the notification and Android Auto.
+- Android Auto's turn card and the cluster's step, the notification, the mini map and the phone's
+  card while the car shows the drive lead with the stop while the next step waits for it, as the
+  phone's turn card does (SPEC 4.6, Guidance, `CardSteps.lead`, `Lead.Stop`). Seen in a
+  simulated drive on an emulator with Gearslip's car preview, `stopFirstGapM` lowered to 20: the
+  car card read the stop's name with the flag and its distance and "Then Turn right", the
+  notification "In 300 ft · <stop>", and both went back to the turn past the stop.
+  Check on the Desktop Head Unit and a phone with a stop whose next step is 100 m or more past it,
+  such as a U-turn: the car card shows the stop's name with the flag and its distance, the U-turn
+  as "then" when it is within 500 m past the stop and the stop within the lane distance, and the
+  U-turn alone after "You've reached"; the notification reads "In <distance> · <stop>" with the
+  flag and the distance on its chip; the mini map shows the same.
 
 #### The drive's map
 

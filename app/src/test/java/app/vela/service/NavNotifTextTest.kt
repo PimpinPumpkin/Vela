@@ -52,6 +52,21 @@ class NavNotifTextTest {
         assertEquals(ManeuverType.DEPART, NavNotifText.glyph(toStart))
     }
 
+    @Test fun `with the next step waiting for a stop it leads with the stop, as the turn card does`() {
+        // The left onto W Covell Blvd is 300 m on and waits for the co-op, 120 m ahead.
+        val waiting = onRoute.copy(
+            nav = NavState(distanceToNextManeuver = 300.0, stopFirstM = 120.0),
+            nextStop = NavSession.NextStop("Davis Food Co-op", 120.0, 20.0),
+        )
+        assertEquals("in(120 m,Davis Food Co-op)", NavNotifText.title(waiting, str, dist))
+        assertEquals(120.0, NavNotifText.chipMeters(waiting)!!, 0.0)
+        assertEquals(ManeuverType.ARRIVE, NavNotifText.glyph(waiting))
+        // Past the stop the turn leads again.
+        val past = waiting.copy(nav = NavState(distanceToNextManeuver = 180.0), nextStop = null)
+        assertEquals("in(180 m,Turn left onto W Covell Blvd)", NavNotifText.title(past, str, dist))
+        assertEquals(ManeuverType.TURN_LEFT, NavNotifText.glyph(past))
+    }
+
     @Test fun `with no signal it says so and where the route is`() {
         val lost = onRoute.copy(nav = onRoute.nav.copy(offRoute = true, backToRoute = BackToRoute(90.0, BackToRoute.Side.LEFT)))
         assertEquals("no signal · route left(90 m)", NavNotifText.title(lost, str, dist))

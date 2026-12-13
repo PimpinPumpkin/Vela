@@ -161,18 +161,24 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Off the route (rerouting, or no signal to reroute with) the card says so, as the phone's
         // does, and the missed turn shows nowhere: not on the card, nor in the cluster's trip.
         // Away from a GPX track the card is the way to it at the distance to it (shownStep).
+        // The card leads with what the phone's does (CardSteps.lead), the stop included: while the
+        // next step waits for the stop before it, the card is the stop, named as on the bar.
+        val lead = app.vela.core.nav.CardSteps.lead(s.nav, s.nextStop?.label)
         val off = app.vela.core.nav.CardSteps.offLine(s.nav)
-        val toTrack = s.nav.toTrackM >= 0.0 && off == null
-        val shown = ManeuverMapper.shownStep(s.nav, mans, s.maneuverText)
+        val toTrack = lead is app.vela.core.nav.CardSteps.Lead.ToTrack
+        val stopCard = lead is app.vela.core.nav.CardSteps.Lead.Stop
+        val shown = ManeuverMapper.shownStep(lead, s.nav.stepIndex, mans, s.maneuverText)
         // A street in a script the app's language cannot read shows its Latin name, as on the
-        // phone's card (DriveNames): on the card, the "then" step, the pill and the cluster.
+        // phone's card (DriveNames): on the card, the "then" step, the pill and the cluster. The
+        // stop's name is a place name and shows as it is, as on the phone's card.
         val latin = app.vela.ui.nav.DriveNames.dict(deps.voiceGuide.roadNameLatin, s.route)
-        val next = shown?.first?.let { app.vela.ui.nav.DriveNames.step(it, latin) }
+        val next = shown?.first?.let { if (stopCard) it else app.vela.ui.nav.DriveNames.step(it, latin) }
         val toNextM = shown?.second ?: s.nav.distanceToNextManeuver
-        // The "then …" junction preview: the step after, past a roundabout's own exit step.
-        val then = if (toTrack) null else mans?.let { it.getOrNull(app.vela.core.nav.CardSteps.next(it, s.nav.stepIndex)) }
-            ?.let { app.vela.ui.nav.DriveNames.step(it, latin) }
-        val thenGap = mans?.let { app.vela.core.nav.CardSteps.gapM(it, s.nav.stepIndex) } ?: 0.0
+        // The "then …" junction preview: the step after, past a roundabout's own exit step; behind
+        // a stop, the step that waits for it.
+        val thenAt = ManeuverMapper.thenStep(lead, s.nav.stepIndex, mans)
+        val then = thenAt?.first?.let { app.vela.ui.nav.DriveNames.step(it, latin) }
+        val thenGap = thenAt?.second ?: 0.0
 
         // The road you are on, for the cluster (Trip.currentRoad); the car map draws it as a pill.
         val currentRoad = app.vela.car.CarRoadName.of(s) { app.vela.ui.nav.DriveNames.text(it, latin) }
@@ -183,8 +189,10 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // Lanes and the "then" step from the phone's speed-scaled distance (about 1 km at highway
         // speed), so the two cards in one car change together.
         val laneShow = app.vela.core.nav.TurnCard.laneShowM(deps.mapRenderer(carContext).shownSpeedMps())
-        // Keyed by identity: a route's equals would compare every point once a second.
-        val narrow = narrowLatch.of(System.identityHashCode(s.route) to System.identityHashCode(shown?.first), ManeuverMapper.narrowCue(mapDp))
+        // Keyed by identity: a route's equals would compare every point once a second. The stop's
+        // card is made anew each time, so it is keyed by the step that waits for it.
+        val cardKey: Any = if (stopCard) "stop ${s.nav.stepIndex}" else System.identityHashCode(shown?.first)
+        val narrow = narrowLatch.of(System.identityHashCode(s.route) to cardKey, ManeuverMapper.narrowCue(mapDp))
         if (narrow != lastNarrow) {
             lastNarrow = narrow
             android.util.Log.i("VelaCar", "turn card for a $mapDp dp map leads with ${if (narrow) "the place" else "the sentence"}")
@@ -194,7 +202,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             else if (off != null) offLineInfo(off, s.nav.backToRoute)
             else ManeuverMapper.routingInfo(next, then, toNextM, imperial, variants, narrow, thenGap, laneShow)
         // What the car's card shows, for the recorded drive (TripLog `C`), when it changes.
-        if (next != null && !toTrack) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, s.nav.distanceToNextManeuver, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap, laneShow)
+        if (next != null && !toTrack) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, toNextM, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap, laneShow)
         // The grade of the trip ahead, as the phone's bar takes it (TripTraffic).
         val tripGrade = s.tripTraffic(android.os.SystemClock.elapsedRealtime(), deps.navSession.trafficStale).grade
         val estimate = ManeuverMapper.destinationEstimate(
@@ -222,7 +230,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // faster updates ("Rate limiting turn event message"), and the template is rebuilt on
         // every navigation state, which can be several times a second.
         val shownStep = ManeuverMapper.carDistance(toNextM, imperial)
-        val tripKey = "$off|$toTrack|${s.nav.stepIndex}|${shownStep.displayDistance}|${shownStep.displayUnit}|" +
+        val tripKey = "$off|$toTrack|$stopCard|${s.nav.stepIndex}|${shownStep.displayDistance}|${shownStep.displayUnit}|" +
             "${(s.remainingDuration / 60).toInt()}|${(s.remainingDistance / 100).toInt()}|" +
             "${toStop?.let { (it.seconds / 60).toInt() }}|${toStop?.let { (it.distanceM / 100).toInt() }}|${toStop?.label}|$currentRoad"
         val nowMs = android.os.SystemClock.elapsedRealtime()

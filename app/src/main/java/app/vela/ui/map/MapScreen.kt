@@ -4162,11 +4162,13 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
         // edges; the window clips the corners. The arrival clock is formatArrivalClock, which
         // follows the phone's 12/24-hour setting (Clock24). Off the route it leads as the turn
         // card does (CardSteps.lead): why, and no turn, since the old route's is the one missed.
-        // Away from a GPX track: the way to it and its distance.
-        val lead = app.vela.core.nav.CardSteps.lead(state.nav)
+        // Away from a GPX track: the way to it and its distance. While the next step waits for the
+        // stop before it: the stop's name and its distance.
+        val lead = app.vela.core.nav.CardSteps.lead(state.nav, app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label)
         val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
+        val stopLead = lead as? app.vela.core.nav.CardSteps.Lead.Stop
         val next = if (lead !is app.vela.core.nav.CardSteps.Lead.Step) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
-        val roadOnly = next?.let { pipRoad(pipShown(it, state)) }
+        val roadOnly = stopLead?.label ?: next?.let { pipRoad(pipShown(it, state)) }
         val secs = state.nav.remainingDuration
         androidx.compose.material3.Surface(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
@@ -4213,11 +4215,12 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
 }
 
 /** The mini map's glyph, the turn card's: off the route why ([app.vela.core.nav.CardSteps.OffLine]),
- *  away from a GPX track the departure, else the turn [next]. */
+ *  away from a GPX track the departure, before a stop the arrival, else the turn [next]. */
 @Composable
 private fun pipGlyph(lead: app.vela.core.nav.CardSteps.Lead, next: app.vela.core.model.Maneuver?): androidx.compose.ui.graphics.vector.ImageVector? = when (lead) {
     is app.vela.core.nav.CardSteps.Lead.Off -> if (lead.why == app.vela.core.nav.CardSteps.OffLine.NO_SIGNAL) Sym.PublicOff else Sym.Refresh
     is app.vela.core.nav.CardSteps.Lead.ToTrack -> app.vela.ui.nav.maneuverIcon(app.vela.core.model.ManeuverType.DEPART)
+    is app.vela.core.nav.CardSteps.Lead.Stop -> app.vela.ui.nav.maneuverIcon(app.vela.core.model.ManeuverType.ARRIVE)
     is app.vela.core.nav.CardSteps.Lead.Step -> next?.let { app.vela.ui.nav.maneuverIconFor(it) }
 }
 
@@ -4248,8 +4251,9 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
         // distance as the headline and the turn text under it, across the top of the window.
         // The old dark strip put everything on one small line and read as a caption
         // (user 2026-09-13: hard to parse next to Google's). Off the route, why in place of the
-        // distance and no turn; away from a GPX track, the distance to it (CardSteps.lead).
-        val lead = app.vela.core.nav.CardSteps.lead(state.nav)
+        // distance and no turn; away from a GPX track, the distance to it; before a stop the next
+        // step waits for, the stop (CardSteps.lead).
+        val lead = app.vela.core.nav.CardSteps.lead(state.nav, app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label)
         val off = lead as? app.vela.core.nav.CardSteps.Lead.Off
         val next = if (lead !is app.vela.core.nav.CardSteps.Lead.Step) null else state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex)
         androidx.compose.material3.Surface(
@@ -4281,7 +4285,7 @@ private fun BoxScope.PipTurnCardOverlay(state: MapUiState) {
                     )
                     // The road the turn enters, not the whole sentence: "Turn left o..." said
                     // nothing at the mini map's width; "County Rte E8" does.
-                    val roadOnly = next?.let { pipRoad(pipShown(it, state)) }
+                    val roadOnly = (lead as? app.vela.core.nav.CardSteps.Lead.Stop)?.label ?: next?.let { pipRoad(pipShown(it, state)) }
                     val under = if (off != null) off.back?.let { stringResource(app.vela.ui.nav.backToRouteRes(it.side), formatDistance(it.meters)) }
                         else roadOnly ?: pipShown(state.maneuverText, state)
                     if (under != null) Text(
@@ -4389,9 +4393,12 @@ private fun BoxScope.NavTurnBanner(
     // (those count from the track).
     val toTrack = state.nav.toTrackM.takeIf { it >= 0.0 && !previewing }
     // A stop before the next step, which waits for it (NavState.stopFirstM): the card is the stop,
-    // with the distance to it, and the step after it is its "then", as on Google's card.
-    val stopName = app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label
-    val stopCard = !previewing && toTrack == null && state.nav.stopFirstM >= 0.0 && !stopName.isNullOrBlank()
+    // with the distance to it, and the step after it is its "then", as on Google's card. The rule
+    // is CardSteps.lead, which the notification and the car's card follow too.
+    val stopLead = (app.vela.core.nav.CardSteps.lead(state.nav, app.vela.ui.nav.NavLegFigures.leg.value?.stop?.label)
+        as? app.vela.core.nav.CardSteps.Lead.Stop)?.takeIf { !previewing }
+    val stopName = stopLead?.label
+    val stopCard = stopLead != null
     val next = if (stopCard) shown else mans?.getOrNull(nextIdx)
     // Show the real romanized road name where the basemap gave us one (issue #184): swap the
     // local-script name in the instruction for its Latin form. No ICU fallback here - a name we
@@ -4413,7 +4420,7 @@ private fun BoxScope.NavTurnBanner(
     val cardDistance = if (previewing) {
         mans?.getOrNull(shownIdx - 1)?.distanceMeters ?: state.nav.distanceToNextManeuver
     } else {
-        toTrack ?: if (stopCard) state.nav.stopFirstM else state.nav.distanceToNextManeuver
+        toTrack ?: stopLead?.meters ?: state.nav.distanceToNextManeuver
     }
     val cardType = if (toTrack != null) ManeuverType.DEPART else if (stopCard) ManeuverType.ARRIVE else shown?.type ?: ManeuverType.STRAIGHT
     val cardRef = shown?.shieldRef.takeIf { toTrack == null && !stopCard }
@@ -4431,8 +4438,8 @@ private fun BoxScope.NavTurnBanner(
     // convention). Passing next.distanceMeters was the next→next-next gap: it made "then
     // Arrive" (ARRIVE has 0 after it) show permanently while approaching the final turn, and
     // suppressed true exit-then-merge compounds whose merge had a long following leg.
-    val cardNextDistance = if (stopCard) (state.nav.distanceToNextManeuver - state.nav.stopFirstM).coerceAtLeast(0.0)
-        else shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
+    val cardNextDistance = stopLead?.thenM
+        ?: shown?.let { mans?.let { app.vela.core.nav.CardSteps.gapM(it, shownIdx) } }
     // Speed-scaled approach gate for lanes + the "then" row: identity at city speeds
     // (60 mph and under), about 1 km or 30 s at highway speed: Google's cadence.
     val cardLaneShow = app.vela.core.nav.TurnCard.laneShowM(state.mySpeed?.toDouble())

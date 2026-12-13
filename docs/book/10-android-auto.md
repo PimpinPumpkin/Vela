@@ -272,10 +272,10 @@ still draws, and the loop still runs. So while a car session is up (`CarBridge.l
 `VelaRoot` takes the whole map screen out of composition and shows `CarPhoneCard` in its place.
 The phone's `MapView` is destroyed with it, and nothing on the phone draws but the card, which
 changes when its turn text does. The card leads as the turn card does: off the route it says
-Rerouting or No signal instead of the turn just missed, and away from a GPX track it gives the way
-to the track. The map screen's saved state is kept for its return, and the map
-itself loads again as at a launch, when the car disconnects or on "Show map here". That choice
-lasts for the session (`CarBridge.session` counts them). With the map screen gone, the drive's
+Rerouting or No signal instead of the turn just missed, away from a GPX track it gives the way
+to the track, and before a stop the next step waits for it names the stop. The map screen's
+saved state is kept for its return, and the map itself loads again as at a launch, when the car
+disconnects or on "Show map here". That choice lasts for the session (`CarBridge.session` counts them). With the map screen gone, the drive's
 keep-screen-on flag goes too, and the phone's screen times out as usual.
 
 Vela opens no mini map while a car is connected, but one opened by the drive before the car
@@ -645,6 +645,10 @@ session's place list is not allowed on that display and crashes the app there.
   With lane guidance off (`CarLanes`) no step carries lanes.
 - On a trip with stops the estimate is the next stop's, labeled "to" the stop from car API 5, in
   the same traffic color, and the cluster's trip carries both the stop and the destination.
+  While the next step waits for the stop before it (the stop first,
+  [chapter 4](04-navigation.md)), the card and the cluster's step are the stop: an arrival named
+  for it at its distance, with the waiting step as "then" by the rule above, as on the phone's
+  card (`CardSteps.lead`).
 - The time left is colored by the traffic on the trip still ahead, from the same function as
   the phone's bar (`TripTraffic`, [chapter 11](11-drive-chrome.md)): red when the live time runs
   more than 40% over the typical time and adds at least 5 minutes, yellow over 15% with at least
@@ -862,8 +866,6 @@ phone. It says nothing about the gate either.
   surface stays until the next size change. Offline with a look that was never cached, the car
   gets no style at all, where the phone falls back to the bundled one. A session that started
   offline never picks up the patched style until the process restarts.
-- On a trip with stops, Android Auto's turn card and the drive's notification show the step after
-  the stop while the phone's card shows the stop.
 - The End button draws blue on the Desktop Head Unit though Vela asks for red.
 - The Automotive declarations were checked on the emulator, which trusts the
   `distractionOptimized` mark from any app. A production car also wants an install source it

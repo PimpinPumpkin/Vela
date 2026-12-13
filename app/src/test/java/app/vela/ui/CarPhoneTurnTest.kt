@@ -49,8 +49,18 @@ class CarPhoneTurnTest {
         assertEquals("Go to the start of the route", t.text)
     }
 
+    @Test fun `with the next turn waiting for a stop the card shows the stop`() {
+        val waiting = state(NavState(stepIndex = 1, distanceToNextManeuver = 400.0, stopFirstM = 150.0))
+        val t = carPhoneTurn(waiting, "Davis Food Co-op")!!
+        assertNull(t.maneuver)
+        assertEquals(CardSteps.Lead.Stop(150.0, "Davis Food Co-op", 250.0), t.lead)
+        assertEquals("Davis Food Co-op", t.text)
+        // With no stop named the turn shows.
+        assertEquals(ManeuverType.TURN_LEFT, carPhoneTurn(waiting, null)!!.maneuver?.type)
+    }
+
     @Test fun `outside a drive there is no card turn`() {
-        assertNull(carPhoneTurn(MapUiState()))
+        assertNull(carPhoneTurn(MapUiState(), null))
     }
 
     @Test fun `a street in a script the app language cannot read shows its latin name`() {

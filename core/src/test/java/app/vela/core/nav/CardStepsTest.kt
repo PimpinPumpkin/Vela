@@ -52,20 +52,48 @@ class CardStepsTest {
     }
 
     @Test fun `off the route the small surfaces lead with why and no distance`() {
-        assertEquals(CardSteps.Lead.Step(300.0), CardSteps.lead(NavState(distanceToNextManeuver = 300.0)))
-        val rerouting = CardSteps.lead(NavState(distanceToNextManeuver = 300.0, offRoute = true))
+        assertEquals(CardSteps.Lead.Step(300.0), CardSteps.lead(NavState(distanceToNextManeuver = 300.0), null))
+        val rerouting = CardSteps.lead(NavState(distanceToNextManeuver = 300.0, offRoute = true), null)
         assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.REROUTING, null), rerouting)
         assertEquals(null, rerouting.meters)
         val back = BackToRoute(120.0, BackToRoute.Side.LEFT)
-        assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.NO_SIGNAL, back), CardSteps.lead(NavState(distanceToNextManeuver = 300.0, backToRoute = back)))
+        assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.NO_SIGNAL, back), CardSteps.lead(NavState(distanceToNextManeuver = 300.0, backToRoute = back), null))
     }
 
     @Test fun `away from a GPX track the small surfaces lead with the way to it`() {
         val away = NavState(distanceToNextManeuver = 2_300.0, toTrackM = 60.0)
-        assertEquals(CardSteps.Lead.ToTrack(60.0), CardSteps.lead(away))
-        assertEquals(60.0, CardSteps.lead(away).meters!!, 0.0)
+        assertEquals(CardSteps.Lead.ToTrack(60.0), CardSteps.lead(away, null))
+        assertEquals(60.0, CardSteps.lead(away, null).meters!!, 0.0)
         // On the track the next step leads again.
-        assertEquals(CardSteps.Lead.Step(2_300.0), CardSteps.lead(away.copy(toTrackM = -1.0)))
+        assertEquals(CardSteps.Lead.Step(2_300.0), CardSteps.lead(away.copy(toTrackM = -1.0), null))
+    }
+
+    @Test fun `with the next step waiting for a stop every surface leads with the stop`() {
+        // A U-turn 500 m on, 300 m past a stop 200 m ahead: the U-turn waits for the stop.
+        val waiting = NavState(stepIndex = 2, distanceToNextManeuver = 500.0, stopFirstM = 200.0)
+        val lead = CardSteps.lead(waiting, "Davis Food Co-op")
+        assertEquals(CardSteps.Lead.Stop(200.0, "Davis Food Co-op", 300.0), lead)
+        assertEquals(200.0, lead.meters!!, 0.0)
+        // The step leads once the stop is reached, when nothing waits.
+        assertEquals(CardSteps.Lead.Step(500.0), CardSteps.lead(waiting.copy(stopFirstM = -1.0), "Davis Food Co-op"))
+        // A stop with no name to show leaves the step leading, as the phone's card does.
+        assertEquals(CardSteps.Lead.Step(500.0), CardSteps.lead(waiting, null))
+        assertEquals(CardSteps.Lead.Step(500.0), CardSteps.lead(waiting, " "))
+        // Off the route and away from a track still come first.
+        assertEquals(CardSteps.Lead.Off(CardSteps.OffLine.REROUTING, null), CardSteps.lead(waiting.copy(offRoute = true), "Davis Food Co-op"))
+        assertEquals(CardSteps.Lead.ToTrack(60.0), CardSteps.lead(waiting.copy(toTrackM = 60.0), "Davis Food Co-op"))
+    }
+
+    @Test fun `the then behind a stop is the step that waits for it`() {
+        val stop = CardSteps.lead(NavState(stepIndex = 3, distanceToNextManeuver = 450.0, stopFirstM = 150.0), "Davis Food Co-op")
+        assertEquals(3 to 300.0, CardSteps.then(stop, ring, 3))
+        // With the step leading, the then is the step after it, past a roundabout's own exit step.
+        assertEquals(3 to 340.0, CardSteps.then(CardSteps.Lead.Step(100.0), ring, 1))
+        assertEquals(4 to 200.0, CardSteps.then(CardSteps.Lead.Step(100.0), ring, 3))
+        // The arrival has no then; off the route or away from a track none shows.
+        assertEquals(null, CardSteps.then(CardSteps.Lead.Step(100.0), ring, 4))
+        assertEquals(null, CardSteps.then(CardSteps.Lead.Off(CardSteps.OffLine.REROUTING, null), ring, 1))
+        assertEquals(null, CardSteps.then(CardSteps.Lead.ToTrack(60.0), ring, 1))
     }
 
     @Test fun `a copy with lights added has the same steps, a new route does not`() {

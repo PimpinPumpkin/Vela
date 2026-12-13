@@ -204,21 +204,31 @@ object ManeuverMapper {
     }
 
     /**
-     * The step the car's card shows and the meters to it, led as the phone's card is
-     * (`CardSteps.lead`): the next step of [maneuvers]; away from a GPX track the way to it, as a
-     * departure whose text is the session's ([trackText], "Go to the start of the route") at the
-     * distance to the track, since the track's own turns count from the track; none off the route,
-     * where the card says why.
+     * The step the car's card shows and the meters to it, for what the phone's card leads with
+     * ([lead], `CardSteps.lead`): the next step of [maneuvers] ([stepIndex]); away from a GPX track
+     * the way to it, as a departure whose text is the session's ([trackText], "Go to the start of
+     * the route") at the distance to the track, since the track's own turns count from the track;
+     * with the next step waiting for the stop before it, the stop, as an arrival named for it at
+     * the distance to it; none off the route, where the card says why.
      */
-    fun shownStep(nav: app.vela.core.nav.NavState, maneuvers: List<VelaManeuver>?, trackText: String): Pair<VelaManeuver, Double>? =
-        when (val lead = app.vela.core.nav.CardSteps.lead(nav)) {
+    fun shownStep(lead: app.vela.core.nav.CardSteps.Lead, stepIndex: Int, maneuvers: List<VelaManeuver>?, trackText: String): Pair<VelaManeuver, Double>? =
+        when (lead) {
             is app.vela.core.nav.CardSteps.Lead.Off -> null
             is app.vela.core.nav.CardSteps.Lead.ToTrack -> {
                 val at = maneuvers?.firstOrNull()?.location ?: app.vela.core.model.LatLng(0.0, 0.0)
                 VelaManeuver(ManeuverType.DEPART, trackText, at, 0.0, 0.0) to lead.meters
             }
-            is app.vela.core.nav.CardSteps.Lead.Step -> maneuvers?.getOrNull(nav.stepIndex)?.let { it to lead.meters }
+            is app.vela.core.nav.CardSteps.Lead.Stop -> {
+                val at = maneuvers?.getOrNull(stepIndex)?.location ?: app.vela.core.model.LatLng(0.0, 0.0)
+                VelaManeuver(ManeuverType.ARRIVE, lead.label, at, 0.0, 0.0) to lead.meters
+            }
+            is app.vela.core.nav.CardSteps.Lead.Step -> maneuvers?.getOrNull(stepIndex)?.let { it to lead.meters }
         }
+
+    /** The car's "then" step for [lead] and the meters from what the card leads with to it
+     *  (`CardSteps.then`): behind a stop the step waiting for it, else the step after the next. */
+    fun thenStep(lead: app.vela.core.nav.CardSteps.Lead, stepIndex: Int, maneuvers: List<VelaManeuver>?): Pair<VelaManeuver, Double>? =
+        maneuvers?.let { ms -> app.vela.core.nav.CardSteps.then(lead, ms, stepIndex)?.let { (i, gap) -> ms[i] to gap } }
 
     /** Up close, the turn after this one shows as "then" only when it follows within 500 m
      *  ([gapM]) and this turn is within [laneShow] (the speed-scaled gate), the phone's rule and

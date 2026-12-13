@@ -3325,10 +3325,17 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   first line with its distance. Google's order is the same: the stop, then the way on from it,
   so a U-turn after a stop is not said before the stop. A step closer to the stop
   keeps its lines, so a stop driven through does not leave its turn unsaid until the corner.
-  Meanwhile `NavState.stopFirstM` is the distance to the stop, and the phone's turn card shows
-  the stop (its name, the arrival glyph and that distance) with the waiting step as its "then".
-  Android Auto and the notification still show the step. The `stopFirst` dial (on) turns the
-  rule off.
+  Meanwhile `NavState.stopFirstM` is the distance to the stop, and every surface that shows the
+  next step leads with the stop instead, by one rule (`CardSteps.lead`, `Lead.Stop`, named for the
+  drive's next stop, `NavSession.State.nextStop`; a stop with no name leaves the step leading):
+  the phone's turn card shows its name, the arrival glyph and that distance, with the waiting step
+  as its "then" (`CardSteps.then`, the step's distance past the stop); Android Auto's card and the
+  cluster's step are an arrival named for the stop at that distance (`ManeuverMapper.shownStep`),
+  with the waiting step as "then" by the car's rule (10.6); the notification's title is "In
+  <distance> · <stop>" with the arrival glyph and that distance on the status chip
+  (`NavNotifText`); the picture-in-picture card and the card on the phone while the car shows the
+  drive (10.6) show the stop's name, the arrival glyph and the distance. The `stopFirst` dial (on)
+  turns the rule off.
 - The side is `NavEngine.stopSide`: where the stop's pin sits against the line's direction
   through its mark, read 25 m either way. It is null ("will be ahead") when the pin is within
   `SIDE_MIN_OFF_M` (5 m) of the line or the line bends more than 45 degrees through the mark.
@@ -10353,7 +10360,8 @@ reuses it.
   the turn by the road it enters (`pipRoad`): `Maneuver.road`, shortened, as the card and the
   voice name it, else the route number. Off the route both lead as the turn card does
   (`CardSteps.lead`): the refresh glyph and "Rerouting", or the no-signal glyph, "No signal" and
-  where the route is, with no turn and no distance.
+  where the route is, with no turn and no distance. Before a stop the next step waits for, both
+  show the stop's name, the arrival glyph and its distance (4.6, Guidance).
 - Over the lock screen: while a drive runs and is not paused, and Settings > Navigation "Show the
   drive on the lock screen" is on (`LockScreenNav`, on by default), `MainActivity` shows over the
   lock screen (`setShowWhenLocked`; the window flag on Android 8.0), so the power button wakes the
@@ -10744,7 +10752,8 @@ bar chip and on the lock screen.
 - The notification leads as the phone's turn card does (`CardSteps.lead`, `NavNotifText`). Off
   the route its title is "Rerouting", or "No signal" and where the route is (`BackToRoute`), with
   no large icon and no chip text: the old route's next turn is the one just missed, and the
-  banner a spoken "Rerouting" raises is this notification.
+  banner a spoken "Rerouting" raises is this notification. While the next step waits for the
+  stop before it, the title, large icon and chip are the stop's (4.6, Guidance, the stop first).
 - Below API 36, with no route, or if anything throws, the notification is unchanged.
 - The system raises the chip only while the app holds
   `android.permission.POST_PROMOTED_NOTIFICATIONS`, which the user can turn off in the app's
@@ -11250,7 +11259,8 @@ car does not gray Vela out while in gear.
   the turn card. Off the route (`CardSteps.offLine`) the card is a `MessageInfo` too, as the
   phone's card is: "Rerouting" while a new route is asked for, or "No signal" with where the
   route is (`BackToRoute`, "The route is 300 ft to your left"). The trip sent to the cluster is
-  then loading, with no step: the missed turn shows nowhere. The card leads with the next turn however far off it is, as the phone's does, and
+  then loading, with no step: the missed turn shows nowhere. The card leads with the next turn however far off it is, as the phone's does,
+  or with the stop while the next step waits for it (4.6, Guidance, the stop first), and
   draws its lanes only within the phone's speed-scaled gate (`TurnCard.laneShowM`: `LANE_SHOW_M`,
   800 m, or 30 s of travel at the speed the car map shows, `CarMapRenderer.shownSpeedMps`, about
   1 km at 75 mph), so the two cards in one car change together. The road you are on is a pill the car map
@@ -11337,7 +11347,8 @@ car does not gray Vela out while in gear.
   `MapView` is destroyed and none of its frame loops runs, and `CarPhoneCard` stands in its place:
   "Vela is on your car screen"; during a drive what the turn card leads with (`CardSteps.lead`) in
   large type: the next turn's glyph, distance and text, off the route "Rerouting" or "No signal"
-  and where the route is with no turn, away from a GPX track the way to it. It recomposes only
+  and where the route is with no turn, away from a GPX track the way to it, and before a stop the
+  next step waits for, the stop (4.6, Guidance). It recomposes only
   when the text shown changes (the distance moves in its rounded steps). Last, "Show map here",
   ringed at its visible height (`DpadRingBox`, 10.3), which brings the map back until that session
   ends (`CarBridge.session` counts sessions). Back during a drive asks to end it, as on the map;

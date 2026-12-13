@@ -977,7 +977,9 @@ reached Davis Food Co-op", then "In 300 meters, make a U-turn". The turn card sh
 with the distance to it and the step after it as its "Then". This is Google's order; without
 it a U-turn just past a stop is said before the stop and again after it. A step closer than that
 to the stop keeps its own lines, so driving through a stop does not leave its turn unsaid until
-the corner. Android Auto and the notification still show the step. The `stopFirst` dial turns
+the corner. Android Auto's card, the notification ("In 150 m · Davis Food Co-op" with the flag)
+and the mini map show the stop too, from the same rule as the phone's card (`CardSteps.lead`), so
+no screen in the car shows the U-turn while another shows the stop. The `stopFirst` dial turns
 this off.
 
 A stop's mark is where the drive counts it reached. On a trip with stops built on Google's line
