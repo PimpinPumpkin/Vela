@@ -29,6 +29,25 @@ class LocalBasemapTilesTest {
         assertEquals(204, get(tiles, 15, 1, 1).first)
     }
 
+    @Test fun `for the car's cached map the hook settles what the cache could not, with no network`() {
+        LocalBasemapTiles.refresh(emptyMap(), "world", 14)
+        val tile = "https://tiles.openfreemap.org/planet/20260101_001001_pt/15/5000/12000.pbf"
+        LocalBasemapTiles.cacheOnly = true
+        try {
+            // A tile the cache lacks: empty, and stored as unusable.
+            client.newCall(Request.Builder().url(tile).build()).execute().use { r ->
+                assertEquals(204, r.code)
+                assertEquals("must-revalidate", r.header("Cache-Control"))
+            }
+            // The tile index asked again after its cached copy expired: that copy stands.
+            client.newCall(Request.Builder().url("https://tiles.openfreemap.org/planet").build()).execute().use { r ->
+                assertEquals(304, r.code)
+            }
+        } finally {
+            LocalBasemapTiles.cacheOnly = false
+        }
+    }
+
     @Test fun `a template names no region`() {
         val region = archive(14, 12, 1, 1, "x")
         LocalBasemapTiles.refresh(mapOf("some-region" to region), "world", 14)

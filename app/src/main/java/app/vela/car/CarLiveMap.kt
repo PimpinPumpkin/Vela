@@ -463,14 +463,15 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
      * The same style as the snapshots, planned off the main thread by the renderer
      * ([CarMapRenderer.planLiveStyle]): streamed, as the phone's patched style file with the car
      * layers written in ([CarStyle.inject]) or the look's plain URL until that file exists; or with
-     * no internet and a downloaded basemap, drawn from the files (SPEC 7.5). The style on screen
+     * no internet, drawn from the downloaded files or from MapLibre's cache of streamed tiles
+     * (SPEC 7.5). The style on screen
      * stays until the plan lands, then the cover hides the new one until its palette is on.
      */
     private fun loadStyle(m: MapLibreMap) {
         styleJob?.cancel()
         styleJob = r.planLiveStyle { plan ->
             if (released || map !== m) return@planLiveStyle
-            r.adoptPlan(plan)
+            r.adoptPlan(plan, snapshots = false)
             styleLoaded = false
             layers = null
             style = null

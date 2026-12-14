@@ -93,6 +93,34 @@ class OfflineStyleJsonTest {
         assertFalse(o.has("sprite"))
     }
 
+    @Test fun `the car's cached map keeps the streamed source and drops every source that needs the network`() {
+        val car = CarStyle.inject(style, "https://traffic.example/{z}/{x}/{y}.png")
+        val out = OfflineStyleJson.cachedStreets(car, glyphs, sprite)!!
+        val o = JSONObject(out)
+        val sources = o.getJSONObject("sources")
+        assertEquals(listOf("openmaptiles"), sources.keys().asSequence().toList())
+        val src = sources.getJSONObject("openmaptiles")
+        assertEquals("https://t.example/planet", src.getString("url")) // the cache's own addresses
+        assertFalse(src.has("tiles"))
+        val ids = layers(out).map { it.getString("id") }
+        assertFalse("natural_earth" in ids)
+        assertFalse(CarStyle.TRAFFIC_LAYER in ids)
+        assertTrue("background" in ids)
+        assertTrue("vela-trails" in ids)
+        assertEquals("Noto Sans Regular", layers(out).last().getJSONObject("layout").getJSONArray("text-font").getString(0))
+        assertEquals(glyphs, o.getString("glyphs"))
+        assertEquals(sprite, o.getString("sprite"))
+    }
+
+    @Test fun `the car's cached map without the pack or the sprite copy drops the labels and the sprite`() {
+        val out = OfflineStyleJson.cachedStreets(style, null, null)!!
+        assertFalse(layers(out).last().getJSONObject("layout").has("text-field"))
+        assertFalse(JSONObject(out).has("sprite"))
+        val raster = """{"version":8,"sources":{"sat":{"type":"raster","tiles":["https://s/{z}/{x}/{y}.jpg"]}},"layers":[]}"""
+        assertNull(OfflineStyleJson.cachedStreets(raster, glyphs, sprite))
+        assertNull(OfflineStyleJson.cachedStreets("not json", glyphs, sprite))
+    }
+
     @Test fun `a style without the basemap source cannot be drawn from the files`() {
         val raster = """{"version":8,"sources":{"sat":{"type":"raster","tiles":["https://s/{z}/{x}/{y}.jpg"]}},"layers":[{"id":"sat","type":"raster","source":"sat"}]}"""
         assertNull(OfflineStyleJson.fromFiles(raster, "x", 14, glyphs, sprite))

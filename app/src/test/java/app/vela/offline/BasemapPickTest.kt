@@ -64,6 +64,33 @@ class BasemapPickTest {
         assertEquals(Use.MOUNT, use(file = FileKind.REGION, shallow = false, onStrip = true))
     }
 
+    private fun car(
+        cantStream: Boolean = true,
+        file: FileKind = FileKind.WORLD,
+        shallow: Boolean = file == FileKind.WORLD,
+        onStrip: Boolean = false,
+        zoom: Double = 15.0,
+        cachedOn: Boolean = true,
+        filesReady: Boolean = true,
+    ) = BasemapPick.forCar(cantStream, file, shallow, onStrip, zoom, cachedOn, 8.0, filesReady)
+
+    @Test fun `the car keeps the streamed map for the cache where the phone does`() {
+        assertEquals(Use.CACHED, car(zoom = 15.0))
+        assertEquals(Use.MOUNT, car(zoom = 7.9))
+        assertEquals(Use.MOUNT, car(file = FileKind.REGION))
+        assertEquals(Use.CACHED, car(file = FileKind.REGION, shallow = true, onStrip = true))
+        assertEquals(Use.CACHED, car(file = FileKind.NONE))
+        for (f in FileKind.entries) assertEquals(Use.STREAM, car(cantStream = false, file = f))
+    }
+
+    @Test fun `offline the car draws its file where the phone would stream`() {
+        assertEquals(Use.MOUNT, car(cachedOn = false))
+        assertEquals(Use.MOUNT, car(filesReady = false))
+        assertEquals(Use.MOUNT, car(file = FileKind.REGION, shallow = true, onStrip = true, cachedOn = false))
+        // With nothing installed there is nothing else to draw.
+        assertEquals(Use.STREAM, car(file = FileKind.NONE, cachedOn = false))
+    }
+
     @Test fun `only a file address mounts`() {
         assertTrue(BasemapPick.mounts("pmtiles://file:///data/basemap/a.pmtiles"))
         assertFalse(BasemapPick.mounts(BasemapPick.CACHED))

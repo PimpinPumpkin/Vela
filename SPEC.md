@@ -8573,6 +8573,12 @@ tile. The pick runs off the main thread on camera idle and after every download 
   OpenFreeMap moved to a newer snapshot are not. MapLibre reads the cache before the network, so
   cached tiles draw while it holds every request (7.5 rule 6). A view never seen draws the
   style's background and any cached tile of a lower zoom that covers it.
+- The car map makes the same pick (`BasemapPick.forCar`, 10.6) at its own camera zoom, with
+  `carCachedStreets` on as well as `offlineCachedStreets`. Where the phone would stream the remote
+  style offline, the car draws its file instead: a snapshot that needs the network fails whole.
+  Its style keeps `openmaptiles` as it is and drops every other source
+  (`OfflineStyleJson.cachedStreets`), and its snapshots answer a tile the cache lacks empty (7.5
+  rule 7).
 - The basemap value (the mounted archive, `CACHED` or nothing) is part of the style key, so a
   change reloads the style, crossing `offlineCachedStreetsZoom` away from the regions included.
   Swaps keep a floor of `BASEMAP_SWAP_COOLDOWN_MS` (2 s), and a newer camera idle cancels a
@@ -8893,14 +8899,34 @@ Each rule prevents a blank map.
    too, and without the sprite copy the sprite. The live car map is a `MapView` and could mount
    the file as rule 1 does; it loads the same rewritten style, so both paths draw the same map.
    The template never reaches the engine's cache of streamed tiles, so away from the downloaded
-   regions the car draws the world file at every zoom, without the streets the phone keeps.
+   regions at street zoom the car keeps `openmaptiles` streamed instead (7.2, Basemap, offline;
+   rule 7).
 6. MapLibre holds every HTTP request, with no timeout, while its connectivity receiver (started
    by the phone's map view and by the live car map's) says there is no network. The car's file tiles are HTTP requests, so
-   while the car draws from the files it calls `MapLibre.setConnected(true)`, and
+   while the car draws from the files, and while its snapshots draw the cached map (rule 7), it
+   calls `MapLibre.setConnected(true)`, and
    `setConnected(null)` when it streams again, loses its surface or stops. Meanwhile the phone
    map's remote requests fail and retry instead of waiting, as on a network with no internet.
    The hold does not reach the engine's cache, which is read first, so the phone's `CACHED` map
    draws its cached tiles under it.
+7. The car's snapshots of the cached map (`BasemapPick.CACHED`) must not wait on the network or
+   see it fail. A cached tile is read before the network and asks it nothing until it expires,
+   ten years on at OpenFreeMap. A tile the cache lacks goes to the network after the miss: a
+   snapshot waits for it with no end while the engine holds requests, and fails whole when it
+   fails. The TileJSON expires within the hour (`Expires` from OpenFreeMap's CDN, `max-age=3600`):
+   MapLibre loads the source from the expired copy, then asks the network, and a failed answer is
+   the style's last error, which fails every later snapshot of that style at once (MapLibre
+   13.6.1, `Map::renderStill`). So those snapshots hold the engine online (rule 6), and
+   `LocalBasemapTiles` answers OpenFreeMap requests that reach it (`cacheOnly`): a tile with an
+   empty 204 and `Cache-Control: must-revalidate`, which the cache stores as unusable, so it never
+   answers with it and an online request still goes out; the TileJSON with a 304, which keeps the
+   copy already loaded. A tile inside a downloaded region's boundary still comes from its file. A
+   view never seen draws the background only: a snapshot draws no lower zoom in place of an empty
+   tile. A failed snapshot of the cached map is taken again after `CACHED_RETRY_MS` (1 s). Three
+   in a row (`CarCacheWatch.FAILS_MAX`), or one still out after `CarCacheWatch.WAIT_MS` (8 s), as
+   when the cache lacks the TileJSON and the source never loads, hand the car to the files until
+   it streams again. The live car map needs none of this: under the receiver's hold a tile the
+   cache lacks waits, and a cached tile of a lower zoom draws in its place.
 
 ### 7.6 Grid-cell downloads
 
@@ -11639,7 +11665,13 @@ The map:
   asset under Fiord or Black takes the night palette, under Bright or Positron the day one. The
   file is `BasemapTileStore.installedFor(center, keepMounted = true)`, else any region, else the
   world file. The source's max zoom is that file's, or under
-  the world file the deepest region's. The style is planned off the main thread (`planStyle`)
+  the world file the deepest region's. Away from the downloaded regions at camera zoom
+  `offlineCachedStreetsZoom` (8) and in, with the glyph pack and the look's patched style on the
+  phone, the map keeps the streamed source for MapLibre's cache of tiles seen online instead, as
+  the phone does (`BasemapPick.forCar`; 7.2, Basemap, offline): the look's patched style, then
+  `CarStyle.inject`, then `OfflineStyleJson.cachedStreets`. Dial `carCachedStreets`, beside the
+  phone's `offlineCachedStreets`. The snapshots' handling of a tile the cache lacks is 7.5 rule 7.
+  The style is planned off the main thread (`planStyle`)
   before the snapshotter is built or the live map loads it (`planLiveStyle`), and both take the
   plan through `adoptPlan`, which sets the engine's network hold. The frame on screen stays until
   the new style is set; the live map then covers it until the palette is on.
@@ -11653,7 +11685,8 @@ The map:
   planned again because the plan records it as listed. The day and night of the loaded style
   follow the look it was planned for, so a look picked a moment ago does not repaint the old
   style first.
-- Every `BASEMAP_CHECK_MS` (4 s) the watch also asks the network, then the file, and
+- Every `BASEMAP_CHECK_MS` (4 s) the watch also asks the network, then the file and the cache
+  (`pickSource`, at the camera's zoom), and
   when the answer changed builds the style again, at most once per `BASEMAP_SWAP_MS` (10 s): a
   new snapshotter, or a new style loaded into the live map (`CarLiveMap.reloadStyle`). The same
   check keeps `LocalBasemapTiles`' list of files current in a process the car started. The live
@@ -11662,10 +11695,11 @@ The map:
 - A failed snapshot draws nothing: the screen keeps its last frame, or stays black before the
   first. The reason is logged under `VelaCar` once a minute per reason, addresses cut to their
   host and tile numbers and decimals taken out (`scrubReason`). The live map's failed style load
-  is logged through the same scrub.
+  is logged through the same scrub. Failed snapshots of the map cache are taken again, and hand
+  the map to the files when they go on failing (`CarCacheWatch`, 7.5 rule 7).
 - `applyOverlays` runs before each themed render: the traffic layer is visible with no route when
   the phone's Traffic layer is on and "Use Vela without Google" is off, as on the phone, and
-  never while the map is drawn from the downloaded files. The basemap place icon tiers take the
+  never while the map is drawn from the downloaded files or the map cache. The basemap place icon tiers take the
   phone's `applyPoiTierFilters` (vegetation out; fuel only during a drive) with `namedOnly`: a
   place with no name is left out, as the palette's `hideNameless` leaves a freshly loaded phone
   style, since the tiers are the car's only place icons. Each is set again only when its state
@@ -12223,6 +12257,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `browseZoomWide` | 14.5 | 12 to 18 | remote+adb | `VelaMapView.kt` | zoom of a fly to a target with no sheet up |
 | `camLeadS` | 0.4 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow the drive camera aims; 0 aims at the arrow. Read every 2 s |
 | `camTurnTau` | 0.35 | 0.1 to 3, else the default | adb-only | `VelaMapView.kt` | seconds the drive camera takes to swing through a turn; read once per drive |
+| `carCachedStreets` | 1 | switch | remote+adb | `CarMapRenderer.kt` | offline away from the downloaded regions at street zoom, the car map keeps its streamed source for MapLibre's tile cache, as the phone does under `offlineCachedStreets`, which must be on too (7.2, Basemap, offline; 7.5 rule 7); 0 draws the world file there at every zoom |
 | `carCheck` | unset | 1 to 5, else none | adb-only | `CarReadiness.kt` | stands in a phone state for the Android Auto readiness check: 1 not recorded, 2 ready, 3 sandboxed Play, 4 no Play, 5 no Android Auto (10.6) |
 | `carDriveAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | a drive on the car screen with no phone navigation controller gets the speeding and camera alerts along its route from the car's fixes (4.7, Alerts from the fixes); 0 leaves it with none |
 | `carFrameCap` | 0 | 0, or 15 to 60 | remote+adb | `CarLiveMap.kt` | the live car map's frame cap, frames a second (10.6, The map); 0 takes the car display's rate (30 to 60), and a cap below it holds the map there, for a host that sends the car fewer frames than its display reports. Read at each new car surface |
@@ -12324,8 +12359,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `noticeCheckMin` | 15 | 0 (launch only), else 1 to 1440 | remote+adb | `MapViewModel.kt` | minutes between two looks at the settings file for notices while Vela is on screen; only its notices are taken before the next launch (11, `notices`) |
 | `obfFerry` | 1 | switch | remote+adb | `ObfRouteEngine.kt` | the on-phone router's ferry leg is a "Take the ferry" step where the route boards and a continue where it leaves (4.5, Engine rules); 0 keeps OsmAnd's own turns there |
 | `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
-| `offlineCachedStreets` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with no downloaded region in view, the map keeps its streamed source, so MapLibre's tile cache draws the streets seen online (7.2, Basemap, offline); 0 mounts the world file there at every zoom |
-| `offlineCachedStreetsZoom` | 8 (`MapViewModel.OFFLINE_WORLD_BELOW_ZOOM`) | 0 to 22 | remote+adb | `MapViewModel.kt` | under this camera zoom the world file still mounts where `offlineCachedStreets` keeps the streamed source; 0 never, 22 always |
+| `offlineCachedStreets` | 1 | switch | remote+adb | `MapViewModel.kt`, `CarMapRenderer.kt` | offline with no downloaded region in view, the map keeps its streamed source, so MapLibre's tile cache draws the streets seen online (7.2, Basemap, offline); 0 mounts the world file there at every zoom, on the phone and the car |
+| `offlineCachedStreetsZoom` | 8 (`MapViewModel.OFFLINE_WORLD_BELOW_ZOOM`) | 0 to 22 | remote+adb | `MapViewModel.kt`, `CarMapRenderer.kt` | under this camera zoom the world file still mounts where `offlineCachedStreets` keeps the streamed source, on the phone and the car; 0 never, 22 always |
 | `offlineJoinRegions` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with several downloaded regions on screen, the map draws them together through the file-tile hook and joins the tiles across a border (7.2, Basemap, offline); 0 mounts one region at a time |
 | `offLineRecheckM` | 300 | 100 to 1500 | remote+adb | `RecheckDials.kt` | a route off Google's line still re-checks this near the end while its fast heal lasts |
 | `onewayTwins` | 1 | switch, above 0 | adb-only | `VelaMapView.kt` | one-way roads drawn on a twin layer; 0 for the single layer |

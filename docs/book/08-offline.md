@@ -207,8 +207,12 @@ The car screen makes the same pick but cannot mount the file. It keeps the style
 source and points it at an address that `LocalBasemapTiles` answers from the files: the region
 whose boundary holds the tile, else the picked file, else the world floor, else an empty tile.
 Inside the downloaded regions' boundaries that draws a neighbor too. That address never reaches
-the engine's cache of streamed tiles, so away from the regions the car draws the world floor at
-every zoom. [Chapter 10](10-android-auto.md) has the rest.
+the engine's cache of streamed tiles, so away from the regions from zoom 8 in the car keeps the
+streamed source instead, as the phone does, and the streets seen online draw on the car too. A
+snapshot waits for every tile and fails whole on one that fails, so while the car's snapshots
+draw the cache the tile hook answers a tile the cache lacks with an empty one. If the snapshots
+still stop drawing, the car goes back to the world floor until the internet returns.
+[Chapter 10](10-android-auto.md) has the rest.
 
 The places layer (`PmtilesRegionStore.sourcesFor`) mounts every installed archive whose box
 touches the view, nearest first, at most `MAX_MOUNTED` (8), minus any nested inside another,
@@ -415,4 +419,4 @@ every fetch (`RegionCatalog`), so installed regions still list with no signal.
 - A phone that has never fetched the catalog shows an empty catalog offline.
 - Away from the downloaded regions the offline map has only what MapLibre cached online: 50 MB,
   least recently used out first, and only tiles of OpenFreeMap's snapshot the phone saw last.
-  The car screen draws the world floor there instead.
+  On the car's snapshots a tile the cache lacks is blank, with no coarser tile in its place.

@@ -278,11 +278,6 @@ Small items, one pull request each.
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
   them today), asked before the two-house estimate (SPEC 3.1).
-- Offline away from the downloaded regions, the car map draws the world file at every zoom. Its
-  file tiles never reach MapLibre's cache of streamed tiles, which the phone map keeps there
-  (SPEC 7.2, Basemap, offline; 7.5 rule 5). A fix needs a car style that keeps the streamed
-  source with the fonts from files, and a snapshot that does not fail whole on a tile the cache
-  lacks.
 - Hebrew lines are timed at the alphabet's 13 characters a second (`NavStrings.speechCps`),
   unmeasured; Chinese and Japanese now take 5 (`cjkSpeechCps`), also not measured on Vela's
   voices. Time a few lines of each on a phone and set the paces from that.
@@ -996,6 +991,18 @@ Each says what a check would look at. Take one off the list when it has been see
   started on the car with the phone app closed, on Covell Blvd, read the region's road features
   file and drew its lights and stop signs on the map and the bar. Not seen: Overpass for a route no
   region file covers, and a real head unit.
+- Offline away from the downloaded regions, the car map draws the streets seen online from
+  MapLibre's cache, as the phone does (SPEC 7.2, Basemap, offline; 7.5 rule 7; dial
+  `carCachedStreets`). Seen on an Android 14 emulator at the Davis fixture with the world file,
+  Delaware and the District of Columbia installed, in Gearslip's car preview after airplane mode,
+  on the live map and on the snapshots: the streets looked at online drew with their labels where
+  the world file had drawn a blank map, the world file took over under zoom 8 and gave way above
+  it, the dial at 0 put the world file back, ground never seen drew blank with no failed snapshot,
+  the expired TileJSON was kept from the cache, and the map streamed again once the network was
+  back. With the TileJSON request failing, three failed snapshots in a row handed the car to the
+  world file at once. Not yet seen on a phone, on a drive, on a real head unit, with the TileJSON
+  missing from the cache (the 8 s fallback to the files), or after OpenFreeMap moves to a new
+  snapshot.
 
 #### Recording and replay
 

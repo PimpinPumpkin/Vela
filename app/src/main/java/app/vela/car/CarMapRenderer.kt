@@ -61,7 +61,9 @@ import kotlin.math.roundToInt
  *
  * With no internet (no validated network, as on the phone) and a downloaded basemap installed, the
  * map draws from the downloaded files ([planStyle], SPEC 7.5): a snapshot fails whole when any tile,
- * glyph range or sprite fails, so a style that needs the network leaves the car screen black.
+ * glyph range or sprite fails, so a style that needs the network leaves the car screen black. Away
+ * from the downloaded regions at street zoom it keeps the streamed source for MapLibre's cache of
+ * tiles seen online, as the phone does (`BasemapPick.forCar`).
  */
 class CarMapRenderer(
     private val carContext: CarContext,
@@ -333,6 +335,10 @@ class CarMapRenderer(
         const val OVERVIEW_STEP_M = 25.0
         /** The loaded-style key of the streamed map; a map drawn from downloaded files has its own. */
         const val STREAM_KEY = "stream"
+        /** The loaded-style key of the streamed map held offline for MapLibre's tile cache. */
+        const val CACHED_KEY = "cached"
+        /** A failed snapshot of the cached map is tried again after this long ([CarCacheWatch]). */
+        const val CACHED_RETRY_MS = 1_000L
         /** How often the car checks the loaded style against the map look and its patched style. */
         const val STYLE_CHECK_MS = 1_000L
         /** How often the car checks the network and which downloaded file the view is in. */
@@ -864,7 +870,8 @@ class CarMapRenderer(
         lastSnapshot = null
         loadedKey = null
         loadedLook = null
-        holdEngineOnline(false)
+        releaseHolds()
+        cacheBroken = false
         live?.release()
         live = null
     }
@@ -901,7 +908,7 @@ class CarMapRenderer(
             snapshotter = null
             snapWidth = 0; snapHeight = 0
             lastSnapshot = null
-            rendering = false; dirty = false
+            rendering = false; dirty = false; cacheWatch.reset()
         }
         // The old object holds the buffer queue's CPU connection when snapshots drew on it.
         if (old != null && old !== surface) runCatching { old.release() }
@@ -916,7 +923,7 @@ class CarMapRenderer(
             showingWorld = true
         }
         // A map kept from the last surface still draws from the downloaded files.
-        holdEngineOnline(fromFiles)
+        holdFor(snapshots = false)
         val m = live ?: CarLiveMap(carContext, this).also { live = it }
         tickerJob?.cancel(); tickerJob = null // the live map steps per display frame
         val ok = runCatching { m.attach(container.surface!!, width, height, container.dpi) }
@@ -965,7 +972,7 @@ class CarMapRenderer(
         // Clear any in-flight-render state: a surface swap (screen transition) cancels the previous
         // snapshot before its callback fires, so `rendering` would otherwise stay stuck true forever
         // and every future requestRender would no-op — the map freezes after a screen change.
-        rendering = false; dirty = false
+        rendering = false; dirty = false; cacheWatch.reset()
         if (width <= 0 || height <= 0) return
         runCatching { MapLibre.getInstance(carContext); app.vela.offline.LocalBasemapTiles.installIntoMapLibre() }
         center = center ?: puck ?: runCatching { locationProvider.lastKnown() }.getOrNull()
@@ -993,12 +1000,18 @@ class CarMapRenderer(
         buildSnapshotter()
     }
 
-    // The style the map was built on, snapshotter or live map: STREAM_KEY, or the key of the
-    // downloaded files it draws from (the preferred file and the installed set). The basemap watch
-    // builds the style again when the wanted key differs.
+    // The style the map was built on, snapshotter or live map: STREAM_KEY, CACHED_KEY, or the key
+    // of the downloaded files it draws from (the preferred file and the installed set). The basemap
+    // watch builds the style again when the wanted key differs.
     private var loadedKey: String? = null
     @Volatile private var loadedFile: java.io.File? = null
     @Volatile private var fromFiles = false
+    // The loaded style keeps the streamed source with no internet, for MapLibre's tile cache.
+    @Volatile private var fromCache = false
+    // Snapshots of the cached map stopped drawing (cacheWatch): the files draw until the car
+    // streams again.
+    @Volatile private var cacheBroken = false
+    private val cacheWatch = CarCacheWatch()
     @Volatile private var stylePainted = true // the loaded style takes Vela's palette (applyTheme)
     // The map look the loaded style was planned for, and whether that look's patched style was
     // listed then (CarStyleWatch). Null before the first plan.
@@ -1010,9 +1023,10 @@ class CarMapRenderer(
     private var styleWatchJob: Job? = null
 
     /** What the map loads, snapshotter or live map: [json], or [uri] when that is null. [file] is
-     *  the downloaded file the map draws from, null when it streams. [look] is the map look it was
-     *  planned for and [patched] whether that look's patched style was listed then. [layerIds] are
-     *  the style's layers, for the palette's blanket passes. */
+     *  the downloaded file the map draws from, null when it streams. [cached]: the streamed source
+     *  is kept with no internet, for MapLibre's tile cache. [look] is the map look it was planned
+     *  for and [patched] whether that look's patched style was listed then. [layerIds] are the
+     *  style's layers, for the palette's blanket passes. */
     internal class StylePlan(
         val json: String?,
         val uri: String,
@@ -1022,20 +1036,29 @@ class CarMapRenderer(
         val patched: Boolean,
         val painted: Boolean,
         val layerIds: List<String>,
+        val cached: Boolean = false,
     )
 
     /** The downloaded file the view draws from with no internet, its tile template and key. */
     private class FilePick(val file: java.io.File, val id: String, val tiles: String, val maxZoom: Int, val key: String)
+
+    /** What the map draws from: the streamed map (no [files], not [cached]), the streamed map held
+     *  offline for the cache ([cached], with [files] for when that style cannot be built), or the
+     *  downloaded [files]. */
+    private class SourcePick(val files: FilePick?, val cached: Boolean) {
+        val key: String get() = if (cached) CACHED_KEY else files?.key ?: STREAM_KEY
+    }
 
     /** Builds the snapshotter off the main thread: picking the file reads tiles out of the
      *  archives, and the style JSON is read and rewritten. */
     private fun buildSnapshotter() {
         buildJob?.cancel()
         val at = center
+        val z = zoom
         val w = width
         val h = height
         buildJob = scope.launch {
-            val plan = withContext(Dispatchers.IO) { planOrStream(at) }
+            val plan = withContext(Dispatchers.IO) { planOrStream(at, z) }
             if (surface == null || width != w || height != h || live != null) return@launch
             createSnapshotter(plan, w, h)
         }
@@ -1045,15 +1068,16 @@ class CarMapRenderer(
      *  on the main thread with it. */
     internal fun planLiveStyle(onPlan: (StylePlan) -> Unit): Job {
         val at = center
+        val z = zoom
         return scope.launch {
-            val plan = withContext(Dispatchers.IO) { planOrStream(at) }
+            val plan = withContext(Dispatchers.IO) { planOrStream(at, z) }
             onPlan(plan)
         }
     }
 
     /** [planStyle], or the look's plain URL when planning throws. The patched file counts as seen
      *  as it is now, so a plan that throws is not made again each second for it. */
-    private fun planOrStream(at: LatLng?): StylePlan = runCatching { planStyle(at) }.getOrElse {
+    private fun planOrStream(at: LatLng?, z: Double): StylePlan = runCatching { planStyle(at, z) }.getOrElse {
         android.util.Log.w("VelaCar", "style plan failed: ${it.javaClass.simpleName}")
         val look = app.vela.ui.MapLook.style.value
         StylePlan(null, look.uri, STREAM_KEY, null, look, patchedListed(look), painted = look.painted, layerIds = emptyList())
@@ -1068,31 +1092,65 @@ class CarMapRenderer(
     }.getOrDefault(true)
 
     /**
-     * The downloaded file to draw [at] from, null with internet or with nothing installed. The
-     * phone's offline pick (`installedFor` with `keepMounted`, so the file in use stays while its
-     * roads are near), else any region, else the world file. Off the main thread. Also keeps the
-     * tile hook's list of files current, which the streamed map reads too.
+     * What to draw [at], at camera zoom [z], from: streamed with internet or with nothing to draw
+     * offline. With no internet the downloaded file is the phone's offline pick (`installedFor`
+     * with `keepMounted`, so the file in use stays while its roads are near), else any region, else
+     * the world file; then the phone's rule (`BasemapPick.forCar`): away from the regions at zoom
+     * `offlineCachedStreetsZoom` and in, the streamed source stays for MapLibre's cache of tiles
+     * seen online, once the glyph pack and the look's patched style are on the phone. Off the main
+     * thread. Also keeps the tile hook's list of files current, which the streamed map reads too.
      */
-    private fun pickFile(at: LatLng?): FilePick? {
-        val store = basemapStore ?: return null
+    private fun pickSource(at: LatLng?, z: Double): SourcePick {
+        val stream = SourcePick(null, cached = false)
+        val store = basemapStore ?: return stream
         val installed = runCatching { store.installed() }.getOrDefault(emptyMap())
         app.vela.offline.LocalBasemapTiles.refresh(installed, app.vela.offline.BasemapTileStore.WORLD_ID, app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM)
-        if (installed.isEmpty() || networkValidated()) return null
+        if (networkValidated()) {
+            // With internet again, the next stretch without it tries the cache again.
+            cacheBroken = false
+            return stream
+        }
         val world = app.vela.offline.BasemapTileStore.WORLD_ID
-        val file = runCatching { store.installedFor(at, loadedFile, keepMounted = true) }.getOrNull()
+        val file = if (installed.isEmpty()) null else runCatching { store.installedFor(at, loadedFile, keepMounted = true) }.getOrNull()
             ?: installed.entries.firstOrNull { it.key != world }?.value
             ?: installed[world]
-            ?: return null
-        val id = installed.entries.firstOrNull { it.value == file }?.key ?: return null
+        val id = file?.let { f -> installed.entries.firstOrNull { it.value == f }?.key }
         // The source's depth is the file's own (a shallow bake overzooms its last level). The
         // world file is shallow, and under it a region tile is still wanted at street zoom.
         val depth = { f: java.io.File -> app.vela.offline.PmtilesReader.header(f)?.maxZoom }
-        val maxZoom = if (id != world) depth(file) ?: app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM
-        else installed.filterKeys { it != world }.values.mapNotNull { depth(it) }.maxOrNull() ?: depth(file) ?: 6
-        val tiles = app.vela.offline.LocalBasemapTiles.fileTiles(id)
-        val labels = app.vela.offline.GlyphPackStore.installed(carContext)
-        return FilePick(file, id, tiles, maxZoom, "files:$tiles|z$maxZoom|labels=$labels")
+        val files = if (file == null || id == null) null else {
+            val maxZoom = if (id != world) depth(file) ?: app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM
+            else installed.filterKeys { it != world }.values.mapNotNull { depth(it) }.maxOrNull() ?: depth(file) ?: 6
+            val tiles = app.vela.offline.LocalBasemapTiles.fileTiles(id)
+            val labels = app.vela.offline.GlyphPackStore.installed(carContext)
+            FilePick(file, id, tiles, maxZoom, "files:$tiles|z$maxZoom|labels=$labels")
+        }
+        val kind = when {
+            files == null -> app.vela.offline.BasemapPick.FileKind.NONE
+            files.id == world -> app.vela.offline.BasemapPick.FileKind.WORLD
+            else -> app.vela.offline.BasemapPick.FileKind.REGION
+        }
+        val shallow = files != null && (depth(files.file) ?: app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM) < app.vela.offline.BasemapTileStore.FULL_MAP_ZOOM
+        val onStrip = navigating() && at != null && app.vela.offline.OfflineMaps.stripCovers(at)
+        val look = app.vela.ui.MapLook.style.value
+        val use = app.vela.offline.BasemapPick.forCar(
+            cantStream = true, file = kind, shallow = shallow, onStrip = onStrip, zoom = z,
+            cachedOn = cachedStreetsOn(),
+            worldBelowZoom = app.vela.ui.AppTune.value("offlineCachedStreetsZoom", app.vela.ui.map.MapViewModel.OFFLINE_WORLD_BELOW_ZOOM).coerceIn(0.0, 22.0),
+            filesReady = app.vela.offline.GlyphPackStore.installed(carContext) && patchedListed(look),
+        )
+        return when (use) {
+            app.vela.offline.BasemapPick.Use.CACHED -> SourcePick(files, cached = true)
+            app.vela.offline.BasemapPick.Use.MOUNT -> SourcePick(files, cached = false)
+            app.vela.offline.BasemapPick.Use.STREAM -> stream
+        }
     }
+
+    /** Whether the car may keep the streamed map with no internet: the phone's dial
+     *  `offlineCachedStreets`, the car's own `carCachedStreets`, and not after its snapshots
+     *  stopped drawing this offline stretch ([cacheBroken]). */
+    private fun cachedStreetsOn(): Boolean = !cacheBroken &&
+        app.vela.ui.AppTune.on("offlineCachedStreets", true) && app.vela.ui.AppTune.on("carCachedStreets", true)
 
     /**
      * The style for the map at [at]. Online, as the phone streams it: MapFonts' Roboto-patched copy
@@ -1100,9 +1158,11 @@ class CarMapRenderer(
      * without the car layers until the patched copy exists ([startStyleWatch] builds the style
      * again then). With no internet and a downloaded basemap, the phone's offline style (the look's
      * cache, else the bundled Liberty), the car layers, then the files rewrite
-     * (OfflineStyleJson.fromFiles). Picked before the first style load, as the phone does (SPEC 7.5).
+     * (OfflineStyleJson.fromFiles). With no internet away from the regions at street zoom, the
+     * look's cache with the car layers and the streamed source kept for MapLibre's tile cache
+     * (OfflineStyleJson.cachedStreets). Picked before the first style load, as the phone does (SPEC 7.5).
      */
-    private fun planStyle(at: LatLng?): StylePlan {
+    private fun planStyle(at: LatLng?, z: Double): StylePlan {
         val look = app.vela.ui.MapLook.style.value
         val traffic = app.vela.core.config.CalibrationStore.latest.trafficTileUrl
         val effective = app.vela.ui.map.MapFonts.effective(look.uri)
@@ -1111,7 +1171,23 @@ class CarMapRenderer(
             runCatching { java.io.File(effective.removePrefix("file://")).readText() }.getOrNull()?.takeIf { it.isNotBlank() }
         } else null
         val asset = { runCatching { carContext.assets.open("styles/liberty-roboto.json").bufferedReader().use { it.readText() } }.getOrNull() }
-        val pick = pickFile(at)
+        val source = pickSource(at, z)
+        if (source.cached && cached != null) {
+            // The look's own streamed style: the bundled Liberty names an older tile snapshot than
+            // the one the cache holds (SPEC 7.2, Basemap, offline).
+            val json = app.vela.offline.OfflineStyleJson.cachedStreets(
+                CarStyle.inject(cached, traffic, twins = look.painted),
+                glyphs = app.vela.offline.GlyphPackStore.glyphUrl(carContext),
+                sprite = app.vela.offline.GlyphPackStore.spriteUrl(carContext),
+            )
+            if (json != null) {
+                return StylePlan(json, look.uri, CACHED_KEY, null, look, listed, painted = look.painted, layerIds = layerIdsOf(json), cached = true)
+            }
+            android.util.Log.w("VelaCar", "no style to draw the map cache with; drawing the downloaded files")
+        }
+        // The plan's key stays the pick's, so a style that could not be built is not planned again
+        // each time the basemap watch asks.
+        val pick = source.files?.let { FilePick(it.file, it.id, it.tiles, it.maxZoom, source.key) }
         if (pick != null) {
             val base = app.vela.ui.map.MapFonts.offlineStyle(look, cached, asset)
             val json = base?.let {
@@ -1137,7 +1213,7 @@ class CarMapRenderer(
         // The layer ids: the patched JSON's, else the bundled Liberty asset's (the same ids as the
         // live style).
         return StylePlan(
-            patched, look.uri, pick?.key ?: STREAM_KEY, null, look, listed, painted = look.painted,
+            patched, look.uri, source.key, null, look, listed, painted = look.painted,
             layerIds = (patched ?: asset())?.let { layerIdsOf(it) }.orEmpty(),
         )
     }
@@ -1150,24 +1226,31 @@ class CarMapRenderer(
         (0 until layers.length()).map { layers.getJSONObject(it).getString("id") }
     }.getOrDefault(emptyList())
 
-    /** The map, snapshotter or live map, is about to load [plan]: its source, the palette's look
-     *  and the engine's network hold follow it. */
-    internal fun adoptPlan(plan: StylePlan) {
+    /** The map, the snapshotter ([snapshots]) or the live map, is about to load [plan]: its
+     *  source, the palette's look and the engine's network hold follow it. */
+    internal fun adoptPlan(plan: StylePlan, snapshots: Boolean) {
         loadedLook = plan.look
         loadedPatched = plan.patched
         loadedKey = plan.key
         loadedFile = plan.file
         fromFiles = plan.file != null
+        fromCache = plan.cached
         stylePainted = plan.painted
         styleLayerIds = plan.layerIds
         lastSwapMs = android.os.SystemClock.elapsedRealtime()
-        holdEngineOnline(fromFiles)
-        val how = if (fromFiles) "map drawn from the downloaded files" else if (plan.json == null) "map streamed, plain style" else "map streamed"
+        cacheWatch.reset()
+        holdFor(snapshots)
+        val how = when {
+            fromFiles -> "map drawn from the downloaded files"
+            fromCache -> "map drawn from the map cache of streamed tiles"
+            plan.json == null -> "map streamed, plain style"
+            else -> "map streamed"
+        }
         android.util.Log.i("VelaCar", "$how (look ${plan.look.key})")
     }
 
     private fun createSnapshotter(plan: StylePlan, w: Int, h: Int) {
-        adoptPlan(plan)
+        adoptPlan(plan, snapshots = true)
         val opts = MapSnapshotter.Options(w, h)
             .let { if (plan.json != null) it.withStyleJson(plan.json) else it.withStyle(plan.uri) }
             .withPixelRatio(1.0f)
@@ -1231,12 +1314,50 @@ class CarMapRenderer(
     }
 
     /**
+     * The engine's network hold and the tile hook's answers for the cache follow what the map
+     * draws from. The files need the hold. Snapshots of the cached map need both: a snapshot waits
+     * for a held request with no end and fails on a failed one, so what the cache cannot settle is
+     * asked for and answered on the phone ([app.vela.offline.LocalBasemapTiles.cacheOnly], SPEC
+     * 7.5 rule 7). The live map needs neither: under the receiver's hold a tile the cache lacks
+     * waits, and a cached tile of a lower zoom draws in its place.
+     */
+    private fun holdFor(snapshots: Boolean) {
+        val cacheSnaps = fromCache && snapshots
+        holdEngineOnline(fromFiles || cacheSnaps)
+        app.vela.offline.LocalBasemapTiles.cacheOnly = cacheSnaps
+    }
+
+    /** No surface or no session: the engine's network hold and the answers for the cache go. */
+    private fun releaseHolds() {
+        holdEngineOnline(false)
+        app.vela.offline.LocalBasemapTiles.cacheOnly = false
+    }
+
+    /** A snapshot of the cached map failed: tried again shortly, and after
+     *  [CarCacheWatch.FAILS_MAX] in a row the files draw instead. */
+    private fun cachedSnapshotFailed() {
+        if (cacheWatch.failed()) fallBackFromCache("${CarCacheWatch.FAILS_MAX} snapshots failed in a row")
+        else mainHandler.postDelayed({ if (fromCache && live == null) requestRender() }, CACHED_RETRY_MS)
+    }
+
+    /** The cached map stopped drawing on the snapshots ([CarCacheWatch]): the downloaded files
+     *  draw until the car streams again. */
+    private fun fallBackFromCache(why: String) {
+        if (cacheBroken) return
+        cacheBroken = true
+        android.util.Log.w("VelaCar", "map cache does not draw ($why); drawing the downloaded files until the internet is back")
+        reloadStyle()
+    }
+
+    /**
      * Whether the loaded style still fits, every [STYLE_CHECK_MS]: the map look and its patched
      * style as the plan saw them ([CarStyleWatch]). A look picked on the phone, or a patched style
      * written once the network is back, builds the style again at once, one build per change:
      * nothing is asked again while a build is under way. Every [BASEMAP_CHECK_MS] also the source
-     * the map should draw from: streamed with internet, else the downloaded file the view is in. A
-     * change of source builds the style again at most once per [BASEMAP_SWAP_MS].
+     * the map should draw from: streamed with internet, else the downloaded file the view is in or
+     * the map cache ([pickSource]). A change of source builds the style again at most once per
+     * [BASEMAP_SWAP_MS]. Snapshots of the map cache that stop drawing ([CarCacheWatch]) hand over to
+     * the files at once.
      */
     private fun startStyleWatch() {
         styleWatchJob?.cancel()
@@ -1247,6 +1368,10 @@ class CarMapRenderer(
                 val liveMap = live
                 if (surface == null || buildJob?.isActive == true) continue
                 if (liveMap == null && snapshotter == null || liveMap?.planning() == true) continue
+                if (liveMap == null && fromCache && cacheWatch.stuck(android.os.SystemClock.elapsedRealtime())) {
+                    fallBackFromCache("no frame in ${CarCacheWatch.WAIT_MS / 1000} s")
+                    continue
+                }
                 val look = app.vela.ui.MapLook.style.value
                 val stale = CarStyleWatch.stale(loadedLook, loadedPatched, look, patchedListed(look))
                 if (stale != null) {
@@ -1258,10 +1383,15 @@ class CarMapRenderer(
                 if (now < basemapDue) continue
                 basemapDue = now + BASEMAP_CHECK_MS
                 val at = center
-                val want = withContext(Dispatchers.IO) { runCatching { pickFile(at)?.key ?: STREAM_KEY }.getOrNull() } ?: continue
+                val z = zoom
+                val want = withContext(Dispatchers.IO) { runCatching { pickSource(at, z).key }.getOrNull() } ?: continue
                 if (want == loadedKey) continue
                 if (android.os.SystemClock.elapsedRealtime() - lastSwapMs < BASEMAP_SWAP_MS) continue
-                android.util.Log.i("VelaCar", if (want == STREAM_KEY) "internet back: streaming the map" else "no internet: drawing the downloaded files")
+                android.util.Log.i("VelaCar", when (want) {
+                    STREAM_KEY -> "internet back: streaming the map"
+                    CACHED_KEY -> "no internet: drawing the map cache of streamed tiles"
+                    else -> "no internet: drawing the downloaded files"
+                })
                 reloadStyle()
             }
         }
@@ -1279,7 +1409,7 @@ class CarMapRenderer(
         runCatching { snapshotter?.cancel() }
         snapshotter = null
         snapWidth = 0; snapHeight = 0
-        rendering = false; dirty = false
+        rendering = false; dirty = false; cacheWatch.reset()
         // The surface's own density, not the phone's: the overlays are sized by it (CarScale).
         surface?.let { snapshotSurface(SurfaceContainer(it, width, height, mapDpi())) }
     }
@@ -1297,8 +1427,8 @@ class CarMapRenderer(
         lastSnapshot = null
         // The live map keeps its style for the next surface, which holds the engine online again.
         if (live == null) loadedKey = null
-        holdEngineOnline(false)
-        rendering = false; dirty = false // the canceled snapshot's callback will not fire: unstick the flag
+        releaseHolds()
+        rendering = false; dirty = false; cacheWatch.reset() // the canceled snapshot's callback will not fire: unstick the flag
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) { visible = Rect(visibleArea); reframeIfFitChanged(); requestRender() }
@@ -1542,11 +1672,14 @@ class CarMapRenderer(
             .padding(cam.padLeft, 0.0, cam.padRight, 0.0)
             .build()
         val startedMs = android.os.SystemClock.elapsedRealtime()
+        val ofCache = fromCache
         runCatching {
             snap.setSize(width, height)
             snap.setCameraPosition(camera)
+            if (ofCache) cacheWatch.started(startedMs)
             snap.start({ result ->
                 rendering = false
+                if (ofCache) cacheWatch.drew()
                 // Frame cost per snapshot, for a tile or raster that slows the map: `setprop
                 // log.tag.VelaCar DEBUG` on the phone turns it on.
                 if (android.util.Log.isLoggable("VelaCar", android.util.Log.DEBUG)) {
@@ -1571,6 +1704,8 @@ class CarMapRenderer(
             }, { err ->
                 rendering = false
                 logSnapshotFailure(err)
+                // A snapshotter replaced since this one started reports nothing about the new one.
+                if (ofCache && snapshotter === snap && fromCache) cachedSnapshotFailed()
             })
         }.onFailure { rendering = false }
     }
@@ -1586,7 +1721,7 @@ class CarMapRenderer(
         if (why == failLogged && now - failLoggedMs < FAIL_LOG_MS) return
         failLogged = why
         failLoggedMs = now
-        android.util.Log.w("VelaCar", "snapshot failed (${if (fromFiles) "downloaded files" else "streamed"}): $why")
+        android.util.Log.w("VelaCar", "snapshot failed (${if (fromFiles) "downloaded files" else if (fromCache) "map cache" else "streamed"}): $why")
     }
 
     /** Re-aims the eased zoom: by speed whenever the view follows a moving car (a drive, or
@@ -1647,7 +1782,7 @@ class CarMapRenderer(
 
     /** [applyOverlays] on any style; [forgetStyle] first for a style that has just loaded. */
     internal fun applyOverlays(host: app.vela.ui.map.StyleLayers, nav: Boolean) {
-        val traffic = app.vela.ui.Traffic.on.value && !app.vela.ui.GoogleFree.on.value && !nav && !fromFiles
+        val traffic = app.vela.ui.Traffic.on.value && !app.vela.ui.GoogleFree.on.value && !nav && !fromFiles && !fromCache
         if (traffic != trafficShown) {
             trafficShown = traffic
             runCatching {

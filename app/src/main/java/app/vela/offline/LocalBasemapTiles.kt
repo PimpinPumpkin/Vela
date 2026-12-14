@@ -23,10 +23,14 @@ import okhttp3.ResponseBody.Companion.toResponseBody
  *
  * The car map draws from the files offline through this hook too ([fileTiles]): its snapshotter
  * cannot mount a file the way the phone does (SPEC 7.5), so its style asks for tiles at an address
- * no network serves, and every such request is answered here, from a file or empty.
+ * no network serves, and every such request is answered here, from a file or empty. While its
+ * snapshots draw the streamed map held offline, the streamed requests that reach this hook are
+ * answered here too ([cacheOnly]).
  */
 object LocalBasemapTiles : Interceptor {
     private val TILE_URL = Regex("""^https://tiles\.openfreemap\.org/planet/[^/]+/(\d+)/(\d+)/(\d+)\.pbf""")
+    /** The streamed basemap's tile index (TileJSON), which the styles name as the source's `url`. */
+    private val INDEX_URL = Regex("""^https://tiles\.openfreemap\.org/planet/?(\?.*)?$""")
     /** The car's file tiles: `<preferred file key>/<installed set>/z/x/y`. The host never resolves. */
     private const val FILE_HOST = "vela-basemap.invalid"
     private val FILE_URL = Regex("""^https://vela-basemap\.invalid/([0-9a-f]+)/[0-9a-f]+/(\d+)/(\d+)/(\d+)\.pbf""")
@@ -100,16 +104,56 @@ object LocalBasemapTiles : Interceptor {
     fun fileTiles(preferredId: String): String =
         "https://$FILE_HOST/${keyOf(preferredId)}/${Integer.toHexString(signature.hashCode())}/{z}/{x}/{y}.pbf"
 
+    /**
+     * Set while the car's snapshots draw the streamed map held offline ([BasemapPick.CACHED], SPEC
+     * 7.5 rule 7). MapLibre reads its cache before the network, so a streamed request that reaches
+     * this hook is one the cache could not settle, and a failed one would fail the snapshot: a
+     * tile the cache lacks is answered empty ([emptyMiss]), and the tile index, asked again once
+     * its cached copy has expired, is answered as not modified ([indexKept]). A failed index
+     * request fails every later snapshot of that style.
+     */
+    @Volatile var cacheOnly = false
+
+    @Volatile var emptied = 0L
+        private set
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
         val url = req.url.toString()
         FILE_URL.find(url)?.let { return fileTile(req, it) }
-        val list = archives
-        if (list.isEmpty()) return chain.proceed(req)
+        if (cacheOnly && INDEX_URL.matches(url)) return indexKept(req)
         val m = TILE_URL.find(url) ?: return chain.proceed(req)
-        val z = m.groupValues[1].toInt(); val x = m.groupValues[2].toInt(); val y = m.groupValues[3].toInt()
-        val bytes = tile(list, z, x, y) ?: return chain.proceed(req)
-        return ok(req, bytes)
+        val list = archives
+        if (list.isNotEmpty()) {
+            val z = m.groupValues[1].toInt(); val x = m.groupValues[2].toInt(); val y = m.groupValues[3].toInt()
+            tile(list, z, x, y)?.let { return ok(req, it) }
+        }
+        if (cacheOnly) return emptyMiss(req)
+        return chain.proceed(req)
+    }
+
+    /**
+     * The tile index as not modified ([cacheOnly]): MapLibre has already drawn from its expired
+     * cached copy, and a 304 keeps it with no error. With no copy in the cache the source never
+     * loads, and the car's watch hands the map to the files (`CarCacheWatch`).
+     */
+    private fun indexKept(req: okhttp3.Request): Response {
+        android.util.Log.i("VelaLocalTiles", "streamed tile index kept from the map cache")
+        return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(304).message("Not Modified")
+            .body(ByteArray(0).toResponseBody(null)).build()
+    }
+
+    /**
+     * An empty tile for a streamed tile the cache lacks ([cacheOnly]). `must-revalidate` with no
+     * age stores it as unusable, so the cache never answers with it later and an online request
+     * still goes to the network.
+     */
+    private fun emptyMiss(req: okhttp3.Request): Response {
+        emptied++
+        if (emptied == 1L || emptied % 50 == 0L) android.util.Log.i("VelaLocalTiles", "streamed tiles not in the map cache, drawn empty: $emptied")
+        return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(204).message("No Content")
+            .header("Cache-Control", "must-revalidate")
+            .body(ByteArray(0).toResponseBody(null)).build()
     }
 
     /**

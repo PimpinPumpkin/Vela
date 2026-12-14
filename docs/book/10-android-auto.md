@@ -331,11 +331,27 @@ picked for the view, the world file, or an empty tile). The snapshotter cannot m
 take layers out and put them back, and it cannot add a source to a style handed over as text. The
 live map takes the same rewrite, so both paths draw the same map.
 
+Away from the downloaded regions the pick is the world file, which has no roads. From zoom 8 in
+(`offlineCachedStreetsZoom`) the car keeps the streamed source instead, as the phone does, so
+MapLibre's cache draws the streets seen online (`BasemapPick.forCar`). The style is the look's
+saved style with the car layers, every source but the basemap dropped, and fonts and icons from
+the files (`OfflineStyleJson.cachedStreets`). It needs the glyph pack and the look's saved style
+on the phone; without them, or with the `carCachedStreets` dial at 0, the world file draws there
+at every zoom. A cached tile is read before the network and never asks it, but a tile the cache
+lacks is asked for, and so is the tile index once its cached copy expires, within the hour:
+the live map lets them wait and draws a coarser cached tile in place of a missing one, while a
+snapshot would wait forever, or fail when they fail, and a failed index fails every snapshot of
+that style after it. So while the snapshots draw the cache, the car tells MapLibre the network is
+up and the tile hook answers both on the phone: an empty tile, and the index as unchanged. Three
+failed snapshots in a row, or one that takes 8 s, put the car on the world file until the
+internet returns (`CarCacheWatch`).
+
 MapLibre holds every web request while its connectivity receiver says there is no network, and
 the answered tiles are web requests as far as it knows, so while the car draws from the files it
 tells MapLibre the network is up. Every 4 s the renderer asks the two questions again and builds
 the style again when the answer changes, at most once every 10 s: back on the streamed map when
-the internet returns, or onto the next file when the view moves into another downloaded region.
+the internet returns, onto the next file when the view moves into another downloaded region, or
+between the world file and the cache when the zoom crosses 8.
 A look that was never opened with internet has no saved style of its own, so the files are drawn
 with the bundled Liberty in Vela's colors, light or dark as the look is, as on the phone. Back
 online, the phone writes that look's style as soon as the network has reached the internet, and

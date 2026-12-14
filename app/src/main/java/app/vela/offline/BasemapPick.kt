@@ -3,7 +3,7 @@ package app.vela.offline
 /**
  * What the phone map draws its basemap from (SPEC 7.2, Basemap, offline). The view model asks
  * [BasemapTileStore.installedFor] for a file, then this decides between that file, the streamed
- * map, and the streamed map held offline ([CACHED]).
+ * map, and the streamed map held offline ([CACHED]). The car map asks [forCar].
  */
 object BasemapPick {
     /**
@@ -68,6 +68,25 @@ object BasemapPick {
             file == FileKind.WORLD && held && zoom >= worldBelowZoom -> Use.CACHED
             else -> Use.MOUNT
         }
+    }
+
+    /**
+     * The car map's pick (SPEC 10.6), the same arguments as [use]. With no internet the car never
+     * streams the remote style where it has a file: a snapshot that needs the network fails whole
+     * and leaves the car screen black, so where the phone would stream the car draws the file.
+     */
+    fun forCar(
+        cantStream: Boolean,
+        file: FileKind,
+        shallow: Boolean,
+        onStrip: Boolean,
+        zoom: Double,
+        cachedOn: Boolean,
+        worldBelowZoom: Double,
+        filesReady: Boolean,
+    ): Use {
+        val u = use(cantStream, file, shallow, onStrip, zoom, cachedOn, worldBelowZoom, filesReady)
+        return if (u == Use.STREAM && cantStream && file != FileKind.NONE) Use.MOUNT else u
     }
 
     enum class FileKind { NONE, REGION, WORLD }
