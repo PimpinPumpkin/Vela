@@ -1289,9 +1289,32 @@ unless a stretch already reaches round it: an exit or a keep from 150 + `PAD_M` 
 to 400 + `PAD_M` m after, a turn `PAD_M` either side. The stretch's naming then says it. Without
 this, an exit whose ramp runs within `TIGHT_M` of the open route's freeway up to a fork on the
 ramp got a stretch that began at the fork, and the exit itself was never said. The hybrid's own
-steps are checked the same way after the stitch:
-`Route.made` gets `gUnsaid=<n>` and the `VelaDirections` line the count of Google's exits,
-turns and keeps still with no step. `HybridRouteTest`. It gets `latin=<n>` too, the streets that
+steps are checked the same way after the stitch.
+
+A keep still with no step goes in then (`GoogleKeepFill`, switch `googleKeepFill`). At a split
+the map can draw the lanes that leave as ramps off a main line that runs straight on, and then
+neither the open router nor the match has a step there, and the drive gave no line and no lanes
+where Google says "Keep left". The keep goes in at Google's point, `KEEP_LEFT` or `KEEP_RIGHT` by
+Google's side, and the step whose leg spans the point is cut there. A `CONTINUE` or `STRAIGHT`
+step that starts from 30 m (`GoogleKeepFill.SNAP_M`) before the point to `AHEAD_M` (150 m, dial
+`googleKeepFillAheadM`) after it is moved to the point and becomes the keep instead, with its road
+and lanes. Nothing goes in where any other step starts within 30 m of the point. The keep enters
+the road the route is on `AHEAD_M` past the point, so a name change in between is its road and no
+rename, else the road Google's words name. It is worded as LineNamer words Google's keeps: "Keep
+left onto US 50", or "Keep left to stay on I 80" when that is the road the car is on
+(`stayOnForks`). Its lanes are the open router's at that junction: the straight-on step's own,
+else those of the junction its route passes straight through nearest the point within `LANE_M`
+(200 m, dial `googleKeepFillLaneM`) along the line and within 15 m of it (`Route.passLanes`:
+OSRM's lanes at a step's `intersections[1..]` where at least two are given and some go the route's
+way and some do not, valid where they go the route's way, `RouteGeometry.passLanesOf`), when the
+lanes they light are a block at the keep's side. `lanesToNextFork` runs again on the steps. Exits and turns still with no step,
+and the trip's first and last 50 m, are left as they are. The drive says it as any keep: a far
+line and a near line, and no lanes where more than half of them go the car's way (4.6). Off, the
+route goes out as it was stitched.
+
+`Route.made` gets `gUnsaid=<n>`, the count of Google's exits, turns and keeps still with no step
+after that, and `keepFill=<n>`, the keeps put in; the `VelaDirections` line both. `HybridRouteTest`,
+`GoogleKeepFillTest`. It gets `latin=<n>` too, the streets that
 took Google's Latin name (LineNamer, below), which `VelaSteps` lists at DEBUG.
 
 #### Steps for a stretch
@@ -12382,6 +12405,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
 | `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |
+| `googleKeepFill` | 1 | switch | remote+adb | `NamingDials.kt` | such a keep that the built hybrid route still has no step for goes in as a keep step at Google's point, with the open router's lanes at that junction (4.2, Stretches); 0 sends the route out as it was stitched |
+| `googleKeepFillAheadM` | 150 (`GoogleKeepFill.AHEAD_M`) | 0 to 400 | remote+adb | `NamingDials.kt` | meters past Google's point that a name change is the keep's road, and a straight-on step is moved back to the point to become the keep |
+| `googleKeepFillLaneM` | 200 (`GoogleKeepFill.LANE_M`) | 30 to 400 | remote+adb | `NamingDials.kt` | meters along the line from Google's point that the open router's junction may be for its lanes to be the keep's |
 | `googleKeepSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a keep or slight turn of Google's off onto another road needs a step where the line does not bend, in the exit's window (4.2, Stretches); 0 counts only Google's turns that bend 45 degrees |
 | `googleLatinAfterM` | 40 (`GoogleLatinNames.AFTER_M`) | 0 to 150 | remote+adb | `NamingDials.kt` | meters after a step along the line that Google's step naming its street in Latin letters may sit and still give it its Latin name (4.2, LineNamer) |
 | `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer); also the end of the departure's stretch left out for the same reason |

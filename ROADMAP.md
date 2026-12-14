@@ -435,6 +435,17 @@ Each says what a check would look at. Take one off the list when it has been see
 - Google's keep where one freeway hands over to another with no link road in the map (SPEC 4.2,
   `tileGoogleKeeps`), and a keep or slight turn in Google's steps where the line hardly bends
   (`googleKeepSteps`; one still missing is counted in `gUnsaid`).
+- A keep of Google's that the built route still has no step for goes in at Google's point, with
+  the open router's lanes at that junction (SPEC 4.2, Stretches, switch `googleKeepFill`): unit
+  tests on a synthetic four-lane split and the naming study on the stored world lines. Not yet
+  heard on a drive: at a freeway split the map draws as ramps off a straight main line, listen for
+  "Keep left" far and near, look for the lane picture on the card, and check the `RD` line says
+  `keepFill=1` and no `gUnsaid`. Where the map lights half the lanes or fewer the lines say them
+  too ("use the left 2 lanes to keep left"), which Google's voice may leave out.
+- The FOSSGIS car router sends no road classes on its junctions (0 of 49 on a Davis to Sacramento
+  I-80 route), and `RouteGeometry.divergesOf` needs `motorway`, so `Route.diverges` is empty on
+  online routes and the lane hold before a diverge the route passes (SPEC 4.6, `divergeBefore`)
+  never runs there. Read the junction some other way, or drop the class test.
 - An exit or turn in Google's steps that the open route has no step for gets its own stretch
   (SPEC 4.2, `googleStepsWithout`).
 - A fork 500 m to 2 km down an exit's ramp folded into the exit (SPEC 4.2, `foldSignedForks`).

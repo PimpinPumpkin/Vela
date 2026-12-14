@@ -27,6 +27,21 @@ object NamingDials {
      *  Switch `googleKeepSteps`, on by default. */
     fun googleKeepSteps(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleKeepSteps", 1.0) >= 0.5
 
+    /** Such a keep that the built route still has no step for becomes a keep step at Google's
+     *  point ([GoogleKeepFill]). Switch `googleKeepFill`, on by default; off, the route goes out as
+     *  it was built. */
+    fun googleKeepFill(c: Calibration = CalibrationStore.latest): Boolean = c.dial("googleKeepFill", 1.0) >= 0.5
+
+    /** How far past Google's point a name change, or a straight-on step, belongs to the keep, in
+     *  meters. Dial `googleKeepFillAheadM`, 0 to 400. */
+    fun googleKeepFillAheadM(c: Calibration = CalibrationStore.latest): Double =
+        c.dial("googleKeepFillAheadM", GoogleKeepFill.AHEAD_M).coerceIn(0.0, 400.0)
+
+    /** How far from Google's point along the line the open router's junction may be for its lanes
+     *  to be the keep's, in meters. Dial `googleKeepFillLaneM`, 30 to 400. */
+    fun googleKeepFillLaneM(c: Calibration = CalibrationStore.latest): Double =
+        c.dial("googleKeepFillLaneM", GoogleKeepFill.LANE_M).coerceIn(30.0, 400.0)
+
     /** The tiles say Google's keep or slight turn between two highways where they draw no link
      *  road and the line bends too little for a turn ([LineNamer]). Switch `tileGoogleKeeps`, on
      *  by default. */

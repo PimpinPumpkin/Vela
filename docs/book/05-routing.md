@@ -97,8 +97,17 @@ stretch's steps say it. So does a keep or slight turn off onto another road with
 exit's window, though the line hardly bends there: one freeway splitting from another bends only
 a few degrees. This also covers an exit whose ramp runs beside the open route's freeway, inside
 the 15 m test, up to a fork on the ramp: the exit gets a stretch of its own, so the exit is said
-as well as the fork. After the stitch the same check counts what is still missing, for the trip
-file.
+as well as the fork. After the stitch the same check runs again.
+
+A keep that still has no step then goes in as one. The map can draw a freeway split as ramps
+leaving a main line that runs straight on, and then neither the open router nor the match has a
+step there. The keep goes in at Google's point, to Google's side, and the step that runs through
+that point is cut in two. The keep enters the road the route is on 150 m past the point, said as
+any keep is: "Keep left onto US 50", or "Keep left to stay on I 80" when the road goes on. It
+takes the open router's lanes at that junction, lit where they go the route's way, when the lit
+lanes are at the keep's side. A straight-on step at the same junction becomes the keep instead
+of a second step. Exits and turns that are still missing are left alone, and what is still
+missing is counted for the trip file (SPEC 4.2, Stretches, switch `googleKeepFill`).
 
 With no stretches at all, the open router's route is the route, with Google's time and traffic
 colors on it. Its exits take Google's exit numbers the same way, and its route numbers the

@@ -106,6 +106,13 @@ data class ExitSign(val at: LatLng, val number: String?, val dest: String?, val 
  *  steps (`RouteGeometry.parseOsrmRoute`), for `NavEngine`'s lane advice. */
 data class Diverge(val at: LatLng, val left: Boolean)
 
+/** The lanes at a junction a step of the open router passes straight through (OSRM's
+ *  `intersections[1..]`), where some go the route's way and some do not: the junction's point
+ *  ([at]) and its [lanes], valid where they go the route's way. Read by
+ *  `RouteGeometry.parseOsrmRoute`, for the lanes of a keep of Google's put in there
+ *  (`GoogleKeepFill`). */
+data class PassLanes(val at: LatLng, val lanes: List<Lane>)
+
 /** One of Google's steps: its point ([at]), the street it goes onto ([road], as Google writes it,
  *  "E 8th St"), the side it turns ([left]; null when the step does not say), what its words say it
  *  does ([kind]; null for a plain turn or none), and whether they keep the road it is on
@@ -403,6 +410,11 @@ data class Route(
      *  gives no junctions. A lane phrase is not spoken while one to the same side lies between
      *  the car and its step (`NavEngine.divergeBefore`). */
     val diverges: List<Diverge> = emptyList(),
+    /** The open router's lanes at the junctions along [polyline] that its steps pass straight
+     *  through, where the lanes split ([PassLanes]). Empty for a route with none or a router that
+     *  gives none. A keep of Google's put in at such a junction takes its lanes
+     *  (`GoogleKeepFill`). */
+    val passLanes: List<PassLanes> = emptyList(),
 ) {
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 

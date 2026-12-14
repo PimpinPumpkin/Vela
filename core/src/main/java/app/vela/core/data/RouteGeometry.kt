@@ -482,6 +482,9 @@ object RouteGeometry {
             diverges = r["legs"]?.jsonArray?.flatMap { leg ->
                 leg.jsonObject["steps"]?.jsonArray?.flatMap { divergesOf(it.jsonObject) }.orEmpty()
             }.orEmpty(),
+            passLanes = r["legs"]?.jsonArray?.flatMap { leg ->
+                leg.jsonObject["steps"]?.jsonArray?.flatMap { passLanesOf(it.jsonObject) }.orEmpty()
+            }.orEmpty(),
         )
     }
 
@@ -535,6 +538,27 @@ object RouteGeometry {
                 if (kotlin.math.abs(bearingDelta(ahead, bearings[b])) >= 90.0) continue
                 out += app.vela.core.model.Diverge(LatLng(lat, lng), left = bearingDelta(bearings[outAt], bearings[b]) < 0.0)
             }
+        }
+        return out
+    }
+
+    /**
+     * The lanes at the junctions step [step] passes through after its own (OSRM's
+     * `intersections[1..]`, [ixLanes]), where at least two lanes are given and some go the route's
+     * way and some do not. A freeway split the map draws as ramps off a main line that runs
+     * straight on has no step, and its lanes are only here.
+     */
+    internal fun passLanesOf(step: JsonObject): List<app.vela.core.model.PassLanes> {
+        val ixs = step["intersections"]?.jsonArray ?: return emptyList()
+        val out = ArrayList<app.vela.core.model.PassLanes>()
+        for (k in 1 until ixs.size) {
+            val ix = ixs[k] as? JsonObject ?: continue
+            val lanes = ixLanes(ix)
+            if (lanes.size < 2 || lanes.none { it.valid } || lanes.all { it.valid }) continue
+            val loc = ix["location"]?.jsonArray ?: continue
+            val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: continue
+            val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: continue
+            out += app.vela.core.model.PassLanes(LatLng(lat, lng), lanes)
         }
         return out
     }
@@ -1665,13 +1689,7 @@ object RouteGeometry {
      */
     private fun stepLanes(s: JsonObject, at: LatLng): List<Lane> {
         val ixs = s["intersections"]?.jsonArray ?: return emptyList()
-        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> =
-            ix.jsonObject["lanes"]?.jsonArray?.mapNotNull { el ->
-                val o = el.jsonObject
-                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
-                    ?: return@mapNotNull null
-                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
-            }.orEmpty()
+        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> = (ix as? JsonObject)?.let(::ixLanes).orEmpty()
         val own = ixs.firstOrNull()?.let(::lanesOf).orEmpty()
         if (own.size < 2 || !own.all { it.valid }) return own
         val approach = s["maneuver"]?.jsonObject?.get("bearing_before")?.jsonPrimitive?.doubleOrNull ?: return own
@@ -1687,6 +1705,15 @@ object RouteGeometry {
         }
         return own
     }
+    /** The lanes OSRM gives at junction [ix] (`lanes`), each valid where it goes the route's way. */
+    private fun ixLanes(ix: JsonObject): List<Lane> =
+        ix["lanes"]?.jsonArray?.mapNotNull { el ->
+            val o = el.jsonObject
+            val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                ?: return@mapNotNull null
+            Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
+        }.orEmpty()
+
     /** How far past a step's first carriageway its second one is looked for, in meters. */
     private const val DIVIDED_LANES_M = 30.0
     /** The second carriageway lies within this of straight on from the approach, in degrees. */

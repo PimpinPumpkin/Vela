@@ -211,6 +211,7 @@ object StopLegs {
                 legTimes = emptyList(),
                 trafficSpans = emptyList(),
                 diverges = open.diverges.filter { d -> slice.any { it.distanceTo(d.at) <= ON_LINE_M } },
+                passLanes = open.passLanes.filter { d -> slice.any { it.distanceTo(d.at) <= ON_LINE_M } },
             )
             out += google?.getOrNull(j)?.takeIf { j > 0 && departOnLineOn() }?.let { departOnLine(built, it) } ?: built
         }
@@ -371,6 +372,7 @@ object StopLegs {
             abbreviatedSteps = false,
             source = RouteSource.GOOGLE_HYBRID,
             diverges = legs.flatMap { it.diverges }.distinct(),
+            passLanes = legs.flatMap { it.passLanes }.distinct(),
             namesShort = legs.any { it.namesShort },
             lanesShort = legs.any { it.lanesShort },
             made = made,

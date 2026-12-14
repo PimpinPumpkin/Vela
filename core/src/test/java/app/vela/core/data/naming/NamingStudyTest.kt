@@ -397,7 +397,7 @@ class NamingStudyTest {
         RouteGeometry.onStayOn = { a, b -> changed += "stay on: ${a.type} '${a.instruction}' -> ${b.type} '${b.instruction}' @${"%.5f,%.5f".format(a.location.lat, a.location.lng)}" }
         RouteGeometry.onSignedFork = { a, b -> changed += "fork folded into the exit: '${a.instruction}' <- ${b.type} '${b.instruction}' (${a.distanceMeters.toInt()} m on) @${"%.5f,%.5f".format(b.location.lat, b.location.lng)}" }
         val src = IntArray(3); val audit = IntArray(5); val fitTotals = IntArray(3); val names = IntArray(3); var suspects = 0; var steps = 0; var lanes = 0; var turnsOnStretch = 0
-        var googleSteps = 0; var googleMissed = 0
+        var googleSteps = 0; var googleMissed = 0; var googleMissedBefore = 0; var keepRoutes = 0; var keepsAdded = 0
         val notes = ArrayList<String>()
         for (f in dir.listFiles { x -> x.name.endsWith(".txt") }!!.sortedBy { it.name }) {
             val line = app.vela.core.data.google.PolylineCodec.decode(f.readText().trim())
@@ -443,11 +443,23 @@ class NamingStudyTest {
                 src[if (lines.isEmpty()) 2 else 1]++
                 s to LineNamer.name(sub, lines, TravelMode.DRIVE, strict = true)?.maneuvers
             }
-            val hybrid = if (named.any { it.second == null }) null else HybridRoute.stitch(google, openChecked, named.map { it.first to it.second!! }, untrusted)
-            if (hybrid == null) { notPlaced++; notes += "$tag: NOT PLACED (${st.size} stretches)"; continue }
+            val stitched = if (named.any { it.second == null }) null else HybridRoute.stitch(google, openChecked, named.map { it.first to it.second!! }, untrusted)
+            if (stitched == null) { notPlaced++; notes += "$tag: NOT PLACED (${st.size} stretches)"; continue }
+            // Google's keeps with no step put in, as hybridOn does (GoogleKeepFill).
+            val filled = GoogleKeepFill.fill(stitched, google)
+            val hybrid = filled.route
             steps += hybrid.maneuvers.size; lanes += hybrid.maneuvers.count { it.lanes.isNotEmpty() }
             googleSteps += google.exitSigns.size + google.stepNames.size
+            googleMissedBefore += googleStepsMissing(stitched, line, google.exitSigns, google.stepNames).size
             googleStepsMissing(hybrid, line, google.exitSigns, google.stepNames).forEach { googleMissed++; notes += "$tag: GOOGLE STEP UNSAID $it" }
+            if (filled.added > 0) {
+                keepRoutes++; keepsAdded += filled.added
+                var kAt = 0.0
+                hybrid.maneuvers.forEach { m ->
+                    if ((m.type == ManeuverType.KEEP_LEFT || m.type == ManeuverType.KEEP_RIGHT) && stitched.maneuvers.none { it == m }) notes +="$tag: KEEP FILLED ${kAt.toInt()} m ${m.type} lanes=${laneMask(m.lanes)} | ${m.instruction}"
+                    kAt += m.distanceMeters
+                }
+            }
             // A sign still naming both directions of one route (RouteGeometry.exitTowardNext leaves
             // it when no fork past it picks one).
             val nav = app.vela.core.i18n.NavStringsRegistry.current()
@@ -500,7 +512,7 @@ class NamingStudyTest {
         println("LINES trips=$trips sameWay=$noStretch notPlaced=$notPlaced | stretches matched ${src[0]} tiles ${src[1]} bare ${src[2]} | matched turn names kept ${names[0]} renamed ${names[1]} bare ${names[2]}")
         println("LINES steps on the line: ${fitTotals[2]} routes changed, turns off their bend ${fitTotals[0]} -> ${fitTotals[1]}")
         println("LINES audit: ${audit[0]} turns, ${audit[1]} agree, ${audit[2]} other way, ${audit[3]} no bend, ${audit[4]} bends unsaid | drive suspects $suspects (the open router's own routes: $baseline) | steps $steps, with lanes $lanes")
-        println("LINES google steps on stitched lines: $googleSteps, exits or turns with no step: $googleMissed")
+        println("LINES google steps on stitched lines: $googleSteps, exits or turns with no step: $googleMissed (before the keeps went in: $googleMissedBefore; $keepsAdded keep(s) put in on $keepRoutes route(s))")
         notes.filterNot { " STRAIGHT " in it && "DRIVE" in it }.forEach { println("LINES $it") }
         app.vela.core.data.ValhallaRouter.onChanged = null
         RouteGeometry.onTurnLane = null
