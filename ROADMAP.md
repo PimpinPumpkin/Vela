@@ -675,7 +675,8 @@ Each says what a check would look at. Take one off the list when it has been see
   (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles
   (`XLabelPick`, `XLabelScale`), and the turn bubble beside a light moves 32 dp on screen at stop
-  zoom (seen on an emulator).
+  zoom (seen on an emulator). With `lightInBubble` off, a bubble flipped at the screen's edge is
+  still moved toward the side it no longer sits on and covers part of the corner's light.
 - Creek and river names level during a drive, water names under the roads, and the layer order
   on all five looks (SPEC 6.3, `scripts/map-layer-order.sh --check`): seen on an emulator. Check
   on a phone and the car screen.
