@@ -7443,6 +7443,11 @@ are not in the saved-places export.
   from your location, a saved drive, or saved before 2026-10-14) starts from your location. A
   run puts the same start before its stops.
 - A trip takes at most 10 stops: `addStop` refuses the eleventh and `applyTrip` truncates.
+- The trip editor (`TripEditorSheet`, "Add stops" or "Edit stops") lists the start, the stops and
+  the destination, each with a drag handle and a remove button. A removed row goes at once and
+  the trip is rerouted on Done. A trip keeps two points, so while only the start and the
+  destination are left their remove buttons are not shown (`TripRows.canRemove`), and their
+  space stays.
 - "Back to start" in the trip editor (issue #929) adds a copy of the first row as the
   destination. Like every edit there it applies on Done. It is hidden when the last row is
   already the first and when the old destination would be an eleventh stop, and with key input

@@ -247,12 +247,21 @@ fun StopsEditorSheet(
 /** One point of a trip in [TripEditorSheet]: a place, or null for "your location". */
 data class TripPoint(val place: Place?)
 
+/** The trip editor's remove rule: a row goes only while the trip keeps a start and a destination. */
+internal object TripRows {
+    fun canRemove(count: Int): Boolean = count > 2
+
+    fun <T> removeAt(rows: List<T>, index: Int): List<T> =
+        if (!canRemove(rows.size) || index !in rows.indices) rows else rows.filterIndexed { j, _ -> j != index }
+}
+
 /**
  * The trip editor as Google Maps lays it out (issue #516, the Google-style chooser experiment):
  * EVERY row - start, stops and destination - has a drag handle and a remove button, so the start
  * can be moved down the list or dropped and the destination moved up, not just the stops between
  * them. The first row wears the start ring, the last the destination flag, the ones between are
- * numbered; removing is disabled once only two points are left. Edits stay local until Done.
+ * numbered; the remove buttons are left out once only two points are left. Edits stay local until
+ * Done.
  */
 @Composable
 fun TripEditorSheet(
@@ -377,17 +386,18 @@ fun TripEditorSheet(
                                     )
                                 },
                         )
-                        IconButton(
-                            onClick = { order = order.filterIndexed { j, _ -> j != i } },
-                            enabled = order.size > 2,
-                            modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp)),
-                        ) {
-                            Icon(
-                                Sym.Close,
-                                contentDescription = stringResource(R.string.place_remove_stop),
-                                tint = if (order.size > 2) dim else dim.copy(alpha = 0.3f),
-                                modifier = Modifier.size(18.dp),
-                            )
+                        // A trip keeps two points. With only the start and the destination left
+                        // the button is left out, its space kept, rather than shown gray: a gray X
+                        // that does nothing reads as broken.
+                        if (TripRows.canRemove(order.size)) {
+                            IconButton(
+                                onClick = { order = TripRows.removeAt(order, i) },
+                                modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp)),
+                            ) {
+                                Icon(Sym.Close, contentDescription = stringResource(R.string.place_remove_stop), tint = dim, modifier = Modifier.size(18.dp))
+                            }
+                        } else {
+                            Spacer(Modifier.width(36.dp))
                         }
                     }
                 }
