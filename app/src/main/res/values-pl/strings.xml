@@ -94,7 +94,7 @@
     <!-- format -->
     <string name="settings_get_places">Pobierz miejsca</string>
     <string name="settings_update_places">Zaktualizuj miejsca</string>
-    <string name="settings_routing_update_available">Zainstalowano · dostępna aktualizacja miejsc</string>
+    <string name="settings_routing_update_available">Zainstalowano · dostępna aktualizacja</string>
     <string name="settings_routing_remove">Usuń trasy offline</string>
     <string name="settings_download">Pobierz</string>
     <string name="settings_region_whole_or_pieces">Jeden plik albo %1$d części poniżej</string>

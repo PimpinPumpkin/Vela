@@ -237,7 +237,7 @@
     <string name="settings_routing_places_downloading">Shranjevanje mest · %1$d%%</string>
     <string name="settings_get_places">Prenesi mesta</string>
     <string name="settings_update_places">Posodobi mesta</string>
-    <string name="settings_routing_update_available">Nameščeno · na voljo je posodobitev mest</string>
+    <string name="settings_routing_update_available">Nameščena · posodobitev je na voljo</string>
     <string name="settings_routing_size_installed_here">Po namestitvi približno %1$s · vključuje vašo lokacijo</string>
     <string name="settings_routing_size_installed">Po namestitvi približno %1$s</string>
     <string name="settings_storage_title">Shramba</string>
@@ -1807,4 +1807,15 @@
     <string name="drive_options_title">Možnosti vožnje</string>
     <string name="drive_options_remember">Zapomni si za naslednjič</string>
     <string name="drive_options_avoiding">Izogibanje: %1$s</string>
+    <string name="settings_region_updates_metered_wifi">Vključi merjen Wi-Fi</string>
+    <string name="settings_region_updates_metered_wifi_hint">Nadgradi tudi na merjenem omrežju Wi-Fi, kot na primer dostopna točka mobilne naprave.</string>
+    <string name="navservice_car_all_time">Dovoli dostop do lokacije vedno, tako da zemljevid na zaslonu vozila deluje tudi ko je naprava zaklenjena.</string>
+    <string name="navservice_car_all_time_action">Dovoli</string>
+    <string name="car_all_time_title">Dovoli vedno dostop do lokacije?</string>
+    <string name="car_all_time_body">Ko se vozilo poveže, medtem ko je naprava zaklenjena, Android aplikaciji Vela omogoči dostop do vaše lokacije le, če je dostop dovoljen ves čas. Na naslednjem zaslonu izberite »Vedno dovoli«.</string>
+    <string name="car_all_time_continue">Nadaljuj</string>
+    <string name="car_all_time_denied">Brez tega zemljevid v vozilu ne more določiti vaše lokacije, če se vozilo poveže, medtem ko je naprava zaklenjena.</string>
+    <string name="car_all_time_row_title">Neprekinjen dostop do lokacije</string>
+    <string name="car_all_time_row_body">Potrebno ko je naprava zaklenjena</string>
+    <string name="car_all_time_row_toast">V napravi izberite »Vedno dovoli«</string>
 </resources>
