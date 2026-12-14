@@ -827,7 +827,7 @@ private val lastCameraMoveMs = longArrayOf(0L)
 private val lastMapFrameMs = longArrayOf(0L) // uptime of the last frame the map finished drawing
 private const val TWIN_PASS_STILL_MS = 700L
 // Uptime a waiting twin pass last found nothing of the map shown (MapHidden). The pass waits
-// TWIN_PASS_STILL_MS past it too, so it never queries a map still under the hidden frame cap.
+// TWIN_PASS_STILL_MS past it too, so it never queries a map that has only just come back.
 private val twinHiddenMs = longArrayOf(0L)
 private const val TWIN_PASS_HIDDEN_POLL_MS = 250L
 /** Free-drive look-ahead (speed x 5 m) time constant: slow on purpose, see the free-drive ticker. */
@@ -1392,18 +1392,13 @@ fun VelaMapView(
     // A pinch may also turn the map (see the gesture settings at map start), except while a drive
     // follows the car: the bearing is the camera's there, and a turn would only swing back.
     LaunchedEffect(navMode, navFollowing, mapRef) { mapRef?.uiSettings?.isDisableRotateWhenScaling = navMode && navFollowing }
-    // The frame cap: a hot drive, or a map nothing of which can be seen (MapHidden). capApplied is
-    // what the renderer has, so a ticker can lift the cap the frame the map shows again, before it
-    // writes to it (HeatCap).
-    val mapHiddenNow = MapHidden.now
+    // The frame cap of a hot drive (HeatCap). A map nothing of which can be seen (MapHidden) is not
+    // capped: nothing is written to it.
     val capApplied = remember(mapView) { intArrayOf(HeatCap.UNCAPPED) }
-    val capDriveHolder = rememberUpdatedState(driveLive)
-    HeatCap.Apply(mapView, mapRef != null, driveLive, mapHiddenNow, capApplied)
+    HeatCap.Apply(mapView, mapRef != null, driveLive, capApplied)
     // When a ticker last found the map shown again, for the frame probe's line (0 = logged).
     val shownAgainMs = remember { longArrayOf(0L) }
-    // A ticker's first frame with the map shown again: the cap comes off before it writes anything.
     fun mapShownAgain() {
-        HeatCap.set(mapView, capApplied, HeatCap.fps(false, capDriveHolder.value, HeatCap.hot.value))
         shownAgainMs[0] = android.os.SystemClock.elapsedRealtime()
     }
     // DRAWING: a finger that comes down on a drawn point owns the gesture. Dragging moves the
@@ -3106,8 +3101,8 @@ fun VelaMapView(
             val style = styleRef ?: continue
             val loc = myLocationHolder.value ?: continue
             // Nothing of the map can be seen (MapHidden): the follow estimate and the camera's
-            // position keep moving, and nothing is written. The frame the map shows again the cap
-            // comes off, and the bearing and tilt, which ease from the live camera, land at once.
+            // position keep moving at the idle pace, and nothing is written. The frame the map
+            // shows again, the bearing and tilt, which ease from the live camera, land at once.
             val hidden = MapHidden.now
             var snapAtt = false
             if (hidden != wasHidden) {
@@ -3360,7 +3355,9 @@ fun VelaMapView(
                 if (kotlin.math.abs(browseZoomGoal[0] - z) < 0.02) browseZoomGoal[0] = Double.NaN
                 else zoomEase = z + (browseZoomGoal[0] - z) * (1f - kotlin.math.exp(-dt / 0.22f)).toDouble()
             }
-            if (moved || !zoomEase.isNaN() || browseFlying[0]) idleFrames = 0
+            // Nothing is written to a hidden map, so a move under it does not hold this loop at the
+            // display's rate: it keeps its idle pace until the map shows again (MapHidden).
+            if (MapHidden.keepsFrameRate(moved || !zoomEase.isNaN() || browseFlying[0], hidden)) idleFrames = 0
             if (!hidden && (moved || !zoomEase.isNaN())) {
                 // The dot where the block above put it (the eased position, or the fix).
                 setMeSource(style, LatLng(dotLat, dotLng), beam)
@@ -3715,8 +3712,8 @@ fun VelaMapView(
             val style = styleRef ?: continue
             // NOTHING OF THE MAP CAN BE SEEN (MapHidden: the turn wake's glance, Settings, the search
             // page). The arrow, the camera's eases and the route's progress keep moving below, and
-            // nothing is written to the map or the overlay. The frame it shows again, the cap comes
-            // off and everything is written once from where it has got to, so there is no catch-up.
+            // nothing is written to the map or the overlay. The frame it shows again, everything is
+            // written once from where it has got to, so there is no catch-up.
             val hidden = MapHidden.now
             if (hidden != wasHidden) {
                 wasHidden = hidden
@@ -5053,9 +5050,9 @@ fun VelaMapView(
                         // adds some, which clears the key. Saves listing every layer per frame.
                         if (ovlGateKey[0] == "none") return@runCatching
                         if (ovlGate.running) return@runCatching // a run is in flight
-                        // Nothing of the map can be seen: it draws one frame a second (HeatCap), and
-                        // every probe would wait for that frame. The tickers write again when it shows.
-                        if (capApplied[0] == HeatCap.HIDDEN_MAX_FPS) return@runCatching
+                        // Nothing of the map can be seen (MapHidden): nobody sees what a probe would
+                        // decide, and the tickers write again when it shows.
+                        if (MapHidden.now) return@runCatching
                         // The render thread owes a frame (a map just shown again, a slow phone): a
                         // probe would wait for it. The camera's next idle asks again.
                         if (OverlayGate.renderBehind(android.os.SystemClock.uptimeMillis(), lastCameraMoveMs[0], lastMapFrameMs[0])) return@runCatching
@@ -5121,7 +5118,7 @@ fun VelaMapView(
                                 var waited = 0L
                                 val ok = runCatching {
                                     if (map.style?.isFullyLoaded != true) return@runCatching false
-                                    if (capApplied[0] == HeatCap.HIDDEN_MAX_FPS) return@runCatching false // hidden since the run began
+                                    if (MapHidden.now) return@runCatching false // hidden since the run began
                                     val px = points[idx[0]][0]; val py = points[idx[0]][1]
                                     val q0 = android.os.SystemClock.uptimeMillis()
                                     if (map.queryRenderedFeatures(RectF(px - r, py - r, px + r, py + r), "building", "building-3d").isNotEmpty()) hits[0]++
@@ -5600,9 +5597,6 @@ fun VelaMapView(
             }
         }
         val map = mapRef ?: return@AndroidView
-        // Shown again (MapHidden) with no ticker running: the frame cap comes off before anything
-        // below writes to the map, or that write's frame would hold the next for up to a second.
-        if (!mapHiddenNow) HeatCap.set(mapView, capApplied, HeatCap.fps(false, capDriveHolder.value, HeatCap.hot.value))
         // Keep the compass clear of the status bar (insets are ready post-layout). Its center sits
         // MAP_BUTTON_CENTER_DP from the edge like the other map buttons (#778), in a drive too:
         // the compass view is 48 dp whatever image it shows (the 56 dp drive image is scaled into
@@ -11413,9 +11407,10 @@ private fun applyData(
     val routeDashed = routeDashedIn && !onGpxTrack
     applyGpxTrack(style, context, gpxTrack)
     // Accuracy halo: shown only for a vague fix (see ACCURACY_HALO_MIN_M) and never during nav,
-    // where the puck snaps to the road anyway. Identity-gated like everything else here.
+    // where the puck snaps to the road anyway. Identity-gated like everything else here. Not while
+    // nothing of the map can be seen (MapHidden), like the dot below: each fix would draw a frame.
     val wantAcc = if (!navMode && me != null && meAccuracyM != null && meAccuracyM > ACCURACY_HALO_MIN_M) meAccuracyM else null
-    if (me !== lastAccuracyLoc || wantAcc != lastAccuracyM) {
+    if (!MapHidden.now && (me !== lastAccuracyLoc || wantAcc != lastAccuracyM)) {
         val fc = if (wantAcc == null || me == null) FeatureCollection.fromFeatures(emptyList<Feature>())
         else FeatureCollection.fromFeature(Feature.fromGeometry(accuracyCircle(me, wantAcc.toDouble())))
         style.getSourceAs<GeoJsonSource>(ACCURACY_SRC)?.setGeoJson(fc)
@@ -11696,8 +11691,7 @@ private fun applyData(
             val pois = ambientPois
             fun pass() { if (lastAppliedAmbient === pois && style.isFullyLoaded && flightDepth[0] == 0) hideOpenTwins(map, style, pois, ambientClosedNow) { id -> openPlaceClosedCb(id) } }
             // Still moving, or nothing of the map can be seen (MapHidden) or was a moment ago, when
-            // each query would wait on the capped render thread: try again later (a newer list
-            // cancels this).
+            // nobody would see what it hides: try again later (a newer list cancels this).
             fun stillOrLater(slot: Array<Runnable?>, self: Runnable): Boolean {
                 val now = android.os.SystemClock.uptimeMillis()
                 val hidden = MapHidden.now && AmbientDials.holdHidden()
@@ -11907,8 +11901,7 @@ private fun applyData(
     // in NAV the per-frame motion-model ticker owns it (smooth glide), so don't fight it —
     // except to CLEAR it when there's no fix.
     // Not while nothing of the map can be seen (MapHidden): the dot moving under a page would draw
-    // a capped frame each second, and the first frame after the page closes could wait out the
-    // rest of one. The pass that runs as it closes writes the dot.
+    // frames nobody sees. The pass that runs as it closes writes the dot.
     if ((!navMode || me == null) && !MapHidden.now) {
         // AUDIT FIX 3b (2026-07-15): value-gated - a recomposition that didn't move the dot
         // (a sheet drag, a settings flip) re-uploaded the point for nothing. When the browse

@@ -5285,28 +5285,34 @@ landscape it is a column beside the map), the photo viewer, the reviews page (no
 close shows the map), a transit line's stops (not while it slides away) and Street View at full
 screen. `FullPagesHideMapTest` lists them. While it is:
 
-- MapLibre is capped at `HeatCap.HIDDEN_MAX_FPS` (1), whatever the heat.
 - The drive's ticker and the free-drive follow write nothing: no camera move, no dot or arrow,
   no route paint, no turn declutter, no road snap query. The arrow's physics, the camera's eases
   and the route pieces' slides go on, and a pending piece swaps at once, since nothing on a hidden
   map can flash.
-- The overview does not refit, and the bare map's dot is not moved.
+- The free-drive follow keeps its idle pace (`BROWSE_IDLE_TICK_MS`, 200 ms): a move it does not
+  write does not hold it at the display's rate (`MapHidden.keepsFrameRate`).
+- The overview does not refit, and the bare map's dot and accuracy halo are not moved.
 - No nearby-places fan-out starts or paints, and one under way stops; the view is asked for again
   when the map shows (5.4, `AmbientHold`).
+- MapLibre gets no frame cap for it, only a hot drive's (`HeatCap`). MapLibre sleeps out the rest
+  of a capped frame on its render thread after drawing it, and the main thread waits on that
+  thread when the map's surface changes: the app coming back, the screen turning on, the phone
+  turning.
 
 While a car screen is up the map goes further: the map screen is not composed at all, so neither
 the map nor its loops run, and a card stands in (`CarPhoneMap`, 10.6).
 
-The first frame it shows again lifts the cap (the ticker, or the map's update pass when no ticker
-runs), then writes everything once from where the drive has got to; the free-drive follow takes its bearing and tilt there at once, since it eases them
-from the live camera. The cap comes off first because MapLibre sleeps out the rest of a capped
-frame on its render thread after drawing it: a first frame drawn under the cap held the next for
-up to a second, and a feature query from the main thread waits on that thread the same way.
-Emulator (vela_tablet_a14), a drive up F Street in Davis: with Settings over the map it drew 115
-frames in 25 s before and 26 after, against 13 to 14 a second with the map shown; the first frame
-after Settings closed came 216 ms later. Pixel 4a, a simulated drive in Davis: under search along
-the route the map drew 39 to 60 frames a second before and 1 after; the first frame after the page
-closed came 87 ms later.
+The first frame it shows again writes everything once from where the drive has got to; the
+free-drive follow takes its bearing and tilt there at once, since it eases them from the live
+camera. Emulator (vela_tablet_a14), a drive up F Street in Davis: with Settings over the map it drew
+115 frames in 25 s while the loops still wrote to a hidden map, against 13 to 14 a second with the
+map shown. Pixel 4a, location simulated in Davis, Settings open over the bare map: coming back to
+the app from the home screen held the main thread 1.02 s under a 1 frame a second cap and 33 ms
+with none, and turning the phone 997 ms and 75 ms. A simulated drive from Davis under Settings drew
+30 map frames in 30 s under that cap and 62 to 64 with none, against about 41 a second with the
+map shown; the first frame after Settings closed came 20 ms later. Emulator (alyo_phone), a live
+fix in Davis, 12 s of Settings open over the bare map: the main thread ran 709 to 807 ms while the
+follow held the display's rate under it, and 258 to 340 ms at its idle pace.
 
 #### Measuring
 
@@ -6080,8 +6086,8 @@ Google wins a twin: its point is the storefront and its rank comes from review c
 `hideOpenTwins` is debounced (400 ms and 2 s after an upload, camera still for
 `TWIN_PASS_STILL_MS`, 700); a pass costs 80 to 190 ms in Manhattan on a Pixel 4a. While nothing
 of the map can be seen (`MapHidden`) it checks every 250 ms and runs `TWIN_PASS_STILL_MS` after
-the map shows, since each of its queries would wait on the capped render thread (dial
-`ambientHoldHidden`, 5.4).
+the map shows, since nobody would see what it hides and the map's first frames back come first
+(dial `ambientHoldHidden`, 5.4).
 
 - It queries rendered icons only. A twin has the same normalized name within
   `DEDUPE_SAME_NAME_M` (150 m), or passes `PlaceNames.sameBusiness` within `DEDUPE_NAME_M`
@@ -8356,14 +8362,12 @@ viewport and shows the overlay only where OSM is sparse. Six rules:
 6. The render thread is sometimes slow to answer: a map just shown again, a hot phone, the frame
    cap. The gate does not probe while it owes a frame (`renderBehind`: the camera moved after the
    last finished frame, and that frame is over `BEHIND_MS`, 250 ms, old), nor a map nothing of
-   which can be seen (`MapHidden`, drawn at one frame a second by `HeatCap`). A probe that waits
+   which can be seen (`MapHidden`), whose verdict nobody would see. A probe that waits
    longer than `overlayProbeSlowMs` (50 ms) stops its run with no verdict, and the next run waits
    `BUSY_GAP_MS` (10 s). Without these, runs whose every probe waited a frame followed one another
    with no gap: one blocking probe per frame for as long as the camera moved. Measured on the
    `alyo_phone` emulator (about 11 map frames a second) following a mock drive in Davis: the gate
-   held the main thread 171 to 183 ms a second before these rules and 11 to 13 ms after, and with
-   Settings open over the followed map each probe waited about a second (855 skipped frames in
-   20 s before, none after).
+   held the main thread 171 to 183 ms a second before these rules and 11 to 13 ms after.
 
 Gate state is composable-scoped, because `getMapAsync` can register listeners twice.
 
@@ -12872,8 +12876,8 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   line. Pixel 4a, demo drive in Davis, status forced with `cmd thermalservice override-status 3`:
   59 to 29 fps, and MapLibre's GL thread from about 58 to 30 percent of a core. The trip file
   notes the cap (`map: capped at 30 fps, phone hot`) beside the `heat:` notes.
-- While nothing of the map can be seen the cap is `HeatCap.HIDDEN_MAX_FPS` (1) and the map's
-  loops write nothing to it (section 4.7b, A hidden map).
+- A map nothing of which can be seen is not capped: its loops write nothing to it, and a low cap
+  holds the main thread each time the map's surface changes (section 4.7b, A hidden map).
 - `:app:generateBaselineProfile` (`baseline-profile.yml`) writes
   `app/src/release/generated/baselineProfiles/baseline-prof.txt` on a Gradle-managed emulator,
   and a release build bakes in the profile it finds there. Never run it on a connected phone:

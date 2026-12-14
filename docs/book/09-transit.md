@@ -406,8 +406,8 @@ another line's stops under the tapped line's name would be wrong. This list has 
 and no canceled flags.
 
 The list is a page that fills the screen. The map's own buttons and the Street View preview are
-drawn under it, and a map link opened while it is up closes it. While it covers the map, the map
-under it draws one frame a second and nothing else; it comes back as the page slides away
+drawn under it, and a map link opened while it is up closes it. While it covers the map, nothing
+is written to the map under it; it comes back as the page slides away
 ([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)).
 
 ### Transit directions

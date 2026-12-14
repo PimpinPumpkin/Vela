@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.first
 /**
  * Whether nothing of the map can be seen (SPEC 4.7b, A hidden map): the glance screen of a turn
  * wake is up (`LockScreenNav.glance`), a Settings page covers the screen ([page]), or a page that
- * covers the whole map is open ([MapCover.wholeCovers], [CoversWholeMap]). While it is,
- * the map draws at most [HeatCap.HIDDEN_MAX_FPS] frames a second and its loops write nothing to
- * it; the drive's arrow keeps moving underneath, so the map is current the frame it shows again.
+ * covers the whole map is open ([MapCover.wholeCovers], [CoversWholeMap]). While it is, nothing
+ * is written to the map, so it draws next to nothing; the drive's arrow keeps moving underneath,
+ * so the map is current the frame it shows again. It is not given a frame cap ([HeatCap]).
  */
 internal object MapHidden {
     /** A Settings page covers the map. Set from the pages on screen, so it stays false while a page
@@ -19,6 +19,10 @@ internal object MapHidden {
     val page = mutableStateOf(false)
 
     fun of(glance: Boolean, page: Boolean, wholeCovers: Int): Boolean = glance || page || wholeCovers > 0
+
+    /** Whether a frame of the free-drive follow holds it at the display's rate: something [moved]
+     *  that it writes to the map. On a [hidden] map it writes nothing, so it keeps its idle pace. */
+    fun keepsFrameRate(moved: Boolean, hidden: Boolean): Boolean = moved && !hidden
 
     /** Reads snapshot state. */
     val now: Boolean

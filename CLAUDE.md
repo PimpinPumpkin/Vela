@@ -462,6 +462,10 @@ signed file the app fetches at launch (SPEC 11).
   time and distance, never per frame or per idle event. A busy or capped render thread makes each
   one wait a frame or more: count a time floor from the end of the last query, not its start,
   stop a run of them when one waits long, and never query a hidden map (`OverlayGate`).
+- `setMaximumFps` is slept out on the render thread after each frame, and the main thread waits
+  on that thread when the map's surface changes (the app coming back, the screen turning on, the
+  phone turning). A cap of 1 under Settings froze the app for a second each time. Keep a hidden
+  map quiet by writing nothing to it, not with a cap.
 - Camera-idle fires after every `moveCamera`, 60 times a second while a ticker follows. A finger
   drag fires none until the finger lifts, so a drag cannot stand in for a followed fix.
 - The view model hears the view once a second while the map follows a moving fix. A per-view

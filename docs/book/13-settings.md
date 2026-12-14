@@ -76,8 +76,8 @@ language.
 `SettingsScreen` hosts a Navigation Compose `NavHost` drawn over the map, and the host owns the
 back gesture. The start destination is `MAP_ROUTE` (`main/map`), which is empty and
 transparent. `MapScreen` stays composed under it, so the camera is where you left it. Once a
-page has slid in, the map counts as hidden: it draws one frame a second and a drive writes
-nothing to it until the page leaves
+page has slid in, the map counts as hidden: nothing is written to it until the page leaves, so it
+draws next to nothing
 ([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)). The list
 is the hub, `settings/hub`, and each page is `settings/<section>` from the `SettingsSection`
 enum. Navigation matches routes without regard to case, so the map and the Map page have

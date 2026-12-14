@@ -278,7 +278,7 @@ Small items, one pull request each.
 - The nearby-places fan-out still stalls the main thread for seconds with the map in view (about
   4 s and 500 MB churned on an emulator in Places "Both"), and a tap waits for it. Other per-view
   work also runs under a page that hides the map: `refreshTransitLines` writes per cell, the
-  building warm-up snapshot, `osmFillIn`'s query on a capped hidden map, and the single-shot
+  building warm-up snapshot, `osmFillIn`'s query on a hidden map, and the single-shot
   refreshes (transit stops, traffic controls, speed cameras, Flock, imagery year, bike share).
 - A change of screen density recreates the activity (`MainActivity` does not list density in
   `configChanges`), and the app then opens the last directions link again, replacing a trip being

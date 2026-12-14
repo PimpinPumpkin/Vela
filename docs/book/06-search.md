@@ -735,8 +735,8 @@ search field call `searchAlongRoute`:
   from the list becomes the next stop. A tap on the map during a drive does not add one.
 
 It shares one job with the map search, so the two cancel each other and cannot land out of
-order. In portrait the in-nav search page fills the screen, so the map under it draws one frame
-a second and nothing else until the page closes
+order. In portrait the in-nav search page fills the screen, so nothing is written to the map
+under it until the page closes
 ([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)). In landscape the page is a
 column beside the map.
 

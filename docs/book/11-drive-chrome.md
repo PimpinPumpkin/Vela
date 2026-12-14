@@ -644,14 +644,18 @@ to 0, so the next drive does not start on the last one's. On a Pixel 4a a parked
 the gates it drew 59 fps and held about 93% of a core. A new per-frame write in that loop needs
 the same gate.
 
-A map nobody can see draws nothing either: under the turn wake's glance screen, under a Settings
-page and under a page that fills the screen (the search page, search along the route in
+A map nobody can see draws next to nothing either: under the turn wake's glance screen, under a
+Settings page and under a page that fills the screen (the search page, search along the route in
 portrait, the photo viewer, the reviews page, a transit line's stops, Street View at full screen),
-the map is capped at one frame a second and the loops write nothing to it. With the screen off
-the map's timer loops wait too. On a Pixel 4a in a simulated drive, the map under search along
-the route went from 39 to 60 frames a second to 1. The arrow keeps moving underneath, so the
-frame the map shows again lands on where the drive is. The cap comes off before that frame is drawn: MapLibre sleeps out a capped frame
-after drawing it, and a capped first frame would hold the next one for up to a second.
+the loops write nothing to it, and the free-drive follow drops to its idle pace. With the screen
+off the map's timer loops wait too. The arrow keeps moving underneath, so the frame the map shows
+again lands on where the drive is. On a Pixel 4a, a simulated drive from Davis under Settings
+draws about 2 map frames a second, against about 41 with the map shown.
+
+Such a map gets no frame cap. MapLibre sleeps out a capped frame on its render thread after
+drawing it, and the main thread waits on that thread whenever the map's surface changes. At one
+frame a second under Settings, coming back to the app froze it for a second, and so did turning
+the phone ([SPEC 4.7b](../../SPEC.md#a-hidden-map)).
 
 The building-overlay check asks the map from the main thread which buildings it drew, and each
 question waits on the map's render thread. During a drive it asks once per cell of about 550 m
