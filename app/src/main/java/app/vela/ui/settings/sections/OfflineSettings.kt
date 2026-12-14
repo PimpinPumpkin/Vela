@@ -603,6 +603,7 @@ private fun RegionRow(
         pack.rev > (state.poiPackInstalledRevs[pack.id] ?: 0)) ||
         state.regionUpdates.containsKey(region.id)
     val here = region.id == primaryId
+    val regionDates by vm.regionDates.collectAsStateWithLifecycle()
     Row(
         Modifier.fillMaxWidth().padding(start = if (indent) 40.dp else if (subtitleSuffix != null) 0.dp else 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -617,9 +618,9 @@ private fun RegionRow(
                     packDownloading -> stringResource(R.string.settings_routing_places_downloading, state.poiPackDownloadPct)
                     updating -> stringResource(R.string.settings_routing_updating, state.regionFilePct)
                     updateAvailable -> stringResource(R.string.settings_routing_update_available) +
-                        updateSize(vm.regionUpdateMb(region, state)) + updatedOn(vm.regionInstalledRev(region))
-                    installed && packInstalled -> stringResource(R.string.settings_routing_installed_places) + updatedOn(vm.regionInstalledRev(region))
-                    installed -> stringResource(R.string.settings_routing_installed) + updatedOn(vm.regionInstalledRev(region))
+                        updateSize(vm.regionUpdateMb(region, state)) + updatedOn(regionDates[region.id] ?: 0)
+                    installed && packInstalled -> stringResource(R.string.settings_routing_installed_places) + updatedOn(regionDates[region.id] ?: 0)
+                    installed -> stringResource(R.string.settings_routing_installed) + updatedOn(regionDates[region.id] ?: 0)
                     here -> stringResource(R.string.settings_routing_size_installed_here, fmtMb(regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)))
                     else -> stringResource(R.string.settings_routing_size_installed, fmtMb(regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)))
                 },
@@ -791,8 +792,8 @@ internal fun fmtUpdateMb(mb: Double): String = when {
 
 private fun updateSize(mb: Double): String = fmtUpdateMb(mb).let { if (it.isEmpty()) "" else " ($it)" }
 
-/** " · updated Sep 30, 2026" from a catalog revision of the form yyyymmdd (issue #801), or nothing
- *  for a revision that is not a date. */
+/** " · updated Sep 30, 2026" from a region's newest bake date, yyyymmdd
+ *  ([app.vela.offline.RegionBakeDate]), or nothing for a value that is not a date. */
 @Composable
 private fun updatedOn(rev: Int): String {
     if (rev < 20000101 || rev > 29991231) return ""

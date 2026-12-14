@@ -8741,9 +8741,19 @@ Cancel stops after the region in hand. A row with an update says how much its Up
 downloads, "update available (4 MB)", and "Update all" adds the total (`regionUpdateMb`): each
 newer archive or place pack counts its patch when the patch starts from the installed rev, else
 its whole size, and a lacking archive and a routing file count whole. A patch that does not apply
-falls back to the whole file, so the figure is the cost when the patch fits. An installed region's row ends with "updated <date>"
-from the newest installed revision of its routing file or place pack (`regionInstalledRev`;
-the catalog's revisions are yyyymmdd dates, anything else shows nothing).
+falls back to the whole file, so the figure is the cost when the patch fits.
+
+An installed region's row ends with "updated <date>", the newest bake date among the files its
+Update brings up to date (`RegionBakeDate`): the routing file, the place pack (its own or a shared
+parent's), and the places and basemap archives with the region's id or a box center inside it.
+Any of them updated, whole or by a patch, moves the date. Routing, places and basemap revs are the
+bake date. A pack's rev counts up, so its date is the manifest row's `updatedAt` (UTC), written to
+`poipacks/dates.json` when the pack is downloaded or takes a delta; a pack installed before that
+file existed takes the date of the manifest row with its rev. Grid cells (their own row), road
+features, station tables and the world basemap do not count, and a value that is not a yyyymmdd
+date shows nothing. `MapViewModel.regionDates` reads the dates from disk off the main thread
+whenever the update kinds are refreshed (`refreshRegionUpdates`, which every download and update
+ends with), after the pack catalog loads and after a pack download.
 
 #### Place pack deltas
 

@@ -1137,6 +1137,10 @@ Each says what a check would look at. Take one off the list when it has been see
   the map reads it at once: on an emulator, panning after a whole download or a compaction of a
   mounted DC places archive failed no tile, against 29 failures at the old name. Not yet seen on
   a phone or a head unit that keeps the app running for days.
+- A region's "updated" date is its newest part's bake (#1154, SPEC 7.3, `RegionBakeDate`): on an
+  Android 14 emulator with Delaware installed, a whole places download moved it from Dec 3 to
+  Dec 10, 2026, and a patch served from a local manifest moved it to the patch's revision. Not yet
+  seen on a phone after a published archive patch or a place pack delta.
 - Offline routing reads a region's routing file again once an update replaced it (SPEC 4.5):
   on an emulator the engine's open handle moved from the deleted old DC file to the new one at
   the next lookup. Not yet seen on a phone: after an update, the next offline route should come

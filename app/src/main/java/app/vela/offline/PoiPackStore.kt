@@ -82,6 +82,7 @@ class PoiPackStore @Inject constructor(
                     deltaUrl = delta?.optString("url")?.takeIf { it.isNotBlank() },
                     deltaFromRev = delta?.optInt("fromRev") ?: 0,
                     deltaSizeMb = delta?.optInt("sizeMb") ?: 0,
+                    updatedAt = o.optString("updatedAt", ""),
                 )
             }
         }.getOrNull()
@@ -101,6 +102,33 @@ class PoiPackStore @Inject constructor(
     private fun writeRev(id: String, rev: Int) = synchronized(revsLock) {
         packsRoot.mkdirs()
         app.vela.core.util.AtomicFiles.writeText(File(packsRoot, "revs.json"), readRevs().put(id, rev).toString())
+    }
+
+    /** The bake date (yyyymmdd) of [id]'s installed pack, 0 when unknown. A pack's rev counts up, so
+     *  the region row's "updated" date (SPEC 7.3) reads this instead. Kept in `dates.json` beside
+     *  `revs.json`, which older builds read as it was. */
+    fun installedDate(id: String): Int = synchronized(revsLock) { readDates().optInt(id, 0) }
+
+    private fun readDates(): JSONObject = runCatching {
+        JSONObject(File(packsRoot, "dates.json").readText())
+    }.getOrDefault(JSONObject())
+
+    /** Record [region]'s bake date for its installed pack; a row with no readable `updatedAt`
+     *  forgets the old date, which no longer describes the file. */
+    private fun writeDate(region: RoutingRegion) = synchronized(revsLock) {
+        packsRoot.mkdirs()
+        val date = RegionBakeDate.fromIso(region.updatedAt)
+        val all = readDates().apply { if (date > 0) put(region.id, date) else remove(region.id) }
+        app.vela.core.util.AtomicFiles.writeText(File(packsRoot, "dates.json"), all.toString())
+    }
+
+    /** A pack installed before dates were kept takes the date of the manifest row it came from:
+     *  same id and same rev is the same bake. */
+    fun backfillDates(manifest: List<RoutingRegion>) {
+        val ids = installedIds()
+        manifest.filter { it.id in ids && installedDate(it.id) == 0 && it.rev > 0 && it.rev == installedRev(it.id) }
+            .filter { RegionBakeDate.fromIso(it.updatedAt) > 0 }
+            .forEach { writeDate(it) }
     }
 
     /** Download + unzip [region]'s pack to `poipacks/<id>.db` and register it. 0..100 progress. */
@@ -138,6 +166,7 @@ class PoiPackStore @Inject constructor(
             // The installed pack is moved aside, not deleted, until the new one is in place.
             check(app.vela.core.util.AtomicFiles.replace(tmp, dest)) { "could not install pack (rename failed)" }
             writeRev(region.id, region.rev)
+            writeDate(region)
             registerPacks()
             onProgress(100)
             true
@@ -224,6 +253,7 @@ class PoiPackStore @Inject constructor(
                 db.close()
             }
             writeRev(region.id, region.rev)
+            writeDate(region)
             tmp.delete()
             registerPacks()
             onProgress(100)
@@ -258,6 +288,7 @@ class PoiPackStore @Inject constructor(
         synchronized(revsLock) {
             packsRoot.mkdirs()
             app.vela.core.util.AtomicFiles.writeText(File(packsRoot, "revs.json"), readRevs().apply { remove(id) }.toString())
+            app.vela.core.util.AtomicFiles.writeText(File(packsRoot, "dates.json"), readDates().apply { remove(id) }.toString())
         }
         registerPacks()
     }

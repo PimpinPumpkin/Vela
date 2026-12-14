@@ -556,6 +556,14 @@ class MapViewModel @Inject constructor(
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
+    private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Each installed region's "updated" date (yyyymmdd, [app.vela.offline.RegionBakeDate]): the
+     *  newest bake among its routing file, place pack, places and basemap archives. Read from disk
+     *  off the main thread by refreshRegionDates, never in a composable. Kept outside [MapUiState],
+     *  whose constructor is near the JVM's parameter limit. */
+    val regionDates: StateFlow<Map<String, Int>> = _regionDates.asStateFlow()
+
     private var destination: LatLng? = null
     private var mapCenter: LatLng? = null
     private var locationJob: Job? = null
@@ -11849,12 +11857,15 @@ class MapViewModel @Inject constructor(
             // revisions to offer "Update places" on stale regions.
             refreshRegionUpdates()
             val packs = poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest())
+            withContext(Dispatchers.IO) { runCatching { poiPackStore.backfillDates(packs) } }
             _state.update {
                 it.copy(
                     poiPackRegions = packs,
                     poiPackInstalledRevs = poiPackStore.installedIds().associateWith { id -> poiPackStore.installedRev(id) },
                 )
             }
+            // Again now that the pack catalog names a split region's shared pack.
+            refreshRegionDates()
         }
     }
 
@@ -11982,6 +11993,7 @@ class MapViewModel @Inject constructor(
                 poiPackInstalledRevs = poiPackStore.installedIds().associateWith { id -> poiPackStore.installedRev(id) },
             )
         }
+        if (ok) refreshRegionDates()
         // In a region download the one "ready" line comes at the very end (downloadRoutingGraph).
         if (ok && !chained) showStatus(appContext.getString(R.string.mapvm_poipack_ready, region.name))
         return ok
@@ -12033,6 +12045,8 @@ class MapViewModel @Inject constructor(
      *  (rev on the catalog row), the places archives and the basemap archives whose box centers sit
      *  inside the region. Runs with the catalog refresh (Offline maps open) and after an update. */
     private suspend fun refreshRegionUpdates() {
+        // The rows' dates first: they read only the disk, and every update ends here.
+        refreshRegionDates()
         val regions = _state.value.routingRegions
         // Read past a recent miss: the "partly downloaded" line sends people to this row's Update.
         val placesAll = runCatching { placesStore.manifestOrNull(app.vela.core.config.VelaLinks.placesManifest()) }.getOrNull().orEmpty()
@@ -12236,11 +12250,22 @@ class MapViewModel @Inject constructor(
         return ok
     }
 
-    /** The newest bake installed for [region], its routing file's or its place pack's, as the
-     *  catalog's revision (a yyyymmdd date), 0 when nothing is installed (issue #801). */
-    fun regionInstalledRev(region: app.vela.offline.RoutingRegion): Int {
-        val pack = packFor(region)?.let { p -> _state.value.poiPackInstalledRevs[p.id] ?: 0 } ?: 0
-        return maxOf(obfStore.installedRev(region.id), pack)
+    /** Read every installed region's date again ([regionDates]): after anything that installs or
+     *  updates a part. */
+    private suspend fun refreshRegionDates() {
+        val s = _state.value
+        val dates = withContext(Dispatchers.IO) {
+            runCatching {
+                val obfIds = obfStore.installedIds()
+                val cells = cellStore.installed().mapTo(HashSet()) { it.id }
+                val packIds = poiPackStore.installedIds()
+                s.routingRegions.filter { it.id in obfIds }.associate { r ->
+                    val packId = packFor(r)?.id ?: r.id.takeIf { it in packIds }
+                    r.id to app.vela.offline.RegionBakeDate.of(r, obfStore, poiPackStore, packId, listOf(placesStore, basemapStore), cells)
+                }
+            }.getOrNull()
+        } ?: return
+        _regionDates.value = dates
     }
 
     /** [region]'s place pack from the cached catalog: its own, or its parent's (RegionPacks). */

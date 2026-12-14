@@ -627,6 +627,18 @@ abstract class PmtilesRegionStore(
     /** The manifest rev the installed archive came from (0 for archives older than revs). */
     fun installedRev(id: String): Int = synchronized(indexLock) { readRevs().optInt(id, 0) }
 
+    /** The newest manifest rev among the installed archives that belong to routing region
+     *  [region]: the one with its id and every one whose box center it covers, the rule its Update
+     *  refreshes by. [skip] leaves out grid cells' slices, which have their own row; the world
+     *  basemap never counts. 0 when none is installed. */
+    fun newestRevFor(region: RoutingRegion, skip: Set<String> = emptySet()): Int {
+        val index = readIndex()
+        return installedIds()
+            .filter { id -> id !in skip && id != BasemapTileStore.WORLD_ID }
+            .filter { id -> id == region.id || index[id]?.let { b -> region.covers((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) } == true }
+            .maxOfOrNull { installedRev(it) } ?: 0
+    }
+
     /** Installed archives whose manifest rev is newer than the installed one. */
     fun updatable(manifest: List<Region>): List<Region> {
         val ids = installedIds()

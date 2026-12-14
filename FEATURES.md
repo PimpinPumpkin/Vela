@@ -399,7 +399,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   and mobile data, or never by itself. "Include metered Wi-Fi" lets "On Wi-Fi" use a phone's
   hotspot. A file with no small update downloads whole, except under Data Saver on mobile data. A region with an update says how much it downloads, so a small update reads as
   small. An "Update all" button does every region with an update in turn. Each installed region
-  says when it was last updated.
+  shows the date of its newest data, and an update to any part of it moves that date.
 - "Store downloaded regions on" moves offline data to an SD card or back.
 - A storage breakdown, "Clear map cache" and "Delete all offline data".
 - "Include places with downloads" adds place data to a region. "Keep viewed places for offline"

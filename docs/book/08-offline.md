@@ -379,7 +379,11 @@ same heading, "Update all" with the count does every region that has an update, 
 another, the same as each row's own Update button. A row with an update shows what its Update
 downloads, the patch's size when one fits the installed file and the whole file's otherwise, and
 "Update all" shows the total. Each installed region's row ends with the date of its newest
-installed bake.
+installed bake, across the routing file, the place pack and the places and basemap archives, so
+an update to any one of them moves it, by a patch or a whole download. The places archives are
+rebaked weekly and the routing files every 90 days, so the date is usually the places bake. A
+pack's revision is a counter, so the app keeps the pack's bake date beside it
+([SPEC 7.3](../../SPEC.md#73-freshness)).
 
 The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a process that
 lives for days still sees a new revision. The routing catalog is also written to disk on
