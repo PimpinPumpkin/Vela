@@ -274,6 +274,9 @@ Small items, one pull request each.
 - More places sources for the open bake: chamber-of-commerce member lists and municipal
   business-license registers, one scraper per source. The survey under "Vela's own record of
   what is still open" says how thin those registers are.
+- Without Google, suggestions while typing still ask Photon twice per pause with no time limit,
+  and the car's refused-search path (`CarOpenSearch.answersAlone`) still lets Vela's own places
+  answer alone, as the phone's search did before #1151 (SPEC 5.6, Without Google).
 - A trip with stops gets no avoiding route without Google or a downloaded region (#878).
 - Pin addresses: house-number tiles baked in CI and served as static files, asked before
   Nominatim, and OpenStreetMap's `addr:interpolation` lines in the place packs (the bake drops
