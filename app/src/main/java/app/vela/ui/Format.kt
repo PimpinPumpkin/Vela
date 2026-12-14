@@ -51,7 +51,10 @@ fun formatDistance(meters: Double): String =
         else if (feet < 1000) "${if (feet < 100) maxOf(10, (feet / 10).roundToInt() * 10) else (feet / 50).roundToInt() * 50} ft"
         else String.format(Locale.US, "%.1f mi", meters / 1609.344)
     } else {
-        if (meters < 1000) "${meters.roundToInt()} m"
+        // Meters in the same steps as feet and the car's turn card (`ManeuverMapper.carDistance`):
+        // 50 m at/above 100 m, 10 m below (min 10, never "0 m"). The phone's turn card counted
+        // down 933, 897, 853 m.
+        if (meters < 1000) "${if (meters < 100) maxOf(10, (meters / 10).roundToInt() * 10) else (meters / 50).roundToInt() * 50} m"
         else String.format(Locale.US, "%.1f km", meters / 1000.0)
     }
 
