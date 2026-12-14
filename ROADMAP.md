@@ -275,6 +275,11 @@ Small items, one pull request each.
 - Without Google, suggestions while typing still ask Photon twice per pause with no time limit,
   and the car's refused-search path (`CarOpenSearch.answersAlone`) still lets Vela's own places
   answer alone, as the phone's search did before #1151 (SPEC 5.6, Without Google).
+- The nearby-places fan-out still stalls the main thread for seconds with the map in view (about
+  4 s and 500 MB churned on an emulator in Places "Both"), and a tap waits for it. Other per-view
+  work also runs under a page that hides the map: `refreshTransitLines` writes per cell, the
+  building warm-up snapshot, `osmFillIn`'s query on a capped hidden map, and the single-shot
+  refreshes (transit stops, traffic controls, speed cameras, Flock, imagery year, bike share).
 - A change of screen density recreates the activity (`MainActivity` does not list density in
   `configChanges`), and the app then opens the last directions link again, replacing a trip being
   edited.
