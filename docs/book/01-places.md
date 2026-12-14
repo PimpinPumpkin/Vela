@@ -411,6 +411,12 @@ about 30 MB in a dense area; unbounded, a fresh launch on a Pixel 9 held about 4
 Results paint in growing batches (25 places, then 50 more, then 80), because each paint re-runs
 placement for the whole layer, and a partial paint never shrinks what is drawn.
 
+Nothing is asked while a page covers the whole map, such as the search page or Settings. Opening
+one stops a fan-out under way, and a reply still out is dropped without its parse. When the map
+shows again the view is asked for once, if it still needs it. This keeps the fan-out of a pan made
+just before opening search from parsing and repainting under the search page, which held up the
+keys being typed there.
+
 A fresh Google session answers its first seconds without review counts. When at least three
 places are rated and most of them have no count, the fan-out asks once more about 1.2 s later
 and keeps the full copies.
@@ -473,9 +479,9 @@ Three rules also take the places' kinds (their icon groups):
 
 Google's copy wins a twin: its coordinate is the storefront and its rank comes from reviews.
 The fan-out waits until the view has settled for 1.5 s (`ambientBothSettleMs`). The twin pass
-(`hideOpenTwins`) runs 400 ms and 2 s after each upload, once the map has been still for
-`TWIN_PASS_STILL_MS` (700 ms). It compares the archive icons rendered on screen with the Google
-places drawn, and hides an archive pin when:
+(`hideOpenTwins`) runs 400 ms and 2 s after each upload, once the map has been still and in view
+for `TWIN_PASS_STILL_MS` (700 ms). It compares the archive icons rendered on screen with the
+Google places drawn, and hides an archive pin when:
 
 - its normalized name equals a Google place's within `DEDUPE_SAME_NAME_M` (150 m), or
 - `sameFuelLot` says they are one forecourt, or

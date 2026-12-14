@@ -5291,6 +5291,8 @@ screen. `FullPagesHideMapTest` lists them. While it is:
   and the route pieces' slides go on, and a pending piece swaps at once, since nothing on a hidden
   map can flash.
 - The overview does not refit, and the bare map's dot is not moved.
+- No nearby-places fan-out starts or paints, and one under way stops; the view is asked for again
+  when the map shows (5.4, `AmbientHold`).
 
 While a car screen is up the map goes further: the map screen is not composed at all, so neither
 the map nor its loops run, and a card stands in (`CarPhoneMap`, 10.6).
@@ -6076,7 +6078,10 @@ Sacramento under `hl=it`, 849 drew as `default` by category and 87 by type.
 The fan-out waits until the view has been still for `ambientBothSettleMs` (1.5 s, 5.4).
 Google wins a twin: its point is the storefront and its rank comes from review counts.
 `hideOpenTwins` is debounced (400 ms and 2 s after an upload, camera still for
-`TWIN_PASS_STILL_MS`, 700); a pass costs 80 to 190 ms in Manhattan on a Pixel 4a.
+`TWIN_PASS_STILL_MS`, 700); a pass costs 80 to 190 ms in Manhattan on a Pixel 4a. While nothing
+of the map can be seen (`MapHidden`) it checks every 250 ms and runs `TWIN_PASS_STILL_MS` after
+the map shows, since each of its queries would wait on the capped render thread (dial
+`ambientHoldHidden`, 5.4).
 
 - It queries rendered icons only. A twin has the same normalized name within
   `DEDUPE_SAME_NAME_M` (150 m), or passes `PlaceNames.sameBusiness` within `DEDUPE_NAME_M`
@@ -6415,6 +6420,17 @@ sinks.
   (0.8, 0.3 to 3), `ambientSettleMs` (300 ms, 100 to 3,000) after the view settles, or
   `ambientBothSettleMs` (1,500 ms, 300 to 5,000) in Both mode. Each is a dial in `AmbientDials`,
   read through `AppTune`. Dial `ambientPrefetch` 0 turns off the neighbor prefetch (3.7).
+- While nothing of the map can be seen (`MapHidden`, 4.7b, A hidden map), `AmbientHold` keeps the
+  fan-out from starting, and the page that hides the map stops one under way, its settle wait
+  included, and the neighbor prefetch. A request still out when its fan-out stops skips its parse.
+  No partial, final or cached paint lands while the map is hidden, and the Both-mode twin pass
+  waits for the map to show (5.1, Both mode). When the map shows again the view is asked for once
+  through the gates above, so it refetches only when the view still needs it. This keeps the
+  fan-out's parses and repaints from holding up typing on the search page opened just after a pan.
+  Emulator (vela_tablet_a14, API 34), downtown Davis, Both, search opened at once after a pan:
+  without the hold the fan-out ran under the page, about 550 MB was collected while it was open,
+  and the typed keys reached the field 3.1 to 3.9 s late (median), all at once as it ended; with
+  it, 0.12 to 0.13 s. Dial `ambientHoldHidden` 0 turns the hold off.
 - Partial paints escalate their batch (25 places, then 50 more, then 80 more once 100 are
   painted), because each re-runs whole-layer placement. A partial never shrinks the painted set.
 - Offline or with Google off (`googleOff()`), `maybeLoadAmbientPois` returns after the cache
@@ -12461,6 +12477,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ambientCapMin` | 45 | 10 to 200 | remote+adb | `MapViewModel.kt` | nearby places on screen at z14 and out; the cap ramps to `ambientCapMax` by z17.5 |
 | `ambientFanoutPermits` | 4 | 1 to 13 | remote+adb | `GoogleMapsDataSource.kt` | parses at a time in the nearby-places fan-out; read once per process |
 | `ambientFreshSec` | 180 | 0 to 1800 | remote+adb | `MapAskDials.kt` | a fetch this recent that covers the view is reused with no new ask (disk-loaded areas never count) |
+| `ambientHoldHidden` | 1 | switch | remote+adb | `MapAskDials.kt` | no nearby-places fan-out while nothing of the map can be seen: one under way stops, the Both-mode twin pass waits, and the view is asked for when the map shows (5.4) |
 | `ambientMinZoom` | 14 | 13 to 17 | remote+adb | `MapAskDials.kt` | below this zoom no fan-out runs and Google's dots clear |
 | `ambientMoveM` | 180 | 50 to 2000 | remote+adb | `MapAskDials.kt` | a pan this far asks for the view's places again |
 | `ambientPrefetch` | 1 | switch | remote+adb | `MapAskDials.kt` | the four-neighbor fan-out warm-up (Google mode, unmetered only) |

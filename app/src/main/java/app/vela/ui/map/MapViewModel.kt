@@ -9944,6 +9944,8 @@ class MapViewModel @Inject constructor(
     }
 
     private var ambientJob: Job? = null
+    /** Holds the fan-out while nothing of the map can be seen (MapHidden, SPEC 5.4). */
+    private val ambientHold = AmbientHold()
     private var lastAmbientCenter: LatLng? = null
     private var lastAmbientSpan = 9000.0 // span of the last completed ambient fetch (m)
     private var lastAmbientZoom = 0.0
@@ -10076,10 +10078,35 @@ class MapViewModel @Inject constructor(
             for (n in neighbors) {
                 delay(app.vela.core.util.Jitter.around(700)) // spread the extra load; a real pan cancels via ambientJob's own churn
                 val cur = _state.value
-                if (cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null) return@launch
+                if (cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null || ambientHeld()) return@launch
                 if (cachedAmbientNear(n) != null) continue
                 val res = runCatching { dataSource.nearbyPlaces(n, span) }.getOrNull() ?: continue
                 if (res.isNotEmpty()) cacheAmbient(n, span, res)
+            }
+        }
+    }
+
+    /** Nothing of the map can be seen and the hold is on ([AmbientHold]): no ambient paint lands.
+     *  Reads snapshot state, from any thread. */
+    private fun ambientHeld(): Boolean = MapHidden.now && AmbientDials.holdHidden()
+
+    // A page over the whole map (MapHidden): the fan-out under way and the neighbor warm-up stop,
+    // and when the map shows again the view is asked for once more through the usual gates.
+    // Dispatched, not immediate, so it never runs before the properties below exist.
+    init {
+        viewModelScope.launch(Dispatchers.Main) {
+            androidx.compose.runtime.snapshotFlow { MapHidden.now }.collect { hidden ->
+                if (hidden) {
+                    val running = ambientJob?.isActive == true
+                    if (ambientHold.hidden(running)) {
+                        ambientJob?.cancel()
+                        prefetchJob?.cancel()
+                        if (running) android.util.Log.d("VelaAmbient", "map hidden: fan-out stopped until the map shows")
+                    }
+                } else if (ambientHold.shown()) {
+                    android.util.Log.d("VelaAmbient", "map shown: asking for the view again")
+                    refreshAmbientForCurrentView()
+                }
             }
         }
     }
@@ -10094,6 +10121,15 @@ class MapViewModel @Inject constructor(
      * OR zoom change.
      */
     private fun maybeLoadAmbientPois(center: LatLng, zoom: Double, viewRadiusMeters: Double = 0.0, settled: Boolean = false) {
+        // Nothing of the map can be seen (the search page, Settings): no fan-out starts and nothing
+        // paints under the page. The view is asked for once the map shows (AmbientHold).
+        val owedBefore = ambientHold.owed
+        if (!ambientHold.mayRun(MapHidden.now)) {
+            ambientJob?.cancel()
+            prefetchJob?.cancel()
+            if (!owedBefore) android.util.Log.d("VelaAmbient", "map hidden: fan-out held until the map shows")
+            return
+        }
         val s = _state.value
         // "Both" places setting with the open layer covering the view: Google is a top-up, not the
         // paint, so nothing (not even the cache) goes on the map until the view has properly
@@ -10208,7 +10244,7 @@ class MapViewModel @Inject constructor(
                 val cur = _state.value
                 return !(
                     cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null ||
-                        cur.streetView != null || cur.streetViewLoading
+                        cur.streetView != null || cur.streetViewLoading || ambientHeld()
                     )
             }
             // A canceled fetch's SLOW straggler must not paint: the fan-out children have no
@@ -10232,6 +10268,13 @@ class MapViewModel @Inject constructor(
                     }
                 }
             }.getOrNull()
+            // Landed as a page hid the map, before the hold stopped it: nothing paints, and the view
+            // is asked for again when the map shows, from the cache when this answer is kept.
+            if (live() && ambientHeld()) {
+                if (!res.isNullOrEmpty()) cacheAmbient(center, span, res)
+                ambientHold.mayRun(hidden = true)
+                return@launch
+            }
             // STALE-IF-ERROR: a thrown fetch is null, but OFFLINE usually is not - each fan-out
             // term swallows its network error into an empty list, so no-network comes back as an
             // EMPTY SUCCESS. Both mean the same thing here: Google did not answer. Treat them

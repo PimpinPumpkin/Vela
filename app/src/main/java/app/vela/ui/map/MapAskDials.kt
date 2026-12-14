@@ -46,6 +46,9 @@ object AmbientDials {
 
     /** The four-neighbor warm-up on an unmetered network. Dial `ambientPrefetch`, 0 turns it off. */
     fun prefetch(t: TuneRead = AppTune::value): Boolean = t.switch("ambientPrefetch", true)
+
+    /** No fan-out while nothing of the map can be seen ([AmbientHold]). Dial `ambientHoldHidden`, 0 turns it off. */
+    fun holdHidden(t: TuneRead = AppTune::value): Boolean = t.switch("ambientHoldHidden", true)
 }
 
 /** Search-as-you-type (`MapViewModel.onQueryChange`, SPEC 5.6). */

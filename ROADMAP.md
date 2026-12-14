@@ -802,6 +802,10 @@ Each says what a check would look at. Take one off the list when it has been see
   estimate answers on a real pack.
 - A place's address takes Google's house number when the first fill had none: the race has not
   been reproduced.
+- No nearby-places fan-out under the search page or Settings, and the view asked for again when
+  the map shows (#1172, SPEC 5.4, `AmbientHold`, dial `ambientHoldHidden`): seen on an API 34
+  emulator in Davis with places on Both. Check on a phone: typing right after a pan with places
+  on Both and on Google, and the dots filling in after Back.
 - Coordinates with a space after the comma or a space alone between them (#1123,
   `MapLinkParser.pairOf`): typed, pasted from a mail app, and in a `geo:` link from another app.
 - Links: one that lands Vela in another app's task is handed to Vela's own

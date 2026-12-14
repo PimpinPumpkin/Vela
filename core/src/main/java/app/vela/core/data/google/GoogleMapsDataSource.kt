@@ -52,7 +52,10 @@ import kotlin.math.log2
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -590,7 +593,11 @@ class GoogleMapsDataSource @Inject constructor(
                         if (LowRamMode.enabled || LowDataMode.enabled) "!7i30" else "!7i60",
                     )
                 val url = "${cal.searchEndpoint}&q=${term.enc()}&pb=${pb.enc()}".localized()
-                SearchParser.parse(term, GoogleResponse.parse(get(url, kind = "nearby places", heal = "nearby places")), center, cal.paths).places
+                val body = get(url, kind = "nearby places", heal = "nearby places")
+                // Stopped while the request was out (the view moved, a page hid the map): the
+                // blocking call ran on, but its parse, the fan-out's big allocation, is skipped.
+                currentCoroutineContext().ensureActive()
+                SearchParser.parse(term, GoogleResponse.parse(body), center, cal.paths).places
             }.getOrDefault(emptyList())
         }
         // Dedup by feature id (same place returned under several terms); fall back to name+coords,
@@ -618,6 +625,7 @@ class GoogleMapsDataSource @Inject constructor(
                 terms.map { term ->
                     launch {
                         val places = fetchTerm(term)
+                        if (!isActive) return@launch // stopped: nothing to merge or paint
                         mutex.withLock {
                             pool += places
                             landed++

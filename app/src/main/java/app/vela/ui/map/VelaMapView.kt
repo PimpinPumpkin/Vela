@@ -826,6 +826,10 @@ private val ambientRedo2 = arrayOfNulls<Runnable>(1) // ... and the late one
 private val lastCameraMoveMs = longArrayOf(0L)
 private val lastMapFrameMs = longArrayOf(0L) // uptime of the last frame the map finished drawing
 private const val TWIN_PASS_STILL_MS = 700L
+// Uptime a waiting twin pass last found nothing of the map shown (MapHidden). The pass waits
+// TWIN_PASS_STILL_MS past it too, so it never queries a map still under the hidden frame cap.
+private val twinHiddenMs = longArrayOf(0L)
+private const val TWIN_PASS_HIDDEN_POLL_MS = 250L
 /** Free-drive look-ahead (speed x 5 m) time constant: slow on purpose, see the free-drive ticker. */
 private const val FOLLOW_JUMP_M = 1000.0
 private const val FREE_LOOKAHEAD_TAU_S = 2.5f
@@ -11691,12 +11695,17 @@ private fun applyData(
         if (style.sources.any { it.id.startsWith("vela-places-src-") }) {
             val pois = ambientPois
             fun pass() { if (lastAppliedAmbient === pois && style.isFullyLoaded && flightDepth[0] == 0) hideOpenTwins(map, style, pois, ambientClosedNow) { id -> openPlaceClosedCb(id) } }
-            // Still moving: try again once the map has settled (a newer list cancels this).
+            // Still moving, or nothing of the map can be seen (MapHidden) or was a moment ago, when
+            // each query would wait on the capped render thread: try again later (a newer list
+            // cancels this).
             fun stillOrLater(slot: Array<Runnable?>, self: Runnable): Boolean {
-                val sinceMove = android.os.SystemClock.uptimeMillis() - lastCameraMoveMs[0]
-                if (sinceMove >= TWIN_PASS_STILL_MS) return true
+                val now = android.os.SystemClock.uptimeMillis()
+                val hidden = MapHidden.now && AmbientDials.holdHidden()
+                if (hidden) twinHiddenMs[0] = now
+                val still = now - maxOf(lastCameraMoveMs[0], twinHiddenMs[0])
+                if (still >= TWIN_PASS_STILL_MS) return true
                 slot[0] = self
-                ambientRedoHandler.postDelayed(self, TWIN_PASS_STILL_MS - sinceMove)
+                ambientRedoHandler.postDelayed(self, if (hidden) TWIN_PASS_HIDDEN_POLL_MS else TWIN_PASS_STILL_MS - still)
                 return false
             }
             lateinit var early: Runnable
