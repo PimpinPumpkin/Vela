@@ -296,8 +296,8 @@ search, suggestion and next page goes straight there without asking Google, so t
 add to the count that got the phone refused. A refused "More results" keeps its row, adds nothing
 and says Google is not answering. An empty answer from Google is not a refusal and still reads "No
 results". HTTP 400 is not a refusal either: Vela starts a new Google session and asks once more
-([chapter 7](07-talking-to-google.md)). The open search gets 6 s there (`openSearchWaitMs`), so a
-slow or dead Photon cannot hold the list for the shared client's 12 s. Vela's own places count
+([chapter 7](07-talking-to-google.md)). The open search gets 6 s there (`openSearchWaitMs`), as
+with Google off, so a slow or dead Photon cannot hold the list for the shared client's 12 s. Vela's own places count
 there only around the point searched, a name as a kind of place, and so do the open search's hits for a kind
 of place, so a downloaded region or a town across the country does not answer. The car's search
 answers a refused or failed search the same way
@@ -571,13 +571,22 @@ With Settings > Privacy > "Use Vela without Google" on, the data source never ca
   second the first time, and from 3 requests in 84 ms once the directory was cached. Its rows
   keep to `OfflineRank.CATEGORY_MAX_M` (100 km) of the search point, or half the view when that is
   wider, names included, so a downloaded region across the country does not answer.
-- A category query is answered by Vela's data alone when it finds anything. So is a name it
-  finds near the view: within the view's height of its center, at least `GOOGLE_FREE_NEAR_M`
-  (3 km) and at most `GOOGLE_FREE_NEAR_CAP_M` (25 km). Asking Photon as well took most of ten
-  seconds and returned the same name in other towns, which pulled the map away from the one on
-  screen.
-- Addresses, and names with no match near the view, also go to Photon. Vela's rows come first,
-  and a Photon row with the same name within 120 m is dropped.
+- A category query is answered by Vela's data alone when it finds anything, and goes to Photon
+  only when it finds nothing.
+- A name or an address goes to Photon at once, while Vela's own data is read, and the list waits
+  for Photon at most `openSearchWaitMs` (6 s) from the start. Read one after the other, the two
+  took seconds each, and a dead Photon held the list for the shared client's 12 s.
+- Close in, the list leads with Photon's first hit and its other hits named exactly as typed, in
+  Photon's order, then Vela's own rows named as typed, then Vela's other rows, then the rest of
+  Photon's (`OpenSearchMerge`). Photon weighs fame against distance from you, so "Berlin" typed
+  near Munich lists the city first. Vela's own rows match any name or address that holds the
+  word, "Air Berlin Technik" or a shop on a Berliner Straße, and when they came first, or
+  answered alone because one was near the view, the city was missing. A Photon row that Vela's
+  data also has shows as Vela's row, which carries hours and a phone number, in Photon's place.
+  The far rows stay in the list and off the map's frame ([SPEC 5.6](../../SPEC.md#without-google)).
+- `openNameLead` set to 0 puts back the old order: Photon after Vela's data, a name Vela's data
+  finds near the view (within the view's height of its center, 3 to 25 km) answered from it
+  alone, and Vela's rows first.
 - Over a view taller than `GOOGLE_FREE_WIDE_M` (50 km), a name search puts Photon's rows first,
   keeps at most five of Vela's rows that carry every typed word, and opens the top hit when its
   name is exactly what was typed. "Eiffel tower" from a world view goes to Paris.

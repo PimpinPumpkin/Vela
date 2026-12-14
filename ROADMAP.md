@@ -797,6 +797,14 @@ Each says what a check would look at. Take one off the list when it has been see
 - A chain's branches near the map ahead of the far ones Google adds to the suggestions (SPEC 5.6,
   `SuggestNearFirst`): checked by `SearchSpotCheckTest` only. On a phone behind a VPN, and in the
   car's search.
+- A name search without Google asking Photon beside Vela's own places, and Photon's first hit and
+  its hits named as typed leading the list (#1151, SPEC 5.6, Without Google, dial `openNameLead`):
+  unit tests, and on an emulator near Munich with Photon not answering (Vela's own data in 1.4 s,
+  the list after the 4 s Photon took to fail) and with a Photon-shaped reply served from the desk
+  (the city first in the list; the camera frames the rows near the view, as for a chain's far
+  branches). Not yet seen with Photon answering, on a phone with Google off: "Berlin" typed in
+  another German city listing the city first, a chain ("REWE") listing its near branches first, a
+  local business typed by its name, and how long the list takes.
 
 #### Transit
 

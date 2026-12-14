@@ -3288,7 +3288,7 @@ class MapViewModel @Inject constructor(
                 val plain = if (refused) openNowBase?.takeIf { it != q } else null
                 if (plain != null || (refused && soonFor != null)) { openNowBase = null; _state.update { it.copy(openNowAuto = null) } }
                 if (refused) android.util.Log.i("VelaSearch", "google refused: the open search answers")
-                val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress, bounded = refused) { landmarkTop = it }
+                val res = google ?: openSearch(plain ?: q, near, viewSpanM, isAddress) { landmarkTop = it }
                 // A typed house address whose results carry no such house number: the search
                 // endpoint ranks by prominence over the window and answered "459 Ralston" typed
                 // from another state with businesses named Ralston. Google's autocomplete
@@ -3480,65 +3480,84 @@ class MapViewModel @Inject constructor(
     private val archiveHttp by lazy { http.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build() }
 
     /** The open search ([MapDataSource.searchOpen], Photon) beside Vela's own places data: a search
-     *  with Google off, and one Google refuses (SPEC 5.6), which waits for Photon only as long as
-     *  `openSearchWaitMs` allows ([bounded]). [onLandmark] gets a top hit named exactly as typed
-     *  over a wide view, which opens on its own. */
-    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, bounded: Boolean = false, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult {
+     *  with Google off, and one Google refuses (SPEC 5.6). Photon is waited for only as long as
+     *  `openSearchWaitMs` allows (`OpenSearchWait`). [onLandmark] gets a top hit named exactly as
+     *  typed over a wide view, which opens on its own. */
+    private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult = kotlinx.coroutines.coroutineScope {
         // Without Google the online answer is Photon (OSM names and addresses, no
         // categories), so the downloaded places the map draws (Overture, AllThePlaces,
-        // OSM) and the place packs are searched too and lead: "Restaurants" with Google
+        // OSM) and the place packs are searched too: "Restaurants" with Google
         // off used to return whatever Photon matched by name (issue #626).
         // A CATEGORY search without Google is answered by Vela's data alone when it has
         // anything; Photon is asked only for names and addresses, or when Vela has nothing.
         // Without Google, over a wide view, a top hit NAMED exactly what was typed opens on
         // its own, as Google's does ("eiffel tower" from the whole world goes to Paris,
         // issue #652) instead of framing pins on three continents.
-        val t0 = System.currentTimeMillis()
+        val category = app.vela.core.data.OfflineRank.isCategoryQuery(q)
+        // A NAME asks Photon at once, beside Vela's own data (dial `openNameLead`, issue #1151):
+        // one after the other, the two took seconds each, and Vela's partial matches near the
+        // view ("Air Berlin Technik" for "Berlin") answered alone and hid the city.
+        val nameLeads = app.vela.ui.AppTune.on("openNameLead", true)
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        var openMs = -1L
+        val early = if (nameLeads && !category) async {
+            app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)).also { openMs = android.os.SystemClock.elapsedRealtime() - t0 }
+        } else null
         val local = googleFreeLocal(q, near, viewSpanM)
-        val localMs = System.currentTimeMillis() - t0
-        // A NAME that Vela's own data finds near the view is answered from it alone
-        // (issue #647): the open geocoder is two requests to a public server, took
-        // most of ten seconds, and its hits for the same name in other towns made
-        // the map fly out from the one on screen. It is still asked when nothing
-        // near matches, and for addresses, which it knows better.
-        // "Near" is capped at a city (issue #652): from a whole-world view every hit was
-        // "inside the view", so any business named for the Eiffel Tower answered alone
-        // and the open geocoder, which knows the real one, was never asked.
+        val localMs = android.os.SystemClock.elapsedRealtime() - t0
+        // With `openNameLead` off, a NAME that Vela's own data finds near the view is answered
+        // from it alone (issue #647). "Near" is capped at a city (issue #652): from a whole-world
+        // view every hit was "inside the view", so any business named for the Eiffel Tower
+        // answered alone and the open geocoder, which knows the real one, was never asked.
         val nearM = maxOf(viewSpanM ?: 0.0, GOOGLE_FREE_NEAR_M).coerceAtMost(GOOGLE_FREE_NEAR_CAP_M)
         val wideView = (viewSpanM ?: 0.0) > GOOGLE_FREE_WIDE_M
         val localNear = if (near == null) 0 else local.count { it.location.distanceTo(near) <= nearM }
-        val category = app.vela.core.data.OfflineRank.isCategoryQuery(q)
-        val alone = local.isNotEmpty() && (category || (!isAddress && localNear > 0))
-        android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${if (alone) "not asked" else "asked"}")
-        if (alone) return app.vela.core.model.SearchResult(q, local)
-        val asked = if (bounded) app.vela.core.model.SearchResult(q, app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)))
-        else dataSource.searchOpen(q, near, rankFrom = rankBias(near))
-        return asked.let { r ->
-            // A kind of place keeps to the area searched, the open search's hits too.
-            val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
-            val open = (if (category) app.vela.core.data.OfflineRank.within(r.places, near, areaM) else r.places).filterNot { p ->
-                local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 }
-            }
+        val alone = local.isNotEmpty() && (category || (early == null && !isAddress && localNear > 0))
+        if (alone) {
+            android.util.Log.i("VelaSearch", "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder not asked")
+            return@coroutineScope app.vela.core.model.SearchResult(q, local)
+        }
+        val asked = early?.await() ?: app.vela.data.OpenSearchWait.places(dataSource, q, near, rankBias(near)).also { openMs = android.os.SystemClock.elapsedRealtime() - t0 - localMs }
+        android.util.Log.i(
+            "VelaSearch",
+            "without google: own data ${local.size} hit(s), ${localNear} near, in $localMs ms; open geocoder ${asked.size} hit(s) in $openMs ms " +
+                "(${if (early != null) "beside" else "after"} own data); answered in ${android.os.SystemClock.elapsedRealtime() - t0} ms",
+        )
+        // A kind of place keeps to the area searched, the open search's hits too.
+        val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
+        val inArea = if (category) app.vela.core.data.OfflineRank.within(asked, near, areaM) else asked
+        if (wideView && !category) {
             // Zoomed out, the geocoder's ranking (fame, importance) leads: a landmark is
-            // what a name typed over a continent means. Close in, Vela's own places lead.
-            // Over a wide view Vela's own hits are matches near the PHONE, not the place
-            // meant; only those carrying every typed word stay, five at most.
+            // what a name typed over a continent means. Over a wide view Vela's own hits are
+            // matches near the PHONE, not the place meant; only those carrying every typed word
+            // stay, five at most.
+            val open = inArea.filterNot { p -> local.any { l -> l.name.equals(p.name, ignoreCase = true) && l.location.distanceTo(p.location) < 120.0 } }
             val words = q.lowercase().split(Regex("\\W+")).filter { it.length > 1 }
             val localWide = local.filter { l -> words.all { w -> l.name.lowercase().contains(w) } }.take(5)
             fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-            if (wideView && !category) open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
-            r.copy(places = if (wideView && !category) open + localWide else local + open)
+            open.firstOrNull()?.takeIf { norm(it.name) == norm(q) }?.let(onLandmark)
+            return@coroutineScope app.vela.core.model.SearchResult(q, open + localWide)
         }
+        // Close in: Photon's first hit and its hits named as typed, then Vela's own places, then
+        // Photon's other hits (OpenSearchMerge). A kind of place keeps Vela's own places first.
+        app.vela.core.model.SearchResult(q, app.vela.core.search.OpenSearchMerge.close(q, inArea, local, nameLeads && !category))
     }
 
     /** Search without Google: Vela's own places (downloaded, or streamed where nothing is) and the
      *  place packs, ranked together, within the area searched: `OfflineRank.CATEGORY_MAX_M` (100 km)
-     *  of the search point, or half the view when that is wider, a name as a kind of place. */
+     *  of the search point, or half the view when that is wider, a name as a kind of place. The
+     *  archive and the packs are read side by side. */
     private suspend fun googleFreeLocal(q: String, near: LatLng?, viewSpanM: Double? = null): List<Place> = withContext(Dispatchers.IO) {
         val areaM = maxOf(app.vela.core.data.OfflineRank.CATEGORY_MAX_M, (viewSpanM ?: 0.0) / 2)
-        app.vela.core.data.OfflineRank.within(
-            runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near, stream = true)) }.getOrDefault(emptyList()), near, areaM,
-        )
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        var archiveMs = 0L
+        val archive = async { runCatching { archivePlaces(q, near, stream = true) }.getOrDefault(emptyList()).also { archiveMs = android.os.SystemClock.elapsedRealtime() - t0 } }
+        val packs = runCatching { offlinePoiStore.search(q, near) }.getOrDefault(emptyList())
+        val packMs = android.os.SystemClock.elapsedRealtime() - t0
+        val streamed = archive.await()
+        android.util.Log.i("VelaSearch", "own data: packs ${packs.size} in $packMs ms, places archive ${streamed.size} in $archiveMs ms")
+        // Ranked together as the pack search ranks its extra rows, the archive's first.
+        app.vela.core.data.OfflineRank.within(app.vela.core.data.OfflineRank.rank(q, near, streamed + packs, OWN_SEARCH_LIMIT), near, areaM)
     }
 
     private suspend fun offlineSearch(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {
@@ -12428,12 +12447,14 @@ class MapViewModel @Inject constructor(
         /** The least window a typed street address is searched over, and how near a result has to
          *  be to count as "the address around here": about a metro area. */
         private const val ADDRESS_SEARCH_SPAN_M = 40_000.0
-        /** Without Google, a name Vela's own data finds within this of the view's center (or inside the view) is answered without the open geocoder. */
+        /** Without Google and with `openNameLead` off, a name Vela's own data finds within this of the view's center (or inside the view) is answered without the open geocoder. */
         const val GOOGLE_FREE_NEAR_M = 3_000.0
         /** The most "near" can mean, however wide the view (issue #652). */
         const val GOOGLE_FREE_NEAR_CAP_M = 25_000.0
         /** A view wider than this is a search for a place's fame, not its distance. */
         const val GOOGLE_FREE_WIDE_M = 50_000.0
+        /** Vela's own places a search without Google keeps: `OfflinePoiStore.search`'s own limit. */
+        private const val OWN_SEARCH_LIMIT = 30
         /** A directions link's start this close to the fix is "from here" (Telegram sends the fix). */
         private const val LINK_ORIGIN_HERE_M = 150.0
         /** A link's named point: a search hit farther than this from the point is not it. */

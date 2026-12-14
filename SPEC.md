@@ -103,11 +103,10 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
 `NoGoogle.enabled`. With it on:
 
 - Search answers from Photon, two requests run together: 20 results softly biased toward the
-  user, and 10 inside a hard box around the view for partial addresses. Vela's own places lead
-  the list (place packs plus the places archive, downloaded or streamed by HTTP range,
-  `PlacesArchiveSearch`). Photon is skipped when they answer a category query, or a name query
-  with a hit within the view span of its center, at least `GOOGLE_FREE_NEAR_M` (3 km) and at
-  most `GOOGLE_FREE_NEAR_CAP_M` (25 km).
+  user, and 10 inside a hard box around the view for partial addresses. Vela's own places (place
+  packs plus the places archive, downloaded or streamed by HTTP range, `PlacesArchiveSearch`)
+  are searched beside it. Photon is skipped when they answer a category query. How the two are
+  ordered is in 5.6, Without Google.
 - The page-2 search, the ambient fan-out, reviews and photos answer empty. Street View
   answers null.
 - The map's place icons come from Vela data whatever "Place icons" holds, and the pick is kept
@@ -6754,11 +6753,31 @@ when the feature ids match. Two requests at most.
   spaces alone, and in range. Every space character counts as a space (a no-break space pasted
   from mail). "1451 W Covell Blvd 95616", "route 9 12" and three numbers stay searches.
 
-#### Without Google, from a wide view
+#### Without Google
 
-- "Near", for answering a name from Vela's own data alone, is capped at
-  `GOOGLE_FREE_NEAR_CAP_M` (25 km): from a whole-world view every hit was inside the view and
-  the open geocoder was never asked.
+`MapViewModel.openSearch` answers a search with Google off and one Google refuses.
+
+- A name or an address asks Photon (`MapDataSource.searchOpen`) at once, beside Vela's own
+  places (`googleFreeLocal`, whose places archive and place packs are also read side by side).
+  Photon is waited for at most `openSearchWaitMs` (`OpenSearchWait`, 6 s), counted from the
+  start of the search; a slower Photon is left out. Asked one after the other, the two waits
+  added up and a dead Photon held the list for the shared client's 12 s. On an API 34 emulator
+  near Munich (places archive streamed, two place packs installed) Vela's own data took 2.6 to
+  3.6 s with the archive and the packs read in turn, and 1.4 s side by side; Photon's two
+  requests take 2.5 to 5 s (When Google refuses a search, below).
+- A category query is answered by Vela's own places alone when they have any; Photon is asked
+  after them only when they have none, and its hits keep to the area searched.
+- Close in, a name lists Photon's first hit and its other hits named as typed (`PlaceNames`
+  equal), in Photon's order; then Vela's own places named as typed; then Vela's other places;
+  then Photon's other hits (`OpenSearchMerge.close`). A Photon row that Vela's own data also
+  has (the same name within `SAME_PLACE_M`, 120 m) shows as Vela's row in Photon's place.
+  Photon weighs a place's importance against its distance from the user, so "Berlin" typed near
+  Munich lists the city first; Vela's own places match any name or address that carries the
+  typed word, and led with them the city was off the list.
+- Switch `openNameLead` (on). Off: Photon is asked after Vela's own places, a name that Vela's
+  own data finds within the view span of the view's center (at least `GOOGLE_FREE_NEAR_M`, 3 km,
+  and at most `GOOGLE_FREE_NEAR_CAP_M`, 25 km) is answered by them alone, and Vela's own places
+  lead the list.
 - Over a view wider than `GOOGLE_FREE_WIDE_M` (50 km) a name search leads with the geocoder's
   ranking and keeps at most five own hits, only those carrying every typed word. A top hit
   named exactly as typed opens on its own.
@@ -6807,7 +6826,7 @@ when the feature ids match. Two requests at most.
   it waited out the client's 12 s call timeout before the list said nothing was found. The request
   runs on a scope of its own, so the deadline leaves its blocking reads behind. At the Davis
   fixture on 2026-12-09 its two requests answered in 2.5 to 5.0 s from a Pixel 4a (three car
-  searches). A search with Google off is not bounded.
+  searches). A search with Google off waits the same.
 - `searchRefusalSim` (adb only) answers Google's search and autocomplete on the phone with a
   refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall
   (`app/net/SearchRefusalSim`, in front of the Google transport).
@@ -12374,13 +12393,14 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openIconCapMax` | 40 | 1 to 200 | remote+adb | `VelaMapView.kt` | icons per block from z19.5 |
 | `openIconCapNear` | 8 | 1 to 100 | remote+adb | `VelaMapView.kt` | icons per block from z17.5 |
 | `openLabelCap` | 20 | 1 to 100 | remote+adb | `VelaMapView.kt` | names kept per 400 m cell from z17.5 |
+| `openNameLead` | 1 | switch | remote+adb | `MapViewModel.kt` | without Google, a name search asks Photon beside Vela's own places and lists Photon's first hit and its hits named as typed first (5.6, Without Google); 0 asks Photon after them, answers a name they find near the view from them alone, and lists them first |
 | `openPromZ16` | 5.5 | 0 to 15 | remote+adb | `VelaMapView.kt` | a place this prominent gets its icon at z16 whatever its rank |
 | `openPromZ17` | 5 | 0 to 15 | remote+adb | `VelaMapView.kt` | the same at z17 |
 | `openRankZ16` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | the top this many per 400 m cell get icons at z16 |
 | `openRankZ17` | 8 | 0 to 50 | remote+adb | `VelaMapView.kt` | the same at z17 |
 | `openRouterDown` | 0 | switch | adb-only | `VelaApp.kt` | takes OSRM and Valhalla as down, to try the fallbacks; read at launch |
 | `openRouterOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | what the adb hook `openRouterDown` does: the open router's route for a trip answers nothing, so the route comes from Google or the downloaded region (other OSRM and all Valhalla requests still go out) |
-| `openSearchWaitMs` | 6000 (`OpenSearchWait.WAIT_MS`) | 1000 to 12000 ms | remote+adb | `OpenSearchWait.kt` | the longest a search Google refused, on the phone or the car, or a car search whose Google reply failed, waits for the open search (Photon) before it answers without it (5.6) |
+| `openSearchWaitMs` | 6000 (`OpenSearchWait.WAIT_MS`) | 1000 to 12000 ms | remote+adb | `OpenSearchWait.kt` | the longest a phone search without Google, a search Google refused, on the phone or the car, or a car search whose Google reply failed, waits for the open search (Photon) before it answers without it (5.6) |
 | `openSoon` | 1 | switch | remote+adb | `PlaceContent.kt` | Settings > Search "Include places opening soon" is offered; 0 hides it and leaves it out of the settings search, and the Open now filter and default go back to open places and Google's open now answer (5.6) |
 | `openSoonFew` | 10 | 0 (never) to 60 | remote+adb | `PlaceContent.kt` | with "Include places opening soon" on, when fewer of Google's plain answer than this pass the Open now filter, Google's open now answer joins it (5.6) |
 | `openSoonMin` | 30 | 5 to 120 | remote+adb | `PlaceContent.kt` | minutes ahead a closed place may open in and still pass the Open now filter with "Include places opening soon" on (5.6) |
