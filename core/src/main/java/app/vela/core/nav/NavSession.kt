@@ -1290,15 +1290,40 @@ class NavSession @Inject constructor(
         return NavEngine.projectNearAnchor(path, cum, loc, _state.value.nav.traveledM).second
     }
 
-    fun acceptFasterRoute() {
+    /** Who answered a faster-route offer, for the trip file's note ([offerAnswer]). */
+    enum class FasterBy(val said: String) {
+        TAP("a tap on the phone"),
+        COUNTDOWN("the countdown"),
+        CAR("a tap on the car screen"),
+        EXPIRED("no answer before it expired"),
+    }
+
+    /** The trip file's account of the offer up when it is answered: who answered and when it was
+     *  made, the saving, where the car is along the route it is on (meters and step; the fix at
+     *  the note's time gives the place), how far ahead its turn off this road was, and both
+     *  routes' distance and time left. The taken route's own block (`RD` reason "faster") follows. */
+    private fun offerAnswer(by: FasterBy): String {
+        val s = _state.value
+        val agoS = if (fasterOfferedAtMs > 0L) (SystemClock.elapsedRealtime() - fasterOfferedAtMs) / 1000 else -1L
+        val at = s.nav.traveledM
+        val turnOff = if (fasterPartAtM.isFinite()) "${(fasterPartAtM - at).toInt()} m ahead" else "unknown"
+        val f = s.fasterRoute
+        val fasterLeft = f?.let { "${it.distanceMeters.toInt()} m / ${(it.durationInTrafficSeconds ?: it.durationSeconds).toInt()} s (${it.maneuvers.size} steps)" } ?: "none"
+        return "by ${by.said}, saves ${s.fasterSavingSeconds.toInt()} s, offered ${agoS} s ago, at ${at.toInt()} m along the route " +
+            "(step ${s.nav.stepIndex}), its turn off this road $turnOff; this route ${s.remainingDistance.toInt()} m / " +
+            "${s.remainingDuration.toInt()} s left, faster $fasterLeft"
+    }
+
+    fun acceptFasterRoute(by: FasterBy = FasterBy.TAP) {
         val faster = _state.value.fasterRoute ?: return
         // Taken (a tap, or the countdown with "take faster routes" on) after the car passed the
         // road it turns onto: the car is off it at once, and "Rerouting" follows the line that
         // announced it.
         if (turnOffCheckOn() && fasterPartAtM.isFinite() && _state.value.nav.traveledM >= fasterPartAtM) {
-            withdrawFasterRoute("the car passed its turn off this road")
+            withdrawFasterRoute("the car passed its turn off this road; asked ${offerAnswer(by)}")
             return
         }
+        val answer = offerAnswer(by)
         lastSwapReason = "faster"
         val first = faster.maneuvers.firstOrNull()?.instruction.orEmpty()
         // Spoken half of the same split as the opener: the card keeps the road name, the voice
@@ -1335,7 +1360,7 @@ class NavSession @Inject constructor(
             )
         }
         voice.speak(fasterRouteLine(faster, firstSpoken), interrupt = true)
-        note("accepted faster route (${faster.maneuvers.size} steps)")
+        note("accepted faster route $answer")
     }
 
 
@@ -1365,15 +1390,16 @@ class NavSession @Inject constructor(
         return ttl > 0 && now - fasterOfferedAtMs > ttl
     }
 
-    fun dismissFasterRoute() {
+    fun dismissFasterRoute(by: FasterBy = FasterBy.TAP) {
         // Remember what was dismissed so the next recheck doesn't re-offer (and re-speak) the
         // same candidate two minutes later — it must beat this saving by a real margin first.
+        val answer = if (_state.value.fasterRoute != null) offerAnswer(by) else "by ${by.said}, no offer up"
         _state.value.fasterRoute?.let {
             dismissedFasterKey = routeKey(it)
             dismissedFasterSaving = _state.value.fasterSavingSeconds
         }
         _state.update { it.copy(fasterRoute = null, fasterSavingSeconds = 0.0) }
-        note("dismissed faster route")
+        note("dismissed faster route $answer")
     }
 
     // --- live re-check ------------------------------------------------------
@@ -1538,7 +1564,7 @@ class NavSession @Inject constructor(
         if (!liveRechecks) return // privacy opt-out: no periodic current-position requests
         val now = SystemClock.elapsedRealtime()
         // An offer nobody answered goes, as a dismissal, so re-checks go on (fasterOfferExpired).
-        if (fasterOfferExpired(now)) { dismissFasterRoute(); note("faster route offer expired") }
+        if (fasterOfferExpired(now)) dismissFasterRoute(FasterBy.EXPIRED)
         // An offer whose turn off this road is upon the car goes: taken now, it would put the car
         // off its route at once.
         if (_state.value.fasterRoute != null && turnOffCheckOn() && fasterPartAtM.isFinite() &&
@@ -1796,7 +1822,10 @@ class NavSession @Inject constructor(
                         "too close to take; saves ${saving.toInt()} s)")
                     return@launch
                 }
-                note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps)")
+                note("recheck: offering faster route, saves ${saving.toInt()} s (${candidate.maneuvers.size} steps), at ${nowAt.toInt()} m " +
+                    "along the route (step ${_state.value.nav.stepIndex}), its turn off this road ${partAt?.let { "${(it - nowAt).toInt()} m ahead" } ?: "unknown"}; " +
+                    "this route ${_state.value.remainingDistance.toInt()} m / ${_state.value.remainingDuration.toInt()} s left, " +
+                    "faster ${candidate.distanceMeters.toInt()} m / ${(candidate.durationInTrafficSeconds ?: candidate.durationSeconds).toInt()} s")
                 fasterPartAtM = partAt ?: Double.NaN
                 fasterOfferedAtMs = SystemClock.elapsedRealtime()
                 _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = saving) }

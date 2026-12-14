@@ -5772,6 +5772,13 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   grade the bar shows (`stale` while the traffic is stale), the number of congestion stretches
   ahead of the car (`Route.stretchesAhead`: the ones whose end is past the car, the one it is in
   included, as the re-check notes count them) and the route's source.
+- A faster-route offer's notes: `recheck: offering faster route` with the saving, where the car
+  is along the route (meters and step), how far ahead the offer's turn off the road is, and both
+  routes' distance and time left; then how it was answered, `accepted faster route by` or
+  `dismissed faster route by` a tap on the phone, the countdown, a tap on the car screen, or no
+  answer before it expired (`fasterOfferTtlS`), with the same figures and how long the offer was
+  up (`NavSession.FasterBy`). The place is the fix at the note's time. A taken offer's route
+  follows as its own block, `RD` reason `faster`, after the block of the route it replaced.
 - An `N` line is one call of the nav engine as the drive made it:
   `N,<t>,<kind>,<msSinceFix>,<lat>,<lng>,<speed>,<accuracy>,<bearing>`. Kind `f` is the position
   filter's position for a fix it took, `h` its position for a fix it refused, `r` the fix as it

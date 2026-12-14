@@ -867,6 +867,12 @@ alone, no card counts down: an offer nobody answers is dropped as a dismissal af
 (`FASTER_OFFER_TTL_S`, dial `fasterOfferTtlS`), so rechecks go on and a stale offer is never
 taken when the screen comes back.
 
+A recorded trip says how each offer ended: taken or dismissed by a tap on the phone, by the
+countdown, by a tap on the car screen, or dropped unanswered. Each note carries the saving, how
+long the offer was up, where the car was along the route and how far ahead the turn off it was,
+and both routes' distance and time left, and a taken route's own block follows the one it
+replaced, so the two can be compared ([SPEC 4.10](../../SPEC.md)).
+
 Taking it says "Taking the faster route." and the new route's first step, unless that step is
 the departure: the car is already on the road, so the line for the road ahead comes next instead
 (`fasterRouteLine`), and never "Start your route".

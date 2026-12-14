@@ -1251,9 +1251,11 @@ internal class NavController(
     /** User dismissed the resume prompt - forget it. */
     fun dismissResume() = clearPersistedNav()
 
-    fun acceptFasterRoute() = navSession.acceptFasterRoute()
+    fun acceptFasterRoute(byTimer: Boolean = false) =
+        navSession.acceptFasterRoute(if (byTimer) app.vela.core.nav.NavSession.FasterBy.COUNTDOWN else app.vela.core.nav.NavSession.FasterBy.TAP)
 
-    fun dismissFasterRoute() = navSession.dismissFasterRoute()
+    fun dismissFasterRoute(byTimer: Boolean = false) =
+        navSession.dismissFasterRoute(if (byTimer) app.vela.core.nav.NavSession.FasterBy.COUNTDOWN else app.vela.core.nav.NavSession.FasterBy.TAP)
 
     private suspend fun tunnelDeadReckonLoop() {
         while (true) {

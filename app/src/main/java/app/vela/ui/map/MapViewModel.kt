@@ -9372,8 +9372,9 @@ class MapViewModel @Inject constructor(
     fun setRouteBarHideEmpty(on: Boolean) = nav.setRouteBarHideEmpty(on)
     fun resumeNav() = nav.resumeNav()
     fun dismissResume() = nav.dismissResume()
-    fun acceptFasterRoute() = nav.acceptFasterRoute()
-    fun dismissFasterRoute() = nav.dismissFasterRoute()
+    /** [byTimer]: the card's countdown answered, not a tap (the trip file says which). */
+    fun acceptFasterRoute(byTimer: Boolean = false) = nav.acceptFasterRoute(byTimer)
+    fun dismissFasterRoute(byTimer: Boolean = false) = nav.dismissFasterRoute(byTimer)
 
     fun setStyle(style: MapStyle) =
         _state.update { it.copy(styleUri = style.uri, styleName = style.label) }

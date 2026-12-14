@@ -119,6 +119,31 @@ class FasterTurnOffTest {
         s.stop()
     }
 
+    @Test fun `the trip note says who answered the offer, where the car was and both routes`() {
+        val taken = withOffer(candidate(600.0), partAtM = 600.0, carAtM = 200.0)
+        val notes = ArrayList<String>()
+        taken.onNote = { notes += it }
+        taken.acceptFasterRoute(NavSession.FasterBy.COUNTDOWN)
+        val a = notes.single { it.startsWith("accepted faster route") }
+        assertTrue(a, a.contains("by the countdown") && a.contains("saves 120 s") && a.contains("at 200 m along the route") &&
+            a.contains("its turn off this road 400 m ahead") && a.contains("this route ") && a.contains("faster "))
+        taken.stop()
+
+        val dropped = withOffer(candidate(600.0), partAtM = 600.0, carAtM = 200.0)
+        notes.clear()
+        dropped.onNote = { notes += it }
+        dropped.dismissFasterRoute(NavSession.FasterBy.TAP)
+        assertTrue(notes.toString(), notes.single().startsWith("dismissed faster route by a tap on the phone, saves 120 s"))
+        dropped.stop()
+
+        val car = withOffer(candidate(600.0), partAtM = 600.0, carAtM = 750.0)
+        notes.clear()
+        car.onNote = { notes += it }
+        car.acceptFasterRoute(NavSession.FasterBy.CAR)
+        assertTrue(notes.toString(), notes.single().contains("withdrawn") && notes.single().contains("asked by a tap on the car screen"))
+        car.stop()
+    }
+
     @Test fun `an offer taken short of its turn is taken`() {
         val offer = candidate(600.0)
         val s = withOffer(offer, partAtM = 600.0, carAtM = 200.0)

@@ -5942,8 +5942,9 @@ private fun NoticeCard(notice: Notice, onDismiss: () -> Unit, modifier: Modifier
 @Composable
 private fun FasterRouteCard(
     savingSeconds: Double,
-    onSwitch: () -> Unit,
-    onDismiss: () -> Unit,
+    // Each is told whether the countdown answered (true) or a tap (false), for the trip file.
+    onSwitch: (Boolean) -> Unit,
+    onDismiss: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     // Issue #594: the offer used to wait forever, so a driver had to answer a prompt covering the
     // map with their hands on the wheel. It resolves itself now, and the clock is drawn on the
@@ -5989,7 +5990,7 @@ private fun FasterRouteCard(
             // same pastel as the card (the old "No" all but vanished, user 2026-07-14).
             val clock = app.vela.ui.rememberPromptCountdown(
                 durationMs = autoMs,
-                onTimeout = if (take) onSwitch else onDismiss,
+                onTimeout = if (take) { { onSwitch(true) } } else { { onDismiss(true) } },
                 restartKey = offerKey to autoAccept,
                 held = held,
             )
@@ -5998,7 +5999,7 @@ private fun FasterRouteCard(
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 app.vela.ui.TimedCloseButton(
                     label = stringResource(R.string.mapscreen_dismiss),
-                    onClick = onDismiss,
+                    onClick = { onDismiss(false) },
                     countdown = clock.takeIf { !take },
                     ink = ink,
                     card = card,
@@ -6006,7 +6007,7 @@ private fun FasterRouteCard(
                 Spacer(Modifier.width(8.dp))
                 app.vela.ui.TimedPromptButton(
                     label = stringResource(R.string.mapscreen_switch),
-                    onClick = onSwitch,
+                    onClick = { onSwitch(false) },
                     countdown = clock.takeIf { take },
                     modifier = Modifier.weight(1f),
                     primary = true,

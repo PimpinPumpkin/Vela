@@ -277,7 +277,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             strip.addAction(
                 Action.Builder()
                     .setTitle(carContext.appString(app.vela.R.string.car_faster_route, mins))
-                    .setOnClickListener { deps.navSession.acceptFasterRoute(); invalidate() }
+                    .setOnClickListener { deps.navSession.acceptFasterRoute(app.vela.core.nav.NavSession.FasterBy.CAR); invalidate() }
                     .build(),
             )
         }
