@@ -11482,6 +11482,12 @@ car does not gray Vela out while in gear.
   Home, Work, recents, saved places, one row per location, each with its kind's icon and its
   address), five at most, then "More nearby", as Google's car search opens on its Recent tab. The
   keyboard waits for a tap on the box when there is a row to show.
+- Car search reads its text through `QueryIntents` (9.5) too, so a command said into the host's
+  mic works: the place is searched without the verb while typing, and a submitted "navigate to X"
+  opens the route preview on the top hit with the list behind it. Home or Work lists the saved
+  shortcut as the one row while typing and opens its preview when submitted, or the list says to
+  set it on the phone (`car_home_unset`). Route and Eta run as plain text. Dial
+  `carQueryIntents` turns it off.
 - The landing list has six rows. At most `MAX_DESTINATIONS` (3) are destinations. Nearby
   categories fill the rest (`NearbyCarScreen.driving()`: gas, EV charging, restaurants, coffee,
   parking), ending in "More nearby" when they do not all fit. `NearbyCarScreen` lists the six
@@ -12524,6 +12530,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `carGlanceMin` | 0.6 | 0 to 1.5 | remote+adb | `CarMapRenderer.kt` | the least overlay scale for the car map's arrow and speed badge and limit sign (`CarScale.glance`, 10.6): they are drawn as on a surface of at least this over 0.6 times 160 dpi, never taking more of the screen than of an 800 by 480 screen at 160 dpi; 0.6 changes nothing at 160 dpi and above, and 0 turns the floor off |
 | `carLiveMap` | 1 | switch | remote+adb | `CarMapRenderer.kt` | the car screen's map is the live `MapView` (10.6); 0 draws it with snapshots. Read at each new car surface |
 | `carNoRouteAlerts` | 1 | switch | remote+adb | `DriveAlerts.kt` | the speeding and camera alerts run from the fixes with a car screen up and no route, as in driving mode (4.7, Alerts from the fixes); 0 runs them in driving mode only |
+| `carQueryIntents` | 1 | switch | remote+adb | `SearchCarScreen.kt` | car search reads "navigate to X", "take me home" and filler words as the phone's search does (9.5, 10.6); 0 searches the text as said |
 | `carReadiness` | 0 | switch | adb-only | `CarReadiness.kt` | turns on the Android Auto readiness page and card, built and not shipped (10.6); read once per process |
 | `carVoiceHandoff` | 1 | switch | remote+adb | `CarVoiceHandoff.kt` | the spoken lines and chimes go to a car app that takes them (Gearslip's map voice service) for the car's directions channel, and that app's own spoken turns stay quiet (10.6, Voice through the car app); 0 leaves the car app to speak the turns |
 | `cjkSpeechCps` | 5 (`CJK_SPEECH_CPS`) | 2 to 20 | remote+adb | `NavStrings.kt` | characters a second a Chinese or Japanese line is taken to be said at, for the engine's "over before the turn" tests (4.6, Guidance); 13 measures it as an alphabet |

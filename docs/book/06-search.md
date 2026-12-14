@@ -788,6 +788,9 @@ does:
   started from the car never runs the phone's view model.
 - Up to two matching contacts lead when contacts search is on. Six rows show in total. Tapping a
   result previews a route to it.
+- The text goes through the query intents above, so "drive to the library" said into the car's
+  mic searches "the library" and opens the route preview on the top hit, and "take me home" lists
+  Home as the one row and opens its preview when submitted. Route and ETA phrases search as said.
 
 It does not run the full search per keystroke. That is up to four requests per letter, and
 canceling a coroutine does not abort an OkHttp call already running, so a typed word queued a

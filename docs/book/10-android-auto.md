@@ -85,7 +85,9 @@ the `androidx.car.app.category.NAVIGATION` and `FEATURE_CLUSTER` categories,
 takes `androidx.car.app.action.NAVIGATE` with a `geo:` URI. A URI with coordinates opens on a
 route preview to them. A free-text query (`geo:0,0?q=Starbucks`) opens the car search with the
 query filled in and its results loading, the way a submitted search does. The landing sits
-under it.
+under it. Text in the car search, typed or said into the host's mic, is read for commands the
+way the phone's search reads it ([chapter 6](06-search.md#query-intents)), so "drive to X"
+previews the route to X.
 
 A templated app hands the host a template (a list, a search box, a navigation screen). The host
 draws it in the car's style and enforces its limits, such as six rows in a place list. The app

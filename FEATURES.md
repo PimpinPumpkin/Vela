@@ -533,8 +533,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - The home list has Home, Work, recent and saved places, then nearby gas, charging, food, coffee and
   parking. Nearby results are numbered on the list and on the map.
 - Search from the car, preview up to three routes, and start the drive. "Navigate to Starbucks"
-  from the car's assistant opens the search on it. Gas stations in car
-  results show their fuel price.
+  from the car's assistant opens the search on it. Said into the car search's mic, "drive to X"
+  opens the route preview to X and "take me home" Home's. Gas stations in car results show their
+  fuel price.
 - When Google refuses or fails a search on the car, the car answers from open map data and says
   so, or says search is not working right now, waiting at most 6 seconds for the open search.
 - The drive screen has the map, a turn card with the next turn however far off it is (lanes from
