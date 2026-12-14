@@ -20,6 +20,7 @@ import app.vela.core.nav.NavEngine
 import app.vela.core.nav.NavEvent
 import app.vela.core.nav.NavSession
 import app.vela.core.nav.NavState
+import app.vela.core.nav.PoorStart
 import app.vela.core.nav.StepAudit
 import app.vela.core.nav.StepFit
 import app.vela.core.nav.CardFace
@@ -108,6 +109,15 @@ object DriveReplay {
 
     private val STAMP = Regex("\\d{4}-\\d{2}-\\d{2}-\\d{4}")
 
+    /** The fix a trip's note says its route was planned from (`PoorStart.originWords`): meters,
+     *  infinite for "no fix", null when the note is not this one. */
+    private fun originFromNote(text: String): Double? {
+        val m = ORIGIN_NOTE.find(text) ?: return null
+        return m.groupValues[1].toDoubleOrNull() ?: Double.POSITIVE_INFINITY
+    }
+
+    private val ORIGIN_NOTE = Regex("""^start: planned from (?:a (\d+) m fix|no fix)""")
+
     private fun sha(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     // ---- The step passes ----
@@ -180,6 +190,10 @@ object DriveReplay {
         val recSpoken = parsed.events.filter { it.tag == "S" }.map { blockAt(it.t) to it.text.removePrefix("(muted) ").trim() }
         val recReroutes = parsed.events.filter { it.tag == "K" && (it.text.startsWith("off-route -> rerouting") || it.text.startsWith("resumed off the route -> rerouting")) }
             .map { blockAt(it.t) to it.t }
+        // How good the fix the drive's route was planned from was (PoorStart): the note the drive
+        // wrote, or on a file from before the note, its first recorded fix.
+        val originAcc = parsed.events.firstNotNullOfOrNull { if (it.tag == "K") originFromNote(it.text) else null }
+            ?: pts.firstOrNull()?.accuracyM?.toDouble()
 
         val out = ArrayList<String>()
         val stats = Stats()
@@ -249,7 +263,7 @@ object DriveReplay {
             out += "  drive: ${fs.size} inputs"
             val blockCards = parsed.cards.filter { it.segment == i }
             val carCards = blockCards.filter { it.face.screen == CardFace.CAR }
-            val (said, ended) = replay(now, fs, seg.reason, i, imperial, mode, prev, carCards, cards = blockCards.isNotEmpty())
+            val (said, ended) = replay(now, fs, seg.reason, i, imperial, mode, prev, carCards, cards = blockCards.isNotEmpty(), originAccM = if (i == 0) originAcc else null)
             prev = Triple(now, ended, fs.lastOrNull()?.loc)
             val pool = recSpoken.filter { it.first == i && it.second != rerouting }.map { mask.text(it.second) }.toMutableList()
             val recLines = pool.size
@@ -276,6 +290,7 @@ object DriveReplay {
                     out += "    reroute asked at s${s.step}: " + (near?.let { "recorded ${kotlin.math.abs(it - s.t) / 1000} s away" } ?: "none recorded within ${REROUTE_MATCH_MS / 1000} s")
                 }
                 is Said.Arrived -> out += "    arrived"
+                is Said.Start -> out += "    start at s${s.step}: ${s.text}"
                 is Said.Card -> Unit
             }
             for (t in recRe) out += "    recorded reroute not asked now (at s${said.lastOrNull { it.t <= t }?.step ?: 0})"
@@ -436,6 +451,8 @@ object DriveReplay {
         class Line(override val step: Int, override val t: Long, val what: String, val aheadM: Double, val text: String) : Said
         class Reroute(override val step: Int, override val t: Long) : Said
         class Arrived(override val step: Int, override val t: Long) : Said
+        /** What a route planned from a poor fix decided ([PoorStart]), masked. */
+        class Start(override val step: Int, override val t: Long, val text: String) : Said
         /** A card today's code shows, when it changes. */
         class Card(override val step: Int, override val t: Long, val face: CardFace) : Said
     }
@@ -450,12 +467,16 @@ object DriveReplay {
      * its route, its last state and where the car last was) said, as NavSession's swap does
      * ([NavEngine.carrySaid]). With [cards] (the block has card lines), after each input the
      * phone's card is built as `MapScreen`'s turn card is handed it, and the car's while the
-     * block's [carCards] say a car screen showed one; each is kept when it changes. Returns the
-     * lines and the state the block ended in.
+     * block's [carCards] say a car screen showed one; each is kept when it changes. A drive's first
+     * block planned from a fix of [originAccM] that [PoorStart] calls poor says nothing until a good
+     * input places the car, as NavSession's hold does: on the line it opens as a start does; off it
+     * the drive would plan again, which a replay cannot fetch, so the block goes on saying nothing.
+     * Returns the lines and the state the block ended in.
      */
     private fun replay(
         route: Route, feeds: List<Feed>, reason: String?, block: Int, imperial: Boolean, mode: TravelMode,
         prev: Triple<Route, NavState, LatLng?>? = null, carCards: List<TripLog.Card> = emptyList(), cards: Boolean = false,
+        originAccM: Double? = null,
     ): Pair<List<Said>, NavState> {
         val ms = route.maneuvers
         if (ms.isEmpty()) return emptyList<Said>() to NavState()
@@ -477,18 +498,25 @@ object DriveReplay {
         }
         val said = ArrayList<Said>()
         var openPending = false
-        if (starts) {
+        var poor = drive && block == 0 && (reason == "start" || reason == null) && PoorStart.poor(originAccM)
+        var poorAsked = false
+        val origin = "planned from ${PoorStart.originWords(originAccM ?: Double.NaN)}"
+        val cum = NavEngine.cumulative(route.polyline)
+        if (starts && !poor) {
             val opener = session.openerFor(route, imperial)
             if (opener != null) said += Said.Line(0, feeds.firstOrNull()?.t ?: 0L, "opener", ms.first().distanceMeters, opener)
             else openPending = drive
         }
+        if (poor) said += Said.Start(0, feeds.firstOrNull()?.t ?: 0L, "$origin, nothing said until a good fix")
         var lastPhone: String? = null
         var lastCar: String? = null
         val carFrom = carCards.firstOrNull()?.t
         val carTo = carCards.lastOrNull()?.t
         val movingFloor = when (mode) { TravelMode.WALK -> 0.6; TravelMode.BICYCLE -> 1.0; else -> 2.0 }
         val headingMin = when (mode) { TravelMode.WALK -> 0.6; TravelMode.BICYCLE -> 1.0; else -> NavEngine.HEADING_MIN_MPS }
+        var fed = 0
         for (f in feeds) {
+            fed++
             val idx = st.stepIndex.coerceIn(0, ms.lastIndex)
             val offRoute = NavEngine.offRouteCorridor(mode, f.acc)
             val farOff = NavEngine.farOffDistance(mode, offRoute)
@@ -507,6 +535,32 @@ object DriveReplay {
                         next = if (k == next.stepIndex) next.copy(spoken = next.spoken + 0) else next.copy(chainedStep = k, chainedBands = setOf(0))
                     }
                 }
+            }
+            // A route planned from a poor fix (NavSession.poorAct).
+            var holding = poor
+            if (poor && !poorAsked) {
+                val off = NavEngine.projectNearAnchor(route.polyline, cum, f.loc, st.traveledM).second
+                when (PoorStart.judge(off, f.acc, fed)) {
+                    PoorStart.Verdict.WAIT -> Unit
+                    PoorStart.Verdict.ON_LINE, PoorStart.Verdict.NO_GOOD_FIX -> {
+                        poor = false; holding = false
+                        said += Said.Start(idx, f.t, "$origin; a good fix on the line, guidance on")
+                        val course = f.bearing.takeIf { (f.speed ?: 0.0) >= NavEngine.HEADING_MIN_MPS }
+                        val rolling = session.rollingOpener(route, f.loc, course, imperial)
+                        val opener = if (rolling == null) session.openerFor(route, imperial) else rolling.takeIf { it.isNotEmpty() }
+                        if (rolling != null) next = next.copy(startContinue = false)
+                        if (opener != null) said += Said.Line(idx, f.t, "opener", (manAlong[idx] - next.traveledM).coerceAtLeast(0.0), opener)
+                        else openPending = events.none { it is NavEvent.Speak }
+                    }
+                    PoorStart.Verdict.OFF_LINE -> {
+                        poorAsked = true
+                        said += Said.Start(idx, f.t, "$origin; a good fix ${bucket(off)} off the line, planning again (a replay fetches nothing)")
+                    }
+                }
+            }
+            if (holding) {
+                next = PoorStart.unsaid(st, next)
+                events = events.filter { it !is NavEvent.Speak }
             }
             for (ev in events) when (ev) {
                 is NavEvent.Speak -> said += Said.Line(idx, f.t, if (ev.interrupt) "at" else "say", (manAlong[idx] - next.traveledM).coerceAtLeast(0.0), ev.text)

@@ -3843,6 +3843,39 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   pressed farther than `START_REPLAN_M` plans again this way already. Once the car has been on its
   route, leaving it says "Rerouting" as before. The trip notes `start: the car has not been on the
   route, planning again from here quietly`. Dial `startQuiet` (11.5).
+- Start on a route planned from a poor fix (`PoorStart`, DRIVE only, not a track ride): the route
+  begins where the fix it was planned from put the car, and a network fix in a parking garage can
+  put it a street away. `NavSession.start` takes how good that fix was (`originAccuracyM`). The
+  phone's directions keep how good the dot's fix was when they ask for routes from it: the worse
+  of the dot's filtered accuracy and the last fix's own (`MapViewModel.originFixAccuracyM`; the
+  filter caps a fix at 200 m and narrows as the same network fix repeats, so the filtered figure
+  alone read a garage's 1,400 m network fixes as good). A gray dot is no fix; a chosen start or a
+  simulated position is not poor. A resume keeps its fresh fix's the same way, and the car screen counts a route planned from the plain
+  last-known position, with no fresh fix of 50 m or better (`StartFix`), as planned from no fix.
+  A route planned from no fix or from one wider than `POOR_ACC_M` (100 m) says nothing, the
+  opener included, buzzes nothing and marks no line said (`PoorStart.unsaid`) until a fix of
+  `GOOD_ACC_M` (25 m) or better places the car. The card shows the route meanwhile. When that fix
+  is no more than `OFF_M` (40 m) plus its own accuracy from the line, the route opens as a start
+  does (`rollingOpener`, else `openerFor`, else the first step with its distance on the next
+  fix). Farther, the drive plans again from that fix at once, quietly (`quietStart`: no chime, no
+  "Rerouting", no buzz), without waiting for the car to reach the line or for the off-route
+  rules, and the route that lands opens as a start does; its block's reason is `start-replan`. A
+  failed ask keeps the hold and the next good fix judges again, up to `ASKS` (3) asks; once the
+  last has failed, or when the car is back on the old route while one is out, the old route
+  opens. With no good fix in `WAIT_FIXES` (30) fixes the route opens as it would have, so a GPS
+  that stays wide never leaves the drive silent. A reroute the engine asks during the hold is
+  quiet too, and a pause, a stops edit or the end of the drive ends the hold. A route planned from
+  a good fix, a car in a lot off its line included, starts as before (`StartJoin`), and the dial
+  off gives the old start. On a Davis fixture, a route planned from a 1,400 m fix with the car
+  140 m south of its line planned again on the first 5 m fix and said nothing of the first route;
+  the same start with the 5 m fix 4 m from the line kept the route and opened it
+  (`PoorStartTest`). None of the 75 recorded drives (`DriveReplayTest`) starts on a poor fix; the
+  replay reads the origin from the note below, or on an older file from its first fix. The trip
+  notes `start: planned from a 1400 m fix, nothing said until a good fix` on a first fix too wide
+  to judge, then `start: planned from a 1400 m fix; good fix 140 m off the line, planning again
+  from here`, `...; good fix 4 m from the line, guidance on` or `...; no good fix in 30 fixes,
+  guidance on` (`planned from no fix` for none). Dials `poorStart`, `poorStartAccM`,
+  `poorStartGoodM`, `poorStartOffM`, `poorStartAsks`, `poorStartWaitFixes` (11.5).
 - Start while already rolling along the route: within `START_ROLLING_M` (40 m) of the line and
   going within `START_ROLLING_DEG` (45) of its way (`rollingOpener`; the course is passed only at
   3 m/s or more), the opener is `NavStrings.continueOn` for the road the departure names
@@ -5860,6 +5893,10 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   signs and side; then `NavEngine.update` over the block's `N` lines with what `NavSession` passes
   it, opener first. A block a re-check or a faster route swapped in (`heal`, `stand-in`, `faster`)
   starts from the block before it through `NavEngine.carrySaid`, as the session's swap does. A
+  drive's first block planned from a poor fix (`PoorStart`; the fix from its `start: planned from`
+  note, or on an older file from its first fix) says nothing until a good input places the car, as
+  the session's hold does; a decision to plan again is a `start at` line, and since the replan is
+  not fetched the block goes on saying nothing. A
   file without `N` lines has its inputs derived from the fixes as a replay derives them. Each trip
   becomes a masked summary (`DriveMask`: road names as tags R1, R2, route numbers as shapes like
   `{I 2d}`, exit numbers and numbers of three or more digits as shapes, any word outside the
@@ -12586,6 +12623,12 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `placeRetryStepMs` | 1000 | the wait 0 to 20 s | remote+adb | `MapViewModel.kt` | added to the wait for each further try |
 | `placesOneSetRev` | 20260923 | none | remote+adb | `MapViewModel.kt` | a places archive this new or newer hides the basemap's own points |
 | `placeTries` | 3 | 1 to 5 | remote+adb | `MapViewModel.kt` | tries per place load while Settings retries them |
+| `poorStart` | 1 | switch | remote+adb | `PoorStart.kt` | a drive whose route was planned from no fix or a poor one says nothing until a good fix places the car, and plans again at once from a good fix off its line (4.6, Rerouting); 0 starts it as a route planned from a good fix |
+| `poorStartAccM` | 100 (`PoorStart.POOR_ACC_M`) | 50 to 2000 | remote+adb | `PoorStart.kt` | a route planned from a fix wider than this is planned from a poor fix |
+| `poorStartAsks` | 3 (`PoorStart.ASKS`) | 1 to 10 | remote+adb | `PoorStart.kt` | replans a poor start asks before a failed one lets the old route speak |
+| `poorStartGoodM` | 25 (`PoorStart.GOOD_ACC_M`) | 5 to 50 | remote+adb | `PoorStart.kt` | a fix this good or better places the car for a poor start |
+| `poorStartOffM` | 40 (`PoorStart.OFF_M`) | 10 to 300 | remote+adb | `PoorStart.kt` | a good fix farther than this plus its own accuracy from the line plans a poor start again |
+| `poorStartWaitFixes` | 30 (`PoorStart.WAIT_FIXES`) | 5 to 300 | remote+adb | `PoorStart.kt` | fixes a poor start waits for a good one before its route speaks anyway |
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
 | `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `puckPassByHeading` | 1 | switch | remote+adb | `VelaMapView.kt` | a fix against the nearest pass of a street the route drives both ways is drawn on the pass that runs its way (4.7, the drawn arrow); 0 frees the arrow as for a wrong turn |

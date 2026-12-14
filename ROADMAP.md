@@ -598,6 +598,13 @@ Each says what a check would look at. Take one off the list when it has been see
   `start:` notes, no reroute before the street, a start out the lot's far exit that does
   reroute, one that turns the wrong way onto the route's street or a road beside it, rerouted
   within a few seconds, and a deep lot that gets one quiet replan and then "Rerouting".
+- A drive whose route was planned from no fix or a fix wider than 100 m says nothing until a
+  25 m fix places the car, and plans again from that fix at once, quietly, when it is more than
+  40 m plus its accuracy off the route's line (SPEC 4.6, Rerouting, `PoorStart`): session tests on
+  a Davis fixture and the recorded drives (none starts on a poor fix). Check a start in a parking
+  garage or another place GPS cannot reach: the `start: planned from` notes, no line before the
+  first good fix, one quiet replan and the new route's opener when the car is not where the route
+  starts, the opener alone when it is, and a car screen start from the plain last-known position.
 - A reroute before the car has been on its route, such as a start pressed rolling on a road
   away from it, plans again with no "Rerouting" and opens the new route as a rolling start
   (SPEC 4.6, Rerouting, `startQuiet`): session tests. Check a start pressed while driving off

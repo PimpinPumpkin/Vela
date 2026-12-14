@@ -230,6 +230,16 @@ class NavSession @Inject constructor(
     @Volatile private var quietReplanned = false
     /** The drive's start said nothing: its first fix may open it ([NavEngine.openingStepLine]). */
     @Volatile private var openPending = false
+    /** The route was planned from a poor fix ([PoorStart]) and no good fix has placed the car yet:
+     *  nothing of it is said, the opener included. A good fix on its line opens it; one off it
+     *  plans again ([poorAct]), and the route that lands opens. */
+    @Volatile private var poorStart = false
+    /** The accuracy of the fix the route was planned from, for the notes (infinite: none). */
+    @Volatile private var poorOriginM = Double.NaN
+    /** Replans the poor start has asked ([PoorStart.asks]). */
+    @Volatile private var poorAsks = 0
+    /** The poor start's first note is written: on the first fix, once the trip is recording. */
+    @Volatile private var poorNoted = false
 
     /** The units of the last fix, for a line spoken outside the per-fix loop ([resumeLine]). */
     @Volatile private var lastImperial = false
@@ -365,6 +375,10 @@ class NavSession @Inject constructor(
         from: LatLng? = null,
         fromCourseDeg: Double? = null,
         addressAt: LatLng? = null,
+        // The accuracy of the fix [route] was planned from, in meters: infinite for no usable fix
+        // (a stale dot), null for a start at a chosen place, a simulated position or an unknown
+        // accuracy. A poor one holds the drive's voice until a good fix places the car (PoorStart).
+        originAccuracyM: Double? = null,
     ) {
         // The arrival says its side whichever router made the route (NavEngine.withArrivalSide).
         @Suppress("NAME_SHADOWING") val route = NavEngine.withArrivalSide(route, destination, addressAt)
@@ -393,6 +407,10 @@ class NavSession @Inject constructor(
         quietReplanned = false
         startNeverOnRoute = mode == TravelMode.DRIVE
         openPending = false
+        poorStart = mode == TravelMode.DRIVE && !replayMode && !app.vela.core.data.TrackRide.isTrack(route) && PoorStart.poor(originAccuracyM)
+        poorOriginM = originAccuracyM ?: Double.NaN
+        poorAsks = 0
+        poorNoted = false
         // The last drive's road and course say nothing about this one.
         synchronized(trackLock) { track.clear() }
         movingCourse = null; movingCourseAt = null; lastAdoptQuick = false
@@ -473,6 +491,10 @@ class NavSession @Inject constructor(
             quietStart = true
             note("start: the car is over ${START_REPLAN_M.toInt()} m from the route, planning again from here")
             reroute(from!!, fromCourseDeg)
+        } else if (poorStart) {
+            // Planned from a poor fix (PoorStart): the route may start a street away. Nothing is said
+            // until a good fix places the car ([poorAct]).
+            diag.record("nav", "start: planned from ${PoorStart.originWords(poorOriginM)}, nothing said until a good fix")
         } else if (!track) {
             // Already rolling along the route: "Continue on X", or nothing when the departure names
             // no road, as Google does; "Starting navigation. Start your route" said at speed read
@@ -598,6 +620,7 @@ class NavSession @Inject constructor(
         RoutingPrefs.clearTrip() // "Avoid tolls this trip" and the Drive options' choices end with the drive
         quietStart = false
         quietFromDrive = false
+        poorStart = false
         openPending = false
         synchronized(walkAway) { walkAway.reset() }
         _walkWatch.value = false
@@ -692,9 +715,10 @@ class NavSession @Inject constructor(
         voice.speak(app.vela.core.i18n.NavStringsRegistry.current().rerouting(), interrupt = true)
         note(reason)
         // This replan takes over from a start's quiet replan ([quietStart]), which held every line
-        // until it landed and is dropped here: the drive speaks again.
+        // until it landed and is dropped here, and from a poor start's hold: the drive speaks again.
         quietStart = false
         quietFromDrive = false
+        poorStart = false
         val gen = sessionGen
         rerouteJob?.cancel()
         lateJob?.cancel()
@@ -851,6 +875,11 @@ class NavSession @Inject constructor(
         } else if (nav.joinPending && nav.joinFixes > 0 && !engineNext.joinPending) {
             note(if (perpendicularToRouteM(route, loc) <= StartJoin.joinM()) "start: on the route's line, off-route rules on" else "start: away from the route's line, off-route rules on")
         }
+        // A route planned from a poor fix (PoorStart): what this fix says about where the car is.
+        // Until a good fix opens the route, or while the replan one asked is out, nothing is said
+        // and nothing is marked said, so the lines come once the hold ends.
+        val poor = poorVerdict(route, loc, accuracyM)
+        val holding = poorStart && poor?.first != PoorStart.Verdict.ON_LINE && poor?.first != PoorStart.Verdict.NO_GOOD_FIX
         // A track ride (TrackRide) away from its line (TrackGuide.away): the engine still counts
         // from the track's start (or the last point reached), so its turns and distances are not
         // the rider's. The banner says to go to the start, or back to the route, with the distance
@@ -871,6 +900,7 @@ class NavSession @Inject constructor(
         var next = if (toTrackM < 0) engineNext.copy(toTrackM = -1.0) else engineNext.copy(
             toTrackM = toTrackM, spoken = nav.spoken, chainedStep = nav.chainedStep, chainedBands = nav.chainedBands,
         )
+        if (holding) next = PoorStart.unsaid(nav, next)
         // The fix the route starts on says one line: "Route started" and the engine's own prompt
         // for this fix, else the next step with its distance. Said apart, a near turn's prompt
         // (which interrupts) came out before "Route started".
@@ -956,6 +986,8 @@ class NavSession @Inject constructor(
             }
         }
         if (!applied) return
+        // Before this fix's lines: a route the good fix places the car on opens first.
+        poor?.let { (verdict, off) -> poorAct(route, loc, verdict, off, departCourse, engineSpoke = events.any { it is NavEvent.Speak }) }
         trackSay?.let { sayTrack(it, startLine) }
         // The stop just reached is said BEFORE this fix's turn lines: passing the mark and
         // coming within the next turn's announcing distance can land on one fix, and
@@ -999,8 +1031,9 @@ class NavSession @Inject constructor(
                 // asked keeps the engine's lines: the engine mutes them itself while off the route,
                 // and marks them said when it speaks them, so a car back on the line mid-fetch
                 // would lose one.
-                is NavEvent.Speak -> if (!quietStart || quietFromDrive) voice.speak(ev.text, ev.interrupt)
-                is NavEvent.Haptic -> if (!silent && (!quietStart || quietFromDrive)) haptics.cue(ev.type, ev.approaching, mode)
+                // A route planned from a poor fix says nothing until a good fix has placed the car.
+                is NavEvent.Speak -> if ((!quietStart || quietFromDrive) && !holding) voice.speak(ev.text, ev.interrupt)
+                is NavEvent.Haptic -> if (!silent && (!quietStart || quietFromDrive) && !holding) haptics.cue(ev.type, ev.approaching, mode)
                 NavEvent.Arrived -> {
                     note("arrived (trip ${((SystemClock.elapsedRealtime() - tripStartMs) / 1000)}s)")
                     _state.update {
@@ -1016,7 +1049,8 @@ class NavSession @Inject constructor(
                     // Before the car has been on its route, a reroute plans again from it quietly, as a
                     // start away from the route does: no chime, no "Rerouting".
                     // One per start: a car that is still off the route the replan gave it hears the next.
-                    reroute(loc, departCourse, quiet = startNeverOnRoute && !quietReplanned && mode == TravelMode.DRIVE &&
+                    // A route planned from a poor fix has said nothing yet: its reroute is quiet too.
+                    reroute(loc, departCourse, quiet = poorStart || startNeverOnRoute && !quietReplanned && mode == TravelMode.DRIVE &&
                         fixesSinceStart <= StartJoin.graceFixes() + StartJoin.QUIET_SLACK_FIXES && StartJoin.quietReplan())
                 }
             }
@@ -1187,9 +1221,10 @@ class NavSession @Inject constructor(
             if (rerouteJob?.isActive == true || lateJob?.isActive == true || recheckJob?.isActive == true) note("pause: dropped the route work in flight")
             // A start still planning again from away from the route ([quietStart]) holds every
             // line until its replan lands; that replan is dropped here, so the hold goes with it,
-            // or the drive stayed silent after the resume.
+            // or the drive stayed silent after the resume. A poor start's hold goes too (PoorStart).
             quietStart = false
             quietFromDrive = false
+            poorStart = false
             rerouteJob?.cancel()
             lateJob?.cancel()
             recheckJob?.cancel()
@@ -2172,7 +2207,7 @@ class NavSession @Inject constructor(
             val forSkippedStop = synchronized(stopLock) { skipHoldRoute != null && skipHoldRoute === fromRoute }
             if (!forSkippedStop && _state.value.route === fromRoute && !backNav.offRoute && backNav.onRouteStreak >= BACK_ON_COURSE_HITS) {
                 note("reroute discarded — driver solidly back on the original route (streak ${backNav.onRouteStreak})")
-                openQuietStart(fromRoute, adopted = false)
+                openQuietStart(fromRoute, adopted = false, back = true)
                 return@launch
             }
             if (_state.value.paused) {
@@ -2274,6 +2309,8 @@ class NavSession @Inject constructor(
                 )
             }
             openQuietStart(r)
+            // Planned from where the car is: a poor start's hold is over (PoorStart).
+            poorStart = false
             if (late) followLate(r, lateAhead!!, lateSpeed, gen, dest, remainingStops, course)
         }
     }
@@ -2380,14 +2417,76 @@ class NavSession @Inject constructor(
         }
     }
 
+    /** What the fix at [loc] (of [accuracyM]) says about a route planned from a poor fix
+     *  ([PoorStart]), with its meters from [route]'s line: null with no such route, or while a
+     *  replan is out (the route that lands ends the hold). */
+    private fun poorVerdict(route: Route, loc: LatLng, accuracyM: Double?): Pair<PoorStart.Verdict, Double>? {
+        if (!poorStart || quietStart || rerouteJob?.isActive == true) return null
+        val off = perpendicularToRouteM(route, loc)
+        return PoorStart.judge(off, accuracyM, fixesSinceStart) to off
+    }
+
+    /** A poor start's [verdict] on a fix at [loc], [offM] from [route]'s line: on the line, or no
+     *  good fix in [PoorStart.waitFixes], the route opens as a start does ([engineSpoke]: this fix
+     *  has a line of its own); off it, the drive plans again from [loc] at once, quietly
+     *  ([quietStart]), along [course]. */
+    private fun poorAct(route: Route, loc: LatLng, verdict: PoorStart.Verdict, offM: Double, course: Double?, engineSpoke: Boolean) {
+        val origin = "start: planned from ${PoorStart.originWords(poorOriginM)}"
+        val m = kotlin.math.round(offM).toInt()
+        val first = !poorNoted
+        poorNoted = true
+        when (verdict) {
+            PoorStart.Verdict.WAIT -> if (first) note("$origin, nothing said until a good fix")
+            PoorStart.Verdict.ON_LINE, PoorStart.Verdict.NO_GOOD_FIX -> {
+                poorStart = false
+                note(
+                    if (verdict == PoorStart.Verdict.ON_LINE) "$origin; good fix $m m from the line, guidance on"
+                    else "$origin; no good fix in ${PoorStart.waitFixes()} fixes, guidance on",
+                )
+                openPoorStart(route, engineSpoke)
+            }
+            PoorStart.Verdict.OFF_LINE -> {
+                poorAsks++
+                note("$origin; good fix $m m off the line, planning again from here")
+                quietStart = true
+                quietFromDrive = false
+                reroute(loc, course)
+                // Nothing went out (a cooldown): the next good fix judges again.
+                if (rerouteJob?.isActive != true && quietStart) quietStart = false
+            }
+        }
+    }
+
+    /** The opener of a route planned from a poor fix, or of the route its replan gave ([PoorStart]):
+     *  nothing has been said yet, so it opens as [start] does, "Continue on X" when the car is
+     *  rolling along it. With no opener the next fix says the first step with its distance, unless
+     *  this fix says a line of its own ([engineSpoke]), which is then the drive's first. */
+    private fun openPoorStart(route: Route, engineSpoke: Boolean = false) {
+        val rolling = rollingOpener(route, lastTrustedFix, lastBearing, lastImperial)
+        val opener = if (rolling == null) openerFor(route) else {
+            _state.update { s -> if (s.route === route) s.copy(nav = s.nav.copy(startContinue = false)) else s }
+            rolling.takeIf { it.isNotEmpty() }
+        }
+        if (opener != null) voice.speakOpener(opener) else openPending = mode == TravelMode.DRIVE && !engineSpoke
+    }
+
     /** The drive's opener, for a start that was planning again ([quietStart]): said once, for the
-     *  route the drive now has. */
-    private fun openQuietStart(route: Route?, adopted: Boolean = true) {
+     *  route the drive now has. A route planned from a poor fix ([poorStart]) has said nothing: the
+     *  route that lands opens as a start does, and so does the old one once the car is [back] on
+     *  it or the last of [PoorStart.asks] has failed; an earlier failed ask leaves the hold for the
+     *  next good fix. */
+    private fun openQuietStart(route: Route?, adopted: Boolean = true, back: Boolean = false) {
         if (!quietStart) return
         quietStart = false
         // A replan the drive asked after its opener was said: the route it had stays, said already.
         val fromDrive = quietFromDrive
         quietFromDrive = false
+        if (poorStart) {
+            if (!adopted && !back && poorAsks < PoorStart.asks()) return
+            poorStart = false
+            route?.let { openPoorStart(it) }
+            return
+        }
         if (fromDrive && !adopted) return
         val r = route ?: return
         if (!fromDrive) { openerFor(r)?.let { voice.speakOpener(it) }; return }

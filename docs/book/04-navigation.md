@@ -625,6 +625,21 @@ a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps
 `startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`, `startJoinFirstFixes`,
 `startJoinWrongFixes`, `startJoinWrongDeg`).
 
+A route planned with no GPS, from a network fix wider than 100 m or a gray dot, starts where that
+fix put the car, and in a parking garage that can be a street away (`PoorStart`). Such a drive
+says nothing, not even its opener, until a fix of 25 m or better places the car; the card shows
+the route meanwhile, and no line is counted as said. If that fix is within 40 m of the route's
+line, plus its own accuracy, the route opens as any start does. If it is farther, the drive plans
+again from that fix at once, quietly, as a start far from the route does, without waiting for the
+car to reach the line or for the off-route rules, and the new route opens. A failed replan is
+asked again at the next good fix, three times at most, and then the old route speaks; with no good
+fix in 30 fixes the route speaks anyway, so a GPS that stays wide never leaves the drive silent. A
+route planned from a good fix, a car in a parking lot beside its street included, starts as
+described above. On a Davis fixture, a route planned from a 1,400 m fix with the car 140 m south
+of it planned again on the first 5 m fix and said nothing of the first route. Each number is a
+dial (`poorStart`, `poorStartAccM`, `poorStartGoodM`, `poorStartOffM`, `poorStartAsks`,
+`poorStartWaitFixes`).
+
 Until the car has been on its route, a reroute in the first 100 fixes or so is a quiet replan, as
 for a start far from the route: no chime, no "Rerouting" and no buzz. The new route opens the way
 a rolling start does: "Continue on" the road, or the next turn with its distance, never the

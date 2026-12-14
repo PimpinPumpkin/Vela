@@ -52,6 +52,12 @@ internal class NavController(
     /** What the nav code needs from the view model. */
     interface Host {
         var destination: LatLng?
+        /** How good the fix the shown routes started from was, in meters (`NavSession.start`'s
+         *  `originAccuracyM`): infinite for no usable fix, null for a chosen start. */
+        val routeOriginAccuracyM: Double?
+        /** How good the live fix [s] carries is, the worse of the dot's filtered accuracy and the
+         *  last fix's own (`MapViewModel.originFixAccuracyM`). */
+        fun liveOriginAccuracyM(s: MapUiState): Double?
         var controlsBox: DoubleArray?
         /** Cancel a viewport controls fetch that is still inside its settle (see refreshNavRouteControls). */
         fun cancelViewportControls()
@@ -717,6 +723,7 @@ internal class NavController(
             route, dest, destName, s.selectedEngine?.packageName, stops, s.travelMode,
             destinationAddress = destAddr.orEmpty(), from = from, fromCourseDeg = course,
             addressAt = s.selected?.takeIf { it.location == dest }?.addressAt,
+            originAccuracyM = host.routeOriginAccuracyM,
         )
         if (!navSession.state.value.navigating) phoneStartPending = false // nothing started for the observer to take
         navSession.plannedWayName = route.savedName // a saved route: leaving it is said once (NavSession.reroute)
@@ -1212,7 +1219,14 @@ internal class NavController(
                 _state.first { it.myFixRaw != null && it.myFixRaw != seedFix }
             }
             val origin = fresh?.myLocation ?: _state.value.myLocation
+            val originState = if (fresh?.myLocation != null) fresh else _state.value
             if (origin == null) { host.showStatus(appContext.getString(R.string.mapvm_resume_waiting_gps)); return@launch }
+            // How good that fix was: a route planned from a poor one waits for a good fix (PoorStart).
+            val originAcc = when {
+                app.vela.ui.SimLocation.point.value != null -> null
+                originState.myLocationStale -> Double.POSITIVE_INFINITY
+                else -> host.liveOriginAccuracyM(originState)
+            }
             // The killed drive's avoids: the saved toggles and "Avoid tolls this trip" (issue #909).
             val prefs = app.vela.core.data.RoutingPrefs
             prefs.tripAvoidTolls = navResumePrefs.getBoolean("trip_avoid_tolls", false)
@@ -1240,7 +1254,7 @@ internal class NavController(
             val (resumedName, _) = NavSession.destinationDisplay(label, null, dest)
             resumeTrip(route, dest, label)
             phoneStartPending = true
-            navSession.start(route, dest, resumedName, _state.value.selectedEngine?.packageName, stops, mode)
+            navSession.start(route, dest, resumedName, _state.value.selectedEngine?.packageName, stops, mode, originAccuracyM = originAcc)
             if (!navSession.state.value.navigating) phoneStartPending = false
             navSession.plannedWayName = wayName
             NavigationService.start(appContext)

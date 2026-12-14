@@ -47,6 +47,9 @@ class RoutePreviewCarScreen(
     private var loading = true
     private var fetched = false
     private var origin: LatLng? = null
+    /** The routes were planned from the plain last-known position, with no fresh, good fix: the
+     *  drive waits for a good one before it speaks ([app.vela.core.nav.PoorStart]). */
+    private var originNoFix = false
 
     init { lifecycle.addObserver(this) }
 
@@ -148,7 +151,11 @@ class RoutePreviewCarScreen(
             // The GPS fix may still be locking when this screen opens — poll up to ~15 s for a location
             // instead of giving up immediately (which left the screen stuck on "loading" forever).
             // A fresh, good fix first ([app.vela.core.location.StartFix]); the plain last-known one only without it.
-            fun here() = deps.locationProvider.startFix()?.at ?: deps.locationProvider.lastKnown()
+            var noFix = false
+            fun here(): LatLng? {
+                deps.locationProvider.startFix()?.let { noFix = false; return it.at }
+                return deps.locationProvider.lastKnown().also { noFix = it != null }
+            }
             var from = here()
             var tries = 0
             while (from == null && tries < 30) {
@@ -157,6 +164,7 @@ class RoutePreviewCarScreen(
                 tries++
             }
             origin = from
+            originNoFix = noFix
             // Reroutes and rechecks to the same point ask for the place too.
             place?.let { p -> app.vela.core.data.DestinationPlaces.rememberPlace(dest, p.name, p.address, p.featureId) }
             routes = if (from == null) emptyList()
@@ -204,6 +212,7 @@ class RoutePreviewCarScreen(
             deps.navSession.start(
                 named, dest, label, engine, emptyList(), TravelMode.DRIVE,
                 destinationAddress = addr.orEmpty(), from = start?.at, fromCourseDeg = start?.courseDeg,
+                originAccuracyM = if (originNoFix) Double.POSITIVE_INFINITY else null,
             )
             runCatching { NavigationService.start(carContext.applicationContext) }
             // VelaCarSession opens the drive screen when the session reports the drive.

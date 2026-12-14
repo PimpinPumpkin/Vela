@@ -565,6 +565,21 @@ class MapViewModel @Inject constructor(
     val regionDates: StateFlow<Map<String, Int>> = _regionDates.asStateFlow()
 
     private var destination: LatLng? = null
+    /** How good the fix the last directions started from was, in meters, for the drive's start
+     *  ([app.vela.core.nav.PoorStart]): infinite for a gray dot, null for a chosen start or a
+     *  simulated position. Set by [route]. */
+    @Volatile private var routeOriginAccM: Double? = null
+
+    /** The last real fix's own accuracy, in meters, before the position filter: the dot's
+     *  filtered accuracy is capped at 200 m and narrows as the same coarse network fix repeats,
+     *  so a start with only network fixes (a parking garage) read as a good fix. Null for a fix
+     *  with none. */
+    @Volatile private var lastFixRawAccM: Double? = null
+
+    /** How good the fix a route from the live location starts from is: the worse of the dot's
+     *  filtered accuracy and the last fix's own ([lastFixRawAccM]). */
+    private fun originFixAccuracyM(s: MapUiState): Double? =
+        listOfNotNull(s.myAccuracyM?.toDouble(), lastFixRawAccM).maxOrNull()
     private var mapCenter: LatLng? = null
     private var locationJob: Job? = null
 
@@ -597,6 +612,8 @@ class MapViewModel @Inject constructor(
         override var destination: LatLng?
             get() = this@MapViewModel.destination
             set(v) { this@MapViewModel.destination = v }
+        override val routeOriginAccuracyM: Double? get() = this@MapViewModel.routeOriginAccM
+        override fun liveOriginAccuracyM(s: MapUiState): Double? = this@MapViewModel.originFixAccuracyM(s)
         override var controlsBox: DoubleArray?
             get() = this@MapViewModel.controlsBox
             set(v) { this@MapViewModel.controlsBox = v }
@@ -1339,6 +1356,7 @@ class MapViewModel @Inject constructor(
                     _state.value.let { s -> !s.navigating && s.selected == null && !s.directionsOpen && s.results.isEmpty() }
                 startAwaitsFix = false
                 FixAge.set(here, loc.elapsedRealtimeNanos)
+                lastFixRawAccM = if (loc.hasAccuracy()) loc.accuracy.toDouble() else null
                 _state.update {
                     it.copy(
                         myLocation = here, myBearing = bearing, mySpeed = speed,
@@ -7542,6 +7560,14 @@ class MapViewModel @Inject constructor(
         val origin = (if (s.directionsReversed) place else fromPoint) ?: return
         val dest = (if (s.directionsReversed) fromPoint else place) ?: return
         destination = dest
+        // A route from the live location keeps how good that fix was: a drive started on a route
+        // planned from a poor fix waits for a good one before it speaks (PoorStart).
+        routeOriginAccM = when {
+            s.directionsReversed || s.directionsOrigin != null -> null
+            app.vela.ui.SimLocation.point.value != null -> null
+            s.myLocationStale -> Double.POSITIVE_INFINITY
+            else -> originFixAccuracyM(s)
+        }
         // A Google place is asked for as the place, so the route ends at its entrance point
         // (DestinationPlaces); reroutes and rechecks to the same point ask the same way.
         (if (s.directionsReversed) s.directionsOrigin else s.selected)?.let { p ->
