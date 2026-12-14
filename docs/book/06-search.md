@@ -584,12 +584,29 @@ With Settings > Privacy > "Use Vela without Google" on, the data source never ca
   answered alone because one was near the view, the city was missing. A Photon row that Vela's
   data also has shows as Vela's row, which carries hours and a phone number, in Photon's place.
   The far rows stay in the list and off the map's frame ([SPEC 5.6](../../SPEC.md#without-google)).
+- When Photon's first hit is named exactly as typed, is a city, a town, a village, a state, a
+  country, an island or another area by its OpenStreetMap tag, and lies farther from the view's
+  center than the view is tall or 40 km (`openFarNameKm`), whichever is more, it opens on its own
+  (`OpenFarName`), with the list behind it, as Google Maps opens a city typed by name. "Berlin"
+  searched near Munich opens Berlin's sheet with the map over Berlin. Listed, the city led the
+  rows, but the camera framed the rows near the view and the map stayed on Munich. A chain such
+  as "REWE" still lists: Photon's first hit is one of its shops, and Vela has branches near the
+  view. A name that one of Vela's own places near the view carries exactly also lists. A
+  landmark that is not an area lists close in. `openFarNameAlone` set to 0 lists such a search.
+- An area that opens on its own, close in or over a wide view, is framed whole
+  (`OpenFarName.frame`). Photon's box for it is fitted in the strip the place sheet leaves under
+  the search bar, and the camera aims north of the box's middle by half the bar's height, since
+  the sheet's camera inset centers the camera above the strip's middle. Berlin frames at zoom 8.3
+  on a 411 by 891 dp screen, the whole city in view. A place with no box, or with a box far wider
+  than its kind (a country with overseas parts), takes its kind's zoom: 5 for a country down to
+  13.5 for a village ([SPEC 5.6](../../SPEC.md#without-google)).
 - `openNameLead` set to 0 puts back the old order: Photon after Vela's data, a name Vela's data
   finds near the view (within the view's height of its center, 3 to 25 km) answered from it
   alone, and Vela's rows first.
 - Over a view taller than `GOOGLE_FREE_WIDE_M` (50 km), a name search puts Photon's rows first,
   keeps at most five of Vela's rows that carry every typed word, and opens the top hit when its
-  name is exactly what was typed. "Eiffel tower" from a world view goes to Paris.
+  name is exactly what was typed, an area framed whole as above. "Eiffel tower" from a world view
+  goes to Paris.
 - "More results", the nearby pass, other locations and the ambient merge do nothing.
 
 Photon knows names and addresses, not categories. Categories come from Vela's data.

@@ -816,14 +816,16 @@ Each says what a check would look at. Take one off the list when it has been see
 - A chain's branches near the map ahead of the far ones Google adds to the suggestions (SPEC 5.6,
   `SuggestNearFirst`): checked by `SearchSpotCheckTest` only. On a phone behind a VPN, and in the
   car's search.
-- A name search without Google asking Photon beside Vela's own places, and Photon's first hit and
-  its hits named as typed leading the list (#1151, SPEC 5.6, Without Google, dial `openNameLead`):
-  unit tests, and on an emulator near Munich with Photon not answering (Vela's own data in 1.4 s,
-  the list after the 4 s Photon took to fail) and with a Photon-shaped reply served from the desk
-  (the city first in the list; the camera frames the rows near the view, as for a chain's far
-  branches). Not yet seen with Photon answering, on a phone with Google off: "Berlin" typed in
-  another German city listing the city first, a chain ("REWE") listing its near branches first, a
-  local business typed by its name, and how long the list takes.
+- A name search without Google asking Photon beside Vela's own places, Photon's first hit and its
+  hits named as typed leading the list (#1151, SPEC 5.6, Without Google, dial `openNameLead`), and
+  a far city named as typed opening on its own, framed whole (`OpenFarName`, dials
+  `openFarNameAlone` and `openFarNameKm`): unit tests, and on an API 34 emulator near Munich with
+  Photon answering: "Berlin" opened Berlin's sheet with the whole city framed at zoom 8.3, "REWE"
+  listed its near branches, and with `openFarNameAlone` at 0 "Berlin" listed with the city first
+  and the map on Munich. The list waited 4 to 11 s for Vela's own places archive, streamed, while
+  Photon took under 3 s. Not yet seen on a phone with Google off: a local business typed by its
+  name, a town under 40 km from the view, a state or a country typed by name, an area opened over a
+  wide view, the framing in landscape, and a city with no box (its kind's zoom).
 
 #### Transit
 

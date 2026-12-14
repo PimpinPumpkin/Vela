@@ -6707,7 +6707,8 @@ when the feature ids match. Two requests at most.
   `MapMarker.areaZoom` for the results fit; issue #752): the keyless search answers a country, a
   state, a county, a city or a postal code with no bounds, so an entry with no category and no
   rating and no address at all is a country or a state (6.5), one whose address is only its
-  region is a city or a county (11.5), and "Postal code" is 13. Anything else is a place.
+  region is a city or a county (11.5), and "Postal code" is 13. Anything else is a place. An area
+  that a search without Google opens on its own is framed by its box instead (Without Google).
 - A result pin tapped on the map keeps the zoom, as in Google Maps, unless Settings > Search >
   "Zoom in on a tapped result" is on (`ResultTapZoom`, pref `result_tap_zoom`, off). The map pans only until
   the pin's point is inside `ResultCamera.clearBox`: `SIDE_DP` (32 dp) in from the sides and the
@@ -6860,9 +6861,35 @@ when the feature ids match. Two requests at most.
   own data finds within the view span of the view's center (at least `GOOGLE_FREE_NEAR_M`, 3 km,
   and at most `GOOGLE_FREE_NEAR_CAP_M`, 25 km) is answered by them alone, and Vela's own places
   lead the list.
+- Close in, Photon's first hit opens on its own, with the list behind it as over a wide view
+  (below), when it is named as typed (`PlaceNames` equal), is a settlement or an area by its
+  OpenStreetMap tag, and lies farther from the view's center than the view's height or
+  `openFarNameKm` (40 km), whichever is more, and none of Vela's own places named as typed lies
+  that near (`OpenFarName`). A settlement or an area is `place=` city, town, village,
+  municipality, county, state, province, region, country, island or archipelago, or
+  `boundary=administrative` that Photon types as a city, a county, a state or a country (Photon's
+  `osm_key`, `osm_value` and `type`, carried on `Place.osmKind`). "Berlin" searched near Munich
+  opens Berlin's sheet over Berlin. A chain ("REWE") has a shop as Photon's first hit and
+  branches of Vela's own near the view, so it lists. Nearer than 40 km the list's camera frames
+  the hit anyway (`ResultsFit.NEAR_M`). A landmark that is not an area (a tower, a museum) lists
+  close in. Switch `openFarNameAlone` (on); off, such a search lists, and an area opened on its
+  own over a wide view opens as any place.
+- An area that opens on its own, close in or over a wide view, is framed whole
+  (`OpenFarName.frame`, through `selectPlace`'s `frame`). Photon's `extent` (its box) is fitted in
+  the strip the place sheet leaves: the screen's width, and the 44% of its height the sheet's
+  camera inset leaves (`SHEET_SHARE`, 56%) less `TOP_CHROME_DP` (114 dp, the status bar and the
+  search bar), `MARGIN_DP` (16 dp) kept free all round; in landscape 44% of the width beside the
+  panel, under `TOP_CHROME_LAND_DP` (80 dp). The camera aims half the search bar's height north of
+  the box's middle, so the box sits in the strip under the bar. Without an extent, or with one more
+  than `OVERSIZE_ZOOMS` (3.5) levels wider than its kind's zoom (a country's overseas parts), the
+  place's point takes its kind's zoom: country 5, state, province or region 7, county 9, city 11,
+  town 12.5, village or municipality 13.5; an island has no kind's zoom and opens as any place
+  without an extent. Zooms are held to 3 to 16. On the API 34 emulator (411 by 891 dp) Berlin's box
+  frames at zoom 8.3, the whole city between the search bar and the sheet. `Place.areaZoom` is
+  unchanged, so a Photon area in a list, and the list's camera, keep their old zoom.
 - Over a view wider than `GOOGLE_FREE_WIDE_M` (50 km) a name search leads with the geocoder's
   ranking and keeps at most five own hits, only those carrying every typed word. A top hit
-  named exactly as typed opens on its own.
+  named exactly as typed opens on its own, an area framed whole as above.
 - Photon is asked in English when it does not speak the UI language. A Photon hit with a name
   and a kind (not a bare house or street) takes that name, its kind the category.
 
@@ -12483,6 +12510,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `offlineJoinRegions` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with several downloaded regions on screen, the map draws them together through the file-tile hook and joins the tiles across a border (7.2, Basemap, offline); 0 mounts one region at a time |
 | `offLineRecheckM` | 300 | 100 to 1500 | remote+adb | `RecheckDials.kt` | a route off Google's line still re-checks this near the end while its fast heal lasts |
 | `onewayTwins` | 1 | switch, above 0 | adb-only | `VelaMapView.kt` | one-way roads drawn on a twin layer; 0 for the single layer |
+| `openFarNameAlone` | 1 | switch | remote+adb | `OpenFarName.kt` | without Google, close in, Photon's first hit opens on its own when it is named as typed, is a settlement or an area, and is far from the view, and an area opened on its own, close in or over a wide view, is framed whole by its box or its kind (5.6, Without Google); 0 lists it, and a wide view's area opens as any place |
+| `openFarNameKm` | 40 (`OpenFarName.MIN_KM`) | 0 to 2000 | remote+adb | `OpenFarName.kt` | the least distance from the view's center at which `openFarNameAlone` opens a hit, and within which one of Vela's own places named as typed keeps the list; the view's height counts when it is more (5.6) |
 | `openGenericBlockTop` | 3 | 0 to 50 | remote+adb | `VelaMapView.kt` | a generic place (default, health) keeps its icon only in its block's top this many (5.3) |
 | `openGenericHideRank` | 120 (`GENERIC_HIDE_RANK`) | 10 to 1000 | remote+adb | `VelaMapView.kt` | a generic place ranked past this in its 400 m cell is not drawn |
 | `openGenericMinProminence` | 4 | 0 to 15 | remote+adb | `VelaMapView.kt` | a generic place this prominent is exempt from both generic rules |

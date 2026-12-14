@@ -82,8 +82,15 @@ object PhotonGeocoder {
                 address = listOfNotNull(if (named) streetLine else primary, locality, if (named) p.country else null)
                     .joinToString(", "),
                 distanceMeters = near?.distanceTo(loc),
+                osmKind = app.vela.core.model.OsmKind(p.osm_key, p.osm_value, p.type, extentOf(p.extent)),
             )
         }
+    }
+
+    /** Photon's `extent`, `[west, north, east, south]`, as bounds; null when absent or malformed. */
+    private fun extentOf(e: List<Double>?): app.vela.core.model.LatLngBounds? {
+        if (e == null || e.size != 4 || e.any { !it.isFinite() } || e[3] > e[1]) return null
+        return app.vela.core.model.LatLngBounds(south = e[3], west = e[0], north = e[1], east = e[2])
     }
 
     @Serializable
@@ -107,6 +114,10 @@ object PhotonGeocoder {
         val osm_id: Long? = null,
         val osm_key: String? = null,
         val osm_value: String? = null,
+        /** Photon's own kind for the hit: house, street, locality, district, city, county, state, country or other. */
+        val type: String? = null,
+        /** An area's box: west, north, east, south. */
+        val extent: List<Double>? = null,
         val country: String? = null,
     )
 }

@@ -3405,7 +3405,10 @@ class MapViewModel @Inject constructor(
                         (localAddrs + addressFirst(geocoded, res.places, near, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
                     } else landmarkTop?.let { top ->
                         val s = _state.value
-                        if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top)
+                        // A city, a state or a country is framed whole, as Google flies to it (OpenFarName.frame).
+                        val cfg = appContext.resources.configuration
+                        val frame = app.vela.core.search.OpenFarName.let { f -> f.frame(top, f.on(), cfg.screenWidthDp.toDouble(), cfg.screenHeightDp.toDouble()) }
+                        if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top, frame = frame)
                     }
                 } else {
                     // The Open now default found nothing open (#1027): the plain search instead, with
@@ -3482,7 +3485,8 @@ class MapViewModel @Inject constructor(
     /** The open search ([MapDataSource.searchOpen], Photon) beside Vela's own places data: a search
      *  with Google off, and one Google refuses (SPEC 5.6). Photon is waited for only as long as
      *  `openSearchWaitMs` allows (`OpenSearchWait`). [onLandmark] gets a top hit named exactly as
-     *  typed over a wide view, which opens on its own. */
+     *  typed over a wide view, or a far city named as typed close in (`OpenFarName`), which opens
+     *  on its own. */
     private suspend fun openSearch(q: String, near: LatLng?, viewSpanM: Double?, isAddress: Boolean, onLandmark: (Place) -> Unit): app.vela.core.model.SearchResult = kotlinx.coroutines.coroutineScope {
         // Without Google the online answer is Photon (OSM names and addresses, no
         // categories), so the downloaded places the map draws (Overture, AllThePlaces,
@@ -3540,7 +3544,18 @@ class MapViewModel @Inject constructor(
         }
         // Close in: Photon's first hit and its hits named as typed, then Vela's own places, then
         // Photon's other hits (OpenSearchMerge). A kind of place keeps Vela's own places first.
-        app.vela.core.model.SearchResult(q, app.vela.core.search.OpenSearchMerge.close(q, inArea, local, nameLeads && !category))
+        val merged = app.vela.core.search.OpenSearchMerge.close(q, inArea, local, nameLeads && !category)
+        // A city named as typed, far from the view, opens on its own as over a wide view
+        // (OpenFarName, dial `openFarNameAlone`, issue #1151): listed, the camera framed the rows
+        // near the view. The lead row is that hit, or Vela's own copy of it.
+        val far = if (category) null else app.vela.core.search.OpenFarName.let { f ->
+            f.alone(q, inArea, local, near, viewSpanM, f.on(), f.minKm())
+        }
+        if (far != null) {
+            android.util.Log.i("VelaSearch", "without google: the open geocoder's first hit is a far place named as typed; it opens on its own")
+            onLandmark(if (nameLeads) merged.first().let { if (it.osmKind == null) it.copy(osmKind = far.osmKind) else it } else far)
+        }
+        app.vela.core.model.SearchResult(q, merged)
     }
 
     /** Search without Google: Vela's own places (downloaded, or streamed where nothing is) and the
@@ -4038,8 +4053,10 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** Open [p]. [lookup] false opens it as it is, asking nothing about it (Home and Work). */
-    fun selectPlace(p: Place, lookup: Boolean = true) {
+    /** Open [p]. [lookup] false opens it as it is, asking nothing about it (Home and Work). [frame]
+     *  aims the camera there in place of [p]'s point and `Place.areaZoom` (an area a search opens
+     *  on its own, `OpenFarName.frame`). */
+    fun selectPlace(p: Place, lookup: Boolean = true, frame: app.vela.core.search.OpenFarName.Frame? = null) {
         // A custom map's planned route, picked from the list: its line's own sheet.
         if (p.id.startsWith(ROUTE_ROW_ID)) {
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
@@ -4090,7 +4107,7 @@ class MapViewModel @Inject constructor(
                 // The sheet's distance is from the user while the fix is live (ShownDistance): a map
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
-                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = p.location, centerZoom = p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                 placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place

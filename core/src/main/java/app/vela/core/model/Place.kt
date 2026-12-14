@@ -97,7 +97,16 @@ data class Place(
      *  point itself is on the road (`NavEngine.withArrivalSide`). Never saved. */
     @kotlinx.serialization.Transient
     val addressAt: LatLng? = null,
+    /** An open search hit's OpenStreetMap kind as Photon gives it (`app.vela.core.search.OpenFarName`).
+     *  Null for places from other sources. Never saved. */
+    @kotlinx.serialization.Transient
+    val osmKind: OsmKind? = null,
 )
+
+/** A Photon hit's main OpenStreetMap tag, [key]=[value] (`place=city`, `boundary=administrative`,
+ *  `shop=supermarket`), Photon's own [type] for it (`city`, `state`, `house`, `street`), and the
+ *  box Photon gives for an area ([extent]; null for a point). */
+data class OsmKind(val key: String?, val value: String?, val type: String?, val extent: LatLngBounds? = null)
 
 /** A bike-share station's counts as the service gave them at [atMs] (wall clock, ms). [docks] is
  *  null when the feed gives no free-dock count. */
