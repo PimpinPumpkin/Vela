@@ -179,7 +179,10 @@ other way. Back reverses it, and a right-to-left language mirrors it.
 Map sheets go through `SheetTransition`, 250 ms up and 200 ms down. It keeps a snapshot of the
 outgoing sheet until the slide ends, because the state that sheet showed is already cleared.
 Each kind of sheet has one stable key (`BottomOverlay`), so place details that arrive late do
-not replay the entrance. A canceled back swipe returns the sheet and changes nothing.
+not replay the entrance. The animation is handed that key and nothing else, and one snapshot per
+key is held beside it (`HeldSnapshots`) until the sheet has gone. Handed the whole screen state,
+it kept every state it ever saw, and with them every route that had been dismissed. A canceled
+back swipe returns the sheet and changes nothing.
 
 The step list keeps its own animation, shared with the navigation bar. When browsing and
 navigation swap, the top controls fade and slide (`NavigationChromeTransition`). The map and

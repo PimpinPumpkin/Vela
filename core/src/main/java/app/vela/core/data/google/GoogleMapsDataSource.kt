@@ -201,8 +201,9 @@ class GoogleMapsDataSource @Inject constructor(
         val edges: kotlinx.coroutines.Deferred<List<app.vela.core.data.ValhallaRouter.Edge>?>?,
         val edgesFor: List<LatLng>?,
     )
-    private val altBases = object : LinkedHashMap<List<LatLng>, AltBase>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<LatLng>, AltBase>?) = size > ALT_BASES_KEPT
+    /** Keyed by [lineKey] of the alternate's line, so a kept answer does not hold that line. */
+    private val altBases = object : LinkedHashMap<Long, AltBase>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, AltBase>?) = size > ALT_BASES_KEPT
     }
 
     /** One result page: [offset] rows in, over a [viewport]-centered window [spanMeters] tall. A
@@ -1796,7 +1797,7 @@ class GoogleMapsDataSource @Inject constructor(
                 // Picked, each is built on its own line against this answer's open routes (pickedOnLine).
                 if (mode == TravelMode.DRIVE && googleAlts.isNotEmpty()) synchronized(altBases) {
                     val base = AltBase(open, openEdgesD, openLine)
-                    googleAlts.forEach { altBases[it.polyline] = base }
+                    googleAlts.forEach { altBases[lineKey(it.polyline)] = base }
                 }
                 // Rank by live in-traffic ETA so the FASTEST-right-now route leads (Google-style), sorting by
                 // the EXACT value the picker shows (`durationInTrafficSeconds ?: durationSeconds`, RouteOption)
@@ -2661,7 +2662,7 @@ class GoogleMapsDataSource @Inject constructor(
         g: Route, origin: LatLng, destination: LatLng, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean,
         departBearingDeg: Double?, urgent: Boolean,
     ): Route? {
-        val kept = synchronized(altBases) { altBases[g.polyline] }
+        val kept = synchronized(altBases) { altBases[lineKey(g.polyline)] }
         val open = kept?.open?.takeIf { it.isNotEmpty() } ?: runCatching {
             if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.route(
                 http, origin, destination, TravelMode.DRIVE, avoidTolls, avoidHighways, avoidFerries,
@@ -3109,11 +3110,24 @@ class GoogleMapsDataSource @Inject constructor(
          *  nothing (googleAlone): a planning fetch, and a reroute within what is left of its budget. */
         const val LINE_NAME_WAIT_MS = 4_000L
         const val LINE_NAME_WAIT_URGENT_MS = 1_500L
-        /** Answers whose open routes are kept for building a picked Google alternate (pickedOnLine). */
-        const val ALT_BASES_KEPT = 24
+        /** Answers whose open routes are kept for building a picked Google alternate (pickedOnLine):
+         *  a plan and its no-toll answer, or a drive's latest re-checks. Each holds the answer's
+         *  open routes and road pieces, a few MB on a long trip; an older answer is asked again. */
+        const val ALT_BASES_KEPT = 4
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings
         // cover the usual sidewalk+setback distance; each ring probes both perpendiculars → 4 probes.
         val STREET_PROBE_RADII_M = doubleArrayOf(24.0, 40.0)
     }
+}
+
+/** [line]'s points folded into 64 bits, the key a kept answer is found by
+ *  (`GoogleMapsDataSource.altBases`): the same line gives the same key. */
+internal fun lineKey(line: List<LatLng>): Long {
+    var h = 1125899906842597L
+    for (p in line) {
+        h = 31 * h + java.lang.Double.doubleToLongBits(p.lat)
+        h = 31 * h + java.lang.Double.doubleToLongBits(p.lng)
+    }
+    return 31 * h + line.size
 }

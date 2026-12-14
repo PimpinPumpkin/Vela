@@ -1087,6 +1087,11 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Data, releases and settings
 
+- Dismissed routes are no longer kept by the sheet and top-bar animations (#1156, SPEC 10.4,
+  Page transitions), and picked alternates keep the open routes of the last 4 answers, not 24.
+  Checked on an emulator over eight long plans from Davis. To check on a phone: sheets slide in
+  and out with their content, a back swipe on a sheet, and the Java heap after several long
+  plans.
 - The places bake's one row per business (#742) and single-supplier rule (#914, SPEC 5.2) are in
   the archives baked in December: not looked at on a phone. The corrections list
   (`tools/places-corrections.csv`) is empty.

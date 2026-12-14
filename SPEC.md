@@ -1854,7 +1854,10 @@ answer (`NavSession.driveable`). In a car it is built the way the top route is
 the route is Google's line (`GOOGLE_HYBRID`) with the open router's steps where the two share
 the road, each stretch where they part matched or named from the tiles, lanes, exit numbers and
 Google's own exits as on the top route. The open route is the one of the answer that offered
-the alternate (kept for the last `ALT_BASES_KEPT`, 24, answers, by the alternate's line) that
+the alternate (kept for the last `ALT_BASES_KEPT`, 4, answers, by a 64-bit key of the
+alternate's line, `lineKey`, not the line itself: a plan and its no-toll answer, or a drive's
+latest re-checks; after eight long plans from Davis, 24 answers kept by their lines held 14 MB
+and 4 by key hold under 1 MB) that
 keeps to it furthest; with that answer gone the open router is asked again from the origin,
 with the reroute's heading. The road pieces asked for under the answer's first open route check
 its names when that route is the base, and `Route.made` ends `picked`. A reroute names with
@@ -11184,6 +11187,10 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
   (`BottomOverlayFrame`) until its exit ends. Content slides up over 250 ms and down over 200 ms,
   by its measured height. A detail fetch or a place change under the same key does not replay
   the entrance.
+- `AnimatedContent` in both transitions is given the key alone (the overlay, or `navigating`),
+  and `HeldSnapshots` keeps the last snapshot per key until that key's content has left. Given
+  the whole state, it keeps every state handed to it under one key: eight long plans from Davis
+  left 132 states and 39 dismissed routes in it, 18 MB.
 - `STEPS`, `SHAPES` and `NONE` do not slide, and `STEPS` to or from `NAV_CONTROLS` is not
   animated here. The nav bar and the step list share one height animation in `StepsSheet`, whose
   back handler finishes the close animation before clearing the state.

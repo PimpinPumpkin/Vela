@@ -13,19 +13,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.vela.ui.HeldSnapshots
 import app.vela.ui.PageTransitions
 
 /** Animate chrome only; MapView and the guidance session remain live across mode changes. */
 @Composable
 internal fun NavigationChromeTransition(state: MapUiState, content: @Composable BoxScope.(MapUiState) -> Unit) {
     val motion = PageTransitions.enabled.value
+    val navigating = state.navigating
+    val latestNavigating by rememberUpdatedState(navigating)
+    // The animation is keyed by the mode alone; the chrome on its way out draws the last state of
+    // its own mode (HeldSnapshots says why).
+    val held = remember { HeldSnapshots<Boolean, MapUiState>() }
+    held.put(navigating, state)
     AnimatedContent(
-        targetState = state,
-        contentKey = { it.navigating },
+        targetState = navigating,
         modifier = Modifier.fillMaxSize(),
         transitionSpec = {
             val enter = if (motion) fadeIn(tween(220)) + slideInVertically(tween(220)) { -it / 12 } else EnterTransition.None
@@ -33,8 +43,10 @@ internal fun NavigationChromeTransition(state: MapUiState, content: @Composable 
             (enter togetherWith exit).using(sizeTransform = null)
         },
         label = "navigation chrome",
-    ) { snapshot ->
-        val interaction = if (snapshot.navigating == state.navigating) Modifier else Modifier
+    ) { shownMode ->
+        val snapshot = if (shownMode == navigating) state else held[shownMode] ?: state
+        DisposableEffect(shownMode) { onDispose { held.left(shownMode, latestNavigating) } }
+        val interaction = if (shownMode == navigating) Modifier else Modifier
             .clearAndSetSemantics { }
             .pointerInput(Unit) {
                 awaitPointerEventScope {

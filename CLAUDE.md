@@ -519,6 +519,9 @@ signed file the app fetches at launch (SPEC 11).
 - `adb shell input text` flips the app into keyboard mode. Type test input by tapping keys.
 - A `LaunchedEffect` keyed on a tick fires on first composition too. A sheet that takes a
   tick remembers the value it mounted with.
+- `AnimatedContent` keeps every target it is handed under one content key until that key
+  leaves. Give it a small key, never `MapUiState`, and hold the snapshots beside it
+  (`HeldSnapshots`), or every dismissed route stays in memory.
 - A drag list keeps one modifier chain and varies the values. Changing the chain when the
   drag starts kills the gesture.
 - An `IconButton` is 48 dp at least, whatever `Modifier.size` says.
