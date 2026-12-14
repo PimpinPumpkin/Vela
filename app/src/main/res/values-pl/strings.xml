@@ -1849,4 +1849,6 @@
     <string name="car_all_time_row_toast">Wybierz „Zezwalaj zawsze” na swoim telefonie</string>
     <string name="settings_zoom_to_turn_yaw_hint">Mapa obraca się też w stronę odległego zakrętu, przez co strzałka nie jest już skierowana prosto w górę.</string>
     <string name="drive_options_avoiding">Unikanie: %1$s</string>
+    <string name="settings_region_updates_metered_wifi">Uwzględnij sieci Wi-Fi z limitem danych</string>
+    <string name="settings_region_updates_metered_wifi_hint">Dokonaj również aktualizacji w przypadku sieci Wi-Fi oznaczonych jako taryfowe, np. hotspotów w telefonie.</string>
 </resources>
