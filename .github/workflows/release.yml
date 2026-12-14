@@ -8,7 +8,8 @@ name: Release now
 # It builds nothing itself. The nightly is cut by dispatching ci.yml, because the version comes
 # from ci.yml's own run counter and another workflow's counter would start at 1. The promotion is
 # promote-stable.yml, called with the tag this run cut, so the build that becomes stable is the
-# one made from the commit this run started on. Done by hand as two dispatches, a promotion sent
+# one made from the commit this run started on. The nightly is published to the nightly
+# repository and the stable here (scripts/app-release.sh). Done by hand as two dispatches, a promotion sent
 # before the new nightly existed promoted the previous day's build.
 #
 # `sha`, when given, must be main's head: the run stops if main has moved since the release was
@@ -67,15 +68,22 @@ jobs:
         id: cut
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_REPOS_TOKEN: ${{ secrets.RELEASE_REPOS_TOKEN }}
         run: |
           set -euo pipefail
-          # The newest app tag, when it sits on this commit. App tags only (v0.*): the repo also
-          # tags its data releases.
+          # The newest nightly, when it was built from this commit: the latest release in the
+          # nightly repository, whose notes name the commit (scripts/app-release.sh). Else the
+          # newest app tag here when it sits on this commit, a nightly cut before the move or a
+          # stable. App tags only (v0.*): the repo also tags its data releases.
           at_head() {
+            local line t
+            line="$(bash scripts/app-release.sh last-nightly)"
+            t="$(printf '%s\n' "$line" | cut -f1)"
+            if [ -n "$t" ] && [ "$(printf '%s\n' "$line" | cut -s -f2)" = "$GITHUB_SHA" ]; then echo "$t"; return 0; fi
             git fetch -q --tags --force origin
-            local t
-            t="$(git tag -l 'v0.[0-9]*' --sort=-v:refname | head -n1)"
+            t="$(git tag -l 'v0.[0-9]*' --sort=-v:refname | sed -n 1p)"
             if [ -n "$t" ] && [ "$(git rev-parse "${t}^{commit}")" = "$GITHUB_SHA" ]; then echo "$t"; fi
+            return 0
           }
           TAG="$(at_head)"
           if [ -n "$TAG" ]; then
@@ -105,6 +113,8 @@ jobs:
     if: inputs.channel == 'stable'
     needs: cut
     uses: ./.github/workflows/promote-stable.yml
+    # RELEASE_REPOS_TOKEN, for reading the nightly repository.
+    secrets: inherit
     with:
       tag: ${{ needs.cut.outputs.tag }}
       whats_new: ${{ inputs.whats_new }}

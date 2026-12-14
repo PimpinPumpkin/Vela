@@ -84,10 +84,15 @@ object WhatsNew {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, BuildConfig.VERSION_NAME).apply()
     }
 
-    /** The release page for this build: the version tag, or the rolling canary release. */
+    /** The page of the release whose notes were fetched, as GitHub names it. */
+    @Volatile private var fetchedPage: String? = null
+
+    /** The release page for this build: the one the notes came from, else the version tag or the
+     *  rolling canary release in the main repository. */
     fun releaseUrl(): String =
-        if (BuildConfig.VERSION_NAME.endsWith("-canary")) app.vela.core.config.VelaLinks.repo() + "/releases/tag/canary"
-        else app.vela.core.config.VelaLinks.repo() + "/releases/tag/v${BuildConfig.VERSION_NAME}"
+        fetchedPage
+            ?: if (BuildConfig.VERSION_NAME.endsWith("-canary")) app.vela.core.config.VelaLinks.repo() + "/releases/tag/canary"
+            else app.vela.core.config.VelaLinks.repo() + "/releases/tag/v${BuildConfig.VERSION_NAME}"
 
     fun openRelease(context: Context) {
         try {
@@ -97,15 +102,27 @@ object WhatsNew {
         }
     }
 
-    private fun fetchNotes(): String? = runCatching {
-        val tag = if (BuildConfig.VERSION_NAME.endsWith("-canary")) "canary" else "v${BuildConfig.VERSION_NAME}"
-        val req = Request.Builder()
-            .url(app.vela.core.config.VelaLinks.api("/releases/tags/$tag"))
-            .header("Accept", "application/vnd.github+json")
-            .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@runCatching null
-            org.json.JSONObject(resp.body?.string().orEmpty()).optString("body", "").takeIf { it.isNotBlank() }
+    /** This build's notes. A canary build reads the canary repository's rolling release, then the
+     *  one in the main repository. Any other build reads its tag in the main repository first, where
+     *  a stable's notes lead with What's new, then in the nightly repository. */
+    private fun fetchNotes(): String? {
+        val links = app.vela.core.config.VelaLinks
+        val urls = if (BuildConfig.VERSION_NAME.endsWith("-canary")) {
+            listOf(links.apiCanary("/releases/tags/canary"), links.api("/releases/tags/canary"))
+        } else {
+            val tag = "v${BuildConfig.VERSION_NAME}"
+            listOf(links.api("/releases/tags/$tag"), links.apiNightly("/releases/tags/$tag"))
         }
-    }.getOrNull()
+        return urls.firstNotNullOfOrNull { url ->
+            runCatching {
+                val req = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
+                http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    val o = org.json.JSONObject(resp.body?.string().orEmpty())
+                    app.vela.update.notesOf(o).takeIf { it.isNotBlank() }
+                        ?.also { fetchedPage = o.optString("html_url").takeIf { u -> u.startsWith("https://") } }
+                }
+            }.getOrNull()
+        }
+    }
 }

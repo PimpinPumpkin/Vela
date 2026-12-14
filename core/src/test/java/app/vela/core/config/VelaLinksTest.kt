@@ -55,6 +55,25 @@ class VelaLinksTest {
         assertEquals("https://example.org/obf.json", VelaLinks.obfManifest())
     }
 
+    @Test fun `the nightly and canary repositories have their own links`() {
+        assertEquals("https://api.github.com/repos/PimpinPumpkin/vela-nightly/releases/latest", VelaLinks.apiNightly("/releases/latest"))
+        assertEquals("https://api.github.com/repos/PimpinPumpkin/vela-canary/releases/tags/canary", VelaLinks.apiCanary("/releases/tags/canary"))
+        // Pushing the main repository's API moves neither.
+        VelaLinks.overrides = mapOf(VelaLinks.API to "https://api.github.com/repos/NewName/Vela")
+        assertEquals("https://api.github.com/repos/PimpinPumpkin/vela-nightly/releases/latest", VelaLinks.apiNightly("/releases/latest"))
+        VelaLinks.overrides = mapOf(VelaLinks.API_CANARY to "https://api.github.com/repos/NewName/canary/")
+        assertEquals("https://api.github.com/repos/NewName/canary/releases/tags/canary", VelaLinks.apiCanary("/releases/tags/canary"))
+    }
+
+    @Test fun `a bundle that pushes the release repositories' links is accepted`() {
+        val c = CalibrationStore.parseBundle(
+            """{"version": 99, "links": {"apiNightly": "https://api.github.com/repos/X/n", "apiCanary": "https://api.github.com/repos/X/c"}}""",
+        )!!
+        assertEquals(mapOf("apiNightly" to "https://api.github.com/repos/X/n", "apiCanary" to "https://api.github.com/repos/X/c"), c.links)
+        assertTrue(VelaLinks.acceptable(c.links))
+        assertTrue(CalibrationStore.isAllowed(c))
+    }
+
     @Test fun `a bundle may push https links under known names only`() {
         assertTrue(VelaLinks.acceptable(mapOf(VelaLinks.SITE to "https://vela.example")))
         assertFalse(VelaLinks.acceptable(mapOf(VelaLinks.SITE to "http://vela.example")))

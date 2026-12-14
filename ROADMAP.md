@@ -1103,6 +1103,15 @@ Each says what a check would look at. Take one off the list when it has been see
   To check on the first one: no new item in a follower's feed, the tag on the pushed commit,
   canary still near the top of the releases page, `target_commitish` the pushed commit, no
   fallback warning in the run, and the in-app updater offering the build.
+- Nightly and canary releases in their own repositories (discussion #1136, SPEC 15, Channels and
+  Moving the channels out): built and tested against a stand-in for `gh` and in dry runs, never
+  run for real. To check: the first canary push makes the README and the `canary` release in
+  `vela-canary` and still updates the one here; the first nightly makes the README and `v0.5.<run>`
+  in `vela-nightly`, marked Latest, its notes ending in `commit:`, and no release here; the
+  F-Droid index then offers that nightly; the first Monday promotion makes one release here on
+  the nightly's commit with its five files and no `commit:` line; an older build on nightly is
+  offered that stable, and a build from it is offered the next nightly; an older canary build is
+  offered the next canary push. Then set `CANARY_IN_MAIN` to `false`.
 - Blind travel in a tunnel holds short of where the engine says the turn (#745, SPEC 4.6,
   Tunnels; dial `tunnelHoldScaled`). Unit-tested on a desk route at 4 to 30 m/s. To check: a
   drive through a tunnel with a turn soon after its end says nothing of the turn until a fix

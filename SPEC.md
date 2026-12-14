@@ -12397,9 +12397,10 @@ Locally: `./gradlew :core:testDebugUnitTest --tests '*GoogleHealthProbeTest' -Dv
 ### 11.4 The project's own links
 
 Every address the app has of its own project is in `core/config/VelaLinks`: the repository,
-its API, the download releases, the raw files on main, the website (`site`, velamaps.org), the
-GitHub Pages address (`pages`, where the map fonts, the F-Droid repository and the docs live)
-and the donate page, and the files derived from them (the settings file, each data manifest,
+its API (`api`), the APIs of the nightly and canary repositories (`apiNightly`, `apiCanary`;
+section 15, Channels), the download releases, the raw files on main, the website (`site`,
+velamaps.org), the GitHub Pages address (`pages`, where the map fonts, the F-Droid repository
+and the docs live) and the donate page, and the files derived from them (the settings file, each data manifest,
 the world basemap, the map fonts, the speech models, the UK fuel file, the painted roads, and
 the Android Auto guide on the docs site, `androidAutoGuide`, and the guide to Google's developer
 verification, `keepUpdatingGuide`).
@@ -12408,9 +12409,12 @@ touching what installed apps fetch. Settings > About offers both the website and
 repository, each through its own key, so either host can go away without the other door
 closing. Nothing else in the code holds
 one of these as a literal. A signed bundle's `links` object replaces any of them by name:
-pushing `releases` alone moves every file under it, pushing one key moves that one. Only https
-links under known names are accepted; anything else rejects the bundle. A build's own link
-(`-PobfManifestUrl=` for a local server) wins over the default and loses to a pushed one.
+pushing `releases` alone moves every file under it, pushing one key moves that one. Pushing
+`api` moves neither `apiNightly` nor `apiCanary`. Only https links under known names are
+accepted; anything else rejects the bundle. So a key is pushed only once no build without it is
+in use: a build from before `apiNightly` and `apiCanary` rejects a bundle that names either, and
+keeps its last accepted one. A build's own link (`-PobfManifestUrl=` for a local server) wins
+over the default and loses to a pushed one.
 
 The settings file is asked for where the last bundle said it lives, then where the build was
 compiled to look, then at the website's copy (`calibrationMirror`, pushed then compiled; the
@@ -13114,48 +13118,116 @@ and in `location-guard.yml`.
   every module, targetSdk 35, minSdk 26, a version catalog, R8 in the `release` build type. The
   root `build.gradle.kts` pins the build tools' own libraries, none of which is in the app. CI
   validates the Gradle wrapper jar.
-- Channels. A push to `main` or `canary` builds and tests only. The nightly prerelease
-  `v0.5.<run>` is cut by `ci.yml` at 10:30 UTC when `main` has moved in a file that can reach
-  the app (`scripts/app-changed.sh`; a dispatch only needs `main` to have moved, and only a
-  run on `main` publishes: a dispatch from another branch builds and cuts nothing), titled
-  `Vela <version> nightly` with notes that open "Nightly build." `promote-stable.yml` (Mondays
-  16:00 UTC) promotes the newest nightly to stable: same tag, same signed APK, no rebuild,
-  retitled `Vela <version>` with the notes regenerated. Each push to `canary` updates the one
-  release on the fixed tag `canary`, which is not a `v0.*` tag, in place: the tag moves to the
-  pushed commit (`git/refs`, forced), the APKs are uploaded with `--clobber` and a file the
-  build no longer makes is deleted, and one edit sets the title, the notes and
-  `target_commitish`. Its notes carry the `versionCode:` line the
-  updater reads. A newly published release is an item in the GitHub feed of everyone who stars
-  or follows the repository; an edit or a moved tag is not. GitHub lists releases by the UTC
-  date of the tag's commit, then by tag name, so the moved tag keeps canary at the top, under
-  that day's nightly. The release keeps its first `published_at`. With no canary release, a
-  draft one, a tag that cannot be moved (other than for the API limit) or a `target_commitish`
-  that GitHub does not take, the step deletes and creates the release, with a warning for the
-  last two.
+- Channels. Three repositories carry the app's releases, so that someone who stars or follows
+  `PimpinPumpkin/Vela` sees only the weekly stable in their feed: every newly published release
+  is an item in that feed, and an edit or a moved tag is not.
+
+  | Channel | Repository | Release | Tag |
+  | --- | --- | --- | --- |
+  | Stable | `PimpinPumpkin/Vela` | one a week, marked Latest | `v0.5.<run>` on the commit it was built from |
+  | Nightly | `PimpinPumpkin/vela-nightly` | one a day when `main` moved, each kept, the newest marked Latest | `v0.5.<run>` on that repository's own commit |
+  | Canary | `PimpinPumpkin/vela-canary` | one, updated in place on every push to `canary` | `canary` on that repository's own commit |
+
+  A push to `main` or `canary` builds and tests only. `scripts/app-release.sh` does every
+  publish, through `gh-retry.sh`, and has a `--dry-run` that reads for real and prints each
+  write (tests: `scripts/test_app_release.py`, with a stand-in for `gh`). The release
+  repositories are written with the secret `RELEASE_REPOS_TOKEN`, a fine-grained token with
+  Contents read and write on those two only; the workflow token cannot write to another
+  repository. An empty release repository gets a README naming what it is and linking back as
+  its first commit, since a release needs a commit to tag. Tags there point at that repository's
+  own commit, so each release's notes end with `commit: <40 hex>`, the commit in
+  `PimpinPumpkin/Vela` it was built from. Releases there are full releases, not prereleases, so
+  `releases/latest` and Obtainium's defaults work.
+- Nightly. `ci.yml` cuts `v0.5.<run>` at 10:30 UTC when `main` has moved since the newest
+  nightly's `commit:` line in a file that can reach the app (`scripts/app-changed.sh`; a dispatch
+  only needs `main` to have moved, and only a run on `main` publishes: a dispatch from another
+  branch builds and cuts nothing). Before the nightly repository has a release, the newest app
+  tag in `PimpinPumpkin/Vela` stands in. Title `Vela <version> nightly`, notes that open
+  "Nightly build." and a compare link by commit.
+- Stable. `promote-stable.yml` (Mondays 16:00 UTC) takes the newest nightly in the nightly
+  repository, downloads its APKs and creates a release in `PimpinPumpkin/Vela` with the same tag
+  name on the nightly's commit, the same files byte for byte, title `Vela <version>`, notes
+  regenerated since the previous stable (no `commit:` line: builds from before the move show
+  every line of a stable's notes), marked Latest. A nightly that names no commit, or one the
+  checkout lacks, stops the run. A nightly cut in `PimpinPumpkin/Vela` before the move is
+  promoted the old way, its prerelease flag flipped. An earlier try that left the release made
+  is finished, not made again.
+- Canary. Each push to `canary` updates the `canary` release in the canary repository in
+  place: the APKs uploaded with `--clobber`, a file the build no longer makes deleted, then one
+  edit for the title and the notes, so a phone never reads new version lines over the old APK.
+  With no release there, or a draft, it is made. A build that a newer push has overtaken
+  publishes nothing. Its notes carry the `versionName:` and `versionCode:` lines the updater
+  reads, and the `commit:` line.
+- The `canary` release in `PimpinPumpkin/Vela`, which builds from before the move read, is
+  still updated in place on each push while the repository variable `CANARY_IN_MAIN` is not
+  `false`: its tag moves to the pushed commit (`git/refs`, forced), the APKs are uploaded with
+  `--clobber` and a file the build no longer makes is deleted, and one edit sets the title, the
+  notes (without the `commit:` line, which older builds would show) and `target_commitish`.
+  GitHub lists releases by the UTC date of the tag's commit, then by tag name, so the moved tag
+  keeps it at the top. It keeps its first `published_at`. With no release, a draft one, a tag
+  that cannot be moved (other than for the API limit) or a `target_commitish` that GitHub does
+  not take, the step deletes and creates it, with a warning for the last two. Once
+  `CANARY_IN_MAIN` is `false` it stays as it is, and is never deleted.
+- Never create a `v0.*` tag in `PimpinPumpkin/Vela` without a release. Builds from before the
+  move read the newest three app tags there on the nightly channel and offer nothing when none of
+  them has a release.
 - Build provenance. On the runs that can publish (a push to `canary`, the nightly schedule, a
   dispatch), `ci.yml` attests every release APK with `actions/attest-build-provenance`, which
-  needs `id-token: write` and `attestations: write`. A stable is its nightly's file, so it
-  carries the same attestation. The step is `continue-on-error` and never holds a release back.
+  needs `id-token: write` and `attestations: write`. The attestation belongs to
+  `PimpinPumpkin/Vela` whichever repository carries the file (`gh attestation verify <apk> -R
+  PimpinPumpkin/Vela`). A stable is its nightly's file, so it carries the same attestation. The
+  step is `continue-on-error` and never holds a release back.
 - `release.yml` is the manual path to a channel: input `channel` nightly dispatches `ci.yml`
-  on `main` and waits for the nightly, and stable then calls `promote-stable.yml` with that
-  tag. It refuses any ref but `main`, a `main` that moved after the run started, and a `main`
-  that is not at the optional `sha`. `promote-stable.yml` takes `tag` (the nightly expected to
-  be newest; another one stops the run) and `whats_new` (the hand-written list that leads the
-  notes). The run ends by dispatching `fdroid-repo.yml`, which its own token's releases would
-  not trigger.
+  on `main` and waits for the nightly (the nightly repository's latest, whose `commit:` line is
+  this commit), and stable then calls `promote-stable.yml` with that tag and `secrets: inherit`.
+  It refuses any ref but `main`, a `main` that moved after the run started, and a `main` that is
+  not at the optional `sha`. `promote-stable.yml` takes `tag` (the nightly expected to be newest;
+  another one stops the run) and `whats_new` (the hand-written list that leads the notes). The
+  run ends by dispatching `fdroid-repo.yml`, which its own token's releases would not trigger.
 - versionName is `0.5.<run>` (`0.4.<run>` until 2026-10-08; the minor is a name, and the run
   number orders releases across minors) and versionCode `(2000 + run) * 10` plus a chip digit. The run
   number must stay in `ci.yml`: another workflow would restart the count.
 - Never name a release `v0.5.0`. The updater takes the run number from the tag, reads code 2000
   and never offers it. Keep local development builds below versionCode 1000.
-- Release notes are the commit subjects since the previous `v0.[0-9]*` tag
-  (`scripts/changelog.sh`, which leaves out docs-only commits and `Docs:` and `Hidden:`
-  subjects). The in-app dialog shows the body
-  as it is, so a stable's notes lead with a hand-written "What's new" list.
+- Release notes are the commit subjects since the previous nightly's commit, and for a stable
+  since the previous stable's tag (`scripts/changelog.sh`, which leaves out docs-only commits and
+  `Docs:` and `Hidden:` subjects). The in-app dialog shows the body as it is, without the
+  `commit:` line, so a stable's notes lead with a hand-written "What's new" list.
 - Docs-only pushes skip CI (`paths-ignore`). A mixed push builds. An `fdroid/metadata` change
   alone also starts no index rebuild.
-- Nightlies keep a rolling 30. Stables are never pruned: they are the changelog, the bisect
-  range and the record of reach.
+- Nothing prunes app releases. Every nightly stays in the nightly repository, for bisecting and
+  its own notes (about 282 MB of APKs each, v0.5.3222's five files). Stables are the changelog,
+  the bisect range and the record of reach. The nightlies cut in `PimpinPumpkin/Vela` before the
+  move (the newest 30 then) stay there.
+
+#### Moving the channels out
+
+Builds from before the release repositories read every channel from `PimpinPumpkin/Vela`:
+stable its `releases/latest`, nightly the newest of its three newest app tags that has a release
+(a stable counts), canary its `canary` release, or the nightly in its place once that is newer
+and holds canary's commit. None is stranded:
+
+- Stable: nothing changes.
+- Nightly: from the first nightly cut by the new `ci.yml`, none is published in
+  `PimpinPumpkin/Vela`. An older build on nightly is offered each stable, and the first stable
+  built with the release repositories moves it to the nightly repository. Nightlies stop there
+  at once, and not with that stable, because the older nightly channel already takes stables,
+  a week more would keep the daily feed items, and a promotion then never meets one tag in both
+  repositories.
+- Canary: the `canary` release in `PimpinPumpkin/Vela` is still updated while `CANARY_IN_MAIN`
+  is not `false`, so an older build on canary takes the next canary push, which reads the canary
+  repository. Once the first stable that knows the release repositories is out, set
+  `CANARY_IN_MAIN` to `false`. An older canary build that checks later is offered that last
+  release (a build that knows), or the stable once it holds that build's commit.
+
+The overlap runs from the push that brings this to `main` to the first Monday promotion after
+the first nightly in the nightly repository: at most eight days. Older canary builds move with
+the first canary push.
+
+Going back is reverting the workflows. A build that knows the release repositories offers on
+nightly the higher of the nightly repository's latest and the stable here, so it follows the
+stables until one built from the reverted code reads the tags here again, and on canary the
+higher of the two `canary` releases, so the one here takes over at once.
 
 #### One APK per chip type
 
@@ -13178,21 +13250,39 @@ carries `<prefix>-arm64.apk`, `-armv7.apk`, `-x86.apk`, `-x86_64.apk` and `<pref
 
 - `SelfUpdater` compares on the scale `2000 + run`. `legacyCode` divides a code of 20000 or
   more by ten.
-- Stable reads `releases/latest`, nightly lists tags through `git/matching-refs/tags/v0.` (once
-  per check; `appReleaseTags` keeps each run's real tag name) and reads `releases/tags/<tag>`,
-  canary reads its rolling tag. The releases list is never fetched:
-  the data releases carry about 450 assets each and made a check 4 to 9 MB.
+- `update/UpdateCheck` picks, with GitHub behind a function so tests stand in for it. Links:
+  `api` for `PimpinPumpkin/Vela`, `apiNightly` and `apiCanary` for the release repositories
+  (SPEC 11.4).
+- Stable reads `releases/latest` here. Nightly reads the nightly repository's `releases/latest`
+  and the stable here, and offers the higher (a stable is a promoted nightly, so normally the
+  nightly). While the nightly repository answers no release, it lists the tags here through
+  `git/matching-refs/tags/v0.` (`appReleaseTags` keeps each run's real tag name) and reads
+  `releases/tags/<tag>` for the newest three, as builds before the move do. Canary reads
+  `releases/tags/canary` in both the canary repository and here and takes the higher
+  `versionCode:` line (a tie goes to the canary repository). The releases list is never fetched:
+  the data releases here carry about 450 assets each and made a check 4 to 9 MB.
+- A release's commit (`commitOf`) is the `commit: <40 hex>` line of its notes, else its
+  `target_commitish` when that is a full SHA. The line comes first because in the release
+  repositories `target_commitish` is their own commit. `notesOf` drops the line from the notes
+  the update card, the history and What's new show.
 - Canary takes the newest nightly in its place only when the nightly's code is higher and it
-  holds canary's commit (`canaryPick`): `compare/<nightly commit>...<canary commit>?per_page=1&page=2`
-  answers `behind` or `identical`. The commits are the releases' `target_commitish`. Page 2 leaves
-  out the file list (about 10 KB; page 1 for a canary 26 commits ahead of `main` was 450 KB). A
-  failed compare keeps canary, and an unreadable canary release offers nothing. A nightly cut
-  from a `main` that lacks canary's commits has the higher run number whenever it was cut after
-  canary's last push.
-- A stable check with nothing newer is 1 request. Nightly and canary checks are 2 to 4, and a
-  canary check adds the compare when the nightly's code is higher. An
-  offered update adds at most `HISTORY_MAX_RELEASES` (8) for the notes of the versions between
-  installed and offered. Every check logs one `VelaUpdate` line, and the compare one more.
+  holds canary's commit (`canaryPick`): `compare/<nightly commit>...<canary commit>?per_page=1&page=2`,
+  asked of `PimpinPumpkin/Vela` where both commits live, answers `behind` or `identical`. Page 2
+  leaves out the file list (about 10 KB; page 1 for a canary 26 commits ahead of `main` was
+  450 KB). A failed compare keeps canary, and no readable canary release offers nothing. A
+  nightly cut from a `main` that lacks canary's commits has the higher run number whenever it was
+  cut after canary's last push.
+- The notes of the versions between installed and offered come from the repository the offer
+  came from: on nightly the nightly repository's tags, all of them nightlies; on stable, and on
+  nightly before the move, the tags here, told apart by the prerelease flag.
+- A stable check with nothing newer is 1 request. A nightly check is 2 (2 to 4 before the
+  nightly repository has a release), a canary check 3 or 4, plus the compare when the nightly's
+  code is higher. An offered update adds 1 tag list and at most `HISTORY_MAX_RELEASES` (8)
+  release reads for the notes in between. Every check logs one `VelaUpdate` line, and the
+  compare one more.
+- What's new reads its build's notes: a canary build the canary repository's `canary` release,
+  then the one here; any other build its tag here (a stable's notes, which lead with What's new),
+  then in the nightly repository. "Full notes" opens the page of the release that answered.
 - `ApkChoice` picks the file for `Build.SUPPORTED_ABIS`. The download uses a client with no call
   timeout. `ApkCheck` requires the zip magic bytes, the release's size and its SHA-256 when
   GitHub publishes one.
@@ -13261,14 +13351,17 @@ up-front notice also waits for its date; the not-installed message and the About
 
 #### F-Droid and GitHub Pages
 
-- `fdroid-repo.yml` rebuilds the signed repository (latest stable plus the newest nightly) and
-  deploys it to GitHub Pages. `CurrentVersionCode` is pinned to the stable's highest
+- `fdroid-repo.yml` rebuilds the signed repository (latest stable from `PimpinPumpkin/Vela`
+  plus the nightly repository's latest when its run is higher; before that repository has a
+  release, the newest app release here) and deploys it to GitHub Pages. It reads with the
+  workflow token, which reads public repositories: the release repositories' write token stays
+  out of the job that holds the index key. `CurrentVersionCode` is pinned to the stable's highest
   versionCode, read off its APKs, so default clients update weekly.
 - Files are renamed by tag, and the all-in-one APK is dropped where chip APKs exist.
 - `fdroidserver` comes from `tools/fdroid-requirements.txt`, which fixes every version, because
   the job holds the index key.
 - It triggers on `workflow_run` of CI and the promotion: a release created by CI's own token
-  fires no event for other workflows.
+  fires no event for other workflows, and a release in another repository fires none here.
 - The landing page and the press page (`site/`), the press kit (zipped by the workflow from
   `docs/screenshots`, the logo and `site/press-kit/FACTS.md`), the map fonts and the docs site
   ride the same Pages artifact. The landing page, the press page, the privacy page (`scripts/build-site-privacy.py` renders
@@ -13337,7 +13430,8 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
     it, reopens it and takes the label off if it names a good build. Any other reply changes
     nothing. The workflow's `if:` drops every other comment and
     edit before a machine starts.
-- `download-stats.yml` snapshots release download counts, repository traffic and per-region
+- `download-stats.yml` snapshots release download counts (this repository's and the nightly
+  repository's, channel `nightly`), repository traffic and per-region
   asset counts weekly into `docs/stats` (`scripts/download-stats.sh`). They are byproducts of
   hosting and they expire. `docs/stats/README.md` says how to read them.
 - `bake-conductor.yml` starts the data bakes (section 7.3).

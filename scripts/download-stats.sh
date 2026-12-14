@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Snapshot what GitHub will tell us about reach, before the prune eats it.
+# Snapshot what GitHub will tell us about reach, before it expires.
 #
 #   scripts/download-stats.sh [out-dir]        (default: docs/stats)
 #
 # There is no such thing as a unique downloader in GitHub's API - release assets carry a counter
 # and nothing else. What there IS, and what disappears for good if nobody writes it down:
 #
-#   * a release's download counter, which the nightly prune deletes along with the release. The
+#   * a release's download counter, which goes with the release if it is ever deleted. The
 #     in-app updater and Obtainium each pull an APK once per device per release, so the newest
-#     stable's counter is the closest thing to a floor on active installs.
+#     stable's counter is the closest thing to a floor on active installs. Nightlies live in
+#     their own repository (NIGHTLY_REPO) and are read from there.
 #   * the traffic API, which is a ROLLING 14 DAYS. Miss a fortnight and that fortnight is gone.
 #   * which REGIONS people download, per asset, across the data catalogs. Aggregate, anonymous,
 #     and the only signal there is about where Vela is actually used - it decides which bakes are
@@ -27,6 +28,9 @@
 set -euo pipefail
 
 REPO="${REPO:-PimpinPumpkin/Vela}"
+# Nightlies are published there and kept, every one (SPEC 15). The canary repository is skipped
+# for the reason below.
+NIGHTLY_REPO="${NIGHTLY_REPO:-${REPO%%/*}/vela-nightly}"
 OUT="${1:-docs/stats}"
 DAY="$(date -u +%Y-%m-%d)"
 mkdir -p "$OUT"
@@ -40,6 +44,13 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gh-retry.sh"
 gh_retry api --paginate "repos/$REPO/releases?per_page=30" \
   -q '.[] | {tag: .tag_name, pre: .prerelease, at: .published_at,
              assets: [.assets[] | {name: .name, dl: .download_count}]} | @json' > /tmp/vela-rel.jsonl
+# The nightly repository holds app releases only, marked "nightly" below. Before its first
+# nightly it answers an empty list; a failure there leaves the nightlies out of this week's rows.
+if ! gh_retry api --paginate "repos/$NIGHTLY_REPO/releases?per_page=30" \
+    -q '.[] | {tag: .tag_name, nightly: true, at: .published_at,
+               assets: [.assets[] | {name: .name, dl: .download_count}]} | @json' >> /tmp/vela-rel.jsonl; then
+  echo "::warning::Could not list the releases of $NIGHTLY_REPO; its nightlies are not in this snapshot."
+fi
 
 python3 - "$OUT" "$DAY" <<'PY'
 import csv, json, os, sys
@@ -62,13 +73,14 @@ def append(path, header, lines):
         w.writerows(lines)
 
 # 1. APP releases, one row per asset. `v0.*` is the app line; everything else is file hosting.
+# A stable and the nightly it was promoted from share a tag and have separate counters.
 app = []
 for r in rows:
     if not r['tag'].startswith('v0.'):
         continue
+    channel = 'nightly' if r.get('nightly') else 'prerelease' if r['pre'] else 'stable'
     for a in r['assets']:
-        app.append([day, r['tag'], 'prerelease' if r['pre'] else 'stable',
-                    r['at'][:10], a['name'], a['dl']])
+        app.append([day, r['tag'], channel, r['at'][:10], a['name'], a['dl']])
 app.sort(key=lambda x: x[1])
 append(os.path.join(out, 'downloads.csv'),
        ['snapshot', 'tag', 'channel', 'published', 'asset', 'downloads'], app)

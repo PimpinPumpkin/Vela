@@ -82,8 +82,11 @@ the stop list for every route. Light and dark themes, set in the app.*
 
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/PimpinPumpkin/Vela)&nbsp;&nbsp;[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid (Vela's own repo)" height="54">](FDROID.md)
 
-Obtainium tracks the **weekly stable** release. Turn on "include prereleases" for
-the **nightly** channel.
+Obtainium tracks the **weekly stable** release. For the **nightly** channel, add
+`https://github.com/PimpinPumpkin/vela-nightly` instead, with default settings: every
+nightly is published there, and the canary build in
+[vela-canary](https://github.com/PimpinPumpkin/vela-canary). Following this repository on
+GitHub brings one release a week, the stable.
 
 The F-Droid badge is **Vela's own repository**, not the f-droid.org catalog. Add
 `https://pimpinpumpkin.github.io/Vela/repo` to any F-Droid client and it serves

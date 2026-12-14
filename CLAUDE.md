@@ -186,20 +186,34 @@ screen silently stops recomposing.
 
 ## Releases
 
-- `canary` is the working branch. Pushing it updates the one rolling `canary` release in place:
-  its tag moves to the pushed commit and its files and notes are replaced. The release's tag is
-  also named `canary`, so the bare name is ambiguous to git: push with
-  `git push origin HEAD:refs/heads/canary`, and name the local branch something else.
-- Refresh a release in place, never by deleting and creating it again. Each newly published
-  release is an item in the GitHub feed of everyone who stars or follows the repository; an edit
-  or a moved tag is not. GitHub lists releases by the UTC date of the tag's commit, then by tag
-  name, so moving the tag is what moves a release up the list.
+- Each channel has its own repository (SPEC 15, Channels): stables here, every nightly in
+  `PimpinPumpkin/vela-nightly` (each kept), the one `canary` release in
+  `PimpinPumpkin/vela-canary`. Each newly published release is an item in the GitHub feed of
+  everyone who stars or follows the repository it is in; an edit or a moved tag is not. So the
+  only release made here is the weekly stable. `scripts/app-release.sh` does every publish
+  (`--dry-run` prints the writes).
+- The release repositories are written with the secret `RELEASE_REPOS_TOKEN` (Contents read and
+  write on those two only). Their tags point at their own README commit, so each release's notes
+  end with `commit: <sha>`, the commit here; the updater, the nightly cut and the promotion read
+  that line. Keep it the last line, keep their releases full releases (not prereleases) and the
+  newest nightly marked Latest: the updater reads `releases/latest` there.
+- Never make a `v0.*` tag here without a release. Builds from before the move read the newest
+  three app tags here on the nightly channel and offer nothing when none has a release. Never
+  delete the `canary` release here or the `v0.*` releases still here: older builds read them.
+- `canary` is the working branch. Pushing it updates the `canary` release in the canary
+  repository in place, and the one here too until the repository variable `CANARY_IN_MAIN` is
+  `false`. The release's tag is also named `canary`, so the bare name is ambiguous to git: push
+  with `git push origin HEAD:refs/heads/canary`, and name the local branch something else.
+- Refresh a release in place, never by deleting and creating it again. GitHub lists releases by
+  the UTC date of the tag's commit, then by tag name, so moving the tag is what moves a release up
+  the list.
 - Two workflows commit to `canary` as `github-actions[bot]`: `baseline-profile.yml` (the startup
   profile, monthly) and `cronet-build.yml` (the Cronet pin, after its 7-day soak). Fetch and
   rebase before pushing canary. A forced push drops their commits.
-- `main` builds and tests on push. A daily job (10:30 UTC) cuts a nightly prerelease
-  `v0.5.<run>` when main has moved. Mondays 16:00 UTC the newest nightly is promoted to stable.
-  Do not dispatch CI per merge.
+- `main` builds and tests on push. A daily job (10:30 UTC) cuts a nightly `v0.5.<run>` in the
+  nightly repository when main has moved. Mondays 16:00 UTC the newest nightly is published here
+  as the stable: same tag name, same files, on the commit its notes name. Do not dispatch CI per
+  merge.
 - Releases are cut inside `ci.yml` because the version code is `(2000 + run number) * 10`
   plus a chip digit. Another workflow would restart the count.
 - Commit subjects are the changelog users read in the app. Write them as plain sentences
@@ -213,6 +227,8 @@ screen silently stops recomposing.
   and is the only by-hand path: it cuts through `ci.yml` and promotes the build it cut, with
   the What's new list as an input. It is the maintainer's to start, or to approve each time.
 - Never name a release `v0.5.0` by hand. The updater reads the run number out of the tag.
+- Never push `apiNightly` or `apiCanary` in the signed file's `links` while builds without those
+  keys are in use. A build rejects the whole bundle over a link name it does not know.
 - Contributor pull requests are read in full and tested before they land, and are taken by
   cherry-pick with the author kept.
 - A pull request is presented for review in this order: what it does, what was tested and on
@@ -234,7 +250,7 @@ map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist
 - Anything that deletes or edits releases selects by the tag pattern `v0.*`. Never by
   "prerelease" or age. A cleanup that did otherwise took four offline features down.
 - The repository has hundreds of releases. Page through `gh release list`, or bound it by tag.
-- A workflow lists the app's releases with `scripts/app-releases.sh`. The REST release listing
+- A workflow lists the app's releases here with `scripts/app-releases.sh`. The REST release listing
   returns every asset of every release: a page of 100 is 25 MB and takes 9 s, and a promotion
   failed on HTTP 504.
 - A new data release, and each of the `cells-<region>` set, is created on the root commit
@@ -242,6 +258,7 @@ map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist
   the first hundred.
 - The Actions token has 1,000 API requests an hour for the whole repository. GitHub calls in
   a workflow go through `scripts/gh-retry.sh`, and a bake leaves 200 for everything else.
+  `RELEASE_REPOS_TOKEN` has its own limit and goes through `gh-retry.sh` too.
 - Bakes have no schedules of their own. `bake-conductor.yml` starts one at a time from
   `tools/bake-schedule.json`. A new bake is an entry there. The exceptions are `fuel-gb.yml` (UK
   fuel prices, hourly) and `tolls.yml` (toll prices, weekly), each on its own cron: each fetches
