@@ -2629,10 +2629,11 @@ private fun routeTrafficSpans(route: app.vela.core.model.Route?): List<Triple<Fl
 
 /** The places currently pinned on the map, in marker-index order (so a marker tap maps back to
  *  the right [Place]). Search results win; else the opened place; else the ambient Google POIs
- *  shown on the bare browse map. Dead POIs are dropped from the pins (Google-style). */
+ *  shown on the bare browse map. Dead POIs are dropped from the pins (Google-style), and so is a
+ *  business that hides its address, whose point is Google's stand-in (`UnlocatedPlaces`). */
 private fun displayedPlaces(state: MapUiState): List<Place> = when {
-    state.results.isNotEmpty() -> state.results.filterNot { it.permanentlyClosed }
-    state.selected != null -> listOf(state.selected)
+    state.results.isNotEmpty() -> state.results.filterNot { it.permanentlyClosed || app.vela.core.search.UnlocatedPlaces.has(it) }
+    state.selected != null -> listOfNotNull(state.selected.takeUnless { app.vela.core.search.UnlocatedPlaces.has(it) })
     else -> emptyList() // ambient Google POIs render as category dots (their own layer), not pins
 }
 
@@ -3526,12 +3527,15 @@ private fun ResultPlaceCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ResultActionButton(
-                icon = Sym.Directions,
-                label = stringResource(R.string.place_directions),
-                primary = true,
-                onClick = { onActionDirections() },
-            )
+            // A business that hides its address has no point to give directions to.
+            if (!app.vela.core.search.UnlocatedPlaces.has(place)) {
+                ResultActionButton(
+                    icon = Sym.Directions,
+                    label = stringResource(R.string.place_directions),
+                    primary = true,
+                    onClick = { onActionDirections() },
+                )
+            }
             if (!place.phone.isNullOrBlank()) {
                 ResultActionButton(
                     icon = Sym.Call,

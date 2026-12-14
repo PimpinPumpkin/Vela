@@ -425,6 +425,8 @@ data class Calibration(
             // label ("Diesel fuel"), which fuelPrice's digit gate keeps out.
             "placeType" to listOf(1, 88, 1),
             "countryCode" to listOf(1, 88, 2, 1),
+            // The place's country as two letters ("US"); absent on a business that hides its address.
+            "region" to listOf(1, 243),
             "website" to listOf(1, 7, 0),
             // Action link (Google's "Book online" / "Reserve a table" / "Order online"
             // button): the primary action node at [1][75][0][0][5] — label [0], URL [1][2][0].

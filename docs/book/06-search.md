@@ -26,6 +26,12 @@ repeats in the list, or when the card has no photos. Share sends the name, the f
 Google Maps link as text, so the address can be pasted into any maps app. An opened list shows
 its places on the same cards.
 
+A business that hides its address, one that serves an area, comes from Google with no address, no
+country and a point that stands in for nothing (one sat 600 km out at sea). Google's own page shows
+it with no pin and no Directions, and so does Vela: it is listed last for its phone, site and
+reviews, with no distance and no Save, and it is never a stop, an end or Home.
+[SPEC 3.2](../../SPEC.md#32-search-response) has the rule.
+
 Some things you type are commands. "Take me home", "Davis to San Francisco", "nearest pharmacy"
 and "what's my ETA" are read as actions first. With no signal the box searches the regions you
 downloaded. With Google turned off it searches open data. While a route is up, the chips and the

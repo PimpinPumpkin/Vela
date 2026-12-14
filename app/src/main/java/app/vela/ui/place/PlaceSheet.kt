@@ -1074,13 +1074,17 @@ fun PlaceSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
+                // A business that hides its address has no point to go to, and on Google's own page
+                // no Directions, Start or pin (`UnlocatedPlaces`). Saving it would star Google's
+                // stand-in point, so Save goes too.
+                val located = !app.vela.core.search.UnlocatedPlaces.has(place)
+                if (located) ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
                 // START, right beside Directions (issue #272). Directions opens the picker, whose
                 // own Start sits BELOW the route list - with three routes on a large-font screen
                 // that is off the bottom of the sheet, so the common case (just take me there)
                 // needed a scroll. Not offered for the parked car, where you are already at the
                 // start of the walk and "Directions" is the useful verb.
-                if (onStartNavigation != null && !isParking) {
+                if (located && onStartNavigation != null && !isParking) {
                     ActionPill(Sym.Navigation, stringResource(R.string.place_start), onClick = onStartNavigation)
                 }
                 if (isParking) {
@@ -1103,7 +1107,7 @@ fun PlaceSheet(
                 // quick save, the lists, the note, the icon, the name, Home and Work; a drawn shape
                 // adds edit and delete. Filled for a place in any list too. D-pad-first via
                 // VelaMenu (docs/dpad.md).
-                Box {
+                if (located) Box {
                     ActionPill(
                         if (marked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         stringResource(if (marked) R.string.place_saved else R.string.place_save),
@@ -4766,15 +4770,17 @@ private fun SharePill(place: Place) {
 
     Box {
         ActionPill(Sym.Share, stringResource(R.string.place_share)) { open = true }
+        // A business that hides its address has no point to send: only its name and Google link.
+        val located = !app.vela.core.search.UnlocatedPlaces.has(place)
         VelaMenu(expanded = open, onDismissRequest = { open = false }) {
             item(stringResource(R.string.place_open_web)) { openWeb() }
-            item(stringResource(R.string.place_open_other_app)) { openInOtherApp() }
+            if (located) item(stringResource(R.string.place_open_other_app)) { openInOtherApp() }
             item(stringResource(R.string.place_copy_name)) { copyName() }
             item(stringResource(R.string.place_copy_link)) { copyLink() }
             // A geo: URI opens in ANY maps app (incl. Vela) — no google.com, the
             // degoogled-friendly way to send a pin.
-            item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\n${app.vela.core.data.MapLinkParser.geoShareLink(lat, lng, place.name)}") }
-            item(stringResource(R.string.place_share_coordinates)) { share("$lat, $lng") }
+            if (located) item(stringResource(R.string.place_share_map_pin)) { share("${place.name}\n${app.vela.core.data.MapLinkParser.geoShareLink(lat, lng, place.name)}") }
+            if (located) item(stringResource(R.string.place_share_coordinates)) { share("$lat, $lng") }
             shareAddressText(place)?.let { text ->
                 item(stringResource(R.string.place_share_address)) { share(text) }
             }

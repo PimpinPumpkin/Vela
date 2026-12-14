@@ -408,6 +408,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
+| `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
 | `actionLabel`, `actionUrl` | `[1][75][0][0][5][0]`, `[1][75][0][0][5][1][2][0]` | the Book, Reserve or Order link |
 | `featureId` | `[1][10]` | `0xHIGH:0xLOW` |
 | `placeId` | `[1][78]` | |
@@ -451,6 +452,17 @@ Shape rules:
   `PlaceDetails` carries the closure and the category, so a place opened from a map label, whose
   first reply is a summary without them, gets both through `mergeDetails`. A closed place's sheet
   says so in red and not "Hours not listed".
+- A business that hides its address (it serves an area) has no address, no `region`, and a
+  phone or a website (`SearchParser.locationHidden`, `Place.locationHidden`). Its point is a
+  stand-in: one sat 600 km out at sea, and Google's own page shows no pin, no address and no
+  Directions. An ocean has no address or `region` either but no phone or website; a lake or a
+  peak has a `region`. Such places go to `SearchResult.unlocated`, never `places`, so the car
+  screen, voice searches, the from-to search and every other caller that takes a result as a
+  point never gets one. The search list shows them last, with no distance, except while picking
+  a stop, an end or Home, while driving, and after "Search this area". `UnlocatedPlaces` keeps
+  their feature ids for the process, so their details, a list row or a recent entry made from
+  them later is known too: no pin, no Directions, Start or Save, no map pin or coordinates in
+  Share, not kept in the recent places, and opening one leaves the map where it is. The `unlocatedPlaces` dial at 0 keeps the point.
 
 #### Other locations of a business
 
@@ -12760,6 +12772,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
 | `ukEnglish` | 1 | switch | remote+adb | `RegionRules.kt` | on a phone whose region is GB, English says yards and "a quarter of a mile", the card and the car show yards, and a numbered exit is said as its junction (4.6); 0 says feet and exits as in the US |
+| `unlocatedPlaces` | 1 | switch | remote+adb | `SearchParser.kt` | a business with no address and no country, and a phone or a website, hides its address: no pin, no distance, no Directions (3.2, Shape rules); 0 keeps Google's stand-in point |
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |

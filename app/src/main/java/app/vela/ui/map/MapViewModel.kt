@@ -2209,6 +2209,8 @@ class MapViewModel @Inject constructor(
 
     /** Record an opened place so the search page can offer one-tap return to it. */
     private fun rememberRecentPlace(sp: SavedPlace) {
+        // A business that hides its address would come back from the recents at Google's stand-in point.
+        if (app.vela.core.search.UnlocatedPlaces.has(sp.featureId)) return
         recentPlaceStore.add(sp)
         _state.update { it.copy(recentPlaces = recentPlaceStore.recent()) }
     }
@@ -3351,7 +3353,12 @@ class MapViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                if (res.places.isNotEmpty() || geocoded.isNotEmpty()) {
+                // A business that hides its address (Place.locationHidden) is listed last for its
+                // phone, site and reviews, with no pin; never while picking a stop, an end or Home.
+                val unlocatedShown = _state.value.let { st ->
+                    if (st.pickingOrigin || st.pickingDest || st.pickingStop || st.assigningShortcut != null || st.navigating) emptyList() else res.unlocated
+                }
+                if (res.places.isNotEmpty() || geocoded.isNotEmpty() || unlocatedShown.isNotEmpty()) {
                     // ADDRESS queries: the on-device geocoder's exact house-number hits lead even
                     // when Google returned results (user 2026-07-15) - Google's keyless ranking
                     // for a local house number is weak, and a wrong-but-nonempty result set used
@@ -3394,7 +3401,7 @@ class MapViewModel @Inject constructor(
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
                     if (viewBox != null) android.util.Log.i("VelaSearch", "this area: ${shownPlaces.size} of ${res.places.size} result(s) are in the view")
                     val google = addressFirst(geocoded, shownPlaces, near, ::carries)
-                    val listed = localAddrs + google + shownExtra
+                    val listed = localAddrs + google + shownExtra + (if (viewBox == null) unlocatedShown else emptyList())
                     // "Include places opening soon": Google's open now answer joins when too few pass,
                     // inside the view this search was narrowed to, ranked as this answer was.
                     soonAsked = null
@@ -4088,6 +4095,11 @@ class MapViewModel @Inject constructor(
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
             return
         }
+        // A business that hides its address has no point to go to: never a stop, an end or Home.
+        if (app.vela.core.search.UnlocatedPlaces.has(p)) {
+            val st = _state.value
+            if (st.navigating || st.alongRouteDest != null || st.pickingStop || st.pickingDest || st.pickingOrigin || st.assigningShortcut != null) return
+        }
         // A saved place's own pin on the map is only its id, name and point. It opens the way the
         // saved list opens it, which finds its listing: it opened as a name and an address, with
         // no rating, hours or photos (issue #1039).
@@ -4133,7 +4145,8 @@ class MapViewModel @Inject constructor(
                 // The sheet's distance is from the user while the fix is live (ShownDistance): a map
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
-                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
+                // A business that hides its address leaves the map where it is: its point is a stand-in.
+                selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = frame?.center ?: if (app.vela.core.search.UnlocatedPlaces.has(p)) it.center else p.location, centerZoom = frame?.zoom ?: p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
                 placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
@@ -5412,7 +5425,7 @@ class MapViewModel @Inject constructor(
         _state.value.selected?.let {
             if (it.permanentlyClosed) {
                 markClosedInAmbient(it)
-            } else {
+            } else if (!app.vela.core.search.UnlocatedPlaces.has(it)) {
                 recentlyViewed = it
                 recentlyViewedAtMs = android.os.SystemClock.elapsedRealtime()
             }
@@ -6395,6 +6408,8 @@ class MapViewModel @Inject constructor(
         _state.update { it.copy(routeTrafficRequested = false, openSavedRouteId = null) }
         syncRouteTraffic()
         val sel = _state.value.selected ?: return
+        // A business that hides its address: Google's point for it is a stand-in.
+        if (app.vela.core.search.UnlocatedPlaces.has(sel)) return
         // A custom map's planned route: Directions opens the trip through its stops.
         if (sel.id.startsWith("shape:")) openedShape?.takeIf { it.stops.size >= 2 }?.let { openShapeTrip(it); return }
         // The chooser opens seconds before Start: load the neural voice now (it no longer loads at

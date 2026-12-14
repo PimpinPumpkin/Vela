@@ -101,6 +101,12 @@ data class Place(
      *  Null for places from other sources. Never saved. */
     @kotlinx.serialization.Transient
     val osmKind: OsmKind? = null,
+    /** Google lists the place with no address and no country, and a phone number or a website: a
+     *  business that hides its address and serves an area. The point Google gives it is a stand-in
+     *  (one sat 600 km out at sea), and Google's own page shows no pin and no Directions. Such a
+     *  place has no distance, no pin and no Directions here either. Never saved. */
+    @kotlinx.serialization.Transient
+    val locationHidden: Boolean = false,
 )
 
 /** A Photon hit's main OpenStreetMap tag, [key]=[value] (`place=city`, `boundary=administrative`,
@@ -256,6 +262,10 @@ data class SearchResult(
     /** The list keeps Google's order (a name, `SearchKind.keepsGoogleOrder`); false when it is
      *  ranked nearest first, or not Google's. */
     val nameOrder: Boolean = false,
+    /** Places whose location Google hides ([Place.locationHidden]). They are kept out of [places],
+     *  so nothing that takes a result as a pin, a destination or a stop gets one; the search list
+     *  shows them after the rest. */
+    val unlocated: List<Place> = emptyList(),
 )
 
 private val STREET_LINE = Regex("""^\d+[A-Za-z]?\s+\S""")

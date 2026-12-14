@@ -328,6 +328,7 @@ class GoogleMapsDataSource @Inject constructor(
         var focusPlace: Place? = null
         var stripped = false
         var corrected: String? = null
+        var unlocated: List<Place> = emptyList()
         val nearbyWanted = there == null && rankFrom != null &&
             (spanMeters == null || (rankFrom.distanceTo(viewport) <= spanMeters / 2 && spanMeters > NEARBY_SPAN_M * 1.5))
         val pageOne = kotlinx.coroutines.coroutineScope {
@@ -335,7 +336,7 @@ class GoogleMapsDataSource @Inject constructor(
                 if (nearbyWanted) runCatching { searchPage(query, rankFrom!!, NEARBY_SPAN_M, rankFrom, 0, cal, lang, rank = false) }.getOrDefault(emptyList())
                 else emptyList()
             }
-            val f = async { searchPage(query, viewport, span, rankAt, 0, cal, lang, rank = false) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus; corrected = it.corrected } }
+            val f = async { searchPage(query, viewport, span, rankAt, 0, cal, lang, rank = false) { focused = it.focusedSingle; focusPlace = it.focus; stripped = it.strippedFocus; corrected = it.corrected; unlocated = it.unlocated } }
             n.await() to f.await()
         }
         // "starbucks san francisco": a town named last, with no "near", is found on page one and
@@ -382,7 +383,7 @@ class GoogleMapsDataSource @Inject constructor(
         val places = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
         // A misspelled name ("nepture oyster") can come back with no place and the query as Google
         // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
-        corrected?.takeIf { places.isEmpty() && first.isEmpty() }?.let { fixed ->
+        corrected?.takeIf { places.isEmpty() && first.isEmpty() && unlocated.isEmpty() }?.let { fixed ->
             diag.record("search", "\"$query\" read as \"$fixed\": asked again", firstUrl)
             return search(fixed, near, spanMeters, rankFrom, lang).copy(corrected = fixed)
         }
@@ -398,7 +399,8 @@ class GoogleMapsDataSource @Inject constructor(
                 "",
             )
         }
-        return SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName)
+        unlocated.forEach(app.vela.core.search.UnlocatedPlaces::note)
+        return SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName, unlocated = unlocated)
     }
 
     /** Google answers a business NAME with one focused branch wherever the map is, and lists only

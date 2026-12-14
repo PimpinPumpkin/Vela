@@ -57,7 +57,8 @@ object SearchParser {
                 ?: return SearchResult(query, emptyList(), corrected = corrected)
 
         val focused = root.atPath(pathOf(paths, "results")).arr().isNullOrEmpty()
-        val places = entries.mapNotNull { entry -> toPlace(entry, near, paths) }
+        // A business that hides its address has a stand-in point: it is set aside (unlocated).
+        val (unlocated, places) = entries.mapNotNull { entry -> toPlace(entry, near, paths) }.partition { it.locationHidden }
         // "People also search for" is a sibling of a FOCUSED result (root [2][11][0]) — absent
         // from multi-result lists. When present, attach it to the primary (first) place so its
         // sheet can show the related-places row.
@@ -72,7 +73,7 @@ object SearchParser {
         // An area or an address (Place.isAreaOrAddress) has no branches, and Google's site shows it
         // alone ("paris" opens the city, without bakeries named for it).
         val also = if (focused && places.size == 1 && !places[0].isAreaOrAddress())
-            root.atPath(pathOf(paths, "alsoSearched")).arr()?.mapNotNull { e -> if (e is JsonArray) toPlace(e, near, paths) else null }.orEmpty()
+            root.atPath(pathOf(paths, "alsoSearched")).arr()?.mapNotNull { e -> if (e is JsonArray) toPlace(e, near, paths)?.takeUnless { it.locationHidden } else null }.orEmpty()
         else emptyList()
         val withSimilar = if (also.isNotEmpty()) withSimilar0 + otherBranches(query, also, places[0]) else withSimilar0
         // Order nearest-first, BUT within the same ~120 m (a shopping center / one address) rank by
@@ -86,7 +87,7 @@ object SearchParser {
         val ranked = if (near == null || !rank) withSimilar else withSimilar.sortedWith(NEAREST)
         val stripped = focused && places.size == 1 && root.at(0, 1, 0, 14, 99).arr() == null
         return SearchResult(query, ranked, strippedFocus = stripped, focusedSingle = focused && places.size == 1,
-            focus = places.firstOrNull().takeIf { focused && places.size == 1 }, corrected = corrected)
+            focus = places.firstOrNull().takeIf { focused && places.size == 1 }, corrected = corrected, unlocated = unlocated)
     }
 
     /** Nearest first in 120 m buckets, more reviews first within a bucket, then exact distance.
@@ -189,6 +190,17 @@ object SearchParser {
         return entries.ifEmpty { null }
     }
 
+    /**
+     * A business that hides its address: no address, no country ([region], `[243]`) and a phone
+     * number or a website. Google gives it a stand-in point (one sat 600 km out at sea) and its own
+     * page shows no pin and no Directions. An ocean has no address and no country either, but no
+     * phone or website; a lake or a peak has a country. The `unlocatedPlaces` dial at 0 keeps the
+     * point as if it were real.
+     */
+    internal fun locationHidden(address: String?, region: String?, phone: String?, website: String?): Boolean =
+        address.isNullOrBlank() && region.isNullOrBlank() && (!phone.isNullOrBlank() || !website.isNullOrBlank()) &&
+            app.vela.core.config.CalibrationStore.latest.tune("unlocatedPlaces", 1.0) >= 0.5
+
     private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
 
     /** The fuel price at [88][0], for a gas station only. Other places put other text there: a
@@ -221,20 +233,24 @@ object SearchParser {
         val s118 = field("status118").str()
         val statusStr = rich ?: s118 ?: field("openStatus").str()
         val sv = svThumb(entry)
+        // The full address with city, state and ZIP as one line; else the component array joined
+        // (without any component that is just the business name); else the street line. Some
+        // places' address starts with the business name ("Safeway, 1451 W Covell Blvd"), which the
+        // sheet already shows on its own line, so that prefix is stripped.
+        val address = (field("address").str()
+            ?: field("addressComponents").arr()?.mapNotNull { it.str() }
+                ?.filterNot { it.equals(name, ignoreCase = true) }?.joinToString(", ")?.ifBlank { null }
+            ?: field("addressComponents").at(0).str())
+            ?.let { addr -> stripNamePrefix(addr, name) }
+        val phone = field("phone").str()
+        val website = field("website").str()
+        val hidden = locationHidden(address, field("region").str(), phone, website)
         return Place(
             id = "g:" + name.hashCode() + ":" + (lat * 1e4).toInt(),
             name = name,
             location = loc,
             category = field("category").str(),
-            // Full address incl. city/state/zip — clean one-liner, else join the
-            // component array (dropping any component that's just the business name), else the street line.
-            // Some places' formatted address is prefixed with the business NAME ("Safeway, 1451 W Covell Blvd");
-            // the sheet already shows the name on its own line, so strip that prefix — else it reads twice.
-            address = (field("address").str()
-                ?: field("addressComponents").arr()?.mapNotNull { it.str() }
-                    ?.filterNot { it.equals(name, ignoreCase = true) }?.joinToString(", ")?.ifBlank { null }
-                ?: field("addressComponents").at(0).str())
-                ?.let { addr -> stripNamePrefix(addr, name) },
+            address = address,
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
             priceText = field("priceText").str(),
@@ -249,12 +265,12 @@ object SearchParser {
             // UK gas station is found as one whatever its category reads.
             placeType = placeTypeOf(field("placeType")),
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
-            website = field("website").str(),
+            website = website,
             // Action link (Book/Reserve/Order) — only when there's a real http(s) URL, so a
             // shape change can never render a button that opens garbage.
             actionUrl = field("actionUrl").str()?.takeIf { it.startsWith("http", ignoreCase = true) },
             actionLabel = field("actionLabel").str()?.trim()?.ifBlank { null }?.takeIf { it.length <= 30 },
-            phone = field("phone").str(),
+            phone = phone,
             // Open/closed comes from the STATUS TEXT, matched against the request language's
             // keyword table (parseOpenNow) — the same string the user sees, so the color can
             // never contradict the words. The numeric "status codes" pinned 2026-07-03
@@ -304,7 +320,8 @@ object SearchParser {
             editorialSummary = field("editorialSummary").str()?.trim()?.ifBlank { null },
             ownerDescription = field("ownerDescription").str()?.trim()?.ifBlank { null },
             popularTimes = parsePopularTimes(entry, paths),
-            distanceMeters = near?.distanceTo(loc),
+            distanceMeters = if (hidden) null else near?.distanceTo(loc),
+            locationHidden = hidden,
         )
     }
 
