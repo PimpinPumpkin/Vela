@@ -15,11 +15,12 @@ which saves where the car is as the phone's parking button does (offered after a
 button on), and Done, which ends the arrival on the phone too. A second row on the map recenters and shows the rest of the route. The posted limit sits in
 the bottom corner when Vela knows it, with the next limit change on the route and its distance
 beside it when "Show upcoming speed limit changes" is on; your speed sits beside it only if "Your
-speed on the car screen" is on under Settings > Navigation, since the car has a speedometer of its
-own. "Lane guidance on the car screen", there and in the car's settings, turns the lane arrows off.
+speed on the car screen" is on under Settings > Android Auto, since the car has a speedometer of its
+own. "Lane guidance on the car screen", on the same page and in the car's settings, turns the lane
+arrows off.
 The turn card then does not grow as a turn comes near, which would make Zoom to the next turn pull
 back out.
-With "Road ahead bar on the car screen" on (Settings > Navigation, off by default, apart from the
+With "Road ahead bar on the car screen" on (Settings > Android Auto, off by default, apart from the
 phone's bar), a strip on the left of the map, beside the cards, shows traffic and upcoming lights,
 stop signs, crossings, humps, cameras and limit drops. In that corner it is narrow, which is why it
 waits to be asked for.
@@ -36,8 +37,7 @@ While the car shows Vela, the phone shows a card in place of its map, as Android
 apps do: "Vela is on your car screen", the next turn in large type during a drive, and "Show map
 here", which brings the phone's map back until the car disconnects. The map comes back by itself
 when the car disconnects. A switch that keeps the map every time, "Show the map on the phone too",
-is on the Settings > Android Auto page, which shows only on a test phone for now
-([The install gate](#the-install-gate)).
+is on the Settings > Android Auto page, with the switches that change only the car screen.
 
 Whether Vela is listed depends on how it was installed. Android Auto refuses an app that Google
 Play does not own, and Vela is not on Play. [The install gate](#the-install-gate) says what is
@@ -793,10 +793,10 @@ What is established:
 - The Desktop Head Unit does not run the ownership check. It lists a plain sideload, so it
   previews the screens and proves nothing about the gate.
 
-A check a user could run is built and not yet turned on: a Settings > Android Auto page and a
-one-time card on the map, both hidden until `setprop debug.vela.tune.carReadiness 1` on a test
-phone. On a stock phone the page leads with King Installer, the way to get Google's own
-Android Auto to list Vela: it marks done or not what Vela can read (Android Auto installed, the
+A check a user could run is built and not yet turned on: setup steps at the top of the Settings >
+Android Auto page and a one-time card on the map, both hidden until
+`setprop debug.vela.tune.carReadiness 1` on a test phone. On a stock phone the page leads with
+King Installer, the way to get Google's own Android Auto to list Vela: it marks done or not what Vela can read (Android Auto installed, the
 install recorded as Play's) and describes Android Auto's Unknown sources switch, which another
 app cannot read, with the update hold. The card there names King Installer first too. Then, on
 every phone, the page lists free and open source Android Auto replacements other people make:

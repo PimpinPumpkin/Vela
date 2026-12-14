@@ -43,77 +43,59 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Settings > Android Auto (SPEC 10.6), offered only with `CarReadiness.enabled`. Sandboxed Play
- * and no Play get a note first. A stock phone gets King Installer first, with what Vela reads
- * itself ([CarReadiness.read]: Android Auto installed, the install recorded as Play's) shown as
- * done or not done, then Unknown sources, which only Android Auto can see, and the update hold as
- * steps described. Every phone then gets the Android Auto replacements, the suggested one first,
- * each with its own line. Last, the switch that keeps the phone's map while a car screen is up
- * ([app.vela.ui.CarPhoneMap]). Read again each time the page resumes, so installing Android Auto
- * shows on return.
+ * Settings > Android Auto (SPEC 10.6). Every phone gets "Car screen", the switches that change only
+ * the car screen, then the switch that keeps the phone's map while a car screen is up
+ * ([app.vela.ui.CarPhoneMap]). With `CarReadiness.enabled` the readiness check comes first
+ * ([ReadinessGroups]), and the page waits for its read.
  */
 @Composable
 internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
+    val readiness = CarReadiness.enabled
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    // Read again each time the page resumes, so installing Android Auto shows on return. With the
+    // switch off nothing is read.
     val check by produceState<CarCheck?>(null, resumed) {
-        if (resumed) value = withContext(Dispatchers.IO) { CarReadiness.read(context) }
+        if (readiness && resumed) value = withContext(Dispatchers.IO) { CarReadiness.read(context) }
     }
     SettingsScaffold(stringResource(R.string.settings_android_auto), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
-        val c = check ?: return@SettingsScaffold
-        // The first focus stop takes topRow: the note where there is one, else King Installer,
-        // which leads on a stock phone. The replacements come after it there, first elsewhere.
-        val note = when (c.state) {
-            CarState.SANDBOXED -> R.string.car_check_sandboxed_title to R.string.car_check_sandboxed_body
-            CarState.NO_PLAY -> R.string.car_check_no_play_title to R.string.car_check_no_play_body
-            else -> null
+        if (readiness) {
+            val c = check ?: return@SettingsScaffold
+            ReadinessGroups(c, topRow)
         }
-        if (note != null) {
-            SettingsGroup {
-                CheckRow(Sym.Warning, false, stringResource(note.first), stringResource(note.second), topRow)
-            }
-        }
-        val stock = c.play == PlayServices.SYSTEM
-        if (stock) {
-            SettingsGroup(title = stringResource(R.string.car_check_listing_title)) {
-                CheckRow(
-                    Sym.Info, false, stringResource(R.string.car_check_king_title), stringResource(R.string.car_check_king_body),
-                    if (note == null) topRow else Modifier,
+        // Keys and holders as they were under Settings > Navigation, so the choices and the
+        // settings backup carry over. The first switch is the first focus stop with the check off.
+        SettingsGroup(title = stringResource(R.string.car_screen_group)) {
+            // Lane arrows on the car's turn card (issue #866), on by default; the car's own
+            // settings have the same switch.
+            ToggleRow(
+                label = stringResource(R.string.settings_car_lanes),
+                checked = app.vela.ui.CarLanes.on.value,
+                onCheckedChange = { app.vela.ui.CarLanes.set(context, it) },
+                hint = stringResource(R.string.settings_car_lanes_hint),
+                switchModifier = if (readiness) Modifier else topRow,
+            )
+            // The road ahead bar on the car screen, off by default and apart from the phone's: in
+            // the corner beside the car's cards it is narrow.
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_car_route_bar),
+                checked = app.vela.ui.RouteBarPref.carOn.value,
+                onCheckedChange = { app.vela.ui.RouteBarPref.setCar(context, it) },
+                hint = stringResource(R.string.settings_car_route_bar_hint),
+            )
+            // The car's own speed badge, off by default since the car has a speedometer. Shown
+            // while Navigation > Show speed and speed limit is on, which governs the car's badge too.
+            if (app.vela.ui.SpeedDisplay.on.value) {
+                GroupDivider()
+                ToggleRow(
+                    label = stringResource(R.string.settings_car_speed),
+                    checked = app.vela.ui.CarSpeed.on.value,
+                    onCheckedChange = { app.vela.ui.CarSpeed.set(context, it) },
+                    hint = stringResource(R.string.settings_car_speed_hint),
                 )
-                GroupDivider()
-                if (c.autoInstalled) {
-                    CheckRow(Sym.CheckCircle, true, stringResource(R.string.car_check_auto_yes), null)
-                } else {
-                    CheckRow(Sym.RadioButtonUnchecked, false, stringResource(R.string.car_check_auto_no), stringResource(R.string.car_check_auto_no_body))
-                }
-                GroupDivider()
-                CheckRow(
-                    if (c.recordedAsPlay) Sym.CheckCircle else Sym.RadioButtonUnchecked,
-                    c.recordedAsPlay,
-                    stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes else R.string.car_check_record_no),
-                    stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes_body else R.string.car_check_record_body),
-                )
-                DpadRingBox(ButtonDefaults.filledTonalShape, Modifier.padding(start = 56.dp, bottom = 8.dp)) {
-                    FilledTonalButton(
-                        onClick = { openLink(context, app.vela.core.config.VelaLinks.androidAutoGuide()) },
-                    ) { Text(stringResource(R.string.car_check_guide)) }
-                }
-            }
-            SettingsGroup(title = stringResource(R.string.car_check_manual)) {
-                CheckRow(Sym.Info, false, stringResource(R.string.car_check_unknown_title), stringResource(R.string.car_check_unknown_body))
-                GroupDivider()
-                CheckRow(Sym.Info, false, stringResource(R.string.car_check_updates_title), stringResource(R.string.car_check_updates_body))
-            }
-        }
-        SettingsGroup(title = stringResource(R.string.car_alt_title)) {
-            val shared = stringResource(R.string.car_alt_body)
-            CarReadiness.apps().forEachIndexed { i, app ->
-                if (i > 0) GroupDivider()
-                val line = app.note ?: CarReadiness.noteRes(app.url)?.let { stringResource(it) } ?: shared
-                val body = if (i == 0) stringResource(R.string.car_alt_suggested, line) else line
-                ReplacementRow(app.name, body, app.url, if (i == 0 && note == null && !stock) topRow else Modifier)
             }
         }
         // The phone's map while a car screen is up (CarPhoneMap), off by default.
@@ -126,6 +108,71 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
             )
         }
         Spacer(Modifier.height(56.dp))
+    }
+}
+
+/**
+ * The readiness check, only with `CarReadiness.enabled`. Sandboxed Play and no Play get a note
+ * first. A stock phone gets King Installer first, with what Vela reads itself ([CarReadiness.read]:
+ * Android Auto installed, the install recorded as Play's) shown as done or not done, then Unknown
+ * sources, which only Android Auto can see, and the update hold as steps described. Every phone
+ * then gets the Android Auto replacements, the suggested one first, each with its own line.
+ */
+@Composable
+private fun ReadinessGroups(c: CarCheck, topRow: Modifier) {
+    val context = LocalContext.current.applicationContext
+    // The first focus stop takes topRow: the note where there is one, else King Installer,
+    // which leads on a stock phone. The replacements come after it there, first elsewhere.
+    val note = when (c.state) {
+        CarState.SANDBOXED -> R.string.car_check_sandboxed_title to R.string.car_check_sandboxed_body
+        CarState.NO_PLAY -> R.string.car_check_no_play_title to R.string.car_check_no_play_body
+        else -> null
+    }
+    if (note != null) {
+        SettingsGroup {
+            CheckRow(Sym.Warning, false, stringResource(note.first), stringResource(note.second), topRow)
+        }
+    }
+    val stock = c.play == PlayServices.SYSTEM
+    if (stock) {
+        SettingsGroup(title = stringResource(R.string.car_check_listing_title)) {
+            CheckRow(
+                Sym.Info, false, stringResource(R.string.car_check_king_title), stringResource(R.string.car_check_king_body),
+                if (note == null) topRow else Modifier,
+            )
+            GroupDivider()
+            if (c.autoInstalled) {
+                CheckRow(Sym.CheckCircle, true, stringResource(R.string.car_check_auto_yes), null)
+            } else {
+                CheckRow(Sym.RadioButtonUnchecked, false, stringResource(R.string.car_check_auto_no), stringResource(R.string.car_check_auto_no_body))
+            }
+            GroupDivider()
+            CheckRow(
+                if (c.recordedAsPlay) Sym.CheckCircle else Sym.RadioButtonUnchecked,
+                c.recordedAsPlay,
+                stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes else R.string.car_check_record_no),
+                stringResource(if (c.recordedAsPlay) R.string.car_check_record_yes_body else R.string.car_check_record_body),
+            )
+            DpadRingBox(ButtonDefaults.filledTonalShape, Modifier.padding(start = 56.dp, bottom = 8.dp)) {
+                FilledTonalButton(
+                    onClick = { openLink(context, app.vela.core.config.VelaLinks.androidAutoGuide()) },
+                ) { Text(stringResource(R.string.car_check_guide)) }
+            }
+        }
+        SettingsGroup(title = stringResource(R.string.car_check_manual)) {
+            CheckRow(Sym.Info, false, stringResource(R.string.car_check_unknown_title), stringResource(R.string.car_check_unknown_body))
+            GroupDivider()
+            CheckRow(Sym.Info, false, stringResource(R.string.car_check_updates_title), stringResource(R.string.car_check_updates_body))
+        }
+    }
+    SettingsGroup(title = stringResource(R.string.car_alt_title)) {
+        val shared = stringResource(R.string.car_alt_body)
+        CarReadiness.apps().forEachIndexed { i, app ->
+            if (i > 0) GroupDivider()
+            val line = app.note ?: CarReadiness.noteRes(app.url)?.let { stringResource(it) } ?: shared
+            val body = if (i == 0) stringResource(R.string.car_alt_suggested, line) else line
+            ReplacementRow(app.name, body, app.url, if (i == 0 && note == null && !stock) topRow else Modifier)
+        }
     }
 }
 

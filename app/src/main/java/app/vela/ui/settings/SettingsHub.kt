@@ -180,15 +180,13 @@ internal fun SettingsHub(
             modifier = rowModifier(SettingsSection.VOICE, first = false),
             onClick = { onOpen(SettingsSection.VOICE, null) },
         )
-        if (SettingsSection.ANDROID_AUTO.offered(app.vela.car.CarReadiness.enabled)) {
-            HubRow(
-                icon = SymOutlined.DirectionsCar,
-                title = stringResource(R.string.settings_android_auto),
-                subtitle = stringResource(R.string.settings_hub_android_auto_sub),
-                modifier = rowModifier(SettingsSection.ANDROID_AUTO, first = false),
-                onClick = { onOpen(SettingsSection.ANDROID_AUTO, null) },
-            )
-        }
+        HubRow(
+            icon = SymOutlined.DirectionsCar,
+            title = stringResource(R.string.settings_android_auto),
+            subtitle = stringResource(R.string.settings_hub_android_auto_sub),
+            modifier = rowModifier(SettingsSection.ANDROID_AUTO, first = false),
+            onClick = { onOpen(SettingsSection.ANDROID_AUTO, null) },
+        )
         HubRow(
             icon = SymOutlined.Mic,
             title = stringResource(R.string.settings_search),
@@ -295,7 +293,13 @@ internal fun settingsSearchIndex(
     carReadiness: Boolean,
     openSoon: Boolean = app.vela.ui.OpenNowDefault.soonOffered(),
 ): List<Pair<Int, SettingsSection>> =
-    SEARCH_INDEX.filter { it.second.offered(carReadiness) && (openSoon || it.first != R.string.settings_open_soon) }
+    SEARCH_INDEX.filter {
+        (carReadiness || it.first !in CAR_READINESS_ROWS) && (openSoon || it.first != R.string.settings_open_soon)
+    }
+
+/** Rows of the Android Auto page's readiness check, found only with its switch on
+ *  (`CarReadiness.enabled`, SPEC 10.6). The page's settings are found either way. */
+private val CAR_READINESS_ROWS = setOf(R.string.car_check_unknown_title)
 
 /**
  * The settings-search index: every user-facing row label, mapped to the spoke that hosts it.
@@ -428,9 +432,6 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_bike_safe to SettingsSection.NAVIGATION,
     R.string.settings_confirm_end_nav to SettingsSection.NAVIGATION,
     R.string.settings_speed_display to SettingsSection.NAVIGATION,
-    R.string.settings_car_speed to SettingsSection.NAVIGATION,
-    R.string.settings_car_lanes to SettingsSection.NAVIGATION,
-    R.string.settings_car_route_bar to SettingsSection.NAVIGATION,
     R.string.settings_speed_upcoming to SettingsSection.NAVIGATION,
     R.string.settings_speeding_alert to SettingsSection.NAVIGATION,
     R.string.settings_limit_drop_alert to SettingsSection.NAVIGATION,
@@ -453,6 +454,10 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Android Auto
     R.string.settings_android_auto to SettingsSection.ANDROID_AUTO,
     R.string.car_check_unknown_title to SettingsSection.ANDROID_AUTO,
+    R.string.car_screen_group to SettingsSection.ANDROID_AUTO,
+    R.string.settings_car_lanes to SettingsSection.ANDROID_AUTO,
+    R.string.settings_car_route_bar to SettingsSection.ANDROID_AUTO,
+    R.string.settings_car_speed to SettingsSection.ANDROID_AUTO,
     R.string.car_phone_map_setting to SettingsSection.ANDROID_AUTO,
     // Search
     R.string.settings_voice_search_toggle to SettingsSection.SEARCH,

@@ -12,8 +12,4 @@ internal enum class SettingsSection {
     PRIVACY, PERFORMANCE, DIAGNOSTICS, BACKUP, ABOUT, QUICK_CHIPS;
 
     val route: String get() = "settings/${name.lowercase(Locale.ROOT)}"
-
-    /** Whether the hub lists this page and settings search can open it. Android Auto only with
-     *  its switch on ([carReadiness], `CarReadiness.enabled`, SPEC 10.6). */
-    fun offered(carReadiness: Boolean): Boolean = this != ANDROID_AUTO || carReadiness
 }

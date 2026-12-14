@@ -275,7 +275,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
   cameras still ahead. Once on, it stays up for the whole drive; "Hide when nothing is ahead"
   hides it while the next 5 km have none of them. "Road ahead bar on the car screen" (off by
-  default) shows it on the car screen too, beside the car's cards, whatever the phone's switch says.
+  default, under Settings > Android Auto) shows it on the car screen too, beside the car's cards,
+  whatever the phone's switch says.
 - Arrows on the route through the turns ahead while you drive, the way Google draws them, on the
   phone and the car screen; off under Navigation. They curve through a corner, and on the phone
   the part you have driven over disappears under the car. On a trip with stops they show the turns
@@ -579,7 +580,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Distances on the car show feet or meters near a turn, then miles or kilometers to a tenth.
 - The car's settings cover spoken directions, lane guidance, avoiding tolls, highways and ferries,
   and the traffic layer. With lane guidance off the car's turn card does not grow near a turn;
-  the switch is also under Settings > Navigation.
+  the switch is also under Settings > Android Auto.
+- Settings > Android Auto on the phone holds the switches that change only the car screen: lane
+  guidance, the road ahead bar and your speed.
 - The phone and the car share one drive. A trip started on either shows on both, and when the
   car disconnects the drive goes on on the phone.
 - While a car shows Vela, a quiet "Connected to your car" notification keeps the car map's

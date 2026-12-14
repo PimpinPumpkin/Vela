@@ -3,13 +3,12 @@ package app.vela.car
 import app.vela.ui.settings.SettingsSection
 import app.vela.ui.settings.settingsSearchIndex
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Settings > Android Auto and the one-time card: which state a phone is in, when the card
- *  shows, and that the switch being off hides both (SPEC 10.6). */
+ *  shows, and that the switch being off hides the card and the page's readiness check (SPEC 10.6). */
 class CarReadinessTest {
     private fun check(
         play: PlayServices = PlayServices.SYSTEM,
@@ -91,19 +90,29 @@ class CarReadinessTest {
         assertEquals("the same phone with the switch on", CarState.NOT_RECORDED, card(check(recorded = false), switchOn = true))
     }
 
-    @Test fun `with the switch off Settings lists no Android Auto page and search cannot open it`() {
-        assertFalse(SettingsSection.ANDROID_AUTO.offered(carReadiness = false))
-        assertTrue(SettingsSection.ANDROID_AUTO.offered(carReadiness = true))
-        for (section in SettingsSection.entries - SettingsSection.ANDROID_AUTO) {
-            assertTrue("$section stays", section.offered(carReadiness = false))
+    @Test fun `with the switch off search finds the page's settings but not its readiness check`() {
+        val off = settingsSearchIndex(carReadiness = false)
+        val on = settingsSearchIndex(carReadiness = true)
+        for (row in listOf(
+            app.vela.R.string.settings_android_auto,
+            app.vela.R.string.car_screen_group,
+            app.vela.R.string.settings_car_lanes,
+            app.vela.R.string.settings_car_route_bar,
+            app.vela.R.string.settings_car_speed,
+            app.vela.R.string.car_phone_map_setting,
+        )) {
+            assertTrue("$row off", (row to SettingsSection.ANDROID_AUTO) in off)
+            assertTrue("$row on", (row to SettingsSection.ANDROID_AUTO) in on)
         }
-        assertTrue(settingsSearchIndex(carReadiness = false).none { it.second == SettingsSection.ANDROID_AUTO })
-        assertTrue(settingsSearchIndex(carReadiness = true).any { it.second == SettingsSection.ANDROID_AUTO })
-        assertEquals(
-            "only the Android Auto entries go",
-            settingsSearchIndex(carReadiness = true).filter { it.second != SettingsSection.ANDROID_AUTO },
-            settingsSearchIndex(carReadiness = false),
-        )
+        assertTrue(off.none { it.first == app.vela.R.string.car_check_unknown_title })
+        assertTrue(on.any { it.first == app.vela.R.string.car_check_unknown_title })
+        assertEquals("only the readiness entries go", on.filter { it.first != app.vela.R.string.car_check_unknown_title }, off)
+    }
+
+    @Test fun `the car-only switches are found on the Android Auto page and nowhere else`() {
+        for (row in listOf(app.vela.R.string.settings_car_lanes, app.vela.R.string.settings_car_route_bar, app.vela.R.string.settings_car_speed)) {
+            assertEquals("$row", listOf(SettingsSection.ANDROID_AUTO), settingsSearchIndex(carReadiness = false).filter { it.first == row }.map { it.second })
+        }
     }
 
     @Test fun `the card names only the first Android Auto replacement, Gearslip by default`() {

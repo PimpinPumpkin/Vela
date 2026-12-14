@@ -1435,7 +1435,7 @@
     <string name="settings_hub_search_sub">Voice search, speech models and quick search buttons</string>
     <string name="settings_android_auto">Android Auto</string>
     <string name="settings_hub_android_auto_sub">Vela on your car\'s screen</string>
-    <!-- Settings > Android Auto. The page and the card are behind the carReadiness switch (SPEC 10.6). -->
+    <!-- Settings > Android Auto. The readiness check on the page and the card are behind the carReadiness switch (SPEC 10.6). -->
     <string name="car_alt_title">Android Auto replacements</string>
     <!-- Under each Android Auto replacement's name, the same line for every app -->
     <string name="car_alt_body">Free and open source. It shows Vela on your car\'s screen in place of Android Auto.</string>
@@ -1465,6 +1465,8 @@
     <string name="car_check_sandboxed_body">With Google Play running as an ordinary app, Android Auto lists only the navigation apps Google allows, however they were installed.</string>
     <string name="car_check_no_play_title">Android Auto cannot run on this phone</string>
     <string name="car_check_no_play_body">It needs Google Play services.</string>
+    <!-- Settings > Android Auto: the group of switches that change only the car screen -->
+    <string name="car_screen_group">Car screen</string>
     <string name="car_phone_group">On the phone</string>
     <string name="car_phone_map_setting">Show the map on the phone too</string>
     <string name="car_phone_map_setting_hint">When this is off, the phone shows the next turn in place of its map while a car screen is connected, and the car\'s map runs smoother.</string>

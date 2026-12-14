@@ -2,7 +2,7 @@
 
 ## What you see
 
-Settings opens over the map as a list of thirteen pages with a search field above it.
+Settings opens over the map as a list of fourteen pages with a search field above it.
 
 - Appearance: the theme, with Material You colors, "AMOLED black for dark" and "Day and night
   while navigating" under it; the map's own light or dark, map look (the Vela look on Liberty,
@@ -21,11 +21,16 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   route picker, tolls (a transponder, a warning before a route with tolls), turn arrows,
   road-ahead bar, the written directions on the turn card, the arrow, the road name and the
   route line's thickness, speed limit (and upcoming speed limit changes) and its warnings (over
-  the limit, a sharp drop ahead), lane guidance on the car screen, road numbers first, map keys,
+  the limit, a sharp drop ahead), road numbers first, map keys,
   faster routes taken automatically (the least saving, and whether smaller ones are still
   offered), what a link from another app does, bridge openings, cameras
   ([chapter 3](03-cameras.md)) and FreeFused ([chapter 4](04-navigation.md)).
 - Voice: spoken directions, street names, the voice library, speed and volume.
+- Android Auto: "Car screen", the switches that change only the car screen (lane guidance, the
+  road ahead bar, your speed), and "Show the map on the phone too"
+  ([chapter 10](10-android-auto.md)). A setting that changes the phone and the car together stays
+  on its own page. With the readiness check turned on, on a test phone, its setup steps come first
+  ([chapter 10](10-android-auto.md#the-install-gate)).
 - Search: voice search, on-device speech engines, contact search, "Open now on by default",
   "Include places opening soon", whether a tapped result pin zooms in
   ([chapter 6](06-search.md)), and Quick search buttons, a
@@ -43,9 +48,6 @@ Settings opens over the map as a list of thirteen pages with a search field abov
   phone.
 - About: version, update channel and checks ([chapter 12](12-releases.md)), map data credits,
   support, the project on GitHub.
-
-A fourteenth page, Android Auto, is listed only on a test phone with the readiness check turned on
-([chapter 10](10-android-auto.md#the-install-gate)).
 
 Typing in the search field replaces the list with up to ten matching rows. Tapping one opens
 its page, scrolls to the row and tints it for a moment.

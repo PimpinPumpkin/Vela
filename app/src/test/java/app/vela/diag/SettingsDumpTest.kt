@@ -12,6 +12,10 @@ class SettingsDumpTest {
         assertTrue(SettingsDump.keep("spoken_road_names", true))
         assertTrue(SettingsDump.keep("block_google_telemetry", true))
         assertTrue(SettingsDump.keep("contacts_search", true))
+        // The car screen switches on Settings > Android Auto keep the keys they had under Navigation.
+        assertTrue(SettingsDump.keep("car_lanes_on", false))
+        assertTrue(SettingsDump.keep("car_route_bar_on", true))
+        assertTrue(SettingsDump.keep("car_speed_on", true))
     }
 
     @Test fun numbersThatCouldBeAPositionOrATimeAreLeftOut() {

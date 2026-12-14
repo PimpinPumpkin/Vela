@@ -107,11 +107,7 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
                         SettingsSection.PLACES -> PlacesSettingsScreen(onBack = toHub)
                         SettingsSection.NAVIGATION -> NavigationSettingsScreen(vm, onBack = toHub)
                         SettingsSection.VOICE -> VoiceSettingsScreen(vm, onBack = toHub, openLibrary = openVoiceLibrary)
-                        // Not offered (the switch is off): a restored back stack that still holds
-                        // the page goes back to the list.
-                        SettingsSection.ANDROID_AUTO ->
-                            if (section.offered(app.vela.car.CarReadiness.enabled)) AndroidAutoSettingsScreen(onBack = toHub)
-                            else androidx.compose.runtime.LaunchedEffect(Unit) { toHub() }
+                        SettingsSection.ANDROID_AUTO -> AndroidAutoSettingsScreen(onBack = toHub)
                         // Quick search buttons is a page under Search: pushed on top of it, so Back
                         // returns to Search, the one stack deeper than map, hub, page.
                         SettingsSection.SEARCH -> SearchSettingsScreen(

@@ -347,9 +347,9 @@ Small items, one pull request each.
 
 In the code behind a switch that is off for everyone, so no one sees it. Each says what it waits on.
 
-- The Android Auto readiness check: Settings > Android Auto, which lists the Android Auto
-  replacements from the remote `carApps` list (Gearslip, suggested, then AARE, Graphene Auto
-  and myCar by default, each with its own line) on every phone and King Installer on a stock one, and a one-time card on the map
+- The Android Auto readiness check: setup steps at the top of Settings > Android Auto, which
+  list the Android Auto replacements from the remote `carApps` list (Gearslip, suggested, then
+  AARE, Graphene Auto and myCar by default, each with its own line) on every phone and King Installer on a stock one, and a one-time card on the map
   (SPEC 10.6). On with `setprop debug.vela.tune.carReadiness 1` and a restart. Unit tests, and
   every state on the emulator through the `carCheck` dial. Waits on:
   - A microG check. On LineageOS for microG and /e/OS, `com.google.android.gms` is microG
@@ -361,7 +361,7 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   - A read on a phone with Android Auto installed, with an install recorded as Play's, and on
     GrapheneOS with sandboxed Play, then a car.
   - The decision to turn it on, which also adds its FEATURES line and the user guide's pointer
-    to the page.
+    to the check.
 - Stations from OpenStreetMap (#1114, SPEC 8, Stations from OSM; dials `osmStations` and
   `osmComplexM`, both read remotely, `osmStations` off). Each Transitous station stop joins the
   OSM station a per-region table places it in (codes, outline, name), one icon per OSM station

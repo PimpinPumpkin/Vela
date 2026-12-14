@@ -1083,10 +1083,10 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Road ahead bar | `RouteBarPref.on`, `route_bar`, false | the road-ahead strip on the phone (10.2) |
 | Navigation > Route line thickness | `RouteLineWidth.size`, `route_line_width`, `normal` | Normal, Thick or Extra thick: every route width on the phone and the car times 1, 1.35 or 1.7 (6.3, Route line) |
 | Navigation > Written directions on the turn card | `TurnInstructionText.show`, `turn_instruction_text`, true | off, the turn card (`ManeuverBanner`) keeps the arrow, the distance, the shields and exit tab, and the lanes, and drops the written lines: the road or towns line with the words around it, the sign's streets, the sentence, the arrival's name and address, and the "Then" tab's text, whose arrow stays. Each arrow then carries its step's text as its content description. Rerouting, No signal and the turn ban warning still show, and the voice is unchanged |
-| Navigation > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone |
+| Android Auto > Your speed on the car screen | `CarSpeed.on`, `car_speed_on`, false | the car's speed badge; off, the limit sign alone. Shown while Navigation > Show speed and speed limit is on |
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
-| Navigation > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
-| Navigation > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
+| Android Auto > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
+| Android Auto > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -10781,8 +10781,8 @@ or last chip scrolls the row all the way to that end.
   (`navBarRightPx`). The step list's height floor is 64 dp (200 dp in portrait), so it stops
   under the banner.
 - The route bar (`RouteBarStrip`) draws in portrait only and never in PiP. The car screen has its
-  own switch, "Road ahead bar on the car screen" (`RouteBarPref.carOn`, off by default; 10.6, The
-  map). With "Hide when
+  own switch on Settings > Android Auto, "Road ahead bar on the car screen" (`RouteBarPref.carOn`,
+  off by default; 10.6, The map). With "Hide when
   nothing is ahead" on (pref `route_bar_hide_empty`, `RouteBarPref.hideEmpty`, off by default;
   issue #1058) it also hides, on both,
   while its window holds no congestion and no mark (`RouteBar.Model.shown`); off, the empty track
@@ -11139,23 +11139,34 @@ car does not gray Vela out while in gear.
   package installer passes. The desktop head unit skips the check. With sandboxed Play
   (GrapheneOS) no sideloaded navigation app is listed, whatever installed it (the page's
   sandboxed note, below, says why).
-- The Android Auto readiness check (Settings > Android Auto and a one-time card) is built and
-  off. One switch, `CarReadiness.enabled`, holds it: the `carReadiness` dial read with
-  `AppTune.localOn`, so only `adb shell setprop debug.vela.tune.carReadiness 1` turns it on and a
-  signed bundle cannot. It is read once per launch. Off, the hub has no Android Auto row
-  (`SettingsSection.offered`), settings search has no entry for the page (`settingsSearchIndex`),
-  a back stack restored onto the page returns to the list, `CarPromptCheck` does nothing (no wait,
-  no package reads), `CarReadiness.card` answers none, and nothing is written. What is missing
-  before it is turned on is in the roadmap.
-- Settings > Android Auto (`AndroidAutoSettingsScreen`, `car/CarReadiness`) reads Android Auto
+- The Android Auto readiness check (the setup groups at the top of Settings > Android Auto and a
+  one-time card) is built and off. One switch, `CarReadiness.enabled`, holds it: the
+  `carReadiness` dial read with `AppTune.localOn`, so only
+  `adb shell setprop debug.vela.tune.carReadiness 1` turns it on and a signed bundle cannot. It
+  is read once per launch. Off, the page has its settings alone and reads no package, settings
+  search leaves out the check's rows (`CAR_READINESS_ROWS` in `settingsSearchIndex`) and finds
+  the page and its settings, `CarPromptCheck` does nothing (no wait, no package reads),
+  `CarReadiness.card` answers none, and nothing is written. What is missing before it is turned
+  on is in the roadmap.
+- Settings > Android Auto (`AndroidAutoSettingsScreen`) is on the Settings list on every phone.
+  Its settings are the switches that change only the car screen, under "Car screen": "Lane
+  guidance on the car screen" (`CarLanes`), "Road ahead bar on the car screen"
+  (`RouteBarPref.carOn`) and "Your speed on the car screen" (`CarSpeed`, shown while Navigation >
+  "Show speed and speed limit" is on, which governs the car's badge too); then, under "On the
+  phone", "Show the map on the phone too" (`CarPhoneMap`, The phone while a car is connected,
+  below). A setting that changes the phone and the car together stays on its own page: the speed
+  display, upcoming limits, the route line, turn arrows, "Road behind you", the arrow, the road
+  label, road numbers and Zoom to the next turn. With the switch on, the readiness check comes
+  first and both groups follow it.
+- With the switch on, Settings > Android Auto (`car/CarReadiness`) reads Android Auto
   (`com.google.android.projection.gearhead`) installed and enabled, either install record naming
   Play (`InstallSource.setForCar`), and the phone's Play services (`PlayServices`):
   `com.google.android.gms` with `FLAG_SYSTEM` is a stock phone, without it sandboxed, absent none.
   Both packages are in the manifest's `<queries>` whether the switch is on or off: from Android 11
   the package manager hides an undeclared package, and the check would read both as absent. The
   `<queries>` entries let Vela see whether those two apps are installed and nothing else.
-- The page, top to bottom: with sandboxed Play, a note that Android Auto will not list Vela. On
-  GrapheneOS, Google's Android Auto lists only apps installed from the Play Store
+- With the switch on, the page, top to bottom: with sandboxed Play, a note that Android Auto will
+  not list Vela. On GrapheneOS, Google's Android Auto lists only apps installed from the Play Store
   ([GrapheneOS usage guide](https://grapheneos.org/usage#android-auto)). It checks the install
   source, and an install through `adb install -i` or King Installer is not listed there. With no
   Play services, a note that Android Auto cannot run. A stock phone then gets "Listing Vela in
@@ -11173,8 +11184,9 @@ car does not gray Vela out while in gear.
   Installer, said to work but to take several steps that an update can undo; Android Auto
   installed, and the install recorded as Play's, each marked done or not; "Read the setup guide",
   which opens `VelaLinks.androidAutoGuide()`. "Steps Vela cannot check": Unknown sources, Android
-  Auto's own setting, which another app cannot read, and the update hold. Each item is a focus stop, so a keypad steps through the page. The page reads again each
-  time it resumes.
+  Auto's own setting, which another app cannot read, and the update hold. Then "Car screen" and
+  "On the phone". Each item is a focus stop, so a keypad steps through the page. The page reads
+  again each time it resumes.
   `setprop debug.vela.tune.carCheck <n>` (adb only) stands in a phone state: 1 not recorded, 2
   ready, 3 sandboxed, 4 no Play with Android Auto, 5 no Android Auto.
 - The one-time card on the map ("Vela in your car", `CarPrompt`) shows where Android Auto is
@@ -11506,9 +11518,8 @@ car does not gray Vela out while in gear.
   built again, as at a launch. The map keys are off with it (`MapKeys.mapShowing`), so a key reaches
   the card's button. Settings > Android Auto > "Show the map on the phone too"
   (`CarPhoneMap.alwaysOn`, `car_phone_map` in `vela_settings`, off by default) keeps the map. The
-  switch is on the Android Auto page, so it is offered only with `CarReadiness.enabled`. The drive's
-  keep-screen-on flag goes with the map screen, so with the card up the phone's screen times out as
-  usual. The view model and its `NavController` stay, so a drive started on the car is still
+  drive's keep-screen-on flag goes with the map screen, so with the card up the phone's screen times
+  out as usual. The view model and its `NavController` stay, so a drive started on the car is still
   recorded while the card is up (`adoptCarDrive`, above). The phone's map drawing beside the car's costs the car's live map a third or more of its
   frames in a dense city (The map, below).
 - Settings > Navigation "Show speed and speed limit" (`SpeedDisplay`, default on) hides the speed
@@ -11519,10 +11530,9 @@ car does not gray Vela out while in gear.
   archives. One lookup at a time, off the main thread, once the car has moved `STEP_M` (18 m);
   a limit is kept across an untagged stretch for `FORGET_M` (300 m), or 150 m for a streamed one
   (`RoadLimit.STREAMED_FORGET_M`), as the phone's badge keeps them. The car's speeding alert
-  reads the same value. Nested under it, "Your speed
-  on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's
-  own badge; off, the car shows the limit sign alone, in the badge's corner, since a car has a
-  speedometer. The spoken speeding alert is a separate setting. The car's limit sign follows the
+  reads the same value. Under it, on Settings > Android Auto and shown only while it is on, "Your
+  speed on the car screen" (`CarSpeed`, `car_speed_on`, default off) draws the car's own badge;
+  off, the car shows the limit sign alone, in the badge's corner, since a car has a speedometer. The spoken speeding alert is a separate setting. The car's limit sign follows the
   phone's (4.7, the speed box): the "SPEED LIMIT" rectangle in the US, the red-ring disc
   elsewhere, and a red number past 3 mph or 5 km/h over.
 - The guidance voice is band-limited by the protocol: the Android Auto guidance stream is 16 kHz
