@@ -368,7 +368,9 @@ a traffic re-check copied the route, or while a reroute is out that then keeps t
 lights still go onto the route being driven. A route that comes back along a road it went out on
 finds each turn's lights on its own pass. The stop sign counts only when it holds the car, by the
 same rule the map uses to draw it on the route
-([chapter 11](11-drive-chrome.md#whose-stop-sign-it-is)). A signal that guards a railway
+([chapter 11](11-drive-chrome.md#whose-stop-sign-it-is)). A sign whose road is unknown sits on the
+junction's own node or stands at an all-way stop, so it counts up to 5 m past the route's corner,
+as the map draws it: Google's line can turn a couple of meters off the node. A signal that guards a railway
 crossing on the way, within 25 m of the tracks, is no junction's light and is not counted, so a
 crossing just before the turn's own light does not make it "Go past this light, then at the next
 one". A turn into a parking lot, and the turns between its aisles, name no stop sign: the signs

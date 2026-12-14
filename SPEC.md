@@ -3545,8 +3545,11 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
     holding the minor road the car turns onto, run across the approach and are left out. Signs
     less than `STOP_AT_TURN_M` past the step before's corner are that corner's, or hold the
     traffic coming the other way, and do not count: a lot entrance just round a corner said "at
-    the stop sign" for the corner's sign. A sign with no known road counts past the turn only
-    within `STOP_NO_ROAD_PAST_M` (1.5 m), on the junction's own node. The turn into a parking lot
+    the stop sign" for the corner's sign. A sign with no known road counts past the turn within
+    `STOP_NO_ROAD_PAST_M` (5 m, dial `stopNoRoadPastM`), the radius the map takes for a junction's
+    own node (`STOP_JUNCTION_NODE_M`): such a sign is on the junction's node or is an all-way stop,
+    and either holds the car. The route's corner can sit a couple of meters off that node, and a
+    tighter limit left out signs the map draws at the corner. The turn into a parking lot
     (worded by `ParkingLotTurn.wordDestination`) and every turn after it take no stop sign: a sign
     by the entrance or between the aisles holds the lot's own traffic, and a turn into a lot said
     "At the stop sign, turn right into the parking lot" for one.
@@ -12718,6 +12721,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopFirst` | 1 | switch | remote+adb | `NavSession.kt` | a step `stopFirstGapM` or more past the next stop says nothing until the stop is reached, and the turn card shows the stop (4.6, Guidance); 0 off |
 | `stopFirstGapM` | 100 (`NavEngine.STOP_FIRST_GAP_M`) | 0 to 1000 | remote+adb | `NavSession.kt` | meters past the stop a step must be to wait for it |
 | `stopMarksByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a stop's mark is the point nearest its pin near the end of its own leg when the route has one leg time per leg; 0 takes the nearest pass of the whole line |
+| `stopNoRoadPastM` | 5 (`RouteGeometry.STOP_NO_ROAD_PAST_M`) | 0 to 5 | remote+adb | `RouteGeometry.kt` | meters past the corner a stop sign with no known road still makes the turn one at a stop sign (4.6, Guidance); 1.5 was the old limit |
 | `stopSettle` | 1 | switch | remote+adb | `VelaMapView.kt` | at a stop the drive arrow settles back onto the median fix; 0 off |
 | `stopSettleMin` | 4 | 1 to 20 | remote+adb | `VelaMapView.kt` | meters the arrow must be past that fix before it settles |
 | `stopsGoogleLine` | 1 | switch | remote+adb | `DirectionsDials.kt` | a drive with stops follows Google's line leg by leg when Google's route passes every stop (4.4, Trips with stops on Google's line); 0 keeps the open router's route through the stops |

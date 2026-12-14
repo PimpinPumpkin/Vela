@@ -291,11 +291,14 @@ class OsrmRouterTest {
         assertTrue(!turnWith(stop(300.0, 0.0, 0)).stopAtTurn)
     }
 
-    @Test fun aSignWithNoKnownRoadPastTheCornerIsNotTheCars() {
-        // A few meters up the street turned onto, its road unknown: it can hold that street.
-        assertTrue(!turnWith(stop(300.0, 3.0, null)).stopAtTurn)
-        // On the junction's own node it still counts (an all-way stop).
+    @Test fun aSignWithNoKnownRoadOnTheCornersNodeMarksTheTurn() {
+        // On the junction's own node (an all-way stop, or two equal streets).
         assertTrue(turnWith(stop(300.0, 0.0, null)).stopAtTurn)
+        // The route's corner a couple of meters off that node: the sign lands just past the corner.
+        assertTrue(turnWith(stop(300.1, 1.7, null)).stopAtTurn)
+        assertTrue(turnWith(stop(300.0, 4.5, null)).stopAtTurn)
+        // Farther up the street turned onto it is that street's.
+        assertTrue(!turnWith(stop(300.0, 8.0, null)).stopAtTurn)
     }
 
     @Test fun aTurnIntoAParkingLotAndTheTurnsAfterItTakeNoStopSign() {

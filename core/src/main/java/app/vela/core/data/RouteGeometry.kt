@@ -75,9 +75,14 @@ object RouteGeometry {
     // a few meters to a lane's width short of the junction's middle.
     internal const val STOP_AT_TURN_M = 30.0
     internal const val STOP_PAST_TURN_M = 5.0
-    /** A sign with no known road counts past the turn only this far: on the junction's own node.
-     *  Further on it can as well hold the street or the lot the car turns into. */
-    internal const val STOP_NO_ROAD_PAST_M = 1.5
+    /** A sign with no known road counts past the turn this far: the radius the map takes for a
+     *  junction's own node (`RouteProjection.STOP_JUNCTION_NODE_M`). Such a sign is on the
+     *  junction's node or is an all-way stop, and either holds the car too; the route's corner can
+     *  sit a few meters off the node, so a tighter limit dropped signs the map draws at the corner.
+     *  The `stopNoRoadPastM` dial. */
+    internal const val STOP_NO_ROAD_PAST_M = 5.0
+    internal fun stopNoRoadPastM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("stopNoRoadPastM", STOP_NO_ROAD_PAST_M).takeIf { it.isFinite() }?.coerceIn(0.0, STOP_PAST_TURN_M) ?: STOP_NO_ROAD_PAST_M
     private val json = Json { ignoreUnknownKeys = true }
 
     /** The FOSSGIS OSRM backend for each mode. Transit has none → null geometry. */
@@ -1531,12 +1536,13 @@ object RouteGeometry {
                     val sub = poly.subList(fromIdx, hi + 1)
                     val subCum = cum.copyOfRange(fromIdx, hi + 1)
                     val stopClusters = ArrayList<Pair<LatLng, Double>>()
+                    val noRoadPast = stopNoRoadPastM()
                     for (c in stops) {
                         if (c.kind != TrafficControl.Kind.STOP) continue
                         val reach = if (c.roadBearingDeg == null) app.vela.core.nav.RouteProjection.STOP_NO_BEARING_M else app.vela.core.nav.RouteProjection.STOP_ON_ROUTE_M
                         val at = app.vela.core.nav.RouteProjection.alongMeters(sub, subCum, c.loc, reach) ?: continue
                         if (at < fromAlong || at > turnAlong + STOP_PAST_TURN_M) continue
-                        if (c.roadBearingDeg == null && at > turnAlong + STOP_NO_ROAD_PAST_M) continue
+                        if (c.roadBearingDeg == null && at > turnAlong + noRoadPast) continue
                         // The approach's heading, also for a sign on the junction's own node.
                         val heading = app.vela.core.nav.RouteProjection.bearingAt(sub, subCum, minOf(at, turnAlong - 1.0))
                         if (c.roadBearingDeg != null && !app.vela.core.nav.RouteProjection.alignedWithRoad(heading, c.roadBearingDeg)) continue
