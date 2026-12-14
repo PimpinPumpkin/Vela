@@ -1,7 +1,9 @@
 package app.vela.ui
 
+import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.compose.runtime.mutableStateOf
 
 /**
  * Is the current default network a **constrained** one - satellite, or otherwise flagged by the
@@ -19,6 +21,35 @@ import android.net.NetworkCapabilities
  * mean something different on another release, and no compileSdk bump for a two-field read.
  */
 object ConstrainedNetwork {
+    /** Settings > Performance > "Conserve data on constrained networks" (pref `constrained_network_save`,
+     *  on by default). Off overrides the OS constrained-link detector when a carrier or VPN flags
+     *  normal mobile data as bandwidth-constrained. */
+    val follow = mutableStateOf(true)
+
+    /** Callback wired by [app.vela.ui.map.MapViewModel] so toggling [follow] refreshes `LowDataMode`
+     *  and UI state immediately without restarting the app. */
+    @Volatile var onToggle: (() -> Unit)? = null
+
+    fun init(context: Context) {
+        follow.value = prefs(context).getBoolean(KEY, true)
+    }
+
+    fun set(context: Context, value: Boolean) {
+        follow.value = value
+        prefs(context).edit().putBoolean(KEY, value).apply()
+        if (!value) app.vela.core.data.LowDataMode.enabled = false
+        onToggle?.invoke()
+    }
+
+    /** Pure rule: whether a constrained link puts Vela into low-data mode given [followLink]. */
+    fun effective(constrained: Boolean, followLink: Boolean = follow.value): Boolean =
+        followLink && constrained
+
+    /** Whether [cm]'s active network should put Vela into low-data mode right now. */
+    fun isEffective(cm: ConnectivityManager?): Boolean = effective(isConstrained(cm))
+
+    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+    private const val KEY = "constrained_network_save"
 
     private val notConstrainedCap: Int? by lazy { capabilityField("NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED") }
     private val satelliteTransport: Int? by lazy { capabilityField("TRANSPORT_SATELLITE") }

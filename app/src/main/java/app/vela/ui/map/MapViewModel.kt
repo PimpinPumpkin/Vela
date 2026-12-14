@@ -2814,7 +2814,7 @@ class MapViewModel @Inject constructor(
         fun refresh() {
             // Constrained-link check rides the same callback (it already fires on capability
             // changes, which is exactly when a handset falls back to satellite).
-            val constrained = app.vela.ui.ConstrainedNetwork.isConstrained(cm)
+            val constrained = app.vela.ui.ConstrainedNetwork.isEffective(cm)
             if (constrained != _state.value.lowData) {
                 app.vela.core.data.LowDataMode.enabled = constrained
                 _state.update { it.copy(lowData = constrained) }
@@ -2868,6 +2868,7 @@ class MapViewModel @Inject constructor(
         }
         refresh()
         refreshConnectivity = { refresh() }
+        app.vela.ui.ConstrainedNetwork.onToggle = { refresh() }
         // A drive offline for TRAFFIC_STALE_MS shows its arrival time white; back online, it asks
         // for fresh traffic on the next fix instead of waiting for the next re-check.
         viewModelScope.launch {

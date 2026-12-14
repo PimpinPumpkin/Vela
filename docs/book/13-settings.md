@@ -36,7 +36,8 @@ Settings opens over the map as a list of thirteen pages with a search field abov
 - Privacy: "Use Vela without Google", every switch for what Google is used for in one list, the
   Google session, the request counter, Google Maps links, Clear history
   ([chapter 7](07-talking-to-google.md)).
-- Performance: what loads ahead of time, how the map is drawn.
+- Performance: what loads ahead of time, how the map is drawn, and whether Vela conserves data on
+  constrained networks (on by default; turn off if a carrier or VPN flags normal mobile data).
 - Diagnostics: diagnostics export, saved trips, a location test, the gyroscope-turned arrow, the
   location and driving simulators.
 - Settings backup: one file with Vela's settings, and optionally your places, to move to another
