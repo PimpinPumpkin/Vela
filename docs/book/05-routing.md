@@ -266,7 +266,8 @@ If the road pieces do not come back, matched turns have no street names. The str
 turns take the tiles' names when the tiles have them, and the route is marked short of names, so
 the drive asks for it again. The open router's turn names get the same check against the pieces
 under its own line. That request gets `OPEN_NAMES_WAIT_MS` (1.5 s), and with no answer its names
-stand.
+stand. The same pieces carry each road's class, which tells the lane advice which of the open
+router's junctions are on a freeway (chapter 4, Lanes, signs and forks).
 
 ### Joining the pieces
 

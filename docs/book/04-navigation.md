@@ -189,7 +189,12 @@ walker stands by then: its first fix passes the corners already behind without a
   does; two lanes, a middle lane and exits still do. Neither does a fork that more than half the
   lanes take. Nor, on a drive, does any line said while another ramp leaves the freeway to the
   same side before the step: there the right lane leads to that ramp. The line past it says the
-  lanes. The card still shows them.
+  lanes. The card still shows them. The ramps come from the open router's junctions. The
+  community router sends no road classes, so whether a junction is on a freeway is read from the
+  road pieces Valhalla gives for its line, the same ones that check its street names: a piece in
+  the motorway class, which also takes the links between two motorways. A road leaving a town
+  street at a slant is on a street's piece and does not hold the lanes back. With no pieces in
+  time the route has no ramps, and the lanes are said at once ([SPEC 4.6](../../SPEC.md#46-the-navigation-loop)).
 - An exit followed less than 500 m on by a fork on its ramp to the same side names only the
   lanes that lead to the fork's lanes. With the right two lanes leaving for the exit and the
   ramp's right lane the fork's, it says "Use the right lane to take exit 10", and the card and

@@ -249,10 +249,16 @@ object ValhallaRouter {
         }
     }
 
+    /** [route] with its turns' streets checked against [edges], the road pieces under its own line,
+     *  as above, and its junctions on a freeway marked from the same pieces
+     *  ([RouteGeometry.freewayDiverges]). */
     fun recheck(route: Route, edges: List<Edge>, keepUnplaced: Boolean, tally: IntArray? = null): Route {
         val all = recheck(route.maneuvers, edges, keepUnplaced, tally)
         var k = 0
-        return route.copy(legs = route.legs.map { leg -> leg.copy(maneuvers = all.subList(k, k + leg.maneuvers.size).toList()).also { k += leg.maneuvers.size } })
+        return route.copy(
+            legs = route.legs.map { leg -> leg.copy(maneuvers = all.subList(k, k + leg.maneuvers.size).toList()).also { k += leg.maneuvers.size } },
+            diverges = RouteGeometry.freewayDiverges(route.diverges, edges),
+        )
     }
 
     /**
@@ -482,10 +488,13 @@ object ValhallaRouter {
     /** One edge of the matched path: the names the road carries there, in travel order.
      *  [track] is a farm or forest track (`highway=track`). [beginHeading] and [endHeading] are the
      *  edge's compass headings, in travel order, where it leaves its first node and enters its last;
-     *  [branches] the other roads at its last node (null when the reply gave no node data). */
+     *  [branches] the other roads at its last node (null when the reply gave no node data).
+     *  [roadClass] is Valhalla's `road_class` ("motorway", "trunk", "primary" ...), null when the
+     *  reply gave none ([RouteGeometry.freewayDiverges]). */
     data class Edge(
         val names: List<String>, val lengthM: Double, val begin: LatLng, val soft: Boolean, val track: Boolean = false,
         val beginHeading: Double? = null, val endHeading: Double? = null, val branches: List<Branch>? = null,
+        val roadClass: String? = null,
     )
 
     /** A road leaving a node of the matched path that the path does not take: its compass heading
@@ -528,6 +537,8 @@ object ValhallaRouter {
                     listOf(
                         "edge.names", "edge.length", "edge.begin_shape_index", "edge.internal_intersection", "edge.use", "shape",
                         "edge.begin_heading", "edge.end_heading", "node.intersecting_edge.begin_heading", "node.intersecting_edge.driveability",
+                        // Which of the open router's junctions are on a freeway (RouteGeometry.freewayDiverges).
+                        "edge.road_class",
                     ).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
                 }
                 put("action", "include")
@@ -571,6 +582,7 @@ object ValhallaRouter {
                 beginHeading = e["begin_heading"]?.jsonPrimitive?.doubleOrNull,
                 endHeading = e["end_heading"]?.jsonPrimitive?.doubleOrNull,
                 branches = branches,
+                roadClass = e["road_class"]?.jsonPrimitive?.contentOrNull,
             )
         }
         return out.takeIf { it.isNotEmpty() }

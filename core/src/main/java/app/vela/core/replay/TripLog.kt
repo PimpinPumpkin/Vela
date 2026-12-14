@@ -20,7 +20,7 @@ import app.vela.core.nav.NavReplay
  * - `RP,<encoded-polyline>` — the navigated route's blue line (optional)
  * - `RD,<distanceM>,<durationS>,<durationInTrafficS?>,<reason>,<flags>` — route totals; reason
  *   (start/start-replan/reroute/faster/heal/stop-added) and flags (provisional;abbreviated;offline;standIn;traffic;
- *   source=X;steps=N;named=KofN;gSide=left|right|none, then how the steps were made, [Route.made]) are appended fields,
+ *   source=X;steps=N;named=KofN;diverges=N;gSide=left|right|none, then how the steps were made, [Route.made]) are appended fields,
  *   absent on older trips
  * - `M,<type>,<lat>,<lng>,<distanceM>,<instruction>`: one per maneuver (instruction last; may hold
  *   commas), then tab-separated: the road entered, its ref, the step's seconds, and from 2026-12-06
@@ -178,6 +178,8 @@ object TripLog {
             // How many of the turns say where they go, and how the steps were made: the totals
             // line survives a share's trim, the steps at either end do not.
             add("named=${route.namedTurns}of${route.turns}")
+            // The ramps and branches off a freeway the lane advice waits for (NavEngine.divergeBefore).
+            route.diverges.count { it.freeway }.takeIf { it > 0 }?.let { add("diverges=$it") }
             // A trip through stops whose router timed each leg: the stop figures were its own.
             if (route.legTimes.size >= 2) add("legs=${route.legTimes.size}")
             // Google's side for the destination, "none" where its reply gave none.

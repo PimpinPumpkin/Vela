@@ -512,18 +512,20 @@ object RouteGeometry {
     }
 
     /**
-     * The ramps and fork branches that leave a freeway at the junctions a step passes, after its
-     * own (OSRM's `intersections[1..]`): at a junction whose road out is a motorway (`classes`),
-     * each road other than the ones in and out that the car may enter (`entry`) and that leaves
-     * within 90 degrees of straight on, on the side its bearing lies from the road out. An
-     * on-ramp joining the freeway points back and cannot be entered, so it is not one.
+     * The roads that leave the route's road at the junctions a step passes, after its own (OSRM's
+     * `intersections[1..]`): each road other than the ones in and out that the car may enter
+     * (`entry`) and that leaves within 90 degrees of straight on, on the side its bearing lies
+     * from the road out. An on-ramp joining the freeway points back and cannot be entered, so it
+     * is not one. [app.vela.core.model.Diverge.freeway] where the road out is a motorway
+     * (`classes`); the FOSSGIS server sends no classes, and there [freewayDiverges] reads the
+     * junction's road class from the matcher's road pieces instead.
      */
     internal fun divergesOf(step: JsonObject): List<app.vela.core.model.Diverge> {
         val ixs = step["intersections"]?.jsonArray ?: return emptyList()
         val out = ArrayList<app.vela.core.model.Diverge>()
         for (k in 1 until ixs.size) {
             val ix = ixs[k] as? JsonObject ?: continue
-            if (ix["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "motorway" } != true) continue
+            val motorway = ix["classes"]?.jsonArray?.any { it.jsonPrimitive.contentOrNull == "motorway" } == true
             val loc = ix["location"]?.jsonArray ?: continue
             val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: continue
             val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: continue
@@ -536,11 +538,62 @@ object RouteGeometry {
             for (b in bearings.indices) {
                 if (b == inAt || b == outAt || entry?.getOrNull(b) != true || bearings[b].isNaN()) continue
                 if (kotlin.math.abs(bearingDelta(ahead, bearings[b])) >= 90.0) continue
-                out += app.vela.core.model.Diverge(LatLng(lat, lng), left = bearingDelta(bearings[outAt], bearings[b]) < 0.0)
+                out += app.vela.core.model.Diverge(LatLng(lat, lng), left = bearingDelta(bearings[outAt], bearings[b]) < 0.0, freeway = motorway)
             }
         }
         return out
     }
+
+    /**
+     * [diverges] with each one not yet on a freeway marked as one where the matcher's road piece
+     * that begins at its junction, within [reachM], is in Valhalla's `motorway` class ([edges], the
+     * pieces under the open route's own line, asked for its turn names: `ValhallaRouter.edges`).
+     * Valhalla puts a link between two motorways in that class too, as OSRM's `motorway` class
+     * does, and a link to any other road in that road's class. A junction with no piece beginning
+     * near it stays as it was. Off ([on], dial `divergeEdges`), only the open router's own classes
+     * count. A road piece's class is the road the route stays on there, so a town street's
+     * junctions stay off the lane advice.
+     */
+    internal fun freewayDiverges(
+        diverges: List<app.vela.core.model.Diverge>, edges: List<ValhallaRouter.Edge>,
+        on: Boolean = divergeEdges(), reachM: Double = divergeEdgeM(),
+    ): List<app.vela.core.model.Diverge> {
+        if (!on || diverges.all { it.freeway } || edges.none { it.roadClass != null }) return diverges
+        // The pieces' starts in cells at least [reachM] across all along the route (sized at its
+        // junction farthest from the equator), so a junction's piece is in its own cell or one
+        // beside it.
+        val farLat = diverges.maxOf { kotlin.math.abs(it.at.lat) }
+        val cellLat = reachM / 111_320.0
+        val cellLng = reachM / (111_320.0 * kotlin.math.cos(Math.toRadians(farLat)).coerceAtLeast(0.05))
+        fun key(i: Long, j: Long) = (i shl 32) xor (j and 0xffffffffL)
+        val cells = HashMap<Long, MutableList<Int>>()
+        edges.forEachIndexed { k, e ->
+            cells.getOrPut(key(kotlin.math.floor(e.begin.lat / cellLat).toLong(), kotlin.math.floor(e.begin.lng / cellLng).toLong())) { ArrayList(1) } += k
+        }
+        return diverges.map { d ->
+            if (d.freeway) return@map d
+            val ci = kotlin.math.floor(d.at.lat / cellLat).toLong(); val cj = kotlin.math.floor(d.at.lng / cellLng).toLong()
+            var best: ValhallaRouter.Edge? = null; var bestD = reachM
+            for (di in -1L..1L) for (dj in -1L..1L) cells[key(ci + di, cj + dj)]?.forEach { k ->
+                val dist = edges[k].begin.distanceTo(d.at)
+                if (dist <= bestD) { best = edges[k]; bestD = dist }
+            }
+            if (best?.roadClass == FREEWAY_CLASS) d.copy(freeway = true) else d
+        }
+    }
+
+    /** Valhalla's `edge.road_class` for a motorway and the links between motorways ([freewayDiverges]). */
+    internal const val FREEWAY_CLASS = "motorway"
+    /** How far a junction may be from the start of the road piece that leaves it ([freewayDiverges]). */
+    const val DIVERGE_EDGE_M = 15.0
+
+    /** Dial `divergeEdges` (on): the matcher's road class marks the open router's freeway
+     *  junctions where the router gives none ([freewayDiverges]). */
+    internal fun divergeEdges(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("divergeEdges", 1.0) >= 0.5
+
+    /** Dial `divergeEdgeM` ([DIVERGE_EDGE_M], 2 to 50). */
+    internal fun divergeEdgeM(): Double =
+        app.vela.core.config.CalibrationStore.latest.tune("divergeEdgeM", DIVERGE_EDGE_M).takeIf { it.isFinite() }?.coerceIn(2.0, 50.0) ?: DIVERGE_EDGE_M
 
     /**
      * The lanes at the junctions step [step] passes through after its own (OSRM's

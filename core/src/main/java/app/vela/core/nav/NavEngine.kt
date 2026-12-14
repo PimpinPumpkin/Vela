@@ -2721,7 +2721,7 @@ object NavEngine {
      *  One slot keyed by route identity: nav follows a single route and a reroute is a new object. */
     private class RouteGeom(
         val route: Route, val cum: DoubleArray, val manAlong: DoubleArray,
-        /** [Route.diverges] on the line: meters along it and side, in order. */
+        /** The freeway ones of [Route.diverges] on the line: meters along it and side, in order. */
         val divergeAlong: DoubleArray = DoubleArray(0), val divergeLeft: BooleanArray = BooleanArray(0),
     )
     @Volatile private var geomCache: RouteGeom? = null
@@ -2730,9 +2730,11 @@ object NavEngine {
         geomCache?.let { if (it.route === route) return it }
         val cum = cumulative(route.polyline)
         // A diverge more than DIVERGE_ON_LINE_M from the line is on a road the route is not on (a
-        // hybrid's open route where Google's line goes another way).
-        val grid = if (route.diverges.isEmpty() || route.polyline.size < 2) null else app.vela.core.data.RouteGeometry.SegmentGrid(route.polyline, cum)
-        val on = route.diverges.mapNotNull { d -> grid?.along(d.at, DIVERGE_ON_LINE_M)?.let { it to d.left } }.sortedBy { it.first }
+        // hybrid's open route where Google's line goes another way). Only freeway ones count: a
+        // town street's side roads are not ramps.
+        val freeway = route.diverges.filter { it.freeway }
+        val grid = if (freeway.isEmpty() || route.polyline.size < 2) null else app.vela.core.data.RouteGeometry.SegmentGrid(route.polyline, cum)
+        val on = freeway.mapNotNull { d -> grid?.along(d.at, DIVERGE_ON_LINE_M)?.let { it to d.left } }.sortedBy { it.first }
         return RouteGeom(route, cum, placeSteps(route, cum), DoubleArray(on.size) { on[it].first }, BooleanArray(on.size) { on[it].second }).also { geomCache = it }
     }
 

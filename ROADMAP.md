@@ -442,10 +442,6 @@ Each says what a check would look at. Take one off the list when it has been see
   "Keep left" far and near, look for the lane picture on the card, and check the `RD` line says
   `keepFill=1` and no `gUnsaid`. Where the map lights half the lanes or fewer the lines say them
   too ("use the left 2 lanes to keep left"), which Google's voice may leave out.
-- The FOSSGIS car router sends no road classes on its junctions (0 of 49 on a Davis to Sacramento
-  I-80 route), and `RouteGeometry.divergesOf` needs `motorway`, so `Route.diverges` is empty on
-  online routes and the lane hold before a diverge the route passes (SPEC 4.6, `divergeBefore`)
-  never runs there. Read the junction some other way, or drop the class test.
 - An exit or turn in Google's steps that the open route has no step for gets its own stretch
   (SPEC 4.2, `googleStepsWithout`).
 - A fork 500 m to 2 km down an exit's ramp folded into the exit (SPEC 4.2, `foldSignedForks`).
@@ -514,6 +510,17 @@ Each says what a check would look at. Take one off the list when it has been see
   (`enrichWithLights`); no stop sign named for a turn into a parking lot or between its aisles;
   a signal within 25 m of a railway crossing is not a light (`CROSSING_SIGNAL_M`; no region is
   baked with the crossing kind yet).
+- The lane phrase's wait for a ramp leaving to the same side first, on routes from the FOSSGIS
+  servers, which send no road classes: the matcher's road pieces under the open route, asked for its
+  names, say which junctions are on a motorway (SPEC 4.6, `freewayDiverges`, switch `divergeEdges`,
+  dial `divergeEdgeM`). Unit tests, the naming study (23 of the 46 stored lines gain freeway
+  junctions, and on 7 a first line leaves its lanes out) and a simulated Davis to Sacramento drive
+  on an emulator: with `exitEarlyMps` lowered to the simulator's pace, exit 4A's two-mile line left
+  out its lane while a ramp 2 km before the exit was still ahead, and the half-mile line said it.
+  Not yet heard on a drive: before an exit with another ramp leaving to its side first, the far line
+  leaves out "use the right lane" and the line past that ramp says it; the `RD` line's `diverges=`
+  counts them, and a town street's lines keep their lanes. A reroute whose road pieces come after
+  `OPEN_NAMES_WAIT_URGENT_MS` has none, and the recheck does not add them.
 - Lanes: the lane phrase waits while another ramp leaves to the same side first
   (`divergeBefore`); an exit or fork with a same-side fork within 500 m lights only the lanes that
   lead to it (`RouteGeometry.lanesToNextFork`); a turn takes no lanes from a junction past it

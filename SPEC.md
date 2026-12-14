@@ -1450,6 +1450,11 @@ Related corrections:
   check when the line offered is the open router's own (`offTrackRoute`, the other service
   asked through the same points). A line longer than the matcher's 200 km is not checked.
   With Google on the route follows Google's line and only an alternate can be replaced.
+- The same edges carry each piece's road class (`edge.road_class`, `Edge.roadClass`), and
+  `recheck` marks with it which of the open route's junctions are on a freeway
+  (`RouteGeometry.freewayDiverges`, 4.6, the lane advice). It reaches every route the names
+  check reaches: the hybrid's open route, the plain open route, a trip with stops and a picked
+  alternate.
 
 #### Stitch
 
@@ -3233,21 +3238,35 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   lane to take the ramp toward ...", not "... the ramp on the right toward ...". A line that
   opens with where keeps it in front: "At the roundabout, use the left lane to take the 2nd
   exit", not "use the left lane to at the roundabout".
-- On a drive a step's lane phrase is not said while a ramp or fork branch leaves the freeway to
-  the same side between the car and the step (`NavEngine.divergeBefore`): the line says the step
+- On a drive a step's lane phrase is not said while a ramp or fork branch leaves the freeway to the
+  same side between the car and the step (`NavEngine.divergeBefore`): the line says the step
   without its lanes, and the next line after that branch is passed says them. At that moment the
   step's lane leads to the other branch: on a freeway-to-freeway exit, "Use the right lane" said
-  well before the gore led to the ramp for the other direction of the same freeway, which split
-  off first. The
-  branches are `Route.diverges`, read from the open router's junctions between steps
-  (`RouteGeometry.divergesOf`: OSRM `intersections[1..]` whose road out is a `motorway`, each other
-  road the car may enter that leaves within 90 degrees of straight on, on its side of the road
-  out). A hybrid route takes the open route's, and only those within `DIVERGE_ON_LINE_M` (15 m) of
-  its line count; one within `DIVERGE_AT_STEP_M` (60 m) before the step is the step's own
-  junction. Steps from the matcher, the tiles, the on-phone router or Valhalla's own routes have
-  none, and say their lanes as before. The card keeps its lane picture: it shows the lanes at the
-  step's own junction, as Google's card does near the split, and is read as where to be there,
-  where a spoken "use the right lane" is read as a move to make now. `NavEngineLaneDivergeTest`.
+  well before the gore led to the ramp for the other direction of the same freeway, which split off
+  first. The branches are the freeway ones of `Route.diverges`, read from the open router's
+  junctions between steps (`RouteGeometry.divergesOf`: OSRM `intersections[1..]`, each road other
+  than the ones in and out that the car may enter and that leaves within 90 degrees of straight on,
+  on its side of the road out). A junction is on a freeway (`Diverge.freeway`) where OSRM's
+  `classes` for the road out hold `motorway`. The FOSSGIS server sends no classes, so there the
+  road class is read from the road pieces under the open route's line that the names check asks for
+  (4.2, The name check): the junction is on a freeway when the piece that begins within
+  `DIVERGE_EDGE_M` (15 m) of it is in Valhalla's `motorway` class (`RouteGeometry.freewayDiverges`,
+  in `ValhallaRouter.recheck`; switch `divergeEdges`, dial `divergeEdgeM`). Valhalla puts a link
+  between two motorways in that class, as OSRM's class takes `motorway_link`, and a link to any
+  other road in that road's class; a trunk road is not a freeway. A road leaving a town street at a
+  slant passes the angle test, and its piece is the street's class. On a Davis to Sacramento I-80
+  fixture route OSRM gave classes on none of its 49 junctions; 8 pass the angle test, the 5 on the
+  freeway are marked and the 3 on a town street (`secondary`) are not, each piece starting 0 m from
+  its junction. On the 46 stored lines (`NamingStudyTest.replayCapturedLines`) 23 routes carry
+  freeway junctions, 238 of the 707 that pass the angle test, and on their simulated drives 7 first
+  lines say their step without its lanes. With no pieces in time (`OPEN_NAMES_WAIT_MS`) or on a
+  line past the matcher's 200 km, the route has none. A hybrid route takes the open route's, and
+  only those within `DIVERGE_ON_LINE_M` (15 m) of its line count; one within `DIVERGE_AT_STEP_M`
+  (60 m) before the step is the step's own junction. Steps from the matcher, the tiles, the
+  on-phone router or Valhalla's own routes have none, and say their lanes as before. The card keeps
+  its lane picture: it shows the lanes at the step's own junction, as Google's card does near the
+  split, and is read as where to be there, where a spoken "use the right lane" is read as a move to
+  make now. `NavEngineLaneDivergeTest`.
 - On a drive an exit's near line keeps its lanes, as Google's: "Use the right lane to take exit
   519B". A turn's near line says none: Google's "At the light, turn right onto El Camino Avenue"
   followed "At the next light, use the right two lanes to turn right."
@@ -5714,7 +5733,8 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   map, as when the drive is ended on the phone.
 - `RD` carries the route's provenance flags and source name, then `named=KofN` (how many of
   its lefts, rights and U-turns name a road or a number; ramps, exits, merges, forks and
-  roundabouts are not counted, since a sign names them), `gSide=` with Google's side for the
+  roundabouts are not counted, since a sign names them), `diverges=N` (the freeway junctions it
+  carries for the lane advice, 4.6; absent with none), `gSide=` with Google's side for the
   destination (`left`, `right` or `none`; absent on a route with no word from Google) and
   `Route.made`, how the steps were put
   together:
@@ -12437,6 +12457,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `divergeBack` | 1 | switch | remote+adb | `DirectionsDials.kt` | the open route also leaves Google's course where its own line runs `divergeBackM` from Google's (4.2, The via-snap); 0 reads only Google's line |
 | `divergeBackM` | 500 | 100 to 5000 | remote+adb | `DirectionsDials.kt` | meters a point of the open route may be from Google's line before the two go different ways |
 | `divergeBackStepM` | 100 | 25 to 1000 | remote+adb | `DirectionsDials.kt` | the open route is read every this many meters for `divergeBack` |
+| `divergeEdgeM` | 15 | 2 to 50 | remote+adb | `RouteGeometry.kt` | meters from a junction of the open route to the start of the matcher's road piece that tells whether it is on a freeway (4.6, `freewayDiverges`) |
+| `divergeEdges` | 1 | switch | remote+adb | `RouteGeometry.kt` | the matcher's road class marks the open route's freeway junctions where the open router gives no class, for the lane advice (4.6); 0 reads only the open router's classes, which the FOSSGIS server does not send |
 | `dotLog` | 0 | switch | adb-only | `MapViewModel.kt`, `VelaMapView.kt`, `CarMapRenderer.kt` | logs each fix's distance to the dot, the road snap's timings and the road heading against the course (`VelaDot`) |
 | `driveCameraMaxS` | 600 | 0 to 3600 | remote+adb | `DriveOptions.kt` | the most seconds a Drive options camera replan's pick may add over the fastest answer (4.4, Drive options) |
 | `driveCameraRank` | 1 | switch | remote+adb | `DriveOptions.kt` | a Drive options replan with Avoid cameras on leads with the answer past the fewest mapped cameras (4.4, Drive options); 0 keeps the router's order |
