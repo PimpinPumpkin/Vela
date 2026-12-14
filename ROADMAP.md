@@ -1068,6 +1068,8 @@ Each says what a check would look at. Take one off the list when it has been see
   goes when you reach that turn (SPEC 4.6, dial `fasterTurnOff`). Unit-tested; seen on a recorded
   drive, where a route taken 150 m past its turn led straight to "Rerouting". To check: an offer
   on a drive, and one left to run out with "take faster routes" on.
+- Offline search leaves out loose matches over 300 km away unless named exactly as typed
+  (`OfflineFar`, SPEC 5.6, dial `offlineFarKm`): unit tests only.
 - A star put on a suggestion or a list row whose sheet closed before its details loaded opens
   from Saved as the listing and loses its point mark there (`SavedPlace.listingAwaitingDetails`,
   SPEC 5.7): on an emulator a star planted that way opened from Saved as the full listing and

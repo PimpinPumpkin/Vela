@@ -3564,7 +3564,8 @@ class MapViewModel @Inject constructor(
         val pois = runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near)) }.getOrDefault(emptyList())
         val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(q))
             runCatching { addressStore.geocode(q, near) }.getOrDefault(emptyList()) else emptyList()
-        (if (addrs.isNotEmpty()) addrs + pois else pois + addrs).distinctBy { it.id }
+        // A loose match from another downloaded region far away is left out (OfflineFar).
+        app.vela.core.search.OfflineFar.keep(q, (if (addrs.isNotEmpty()) addrs + pois else pois + addrs).distinctBy { it.id }, near, app.vela.core.search.OfflineFar.maxKm())
     }
 
     /** "Search along route": search [query] in windows along the route ([searchAlongWindows]),

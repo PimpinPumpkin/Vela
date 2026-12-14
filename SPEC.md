@@ -6735,6 +6735,10 @@ when the feature ids match. Two requests at most.
   place search looks for an address by its street's own name words only
   (`AddressQuery.streetNameWords` in `OfflineRank.queryWords`), not its type, direction, number
   or town: "Ave" matched every place with "ave" in its name.
+- Offline search reads every downloaded region. A row farther than `offlineFarKm` (300 km) from
+  the point searched is kept only when its name is the query as typed (`OfflineFar.keep`): a loose
+  match on another continent led the list when nothing near matched, and a city downloaded for a
+  trip is still found by its name.
 - A typed address is searched over at least `ADDRESS_SEARCH_SPAN_M` (40 km). When no matching
   result lies that near the view, the suggest request geocodes it. Matching rows lead, by
   `AddressQuery.score` (a point per typed street word, minus one for a different direction or
@@ -12383,6 +12387,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `offline` | 0 | switch | adb-only | `MapViewModel.kt` | the app takes itself to be offline, to try the offline search and geocoder |
 | `offlineCachedStreets` | 1 | switch | remote+adb | `MapViewModel.kt`, `CarMapRenderer.kt` | offline with no downloaded region in view, the map keeps its streamed source, so MapLibre's tile cache draws the streets seen online (7.2, Basemap, offline); 0 mounts the world file there at every zoom, on the phone and the car |
 | `offlineCachedStreetsZoom` | 8 (`MapViewModel.OFFLINE_WORLD_BELOW_ZOOM`) | 0 to 22 | remote+adb | `MapViewModel.kt`, `CarMapRenderer.kt` | under this camera zoom the world file still mounts where `offlineCachedStreets` keeps the streamed source, on the phone and the car; 0 never, 22 always |
+| `offlineFarKm` | 300 (`OfflineFar.MAX_KM`) | 0 to 20000 | remote+adb | `OfflineFar.kt` | offline search keeps a row this far or farther from the point searched only when its name is the query as typed (5.6); 0 keeps every row |
 | `offlineJoinRegions` | 1 | switch | remote+adb | `MapViewModel.kt` | offline with several downloaded regions on screen, the map draws them together through the file-tile hook and joins the tiles across a border (7.2, Basemap, offline); 0 mounts one region at a time |
 | `offLineRecheckM` | 300 | 100 to 1500 | remote+adb | `RecheckDials.kt` | a route off Google's line still re-checks this near the end while its fast heal lasts |
 | `onewayTwins` | 1 | switch, above 0 | adb-only | `VelaMapView.kt` | one-way roads drawn on a twin layer; 0 for the single layer |
