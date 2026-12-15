@@ -539,15 +539,22 @@ two-color highlight. Above it, `Transitous.linesInBox` supplies track in each li
 trains from zoom 8, subway, tram and light rail from 10.5, with the lines' short names from 13.
 Lines that share track draw side by side. The plain highlight for a kind hides while colored
 lines of that kind are in view. Two switches pick trains, or subway and tram. The lines are
-hidden while a driving, walking or cycling route is on screen. The request grid, and which
-stretches of a reply are drawn, are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
+hidden while a driving, walking or cycling route is on screen.
+
+The service sends a piece of line for each pair of stops on each run pattern, and some patterns'
+pieces run on to the end of the line and jump back in a straight line. The phone keeps one piece
+per line and stop pair, cuts a piece far longer than the way between its stops down to the track
+between them (a metro piece with no such track is drawn straight from stop to stop, a train's is
+left out), and drops the points where a piece doubles back on itself. Each rule has a dial that
+turns it off. The request grid, the rules' thresholds, and which stretches of a reply are drawn
+are in [SPEC 8, Lines on the map](../../SPEC.md#lines-on-the-map).
 
 The colored lines of every map cell you have looked at are kept on the phone
 (`TransitLineCache`). A view seen before draws from there before any request goes out, which
 is also what shows with no connection or on a constrained link. A kept cell is fetched again
-once it is a week old. The first look at a new area still waits for the service: over upper
-Manhattan on a Pixel 4a, 6.5 s for four cells, against 41 ms for six cells read back after a
-restart in airplane mode.
+once it is a week old, or once those rules' dials have changed. The first look at a new area
+still waits for the service: over upper Manhattan on a Pixel 4a, 6.5 s for four cells, against
+41 ms for six cells read back after a restart in airplane mode.
 
 ### Guidance
 

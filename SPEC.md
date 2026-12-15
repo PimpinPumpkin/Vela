@@ -9372,10 +9372,35 @@ the stop's zone name, so its boards follow the phone's rules for that zone.
 (metro, train) while colored lines of that kind are in view. Both hide while a non-transit route
 is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as traffic.
 
-- The endpoint has no mode parameter and answers one polyline per pair of consecutive stops. The
-  phone drops buses, coaches and boats, cuts a shape at every gap over `CHORD_SPLIT_M` (4 km; a
-  subway bridge is one hop of 2 to 2.5 km) and thins what it keeps to 4 m. An unreadable reply
-  is "no lines".
+- The endpoint has no mode parameter and answers one polyline per pair of consecutive stops and
+  run pattern. Each route's `segments` name a polyline and its two stops (`from`, `to`: indexes
+  into `stops`). The phone drops buses, coaches and boats, applies the three rules below, cuts
+  each piece at every gap over `CHORD_SPLIT_M` (4 km; a subway bridge is one hop of 2 to 2.5 km)
+  and thins what it keeps to 4 m. An unreadable reply is "no lines".
+- Detour limit (`transitLineDetour`): a piece longer than `DETOUR_X` (2) times the straight line
+  between its ends plus `DETOUR_M` (500 m) runs on to the end of the line and jumps back, or out
+  to a stray point. It is cut down to the shortest stretch from a pass within `CUT_M` (50 m, at
+  most a quarter of the ends' distance) of its first point to a later pass as near its last
+  (`Transitous.cutToEnds`). With no such stretch inside the limit, a metro piece becomes a
+  straight line between its ends and a train's is dropped. A repaired piece whose bounds miss
+  the request's box is dropped too: the reply carried it for its broken part only.
+- Turn-backs (`transitLineTurnBack`), after the detour limit: a point where a piece turns back by
+  more than `TURN_BACK_DEG` (160 degrees) is dropped, and the test repeats on the points left,
+  so a spur that leaves a stop the wrong way and comes back along the track goes whole.
+- One piece per line and stop pair (`transitLinePieces`): a line is a route's short name, color
+  and kind (`LineRef.key`); a stop is its parent station, or its own id without one. For each
+  line and pair a piece as sent beats a cut one, which beats a straight one, then the shorter
+  wins (`Transitous.pickPieces`). A polyline several lines share keeps the lines it is the best
+  piece of, with its colors and letters made from them, and is dropped when it is the best of
+  none. This runs on each cell and again across the view's cells (`publish` in
+  `MapViewModel`), since a cell can hold a pair's broken piece without its good one. Three
+  zoom-12 cells over Barcelona (south-west corners 41.35,2.05, 41.35,2.10 and 41.30,2.10;
+  2026-12-15): L1 drew 37 pieces, 183 km of line with straight hops up to 3.8 km, and now
+  draws 24 pieces, one per stop pair, 16 km, the longest hop 549 m. Over all metro lines, runs
+  with a hop over 1 km went from 42 to 2. Of the track drawn before inside those cells, 0.6%
+  (metro) and 1.1% (trains) is no longer drawn.
+- The rules are on by default. A kept cell parsed under other values of their dials
+  (`LineRules.signature`) is fetched again.
 - A run whose points average over `CHORD_MAX_M` (700 m) apart is dropped as a chord when it is a
   train's, or a metro's whose routes all report `pathSource` `NONE` (no path, a straight line
   from stop to stop). Any other metro run is kept at any spacing: straight track between two
@@ -9392,13 +9417,14 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
   `TRANSIT_LINE_CELLS_KEPT` (96) stay in an LRU. A line returned by two cells draws once. Pixel
   4a over Midtown Manhattan: a four-step zoom-out takes 19 cells in 4.5 s.
 - Every fetched cell is kept on the phone (`TransitLineCache`, `files/transit_lines/`, one JSON
-  file a cell, lines as encoded polylines at 6 decimals). A cell kept there is drawn before any
-  request, so a view seen before has its colors at once and with no connection. It is fetched
-  again when it is over `FRESH_MS` (7 days) old and stays on the map meanwhile. The folder holds
-  at most `MAX_CELLS` (300) files and `MAX_BYTES` (32 MB), oldest fetch first out. A subway
-  level cell of Manhattan is 130 to 160 KB and reads in under 10 ms; fetching it is 2 to 4 MB
-  of JSON. Pixel 4a, upper Manhattan: 6.5 s for a first look at four cells, 41 ms for six cells
-  after a restart in airplane mode. The memory copy is the one the file gives back, so a stretch
+  file a cell, lines as encoded polylines at 6 decimals with their lines, stop pairs, length and
+  repair). A cell kept there is drawn before any request, so a view seen before has its colors at
+  once and with no connection. It is fetched again when it is over `FRESH_MS` (7 days) old or was
+  parsed under other piece rules, and stays on the map meanwhile. The folder holds at most
+  `MAX_CELLS` (300) files and `MAX_BYTES` (32 MB), oldest fetch first out. A subway level cell
+  of Manhattan is 130 to 160 KB and reads in under 10 ms; fetching it is 2 to 4 MB of JSON.
+  Pixel 4a, upper Manhattan: 6.5 s for a first look at four cells, 41 ms for six cells after a
+  restart in airplane mode. The memory copy is the one the file gives back, so a stretch
   shared by a fetched cell and a kept one still draws once.
 - Lines sharing a stretch draw as side-by-side strands, one per color, at most 4.
 - Metro stretches carry their lines' letters (`MapLine.labels`: route `shortName` and color) from
@@ -12388,7 +12414,9 @@ a number is the compiled default.
 - Transitous. `transitousBaseUrl` is the server (`https://api.transitous.org`); `/api/...`
   follows it. `transitousOff` makes no request, and each call answers as it does when Transitous
   fails (section 8 names each fallback): kept line cells and cached stops still draw. The dials
-  are in section 8: `transitLineCells`, `transitLineConcurrency`, `transitStopsMinZoom`,
+  are in section 8: `transitLineCells`, `transitLineConcurrency`, the piece rules'
+  `transitLinePieces`, `transitLineDetour`, `transitLineDetourX`, `transitLineDetourM`,
+  `transitLineCutM`, `transitLineTurnBack` and `transitLineTurnBackDeg`, `transitStopsMinZoom`,
   `stationNameMatch`, `osmStations`, `osmComplexM`, `departureTwins`, `bikeShareRefreshSec` and
   `bikeShareGroupsMin`.
 - Nominatim. Its usage policy allows one request a second at most and asks that an app can be
@@ -12801,6 +12829,13 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `transitHl` | unset | text | adb-only | `WebDirectionsFetcher.kt` | forces one language for transit directions |
 | `transitLineCells` | 24 | 4 to 48 | remote+adb | `OpenServiceDials.kt` | transit line grid cells a view takes |
 | `transitLineConcurrency` | 3 | 1 to 6 | remote+adb | `OpenServiceDials.kt` | transit line cells asked at once |
+| `transitLineCutM` | 50 (`Transitous.CUT_M`) | 0 to 200 | remote+adb | `OpenServiceDials.kt` | meters within which a transit line piece over the detour limit must pass its two stops to be cut down to the track between them, at most a quarter of their distance (8, Lines on the map); 0 never cuts |
+| `transitLineDetour` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a transit line piece over the detour limit is cut down to its stops, or drawn straight (metro) or left out (trains) (8, Lines on the map); 0 draws it as sent |
+| `transitLineDetourM` | 500 (`Transitous.DETOUR_M`) | 0 to 5000 | remote+adb | `OpenServiceDials.kt` | meters a transit line piece may run beyond `transitLineDetourX` times the straight line between its ends |
+| `transitLineDetourX` | 2 (`Transitous.DETOUR_X`) | 1.2 to 10 | remote+adb | `OpenServiceDials.kt` | times the straight line between its ends a transit line piece may run, plus `transitLineDetourM` |
+| `transitLinePieces` | 1 | switch | remote+adb | `OpenServiceDials.kt` | one transit line piece per line and stop pair, in a cell and across the view's cells (8, Lines on the map); 0 draws every run pattern's piece |
+| `transitLineTurnBack` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a point where a transit line piece turns back on itself is dropped (8, Lines on the map); 0 keeps it |
+| `transitLineTurnBackDeg` | 160 (`Transitous.TURN_BACK_DEG`) | 120 to 179 | remote+adb | `OpenServiceDials.kt` | degrees a transit line piece must turn at a point for the point to be a turn-back |
 | `transitousOff` | 0 | switch | remote+adb | `OpenServiceDials.kt` | no Transitous request; each call answers as a failed one |
 | `transitStopsMinZoom` | 15 | 15 to 18 | remote+adb | `OpenServiceDials.kt` | zoom transit stops are fetched from (the layer draws from 15, so it can only be raised) |
 | `tunnelHoldScaled` | 1 | switch | remote+adb | `NavController.kt` | blind travel in a tunnel holds short of `NavEngine.atTurnM` at its speed as well as 15 m short of the next turn, so it never says that turn or moves the step on (4.6, Tunnels); 0 holds only the 15 m |

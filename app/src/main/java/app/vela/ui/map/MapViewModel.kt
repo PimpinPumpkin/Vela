@@ -11582,7 +11582,7 @@ class MapViewModel @Inject constructor(
     // per service zoom and kept (LRU); a view shows the union of its cells, so a zoom-out fetches
     // only the cells it adds. Every fetched cell is also kept on the phone (TransitLineCache): a
     // cell seen before is drawn from there before any request, and is fetched again only once it
-    // is a week old.
+    // is a week old or was parsed under other piece rules.
     private val transitLineCells = object : LinkedHashMap<String, app.vela.core.data.transit.TransitLineCache.Cell>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, app.vela.core.data.transit.TransitLineCache.Cell>?) = size > TRANSIT_LINE_CELLS_KEPT
     }
@@ -11618,9 +11618,13 @@ class MapViewModel @Inject constructor(
             delay(500)
             fun cellKey(c: Pair<Int, Int>) = "$apiZoom:${c.first}:${c.second}"
             fun publish() {
-                // A line crossing a cell edge comes back from both cells, whole: drop the copies.
+                // One piece per line and stop pair across the cells: a cell can hold only a pair's
+                // broken piece while the next holds a good one (SPEC 8, Lines on the map). Then a
+                // line crossing a cell edge comes back from both cells, whole: drop the copies.
+                val all = cells.flatMap { transitLineCells[cellKey(it)]?.lines.orEmpty() }
+                val picked = if (app.vela.core.data.OpenServiceDials.transitLinePieces()) app.vela.core.data.transit.Transitous.pickPieces(all) else all
                 val seen = HashSet<String>()
-                val lines = cells.flatMap { transitLineCells[cellKey(it)]?.lines.orEmpty() }.filter { l ->
+                val lines = picked.filter { l ->
                     seen.add("${l.points.first()}|${l.points.last()}|${l.points.size}|${l.colors}")
                 }
                 _state.update { it.copy(transitLines = lines) }
