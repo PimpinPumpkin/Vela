@@ -7265,7 +7265,9 @@ the shared 12 s timeout cuts it off.
   end to start deletes (a list with places asks first, an empty one goes at once), start to end
   opens the editor. The row ticks (`tickHaptic`: `CONFIRM` on API 30 and up, `CLOCK_TICK` below)
   as the swipe crosses its threshold and when it acts, then settles back; the row leaves when the
-  store drops it.
+  store drops it. Behind the row the color is `surfaceVariant` before the threshold and the
+  action's container color past it (error for delete, primary for edit), and the icon grows by
+  `ARMED_ICON_GROWTH` (0.3), both animated, so a swipe shows when letting go will act.
 - A `ReorderHandle` at the end of the row replaces the up and down arrows and the pencil: a drag
   moves the list one place per row height, with a tick per move (`onMoveList`); on a keypad Up and
   Down on the focused handle move it and OK opens the editor. With one list the handle is a

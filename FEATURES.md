@@ -446,7 +446,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Save any place with the Save pill, which also sets Home and Work; Share sits beside it.
 - In the lists sheet, swipe a list toward the start to delete it or toward the end to edit it,
-  drag its handle to reorder, and long press to select several. Swipes tick. A recent search row
+  drag its handle to reorder, and long press to select several. A swipe ticks, turns color and
+  grows its icon once letting go will act. A recent search row
   swipes away the same way, and Clear recents is a button beside the heading.
 - Lists with a name, color and icon or emoji, in your order. A saved place or a list entry can carry
   a note, an icon and your own name (Rename, in its sheet's save menu).
