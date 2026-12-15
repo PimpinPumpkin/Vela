@@ -1450,9 +1450,9 @@ fun MapScreen(
                         onOfflineTap = vm::recheckConnectivity,
                         dpadMode = dpadMode,
                         onMic = onMic,
-                        // Your lists sits beside the gear now (issue #290). Bare map only: with a
-                        // place or results on screen the bar has other work to do.
-                        onOpenLists = if (state.selected == null && state.results.isEmpty()) {
+                        // Your lists sits beside the gear now (issue #290). Bare map and the stop
+                        // and trip-end pickers only (listsButtonShown).
+                        onOpenLists = if (listsButtonShown(state)) {
                             { listsSheetOpen = true }
                         } else null,
                     )
@@ -5363,6 +5363,12 @@ private fun AssignBanner(kind: ShortcutKind, onCancel: () -> Unit) {
         TextButton(onClick = onCancel) { Text(stringResource(R.string.mapscreen_cancel)) }
     }
 }
+
+/** The search bar's Your lists button: on the bare map, and while picking a stop or a trip end,
+ *  where a list's places are picked like search results (issue #1186). With a place or results on
+ *  screen the bar has other work to do. Out of [MapScreen], which is at its size limits. */
+private fun listsButtonShown(s: MapUiState): Boolean =
+    s.pickingStop || s.pickingDest || s.pickingOrigin || (s.selected == null && s.results.isEmpty())
 
 /** A quiet mode label while picking a place to add as a directions stop — without it the
  *  Add-stop picker is visually identical to plain search. The old full banner with its own

@@ -6902,6 +6902,9 @@ when the feature ids match. Two requests at most.
   above them, and a start also Your location. Starting a drive, picking a stop and opening the
   parked car empty the box without clearing the lists, and the gate keeps those rows off an
   empty box.
+- The bar's Your lists button shows on the bare map and while picking a start, an end or a stop
+  (`listsButtonShown`). A list opened while picking lists its places as results, without its
+  saved routes, and keeps the trip selected, so a tap on a row is a pick like a search result.
 - `AddressQuery.parse` reads a house number and the street's first word that is not a
   direction or a street type, in either number-first ("912 Miller Dr") or street-first
   ("Hauptstraße 42", "W Covell Blvd 1451, Davis") form. Street-first needs a street word (a type

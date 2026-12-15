@@ -39,8 +39,9 @@ search field search along it.
 
 With nothing typed, the search page shows Home and Work, the routes and places you pinned, then
 your recent searches and places, newest first. Picking a start, a stop or a destination puts
-Choose on map above them, and a start also Your location. Rows for typed text show only while the
-box holds some. Pins are off by default. The bookmark button's sheet lists everything you saved,
+Choose on map above them, and a start also Your location. The Your lists button stays in the bar
+while picking: a list opened there shows its places as results, and a tap adds one like any other
+pick. Rows for typed text show only while the box holds some. Pins are off by default. The bookmark button's sheet lists everything you saved,
 each row with a pin toggle.
 
 ## Where the data comes from

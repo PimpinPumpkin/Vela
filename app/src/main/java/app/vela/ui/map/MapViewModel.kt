@@ -6918,14 +6918,19 @@ class MapViewModel @Inject constructor(
         if (_state.value.openListId == listId) openList(listId)
     }
 
-    /** Opens a list as search results (its places), the list name in the search bar. */
+    /** Opens a list as search results (its places), the list name in the search bar. Opened
+     *  while picking a stop or a trip end, the list offers its places only (a saved route is no
+     *  stop) and the trip being planned stays selected, so a tap on a row adds it (issue #1186). */
     fun openList(listId: String) {
         val list = _state.value.lists.firstOrNull { it.id == listId } ?: return
-        val places = listRows(list)
+        val picking = _state.value.let { it.pickingStop || it.pickingDest || it.pickingOrigin }
+        val places = if (picking) {
+            list.places.filter { it.layer == null || it.layer !in list.hiddenLayers }.map { it.toPlace() }
+        } else listRows(list)
         _state.update {
             it.copy(
                 results = places, query = list.name, openListId = listId,
-                selected = null, resultsCollapsed = false, searching = false, status = null,
+                selected = if (picking) it.selected else null, resultsCollapsed = false, searching = false, status = null,
             )
         }
     }
