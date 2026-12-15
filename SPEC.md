@@ -12238,8 +12238,12 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
   viewed before. The cache is cleared by its own button, by "Clear history" and by "Delete all
   offline data", and is read off the main thread.
 - A preview floats on the map for an open place whose search reply names a pano
-  (`StreetViewThumb` in `MapFloaters`): above the card's left corner in portrait, beside the
-  panel in landscape. It is one `/v1/thumbnail` request with the reply's pano id and yaw. It
+  (`StreetViewThumb` in `MapFloaters`), 96 by 64 dp, 12 dp above the card's left corner in
+  portrait. In landscape it sits 12 dp right of the panel's edge and 44 dp up, over the map
+  credit. `sidePanelWidth()` already holds the display cutout and a start-side navigation bar
+  (`landscapeColumn`), so the window does not pad them again. It shows there only while the map
+  strip beside the panel is at least `SV_THUMB_LAND_ROOM` (192 dp): 12 dp, the window, 12 dp and
+  the map buttons' 72. It is one `/v1/thumbnail` request with the reply's pano id and yaw. It
   follows the photo settings, and it is not drawn with Google off, offline, when the picture
   fails to load, or while the place sheet itself is off screen (`SheetEdge.shown`, set by the
   sheet's own position reports and cleared when it leaves: the search page keeps the place
