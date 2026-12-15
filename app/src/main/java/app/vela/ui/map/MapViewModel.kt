@@ -2982,7 +2982,7 @@ class MapViewModel @Inject constructor(
         }
         runCatching {
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) { lastDefaultNetwork = network; note("available", runCatching { cm.getNetworkCapabilities(network) }.getOrNull()); refresh() }
+                override fun onAvailable(network: android.net.Network) { lastDefaultNetwork = network; app.vela.core.net.NetHealth.networkChanged(); note("available", runCatching { cm.getNetworkCapabilities(network) }.getOrNull()); refresh() }
                 override fun onLost(network: android.net.Network) {
                     if (lastDefaultNetwork == network) lastDefaultNetwork = null
                     note("lost", null)
@@ -3308,7 +3308,7 @@ class MapViewModel @Inject constructor(
                 // card says why. The Open now wording means nothing to it: it gets the plain words.
                 var refused = false
                 val google = if (app.vela.ui.GoogleFree.on.value) null else try {
-                    dataSource.search(q, near, spanM, rankFrom = rankBias(near))
+                    unlessLinkDown { dataSource.search(q, near, spanM, rankFrom = rankBias(near)) }
                 } catch (e: app.vela.core.data.google.GoogleRefusedException) {
                     refused = true
                     null
@@ -3606,6 +3606,22 @@ class MapViewModel @Inject constructor(
         android.util.Log.i("VelaSearch", "own data: packs ${packs.size} in $packMs ms, places archive ${streamed.size} in $archiveMs ms")
         // Ranked together as the pack search ranks its extra rows, the archive's first.
         app.vela.core.data.OfflineRank.within(app.vela.core.data.OfflineRank.rank(q, near, streamed + packs, OWN_SEARCH_LIMIT), near, areaM)
+    }
+
+    /** [ask], or a timeout after `deadLinkSearchMs` (2.5 s) while Vela's own requests are failing
+     *  with nothing answering since ([app.vela.core.net.NetHealth.linkDown]): the search's failure
+     *  path then answers from the downloaded places, as with no connection, instead of waiting out
+     *  the call timeout behind a firewall that drops packets. When anything answers during the
+     *  wait, the search waits for Google as usual. [ask] runs on its own scope, so the wait can
+     *  leave its blocking request behind. */
+    private suspend fun <T> unlessLinkDown(ask: suspend () -> T): T {
+        val waitMs = app.vela.ui.AppTune.value("deadLinkSearchMs", DEAD_LINK_SEARCH_MS.toDouble()).toLong()
+        if (waitMs <= 0 || !app.vela.core.net.NetHealth.linkDown()) return ask()
+        val asked = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { ask() }
+        kotlinx.coroutines.withTimeoutOrNull(waitMs.coerceIn(1_000L, 12_000L)) { asked.await() }?.let { return it }
+        // Something answered during the wait: the link is back, so the search waits as usual.
+        if (!app.vela.core.net.NetHealth.linkDown()) return asked.await()
+        throw java.net.SocketTimeoutException("no answer while requests are failing")
     }
 
     private suspend fun offlineSearch(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {
@@ -12683,6 +12699,8 @@ class MapViewModel @Inject constructor(
         const val SPEED_LIMIT_FORGET_M = 300.0 // drive this far past the last KNOWN limit with only
                                                // untagged snaps → clear the badge (don't show a stale limit)
         const val NAV_STOP_MATCH_M = 60.0   // a tapped place this close to a stop IS that stop (issue #604)
+        /** A search's wait for Google while Vela's requests are failing (`unlessLinkDown`). */
+        const val DEAD_LINK_SEARCH_MS = 2_500L
         const val OFFLINE_ADDR_FILL = 20      // offline search rows whose blank address is filled from the index
         const val OFFLINE_AT_ADDR_M = 40.0    // a POI this close to a typed address is "at" it
         const val RESUME_MAX_AGE_MS = 60 * 60 * 1000L // a persisted nav older than this = that drive is long

@@ -1185,6 +1185,7 @@ stops at one too and holds its requests for a while (5.6, When Google refuses a 
 | Google silent | Open router's, no traffic | Open router's | `OSRM` |
 | Open router silent | On-device route when a region answers, else Google's | That source's own. Google's top route named from the tiles (`googleAlone`), the rest abbreviated | `OBF`, `GOOGLE_LINE_NAMED`, `GOOGLE_ABBREVIATED` |
 | No network | On-device route, no traffic | On-device | `OBF` |
+| Dead link (7.4, Offline detection), a region covers the trip | On-device route once the open router has not answered in `PHONE_FIRST_ONLINE_WAIT_MS` (2.5 s), as a reroute's phone first (4.6) | On-device | `OBF` |
 | Google off | As "Google silent". No Google request is made | | |
 | Reroute during a drive | The same rules under a deadline, one attempt per source, with the on-device route taken early where a region covers the trip (4.6) | | |
 
@@ -9089,6 +9090,18 @@ job's next cycle. `PBF_GEOFABRIK=<base>` replaces Geofabrik's host, for a test.
   host since. The check waits at least 3 s and until that window ends.
 - Any HTTP response clears the flag at once (an interceptor first on the shared client and
   after the local-tile hook on MapLibre's).
+- A request fails to reach its host on an unknown host, a refused or timed-out connection, no
+  route, or any failure after `NetHealth.SLOW_FAIL_MS` (5 s): a dropped packet ends in the
+  shared client's call timeout, which OkHttp reports as a plain `InterruptedIOException`.
+- A dead link (`NetHealth.linkDown`): a request has failed to reach its host and nothing has
+  answered since, within `LINK_DOWN_HOLD_MS` (2 min) and since the system last handed over a new
+  default network (`onAvailable`), while the system still reports a network,
+  as behind a firewall that blocks Vela. The flag does not latch on it. A search waits
+  `deadLinkSearchMs` (2.5 s) for Google, then takes its failure path, which answers from the
+  downloaded places, and planning a route takes the phone-first path (4.1, dial
+  `deadLinkPhoneFirst`). When any request answers during that wait, the link is back and the
+  search or the plan waits for the network as usual. Measured on an emulator with Vela's packets dropped and the District of
+  Columbia downloaded: a search took 14 s and a drive plan 36 s before, and 5 s and 3 s with it.
 - The system check uses the callback's last default network when `getActiveNetwork()` returns
   null, which Android does for an app whose access is blocked (backgrounding, doze, standby).
   `onBlockedStatusChanged` and every activity resume re-check.
@@ -12540,6 +12553,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `crawlRecheckSec` | 45 (`CRAWL_RECHECK_INTERVAL_MS`) | 20 to 120, not over `recheckSec` | remote+adb | `RecheckDials.kt` | re-check interval while the car crawls |
 | `crawlResetSec` | 120 (`CRAWL_RESET_MS`) | 30 to 600 | remote+adb | `RecheckDials.kt` | a crawl this long over starts the count again |
 | `crawlTries` | 4 (`CRAWL_FAST_TRIES`) | 0 to 10 | remote+adb | `RecheckDials.kt` | early re-checks per crawl; 0 turns the crawl watch off |
+| `deadLinkPhoneFirst` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | planning a route while Vela's requests are failing with nothing answered since (`NetHealth.linkDown`, 7.4) takes the reroute's phone-first path where a downloaded region covers the trip (4.1); 0 waits out the open router's tries |
+| `deadLinkSearchMs` | 2500 (`DEAD_LINK_SEARCH_MS`) | 1000 to 12000, 0 off | remote+adb | `MapViewModel.kt` | how long a search waits for Google while Vela's requests are failing before it answers from the downloaded places (7.4); 0 waits out the call timeout |
 | `degradedRecheckSec` | 20 | 10 to 120, never over recheckSec | remote+adb | `RecheckDials.kt` | re-check interval while the route is degraded or off Google's line (the fast heal) |
 | `degradedTries` | 6 | 0 to 10, 0 turns the fast heal off | remote+adb | `RecheckDials.kt` | fast-heal re-checks per degraded route, then the normal interval |
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |

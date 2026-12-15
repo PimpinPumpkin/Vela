@@ -1108,6 +1108,12 @@ class GoogleMapsDataSource @Inject constructor(
         val osrmWhy = java.util.concurrent.atomic.AtomicReference("empty reply")
         val onOsrmFail: (String) -> Unit = { osrmWhy.set(it) }
         val stage = if (urgent) "urgent" else "ladder"
+        // A DEAD LINK on a plan (NetHealth.linkDown: Vela's own requests failing, nothing answering
+        // since, while the system says online, as behind a firewall that drops its packets) takes
+        // the reroute's phone-first path, so a trip over a downloaded region is not held for three
+        // open-router tries of the call timeout each (about 35 s) before the phone is asked.
+        val deadLink = !urgent && app.vela.core.net.NetHealth.linkDown() &&
+            calibration.current().tune("deadLinkPhoneFirst", 1.0) >= 0.5
         // The same, as a drive's record of route answers names it.
         val answerStage = when { urgent -> "reroute"; bounded -> "ladder"; else -> "plan" }
         // Bike mode routes for safety over speed (issue #401, default on): the offline engine's
@@ -1135,7 +1141,7 @@ class GoogleMapsDataSource @Inject constructor(
         val judged = departBearingDeg != null || behind.size >= 2
         if (waypoints.isNotEmpty()) {
             return@io coroutineScope {
-                val phoneFirst = urgent && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
+                val phoneFirst = (urgent || deadLink) && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
                 val viaCall = {
                     if (app.vela.core.data.OpenServiceDials.openRouterOff()) emptyList() else RouteGeometry.routeVia(
                         http, listOf(origin) + waypoints + destination, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg,
@@ -1149,7 +1155,7 @@ class GoogleMapsDataSource @Inject constructor(
                 // Same urgent grace as the single-destination path below (issue #397).
                 val gAskedMs = budget.elapsedMs()
                 val gTookMs = java.util.concurrent.atomic.AtomicLong(-1L)
-                val gD = if (bounded) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+                val gD = if (bounded || phoneFirst) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
                     googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
                 } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
                 // PHONE FIRST for a trip with stops: the legs chained on the downloaded region.
@@ -1160,13 +1166,16 @@ class GoogleMapsDataSource @Inject constructor(
                 } else null
                 val via = if (phoneD == null) viaD.await().firstOrNull() else {
                     val early = kotlinx.coroutines.withTimeoutOrNull(PHONE_FIRST_ONLINE_WAIT_MS) { viaD.await() }
-                    if (!early.isNullOrEmpty()) early.first() else {
+                    if (!early.isNullOrEmpty()) early.first()
+                    // A dead link that answered meanwhile is back: the plan waits for the open router as usual.
+                    else if (early == null && deadLink && !app.vela.core.net.NetHealth.linkDown()) viaD.await().firstOrNull()
+                    else {
                         val wait = minOf(PHONE_FIRST_ONDEVICE_WAIT_MS, budget.remainingMs() ?: PHONE_FIRST_ONDEVICE_WAIT_MS).coerceAtLeast(0L)
                         val onDevice = kotlinx.coroutines.withTimeoutOrNull(wait) { phoneD.await() }
                         if (onDevice != null) {
                             diag.record(
                                 "directions",
-                                "urgent: phone first, on-device legs ×${waypoints.size} after ${budget.elapsedMs()} ms while the open router was " +
+                                "${if (urgent) "urgent" else "dead link"}: phone first, on-device legs ×${waypoints.size} after ${budget.elapsedMs()} ms while the open router was " +
                                     (if (early == null) "still out" else "empty") + "; the recheck heals traffic",
                                 "",
                             )
@@ -1368,7 +1377,7 @@ class GoogleMapsDataSource @Inject constructor(
             return out
         }
         val fetched = coroutineScope {
-            val phoneFirst = urgent && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
+            val phoneFirst = (urgent || deadLink) && routeEngine.isReady(mode) && routeEngine.covers(origin, destination, mode)
             // PRIMARY: the open router (OSRM) — complete, street-named turn-by-turn + real geometry.
             // Google's keyless directions endpoint hands back ABBREVIATED steps for longer routes
             // (a 6-mi route came back with 2 of ~10 turns), so Google is only the FALLBACK + the
@@ -1394,7 +1403,8 @@ class GoogleMapsDataSource @Inject constructor(
             // How long each router took, for the drive's record of what it was told (TripLines).
             val gAskedMs = budget.elapsedMs()
             val gTookMs = java.util.concurrent.atomic.AtomicLong(-1L)
-            val googleD = if (bounded) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+            // Unstructured on a phone-first plan too: the scope would otherwise wait out Google's tries.
+            val googleD = if (bounded || phoneFirst) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
                 googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
             } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
             // PHONE FIRST: an urgent reroute over a downloaded region computes the on-device route
@@ -1409,14 +1419,17 @@ class GoogleMapsDataSource @Inject constructor(
             } else null
             val openRaw = if (phoneD == null) openD.await() else {
                 val early = kotlinx.coroutines.withTimeoutOrNull(PHONE_FIRST_ONLINE_WAIT_MS) { openD.await() }
-                if (!early.isNullOrEmpty()) early else {
+                if (!early.isNullOrEmpty()) early
+                // A dead link that answered meanwhile is back: the plan waits for the open router as usual.
+                else if (early == null && deadLink && !app.vela.core.net.NetHealth.linkDown()) openD.await()
+                else {
                     val wait = minOf(PHONE_FIRST_ONDEVICE_WAIT_MS, budget.remainingMs() ?: PHONE_FIRST_ONDEVICE_WAIT_MS).coerceAtLeast(0L)
                     val onDevice = kotlinx.coroutines.withTimeoutOrNull(wait) { phoneD.await() }.orEmpty()
                     if (onDevice.isNotEmpty()) {
                         avoidHonored = true // the obf engine applies the avoid parameters itself
                         diag.record(
                             "directions",
-                            "urgent: phone first, on-device route after ${budget.elapsedMs()} ms while the open router was " +
+                            "${if (urgent) "urgent" else "dead link"}: phone first, on-device route after ${budget.elapsedMs()} ms while the open router was " +
                                 (if (early == null) "still out" else "empty") + "; the recheck heals traffic",
                             "",
                         )

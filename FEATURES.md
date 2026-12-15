@@ -389,6 +389,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   A name is found with or without its accents: "cafe" finds "Café".
 - Offline routes cover driving, walking and cycling, with spoken turns, speed limits and avoid
   options, and are labeled offline.
+- With a firewall blocking Vela while the phone still has a connection, search and route planning
+  answer from downloaded regions within a few seconds.
 - Off the route with no signal and nothing downloaded to plan with, the banner says "No signal" and
   where the route is ("The route is 300 m to your left") instead of rerouting forever.
 - "Save the map along the route" (on by default): a drive that starts with signal saves the map

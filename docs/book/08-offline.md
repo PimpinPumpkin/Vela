@@ -153,6 +153,15 @@ and sends one HEAD request to the host of the remote settings file, never to Goo
 The basemap pick is stricter: a network that never validated, such as a car Wi-Fi with no
 data, also counts as offline.
 
+A dead link is a third case: the phone reports a network, but Vela's own requests fail and
+nothing answers, as behind a firewall that drops its packets. `NetHealth.linkDown` says so when a
+request has failed to reach its host and nothing has answered since, for up to two minutes. A
+failure counts when the host had no address, refused or timed out, or when the request failed
+after 5 seconds, which is how a dropped packet ends. The offline flag does not latch on it. A
+search waits 2.5 seconds for Google and then answers from the downloaded places, and a route over
+a downloaded region is the on-device one when the open router has not answered in 2.5 seconds.
+If anything answers during that wait, the link is back and both wait for the network as usual.
+
 Google off still uses the network for everything that is not Google: streamed tiles, the
 open routers and geocoder, Transitous boards. Offline uses nothing.
 
