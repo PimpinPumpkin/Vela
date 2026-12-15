@@ -7,13 +7,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -33,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.vela.R
@@ -43,6 +57,7 @@ import app.vela.ui.dpadFieldEscape
 import app.vela.ui.formatArea
 import app.vela.ui.formatDistance
 import app.vela.ui.icons.Sym
+import app.vela.ui.search.SEARCH_BAR_HEIGHT
 
 /** A shape being drawn on the map: taps add its points. [pts] is lat, lng, lat, lng... */
 data class DrawState(
@@ -95,6 +110,7 @@ val DRAW_COLORS = listOf(0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF1E8
  * then Undo / Cancel / Save. Saved shapes go to the "My drawings" list and are drawn like an
  * imported custom map's.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.DrawBar(draw: DrawState, vm: MapViewModel) {
     if (draw.measure) { MeasureBar(draw, vm); return }
@@ -107,20 +123,26 @@ fun BoxScope.DrawBar(draw: DrawState, vm: MapViewModel) {
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
-        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().coversMap(),
+        modifier = drawBarPlace(),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = !draw.closed, onClick = { vm.drawSetClosed(false) }, label = { Text(stringResource(R.string.shape_line)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                Spacer(Modifier.width(8.dp))
-                FilterChip(selected = draw.closed, onClick = { vm.drawSetClosed(true) }, label = { Text(stringResource(R.string.shape_area)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
+        Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Line and Area on the left, the colors on the right. On a bar too narrow for both (the
+            // landscape column of a small screen) the colors wrap to a line of their own.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(selected = !draw.closed, onClick = { vm.drawSetClosed(false) }, label = { Text(stringResource(R.string.shape_line)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    FilterChip(selected = draw.closed, onClick = { vm.drawSetClosed(true) }, label = { Text(stringResource(R.string.shape_area)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
+                }
                 Spacer(Modifier.weight(1f))
-                DRAW_COLORS.forEach { c ->
-                    Box(
-                        Modifier.padding(start = 6.dp).size(26.dp).background(Color(c), CircleShape)
-                            .border(if (c == draw.color) 3.dp else 1.dp, if (c == draw.color) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                            .dpadHighlight(CircleShape).clickable { vm.drawSetColor(c) },
-                    )
+                Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DRAW_COLORS.forEach { c ->
+                        Box(
+                            Modifier.size(26.dp).background(Color(c), CircleShape)
+                                .border(if (c == draw.color) 3.dp else 1.dp, if (c == draw.color) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                .dpadHighlight(CircleShape).clickable { vm.drawSetColor(c) },
+                        )
+                    }
                 }
             }
             Text(
@@ -155,6 +177,33 @@ fun BoxScope.DrawBar(draw: DrawState, vm: MapViewModel) {
     }
 }
 
+/** Where the drawing and ruler bars sit: across the bottom in portrait, at the foot of the left
+ *  column in landscape (`landscapeColumn`, issue #1187), so a short screen keeps the map beside
+ *  the bar free to tap. In landscape only the bottom nav bar is padded: the column pads its own
+ *  start edge, and a bar on the far side is nowhere near it. The search bar heads the same
+ *  column, so there the bar stops [DRAW_BAR_LAND_TOP] under the status bar and scrolls, held at
+ *  its foot so Save, Done and Undo stay in view. */
+@Composable
+private fun BoxScope.drawBarPlace(): Modifier {
+    val cfg = LocalConfiguration.current
+    val landscape = cfg.screenWidthDp > cfg.screenHeightDp
+    if (!landscape) return Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().coversMap()
+    val density = LocalDensity.current
+    val bars = WindowInsets.statusBars.getTop(density) + WindowInsets.navigationBars.getBottom(density)
+    val maxH = with(density) { (LocalView.current.height - bars).toDp() } - DRAW_BAR_LAND_TOP
+    return Modifier
+        .align(Alignment.BottomStart)
+        .landscapeColumn(true, sidePanelWidth())
+        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+        .padding(12.dp).fillMaxWidth().heightIn(max = maxH.coerceAtLeast(DRAW_BAR_LAND_MIN)).coversMap()
+}
+
+/** Landscape: the height the drawing bar keeps clear of besides the system bars: the search
+ *  bar's 12 dp margin, its height and a 12 dp gap above it, and its own 12 dp margin below. */
+private val DRAW_BAR_LAND_TOP = 12.dp + SEARCH_BAR_HEIGHT + 12.dp + 12.dp
+/** Never shorter than this, on a window too short for both. */
+private val DRAW_BAR_LAND_MIN = 120.dp
+
 /** The ruler's bar (issue #910): the total so far and the last leg, Undo and Done. Taps on the map
  *  add points and points move and come off as they do while drawing. */
 @Composable
@@ -164,9 +213,9 @@ private fun BoxScope.MeasureBar(draw: DrawState, vm: MapViewModel) {
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
-        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).fillMaxWidth().coversMap(),
+        modifier = drawBarPlace(),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.measure_distance), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 when {

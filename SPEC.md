@@ -7308,6 +7308,12 @@ the shared 12 s timeout cuts it off.
   changes starts in list order.
 - `DrawBar` (reached through `ShapeBottomBar`, because MapScreen is at the method size limit)
   offers Line or Area, six colors (`DRAW_COLORS`), the live measure, a name, Undo and Save.
+  It runs across the bottom in portrait. In landscape it sits at the foot of the left column
+  (`drawBarPlace`, `landscapeColumn`, 10.2), so the map beside it stays free to tap, and keeps
+  `DRAW_BAR_LAND_TOP` (88 dp: the search bar's 12 dp margin and 52 dp, a 12 dp gap and its own 12
+  dp margin) clear under the status bar. Past that its content scrolls, held at the foot so Save
+  and Undo stay in view. The ruler's bar sits the same way. When Line, Area and the six colors do
+  not fit on one line, the colors wrap to a line of their own.
 - The typed name is kept in `DrawState.name` (`MapViewModel.drawSetName`). The bar leaves
   composition whenever another sheet takes the bottom slot, such as a place opened from search
   while drawing, and starts from the kept name when it returns.
