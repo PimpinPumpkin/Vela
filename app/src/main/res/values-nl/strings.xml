@@ -94,7 +94,7 @@
     <!-- format -->
     <string name="settings_get_places">Plaatsen ophalen</string>
     <string name="settings_update_places">Plaatsen bijwerken</string>
-    <string name="settings_routing_update_available">Geïnstalleerd · update voor plaatsen beschikbaar</string>
+    <string name="settings_routing_update_available">Geïnstalleerd · update beschikbaar</string>
     <string name="settings_routing_remove">Offline routering verwijderen</string>
     <string name="settings_download">Downloaden</string>
     <string name="settings_region_whole_or_pieces">Eén bestand, of hieronder %1$d delen</string>
@@ -1780,4 +1780,15 @@
     <string name="drive_options_avoiding">Vermijden: %1$s</string>
     <string name="settings_car_route_bar">Balk voor de weg verderop op het autoscherm</string>
     <string name="settings_car_route_bar_hint">Toont de balk voor de weg verderop op Android Auto, ongeacht of deze voor de telefoon is ingeschakeld. Op een klein autoscherm is deze smal.</string>
+    <string name="settings_region_updates_metered_wifi">Inclusief gemeten Wi-Fi</string>
+    <string name="settings_region_updates_metered_wifi_hint">Update ook over Wi-Fi gemarkeerd als gemeten, zoals de hotspot van een telefoon.</string>
+    <string name="navservice_car_all_time">Locatie altijd toestaan, zodat de autokaart werkt wanneer de telefoon is vergrendeld.</string>
+    <string name="navservice_car_all_time_action">Toestaan</string>
+    <string name="car_all_time_title">Locatie altijd toestaan?</string>
+    <string name="car_all_time_body">Wanneer uw auto verbinding maakt terwijl de telefoon is vergrendeld, laat Android Vela alleen uw locatie zien als dit de hele tijd is toegestaan. Kies op het volgende scherm \"Altijd toestaan\".</string>
+    <string name="car_all_time_continue">Doorgaan</string>
+    <string name="car_all_time_denied">Zonder dit kan de autokaart u niet vinden als de auto verbinding maakt terwijl de telefoon is vergrendeld.</string>
+    <string name="car_all_time_row_title">Altijd locatie</string>
+    <string name="car_all_time_row_body">Nodig bij vergrendelde telefoon</string>
+    <string name="car_all_time_row_toast">Kies \"Altijd toestaan\" op uw telefoon</string>
 </resources>

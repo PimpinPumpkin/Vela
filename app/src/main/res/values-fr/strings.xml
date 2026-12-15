@@ -100,7 +100,7 @@
     <string name="settings_import">Importer</string>
     <string name="settings_data_privacy_hint">Vela interroge les points publics de Google directement depuis cet appareil : pas de serveur, pas de compte, pas de clé d\'API. Google voit votre IP, la requête et la zone de carte, pas qui vous êtes.</string>
     <string name="settings_privacy_button">Données reçues par Google</string>
-    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_diagnostics">Diagnostiques</string>
     <string name="settings_diagnostics_hint">Désactivé par défaut. Activé, Vela tient un court journal local que vous pouvez exporter et donner à un développeur. Rien n\'est envoyé, et le désactiver l\'efface.</string>
     <string name="settings_share_diagnostics">Partager les diagnostics</string>
     <string name="settings_diag_nothing">Rien d\'enregistré pour l\'instant, utilisez l\'application, puis exportez.</string>
@@ -246,7 +246,7 @@
     <string name="place_clear_review_search">Effacer la recherche dans les avis</string>
     <string name="place_no_reviews_mention">Aucun avis ne mentionne « %1$s » (recherche parmi les %2$d chargés).</string>
     <string name="place_back">Retour</string>
-    <string name="place_street_view">Street View</string>
+    <string name="place_street_view">Vue Rue</string>
     <string name="place_reviews_title">Avis</string>
     <string name="place_from_the_owner">Réponse du propriétaire</string>
     <string name="place_share_place">Partager le lieu</string>
@@ -482,7 +482,7 @@
     <string name="car_mute">Muet</string>
     <string name="car_unmute">Réactiver</string>
     <string name="car_faster_route">Plus rapide −%1$d min</string>
-    <string name="car_no_route">Aucun itinéraire disponible. Vérifiez votre position</string>
+    <string name="car_no_route">Aucun itinéraire disponible. Vérifiez votre position.</string>
     <string name="map_parking_saved">Place de parking enregistrée</string>
     <string name="map_parking_no_fix">En attente de la position</string>
     <string name="map_parking_cleared">Place de parking effacée</string>
@@ -513,6 +513,7 @@
     <string name="place_note_label">Note</string>
     <plurals name="map_save_list">
         <item quantity="one">Enregistrer la liste · %1$d lieu</item>
+        <item quantity="many">Enregistrer la liste · %1$d lieux</item>
         <item quantity="other">Enregistrer la liste · %1$d lieux</item>
     </plurals>
     <string name="map_list_saved">« %1$s » enregistrée dans vos listes</string>
@@ -528,6 +529,7 @@
     <string name="lists_empty_hint">Pas encore de listes. Touchez Nouvelle ou enregistrez un lieu depuis sa page.</string>
     <plurals name="lists_place_count">
         <item quantity="one">%1$d lieu</item>
+        <item quantity="many">%1$d lieux</item>
         <item quantity="other">%1$d lieux</item>
     </plurals>
     <string name="navservice_notif_eta">Arrivée %1$s</string>
@@ -654,10 +656,10 @@
     <string name="settings_asr_use">Utiliser</string>
     <!-- format -->
     <string name="no_browser_installed">Votre appareil ne dispose pas de navigateur</string>
-    <string name="street_view_none">No Street View imagery here</string>
-    <string name="street_view_move">Move here</string>
-    <string name="street_view_dates">See other dates</string>
-    <string name="street_view_fullscreen">Toggle full screen</string>
+    <string name="street_view_none">Aucune image Street View n’est disponible ici</string>
+    <string name="street_view_move">Déplacez-vous ici</string>
+    <string name="street_view_dates">Voir d’autres dates</string>
+    <string name="street_view_fullscreen">Basculer en plein écran</string>
     <string name="softkey_options">Options</string>
     <string name="softkey_search">Rechercher</string>
     <string name="softkey_recenter">Recentrer</string>
@@ -688,7 +690,7 @@
     <string name="cat_ev">Bornes de recharge</string>
     <string name="cat_things_to_do">Activités</string>
     <string name="cat_bars">Bars</string>
-    <string name="cat_parking">Parkings</string>
+    <string name="cat_parking">Parking</string>
     <string name="cat_hospitals">Hôpitaux</string>
     <string name="cat_banks">Banques</string>
     <string name="cat_post_offices">Bureaux de poste</string>
@@ -793,7 +795,7 @@
     <string name="settings_trip_select_all">Tout sélectionner</string>
     <string name="settings_name_trips">Nommer chaque trajet à l\'enregistrement</string>
     <string name="settings_name_trips_hint">À la fin d\'un trajet enregistré, Vela demande comment l\'appeler. Désactivé par défaut ; vous pouvez toujours renommer un trajet plus tard dans la liste ci-dessous.</string>
-    <string name="trip_name_prompt_title">Nommer ce trajet</string>
+    <string name="trip_name_prompt_title">Nommer cette route</string>
     <string name="trip_name_prompt_save">Enregistrer le nom</string>
     <string name="trip_name_prompt_skip">Pas maintenant</string>
     <string name="donate_no_browser">Aucun navigateur installé pour ouvrir la page de don</string>
@@ -842,7 +844,7 @@
     <string name="place_transit_bus">Bus</string>
     <string name="place_transit_subway">Métro</string>
     <string name="place_transit_train">Train</string>
-    <string name="place_transit_tram">Tram</string>
+    <string name="place_transit_tram">Tramway</string>
     <string name="settings_parking_history_empty">Aucune place de parking enregistrée pour l\'instant. Touchez le bouton P sur la carte pour enregistrer où vous êtes garé.</string>
     <string name="list_emoji_label">Saisissez un emoji</string>
     <string name="settings_update_channel">Canal de mise à jour</string>
@@ -977,8 +979,8 @@
     <string name="settings_installer_play">Installée par %1$s. Cette installation est configurée pour Android Auto ; une mise à jour depuis l\'application l\'annulerait, faites donc la mise à jour avec le même programme d\'installation.</string>
     <string name="settings_installer_none">Installée manuellement (aucun programme d\'installation enregistré). Android Auto n\'affichera pas cette installation.</string>
     <string name="settings_installer_other">Installée par %1$s. Android Auto n\'affichera pas cette installation.</string>
-    <string name="place_source_overture">Overture</string>
-    <string name="place_source_atp">AllThePlaces (%1$s)</string>
+    <string name="place_source_overture">Ouverture</string>
+    <string name="place_source_atp">Tousleslieux (%1$s)</string>
     <string name="place_source_osm">OpenStreetMap</string>
     <string name="place_origin_checking">Source : %1$s · vérification auprès de Google</string>
     <string name="place_origin_unlinked">Source : %1$s · introuvable sur Google</string>
@@ -1137,11 +1139,11 @@
         <item quantity="other">%1$d morceaux ont une version plus récente</item>
     </plurals>
     <string name="settings_confirm_end_nav">Demander avant d\'arrêter la navigation</string>
-    <string name="settings_confirm_end_nav_hint">Pendant un trajet, la touche retour demande toujours validation. Si activé, la croix rouge également.</string>
+    <string name="settings_confirm_end_nav_hint">Pendant un trajet, la touche retour demande toujours validation. Si activé, la croix rouge également</string>
     <string name="nav_end_confirm_title">Arrêter la navigation ?</string>
     <string name="nav_end_confirm_body">L\'itinéraire et ses arrêts seront effacés.</string>
     <string name="nav_end_confirm_end">Arrêter</string>
-    <string name="nav_end_confirm_keep">Continuer</string>
+    <string name="nav_end_confirm_keep">Continue</string>
     <string name="settings_parking_button">Bouton de parking</string>
     <string name="settings_parking_button_hint">Le bouton P sur la carte qui enregistre où vous êtes garé. Désactivé : il n\'apparaît que lorsqu\'une place est enregistrée.</string>
     <string name="settings_two_finger_tilt">Incliner avec deux doigts</string>
@@ -1478,7 +1480,7 @@
     <plurals name="lists_delete_count">
         <item quantity="one">Supprimer cette liste ?</item>
         <item quantity="many">Supprimer %d listes ?</item>
-        <item quantity="other">Supprimer %d listes ?</item>
+        <item quantity="other">Supprimer %d listes?</item>
     </plurals>
     <string name="settings_takeout_list_default">Liste importée</string>
     <string name="settings_auto_parking">Enregistrer ma place de parking</string>
@@ -1510,7 +1512,7 @@
         <item quantity="other">Importé %1$d lieux dans %2$s.</item>
     </plurals>
     <string name="settings_map_data_fuel_gb">Les prix de carburant au Royaume-Uni viennent du Fuel Finder gouvernemental, republié par matthewgall/fuelfinder-archive sur github. Contient des informations du secteur public licenciées sous la Open Government Licence v3.0.</string>
-    <string name="settings_map_data_ogl_button">Open Government Licence</string>
+    <string name="settings_map_data_ogl_button">Licence gouvernementale libre</string>
     <string name="map_layers_type">Type de carte</string>
     <string name="map_layers_details">Détails de la carte</string>
     <string name="map_layers_places_title">Icônes de lieux</string>
@@ -1664,8 +1666,8 @@
     <string name="place_bike_share_updated_now">Mis à jour à l\'instant</string>
     <plurals name="place_bike_share_updated_min">
         <item quantity="one">Mis à jour il y a %d min</item>
-        <item quantity="many">Mis à jour il y a %d min</item>
-        <item quantity="other">Mis à jour il y a %d min</item>
+        <item quantity="many">Mis à jour il y a %d mins</item>
+        <item quantity="other">Mis à jour il y a %d mins</item>
     </plurals>
     <string name="map_layers_bike_share">Vélos en libre-service</string>
     <string name="link_trip_skip">L\'ignorer</string>
@@ -1753,10 +1755,10 @@
     <string name="toll_warn_avoid">Éviter les péages pour ce trajet</string>
     <string name="toll_warn_continue">Continuer</string>
     <string name="toll_warn_dont_ask">Ne plus demander</string>
-    <string name="settings_fused_position">FreeFused</string>
+    <string name="settings_fused_position">FusionLibre</string>
     <string name="settings_fused_position_hint">Le guidage combine la position GPS avec la vitesse et le cap mesurés par le GPS, si bien qu\'un saut dû à un immeuble élevé est ignoré. Désactivé, il suit la position GPS brute, comme Vela le faisait avant.</string>
     <string name="settings_zoom_to_turn">Zoomer vers le prochain virage</string>
-    <string name="settings_zoom_to_turn_hint">La carte dézoome jusqu\'à ce que le prochain virage se trouve juste sous la carte de virage, pivote vers un virage situé sur le côté, puis rezoome à mesure que vous en approchez. Conçu pour les longues portions sans virage ; les noms de rues et les feux ne s\'affichent pas d\'aussi loin. Aussi sur l\'écran de la voiture.</string>
+    <string name="settings_zoom_to_turn_hint">La carte effectue un zoom arrière jusqu’à ce que la prochaine bifurcation apparaisse juste en dessous de la fiche d’indication, puis effectue un zoom avant à mesure que vous vous en approchez. Cette vue est conçue pour les longs segments entre deux changements de direction ; les noms des rues et les feux de signalisation ne s’affichent pas lorsque le zoom est aussi éloigné. Cela s’applique également à l’écran du véhicule.</string>
     <string name="settings_zoom_to_turn_floor">Dézoomer jusqu\'à</string>
     <string name="settings_zoom_to_turn_floor_town">Ville</string>
     <string name="settings_zoom_to_turn_floor_region">Région</string>
@@ -1770,4 +1772,48 @@
     <string name="nav_left_your_route">Vous avez quitté « %1$s ». Itinéraire le plus rapide.</string>
     <string name="nav_reached_stop">Vous êtes arrivé à %1$s</string>
     <string name="nav_reached_your_stop">Vous êtes arrivé à votre arrêt</string>
+    <string name="settings_car_route_bar">Barriere la route devant sur l\'écran du véhicule</string>
+    <string name="settings_car_route_bar_hint">Affiche « route à venir » sur Android Auto, indépendamment de son état sur le téléphone. Tres etroit sur petit ecran.</string>
+    <string name="settings_places_source_no_google">Google est désactivé ; la carte utilise donc les données de Vela. Votre sélection sera de nouveau disponible lorsque Google sera activé.</string>
+    <string name="settings_open_soon">Inclure les lieux qui ouvriront bientôt</string>
+    <plurals name="settings_open_soon_hint">
+        <item quantity="one">Le filtre « Ouvert maintenant » conserve également les établissements qui ouvriront dans la %1$d prochaine minute.</item>
+        <item quantity="many">Le filtre « Ouvert maintenant » conserve également les établissements qui ouvriront dans les %1$d prochaines minutes.</item>
+        <item quantity="other">Le filtre « Ouvert maintenant » conserve également les établissements qui ouvriront dans les %1$d prochaines minutes.</item>
+    </plurals>
+    <string name="navservice_car_all_time">Autorisez l’accès à la localisation en permanence afin que la carte fonctionne quand le téléphone est verrouillé.</string>
+    <string name="navservice_car_all_time_action">Autoriser</string>
+    <string name="car_all_time_title">Autoriser la géolocalisation en permanence ?</string>
+    <string name="car_all_time_body">Lorsque votre voiture se connecte alors que votre téléphone est verrouillé, Android ne permet à Vela d\'accéder à votre position que si l\'autorisation est accordée « en permanence ». Sur l\'écran suivant, sélectionnez « Autoriser en permanence ».</string>
+    <string name="car_all_time_continue">Continuer</string>
+    <string name="car_all_time_denied">Sans cela, Vela ne peut pas vous localiser si la voiture se connecte alors que le téléphone est verrouillé.</string>
+    <string name="car_all_time_row_title">Localisation en permanence</string>
+    <string name="car_all_time_row_body">Requis lorsque le téléphone est verrouillé</string>
+    <string name="car_all_time_row_toast">Choisissez « Autoriser en permanence » sur votre téléphone</string>
+    <string name="keep_updating_title">Maintenir Vela à jour</string>
+    <string name="keep_updating_body">En 2027, Android commencera à bloquer les mises à jour d’applications telles que Vela, sauf si un paramètre spécifique est activé. L’activation de ce paramètre nécessite quelques étapes et un délai d’attente d’une journée.</string>
+    <string name="keep_updating_show_me">Montrez-moi comment</string>
+    <string name="keep_updating_never">Ne me rappelez pas</string>
+    <string name="update_not_installed_title">La mise à jour ne s\'est pas installée</string>
+    <string name="update_not_installed_body">Si Android l’a bloqué, le guide indique le paramètre qui permet aux mises à jour de passer.</string>
+    <string name="settings_keep_updating_hint">En 2027, Android commencera à bloquer les mises à jour d’applications telles que Vela, sauf si un paramètre est activé dans les options pour les développeurs.</string>
+    <string name="settings_keep_updating_dev_options">Ouvrir les options pour les developpeurs</string>
+    <string name="settings_keep_updating_dev_off">Activer les options de développement</string>
+    <string name="settings_keep_updating_not_needed">Rien modifier sur ce téléphone. Il ne bloque pas les mises à jour d\'applications comme Vela.</string>
+    <string name="settings_keep_updating_build_number">Appuyez sept fois sur « Numéro de version » pour activer les options de développement.</string>
+    <string name="settings_route_line_width">Épaisseur du tracé de l\'itinéraire</string>
+    <string name="settings_route_line_width_normal">Normal</string>
+    <string name="settings_route_line_width_thick">Epais</string>
+    <string name="settings_route_line_width_extra">Très épais</string>
+    <string name="settings_route_line_width_hint">Un tracé d’itinéraire plus épais est plus facile à voir pendant que vous conduisez.</string>
+    <string name="settings_speed_upcoming">Afficher les changements de limitation de vitesse à venir</string>
+    <string name="settings_speed_upcoming_hint">Affiche la prochaine limitation de vitesse ainsi que la distance correspondante sur votre itinéraire.</string>
+    <string name="settings_speed_upcoming_distance">Distance d\'anticipation : %1$s</string>
+    <string name="settings_turn_instruction_text">Instructions écrites sur la carte du prochain changement de direction</string>
+    <string name="settings_turn_instruction_text_hint">Lorsqu’elle est désactivée, l\'indication de changement de direction située en haut de l’écran ne conserve que sa flèche, la distance, les panneaux de signalisation et les voies ; les instructions vocales, quant à elles, restent inchangées.</string>
+    <string name="settings_zoom_to_turn_yaw">Tournez vers le virage suivant</string>
+    <string name="settings_zoom_to_turn_yaw_hint">La carte s’oriente également vers un embranchement situé loin sur le côté, de sorte que la flèche ne pointe plus tout droit vers le haut.</string>
+    <string name="drive_options_title">Optons de conduite</string>
+    <string name="drive_options_remember">À retenir pour la prochaine fois</string>
+    <string name="drive_options_avoiding">Eviter: %1$s</string>
 </resources>
