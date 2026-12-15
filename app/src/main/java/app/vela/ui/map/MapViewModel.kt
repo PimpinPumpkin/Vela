@@ -3608,20 +3608,30 @@ class MapViewModel @Inject constructor(
         app.vela.core.data.OfflineRank.within(app.vela.core.data.OfflineRank.rank(q, near, streamed + packs, OWN_SEARCH_LIMIT), near, areaM)
     }
 
-    /** [ask], or a timeout after `deadLinkSearchMs` (2.5 s) while Vela's own requests are failing
-     *  with nothing answering since ([app.vela.core.net.NetHealth.linkDown]): the search's failure
-     *  path then answers from the downloaded places, as with no connection, instead of waiting out
-     *  the call timeout behind a firewall that drops packets. When anything answers during the
-     *  wait, the search waits for Google as usual. [ask] runs on its own scope, so the wait can
-     *  leave its blocking request behind. */
+    /** [ask], or a timeout once Vela's own requests have been failing with nothing answering
+     *  ([app.vela.core.net.NetHealth.linkDown]) for `deadLinkSearchMs` (2.5 s) of the wait: the
+     *  search's failure path then answers from the downloaded places, as with no connection,
+     *  instead of waiting out the call timeout behind a firewall that drops packets. The link is
+     *  checked through the wait, so a search started before the first failure (right after
+     *  launch) still leaves early. Only with a region downloaded: with nothing on the phone a
+     *  slow link is waited out as before. [ask] runs on its own scope so the wait can leave a
+     *  blocking request behind, and is canceled with the search. */
     private suspend fun <T> unlessLinkDown(ask: suspend () -> T): T {
         val waitMs = app.vela.ui.AppTune.value("deadLinkSearchMs", DEAD_LINK_SEARCH_MS.toDouble()).toLong()
-        if (waitMs <= 0 || !app.vela.core.net.NetHealth.linkDown()) return ask()
+        val s = _state.value
+        if (waitMs <= 0 || (s.poiPackInstalledIds.isEmpty() && s.routingInstalledIds.isEmpty())) return ask()
+        val wait = waitMs.coerceIn(1_000L, 12_000L)
         val asked = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { ask() }
-        kotlinx.coroutines.withTimeoutOrNull(waitMs.coerceIn(1_000L, 12_000L)) { asked.await() }?.let { return it }
-        // Something answered during the wait: the link is back, so the search waits as usual.
-        if (!app.vela.core.net.NetHealth.linkDown()) return asked.await()
-        throw java.net.SocketTimeoutException("no answer while requests are failing")
+        try {
+            var downMs = 0L
+            while (true) {
+                kotlinx.coroutines.withTimeoutOrNull(LINK_POLL_MS) { asked.await() }?.let { return it }
+                downMs = if (app.vela.core.net.NetHealth.linkDown()) downMs + LINK_POLL_MS else 0L
+                if (downMs >= wait) throw java.net.SocketTimeoutException("no answer while requests are failing")
+            }
+        } finally {
+            if (!asked.isCompleted) asked.cancel()
+        }
     }
 
     private suspend fun offlineSearch(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {
@@ -12701,6 +12711,8 @@ class MapViewModel @Inject constructor(
         const val NAV_STOP_MATCH_M = 60.0   // a tapped place this close to a stop IS that stop (issue #604)
         /** A search's wait for Google while Vela's requests are failing (`unlessLinkDown`). */
         const val DEAD_LINK_SEARCH_MS = 2_500L
+        /** How often that wait looks at the link. */
+        const val LINK_POLL_MS = 250L
         const val OFFLINE_ADDR_FILL = 20      // offline search rows whose blank address is filled from the index
         const val OFFLINE_AT_ADDR_M = 40.0    // a POI this close to a typed address is "at" it
         const val RESUME_MAX_AGE_MS = 60 * 60 * 1000L // a persisted nav older than this = that drive is long
