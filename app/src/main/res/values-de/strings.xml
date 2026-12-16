@@ -1656,4 +1656,6 @@
     <string name="settings_pin_lookup_hint">Ein gesetzter Pin oder eine eingegebene Hausnummer führt dazu, dass die Adresse von Google Maps angezeigt wird. Aus = Die Adresse stammt aus OpenStreetMap und der Punkt wird nie an Google weitergeleitet.</string>
     <string name="settings_place_names">Ortsnamen</string>
     <string name="settings_location_test_hint">Zeichnet jede Positionsbestimmung, jeden Schritt und die Position des Punktes für den von Ihnen gewählten Zeitraum auf und stoppt dann. Jeder Test wird als neuer Eintrag in der untenstehenden Liste gespeichert und kann geteilt werden.</string>
+    <string name="settings_region_updates_metered_wifi">WLAN mit Datenvolumen einbeziehen</string>
+    <string name="settings_region_updates_metered_wifi_hint">Außerdem gibt es eine Aktualisierung bezüglich WLAN-Verbindungen, die als „mit Datenvolumen begrenzt“ gekennzeichnet sind, wie beispielsweise der Hotspot eines Smartphones.</string>
 </resources>
