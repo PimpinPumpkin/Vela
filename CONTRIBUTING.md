@@ -114,10 +114,12 @@ AI help is welcome, for code and for reports, as long as a person stands behind 
 
 ## Pull requests
 
-- Small and focused: one change each.
-- Open it as a draft. Push everything it needs, then press **Ready for review**: that is when it
-  gets reviewed. After that, push again only when a review asks for a change. A pull request
-  opened ready is made a draft automatically.
+- Small and focused: one change each. Several open at once are fine.
+- Open it as a draft and keep it one while you are still changing it. Push everything it needs,
+  then press **Ready for review**: that is when it gets reviewed. After that, push again only when
+  a review asks for a change. If it needs more work of your own after you marked it ready, press
+  **Convert to draft** (under Reviewers) before you push. A pull request opened ready is made a
+  draft automatically.
 - Say what changed and why. If it touches the interface or navigation, say which device you
   checked it on. If an AI assistant wrote part of it, say which model and version.
 - A change that lands goes to the canary build first, then to the nightly once `main` moves, and
