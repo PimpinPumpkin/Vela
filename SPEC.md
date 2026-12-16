@@ -13512,10 +13512,13 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
 - The canary publish step checks that `canary` still points at the commit it built. An overtaken
   build skips the publish. When the newer push changed a workflow file GitHub refused the older
   run's tag with HTTP 403 on every retry.
-- `pr-draft.yml` makes a new pull request from outside the project a draft and comments that
-  "Ready for review" is when it gets reviewed, so the maintainer can tell a finished one from one
-  still being pushed to. The maintainer's, collaborators', Weblate's and Dependabot's are left
-  alone. It runs from the pull request's base branch.
+- `pr-draft.yml` makes a pull request from outside the project that opened ready a draft and
+  comments that "Ready for review" is when it gets reviewed, so the maintainer can tell a finished
+  one from one still being pushed to. The maintainer's, collaborators', Weblate's and Dependabot's
+  are left alone, and so is one that has been a draft or marked ready before, or was opened
+  before 2026-12-16. It runs from main's copy when the Location guard finishes on a pull request
+  push, found by its head repository and branch. GitHub blocks `pull_request_target` on public
+  repositories unless an Actions policy allows it.
 - `issue-triage.yml` and `issue-close-incomplete.yml` run the issue bot,
   `scripts/issue-triage.py`. Refused for the repository's API rate limit, a run ends green with a
   warning and does nothing more.
