@@ -31,6 +31,7 @@ import app.vela.ui.settings.sections.QuickChipsSettingsScreen
 import app.vela.ui.settings.sections.SavedPlacesSettingsScreen
 import app.vela.ui.settings.sections.SearchSettingsScreen
 import app.vela.ui.settings.sections.VoiceSettingsScreen
+import app.vela.ui.settings.sections.VoicevoxSettingsScreen
 
 // A page preview must not steal keypad focus from the page the user is leaving.
 internal val LocalSettingsPageActive = androidx.compose.runtime.compositionLocalOf { true }
@@ -102,6 +103,7 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
                             onOpen = open,
                             onBack = close,
                         )
+                        SettingsSection.VOICEVOX -> VoicevoxSettingsScreen(onBack = toHub)
                         SettingsSection.APPEARANCE -> AppearanceSettingsScreen(vm, onBack = toHub)
                         SettingsSection.MAP -> MapSettingsScreen(onBack = toHub, homeSet = state.home != null)
                         SettingsSection.PLACES -> PlacesSettingsScreen(onBack = toHub)

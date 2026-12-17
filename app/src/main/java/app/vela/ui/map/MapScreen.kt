@@ -322,6 +322,7 @@ fun MapScreen(
     vm: MapViewModel,
     onOpenSettings: () -> Unit,
     onOpenVoiceSettings: () -> Unit = {},
+    onOpenVoicevoxSettings: () -> Unit = onOpenVoiceSettings,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val darkTheme = isAppInDarkTheme()
@@ -2354,7 +2355,7 @@ fun MapScreen(
                         (state.selected == null && state.results.isEmpty() && !state.directionsOpen && !searchOpen),
                     bannerLift = if (state.navigating) 84.dp else 30.dp,
                     bottomLift = chromeLift,
-                    onOpenVoiceSettings = onOpenVoiceSettings,
+                    onOpenVoiceSettings = onOpenVoicevoxSettings,
                 )
             }
             // Outside the FAB-chrome block on purpose: the Your-lists button in the search bar is

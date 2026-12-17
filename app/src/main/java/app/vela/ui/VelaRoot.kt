@@ -217,6 +217,13 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                     navController.currentBackStackEntry?.savedStateHandle?.set("openLibrary", true)
                 }
             },
+            // The navigator badge goes straight to the VOICEVOX page.
+            onOpenVoicevoxSettings = {
+                app.vela.ui.LockScreenNav.unlockThen(rootContext) {
+                    navController.navigate(app.vela.ui.settings.SettingsSection.HUB.route) { launchSingleTop = true }
+                    navController.navigate(app.vela.ui.settings.SettingsSection.VOICEVOX.route)
+                }
+            },
         )
         }
         SettingsScreen(vm = vm, navController = navController)

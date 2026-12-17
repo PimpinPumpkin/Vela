@@ -1,5 +1,8 @@
 package app.vela.ui.boibo
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,8 +50,9 @@ import java.util.Locale
  *  - navigator badge, always present, tap opens Settings > Voice
  *  - left-edge 広域/詳細 scale rail with the current scale distance
  *  - clock pill
- *  - slim warning banner along the bottom (only while [bannerVisible], i.e. no
- *    sheet/panel owns the bottom edge, or while navigating)
+ *  - slim warning banner along the bottom: shown only for the first few
+ *    seconds after the map appears (like a car navi's startup caution), then
+ *    fades out for good - it must not sit over navigation
  *
  * Portrait folds these into the left/bottom edges clear of the search bar,
  * chips, layers/compass corner and the locate FAB; landscape leans toward the
@@ -113,14 +117,25 @@ fun BoxScope.BoiboMapOverlay(
         }
     }
 
-    if (bannerVisible) {
+    // Startup caution only: fade out a few seconds after the map first
+    // appears and never come back during this session.
+    var bannerAlive by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(5_000L)
+        bannerAlive = false
+    }
+    AnimatedVisibility(
+        visible = bannerVisible && bannerAlive,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(bottom = bannerLift, start = 72.dp, end = 72.dp),
+    ) {
         Surface(
             shape = RoundedCornerShape(percent = 50),
             color = Color(0xCC10151A),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = bannerLift, start = 72.dp, end = 72.dp),
         ) {
             Text(
                 "実際の交通規則に従って運転してください",
