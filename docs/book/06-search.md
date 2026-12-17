@@ -318,7 +318,8 @@ old ones, and the map keeps the view you searched: it does not zoom in while the
 
 The results sheet shows while there are results, no place is open and the search field is closed
 (`SearchGates`). A search submitted while picking a stop or an endpoint shows its results the same
-way, over the map; the search page's gray background goes away with its entry page. After a
+way, over the map, with their pins, and tapping a pin picks that place as tapping its row does;
+the search page's gray background goes away with its entry page. After a
 search from a view under 2.5 km tall, the camera stays where it is when enough results fall in
 the visible part of the map: one for a name, three for a kind of place (`SearchKind`).
 Otherwise, when the first result is a country, a state, a city or a postal code, the map goes to

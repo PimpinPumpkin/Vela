@@ -3773,6 +3773,9 @@ private fun MapSurface(
         else savedPinFeed(state)
     }
     val chooserUp = state.directionsOpen && !state.navigating
+    // A search for a stop, a start or an end made from the chooser pins its results, and a pin
+    // tap picks it, as a row does (#1198).
+    val resultPins = !chooserUp || ((state.pickingStop || state.pickingDest || state.pickingOrigin) && state.results.isNotEmpty())
     val chooserDest = if (state.directionsReversed) state.directionsOrigin else state.selected
     // Transit lines (the plain highlight and the colored lines) are off while a non-transit route
     // is on screen, chooser or drive: in a big city they buried the route, and the colored lines'
@@ -3872,7 +3875,7 @@ private fun MapSurface(
         // noise once you are choosing a route, and they crowd the very pins that matter
         // (user 2026-09-17). The destination keeps its own place pin (2026-09-30: a flag over
         // it read as a second thing); no rating bubble, the pin says what it is.
-        markers = if (chooserUp) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
+        markers = if (!resultPins) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
         holdViewMinHits = if (state.resultsBranchesLoaded) Int.MAX_VALUE else if (app.vela.core.search.SearchKind.isName(state.query, state.results.map { it.name })) HOLD_VIEW_HITS_NAME else HOLD_VIEW_HITS_KIND,
         frameMarkers = state.results.isNotEmpty() && state.selected == null && !state.resultsCollapsed,
         holdMarkerFit = state.selected != null || state.streetView != null || state.streetViewLoading,
@@ -3955,7 +3958,7 @@ private fun MapSurface(
         onNavZoomOverride = onNavZoomOverride,
         onPuckScreen = { x, y -> puckScreen.set(Offset(x, y)) },
         onPoiTap = vm::onPoiTap,
-        onMarkerTap = { i -> if (!chooserUp) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
+        onMarkerTap = { i -> if (resultPins) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
         parkingSpot = state.parkingSpot,
         onParkingTap = { vm.showParkedCar(context.getString(R.string.map_parked_car)) },
         // Saved places stick out while browsing (issue #171): every list place + quick-save

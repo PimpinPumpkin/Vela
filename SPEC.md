@@ -10764,7 +10764,9 @@ reuses it.
 - The search page's full-size background (`SheetPalette.bg`) is drawn while `searchOpen`, except
   under `SearchGates.pickingResults`: a search submitted while picking a stop or an endpoint
   shows its results sheet over the map, and the background drawn there read as a black map
-  under the results (issue 737).
+  under the results (issue 737). Its results are pinned on the map while the route chooser is
+  open under the pick, which otherwise pins only its destination, and a pin tap picks the place
+  as a row does (`MapSurface`, `resultPins`).
 - In landscape the place card may fill the height, the search bar hides while the place panel or
   the results list is up, and "Search this area" centers in the map beside the panel.
 - The locate, parking and layers buttons share `mapButtonColor`, `mapButtonInk` and
