@@ -216,6 +216,7 @@ object IncidentParsers {
         val kind = when {
             layer.contains("Closure", true) -> IncidentKind.CLOSURE
             layer.contains("Construction", true) || layer.contains("Roadwork", true) -> IncidentKind.CONSTRUCTION
+            layer.contains("Weather", true) || layer.contains("Wind", true) || layer.contains("Winter", true) -> IncidentKind.WEATHER
             layer.equals("MajorRouteIncident", true) -> IncidentKind.ACCIDENT
             else -> IncidentKind.HAZARD
         }

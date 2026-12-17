@@ -170,4 +170,11 @@ class IncidentParsersTest {
         assertEquals(IncidentKind.ACCIDENT, a.kind); assertEquals("Main North Rd", a.title)
         assertEquals(IncidentKind.CLOSURE, c.kind); assertEquals(2, c.line.size)
     }
+
+    @Test fun castleRockWeatherLayersParseAsWeather() {
+        val ab = """{"item2":[{"itemId":"20350","location":[51.05,-114.07],"title":"Heavy snow"}]}"""
+        val parsed = IncidentParsers.castleRock("WeatherIncidents", ab, "511.alberta.ca", null)
+        assertEquals(1, parsed.size)
+        assertEquals(IncidentKind.WEATHER, parsed[0].kind)
+    }
 }

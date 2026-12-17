@@ -5599,8 +5599,9 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   NZTA, DATEX II (v2 and v3 GML), Quebec, South Australia, Taiwan TDX (keyless visitor access) and the Korean
   UTIC. Each parser in `IncidentParsers` takes the raw reply and returns the `RoadIncident`s inside the box that
   are active at the given time; a reply that does not parse gives an empty list.
-- `IncidentKind` ranks closure, lane closure, crash, construction and hazard. A feed's closure wording is read
-  with word boundaries, and a full closure wins over a mentioned lane.
+- `IncidentKind` ranks closure, lane closure, crash, weather hazard, construction and hazard. A feed's closure
+  wording is read with word boundaries, and a full closure wins over a mentioned lane. Castle Rock 511 weather,
+  wind and winter layers (including Alberta 511) map to `IncidentKind.WEATHER`.
 - `IncidentMath.onRoute` keeps the incidents within 40 m of a route (or whose own stretch crosses it), worst
   kind first, at most 12. `boxesAlong` cuts a route into view boxes of at most 0.4 by 0.5 degrees, merged down
   to 10 with the first and last kept. Both work across the antimeridian. `dedupe` drops a later incident of the

@@ -9,8 +9,9 @@ enum class IncidentKind(val key: String, val label: String, val rank: Int) {
     CLOSURE("closed", "Road closed", 0),
     LANE_CLOSURE("lane", "Lane closure", 1),
     ACCIDENT("crash", "Crash", 2),
-    CONSTRUCTION("work", "Construction", 3),
-    HAZARD("hazard", "Hazard", 4),
+    WEATHER("weather", "Weather hazard", 3),
+    CONSTRUCTION("work", "Construction", 4),
+    HAZARD("hazard", "Hazard", 5),
 }
 
 /** One live road incident. [line] is the affected stretch when the source gives one (the icon sits at
