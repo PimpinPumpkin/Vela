@@ -186,7 +186,9 @@ def names(issue):
 def from_team(issue):
     """The maintainer's, a collaborator's or a bot's own issue."""
     user = issue.get("user") or {}
-    return (user.get("type") == "Bot" or user.get("login") == REPO.split("/")[0]
+    # VoivoNavi fork: the upstream maintainer counts as team even though the fork
+    # owner differs (GITHUB_REPOSITORY points at the fork in CI).
+    return (user.get("type") == "Bot" or user.get("login") in (REPO.split("/")[0], "PimpinPumpkin")
             or issue.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR"))
 
 
