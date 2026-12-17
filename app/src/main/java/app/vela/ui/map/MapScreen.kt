@@ -1,5 +1,6 @@
 package app.vela.ui.map
 
+import app.vela.ui.boibo.BoiboMapOverlay
 import app.vela.ui.icons.Sym
 import app.vela.ui.icons.SymOutlined
 
@@ -2346,7 +2347,7 @@ fun MapScreen(
             // Street View and pick-on-map, whose surfaces own the screen. The
             // banner only shows while nothing else owns the bottom edge.
             if (state.streetView == null && !state.streetViewLoading && state.pickOnMap == null) {
-                app.vela.ui.boibo.BoiboMapOverlay(
+                BoiboMapOverlay(
                     metersPerPixel = metersPerPixelState.value,
                     landscape = landscapeChrome,
                     bannerVisible = state.navigating ||
