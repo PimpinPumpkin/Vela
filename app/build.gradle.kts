@@ -234,6 +234,11 @@ android {
         // for all 4 ABIs; Vela targets arm64 phones, so drop the other ABIs' copies — they'd add
         // ~65 MB for no device we support. MapLibre and other libs stay multi-ABI (untouched).
         jniLibs {
+            // The voicevox_core AAR bundles libc++_shared.so (arm64 + x86_64); if any other
+            // AAR in the graph bundles its own copy, mergeNativeLibs/packageRelease fail on
+            // the duplicate path. The copies are the NDK's shared STL and interchangeable,
+            // so keep the first instead of failing the build.
+            pickFirsts += "**/libc++_shared.so"
             excludes += listOf(
                 "**/armeabi-v7a/libonnxruntime.so", "**/armeabi-v7a/libsherpa-onnx*.so",
                 "**/x86/libonnxruntime.so", "**/x86/libsherpa-onnx*.so",
@@ -377,34 +382,35 @@ val fetchVoicevox by tasks.registering {
         if (aar.length() <= 3_000_000) sh(
             """
             mkdir -p libs "$tmp/java"
-            curl -fSL -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/java_packages.zip
+            curl -fSL --retry 3 --retry-delay 2 -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/java_packages.zip
             test $(stat -c%s "$tmp/java.zip") -gt 20000000
             unzip -q -o "$tmp/java.zip" -d "$tmp/java"
-            cp "$(find "$tmp/java" -name 'voicevoxcore-android-0.17.1.aar' | head -n1)" libs/voicevoxcore-android-0.17.1.aar
+            cp "$(find "$tmp/java" -name 'voicevoxcore-android-0.17.1.aar' -print -quit)" libs/voicevoxcore-android-0.17.1.aar
             test $(stat -c%s libs/voicevoxcore-android-0.17.1.aar) -gt 3000000
             """.trimIndent(),
         )
         if (ort.length() <= 10_000_000) sh(
             """
             mkdir -p src/main/jniLibs/arm64-v8a "$tmp/ort"
-            curl -fSL -o "$tmp/ort.tgz" https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.23.2/voicevox_onnxruntime-android-arm64-1.23.2.tgz
+            curl -fSL --retry 3 --retry-delay 2 -o "$tmp/ort.tgz" https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.23.2/voicevox_onnxruntime-android-arm64-1.23.2.tgz
             test $(stat -c%s "$tmp/ort.tgz") -gt 5000000
             tar -xzf "$tmp/ort.tgz" -C "$tmp/ort"
-            cp "$(find "$tmp/ort" -name 'libvoicevox_onnxruntime.so' | head -n1)" src/main/jniLibs/arm64-v8a/libvoicevox_onnxruntime.so
+            cp "$(find "$tmp/ort" -name 'libvoicevox_onnxruntime.so' -print -quit)" src/main/jniLibs/arm64-v8a/libvoicevox_onnxruntime.so
             test $(stat -c%s src/main/jniLibs/arm64-v8a/libvoicevox_onnxruntime.so) -gt 10000000
             """.trimIndent(),
         )
         if (vvm.length() <= 50_000_000) sh(
             """
             mkdir -p src/main/assets/voicevox
-            curl -fSL -o src/main/assets/voicevox/11.vvm https://raw.githubusercontent.com/VOICEVOX/voicevox_vvm/main/vvms/11.vvm
+            curl -fSL --retry 3 --retry-delay 2 -o src/main/assets/voicevox/11.vvm https://raw.githubusercontent.com/VOICEVOX/voicevox_vvm/main/vvms/11.vvm \
+              || curl -fSL --retry 3 --retry-delay 2 -o src/main/assets/voicevox/11.vvm https://raw.githubusercontent.com/VOICEVOX/voicevox_vvm/master/vvms/11.vvm
             test $(stat -c%s src/main/assets/voicevox/11.vvm) -gt 50000000
             """.trimIndent(),
         )
         if (sysDic.length() <= 90_000_000) sh(
             """
             mkdir -p src/main/assets/voicevox/dict "$tmp/dict"
-            curl -fSL -o "$tmp/dict.tar.gz" https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz
+            curl -fSL --retry 3 --retry-delay 2 -o "$tmp/dict.tar.gz" https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz
             test $(stat -c%s "$tmp/dict.tar.gz") -gt 20000000
             tar -xzf "$tmp/dict.tar.gz" -C "$tmp/dict"
             cp "$tmp"/dict/open_jtalk_dic_utf_8-1.11/* src/main/assets/voicevox/dict/
@@ -414,3 +420,17 @@ val fetchVoicevox by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(fetchVoicevox) }
+// preBuild alone does not order the fetch before the tasks that CONSUME the placed files:
+// the AAR is a plain files() dependency (absent from the compile classpath until it exists
+// on disk), and the model/dictionary/.so are picked up by the asset/jniLibs merges from
+// src/main. With parallel execution those tasks can snapshot their inputs before the fetch
+// finishes — compile then fails with unresolved jp.hiroshiba.voicevoxcore references, or
+// the APK silently ships without its voice. Depend on the fetch from every consuming task
+// so its outputs are on disk before any of them snapshot inputs.
+tasks.configureEach {
+    val consumesVoicevox = listOf(
+        "compile", "ksp", "merge", "package", "process", "extract",
+        "minify", "shrink", "lint", "check", "bundle", "sign", "create",
+    ).any { name.startsWith(it) }
+    if (consumesVoicevox) dependsOn(fetchVoicevox)
+}
