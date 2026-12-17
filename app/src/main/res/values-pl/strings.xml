@@ -1851,4 +1851,14 @@
     <string name="drive_options_avoiding">Unikanie: %1$s</string>
     <string name="settings_region_updates_metered_wifi">Uwzględnij sieci Wi-Fi z limitem danych</string>
     <string name="settings_region_updates_metered_wifi_hint">Dokonaj również aktualizacji w przypadku sieci Wi-Fi oznaczonych jako taryfowe, np. hotspotów w telefonie.</string>
+    <string name="car_home_unset">Najpierw ustaw lokalizację dla Dom w telefonie</string>
+    <string name="car_work_unset">Najpierw ustaw lokalizację dla Praca w telefonie</string>
+    <string name="settings_takeout_notice">miejsca dla %1$s</string>
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Import wstrzymany. %1$d miejsce zachowano w %2$s.</item>
+        <item quantity="few">Import wstrzymany. %1$d miejsc zachowano w %2$s.</item>
+        <item quantity="many">Import wstrzymany. %1$d miejsc zachowano w %2$s.</item>
+        <item quantity="other">Importeren gestopt. %1$d plaatsen behouden in %2$s.</item>
+    </plurals>
+    <string name="car_screen_group">Ekran samochodowy</string>
 </resources>
