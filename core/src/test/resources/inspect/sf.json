@@ -1,0 +1,118 @@
+[
+ {
+  "inspection_date": "2026-10-28T00:00:00.000",
+  "inspector": "Patrick Wood",
+  "district": "1",
+  "subdistrict": "101",
+  "subsector": "176A",
+  "permit_number": "06745133",
+  "dba": "PENAS DE AMOR",
+  "permit_type": "H25R - RESTAURANT 1,000 - 2,000 SQFT",
+  "street_address": "1 MARKET PLZ",
+  "street_address_clean": "1 MARKET PLZ",
+  "inspection_frequency_type": "2",
+  "total_time": "30",
+  "facility_rating_status": "Pass",
+  "latitude": "37.79438926986100",
+  "longitude": "-122.3947550306180",
+  "point": {
+   "type": "Point",
+   "coordinates": [
+    -122.394755031,
+    37.79438927
+   ]
+  },
+  "analysis_neighborhood": "Financial District/South Beach",
+  "supervisor_district": "6",
+  "data_as_of": "2026-10-30T02:00:15.000",
+  "data_loaded_at": "2026-11-30T02:36:15.057"
+ },
+ {
+  "inspection_date": "2026-10-21T00:00:00.000",
+  "inspector": "Michael Mooney",
+  "district": "2",
+  "subdistrict": "203",
+  "subsector": "116",
+  "permit_number": "115674",
+  "dba": "SENOR SISIG",
+  "permit_type": "H24R - RESTAURANT UNDER 1,000 SQFT",
+  "street_address": "1   FERRY BUILDING STE 41",
+  "street_address_clean": "THE EMBARCADERO & MARKET ST",
+  "inspection_frequency_type": "2",
+  "total_time": "30",
+  "facility_rating_status": "Pass",
+  "violation_count": "2",
+  "violation_codes": "114018, 114020 - Discontinue thawing potentially hazardous foods at room temperature or in standing water. Use one of the following approved methods:  - Under potable running water of sufficient velocity to wash away loose food particles using water no greater than 70Â°F for no more than 2 hours.  - In a refrigeration unit at 41Â°F or below  - In a microwave  - As part of the cooking process, 113953, 113953.1, 113953.2, 114067(f) - Provide soap and single-use towels in dispensers, or a drying device at each handwash sink at all times. Maintain all handwash sinks unobstructed and accessible at all times.",
+  "latitude": "37.79493499444600",
+  "longitude": "-122.3942650213810",
+  "point": {
+   "type": "Point",
+   "coordinates": [
+    -122.394265021,
+    37.794934994
+   ]
+  },
+  "analysis_neighborhood": "Financial District/South Beach",
+  "supervisor_district": "3",
+  "data_as_of": "2026-10-22T02:00:14.000",
+  "data_loaded_at": "2026-11-30T02:36:15.057"
+ },
+ {
+  "inspection_date": "2026-10-14T00:00:00.000",
+  "inspector": "Patrick Wood",
+  "district": "1",
+  "subdistrict": "101",
+  "subsector": "176A",
+  "permit_number": "68249",
+  "dba": "MIXT GREENS/MIXT",
+  "permit_type": "H25R - RESTAURANT 1,000 - 2,000 SQFT",
+  "street_address": "1   Market ST",
+  "street_address_clean": "1   MARKET ST",
+  "inspection_frequency_type": "2",
+  "total_time": "90",
+  "facility_rating_status": "Pass",
+  "violation_count": "3",
+  "violation_codes": "114135, 114185.1 114185.3 [d-e] - Store wiping cloths used to wipe service counters, scales, or other surfaces that may come into contact with food in clean water with sanitizer or use only once; separate sanitizing containers shall be provided for wiping cloths used with raw animal foods., 114143(d), 114266, 114268, 114268.1, 114271, 114272 - Provide walls / ceilings using materials that are durable, smooth, nonabsorbent, light-colored, and washable surfaces. All floor surfaces, other than the customer service areas, shall be approved, smooth, durable, and made of nonabsorbent material that is easily cleanable. Approved base coving shall be provided in all areas, except customer service areas and where food is stored in original unopened containers. Food facilities shall be fully enclosed. All food facilities shall be kept clean and in good repair., 113984(d), 114097, 114099.1, 114099.4, 114099.6, 114101(b, c, d), 114105, 114109, 114111, 114113, 11415 (a, b, D), 114117, 114125(b), 114141 - Properly wash, rinse and sanitize all food contact surfaces. Make a 100 ppm bleach sanitizing solution or a 200 ppm quaternary ammonia solution for the third compartment.",
+  "latitude": "37.79398800000100",
+  "longitude": "-122.3950005000020",
+  "point": {
+   "type": "Point",
+   "coordinates": [
+    -122.3950005,
+    37.793988
+   ]
+  },
+  "analysis_neighborhood": "Financial District/South Beach",
+  "supervisor_district": "6",
+  "data_as_of": "2026-10-15T02:00:06.000",
+  "data_loaded_at": "2026-11-30T02:36:15.057"
+ },
+ {
+  "inspection_date": "2026-08-13T00:00:00.000",
+  "inspector": "Patrick Wood",
+  "district": "1",
+  "subdistrict": "101",
+  "subsector": "176A",
+  "permit_number": "85324",
+  "dba": "PROPER FOOD",
+  "permit_type": "H24R - RESTAURANT UNDER 1,000 SQFT",
+  "street_address": "1   MARKET ST STE D",
+  "street_address_clean": "1   MARKET ST",
+  "inspection_frequency_type": "1",
+  "total_time": "733",
+  "facility_rating_status": "Pass",
+  "latitude": "37.79398800000100",
+  "longitude": "-122.3950005000020",
+  "point": {
+   "type": "Point",
+   "coordinates": [
+    -122.3950005,
+    37.793988
+   ]
+  },
+  "analysis_neighborhood": "Financial District/South Beach",
+  "supervisor_district": "6",
+  "data_as_of": "2026-08-14T02:00:03.000",
+  "data_loaded_at": "2026-11-30T02:36:15.057"
+ }
+]

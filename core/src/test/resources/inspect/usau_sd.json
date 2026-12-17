@@ -1,0 +1,28 @@
+{"result":[
+{"business_id":"9001","name":"COBALT HARBOR GRILL","business_type":"Restaurant Food Facility","address":"411 BROADWAY, SAN DIEGO, CA 92101","city":"SAN DIEGO","zip":"92101","phone":"619-555-0101","status":"Issued","lat":"32.7154694","long":"-117.1607787","opened_date":"2025-10-21","distance":"0.02 miles","inspections":[
+ {"type":"Routine","score":"91","grade":"A","completed_date":"2026-08-11","status":"Complete","violations":[
+  {"major_violation":"N","status":"Out of Compliance - Minor","violation_text":"Proper Handwashing Facilities"},
+  {"major_violation":"N","status":"Out of Compliance - Minor","violation_text":"Holding Temperatures"},
+  {"major_violation":"Y","status":"Out of Compliance - Major","violation_text":"Vermin"},
+  {"major_violation":"N","status":"Out of Compliance","violation_text":"Plumbing"}]},
+ {"type":"Re-inspection","score":"0","grade":"","completed_date":"2026-06-12","status":"Complete","violations":[]},
+ {"type":"Re-inspection","score":"0","grade":"","completed_date":"2026-05-23","status":"Approved to Reopen","violations":[]},
+ {"type":"Routine","score":"99","grade":"A","completed_date":"2026-05-23","status":"Complete","violations":[{"major_violation":"N","status":"Out of Compliance","violation_text":"Plumbing"}]},
+ {"type":"Routine","score":"0","grade":"","completed_date":"2026-05-22","status":"Ordered Closed","violations":[{"major_violation":"Y","status":"Out of Compliance - Major","violation_text":"Vermin"}]},
+ {"type":"Routine","score":"0","grade":"","completed_date":"2026-03-24","status":"No Access","violations":[]}]},
+{"business_id":"9002","name":"SUNSET TIDE PIZZA","business_type":"Restaurant Food Facility","address":"933 4TH AVE, SAN DIEGO, CA 92101-6123","city":"SAN DIEGO","zip":"92101-6123","phone":"619-555-0102","status":"Issued","lat":"32.7152285","long":"-117.1607795","inspections":[
+ {"type":"Routine","score":"85","grade":"B","completed_date":"2026-09-30","status":"Complete","violations":[]},
+ {"type":"Routine","score":"72","grade":"C","completed_date":"2026-03-01","status":"Complete","violations":[]}]},
+{"business_id":"9003","name":"PALM COURT MARKET","business_type":"Pre-Packaged Retail Market","address":"415 LAUREL ST, SUITE# B, SAN DIEGO, CA 92101-5107","city":"SAN DIEGO","zip":"92101-5107","phone":"619-555-0103","status":"Issued","lat":"32.7154694","long":"-117.1607787","inspections":[
+ {"type":"Routine","score":"100","grade":"","completed_date":"2026-09-22","status":"Complete","violations":[]},
+ {"type":"Routine","score":"100","grade":"","completed_date":"2026-07-29","status":"Complete","violations":[]}]},
+{"business_id":"9004","name":"HARBOR LINE DELI","business_type":"Restaurant Food Facility","address":"964 5TH AVE, SAN DIEGO, CA 92101","city":"SAN DIEGO","zip":"92101","phone":"619-555-0104","status":"Permit Renewed","lat":"32.7154073","long":"-117.1604566","inspections":[
+ {"type":"Routine","score":"0","grade":"","completed_date":"2026-10-05","status":"Ordered Closed","violations":[{"major_violation":"Y","status":"Out of Compliance - Major","violation_text":"Sewage"}]},
+ {"type":"Routine","score":"94","grade":"A","completed_date":"2026-02-01","status":"Complete","violations":[]}]},
+{"business_id":"9005","name":"REOPENED TACO SHOP","business_type":"Restaurant Food Facility","address":"940 5TH AVE, SAN DIEGO, CA 92101","city":"SAN DIEGO","zip":"92101","phone":"619-555-0105","status":"Issued","lat":"32.7155000","long":"-117.1606000","inspections":[
+ {"type":"Re-inspection","score":"0","grade":"","completed_date":"2026-05-23","status":"Approved to Reopen","violations":[]},
+ {"type":"Routine","score":"0","grade":"","completed_date":"2026-05-22","status":"Ordered Closed","violations":[]}]},
+{"business_id":"9006","name":"NO VISITS CAFE","business_type":"Restaurant Food Facility","address":"920 4TH AVE, SAN DIEGO, CA 92101","city":"SAN DIEGO","zip":"92101","phone":"619-555-0106","status":"Issued","lat":"32.7153000","long":"-117.1605000","inspections":[
+ {"type":"Routine","score":"0","grade":"","completed_date":"2026-03-24","status":"No Access","violations":[]}]},
+{"business_id":"9007","name":"BARE LISTING BAR","business_type":"Restaurant Food Facility","address":"930 4TH AVE, SAN DIEGO, CA 92101","city":"SAN DIEGO","zip":"92101","phone":"619-555-0107","status":"Issued","lat":"32.7153500","long":"-117.1605500"}
+],"soundex":{"soundex":false},"total_count":7}

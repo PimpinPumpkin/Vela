@@ -1,0 +1,5 @@
+[
+{"inspectionNumber":"I9000020","violationNumber":10,"violationDescription":"Adequate handwashing facilities supplied & accessible","complianceResult":"Out","numberOfDemerits":2,"violationGroup":"P","shortDescription":"Handwashing Facilities - Supplied and Accessible"},
+{"inspectionNumber":"I9000020","violationNumber":51,"violationDescription":"Plumbing installed; proper backflow devices","complianceResult":"Out","numberOfDemerits":1,"violationGroup":"C","shortDescription":"Approved plumbing installed and protected"},
+{"inspectionNumber":"I9000020","violationNumber":3,"violationDescription":"Proper cold holding temperatures","complianceResult":"In","numberOfDemerits":0,"violationGroup":"P","shortDescription":"Cold Holding Temperatures"}
+]

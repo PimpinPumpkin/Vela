@@ -95,6 +95,13 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   pages.
 - "Hide adult categories" drops bars, clubs and casinos. "Hide website & external links" removes
   outside links.
+- Official health inspection results on restaurant, cafe, bar, and food place sheets worldwide
+  (UK FSA ratings, US city/county/state portals and bundled LA/NV/FL databases, Canadian provincial
+  and municipal health authorities, European official registers and bundled DK/NO/LV/DE/IE/HU lists,
+  Australia NSW/Sydney/VIC/WA/SA, New Zealand, Singapore, Hong Kong, Taiwan, South Korea, and
+  more). Tapping the row opens the full inspection history, violation counts, visual track-record
+  strip, and direct link to the authority's report. Settings > Places > "Health inspections" turns
+  it off.
 
 ## Search
 

@@ -7677,6 +7677,14 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.9 Health inspections
+
+`core/inspect/*`, `ui/place/FoodInspectionUi.kt`; setting Settings > Places "Health inspections" (`food_inspections`, default on); log tag `VelaInspect`. No Google request is ever made; nothing fetches for non-food places, while offline, or when switched off.
+
+- **Worldwide authority catalog (`FoodInspections.catalog`).** Keyless official open-data APIs, HTML/JSON municipal portals, and 14 bundled gzipped TSV databases (`core/src/main/resources/app/vela/core/inspect/*.tsv.gz`: Sydney Scores on Doors, NSW Penalty Notices, Denmark, Norway, Latvia, Germany, Ireland, Hungary, Florida, Los Angeles, Nevada, South Korea MFDS, Taiwan FDA/municipal) covering North America (US cities/counties/states, Canada AB/BC/ON/QC/NS/NB/MB/SK), UK/Europe (UK FSA, France Alim'confiance, Belgium FASFC, Denmark, Norway, Estonia, Latvia, Germany, Ireland, Hungary), Asia-Pacific (Australia NSW/VIC/WA/SA, New Zealand, Singapore, Hong Kong, Taiwan, South Korea), and islands.
+- **Matching & caching (`InspectionMatcher`, `InspectionCache`).** Strict name + address + coordinate matching prevents false positives; 7-day per-place disk cache (`cacheDir/inspections`) fingerprints the name, address, covering authorities, and app version so stale misses re-check when an address lands.
+- **UI (`FoodInspectionUi.kt`).** `FoodInspectionRow` on `PlaceSheet` Overview shows the official grade/score/status with a color-and-shape-coded utensils glyph (`PAIR`, `PAIR_WARN`, `PAIR_CERT`, `CROSSED`, `CLOSED`); tapping opens the full-screen `FoodInspectionHost` page with visual track record strip, dated inspection history, violation counts, and direct report link (respecting `HideExternalLinks`).
+
 ---
 
 ## 6. Map rendering

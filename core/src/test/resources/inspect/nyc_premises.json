@@ -1,0 +1,186 @@
+[
+ {
+  "camis": "40483694",
+  "dba": "MINSKOFF THEATRE",
+  "building": "200",
+  "street": "WEST   45 STREET",
+  "latitude": "40.758032145021",
+  "longitude": "-73.985716760669"
+ },
+ {
+  "camis": "40483695",
+  "dba": "MARQUIS THEATRE",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "40750262",
+  "dba": "MARRIOTT MARQUIS - Main Kitchen",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "40750264",
+  "dba": "TIMES SQUARE CAFE",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "40750279",
+  "dba": "VIEW RESTAURANT",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "40750324",
+  "dba": "MARRIOTT MARQUIS PASTRY SHOP",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "40750343",
+  "dba": "VIEW LOUNGE",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "41172734",
+  "dba": "JUNIOR'S",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50068948",
+  "dba": "STARBUCKS COFFEE #49550",
+  "building": "1530",
+  "street": "BROADWAY",
+  "latitude": "40.757667016401",
+  "longitude": "-73.985121256364"
+ },
+ {
+  "camis": "50071438",
+  "dba": "PLAYSTATION THEATRE",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50108239",
+  "dba": "TIMES SQUARE MARKET",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "50113276",
+  "dba": "REVEL & RYE / BROADWAY LOUNGE / M CLUB",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "50118008",
+  "dba": "MCDONALD'S",
+  "building": "1528",
+  "street": "BROADWAY",
+  "latitude": "40.75779333565",
+  "longitude": "-73.985594085667"
+ },
+ {
+  "camis": "50120398",
+  "dba": "FOODA",
+  "building": "1540",
+  "street": "BROADWAY",
+  "latitude": "40.757839921656",
+  "longitude": "-73.985009319907"
+ },
+ {
+  "camis": "50123476",
+  "dba": "STARBUCKS MARQUIS",
+  "building": "1535",
+  "street": "BROADWAY",
+  "latitude": "40.75825992874",
+  "longitude": "-73.985467647469"
+ },
+ {
+  "camis": "50135336",
+  "dba": "POPEYES",
+  "building": "1530",
+  "street": "BROADWAY",
+  "latitude": "40.757667016401",
+  "longitude": "-73.985121256364"
+ },
+ {
+  "camis": "50144306",
+  "dba": "ANITA GELATO",
+  "building": "207",
+  "street": "WEST   45 STREET",
+  "latitude": "40.758133725197",
+  "longitude": "-73.985911658214"
+ },
+ {
+  "camis": "50164889",
+  "dba": "BROOKLYN ROASTING COMPANY",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50164900",
+  "dba": "21 GRAINS/5 NAPKIN/ TP-CATERING",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50164902",
+  "dba": "FOODA, INC",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50164905",
+  "dba": "FOODA, INC.",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50164908",
+  "dba": "OVERFLOW KITCHEN",
+  "building": "1515",
+  "street": "BROADWAY",
+  "latitude": "40.7576286762",
+  "longitude": "-73.985803477709"
+ },
+ {
+  "camis": "50182712",
+  "dba": "1530 TIME CHICKEN LLC",
+  "building": "1530",
+  "street": "BROADWAY",
+  "latitude": "40.757667016401",
+  "longitude": "-73.985121256364"
+ }
+]
