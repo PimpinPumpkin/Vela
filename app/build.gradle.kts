@@ -377,8 +377,7 @@ val fetchVoicevox by tasks.registering {
         if (aar.length() <= 3_000_000) sh(
             """
             mkdir -p libs "$tmp/java"
-            curl -fSL -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-java_packages-0.17.1.zip \
-              || curl -fSL -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-java_package-0.17.1.zip
+            curl -fSL -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/java_packages.zip
             test $(stat -c%s "$tmp/java.zip") -gt 20000000
             unzip -q -o "$tmp/java.zip" -d "$tmp/java"
             cp "$(find "$tmp/java" -name 'voicevoxcore-android-0.17.1.aar' | head -n1)" libs/voicevoxcore-android-0.17.1.aar
