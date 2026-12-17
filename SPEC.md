@@ -11662,7 +11662,9 @@ car does not gray Vela out while in gear.
   selected route), zoom in, zoom out on the preview; recenter and an overview toggle
   (`toggleOverview`, exempt from the pan auto-recenter) on the drive. The drive's top strip is
   the voice button and End, as on Google's car screen: pausing and adding stops are on the
-  phone, and a pinch zooms where the unit takes one. A faster-route offer of a minute or more
+  phone, and a pinch zooms where the unit takes one. End is a plain round button, not the strip's
+  primary action: in the compact layout the host sets the primary action beside its trip card,
+  whose own X already ends the drive (`onStopNavigation`). A faster-route offer of a minute or more
   goes first, as "Faster -N min", beside the voice button and not in its place, so the car can
   always mute (#927). The route line on the car is the phone's
   blue (`#1f6feb`) at 20 px, alternates 14 px. The driven part follows the phone's "Road behind
