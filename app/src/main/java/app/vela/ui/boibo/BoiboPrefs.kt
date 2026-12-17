@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * ボイボナビ (VOICEVOX navigator) UI-side preferences. β v0.1 (CI build).
+ * ボイボナビ (VOICEVOX navigator) UI-side preferences. β v0.1 (CI build 2).
  *
  * Persisted in the shared `vela_settings` SharedPreferences under the `voicevox_*`
  * keys below. The voice-synthesis side reads the SAME keys with the SAME types:
