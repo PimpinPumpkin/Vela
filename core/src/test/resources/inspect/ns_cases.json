@@ -1,0 +1,38 @@
+[
+ {
+  "n": 1,
+  "word": "Subway",
+  "no": "5560",
+  "name": "Subway #7645",
+  "address": "5560 Fenwick St, Halifax, NS B3H 0C8",
+  "lat": 44.636,
+  "lng": -63.585,
+  "href": "Details.aspx?Id1=1513627",
+  "date": "2026-03-19",
+  "deficiencies": 0
+ },
+ {
+  "n": 2,
+  "word": "Alexandra",
+  "no": "28",
+  "name": "Alexandra's Pizza",
+  "address": "28 Titus St, Halifax, NS B3N 1X2",
+  "lat": 44.652,
+  "lng": -63.64,
+  "href": "Details.aspx?Id1=2984129",
+  "date": "2026-11-04",
+  "deficiencies": 5
+ },
+ {
+  "n": 3,
+  "word": "Alexandra",
+  "no": "228",
+  "name": "Alexandra's Pizza",
+  "address": "228 Charlotte St, Sydney, NS B1P 1C7",
+  "lat": 46.139,
+  "lng": -60.195,
+  "href": "Details.aspx?Id1=3403016",
+  "date": "2026-03-03",
+  "deficiencies": 0
+ }
+]

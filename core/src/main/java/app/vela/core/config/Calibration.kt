@@ -206,6 +206,9 @@ data class Calibration(
     val osrmBaseUrl: String = app.vela.core.data.RouteGeometry.OSRM_BASE,
     val valhallaBaseUrl: String = app.vela.core.data.ValhallaRouter.DEFAULT_BASE,
     val transitousBaseUrl: String = app.vela.core.data.transit.Transitous.BASE,
+    // Where a public open-data reader's compiled address moved to, from its start (SPEC 11,
+    // Community services). An empty value stops that reader. Read by [OpenServiceDials.openDataUrl].
+    val openDataUrls: Map<String, String> = emptyMap(),
     // The browser identity the keyless scrape presents (2026-09-14). Chrome ships a stable release
     // every ~4 weeks, so a compiled constant is stale by construction - the shipped UA was Chrome
     // 124 (April 2024) well into 2026. Stale is a CORRECTNESS risk before a fingerprinting one:
@@ -457,6 +460,7 @@ data class Calibration(
             // label ("Diesel fuel"), which fuelPrice's digit gate keeps out.
             "placeType" to listOf(1, 88, 1),
             "countryCode" to listOf(1, 88, 2, 1),
+            "nativeName" to listOf(1, 101),
             // The place's country as two letters ("US"); absent on a business that hides its address.
             "region" to listOf(1, 243),
             "website" to listOf(1, 7, 0),
