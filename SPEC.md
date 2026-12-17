@@ -7677,6 +7677,14 @@ prices under the Open Government Licence v3.0.
   price does not frame the results again.
 - A place is filled once. A newer file reaches the next search or tap.
 
+### 5.9 Safety notes and Safety map layer
+
+`core/safety/*`, `ui/place/SafetyUi.kt`, `ui/place/SafetyTape.kt`, `ui/map/SafetyLayer.kt`, `ui/map/SafetyPalette.kt`; setting Settings > Places "Safety notes" (`safety_notes`, default on), Layers panel tile "Safety" (`safety_layer`, default off); log tag `VelaSafety`. No Google request is ever made; nothing fetches while offline or when switched off. See [docs/book/15-safety.md](docs/book/15-safety.md) for the full source list, scoring math, and bundled dataset catalog.
+
+- **Tiers (`SafetyTier`).** Finer data answers first: street-level `POINT` sources (UK `data.police.uk`, keyless US/Canadian/EU/APAC/LatAm open-data feeds) within 300 m (`SAFETY_RADIUS_M`) snapped to a 0.0025-degree grid cell (~275 m), then `NEIGHBOURHOOD` (37 bundled North American city neighborhood tables in `core/src/main/resources/app/vela/core/safety/hoods/*.json`, Tokyo cho-chome blocks, Sydney suburbs, Rio/Sao Paulo precincts, Buenos Aires barrios, South Africa precincts, etc.), then bundled national municipal/district/region tables (11 European national statistics offices, Scotland councils, New Zealand territorial authorities, Australia states/territories, Canada CMA/police/provinces, US FBI agencies/counties/states, Japan, Taiwan, South Korea, Singapore, Malaysia, India, Brazil, Mexico, Colombia, Peru, Chile, Costa Rica, Uruguay, Africa subnational tables, and Eurostat 31-country NUTS regions), then world city/country fallback (`cw_cities.json`, `cw_world.json`, `country_outlines.json`).
+- **Scoring & unified label (`SafetyScorer`, `SafetyClassifier`, `SafetyPageModels`).** Every covered place gets one label (`Low`, `Moderate`, `High`) on one shared scale combining country homicide factor, city factor, and local category mix, with per-category ratios and counts-only fallback when a unit has fewer than the minimum count or extreme daytime-population distortion (`UNIT_RATIO_CAP`). On area sheets (`SafetyArea`), city/region/country sheets report the whole area instead of a single pin inside it.
+- **Surfaces.** `SafetyPlaceRow` on `PlaceSheet` Overview; `SafetyRouteWarning` on `DirectionsPanel` and `GoogleStyleDirectionsPanel` before Start; full-screen `SafetyHost` breakdown page (category rows with expandable exact figures, busiest hours, elevated vehicle-crime parking note, recent incidents, source/period, and About dialog); opt-in `SafetyLayer` map overlay (country/city/municipality overview shading below zoom 11, street heat/cells or US local fallback from zoom 11 up, `SafetyLayerChips` filter bar + color-blind-safe `SafetyPalette` legend, and `SafetyLayerTap` to inspect a shaded spot).
+
 ---
 
 ## 6. Map rendering
