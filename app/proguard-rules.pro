@@ -27,3 +27,9 @@
 -keepclassmembers class <1> {
     static <1>$Companion Companion;
 }
+
+# voicevox_core 0.17.1 Java API （ボイボナビ). Its JNI resolves classes/members by name and
+# Gson (de)serializes AudioQuery/CharacterMeta reflectively; the AAR ships no consumer
+# rules, so keep the whole package un-renamed, as with sherpa-onnx above.
+-keep class jp.hiroshiba.voicevoxcore.** { *; }
+-dontwarn jp.hiroshiba.voicevoxcore.**

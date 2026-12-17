@@ -27,8 +27,9 @@ data class CarDeps(
     val http: okhttp3.OkHttpClient,
     // The downloaded basemaps, which the car map draws from with no internet.
     val basemapStore: app.vela.offline.BasemapTileStore,
-    // The Vela voice, for a process the car started (GuidanceVoiceSetup).
+    // The Vela voices, for a process the car started (GuidanceVoiceSetup).
     val piperSynth: app.vela.voice.PiperSynth,
+    val voicevoxSynth: app.vela.voice.VoicevoxSynth,
     // The places archives (downloaded or streamed), which a search Google refused reads (CarOpenSearch).
     val placesStore: app.vela.offline.PlacesTileStore,
 ) {

@@ -34,6 +34,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
     val context = LocalContext.current
 
+    // ボイボナビ opening screen: every cold start, in front of the welcome gate.
+    // rememberSaveable so a rotation mid-OP does not replay it; a fresh process
+    // (new task) shows it again. Tap skips, otherwise it fades out by itself.
+    var openingDone by rememberSaveable { mutableStateOf(false) }
+    if (!openingDone) {
+        app.vela.ui.boibo.BoiboOpening(onDone = { openingDone = true })
+        return
+    }
+
     if (!Onboarding.welcomeDone.value) {
         WelcomeScreen(vm, onGetStarted = { Onboarding.completeWelcome(context) })
         return

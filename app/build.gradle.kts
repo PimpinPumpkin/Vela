@@ -236,6 +236,9 @@ android {
                 "**/armeabi-v7a/libonnxruntime.so", "**/armeabi-v7a/libsherpa-onnx*.so",
                 "**/x86/libonnxruntime.so", "**/x86/libsherpa-onnx*.so",
                 "**/x86_64/libonnxruntime.so", "**/x86_64/libsherpa-onnx*.so",
+                // Same for voicevox_core: its AAR also carries an x86_64 core library, but the
+                // ONNX Runtime it dlopens is only placed for arm64, so x86_64 could never speak.
+                "**/x86_64/libvoicevox_core_java_api.so",
             )
             // The all-in-one APK carries Cronet for ARM only (2026-09-23): x86 emulators and
             // Chromebooks still install and run it, and their Google requests stay on OkHttp
@@ -268,6 +271,17 @@ dependencies {
     // library module can't consume a local .aar — KokoroSynth sits in :app and bridges into :core's
     // VoiceGuide via an interface. Native .so are arm64-only in the package (see packaging{}).
     implementation(files("libs/sherpa-onnx-1.13.3.aar"))
+    // voicevox_core 0.17.1 Java API （ボイボナビ's VOICEVOX voice, VoicevoxSynth). Vendored AAR
+    // like sherpa's: CI fetches it into libs/ (gitignored, .github/workflows/voivonavi.yml),
+    // along with assets/voicevox/{11.vvm,dict/} and jniLibs/arm64-v8a/libvoicevox_onnxruntime.so.
+    // A build without those placed files does not compile — that is deliberate, so a ボイボナビ
+    // build can never silently ship without its voice.
+    implementation(files("libs/voicevoxcore-android-0.17.1.aar"))
+    // voicevox_core's own runtime dependencies (its POM): Gson for AudioQuery/metas
+    // (de)serialization, Jakarta annotations/validation referenced by its API classes.
+    implementation("com.google.code.gson:gson:2.10.1")
+    implementation("jakarta.annotation:jakarta.annotation-api:2.1.1")
+    implementation("jakarta.validation:jakarta.validation-api:3.0.2")
     // Extracts the Kokoro model's .tar.bz2 at download time (Android has no built-in bzip2/tar).
     implementation("org.apache.commons:commons-compress:1.28.0")
 

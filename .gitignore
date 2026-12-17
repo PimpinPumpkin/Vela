@@ -48,3 +48,9 @@ core/libs/*.jar
 # Python bytecode
 __pycache__/
 *.pyc
+
+# VOICEVOX binaries （ボイボナビ) — large, fetched by CI (.github/workflows/voivonavi.yml):
+# the ナースロボ_タイプＴ model + Open JTalk dictionary, and the ONNX Runtime library.
+# (The voicevox_core AAR itself is covered by app/libs/*.aar above.)
+app/src/main/assets/voicevox/
+app/src/main/jniLibs/*/libvoicevox_onnxruntime.so

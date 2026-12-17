@@ -2340,6 +2340,22 @@ fun MapScreen(
             // Never hidden for the speed box: it rides above it with the credit (issue #848).
             if (!sidePanelUp) ScaleBarReader(metersPerPixelState, movingFree, chromeLift)
         }
+            // ボイボナビ overlay: navigator badge (tap -> Settings > Voice), left
+            // 広域/詳細 scale rail, clock, bottom warning banner. Inside the map's
+            // Box, so Settings (opaque, above the map) never shows it; gated off
+            // Street View and pick-on-map, whose surfaces own the screen. The
+            // banner only shows while nothing else owns the bottom edge.
+            if (state.streetView == null && !state.streetViewLoading && state.pickOnMap == null) {
+                app.vela.ui.boibo.BoiboMapOverlay(
+                    metersPerPixel = metersPerPixelState.value,
+                    landscape = landscapeChrome,
+                    bannerVisible = state.navigating ||
+                        (state.selected == null && state.results.isEmpty() && !state.directionsOpen && !searchOpen),
+                    bannerLift = if (state.navigating) 84.dp else 30.dp,
+                    bottomLift = chromeLift,
+                    onOpenVoiceSettings = onOpenVoiceSettings,
+                )
+            }
             // Outside the FAB-chrome block on purpose: the Your-lists button in the search bar is
             // reachable while the search overlay is open, and that block is not composed then,
             // so the button set a flag nothing rendered (issue #343).

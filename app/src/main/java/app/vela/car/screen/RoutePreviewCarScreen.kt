@@ -191,18 +191,18 @@ class RoutePreviewCarScreen(
             val named = if (picked.provisional) {
                 runCatching { deps.mapDataSource.nameRoute(picked, from, dest, TravelMode.DRIVE) }.getOrDefault(picked)
             } else picked
-            // Speak through the user's chosen engine, the same mapping as the phone's init path:
-            // no pick or a vela.* pick means the in-process Piper voice when it is installed (the
-            // service attaches the synth), else the system TTS. Until 2026-09-21 the car always
-            // handed nav the system engine and a drive started from the car did not sound like Vela.
+            // Speak through the user's chosen engine, the same mapping as the phone's init path
+            // (GuidanceVoiceSetup.engineFrom: each vela.* pick is itself, the bundled VOICEVOX
+            // voice is the default when carried). Until 2026-09-21 the car always handed nav
+            // the system engine and a drive started from the car did not sound like Vela.
             val savedRaw = carContext.applicationContext
                 .getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
                 .getString("voice_engine", null)
-            val engine = when {
-                savedRaw == null || savedRaw.startsWith("vela.") ->
-                    if (app.vela.core.voice.VelaPiper.isReady(carContext.applicationContext)) app.vela.core.voice.VelaPiper.ENGINE_ID else null
-                else -> savedRaw
-            }
+            val engine = app.vela.voice.GuidanceVoiceSetup.engineFrom(
+                savedRaw,
+                piperReady = app.vela.core.voice.VelaPiper.isReady(carContext.applicationContext),
+                voicevoxReady = app.vela.core.voice.VelaVoicevox.isReady(carContext.applicationContext),
+            )
             // Where the car is now, from a fresh, good fix only, as the phone's Start: a drive started
             // away from the route plans again quietly from it, pinned to the car's course while it
             // moves, and one started rolling along the route opens with "Continue on".
