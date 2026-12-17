@@ -198,7 +198,7 @@ class VoicevoxSynth @Inject constructor(
         }
     }
 
-    /** Copies assets/voicevox/{11.vvm,dict/*} to [base] once (the native side needs real
+    /** Copies the voicevox assets (11.vvm + dict) to [base] once (the native side needs real
      *  paths). The marker is written last, so an interrupted extraction simply re-runs. */
     private fun extractAssetsIfNeeded(base: File) {
         val marker = File(base, ".assets-v1")

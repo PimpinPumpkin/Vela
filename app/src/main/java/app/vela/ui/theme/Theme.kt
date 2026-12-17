@@ -142,7 +142,7 @@ fun VelaTheme(
  * (#00B050) as primary, a deeper green as secondary, red-sugar red as tertiary.
  * Surfaces stay the base scheme's (neutral light/dark/AMOLED), so the map and
  * sheets keep their legibility - only the accent roles dress as the character.
- * Paired on*/container slots are set together for contrast in both themes.
+ * Paired on/container slots are set together for contrast in both themes.
  */
 private fun androidx.compose.material3.ColorScheme.withNurseRoboColors(dark: Boolean) =
     if (dark) copy(
