@@ -345,7 +345,19 @@ or the weekly hours when the reply has no status. A place with neither is left o
 asks Google again with "open now" added to the words (`searchOpenNow`), since late at night most
 of a search's 60 or so results are closed. It asks around the point the search was made around,
 not wherever framing the results moved the map. The box and the recents keep what was typed. A
-saved list, an offline search and Google off only filter.
+saved list, an offline search and Google off only filter. Once on, the chip stays on for that
+search: "Search this area" asks the open now words over the new view, and the list still has it
+on when it comes back after a place is opened.
+
+Google's open now answer is the open places among its best 60 or so for the window, and those sit
+near the window's middle however far out the map is zoomed. Late at night that is a handful of
+places within a few kilometers, and sometimes Google sends its plain list instead, mostly closed.
+When fewer than 10 of the answer's places pass the filter (`openSpreadFew`), Vela asks the same
+words again on a grid around the point searched (`OpenNowSpread`): cells 10 km on a side
+(`openSpreadCellKm`, at most a third of the view's longer side), the ones inside the view nearest
+first, up to 8 (`openSpreadCells`), three at a time. On "restaurants open now" at Sacramento over a
+58 by 26 km view at 2:15 AM, the first answer held 20 places with 1 open, and the 8 cells added 43
+open places out to 23 km. A name's list is not spread. SPEC 5.6 has the rules.
 
 Settings > Search > "Open now on by default" (off by default) starts a search for a kind of place
 that way. `SearchKind.isKindQuery` reads the words before anything is asked. A category word or

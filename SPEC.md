@@ -6666,13 +6666,32 @@ when the feature ids match. Two requests at most.
   read the same filtered list (`pinnedPlaces`), so a tapped pin opens its own place. "Open now" also asks
   again: the fetch is about 60 results, and late at night nearly all of them are closed, so
   the chip calls `MapViewModel.searchOpenNow` (through `SearchActions`), which searches the
-  same words with `search_open_now_phrase` ("open now") added, and Google answers with open
-  places. The search box keeps the user's words and the reworded search is not added to the
-  recents. Off asks the plain search again. Both search around the point the search they reword
-  was made around (`moreSearch`), not the map's center, which moved when the results were framed;
-  a view moved by hand is searched with "Search this area" first. A saved or imported list, an offline search and
+  same words with `search_open_now_phrase` ("open now") after what is wanted, as the default
+  below asks them (`SearchKind.withOpenNow`), and Google answers with open places. The search box
+  keeps the user's words and the reworded search is not added to the recents. Off asks the plain
+  search again. Both search around the point the search they reword was made around
+  (`moreSearch`), not the map's center, which moved when the results were framed; a view moved by
+  hand is searched with "Search this area" first. The chip turned on marks the list as the default
+  does (`MapUiState.openNowAuto`), so "Search this area" asks the open now words over the new view,
+  the chip is still on when the list comes back after a place is opened, and an answer with
+  nothing open falls back as the default's does. A saved or imported list, an offline search and
   Google off keep the local filter only. With "Include places opening soon" on, the chip works as
   the bullets below say.
+- Google's open now answer is the open places among its best 60 or so for the window, and those
+  sit near the window's middle however large the window is, so late at night it holds a handful of
+  places a few kilometers out, and at times it comes back unfiltered. When fewer of its places than
+  `openSpreadFew` (10) pass the Open now filter, the same words are asked again around the view
+  (`MapViewModel.spreadOpenNow`, `OpenNowSpread.cells`): one page at each cell of a grid centered on
+  the point searched, cells `openSpreadCellKm` (10 km) on a side and at most a third of the view's
+  longer side (at least 2 km), the cells whose middle is inside the view, nearest first, the
+  middle one left out, at most `openSpreadCells` (8), three at a time, each over its own cell and
+  ranked from where the search ranks. The places join the answer by feature id, nearest first
+  (`OpenSoon.join`). A cell that fails or is refused adds nothing. Only a search whose typed words
+  ask for a kind of place (`SearchKind.isKindQuery`) is spread, since with "open now" added Google's
+  answer can read as a name's list; with "Include places opening soon" on, the joined list is
+  spread when it is still short. "More results" is offered as for the first answer alone. Measured on "restaurants
+  open now" at Sacramento over a 58 by 26 km view at 2:15 AM (2026-12-17): the first answer held
+  20 places, 1 of them open; the 8 cells added 51 places, 43 of them open, out to 23 km.
 - Settings > Search "Open now on by default" (`OpenNowDefault`, pref `open_now_default`, default
   off, #1027) starts a search for a kind of place with Open now on. The kind is read from the words
   alone, before any request (`SearchKind.isKindQuery`): a category word, or words that only describe
@@ -6685,9 +6704,9 @@ when the feature ids match. Two requests at most.
   (`MapUiState.openNowAuto`). It applies to `search()` (typed, spoken, a recent, a query row, a
   category chip), online with Google on, and not during a drive or for "Navigate to". Tapping the
   chip off asks the plain search and drops the mark, so the chip stays off for that search, also
-  after a place is opened and closed. "Search this area" keeps Open now while the mark is on. When
-  Google answers the open now search with nothing, the plain search runs with the chip off and a
-  toast says nothing is open.
+  after a place is opened and closed. "Search this area" keeps Open now while the mark is on, also
+  when the chip set it. When Google answers the open now search with nothing, the plain search
+  runs with the chip off and a toast says nothing is open.
 - Settings > Search "Include places opening soon" (`OpenNowDefault.soon`, pref `open_now_soon`,
   default off, #1027) makes the Open now filter also keep a closed place that opens within
   `openSoonMin` (30) minutes (`OpenSoon`). Open or closed is the status text (`parseOpenNow`), else
@@ -12720,6 +12739,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `openSoon` | 1 | switch | remote+adb | `PlaceContent.kt` | Settings > Search "Include places opening soon" is offered; 0 hides it and leaves it out of the settings search, and the Open now filter and default go back to open places and Google's open now answer (5.6) |
 | `openSoonFew` | 10 | 0 (never) to 60 | remote+adb | `PlaceContent.kt` | with "Include places opening soon" on, when fewer of Google's plain answer than this pass the Open now filter, Google's open now answer joins it (5.6) |
 | `openSoonMin` | 30 | 5 to 120 | remote+adb | `PlaceContent.kt` | minutes ahead a closed place may open in and still pass the Open now filter with "Include places opening soon" on (5.6) |
+| `openSpreadCellKm` | 10 | 2 to 50 | remote+adb | `MapViewModel.kt` | the grid cell, in km, that Google's open now answer is asked again on around the view; at most a third of the view's longer side (5.6) |
+| `openSpreadCells` | 8 | 0 (off) to 12 | remote+adb | `MapViewModel.kt` | spots around the view Google's open now answer is asked again at when it is short; 0 asks only the first answer (5.6) |
+| `openSpreadFew` | 10 | 1 to 60 | remote+adb | `MapViewModel.kt` | when fewer of Google's open now answer than this pass the Open now filter, it is asked again around the view (5.6) |
 | `osmComplexM` | 160 (`OsmStations.COMPLEX_M`) | 0 to 400 | remote+adb | `OpenServiceDials.kt` | meters between the outlines of two OSM stations whose names say one station, for them to be one icon (8, Stations from OSM) |
 | `osmStations` | 0 | switch | remote+adb | `OpenServiceDials.kt`, `OsmStationFiles.kt` | station stops join the OSM station a downloaded station table places them in, one icon per OSM station complex under OSM's name (8, Stations from OSM); 0 groups by the feed rules alone and downloads no table |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |

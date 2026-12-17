@@ -786,6 +786,9 @@ Each says what a check would look at. Take one off the list when it has been see
 - "Include places opening soon" (#1027, SPEC 5.6, `OpenSoon`): early in the morning, with "Open now
   on by default" on and off, in English and in another app language; late at night, when Google's
   open now answer joins the plain one; offline and with Google off, with the chip turned on by hand.
+- Open now asked again around the view when Google's answer is short (SPEC 5.6, `OpenNowSpread`):
+  in the evening, when most places are open; with "Include places opening soon" on; in a dense
+  city on a phone.
 - Search when Google refuses it (SPEC 5.6, `SearchRefusal`): seen with `searchRefusalSim` on an
   emulator. A real refusal on a phone, and the open search's suggestion rows while refused.
 - A new Google session after HTTP 400 (SPEC 3.6, Sessions, `SessionHeal`): seen with
