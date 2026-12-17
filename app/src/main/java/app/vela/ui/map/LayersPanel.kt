@@ -96,7 +96,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, darkTheme: Boolean) {
     var open by remember { mutableStateOf(false) }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
-    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value
+    val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || BikeShareLayer.on.value || Topography.on.value || SafetyLayer.on.value
     val statusBars = WindowInsets.statusBars
     Box(
         modifier = Modifier
@@ -282,6 +282,7 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
     Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
         GroupTitle(stringResource(R.string.map_layers_type))
         TileRows(mapTypeTiles(firstTile, vm::onSatelliteToggled))
+        SafetyLayer.ensure(ctx)
         GroupTitle(stringResource(R.string.map_layers_details))
         TileRows(
             listOf(
@@ -297,6 +298,9 @@ private fun LayersPanel(vm: MapViewModel, onClose: () -> Unit) {
                 },
                 Tile(stringResource(R.string.settings_buildings_3d), Buildings3d.on.value, { Buildings3d.set(ctx, !Buildings3d.on.value) }) {
                     GlyphDisc(Sym.Apartment, it)
+                },
+                Tile(stringResource(R.string.layers_safety), SafetyLayer.on.value, { SafetyLayer.set(ctx, !SafetyLayer.on.value) }) {
+                    GlyphDisc(Sym.Shield, it)
                 },
             ),
         )
