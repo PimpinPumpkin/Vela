@@ -2851,6 +2851,14 @@ Each fix that reaches `NavSession.onLocation` runs in this order: project it ont
   on Android Auto each had registered both providers. Emulator with a test network provider, a
   drive in Davis: the network provider was asked for the drive's whole length before; after, for
   9 s at the start, again 5 s after the GPS went quiet, and let go 5 s after it came back.
+- The map's view model collects `updates()` only while something reads its fixes
+  (`liveFixesWanted`): the map on screen (`AppVisibility.foreground`), a drive
+  (`NavSession.state.navigating`, so a drive started on the car counts), transit guidance, or a
+  location test. When none does, the collector is canceled, and it starts again when one comes
+  back. The restart does not move the camera to the fix. Picture-in-picture keeps the map on
+  screen. The car screen's collectors keep the shared registration alive on their own. With
+  location allowed all the time, Android keeps an app's request off screen and only throttles it
+  to one fix every 30 minutes, so the request is dropped instead.
 - Guidance takes GPS fixes only, with accuracy of 50 m or better.
 - A network fix moves the dot only when GPS has been quiet for `NETWORK_FIX_QUIET_MS` (12 s) and
   it beats the last fix aged (`FixRules.betterThanLast`: the last fix's accuracy radius grows by
@@ -7451,8 +7459,10 @@ the shared 12 s timeout cuts it off.
   class `AUDIO_VIDEO_CAR_AUDIO` or `AUDIO_VIDEO_HANDSFREE`; headphones are other classes. Turning
   it on asks for Nearby devices (`BLUETOOTH_CONNECT`, Android 12 and up, needed to read the class;
   refused leaves it off), then location all the time (`ACCESS_BACKGROUND_LOCATION`; refused
-  leaves it on, saving only from what Vela saw). `carBluetoothGone`: the drive Vela saw decides
-  first (a spot by the leave rule, nothing if its last fix, under `parkBtMovingSec`
+  leaves it on, saving only from what Vela saw). The map's fixes stop when it leaves the screen
+  with no drive running (4.6, Fixes), so a drive made with Vela off screen and no navigation
+  leaves no fix of its own, and the system's fix decides. `carBluetoothGone`: the drive Vela saw
+  decides first (a spot by the leave rule, nothing if its last fix, under `parkBtMovingSec`
   (`ParkWatch.MOVING_FRESH_S`, 5 s) old, was faster than a walk). An older moving fix is from
   before Vela stopped getting fixes, such as a drive ended while the car still moved, and is
   treated as no fix: the car may have parked since. With no fix of its own that decides, the

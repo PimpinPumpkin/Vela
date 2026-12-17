@@ -30,6 +30,9 @@ and zooms out ahead of a turn ([chapter 11, The camera](11-drive-chrome.md#the-c
   renderer share one request. Network fixes never reach guidance. During a drive they may move
   the dot only after GPS has been silent for 12 s (`NETWORK_FIX_QUIET_MS`). A GPS fix with a
   reported accuracy worse than 50 m moves the dot and is not fed to the loop.
+- The phone map asks for fixes only while it is on screen, a drive or transit guidance is
+  running, or a location test is recording. Off screen with none of those, it lets the GPS go
+  and asks again when it comes back.
 - The map screen's view model feeds the fixes. The car screen's session feeds them only while
   the phone's feed has given the engine no fix for 2.5 s (`GuidanceFix.PHONE_FRESH_MS`), as on
   an Automotive head unit. Both go through the same position filter (`GuidanceFix`), and a fix

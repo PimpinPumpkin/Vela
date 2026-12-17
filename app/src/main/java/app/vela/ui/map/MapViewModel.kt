@@ -582,6 +582,9 @@ class MapViewModel @Inject constructor(
         listOfNotNull(s.myAccuracyM?.toDouble(), lastFixRawAccM).maxOrNull()
     private var mapCenter: LatLng? = null
     private var locationJob: Job? = null
+    /** The phone feed was stopped (or not started) because nothing reads it: no map on screen, no
+     *  drive, no transit guidance, no location test. Restarted when one of them comes back. */
+    private var liveFixesParked = false
 
     /** The dot's FreeFused while no drive is on: GPS, Wi-Fi and cell fixes and the steps between
      *  them ([app.vela.core.location.DotFix]). Main thread only: the location collector and the
@@ -816,6 +819,23 @@ class MapViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { app.vela.ui.AppVisibility.foreground.collect { app.vela.diag.TripNote.add(if (it) "app: on screen" else "app: off screen") } }
+        // The phone feed runs only while something reads it (SPEC 4.6, Fixes). Left running
+        // off screen it kept a 1 s GPS request registered for as long as the activity lived.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                app.vela.ui.AppVisibility.foreground,
+                navSession.state.map { it.navigating }.distinctUntilChanged(),
+                _state.map { it.transitNav != null || it.locationTestOn }.distinctUntilChanged(),
+            ) { fg, driving, other -> fg || driving || other }.distinctUntilChanged().collect { wanted ->
+                if (!wanted && locationJob != null) {
+                    locationJob?.cancel(); locationJob = null
+                    liveFixesParked = true
+                } else if (wanted && liveFixesParked) {
+                    liveFixesParked = false
+                    startLocation(resume = true)
+                }
+            }
+        }
         // The screen going off and on, and what covers the map (Settings, the turn wake's glance
         // screen, picture in picture): what the driver could see, for the recorded drive.
         viewModelScope.launch { app.vela.ui.AppVisibility.screenOn.drop(1).collect { app.vela.diag.TripNote.add(if (it) "screen: on" else "screen: off") } }
@@ -1080,13 +1100,20 @@ class MapViewModel @Inject constructor(
         return LatLng(prev.lat + (here.lat - prev.lat) * k, prev.lng + (here.lng - prev.lng) * k)
     }
 
-    fun startLocation() {
+    /** Something reads the phone feed: the map on screen, a drive (one started on the car counts),
+     *  transit guidance, or a location test. */
+    private fun liveFixesWanted(): Boolean = app.vela.ui.AppVisibility.foreground.value ||
+        navSession.state.value.navigating || _state.value.transitNav != null || _state.value.locationTestOn
+
+    fun startLocation(resume: Boolean = false) {
         if (locationJob != null) return
         // Don't resurrect the live GPS collector mid-replay: replayTrip cancels+nulls locationJob so the
         // trace owns the puck, but a permission callback / MapScreen effect can re-call startLocation while
         // replaying — and a real fix would then overwrite myLocation+center, snapping the puck back to the
         // user's actual position. Replay's own `finally` calls startLocation() again once replaying=false.
         if (_state.value.replaying) return
+        // Nothing reads the feed: start it when something does (the observer in init).
+        if (!liveFixesWanted()) { liveFixesParked = true; return }
         // Simulated location (Settings → demo): pin the puck to the chosen point and DON'T collect real
         // GPS, so nothing leaks the real position. stopSimulateLocation() restarts the collector.
         app.vela.ui.SimLocation.point.value?.let { sim ->
@@ -1099,7 +1126,8 @@ class MapViewModel @Inject constructor(
         // Permission granted during the session (the locate button's ask, "Only this time"): that
         // was a request to see where the phone is, so the first fix takes the camera whatever the
         // start view.
-        if (!startHadPermission && _state.value.startHold) startAwaitsFix = true
+        // A restart on coming back is not that request: the camera stays where the user left it.
+        if (!resume && !startHadPermission && _state.value.startHold) startAwaitsFix = true
         locationJob = viewModelScope.launch {
             launch {
                 delay(8_000)
