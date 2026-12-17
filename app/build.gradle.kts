@@ -438,13 +438,3 @@ tasks.configureEach {
     if (consumesVoicevox) dependsOn(fetchVoicevox)
 }
 
-// VoivoNavi CI diagnostic: surface the build failure as a GitHub Actions
-// annotation (the fork's logs need auth; annotations are readable via API).
-gradle.buildFinished {
-    failure?.let { f ->
-        val causes = generateSequence(f) { it.cause }.take(6)
-            .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" }
-        val esc = causes.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D").take(3000)
-        println("::error title=VoivoNavi build failure::$esc")
-    }
-}
