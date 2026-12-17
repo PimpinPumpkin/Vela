@@ -55,6 +55,8 @@ internal fun VoiceSettingsScreen(vm: MapViewModel, onBack: () -> Unit, openLibra
     val context = LocalContext.current
     SettingsScaffold(stringResource(R.string.settings_voice), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
+        // ボイボナビ: VOICEVOX settings live on their own page at the very top
+        // of the Settings hub (SettingsSection.VOICEVOX), not buried here.
         // The master choice: persisted, and the in-nav speaker button steps the SAME state (issue
         // 735): on, alerts only (muted, with the speeding and camera alerts as a chime), off.
         SettingsGroup {
@@ -69,11 +71,10 @@ internal fun VoiceSettingsScreen(vm: MapViewModel, onBack: () -> Unit, openLibra
             Triple(true, false, stringResource(R.string.settings_voice_mode_off)),
         ).forEachIndexed { i, (muted, alerts, label) ->
             SelectableRow(
+                modifier = if (i == 0) topRow else Modifier,
                 label = label,
                 selected = state.voiceMuted == muted && state.voiceAlertsOnly == alerts,
                 onClick = { vm.setVoiceMode(muted = muted, alertsOnly = alerts) },
-                // The top focusable control: Back routes its DOWN here, UP from here goes back to Back.
-                modifier = if (i == 0) topRow else Modifier,
             )
         }
         Hint(stringResource(R.string.settings_voice_mode_hint))

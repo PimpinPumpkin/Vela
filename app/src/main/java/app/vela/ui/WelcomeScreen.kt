@@ -76,8 +76,12 @@ fun WelcomeScreen(vm: app.vela.ui.map.MapViewModel, onGetStarted: () -> Unit) {
     // Saved drives, on for a new install, with the old ones clearing themselves.
     var saveTrips by rememberSaveable { mutableStateOf(true) }
     var clearTrips by rememberSaveable { mutableStateOf(true) }
-    fun finish(useGoogle: Boolean) {
-        GoogleFree.set(context, !useGoogle)
+    // The Google answer is held until the ボイボナビ setup (step 3) finishes, so
+    // nothing behind the welcome chain is composed - and no request made - until
+    // every first-run choice is done.
+    var useGoogleChoice by rememberSaveable { mutableStateOf(true) }
+    fun finish() {
+        GoogleFree.set(context, !useGoogleChoice)
         FlockRouteAlert.set(context, avoidCameras)
         FlockNavAlert.setCard(context, warnCameras)
         FlockNavAlert.setVoice(context, warnCameras)
@@ -98,13 +102,18 @@ fun WelcomeScreen(vm: app.vela.ui.map.MapViewModel, onGetStarted: () -> Unit) {
                 clearTrips = clearTrips,
                 onSaveTrips = { saveTrips = it },
                 onClearTrips = { clearTrips = it },
-                onContinue = ::finish,
+                onContinue = { useGoogleChoice = it; step = 3 },
                 onCustomize = { step = 2 },
             )
         }
-        else -> {
+        2 -> {
             androidx.activity.compose.BackHandler { step = 1 }
-            GoogleUsesPage(vm, onBack = { step = 1 }, onDone = { finish(useGoogle = true) })
+            GoogleUsesPage(vm, onBack = { step = 1 }, onDone = { useGoogleChoice = true; step = 3 })
+        }
+        else -> {
+            // ボイボナビ setup: navigator -> serif/theme -> permission heads-up ->
+            // greeting. Its own BackHandler walks its steps, then back to step 1.
+            app.vela.ui.boibo.BoiboSetup(onBack = { step = 1 }, onDone = ::finish)
         }
     }
 }

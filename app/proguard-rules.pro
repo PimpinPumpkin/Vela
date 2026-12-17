@@ -27,3 +27,14 @@
 -keepclassmembers class <1> {
     static <1>$Companion Companion;
 }
+
+# voicevox_core 0.17.1 Java API （ボイボナビ). Its JNI resolves classes/members by name and
+# Gson (de)serializes AudioQuery/CharacterMeta reflectively; the AAR ships no consumer
+# rules, so keep the whole package un-renamed, as with sherpa-onnx above.
+-keep class jp.hiroshiba.voicevoxcore.** { *; }
+-dontwarn jp.hiroshiba.voicevoxcore.**
+# voicevox_core's POM runtime deps (jakarta.annotation / jakarta.validation API jars) ship
+# no consumer rules; their API classes reference optional platform/EL types that are not on
+# the Android classpath, and R8 reports unresolved references as errors. The annotations
+# themselves are only read reflectively by voicevox_core/Gson, so silence the warnings.
+-dontwarn jakarta.**
