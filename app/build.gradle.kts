@@ -215,6 +215,9 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // voicevox_core's runtime deps (jakarta.annotation + jakarta.inject via
+            // jakarta.validation) both ship META-INF/NOTICE.md; keep the first.
+            pickFirsts += listOf("/META-INF/NOTICE.md", "/META-INF/LICENSE.md")
             // The OsmAnd router jar is a desktop artifact and brings desktop payload with it. Three
             // parts can never run or be read on a phone, about 35 MB of the APK together:
             //  - osmand-*.lib, a native library for x86-64 Linux. It is a jar resource at the APK
