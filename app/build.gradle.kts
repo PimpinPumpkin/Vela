@@ -29,7 +29,9 @@ android {
         // experiment (2026-09-22, ROADMAP "A Google Play listing") sideloads Vela under the id of
         // an app the account once installed from Play, to learn whether Android Auto's check is
         // Play's library record alone or also the signing certificate. Never a shipped path.
-        applicationId = (project.findProperty("appId") as String?)?.takeIf { it.isNotBlank() } ?: "app.vela"
+        // ボイボナビ fork: default to its own id so it installs beside official Vela
+        // even when CI does not pass -PappId.
+        applicationId = (project.findProperty("appId") as String?)?.takeIf { it.isNotBlank() } ?: "app.voivonavi"
         minSdk = 26
         targetSdk = 35
         // Overridable from CI: -PappVersionCode / -PappVersionName (ci.yml derives them from the
@@ -347,3 +349,69 @@ androidComponents {
         }
     }
 }
+
+// ボイボナビ: fetch the VOICEVOX pieces that are not in git (core AAR, ONNX
+// Runtime .so, 11.vvm voice model, Open JTalk dictionary) when they are
+// missing, so a plain `./gradlew :app:assembleRelease` — including the
+// upstream ci.yml on this fork — produces a speaking APK without a bespoke
+// workflow. Each download is size-checked so a truncated or HTML-error-page
+// fetch fails loud instead of shipping a broken voice. Linux/macOS only
+// (curl/tar/unzip); on Windows place the files by hand per voivonavi.yml.
+val fetchVoicevox by tasks.registering {
+    val aar = layout.projectDirectory.file("libs/voicevoxcore-android-0.17.1.aar").asFile
+    val ort = layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libvoicevox_onnxruntime.so").asFile
+    val vvm = layout.projectDirectory.file("src/main/assets/voicevox/11.vvm").asFile
+    val sysDic = layout.projectDirectory.file("src/main/assets/voicevox/dict/sys.dic").asFile
+    outputs.files(aar, ort, vvm, sysDic)
+    onlyIf { !(aar.length() > 3_000_000 && ort.length() > 10_000_000 && vvm.length() > 50_000_000 && sysDic.length() > 90_000_000) }
+    doLast {
+        val tmp = layout.buildDirectory.dir("voicevox-fetch").get().asFile
+        tmp.mkdirs()
+        fun sh(script: String) {
+            val p = ProcessBuilder("bash", "-euo", "pipefail", "-c", script)
+                .directory(layout.projectDirectory.asFile)
+                .inheritIO()
+                .start()
+            check(p.waitFor() == 0) { "fetchVoicevox step failed: $script" }
+        }
+        if (aar.length() <= 3_000_000) sh(
+            """
+            mkdir -p libs "$tmp/java"
+            curl -fSL -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-java_packages-0.17.1.zip \
+              || curl -fSL -o "$tmp/java.zip" https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-java_package-0.17.1.zip
+            test $(stat -c%s "$tmp/java.zip") -gt 20000000
+            unzip -q -o "$tmp/java.zip" -d "$tmp/java"
+            cp "$(find "$tmp/java" -name 'voicevoxcore-android-0.17.1.aar' | head -n1)" libs/voicevoxcore-android-0.17.1.aar
+            test $(stat -c%s libs/voicevoxcore-android-0.17.1.aar) -gt 3000000
+            """.trimIndent(),
+        )
+        if (ort.length() <= 10_000_000) sh(
+            """
+            mkdir -p src/main/jniLibs/arm64-v8a "$tmp/ort"
+            curl -fSL -o "$tmp/ort.tgz" https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.23.2/voicevox_onnxruntime-android-arm64-1.23.2.tgz
+            test $(stat -c%s "$tmp/ort.tgz") -gt 5000000
+            tar -xzf "$tmp/ort.tgz" -C "$tmp/ort"
+            cp "$(find "$tmp/ort" -name 'libvoicevox_onnxruntime.so' | head -n1)" src/main/jniLibs/arm64-v8a/libvoicevox_onnxruntime.so
+            test $(stat -c%s src/main/jniLibs/arm64-v8a/libvoicevox_onnxruntime.so) -gt 10000000
+            """.trimIndent(),
+        )
+        if (vvm.length() <= 50_000_000) sh(
+            """
+            mkdir -p src/main/assets/voicevox
+            curl -fSL -o src/main/assets/voicevox/11.vvm https://raw.githubusercontent.com/VOICEVOX/voicevox_vvm/main/vvms/11.vvm
+            test $(stat -c%s src/main/assets/voicevox/11.vvm) -gt 50000000
+            """.trimIndent(),
+        )
+        if (sysDic.length() <= 90_000_000) sh(
+            """
+            mkdir -p src/main/assets/voicevox/dict "$tmp/dict"
+            curl -fSL -o "$tmp/dict.tar.gz" https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz
+            test $(stat -c%s "$tmp/dict.tar.gz") -gt 20000000
+            tar -xzf "$tmp/dict.tar.gz" -C "$tmp/dict"
+            cp "$tmp"/dict/open_jtalk_dic_utf_8-1.11/* src/main/assets/voicevox/dict/
+            test $(stat -c%s src/main/assets/voicevox/dict/sys.dic) -gt 90000000
+            """.trimIndent(),
+        )
+    }
+}
+tasks.named("preBuild") { dependsOn(fetchVoicevox) }
