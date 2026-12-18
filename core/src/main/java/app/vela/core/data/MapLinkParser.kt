@@ -30,8 +30,9 @@ data class MapLink(
     /** A `?cid=` link's place id (decimal), which says nothing about where the place is; the app
      *  has Google's page rewrite it to the place's own URL (issue #1020). */
     val cid: String? = null,
-    /** A geo: link's `q=lat,lng(Label)`: a point given with its own name. It opens at that point
-     *  (or the place of that name right there), never as a search for the name. */
+    /** A point given with its own name: a geo: link's `q=lat,lng(Label)`, or a Google link whose
+     *  query is a name and then a coordinate. It opens at that point (or the place of that name
+     *  right there), never as a search for the name. */
     val pinned: Boolean = false,
 ) {
     val hasTarget: Boolean get() = !query.isNullOrBlank() || (lat != null && lng != null) || (streetView && panoId != null) || cid != null
@@ -377,11 +378,20 @@ object MapLinkParser {
         val featureId = FEATURE_ID.find(raw)?.groupValues?.get(1)
         // A query that's really coordinates → treat as a point.
         query?.let { pairOf(it) }?.let { (la, ln) -> return MapLink(lat = la, lng = ln, zoom = zoom) }
+        // A name followed by its coordinate, the query Vela's own share writes for a place with no
+        // Google id: that point under that name, never a search for the whole text.
+        query?.let { NAMED_PAIR.matchEntire(plainSpaces(it).trim()) }?.let { m ->
+            val name = m.groupValues[1].trim()
+            pairOf(m.groupValues[2])?.let { (la, ln) -> return MapLink(query = name, lat = la, lng = ln, zoom = zoom, pinned = true) }
+        }
         val cid = queryParam(raw, "cid")?.takeIf { it.length in 1..24 && it.all(Char::isDigit) }
         return MapLink(query = query, lat = lat, lng = lng, zoom = zoom, featureId = featureId, cid = cid)
     }
 
     private val FEATURE_ID = Regex("""!1s(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)""")
+
+    /** "Name lat,lng": some text, a space, then a pair written with a comma. */
+    private val NAMED_PAIR = Regex("""(.*\S)\s+(-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+)""")
 
     /** Roughly where a place with [featureId] is, from the id's first half, an S2 cell: within a
      *  hundred meters for a leaf cell. Null without an id. */

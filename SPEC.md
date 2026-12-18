@@ -7230,9 +7230,12 @@ when the feature ids match. Two requests at most.
   `LINK_ANCHOR_MAX_M` (50 km) of it, the point itself opens
   under the link's name (`anchorLinkSearch`): the sender gave a position, and the one hit was a
   namesake on another continent. A category near a point finds places close by and is kept.
-  A point given with its own name (`q=<lat>,<lng>(Name)`, closed or not; `MapLink.pinned`) opens
-  that point under the name whenever no result of exactly that name is within
-  `LINK_NAMED_HIT_M`, however many places of that name are nearby.
+  A point given with its own name (`q=<lat>,<lng>(Name)`, closed or not, or a web link whose
+  `query=` is a name and then `<lat>,<lng>`, the link the place sheet's Share writes for a place
+  with no Google id; `MapLink.pinned`) opens that point under the name whenever no result of
+  exactly that name is within `LINK_NAMED_HIT_M`, however many places of that name are nearby.
+  When the link starts directions or a drive (the link setting), its destination is that point
+  under that name, with no lookup, as a directions link's named end is (`linkPin`).
 - A `geo:` link's `z=` sets the camera's zoom. It is applied after the pin is dropped, which
   clears it.
 - The `geo:` link a shared trip and the place sheet's Share > "Map pin" carry is `MapLinkParser.geoShareLink`:

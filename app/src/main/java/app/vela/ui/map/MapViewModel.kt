@@ -4033,9 +4033,10 @@ class MapViewModel @Inject constructor(
             val pt = LatLng(la, ln)
             _state.update { it.copy(center = pt, centerZoom = link.zoom) }
             viewModelScope.launch {
-                // Only a directions link pairs a name with that place's own coordinate. A place
-                // or geo: link's point can be the sharer's map center or a "near here" hint.
-                val place = (if (link.directions) linkPin(link) else null)
+                // Only a directions link or a pinned one (a name given with its own point) pairs a
+                // name with that place's own coordinate. Another place or geo: link's point can be
+                // the sharer's map center or a "near here" hint.
+                val place = (if (link.directions || link.pinned) linkPin(link) else null)
                     ?: runCatching { dataSource.reverseGeocode(pt) }.getOrNull()?.copy(location = pt)
                     ?: Place(id = "pin:$la,$ln", name = appContext.getString(R.string.mapvm_dropped_pin), location = pt)
                 selectPlace(place)
