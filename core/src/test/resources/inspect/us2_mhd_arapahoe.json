@@ -1,0 +1,34 @@
+[
+ {
+  "nick": "scarap",
+  "inspectionID": "J1",
+  "inspectionDate": "2026-11-19T00:00:00.000Z",
+  "score": 20,
+  "result": "Pass",
+  "InspectionType": "Routine",
+  "comments": "INVENTED COMMENT, call 303-555-0100",
+  "establishmentName": "Blue Aspen Burgers",
+  "addressLine1": "14200 E Colfax Ave",
+  "city": "Aurora",
+  "state": "CO",
+  "zip": "80011",
+  "permitID": "Q1",
+  "programName": "Retail Food"
+ },
+ {
+  "nick": "scarap",
+  "inspectionID": "J2",
+  "inspectionDate": "2026-05-11T00:00:00.000Z",
+  "score": 14,
+  "result": "Pass",
+  "InspectionType": "Routine",
+  "comments": "INVENTED COMMENT, call 303-555-0100",
+  "establishmentName": "Blue Aspen Burgers",
+  "addressLine1": "14200 E Colfax Ave",
+  "city": "Aurora",
+  "state": "CO",
+  "zip": "80011",
+  "permitID": "Q1",
+  "programName": "Retail Food"
+ }
+]

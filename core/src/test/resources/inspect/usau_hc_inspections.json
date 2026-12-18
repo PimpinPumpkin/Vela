@@ -1,0 +1,6 @@
+[
+{"number":"I9000030","date":"2026-12-02","type":"Routine","status":"Scheduled","score":null,"isClosureRequired":"false"},
+{"number":"I9000020","date":"2026-11-23","startDate":"2026-11-23","type":"Routine","status":"Complete","inspectorFn":"Invented","inspectorLn":"Inspector","score":97,"isClosureRequired":"false"},
+{"number":"I9000010","date":"2026-05-20","type":"Routine","status":"Complete","score":100,"isClosureRequired":"false"},
+{"number":"I9000001","date":"2026-01-10","type":"Complaint","status":"Complete","score":62,"isClosureRequired":"true"}
+]

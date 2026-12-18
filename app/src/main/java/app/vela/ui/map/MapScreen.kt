@@ -4217,6 +4217,7 @@ private fun BoxScope.PipNavOverlay(state: MapUiState, pipUi: Boolean) {
             }
         }
     }
+    app.vela.ui.place.FoodInspectionHost()
 }
 
 /** The mini map's glyph, the turn card's: off the route why ([app.vela.core.nav.CardSteps.OffLine]),

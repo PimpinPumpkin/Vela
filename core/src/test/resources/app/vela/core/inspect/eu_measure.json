@@ -1,0 +1,978 @@
+{
+"Dublin": [
+{
+"name": "Kalabasa Market",
+"addr": "60-61 Middle Abbey St, North City, Dublin 1, D01 Y4N8, Ireland"
+},
+{
+"name": "Meaghers O’Connell Bridge",
+"addr": "3 Eden Quay, North City, Dublin, D01 W896, Ireland"
+},
+{
+"name": "Ann’s House",
+"addr": "67 Middle Abbey St, North City, Dublin 1, D01 V0H6, Ireland"
+},
+{
+"name": "Takara Ramen & Deli Sushi Bar",
+"addr": "37 Abbey Street Upper, North City, Dublin 1, D01 P585, Ireland"
+},
+{
+"name": "Yuriko - Sushi & Ramen Bar",
+"addr": "45 O'Connell Street Upper, North City, Dublin, D01 NR70, Ireland"
+},
+{
+"name": "Mad Egg Millennium Walkway",
+"addr": "Jervis House, 6 Millennium Walkway, North City, Dublin, D01 V2C4, Ireland"
+},
+{
+"name": "Pocha Korean Street Food",
+"addr": "Millennium Walkway, Abbey Street Upper, North City, Dublin 1, D01 N2F9, Ireland"
+},
+{
+"name": "The Saddle Room",
+"addr": "27 St Stephen's Green, Dublin, D02 K224, Ireland"
+},
+{
+"name": "Las Tapas De Lola",
+"addr": "12 Wexford St, Dublin 2, D02 FK71, Ireland"
+},
+{
+"name": "Hugo's Restaurant",
+"addr": "6 Merrion Row, Dublin 2, D02 T657, Ireland"
+},
+{
+"name": "Etto",
+"addr": "18 Merrion Row, Dublin, D02 A316, Ireland"
+},
+{
+"name": "BANG Dublin",
+"addr": "11 Merrion Row, Dublin, D02 KW61, Ireland"
+},
+{
+"name": "Peaches Brasserie",
+"addr": "35–38 St Stephen's Green, North, Saint Kevin's, Dublin, D02 NY63, Ireland"
+},
+{
+"name": "The Grayson",
+"addr": "41 St Stephen's Green, Dublin 2, D02 VY49, Ireland"
+},
+{
+"name": "Bottega Toffoli",
+"addr": "34 Castle St, Dublin, Ireland"
+},
+{
+"name": "Smokin Bones Temple Bar",
+"addr": "34 Essex St E, Temple Bar, Dublin, D02 FN20, Ireland"
+},
+{
+"name": "The Quays Bar Dublin - Temple Bar",
+"addr": "10-12 Temple Bar, Dublin 2, D02 EW63, Ireland"
+},
+{
+"name": "Smokin Bones Castle Market",
+"addr": "4/5 Castle Market, Dublin 2, D02 NX85, Ireland"
+},
+{
+"name": "Forno 500",
+"addr": "74 Dame St, Temple Bar, Dublin, D02 PY80, Ireland"
+},
+{
+"name": "Bar Italia Ristorante",
+"addr": "26 Ormond Quay Lower, North City, Dublin, D01 CA21, Ireland"
+},
+{
+"name": "Wallace’s Asti",
+"addr": "15 Russell St, Drumcondra, Dublin 1, D01 VW02, Ireland"
+},
+{
+"name": "The Sideline Bar & Restaurant",
+"addr": "The Croke Park Hotel, Jones' Rd, Drumcondra, Dublin 3, D03 E5Y8, Ireland"
+},
+{
+"name": "HERA Restaurant",
+"addr": "58 Dorset Street Lower, Drumcondra, Dublin 1, D01 EP86, Ireland"
+},
+{
+"name": "Holi Indian Restaurant, Dublin",
+"addr": "18 Drumcondra Rd Lower, Botanic, Dublin 9, D09 VX73, Ireland"
+},
+{
+"name": "Botanical",
+"addr": "493 N Circular Rd, Dublin, D01 A2Y5, Ireland"
+},
+{
+"name": "Max’s takeaway",
+"addr": "45 Ballybough Rd, Dublin, D03 RK88, Ireland"
+},
+{
+"name": "Bastible",
+"addr": "Leonard's Corner Bar, 111 S Circular Rd, Portobello, Dublin, D08 RW2K, Ireland"
+},
+{
+"name": "Perfect Kebab Portobello",
+"addr": "102 S Circular Rd, Portobello, Dublin, D08 X762, Ireland"
+},
+{
+"name": "Gaffe",
+"addr": "117 S Circular Rd, Dublin 8, D08 K522, Ireland"
+},
+{
+"name": "Leonard's Corner Bar",
+"addr": "117 S Circular Rd, Dublin 8, D08 K522, Ireland"
+}
+],
+"Cork": [
+{
+"name": "Luigi Malones Cork",
+"addr": "1-2 Emmett Pl, Centre, Cork, T12 VF43, Ireland"
+},
+{
+"name": "The SpitJack",
+"addr": "34 Washington St, Centre, Cork, T12 RY96, Ireland"
+},
+{
+"name": "Liberty Grill",
+"addr": "32 Washington St, Centre, Cork, T12 T880, Ireland"
+},
+{
+"name": "CoqBull",
+"addr": "18 Academy St, Centre, Cork, T12 KWX7, Ireland"
+},
+{
+"name": "51 Cornmarket",
+"addr": "51 Corn Market St, Centre, Cork, T12 VK88, Ireland"
+},
+{
+"name": "The Woodford",
+"addr": "20-21 Paul St, Centre, Cork, T12 EK53, Ireland"
+},
+{
+"name": "Il Padrino Restaurant",
+"addr": "21 Cook St, Centre, Cork, T12 K3KA, Ireland"
+},
+{
+"name": "Koto",
+"addr": "6 Carey's Ln, Centre, Cork, T12 FH27, Ireland"
+},
+{
+"name": "Market Lane",
+"addr": "5-6 Oliver Plunkett St, Centre, Cork, T12 T959, Ireland"
+},
+{
+"name": "Ristorante Rossini",
+"addr": "33 Princes St, Centre, Cork, T12 V12V, Ireland"
+},
+{
+"name": "Scoozi",
+"addr": "2/5 Winthrop Ave, Centre, Cork, Ireland"
+},
+{
+"name": "Bella Napoli",
+"addr": "20 Academy St, Centre, Cork, T12 V9DK, Ireland"
+},
+{
+"name": "Elbow Lane Brew and Smoke House",
+"addr": "4 Oliver Plunkett St, Centre, Cork, T12 YH24, Ireland"
+},
+{
+"name": "Sonflour",
+"addr": "9 Castle St, Centre, Cork, T12 AD9E, Ireland"
+},
+{
+"name": "The Oyster Tavern",
+"addr": "4 Market's Lane, St Patrick's St, Centre, Co. Cork, T12 NP29, Ireland"
+},
+{
+"name": "Quinlans Seafood Bar Cork",
+"addr": "14 Princes St, Centre, Cork, T12 K2HW, Ireland"
+},
+{
+"name": "Bunsen",
+"addr": "4 French Church St, Centre, Cork, T12 K4XN, Ireland"
+},
+{
+"name": "Tony's Bistro",
+"addr": "69 N Main St, Centre, Cork, T12 H61W, Ireland"
+},
+{
+"name": "Cork & Fork",
+"addr": "7 Maylor St, Centre, Cork, T12 EC80, Ireland"
+},
+{
+"name": "Goldie",
+"addr": "128 Oliver Plunkett St, Centre, Cork, T12 X5P8, Ireland"
+},
+{
+"name": "Nosta Restaurant",
+"addr": "4 Marlborough St, Centre, Cork, T12 WN26, Ireland"
+},
+{
+"name": "Orso Kitchen & Bar",
+"addr": "8 Pembroke St, Centre, Cork, T12 YY90, Ireland"
+},
+{
+"name": "Kielys",
+"addr": "4 Maylor St, Centre, Cork, T12 D9W2, Ireland"
+},
+{
+"name": "The Oliver Plunkett",
+"addr": "116 Oliver Plunkett St, Centre, Cork, T12 P957, Ireland"
+},
+{
+"name": "MANTRA",
+"addr": "21-22 Princes St, Centre, Cork, T12 KPY7, Ireland"
+},
+{
+"name": "Jacobs on the Mall",
+"addr": "30 S Mall, Centre, Cork, T12 NY22, Ireland"
+},
+{
+"name": "Iberian Way",
+"addr": "72 Douglas St, Centre, Cork, T12 HP96, Ireland"
+},
+{
+"name": "The Long Valley Bar",
+"addr": "Winthrop Arcade, 10 Winthrop St., Centre, Cork, T12 NW64, Ireland"
+},
+{
+"name": "Izz Cafe",
+"addr": "13-14 George's Quay, Ballintemple, Cork, T12 EY24, Ireland"
+},
+{
+"name": "Fionnbarra",
+"addr": "73 Douglas St, Ballintemple, Cork, T12 ETF1, Ireland"
+}
+],
+"Munich": [
+{
+"name": "Wildmosers Restaurant-Cafe am Marienplatz - München",
+"addr": "Marienplatz 22, 80331 München-Altstadt-Lehel, Germany"
+},
+{
+"name": "Pizzarei",
+"addr": "Sporerstraße 2, 80333 München-Altstadt-Lehel, Germany"
+},
+{
+"name": "La Burrita",
+"addr": "Rindermarkt 15, 80331 München-Altstadt-Lehel, Germany"
+},
+{
+"name": "Ruff’s Burger",
+"addr": "Rindermarkt 6, 80331 München, Germany"
+},
+{
+"name": "Zum Alten Markt",
+"addr": "Dreifaltigkeitspl. 3, 80331 München-Altstadt-Lehel, Germany"
+},
+{
+"name": "Lezizel Manti München - Maxvorstadt",
+"addr": "Schellingstraße 48, 80799 München, Germany"
+},
+{
+"name": "89Anju Maxvorstadt",
+"addr": "Luisenstraße 47, 80333 München, Germany"
+},
+{
+"name": "Ristorante Bar Bella Monaco",
+"addr": "Schellingstraße 51, 80799 München-Maxvorstadt, Germany"
+},
+{
+"name": "VIERUNDDREI – Korean BBQ & Asian Bowls",
+"addr": "Luisenstraße 75, 80798 München-Maxvorstadt, Germany"
+},
+{
+"name": "MOZZAMO",
+"addr": "Schellingstraße 56, 80799 München-Maxvorstadt, Germany"
+},
+{
+"name": "Wirtshaus am Bavariapark",
+"addr": "Theresienhöhe 15, 80339 München-Schwanthalerhöhe, Germany"
+},
+{
+"name": "Padme Hum",
+"addr": "Adlzreiterstraße 16, 80337 München, Germany"
+},
+{
+"name": "Hamburgs Fischhüttn – Flammlachs",
+"addr": "Ludwigsvorstadt-Isarvorstadt, 80336 Munich, Germany"
+},
+{
+"name": "EDO SUSHI Restaurant",
+"addr": "Herzog-Heinrich-Straße 37, 80336 München, Germany"
+},
+{
+"name": "In Mamas Küche",
+"addr": "Häberlstraße 11B, 80337 München, Germany"
+},
+{
+"name": "MIVU - Asian Kitchen & Bar",
+"addr": "Hörwarthstraße 4, 80804 München-Schwabing-Freimann, Germany"
+},
+{
+"name": "The Lonely Broccoli & Terrasse",
+"addr": "Leopoldstraße 170, 80804 München, Germany"
+},
+{
+"name": "Tantris",
+"addr": "Johann-Fichte-Straße 7, 80805 München, Germany"
+},
+{
+"name": "MOSTROS",
+"addr": "Leopoldstraße 171 a, 80804 München, Germany"
+},
+{
+"name": "Brunnwart",
+"addr": "Biedersteiner Str. 78, 80805 München-Schwabing-Freimann, Germany"
+},
+{
+"name": "Gleiswirtschaft im Giesinger Kulturzentrum",
+"addr": "Giesinger Bahnhofstraße 1A, 81539 München, Germany"
+},
+{
+"name": "Go Long Sushi",
+"addr": "Schlierseestraße 81, 81539 München-Obergiesing-Fasangarten, Germany"
+},
+{
+"name": "Portofino Ristorante-Pizzeria",
+"addr": "Scharfreiterpl. 8, 81549 München-Obergiesing-Fasangarten, Germany"
+},
+{
+"name": "Burger King München",
+"addr": "Giesinger Bahnhofpl. 8, 81539 München-Obergiesing-Fasangarten, Germany"
+},
+{
+"name": "Onese e Figli KG",
+"addr": "Balanstraße 103, 81539 München-Ramersdorf-Perlach, Germany"
+},
+{
+"name": "Aumeister",
+"addr": "Sondermeierstraße 1, 80939 München-Schwabing-Freimann, Germany"
+},
+{
+"name": "Restaurant Freisinger Hof",
+"addr": "Oberföhringer Str. 189, 81925 München, Germany"
+},
+{
+"name": "Gourmet Ecke Unterföhring",
+"addr": "Feringastraße 15, 85774 Unterföhring, Germany"
+},
+{
+"name": "MOTORWORLD Inn Restaurant München",
+"addr": "Am Ausbesserungswerk 8, 80939 München-Schwabing-Freimann, Germany"
+},
+{
+"name": "Restaurant Alte Heide",
+"addr": "Fröttmaninger Str. 18B, 80805 München, Germany"
+}
+],
+"Nuremberg": [
+{
+"name": "Zum Flößla",
+"addr": "Unterer Bergauerpl. 12, 90402 Nürnberg, Germany"
+},
+{
+"name": "Trödelstuben",
+"addr": "Trödelmarkt 30, 90403 Nürnberg, Germany"
+},
+{
+"name": "Restaurant Zorbas Nürnberg",
+"addr": "Theatergasse 19, 90402 Nürnberg, Germany"
+},
+{
+"name": "L'osteria",
+"addr": "Hans-Sachs-Platz 14, 90403 Nürnberg, Germany"
+},
+{
+"name": "Bratwurst Röslein",
+"addr": "Rathauspl. 6, 90403 Nürnberg, Germany"
+},
+{
+"name": "bierwerk",
+"addr": "Unschlittpl. 9, 90403 Nürnberg, Germany"
+},
+{
+"name": "Restaurant Oberkrainer am Hauptmarkt",
+"addr": "Hauptmarkt 7, 90403 Nürnberg, Germany"
+},
+{
+"name": "60 seconds to napoli Nürnberg",
+"addr": "Färberstraße 10, 90402 Nürnberg, Germany"
+},
+{
+"name": "Travolta Nürnberg",
+"addr": "Adlerstraße 28, 90403 Nürnberg, Germany"
+},
+{
+"name": "Oggi Trattoria della Nonna",
+"addr": "Augustinerstraße 2, 90403 Nürnberg, Germany"
+},
+{
+"name": "Würzhaus Restaurant Nürnberg",
+"addr": "Kirchenweg 3A, 90419 Nürnberg, Germany"
+},
+{
+"name": "Boteco - Brazilian restaurant & bar",
+"addr": "Bergstraße 30, 90403 Nürnberg, Germany"
+},
+{
+"name": "Wirtshaus Hütt'n",
+"addr": "Bergstraße 20, 90403 Nürnberg, Germany"
+},
+{
+"name": "Pizzeria Amoré",
+"addr": "Kirchenweg 9, 90419 Nürnberg, Germany"
+},
+{
+"name": "Casa Argentina",
+"addr": "Bergstraße 1, 90403 Nürnberg, Germany"
+},
+{
+"name": "Atelier Ladencafé St. Johannis",
+"addr": "Hallerstraße 31, 90419 Nürnberg, Germany"
+},
+{
+"name": "Casa Montecristal - Home restaurant",
+"addr": "Kirchenweg 1, 90419 Nürnberg, Germany"
+},
+{
+"name": "Café-Dampfnudelbäck",
+"addr": "Johannisstraße 34, 90419 Nürnberg, Germany"
+},
+{
+"name": "Santos Tapasbar Nürnberg",
+"addr": "Albrecht-Dürer-Straße 24, 90403 Nürnberg, Germany"
+},
+{
+"name": "Augustiner Zur Schranke",
+"addr": "Beim Tiergärtnertor 3, 90403 Nürnberg, Germany"
+},
+{
+"name": "Shekamu",
+"addr": "Tafelfeldstraße 51, 90443 Nürnberg, Germany"
+},
+{
+"name": "Restaurant Balkan Grill",
+"addr": "Hummelsteiner Weg 55, 90459 Nürnberg, Germany"
+},
+{
+"name": "MESA",
+"addr": "Tafelfeldstraße 73, 90443 Nürnberg, Germany"
+},
+{
+"name": "Slemani Restaurant Nürnberg",
+"addr": "Hummelsteiner Weg 50, 90459 Nürnberg, Germany"
+},
+{
+"name": "Mesob Restaurant",
+"addr": "Pillenreuther Str. 20, 90459 Nürnberg, Germany"
+},
+{
+"name": "Turkuaz Café & Lounge",
+"addr": "Wölckernstraße 3, 90459 Nürnberg, Germany"
+},
+{
+"name": "Fishismuss",
+"addr": "Pillenreuther Str. 65, 90459 Nürnberg, Germany"
+},
+{
+"name": "Restaurant Jianis",
+"addr": "Kopernikusstraße 4, 90459 Nürnberg, Germany"
+},
+{
+"name": "Colombo Restaurant Nürnberg",
+"addr": "Humboldtstraße 124, 90459 Nürnberg, Germany"
+},
+{
+"name": "Euphrat-Schnellimbiss",
+"addr": "Aufseßpl. 17, 90459 Nürnberg, Germany"
+}
+],
+"BerlinPankow": [
+{
+"name": "Gao Haus",
+"addr": "Ecke, Stargarder Straße 14, Pappelallee 57, 10437 Berlin, Germany"
+},
+{
+"name": "ZEN HOUSE RESTAURANT",
+"addr": "Stargarder Str. 11, 10437 Berlin, Germany"
+},
+{
+"name": "daia Georgisches Restaurant",
+"addr": "Kopenhagener Str. 69, 10437 Berlin, Germany"
+},
+{
+"name": "Aceto Lokanta",
+"addr": "Wichertstraße 4, 10439 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "The Grain",
+"addr": "Gleimstraße 38, 10437 Berlin, Germany"
+},
+{
+"name": "Ristorante IL Falco",
+"addr": "Pappelallee 36, 10437 Berlin, Germany"
+},
+{
+"name": "Pasta & Vino",
+"addr": "Stargarder Str. 72, 10437 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Zia Maria - Pizzeria",
+"addr": "Pappelallee 32A, 10437 Berlin, Germany"
+},
+{
+"name": "La Buvette",
+"addr": "Gleimstraße 41, 10437 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Yummy Dumpling",
+"addr": "Schönhauser Allee 122, 10437 Berlin, Germany"
+},
+{
+"name": "Cucina Da Mimo",
+"addr": "Romain-Rolland-Straße 66-68, 13089 Berlin, Germany"
+},
+{
+"name": "Landhaus Pankow Erlebnisgastronomie \"Deutsche Küche\"(KGA ehemals Freilandstübchen)",
+"addr": "Romain-Rolland-Straße 35 A, 13089 Berlin, Germany"
+},
+{
+"name": "Street food king",
+"addr": "Romain-Rolland-Straße 25, 13089 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Gaststätte Grüne Wiese",
+"addr": "Tino-Schwierzina-Straße 56, 13089 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Curry Land - Imbiss Currywurst",
+"addr": "Romain-Rolland-Straße 25, 13089 Berlin, Germany"
+},
+{
+"name": "ASIA IMBISS",
+"addr": "Blankenburger Str. 1B, 13089 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Griechisches Restaurant Parea 🧑🏼‍🍳🇬🇷",
+"addr": "Jenny-Lind-Straße 7, 13189 Berlin, Germany"
+},
+{
+"name": "Restaurant Meteora",
+"addr": "Jacobsohnstraße 23, 13086 Berlin, Germany"
+},
+{
+"name": "Ristorante Veluta",
+"addr": "Binzstraße 16, 13189 Berlin, Germany"
+},
+{
+"name": "FACTORY GIRL",
+"addr": "Rykestraße 39, 10405 Berlin, Germany"
+},
+{
+"name": "Trattoria Portofino Bela",
+"addr": "Rykestraße 36, 10405 Berlin, Germany"
+},
+{
+"name": "India Spice House",
+"addr": "Prenzlauer Allee 48, 10405 Berlin, Germany"
+},
+{
+"name": "JÓMO Restaurant",
+"addr": "Rykestraße 14, 10405 Berlin, Germany"
+},
+{
+"name": "Ristorante Mjalt",
+"addr": "Sredzkistraße 23, 10435 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Little Salonika",
+"addr": "Husemannstraße 14, 10435 Berlin, Germany"
+},
+{
+"name": "Trattoria Toscana",
+"addr": "Sredzkistraße 49, 10435 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Maison Saveur - Korean BBQ",
+"addr": "Sredzkistraße 67, 10405 Berlin-Bezirk Pankow, Germany"
+},
+{
+"name": "Birdie Birdie Prenzlauer Berg",
+"addr": "Danziger Str. 63, 10435 Berlin, Germany"
+},
+{
+"name": "Kroque",
+"addr": "Senefelderstraße 4, 10437 Berlin, Germany"
+},
+{
+"name": "Matthias Restaurant",
+"addr": "Kollwitzstraße 87, 10435 Berlin, Germany"
+}
+],
+"Budapest": [
+{
+"name": "Aranybástya",
+"addr": "Budapest, Buda Castle, Csónak u. 1, 1015 Hungary"
+},
+{
+"name": "Seoul House Restaurant",
+"addr": "Budapest, Fő u. 8, 1011 Hungary"
+},
+{
+"name": "Pizzeria Bella Napoli Budapest",
+"addr": "Budapest, Pala Ház, Fő u. 14-18, 1011 Hungary"
+},
+{
+"name": "Leo Rooftop Budapest",
+"addr": "Budapest, Clark Ádám tér 1, 1013 Hungary"
+},
+{
+"name": "Toscana Club Delicates - Gourmet Focacce & Panini Italiani",
+"addr": "Budapest, Lánchíd u. 13, 1013 Hungary"
+},
+{
+"name": "Zërgë Coffeeshop",
+"addr": "Budapest, Fő u. 7, 1011 Hungary"
+},
+{
+"name": "Caffè gianmario",
+"addr": "Budapest, 1013 Hungary"
+},
+{
+"name": "Andrássy Garden",
+"addr": "Budapest, Andrássy út 111, 1062 Hungary"
+},
+{
+"name": "Baby Burger",
+"addr": "Budapest, Szív u. 39b, 1063 Hungary"
+},
+{
+"name": "Csók Bisztró",
+"addr": "Budapest, Andrássy út 112, 1062 Hungary"
+},
+{
+"name": "Szabad Bisztró",
+"addr": "Budapest, Király u. 101, 1077 Hungary"
+},
+{
+"name": "Taj Mahal Indian Restaurant",
+"addr": "Budapest, Szondi u. 40, 1064 Hungary"
+},
+{
+"name": "Eur Indiai Restaurant",
+"addr": "Budapest, Podmaniczky u. 59, 1064 Hungary"
+},
+{
+"name": "Béterv Lakásétterem",
+"addr": "Budapest, Aradi u. 59, 1062 Hungary"
+},
+{
+"name": "MITZI – Kávé, Konyha, Bár",
+"addr": "Budapest, Bartók Béla út 1, 1114 Hungary"
+},
+{
+"name": "Al-Arz Lebanese Restaurant",
+"addr": "Budapest, Lónyay u. 62, 1093 Hungary"
+},
+{
+"name": "Amin gyros Turkish restaurant",
+"addr": "Budapest, Ráday u. 49, 1092 Hungary"
+},
+{
+"name": "Ward Étterem - مطعم ورد",
+"addr": "Budapest, Ráday u. 23, 1092 Hungary"
+},
+{
+"name": "Pata Negra Pest restaurant",
+"addr": "Budapest, Kálvin tér 8, 1091 Hungary"
+},
+{
+"name": "Goulash Kitchen and Bar",
+"addr": "Budapest, Vigadó tér 3, 1051 Hungary"
+},
+{
+"name": "Budapest Garden",
+"addr": "Budapest, Árpád fejedelem útja 125, 1036 Hungary"
+},
+{
+"name": "Bamba Marha Burger #KOLOSY",
+"addr": "Budapest, Bécsi út 37, 1036 Hungary"
+},
+{
+"name": "BAOBOX",
+"addr": "Budapest, Kolosy tér 1a, 1036 Hungary"
+},
+{
+"name": "SEMMI EXTRA és egy kis KERT",
+"addr": "Budapest, Lajos u. 46, 1036 Hungary"
+},
+{
+"name": "La Casa Napoletana di Alessandro",
+"addr": "Budapest, Bokor u. 9, 1037 Hungary"
+},
+{
+"name": "Pastrami Étterem",
+"addr": "Budapest, Lajos u. 93-99, 1036 Hungary"
+},
+{
+"name": "Miniszendvics.hu",
+"addr": "Budapest, Bécsi út 67, 1036 Hungary"
+},
+{
+"name": "Essence Restaurant",
+"addr": "Budapest, Rozmaring u. 3, 1118 Hungary"
+},
+{
+"name": "hummusbar",
+"addr": "Budapest, Hadak útja, 1119 Hungary"
+},
+{
+"name": "Wok n' Go Budapest One",
+"addr": "Budapest, Balatoni út 2, 1112 Hungary"
+}
+],
+"Debrecen": [
+{
+"name": "Csokonai Étterem",
+"addr": "Debrecen, Kossuth u. 21, 4024 Hungary"
+},
+{
+"name": "Smash Burger & Beer Bar Debrecen",
+"addr": "Debrecen, Csapó u. 19-Földszint /B, 4024 Hungary"
+},
+{
+"name": "Maszek - az utcabár | bár & étterem",
+"addr": "Debrecen, Simonffy u. 2/A, 4025 Hungary"
+},
+{
+"name": "Matcha Reserve",
+"addr": "Debrecen, Bajcsy-Zsilinszky u. 7, 4025 Hungary"
+},
+{
+"name": "Melange Étterem",
+"addr": "Debrecen, Csapó u. 24, 4024 Hungary"
+},
+{
+"name": "Hamsza Restaurant",
+"addr": "Debrecen, Piac u. 5-7, 4025 Hungary"
+},
+{
+"name": "Guri Serház Debrecen",
+"addr": "Debrecen, Piac u. 49-51, 4025 Hungary"
+},
+{
+"name": "IKON Restaurant",
+"addr": "Debrecen, Piac u. 23, 4025 Hungary"
+},
+{
+"name": "ZING BURGER & Co. | Debrecen",
+"addr": "Debrecen, Piac u. 11, 4025 Hungary"
+},
+{
+"name": "Aranytölgy Kávézó",
+"addr": "Debrecen, Hatvan u. 1-Földszint 5, 4025 Hungary"
+},
+{
+"name": "Bonita Bistro",
+"addr": "Debrecen, Piac u. 21, 4025 Hungary"
+},
+{
+"name": "Paris Garden Restaurant Rendezvényhelyszín",
+"addr": "Debrecen, Hunyadi János u. 24, 4026 Hungary"
+},
+{
+"name": "Fluffy and Me - Debrecen",
+"addr": "Debrecen, Piac u. 17, 4025 Hungary"
+},
+{
+"name": "Two Guys' Burgers",
+"addr": "Debrecen, Kossuth u. 43-szám elött, 4029 Hungary"
+},
+{
+"name": "Glanz Bar&tapas",
+"addr": "Debrecen, Bajcsy-Zsilinszky u. 10, 4025 Hungary"
+},
+{
+"name": "Jardin Cukrászda És Kávéház",
+"addr": "Debrecen, Rózsa u. 2, 4024 Hungary"
+},
+{
+"name": "Szóda Bár",
+"addr": "Debrecen, Simonffy u. 1/c, 4025 Hungary"
+},
+{
+"name": "Blazing Burger 2.0",
+"addr": "Debrecen, Simonffy u. 2/b, 4025 Hungary"
+},
+{
+"name": "Beer And Wurst (B&W)",
+"addr": "Debrecen, Bajcsy-Zsilinszky u. 1-3, 4025 Hungary"
+},
+{
+"name": "Wasabi Running Sushi & Wok Restaurant - Debrecen",
+"addr": "Debrecen, Piac u. 18, 4024 Hungary"
+},
+{
+"name": "Hüse Vendéglő",
+"addr": "Debrecen, Mikes Kelemen u. 37, 4028 Hungary"
+},
+{
+"name": "Govinda Vegetarian Restaurant",
+"addr": "Debrecen, Magyari u. 2, 4028 Hungary"
+},
+{
+"name": "Pipacs Vendéglő",
+"addr": "Debrecen, Ótemető u. 5, 4029 Hungary"
+},
+{
+"name": "Jimmy's Pub",
+"addr": "Debrecen, Laktanya u. 50, 4028 Hungary"
+},
+{
+"name": "Casablanca Rooms and Restaurant",
+"addr": "Debrecen, Ótemető u. 5, 4028 Hungary"
+},
+{
+"name": "Manna Étterem",
+"addr": "Debrecen, Damjanich u. 22, 4028 Hungary"
+},
+{
+"name": "Sweet Corner",
+"addr": "Debrecen, Víztorony u. 33, 4029 Hungary"
+},
+{
+"name": "Privát Gastro Kft",
+"addr": "Debrecen, Kassai út 37, 4028 Hungary"
+},
+{
+"name": "Ibolya Cukrászda Debrecen",
+"addr": "Debrecen, Bercsényi Miklós u. 4, 4029 Hungary"
+},
+{
+"name": "Burger Club Debrecen",
+"addr": "Debrecen, Csapó u. 74, 4029 Hungary"
+}
+],
+"Gothenburg": [
+{
+"name": "Noot Nordik Kitchen",
+"addr": "Östra Larmgatan 4, 411 06 Göteborg, Sweden"
+},
+{
+"name": "Restaurang Carbon",
+"addr": "Barnhusgatan 2, 411 02 Göteborg, Sweden"
+},
+{
+"name": "Blanche Brasserie & Bar",
+"addr": "Nils Ericsonsgatan 4, 411 03 Göteborg, Sweden"
+},
+{
+"name": "Johanna Steakhouse",
+"addr": "Södra Hamngatan 49, 411 06 Göteborg, Sweden"
+},
+{
+"name": "Restaurang Pigalle",
+"addr": "Södra Hamngatan 2, 411 06 Göteborg, Sweden"
+},
+{
+"name": "Resturang tabqat",
+"addr": "NORDSTADSTORGET 1, 411 05 Göteborg, Sweden"
+},
+{
+"name": "Porta via Centralstation",
+"addr": "Göteborgs Centralstation, Drottningtorget 5, 411 03 Göteborg, Sweden"
+},
+{
+"name": "Pho Kim",
+"addr": "Drottninggatan 57, 411 07 Göteborg, Sweden"
+},
+{
+"name": "Restaurant Zaffran",
+"addr": "Stora Nygatan 3A, 411 08 Göteborg, Sweden"
+},
+{
+"name": "John Scott’s Palace & Bakfickan",
+"addr": "Södra Hamngatan 2, 411 06 Göteborg, Sweden"
+},
+{
+"name": "KOYO",
+"addr": "Tredje Långgatan 29, 413 28 Göteborg, Sweden"
+},
+{
+"name": "Restaurant Somni",
+"addr": "Plantagegatan 3A, 413 05 Göteborg, Sweden"
+},
+{
+"name": "Poppy",
+"addr": "Fjärde Långgatan 1, 413 05 Göteborg, Sweden"
+},
+{
+"name": "Dirty Records",
+"addr": "Andra Långgatan 4A, 413 03 Göteborg, Sweden"
+},
+{
+"name": "Blackstone Steakhouse Linnégatan",
+"addr": "Linnégatan 25, 413 04 Göteborg, Sweden"
+},
+{
+"name": "Restaurant Tizne",
+"addr": "Fjärde Långgatan 3, 413 05 Göteborg, Sweden"
+},
+{
+"name": "Knock Knock Café",
+"addr": "Värmlandsgatan 16A, 413 28 Göteborg, Sweden"
+},
+{
+"name": "HAMU",
+"addr": "Nordhemsgatan 28, 413 06 Göteborg, Sweden"
+},
+{
+"name": "Coco Orangerie",
+"addr": "Linnégatan 38A, 413 04 Göteborg, Sweden"
+},
+{
+"name": "The Thai Kitchen",
+"addr": "Risåsgatan 5, 411 22 Göteborg, Sweden"
+},
+{
+"name": "Bombay Street Ånäsvägen",
+"addr": "Ånäsvägen 19, 416 68 Göteborg, Sweden"
+},
+{
+"name": "Sushi Nagasaki",
+"addr": "Ånäsvägen 21, 416 68 Göteborg, Sweden"
+},
+{
+"name": "Enoteca Roma",
+"addr": "Stockholmsgatan 3, 416 70 Göteborg, Sweden"
+},
+{
+"name": "Rollin Bistros Backyard",
+"addr": "Gamlestadens Fabriker, Väverigatan 5, HUS 11B, 415 11 Göteborg, Sweden"
+},
+{
+"name": "Lilla Restaurangen",
+"addr": "Redbergsvägen 8, 416 65 Göteborg, Sweden"
+},
+{
+"name": "Södra Larm Bar & Bistro",
+"addr": "Södra Larmgatan 9, 411 16 Göteborg, Sweden"
+},
+{
+"name": "Wasabi Olskroken",
+"addr": "Norra Gubberogatan 8, 416 63 Göteborg, Sweden"
+},
+{
+"name": "Coffee And Bakeshop",
+"addr": "Danska V. 91B, 416 59 Göteborg, Sweden"
+},
+{
+"name": "Meze street",
+"addr": "Redbergsvägen 9, 416 65 Göteborg, Sweden"
+},
+{
+"name": "Dubbelhakan Vinbar & Napolitansk Pizza",
+"addr": "Gamlestadens Fabriker, Väverigatan 5, 415 02 Göteborg, Sweden"
+}
+]
+}

@@ -1,0 +1,3526 @@
+{
+"Seoul": [
+{
+"name": "이자카야나무 서초점",
+"addr": "1307-17 서초4동 Seocho District, Seoul, South Korea",
+"lat": 37.5000654,
+"lng": 127.02565089999999,
+"native": "Izakaya Namu Seocho Seoul | Seoul Gangnam Station Izakaya & Bar | ソウル 江南駅 居酒屋 ＆ バー | 首尔 江南站 居酒屋 酒吧",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "OATBOAT 오트보트",
+"addr": "South Korea, Seoul, Gangnam District, 센트럴푸르지오 시티 B119호",
+"lat": 37.4976722,
+"lng": 127.0294823,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "주신당 강남점",
+"addr": "9 B1 Gangnam-daero 96-gil, Gangnam District, Seoul, South Korea",
+"lat": 37.4998801,
+"lng": 127.02773499999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "꾸석지돌판한우 강남점ㅣKorean bbq restaurant Beefㅣ牛肉ㅣ焼肉ㅣグルメㅣ餐廳ㅣ美食ㅣ烤肉",
+"addr": "South Korea, Seoul, Seocho District, Seocho-daero 77-gil, 29 3층 301호",
+"lat": 37.5003306,
+"lng": 127.0255079,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "Lawry's The Prime Rib",
+"addr": "South Korea, Seoul, Seocho District, Seocho-daero, 411, GT Tower, 3층",
+"lat": 37.498089,
+"lng": 127.0259226,
+"native": "로리스 더 프라임 립",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "국밥생각 강남역점",
+"addr": "South Korea, Seoul, Gangnam District, Teheran-ro 4-gil, 13 101호",
+"lat": 37.497554099999995,
+"lng": 127.0301068,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "봉스테이크 강남본점",
+"addr": "South Korea, Seoul, Gangnam District, Gangnam-daero 96-gil, 11 1층",
+"lat": 37.4999268,
+"lng": 127.02789759999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "차이룸 강남점 (Chai Room Gangnam)",
+"addr": "South Korea, Seoul, Gangnam District, Gangnam-daero, 374 지하 1층",
+"lat": 37.496304699999996,
+"lng": 127.0287656,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "153龜浦麵條江南站2號店",
+"addr": "1319-13 Seocho-dong, Seocho District, Seoul, South Korea",
+"lat": 37.496439599999995,
+"lng": 127.02780729999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "Downtowner Gangnam",
+"addr": "16 Teheran-ro 1-gil, Gangnam District, Seoul, South Korea",
+"lat": 37.499438,
+"lng": 127.02793869999999,
+"native": "다운타우너 강남",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "게새장터",
+"addr": "824-25 Yeoksam-dong, Gangnam District, Seoul, South Korea",
+"lat": 37.4975826,
+"lng": 127.03111059999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "레스토랑 론도",
+"addr": "South Korea, Gangnam District, B동 KR 서울특별시 강남구 강남구 테헤란로8길 11-5 (역삼동 구도컬렉티브 13층",
+"lat": 37.497838,
+"lng": 127.0314236,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "부리또리 강남본점",
+"addr": "6 Teheran-ro 4-gil, Gangnam District, Seoul, South Korea",
+"lat": 37.497725599999995,
+"lng": 127.02929719999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "Choi’s Shabu-Shabu & Mushroom Noodle Soup",
+"addr": "South Korea, Seoul, Gangnam District, Gangnam-daero 94-gil, 20 최가네샤브샤브버섯칼국수 강남직영점 1층",
+"lat": 37.499455399999995,
+"lng": 127.0290208,
+"native": "최가네샤브샤브버섯칼국수 강남직영점",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "산쇼쿠라멘 강남본점",
+"addr": "Teheran-ro 4-gil, Yeoksam-dong, Gangnam District, Seoul, South Korea",
+"lat": 37.4966516,
+"lng": 127.0302102,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "한끼맛있다",
+"addr": "19 Gangnam-daero 94-gil, 역삼1동 Gangnam District, Seoul, South Korea",
+"lat": 37.4997214,
+"lng": 127.02875279999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "Sagyebich",
+"addr": "South Korea, Seoul, Seocho District, Seocho-daero, 397 부띠끄 모나코 102호",
+"lat": 37.497499499999996,
+"lng": 127.0245281,
+"native": "사계빛",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "Yomenya Goemon",
+"addr": "South Korea, Seoul, Seocho District, Seocho-daero 77-gil, 7 1층",
+"lat": 37.498432099999995,
+"lng": 127.0263548,
+"native": "요멘야 고에몬 강남점",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "Gwangpyung",
+"addr": "135 Seoun-ro, Seocho District, Seoul, South Korea",
+"lat": 37.495522699999995,
+"lng": 127.0245489,
+"native": "김인복의광평 강남직영점",
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "도담유부",
+"addr": "South Korea, KR 서울특별시 서초구 서운로 138 서초동아타워 지하1층 고스트키친 주방 14호",
+"lat": 37.4959207,
+"lng": 127.02494309999999,
+"native": null,
+"pt": [
+37.4979,
+127.0276
+]
+},
+{
+"name": "홍대 술집 낭만포차 홍대점 | rooftop restaurant pub nangmanpocha 美餐 韓食",
+"addr": "35-6 Wausan-ro 23-gil, Mapo-gu, Seoul, South Korea",
+"lat": 37.5545662,
+"lng": 126.9233091,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "PROTEINER 프로티너 홍대입구역점 (Proteiner HongDae br.)",
+"addr": "166-5 Donggyo-dong, Mapo-gu, Seoul, South Korea",
+"lat": 37.5574022,
+"lng": 126.9255465,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "고봉당 홍대점/Korean restaurant /弘大美食 /弘大グルメ/ タッカルビ / 辣炒鸡排",
+"addr": "132-1 Eoulmadang-ro, Mapo-gu, Seoul, South Korea",
+"lat": 37.5559538,
+"lng": 126.92458289999999,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Korean BBQ Restaurant Ilpyeon Sirloin Hongdae",
+"addr": "52 Hongik-ro 6-gil, Mapo-gu, Seoul, South Korea",
+"lat": 37.5562719,
+"lng": 126.9243717,
+"native": "일편등심 홍대본점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Migongbang",
+"addr": "South Korea, Seoul, Mapo-gu, Donggyo-ro, 174 청하빌딩 1층",
+"lat": 37.5560481,
+"lng": 126.92125019999999,
+"native": "미공방",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Boseung Hall Hongdae",
+"addr": "131 Eoulmadang-ro, Mapo-gu, Seoul, South Korea",
+"lat": 37.5561331,
+"lng": 126.92436909999999,
+"native": "보승회관 홍대직영점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "EGGDROP",
+"addr": "15 Hongik-ro, Mapo-gu, Seoul, South Korea",
+"lat": 37.5537548,
+"lng": 126.9229814,
+"native": "에그드랍 홍대입구점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "응어 84(NGO 84)",
+"addr": "South Korea, Seoul, Mapo-gu, Wausan-ro 23-gil, 35-3 2층",
+"lat": 37.554431799999996,
+"lng": 126.9233141,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Saemaul Restaurant Hongdae Seogyo Branch",
+"addr": "144 Eoulmadang-ro, Mapo-gu, Seoul, South Korea",
+"lat": 37.5561608,
+"lng": 126.9258254,
+"native": "새마을식당 홍대서교점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "야끼토리 미카와 / Yakitori MIKAWA",
+"addr": "332-7 Seogyo-dong, Mapo-gu, Seoul, South Korea",
+"lat": 37.5556622,
+"lng": 126.9265726,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Chungkiwa town (hongdae branch)",
+"addr": "South Korea, Seoul, Mapo-gu, Yanghwa-ro, 128 1층",
+"lat": 37.5542982,
+"lng": 126.92097419999999,
+"native": "청기와타운 홍대점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Horang Jeon",
+"addr": "South Korea, Seoul, Mapo-gu, Seogyo-dong, 334-6 201호",
+"lat": 37.5550928,
+"lng": 126.9276337,
+"native": "호랑전",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "연남술사 Yeonnamsoolsa",
+"addr": "South Korea, KR 서울특별시 마포구 양화로19길 22-4 1층, 연남술사",
+"lat": 37.558465,
+"lng": 126.9239776,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "징관청훠궈 홍대점",
+"addr": "South Korea, Seoul, Mapo-gu, Wausan-ro 23-gil, 52 2층",
+"lat": 37.5551448,
+"lng": 126.923734,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Jjungobchang",
+"addr": "6 Wausan-ro 29ma-gil, Mapo-gu, Seoul, South Korea",
+"lat": 37.5558289,
+"lng": 126.92674699999999,
+"native": "쭌곱창",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "모모쥬 홍대입구점",
+"addr": "26-6 Yanghwa-ro 18an-gil, Mapo-gu, Seoul, South Korea",
+"lat": 37.5567541,
+"lng": 126.92602149999999,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Mokroqwan",
+"addr": "126 Eoulmadang-ro, Mapo-gu, Seoul, South Korea",
+"lat": 37.5555683,
+"lng": 126.9240883,
+"native": "목로관 홍대점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Seogyo-dong briquette shop",
+"addr": "351-25 서교동 Mapo-gu, Seoul, South Korea",
+"lat": 37.5555194,
+"lng": 126.91962219999999,
+"native": "서교동연탄집",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "Sang Sang Lao Hotpot Grill Hongdae Branch",
+"addr": "South Korea, Seoul, Mapo-gu, Eoulmadang-ro, 118 3층",
+"lat": 37.5550553,
+"lng": 126.9234578,
+"native": "상상라오회전훠궈구이 홍대점",
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "조선부뚜막 홍대점 / 朝鲜灶台 弘大店 / チョソンブットゥマク ホンデ店 / Joseon Buttumak Hongdae",
+"addr": "South Korea, Seoul, Mapo-gu, Eoulmadang-ro, 139 1 층",
+"lat": 37.5564525,
+"lng": 126.9253639,
+"native": null,
+"pt": [
+37.5563,
+126.9236
+]
+},
+{
+"name": "코코로반 성수본점(cocoroban)",
+"addr": "22-5 Seongsui-ro 7ga-gil, Seongdong-gu, Seoul, South Korea",
+"lat": 37.5420897,
+"lng": 127.05570159999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "카오 khao",
+"addr": "South Korea, Seoul, Seongdong-gu, Yeonmujang-gil, 39-15 2 층",
+"lat": 37.5433349,
+"lng": 127.05390179999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "송탄진대광부대찌개 성수점",
+"addr": "South Korea, Seoul, Seongdong-gu, Achasan-ro, 97 201호",
+"lat": 37.545318,
+"lng": 127.05530719999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "DogOut",
+"addr": "South Korea, Seoul, Seongdong-gu, Seongsu-dong 2(i)-ga, 315-39 도그아웃 성수 1층",
+"lat": 37.5429819,
+"lng": 127.05543859999999,
+"native": "도그아웃 성수",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "멘츠루 성수",
+"addr": "10 Seongsui-ro 20-gil, Seongdong-gu, Seoul, South Korea",
+"lat": 37.5432444,
+"lng": 127.0576313,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Dalmaji Plaza BBQ Seongsu Branch",
+"addr": "82 Achasan-ro, Seongdong-gu, Seoul, South Korea",
+"lat": 37.545156999999996,
+"lng": 127.05318779999999,
+"native": "달맞이광장바베큐 성수점",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Pimfy 성수",
+"addr": "South Korea, Seoul, Seongdong-gu, Yeonmujang 9-gil, 6 1층",
+"lat": 37.542831,
+"lng": 127.055944,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "생강김밥 성수직영점",
+"addr": "South Korea, Seoul, Seongdong-gu, Achasan-ro, 87 1층",
+"lat": 37.545453699999996,
+"lng": 127.05397599999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "인생제육 성수점",
+"addr": "40 Seongsuil-ro 8-gil, Seongdong-gu, Seoul, South Korea",
+"lat": 37.5455647,
+"lng": 127.05456629999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "성수옥 서울숲점",
+"addr": "South Korea, Seoul, Seongdong-gu, Seongsuil-ro 4-gil, 25 1 층 106 호",
+"lat": 37.542575,
+"lng": 127.05195719999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Daeseongjib",
+"addr": "South Korea, Seoul, Seongdong-gu, Achasan-ro, 135 대성집 1층",
+"lat": 37.5438729,
+"lng": 127.05890749999999,
+"native": "대성집",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Perehil Spanish Restaurant",
+"addr": "South Korea, Seoul, Seongdong-gu, Yeonmujang-gil, 37-22 페레힐 1층",
+"lat": 37.543467899999996,
+"lng": 127.05378859999999,
+"native": "페레힐",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Heavy Steak Seongsu",
+"addr": "38 Yeonmujang-gil, Seongdong-gu, Seoul, South Korea",
+"lat": 37.542888399999995,
+"lng": 127.0535082,
+"native": "헤비스테이크 성수점",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "루덴 성수",
+"addr": "39-25 Yeonmujang-gil, Seongdong-gu, Seoul, South Korea",
+"lat": 37.543503799999996,
+"lng": 127.05398269999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Friends&Yard",
+"addr": "South Korea, Seoul, Seongdong-gu, Yeonmujang 15-gil, 11 B동 1층 125호",
+"lat": 37.5424247,
+"lng": 127.05977619999999,
+"native": "프렌즈앤야드",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Sushi Kaze",
+"addr": "South Korea, Seoul, Seongdong-gu, Yeonmujang 7ga-gil, 2 3층",
+"lat": 37.543092,
+"lng": 127.0546303,
+"native": "스시카제 성수",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "으쌰라곱창 본점",
+"addr": "96 Achasan-ro, Seongdong-gu, Seoul, South Korea",
+"lat": 37.5447953,
+"lng": 127.05455219999999,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Muguok Seongsu Branch",
+"addr": "South Korea, Seoul, Seongdong-gu, Achasan-ro 11-gil, 11 무구옥 1층 103호",
+"lat": 37.544865099999996,
+"lng": 127.0594472,
+"native": "무구옥 성수점",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Jamsugyo-jip #5",
+"addr": "137 Achasan-ro, Seongdong-gu, Seoul, South Korea",
+"lat": 37.5438174,
+"lng": 127.0593351,
+"native": "잠수교집 성수점",
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "타키 성수역점",
+"addr": "97 Achasan-ro, Seongdong-gu, Seoul, South Korea",
+"lat": 37.5451968,
+"lng": 127.055082,
+"native": null,
+"pt": [
+37.5446,
+127.0557
+]
+},
+{
+"name": "Yukjeon Gukbap Itaewon",
+"addr": "6th Floor, 123 Bogwang-ro, Yongsan District, Seoul, South Korea",
+"lat": 37.5337074,
+"lng": 126.994046,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "웰컴피자(Welcomepizza)",
+"addr": "South Korea, Seoul, Yongsan District, Itaewon-dong, Itaewon-ro 27ga-gil, 9 1층",
+"lat": 37.534972499999995,
+"lng": 126.9947638,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "누리마을감자탕 이태원점",
+"addr": "South Korea, Seoul, Yongsan District, Itaewon-ro, 176 2층",
+"lat": 37.534269099999996,
+"lng": 126.99325239999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "윙스탑 이태원점",
+"addr": "South Korea, Seoul, Yongsan District, Bogwang-ro, 128번지 1,2,3층",
+"lat": 37.5341367,
+"lng": 126.99419759999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "스푸너리 Spoonery",
+"addr": "176-1 Itaewon-ro, Yongsan District, Seoul, South Korea",
+"lat": 37.534281799999995,
+"lng": 126.9936041,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Pig Restaurant 2",
+"addr": "South Korea, Seoul, Yongsan District, Bogwang-ro 59-gil, 14 1층",
+"lat": 37.53402,
+"lng": 126.9932656,
+"native": "돼지래스토랑 둘째",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Itaewon Intersection",
+"addr": "19 1f Bogwang-ro 55-gil, Yongsan District, Seoul, South Korea",
+"lat": 37.5329237,
+"lng": 126.99327919999999,
+"native": "이태원 교집합 ITAEWON RESTAURANT INTERSECTION",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "이태원데판",
+"addr": "5 Itaewon-ro 27ga-gil, Yongsan District, Seoul, South Korea",
+"lat": 37.5349401,
+"lng": 126.9949674,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "이태원꼬치",
+"addr": "46 Itaewon-ro 27ga-gil, Yongsan District, Seoul, South Korea",
+"lat": 37.535036399999996,
+"lng": 126.99272029999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Itaewon Kitchen",
+"addr": "137-56 이태원제1동 Yongsan District, Seoul, South Korea",
+"lat": 37.53321,
+"lng": 126.9956943,
+"native": "이태원키친",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Burg Burg Itaewon",
+"addr": "South Korea, Seoul, Yongsan District, Itaewon-ro 20-gil, 24 1층",
+"lat": 37.5332905,
+"lng": 126.9922709,
+"native": "벅벅 이태원점",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Itaewon Taco",
+"addr": "124 Bogwang-ro, Yongsan District, Seoul, South Korea",
+"lat": 37.533892699999996,
+"lng": 126.99427299999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Yell-o! Chicken",
+"addr": "132-23 Itaewon-dong, Yongsan District, Seoul, South Korea",
+"lat": 37.5338491,
+"lng": 126.99553859999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "JD BBQ",
+"addr": "13 Itaewon-ro 19-gil, Yongsan District, Seoul, South Korea",
+"lat": 37.5349888,
+"lng": 126.99176969999999,
+"native": "정든집",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "トンア冷麺本店",
+"addr": "７２−５ Itaewon-dong, Yongsan District, Seoul, South Korea",
+"lat": 37.5339795,
+"lng": 126.99220659999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "성수오뎅 이태원점",
+"addr": "66-8 Itaewon-dong, Yongsan District, Seoul, South Korea",
+"lat": 37.5337872,
+"lng": 126.99183599999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "토끼풀 (FLLL RABBIT)",
+"addr": "73-2 Itaewon-dong, Yongsan District, Seoul, South Korea",
+"lat": 37.533480399999995,
+"lng": 126.99289189999999,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "Gou Yakitori",
+"addr": "45 Itaewon-ro 27ga-gil, Yongsan District, Seoul, South Korea",
+"lat": 37.5347842,
+"lng": 126.9927297,
+"native": "야키토리 고우 본점",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "BareTree 베어트리",
+"addr": "South Korea, Seoul, Yongsan District, Bogwang-ro, 120-1 3층",
+"lat": 37.5334234,
+"lng": 126.9944082,
+"native": null,
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "킹케밥 이태원점 - King Kebab Itaewon - Halal",
+"addr": "185 Itaewon-ro, Yongsan District, Seoul, South Korea",
+"lat": 37.5346741,
+"lng": 126.9945731,
+"native": "킹케밥 이태원점",
+"pt": [
+37.534,
+126.9948
+]
+},
+{
+"name": "갓덴스시 잠실롯데캐슬플라자점",
+"addr": "265 Olympic-ro, Songpa District, Seoul, South Korea",
+"lat": 37.514354999999995,
+"lng": 127.100809,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Sam Sam Sam",
+"addr": "South Korea, Seoul, Songpa District, Olympic-ro, 300 쌤쌤쌤 5층",
+"lat": 37.5138882,
+"lng": 127.10399269999999,
+"native": "쌤쌤쌤 롯데월드몰점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "THE PAIRING",
+"addr": "300 Olympic-ro, Songpa District, Seoul, South Korea",
+"lat": 37.5130622,
+"lng": 127.1014993,
+"native": "더페어링",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "스시이찌 잠실점",
+"addr": "South Korea, Seoul, Songpa District, Olympic-ro, 289 잠실시그마타워 지하 1층 비118호",
+"lat": 37.5146219,
+"lng": 127.10252059999999,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Bunjiro",
+"addr": "240 Olympic-ro, Songpa District, Seoul, South Korea",
+"lat": 37.5120593,
+"lng": 127.0991356,
+"native": "분지로 롯데백화점잠실점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "김밥천국",
+"addr": "7-25 Sincheon-dong, Songpa District, Seoul, South Korea",
+"lat": 37.515043999999996,
+"lng": 127.09963599999999,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Melting Soul - Jamsil Branch",
+"addr": "South Korea, 지하1층 240 KR 서울특별시 송파구 서울특별시 송파구 올림픽로 오픈다이닝존",
+"lat": 37.5112862,
+"lng": 127.0979392,
+"native": "멜팅소울 롯데백화점잠실점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "STAY Modern Restaurant by Yannick Alleno",
+"addr": "South Korea, Seoul, Songpa District, Olympic-ro, 300 81층",
+"lat": 37.5125689,
+"lng": 127.1025792,
+"native": "STAY by Yannick Alleno",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Cheese Room X Tasting Room",
+"addr": "South Korea, Seoul, Songpa District, Olympic-ro, 300 롯데월드몰 5F",
+"lat": 37.5142174,
+"lng": 127.1047766,
+"native": "치즈룸X테이스팅룸",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "멕시코식당 잠실",
+"addr": "South Korea, Seoul, Songpa District, Baekjegobun-ro 41-gil, 42-19 1층",
+"lat": 37.510078799999995,
+"lng": 127.1063082,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "부경오리",
+"addr": "South Korea, 신천동 7-25번지 지하 1층 월드타워건물 송파구 서울특별시 KR",
+"lat": 37.5150441,
+"lng": 127.09963649999999,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Marugame Udon",
+"addr": "300 Olympic-ro, Songpa District, 5F, Seoul, South Korea",
+"lat": 37.513444899999996,
+"lng": 127.1041611,
+"native": "마루가메우동 잠실롯데월드몰점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Gatten Sushi",
+"addr": "300 Olympic-ro, Songpa District, Seoul, South Korea",
+"lat": 37.5137441,
+"lng": 127.1033483,
+"native": "갓덴스시 롯데월드몰점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "롯데월드 저자거리 주막",
+"addr": "South Korea, Seoul, Songpa District, 민속관 Olympic-ro, 240 롯데월드 쇼핑몰 3층",
+"lat": 37.5112862,
+"lng": 127.0979392,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Sushi Isei",
+"addr": "South Korea, Seoul, Songpa District, Olympic-ro, 300 롯데백화점 에비뉴엘 잠실점 6층",
+"lat": 37.5127686,
+"lng": 127.1017279,
+"native": "스시이세이 롯데백화점 에비뉴엘잠실점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "VETERAN KALGUKSU",
+"addr": "240 Olympic-ro, Songpa District, Seoul, South Korea",
+"lat": 37.512074999999996,
+"lng": 127.0989743,
+"native": "베테랑칼국수 롯데잠실점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Bills Jamsil",
+"addr": "300 Olympic-ro, Songpa District, Seoul, South Korea",
+"lat": 37.5131946,
+"lng": 127.10384619999999,
+"native": "빌즈 잠실 (bills Jamsil)",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "차알 잠실 730타워점",
+"addr": "570 Songpa-daero, Songpa District, Seoul, South Korea",
+"lat": 37.5157747,
+"lng": 127.0990624,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "현대타워 식당가",
+"addr": "Jamsil-dong, Songpa District, Seoul, South Korea",
+"lat": 37.5152378,
+"lng": 127.10243109999999,
+"native": null,
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "Seorae Naengmyeon",
+"addr": "South Korea, Seoul, Songpa District, Olympic-ro, ３００ Lotte World Mall 5F",
+"lat": 37.5136792,
+"lng": 127.1042087,
+"native": "서래냉면 롯데월드몰점",
+"pt": [
+37.5133,
+127.1002
+]
+},
+{
+"name": "미나리우리삼겹 영등포직영점",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongjung-ro 4-gil, 6-1 1 층",
+"lat": 37.5171018,
+"lng": 126.9071719,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "강문 타임스퀘어점",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongjung-ro, 15 B1층 B148호",
+"lat": 37.5172832,
+"lng": 126.90352329999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "이가네양꼬치 영등포직영점",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongjung-ro 4-gil, 19 1층,2층",
+"lat": 37.517658499999996,
+"lng": 126.90855459999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "칼누들바 영등포점",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongdeungpo-ro 46-gil, 7-3 1층",
+"lat": 37.518497599999996,
+"lng": 126.90789199999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "카이쇼 타임스퀘어점",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongjung-ro, 15 타임스퀘어 지하 1층 142호",
+"lat": 37.5172662,
+"lng": 126.90364609999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Kyochon Chicken Yeongdeungpo Station Branch",
+"addr": "16-1 Yeongjung-ro 6-gil, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.517795299999996,
+"lng": 126.9077104,
+"native": "교촌치킨 영등포역점",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Hot Lamb",
+"addr": "432-1 Yeongdeungpo-dong 4(sa)-ga, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5165338,
+"lng": 126.9051054,
+"native": "핫램",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "치킨랜드",
+"addr": "South Korea, 영등포동3가 4-12번지 5호지상1호 2층 영등포구 서울특별시 KR",
+"lat": 37.5190846,
+"lng": 126.9070368,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "플래어앤드림",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongjung-ro 4-gil, 6 2층",
+"lat": 37.517057799999996,
+"lng": 126.90701929999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Dolsoejib",
+"addr": "33 Yeongjung-ro 10-gil, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5187151,
+"lng": 126.9090013,
+"native": "돌쇠집",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Manseogkkun",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongdeungpo-ro, 233 1 층",
+"lat": 37.5197347,
+"lng": 126.9074347,
+"native": "만석꾼",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "단막 영등포점",
+"addr": "South Korea, Seoul, Yeongdeungpo District, Yeongdeungpo-dong 3(sam)-ga, Yeongdeungpo-ro 46-gil, 8 1,2층",
+"lat": 37.5185384,
+"lng": 126.9076025,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Fall in Love with Korean BBQ",
+"addr": "872 Gyeongin-ro, Yeongdongpo District, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5171379,
+"lng": 126.909629,
+"native": "고기에 반하다",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "영등포시장 사거리 포장마차",
+"addr": "Yeongdeungpo-dong 4(sa)-ga, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5197735,
+"lng": 126.904556,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Jokbal Shin Seonsaeng Yeongdeungpo Branch",
+"addr": "7-1 Yeongdeungpo-ro 50-gil, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5181448,
+"lng": 126.9093965,
+"native": "족발신선생 영등포점",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "이고집쭈꾸미 본점",
+"addr": "20-1 Yeongjung-ro 4-gil, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5174643,
+"lng": 126.90859769999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "Samdasoo Jeju Pork Yeongdeungpo",
+"addr": "5 Yeongjung-ro 4-gil, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5172611,
+"lng": 126.90695369999999,
+"native": "제주흑돼지 영등포점",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "호우양꼬치",
+"addr": "6 Yeongjung-ro 10-gil, 영등포동 Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.5191035,
+"lng": 126.9061345,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "아반티신강양꼬치 본점",
+"addr": "12-1 Yeongjung-ro 10-gil, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.519007099999996,
+"lng": 126.90672439999999,
+"native": null,
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "The Place",
+"addr": "15 Yeongjung-ro, Yeongdeungpo District, Seoul, South Korea",
+"lat": 37.517007,
+"lng": 126.9041419,
+"native": "더플레이스 영등포타임스퀘어점",
+"pt": [
+37.5172,
+126.907
+]
+},
+{
+"name": "미테이블 혜화대학로본점",
+"addr": "22 Daehak-ro 9-gil, Jongno District, Seoul, South Korea",
+"lat": 37.581696,
+"lng": 127.00070849999999,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "몽쁘띠쁠라",
+"addr": "South Korea, 지하1층 101 KR 서울특별시 종로구 서울특별시 종로구 동숭길",
+"lat": 37.582336,
+"lng": 127.0039606,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "오밀 혜화 대학로 레스토랑",
+"addr": "South Korea, Seoul, Jongno District, Daemyeong-gil, 35 2층",
+"lat": 37.5829848,
+"lng": 126.99965759999999,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "Pasta Market",
+"addr": "103-6 Myeongnyun 4(sa)-ga, Jongno District, Seoul, South Korea",
+"lat": 37.5820803,
+"lng": 127.00126739999999,
+"native": "파스타마켓",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "MiDoin",
+"addr": "32 Daehak-ro 9-gil, Jongno District, Seoul, South Korea",
+"lat": 37.5818381,
+"lng": 127.00031399999999,
+"native": "미도인 대학로 Midoin Daehak-ro",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "커피내리는분식",
+"addr": "84 Ihwajang-gil, Dongsung-dong, Jongno District, Seoul, South Korea",
+"lat": 37.5789593,
+"lng": 127.00462759999999,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "Bab-Imyeon",
+"addr": "233 Yulgok-ro, Jongno District, Seoul, South Korea",
+"lat": 37.5803815,
+"lng": 127.00528539999999,
+"native": "밥이면",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "멘츠루 대학로점",
+"addr": "South Korea, Seoul, Jongno District, Changgyeonggung-ro 26-gil, 39 멘츠루 1층",
+"lat": 37.5820165,
+"lng": 126.99978589999999,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "어고집밥",
+"addr": "South Korea, Seoul, Jongno District, Naksan 1-gil, 1 1층",
+"lat": 37.580588299999995,
+"lng": 127.00498759999999,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "Hwanhui Hyehwa Daehangno pasta restaurant",
+"addr": "South Korea, Seoul, Jongno District, Daemyeong 1-gil, 16-7 2층",
+"lat": 37.5828312,
+"lng": 127.00027589999999,
+"native": "환희 혜화본점",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "우와대학로점",
+"addr": "South Korea, Seoul, Jongno District, Dongsung-dong, 50-24번지 2층",
+"lat": 37.5817072,
+"lng": 127.0042819,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "도토리 소반",
+"addr": "South Korea, Seoul, Jongno District, Daehak-ro 9-gil, 12 2층",
+"lat": 37.5817701,
+"lng": 127.0011136,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "후토루 대학로점",
+"addr": "22 Daehak-ro 11-gil, Jongno District, Seoul, South Korea",
+"lat": 37.5823454,
+"lng": 127.0004352,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "용용선생 대학로점",
+"addr": "36 Daehak-ro 8ga-gil, Jongno District, Seoul, South Korea",
+"lat": 37.5825008,
+"lng": 127.0024538,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "Sochinchin",
+"addr": "South Korea, Seoul, Jongno District, Daemyeong-gil, 39-9 2층",
+"lat": 37.58257,
+"lng": 126.99975409999999,
+"native": "소친친",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "Magali",
+"addr": "52 Daehak-ro, Jongno District, Seoul, South Korea",
+"lat": 37.575708999999996,
+"lng": 127.0022723,
+"native": "마가리",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "해피니스",
+"addr": "40 Daehak-ro 11-gil, Jongno District, Seoul, South Korea",
+"lat": 37.5823908,
+"lng": 126.9996659,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "Haebap",
+"addr": "22 Daehak-ro 9-gil, Jongno District, Seoul, South Korea",
+"lat": 37.5817226,
+"lng": 127.0007313,
+"native": "핵밥 대학로점",
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "초이다이닝 혜화",
+"addr": "South Korea, Seoul, Jongno District, Daehak-ro 11-gil, 16 2층",
+"lat": 37.582385599999995,
+"lng": 127.0008847,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "히메시야 혜화직영점",
+"addr": "145 Myeongnyun 4(sa)-ga, Jongno District, Seoul, South Korea",
+"lat": 37.5818638,
+"lng": 126.9998926,
+"native": null,
+"pt": [
+37.58,
+127.002
+]
+},
+{
+"name": "돼봉삼겹살 신림점│Korean BBQ │ 三枚肉 │ 五花肉",
+"addr": "South Korea, Seoul, Gwanak-gu, Nambusunhwan-ro, 1600-24 돼봉삼겹살 신림점",
+"lat": 37.4834411,
+"lng": 126.9292033,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "도하수산",
+"addr": "South Korea, 지하1층 1600-20 KR 서울특별시 관악구 남부순환로",
+"lat": 37.4835261,
+"lng": 126.92901049999999,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "마라섬 신림점",
+"addr": "South Korea, Seoul, Gwanak-gu, Sillim-ro, 356 2층",
+"lat": 37.486094,
+"lng": 126.9296461,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "서울초밥 신림점",
+"addr": "South Korea, Seoul, Gwanak-gu, Sillimdong 7-gil, 15 1 층",
+"lat": 37.486339,
+"lng": 126.9264121,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "면식당 신림점",
+"addr": "South Korea, Seoul, Gwanak-gu, 면식당 2층",
+"lat": 37.4820462,
+"lng": 126.9296732,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "고기박사 신림점",
+"addr": "1422-6 Sillim-dong, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4848494,
+"lng": 126.932149,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "무궁화반점 관악점",
+"addr": "38 Sinwon-ro, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4818859,
+"lng": 126.9293556,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "가화양꼬치&마라샹궈",
+"addr": "40-11 Sinwon-ro, Gwanak-gu, Seoul, South Korea",
+"lat": 37.481665199999995,
+"lng": 126.92958709999999,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "키오참치",
+"addr": "11-19 Sillim-dong, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4841477,
+"lng": 126.93116979999999,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "Makbul-gamdong",
+"addr": "1599 Nambusunhwan-ro, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4842936,
+"lng": 126.92816339999999,
+"native": "막불감동",
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "행복한조개맛집",
+"addr": "41 Gwancheon-ro, Gwanak-gu, Seoul, South Korea",
+"lat": 37.483028,
+"lng": 126.9264925,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "필살쪽갈비",
+"addr": "South Korea, Seoul, Gwanak-gu, Nambusunhwan-ro, 1600-20 2층",
+"lat": 37.4834819,
+"lng": 126.9289955,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "두둑한 샤브칼국수 신림점",
+"addr": "17 Sillim-ro 64-gil, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4851443,
+"lng": 126.93067049999999,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "Nangpung",
+"addr": "309 Sillim-ro, Gwanak-gu, Seoul, South Korea",
+"lat": 37.481940099999996,
+"lng": 126.9295767,
+"native": "낭풍(김치찌개)",
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "소문난청국장",
+"addr": "43 Sillim-ro 64-gil, Sillim-dong, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4852752,
+"lng": 126.9320899,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "Gomone",
+"addr": "Sillim-dong, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4831711,
+"lng": 126.9290721,
+"native": "고모네",
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "서울갈비 신림점",
+"addr": "1645 Nambusunhwan-ro, Gwanak-gu, 서울 South Korea",
+"lat": 37.4849812,
+"lng": 126.93359539999999,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "아비웃9",
+"addr": "South Korea, Seoul, Gwanak-gu, Sillim-dong, 1433-17 번지 와이제이빌딩 1층",
+"lat": 37.4849397,
+"lng": 126.9285737,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "현대옥 신림역점",
+"addr": "12 Sillim-ro 65-gil, Gwanak-gu, Seoul, South Korea",
+"lat": 37.4851741,
+"lng": 126.9287928,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+},
+{
+"name": "아이맘스",
+"addr": "1424-28 신림동 Gwanak-gu, Seoul, South Korea",
+"lat": 37.485460499999995,
+"lng": 126.9299487,
+"native": null,
+"pt": [
+37.484,
+126.93
+]
+}
+],
+"Busan": [
+{
+"name": "서면 유지ㅣSeomyeon YujiㅣBusan Seomyeon Korean BBQㅣ釜山 西面 居酒屋ㅣ釜山美食店",
+"addr": "14 Dongcheon-ro 95beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1573134,
+"lng": 129.0615085,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Inak-e Sanda Seomyeon",
+"addr": "21 Gaya-daero 784beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1565654,
+"lng": 129.0572861,
+"native": "이낙에산다 서면직영점",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Michin Makchang",
+"addr": "South Korea, Busan, Busanjin District, Bujeon-dong, 152-3 미친막창 부산서면점 1층",
+"lat": 35.1574398,
+"lng": 129.0610508,
+"native": "미친막창 부산서면점 (Busan BBQ restaurants / 釜山烤腸 / ホルモン焼き)",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "흑쇠 서면본점 | korean bbq | Beef Restaurant 釜山烤肉 | 釜山美食 | 釜山焼肉 | 釜山グルメ",
+"addr": "32-1 Seojeon-ro 10beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1566925,
+"lng": 129.05982889999999,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "sojanggak",
+"addr": "4-1 Dongcheon-ro 95beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1573311,
+"lng": 129.0620265,
+"native": "소장각 서면본점",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "꽃뚜껑 부산직영점 Korean BBQ Restaurant",
+"addr": "97-4번지 Bujeon-dong, Busanjin District, Busan, South Korea",
+"lat": 35.1596019,
+"lng": 129.0613832,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Sulyamyeok Seomyeon",
+"addr": "South Korea, Busan, Busanjin District, Seojeon-ro, 27 2층",
+"lat": 35.157959,
+"lng": 129.062781,
+"native": "설야멱 부산서면",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Sinchon Yangpuni, Seomyeon",
+"addr": "27-2 Seojeon-ro 10beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1564367,
+"lng": 129.06029279999998,
+"native": "신촌양푼이갈비찜 서면본점",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "돼지나무 사랑걸렸네 서면 본점",
+"addr": "16 Jungang-daero 756beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1592846,
+"lng": 129.0615195,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "기세ㅣGISEㅣ Korean BBQㅣBusan Seomyeon RestaurantㅣBusan Seomyeon Korean BBQㅣ釜山 西面 居酒屋ㅣ釜山西面 BBQㅣ釜山美食店",
+"addr": "80-22 Jungang-daero 680beonga-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1568415,
+"lng": 129.0616105,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "명자네아구찜",
+"addr": "South Korea, Busan, Busanjin District, Bujeon-ro 152beon-gil, 70 1층",
+"lat": 35.1592548,
+"lng": 129.0586274,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Gilchon Sutbul Galbi, Seomyeon Main Branch",
+"addr": "South Korea, Busan, Busanjin District, Dongcheon-ro 107beon-gil, 24 1층",
+"lat": 35.158358299999996,
+"lng": 129.0609644,
+"native": "길촌숯불갈비 서면본점",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "하야리부대찌개",
+"addr": "397-18 Bujeon-dong, Busanjin District, Busan, South Korea",
+"lat": 35.1594215,
+"lng": 129.0569572,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "천지를먹다 서면부전본점 (Cheonjireulmeokda / チョンジルモッタ, 天地を食べる)",
+"addr": "South Korea, Busan, Busanjin District, Jeonpo-dong, 878-20 천지를먹다 1층",
+"lat": 35.1610191,
+"lng": 129.0629234,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "올바로갈비 서면점",
+"addr": "168-6 Bujeon-dong, Busanjin District, Busan, South Korea",
+"lat": 35.1570748,
+"lng": 129.0610088,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "불로장생 서면 bulrojangsaeng korean BBQ 韩国酒吧打卡",
+"addr": "South Korea, Busan, Busanjin District, Dongcheon-ro 85beon-gil, 28 1층",
+"lat": 35.156492199999995,
+"lng": 129.0608034,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Yakinikugaek seomyeon",
+"addr": "7 Seojeon-ro 10beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.157299699999996,
+"lng": 129.0607795,
+"native": "야키니쿠객 서면점(Yakinikugaek seomyeon)",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Sanjang 1988 Seomyeon Main Branch",
+"addr": "97-6 Dongcheon-ro, Busanjin District, Busan, South Korea",
+"lat": 35.1574631,
+"lng": 129.06194449999998,
+"native": "산장1988 서면본점",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "TAE TAE TAE",
+"addr": "22-9 Seojeon-ro 10beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.157044,
+"lng": 129.05991219999999,
+"native": "태태태",
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "조개공장 서면점(Shellfactory)ㅣBusan Seomyeon Seafood & Beef Food Korean BBQ Best Restaurants (烤海鲜, 海鮮焼き)",
+"addr": "South Korea, Busan, Busanjin District, Seojeon-ro 10beon-gil, 36 2층",
+"lat": 35.1563805,
+"lng": 129.0597338,
+"native": null,
+"pt": [
+35.1587,
+129.06
+]
+},
+{
+"name": "Jinwoorin Haejang",
+"addr": "South Korea, Busan, Haeundae-gu, Jungdong 1-ro, 44 1층",
+"lat": 35.1618893,
+"lng": 129.1633981,
+"native": "진우린해장 해운대본점",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "소소소바 해운대 sososoba",
+"addr": "South Korea, Busan, Haeundae-gu, Dalmaji-gil, 16-8 2층",
+"lat": 35.1617505,
+"lng": 129.1665044,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Haeundae Bada Gimbap",
+"addr": "South Korea, Busan, Haeundae-gu, Jungdong 1-ro, 33-1 1층",
+"lat": 35.162549999999996,
+"lng": 129.1632417,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Daemaek Haeundae Main branch",
+"addr": "South Korea, KR 부산광역시 해운대구 중동2로 10번길 7, 대맥",
+"lat": 35.1630853,
+"lng": 129.1648105,
+"native": "대맥(大脈) 해운대 본점",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Poongcheonman Minmul Jangeo",
+"addr": "22 Dalmaji-gil, Haeundae-gu, Busan, South Korea",
+"lat": 35.1618972,
+"lng": 129.167399,
+"native": "풍천만민물장어 해운대본점",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Haeundae Madangjip",
+"addr": "1268-11 Jung-dong, Haeundae-gu, Busan, South Korea",
+"lat": 35.1642431,
+"lng": 129.1678765,
+"native": "해운대 마당집",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "해남짬뽕 해운대점",
+"addr": "29 Jungdong 1-ro, Haeundae-gu, Busan, South Korea",
+"lat": 35.162878,
+"lng": 129.162827,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Haeundae Obok Restaurant",
+"addr": "15 Gunam-ro, Haeundae-gu, Busan, South Korea",
+"lat": 35.1626121,
+"lng": 129.1600382,
+"native": "해운대오복돼지국밥",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Kanda Soba Haeundae Branch",
+"addr": "South Korea, Busan, Haeundae-gu, Gunam-ro 30beon-gil, 8-3 1층",
+"lat": 35.1612855,
+"lng": 129.1600933,
+"native": "칸다소바 해운대점",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Show Me The GoGi",
+"addr": "11 Jungdong 1-ro 17beon-gil, Haeundae-gu, Busan, South Korea",
+"lat": 35.1638654,
+"lng": 129.1619181,
+"native": "해운대 맛집 쇼미더고기 고기집",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Hi asia Indonesian restaurant",
+"addr": "2nd Floor, 31 Gunam-ro, Haeundae-gu, Busan, South Korea",
+"lat": 35.1613805,
+"lng": 129.16102279999998,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "ROYAL INDIA HAEUNDAE",
+"addr": "287 Haeundaehaebyeon-ro, Haeundae-gu, Busan, South Korea",
+"lat": 35.1605987,
+"lng": 129.1616518,
+"native": "로얄인디아 해운대점",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "소문난 냉삼집(Korean Pork &Beef BBQ Restaurant)",
+"addr": "South Korea, Busan, Haeundae-gu, Jung-dong, 번지 3층 1128-86",
+"lat": 35.1617746,
+"lng": 129.1656812,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Toyu Restaurant",
+"addr": "42-22 Jungdong 1-ro, Haeundae-gu, Busan, South Korea",
+"lat": 35.161193499999996,
+"lng": 129.1630724,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Naan n Curry Haeundae",
+"addr": "25 Gunam-ro, Haeundae-gu, Busan, South Korea",
+"lat": 35.1618871,
+"lng": 129.16061729999998,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Kitchen Whale",
+"addr": "1826 Jung-dong, Haeundae-gu, Busan, South Korea",
+"lat": 35.1611648,
+"lng": 129.1668354,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "OTTOMEN",
+"addr": "South Korea, Busan, Haeundae-gu, Dalmaji-gil, 16-16 2층",
+"lat": 35.1613785,
+"lng": 129.1663422,
+"native": "오또맨",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "철길부산집 해운대점",
+"addr": "South Korea, Busan, Haeundae-gu, 경동 Gunam-ro, 21 리인뷰2차 에비뉴 114호",
+"lat": 35.1624629,
+"lng": 129.1605621,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "해운대 큰손김밥본점",
+"addr": "South Korea, Busan, Haeundae-gu, Gunam-ro 29beon-gil, 35 큰손김밥 1층",
+"lat": 35.1626359,
+"lng": 129.16204299999998,
+"native": null,
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Geumsubokguk, Haeundae Headstore",
+"addr": "23 Jungdong 1-ro 43beon-gil, Haeundae-gu, Busan, South Korea",
+"lat": 35.162420499999996,
+"lng": 129.16450609999998,
+"native": "금수복국 해운대본점",
+"pt": [
+35.1631,
+129.1639
+]
+},
+{
+"name": "Nuri Gamja Tang",
+"addr": "South Korea, Busan, Jung-gu, Nampo-dong 5(o)-ga, 10-2 1충",
+"lat": 35.0982686,
+"lng": 129.029495,
+"native": "누리마을감자탕 자갈치역점",
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "자갈치만선호 남포동본점",
+"addr": "South Korea, Busan, Jung-gu, Junggu-ro 23beon-gil, 11 자갈치 만선호 1층",
+"lat": 35.099996,
+"lng": 129.0272815,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "나폴리화덕(Napoli brick oven)",
+"addr": "5-3 Gwangbok-ro 85beon-gil, Jung-gu, Busan, South Korea",
+"lat": 35.098923899999996,
+"lng": 129.0340451,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Gukdae jjimdak",
+"addr": "11 Nampo-gil, Jung-gu, Busan, South Korea",
+"lat": 35.0989771,
+"lng": 129.030031,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Gohyang So-galbi-jjim",
+"addr": "자갈치로33, 4-1 Jagalchi-ro 37beon-gil, Jung-gu, Busan, South Korea",
+"lat": 35.0973109,
+"lng": 129.0282779,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "초필살돼지구이 남포점 ChoPilsal Pork Grill Restaurant Nampo",
+"addr": "16-1 Junggu-ro 29beon-gil, Bupyeong-dong 1(il)-ga, Jung-gu, Busan, South Korea",
+"lat": 35.1004959,
+"lng": 129.0269974,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Seomyeon Beef Ribs Nampo beanch Korean bbq",
+"addr": "25-2 Bupyeong-dong 2(i)-ga, Jung-gu, Busan, South Korea",
+"lat": 35.0999384,
+"lng": 129.0261974,
+"native": "서면소갈비살 남포점",
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Yusheng",
+"addr": "3 Gudeok-ro 48beon-gil, Jung-gu, Busan, South Korea",
+"lat": 35.0986739,
+"lng": 129.0305809,
+"native": "여생",
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "송훈 돈까스",
+"addr": "37-1 Nampo-gil, Jung-gu, Busan, South Korea",
+"lat": 35.0983649,
+"lng": 129.0329018,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "용두산숯불(용두산갈비)",
+"addr": "30-1 Nampo-dong 2(i)-ga, Jung-gu, Busan, South Korea",
+"lat": 35.098196,
+"lng": 129.03283389999999,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Rumah Rasa Korea",
+"addr": "2-3층, 40-1 Nampo-gil, Jung-gu, Busan, South Korea",
+"lat": 35.0981053,
+"lng": 129.0330035,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Nampo Seolleongtang",
+"addr": "5 Gudeok-ro 34beon-gil, Jung-gu, Busan, South Korea",
+"lat": 35.098466699999996,
+"lng": 129.0320586,
+"native": "남포설렁탕",
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "야키니쿠 객",
+"addr": "17 Gwangbok-ro, Jung-gu, Busan, South Korea",
+"lat": 35.0995732,
+"lng": 129.0269427,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Tamra Seafood Korean Seafood Restaurant",
+"addr": "52 Jagalchihaean-ro, Jung-gu, Busan, South Korea",
+"lat": 35.096717999999996,
+"lng": 129.0311198,
+"native": "탐라상회 154호",
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "1969 Buwondong Kalguksu",
+"addr": "South Korea, Busan, Jung-gu, Nampo-dong 2(i)-ga, Gudeok-ro 22beon-gil, 3 1층",
+"lat": 35.0979275,
+"lng": 129.0331436,
+"native": "1969부원동칼국수 남포본점",
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "미술공방",
+"addr": "South Korea, Busan, Jung-gu, Bupyeong-dong 1(il)-ga, 30-46번지 1층",
+"lat": 35.100369,
+"lng": 129.0269221,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Go Hyang. 5",
+"addr": "South Korea, Busan, Jung-gu, Jagalchihaean-ro, 52 2 고향횟집 층5번",
+"lat": 35.0968722,
+"lng": 129.0308021,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "BHC Chicken Nampo",
+"addr": "South Korea, Busan, Jung-gu, 지상 BIFF gwangjang-ro, 31-1 1층",
+"lat": 35.098960399999996,
+"lng": 129.028647,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "유가솜씨 닭갈비 남포BIFF점 Dakgalbi Korean Restaurant 釜山南浦辣炒鸡 タッカルビ 南浦",
+"addr": "South Korea, 남포동 KR 부산광역시 중구 남포길 6, 1층 3가",
+"lat": 35.0988477,
+"lng": 129.0293422,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "고기본",
+"addr": "1층, 5 Junggu-ro 5beon-gil, Jung-gu, Busan, South Korea",
+"lat": 35.0980937,
+"lng": 129.0276701,
+"native": null,
+"pt": [
+35.098,
+129.03
+]
+},
+{
+"name": "Yakiniku Gaek Gwangan",
+"addr": "South Korea, Busan, Suyeong-gu, Gwangan-ro 61beon-gil, 5 야키니쿠 객 광안점 1층",
+"lat": 35.1548471,
+"lng": 129.1191255,
+"native": "야키니쿠 객 광안점",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "seagull brunch cafe",
+"addr": "South Korea, KR 부산광역시 수영구 부산 수영구 수영로510번길 43 101호 씨글",
+"lat": 35.1509028,
+"lng": 129.1138589,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Gwangan Jaeil Bunsik",
+"addr": "77 Suyeong-ro 540beon-gil, Suyeong-gu, Busan, South Korea",
+"lat": 35.1532243,
+"lng": 129.1163733,
+"native": "광안제일분식",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Anytime NYC 광안리포차",
+"addr": "South Korea, Busan, Suyeong-gu, Gwangnam-ro, 106 1층",
+"lat": 35.1512664,
+"lng": 129.1156347,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "아로하 광안 ALOHA RESTAURANT Gwangan",
+"addr": "South Korea, Busan, Suyeong-gu, Gwanganhaebyeon-ro, 237 테마타워 302호",
+"lat": 35.1547349,
+"lng": 129.1199283,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Your Type, Gwangan Main branch",
+"addr": "157 2F Gwangnam-ro, Suyeong-gu, Busan, South Korea",
+"lat": 35.1553548,
+"lng": 129.1182187,
+"native": "유어타입 광안본점",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "간빠맥주 KANPAI BEER 광안 2호점",
+"addr": "South Korea, Busan, Suyeong-gu, Gwangan-ro 62beon-gil, 10 1층 101호",
+"lat": 35.1547307,
+"lng": 129.11843149999999,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Yaki Moku",
+"addr": "43-1 Gwangan-ro, Suyeong-gu, Busan, South Korea",
+"lat": 35.1554133,
+"lng": 129.1170798,
+"native": "야키모쿠",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "라멘 무카게야",
+"addr": "179-5 Millak-dong, Suyeong-gu, Busan, South Korea",
+"lat": 35.1547251,
+"lng": 129.1194703,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Gozip Gwangalli Beach (Straw-fired Korean BBQ)",
+"addr": "106 Gwangnam-ro, Suyeong-gu, Busan, South Korea",
+"lat": 35.1513254,
+"lng": 129.1154937,
+"native": "고짚 광안리점",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "화담장어 광안점",
+"addr": "South Korea, Busan, Suyeong-gu, 1층,101호",
+"lat": 35.1523037,
+"lng": 129.1163282,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "1988 부산한우집",
+"addr": "13 5F 178 Millak-dong, Suyeong-gu, Busan, South Korea",
+"lat": 35.1551428,
+"lng": 129.1211294,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "BAOHAUS(Gwangalli) 바오하우스 광안점",
+"addr": "South Korea, Busan, Suyeong-gu, Gwangan-ro 48beon-gil, 5 1층",
+"lat": 35.1548833,
+"lng": 129.1173871,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "일월육일 광안본점",
+"addr": "9 Gwangnam-ro 130beon-gil, Suyeong-gu, Busan, South Korea",
+"lat": 35.153109199999996,
+"lng": 129.1172258,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "seokhwayeon korean bbq",
+"addr": "South Korea, Busan, Suyeong-gu, Gwanganhaebyeon-ro, 199 201호",
+"lat": 35.152099799999995,
+"lng": 129.1170955,
+"native": "석화연 부산 광안 본점",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Flying Dragon Busan",
+"addr": "8 Gwangan-ro 61beonna-gil, Suyeong-gu, Busan, South Korea",
+"lat": 35.1554055,
+"lng": 129.120184,
+"native": "플라잉 드래곤 부산",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "이박사 생종이오겹",
+"addr": "9 Gwangan-ro 61beon-gil, Suyeong-gu, Busan, South Korea",
+"lat": 35.1549104,
+"lng": 129.1193149,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Wanttuk Sundubu, Busan Gwangalli",
+"addr": "8 Gwangnam-ro 142beon-gil, Suyeong-gu, Busan, South Korea",
+"lat": 35.1536632,
+"lng": 129.117719,
+"native": "완뚝순두부 부산광안리점",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "On The Hill Cafe, Gwangalli 온더힐",
+"addr": "1층, 225 Gwanganhaebyeon-ro, Suyeong-gu, Busan, South Korea",
+"lat": 35.154113699999996,
+"lng": 129.1190258,
+"native": null,
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "Trattoria Dante",
+"addr": "156-1 Gwangnam-ro, Suyeong-gu, Busan, South Korea",
+"lat": 35.155090699999995,
+"lng": 129.1184996,
+"native": "뜨라또리아단테",
+"pt": [
+35.153,
+129.118
+]
+},
+{
+"name": "꼬들대패 동래점",
+"addr": "72 Jungang-daero 1367beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.210507199999995,
+"lng": 129.0741897,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "이삭토스트온천점",
+"addr": "92-4 Chungnyeol-daero 107beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.2105396,
+"lng": 129.073767,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "한입분식",
+"addr": "South Korea, Busan, Dongnae-gu, Chungnyeol-daero 107beon-gil, 96 1층 102호",
+"lat": 35.211006499999996,
+"lng": 129.0735822,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "해성관",
+"addr": "784-23 온천제2동 Dongnae-gu, Busan, South Korea",
+"lat": 35.211828499999996,
+"lng": 129.0729742,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "그라찌에",
+"addr": "56-6 Jungang-daero 1367beon-gil, Oncheon-dong, Dongnae-gu, Busan, South Korea",
+"lat": 35.2104583,
+"lng": 129.07527249999998,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "Lihyangwon",
+"addr": "Busan, South Korea",
+"lat": 35.2079478,
+"lng": 129.0724069,
+"native": "리향원",
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "남다른감자탕 동래럭키점",
+"addr": "81 Jungang-daero 1335beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.2075241,
+"lng": 129.0734238,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "장군시오야끼 부산1호점",
+"addr": "53 Jungang-daero 1367beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.210056699999996,
+"lng": 129.0749061,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "동동국밥 동래점",
+"addr": "65 Chungnyeol-daero 107beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.211321399999996,
+"lng": 129.0725937,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "이삭토스트",
+"addr": "South Korea, Busan, Dongnae-gu, Chungnyeol-daero 107beon-gil, 92-4 1층",
+"lat": 35.210726799999996,
+"lng": 129.073647,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "Jongjugag",
+"addr": "1428-15 Oncheon-dong, Dongnae-gu, Busan, South Korea",
+"lat": 35.2075512,
+"lng": 129.0726133,
+"native": "종주각",
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "corea",
+"addr": "South Korea, Busan",
+"lat": 35.210014199999996,
+"lng": 129.0688702,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "대원낙지전문점",
+"addr": "South Korea, Busan, 동명 오거리",
+"lat": 35.210014199999996,
+"lng": 129.0688702,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "Seokjeong Galbi",
+"addr": "72 Jungang-daero 1367beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.210507199999995,
+"lng": 129.0741897,
+"native": "석정갈비",
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "개성국밥",
+"addr": "19 Chungnyeol-daero 107beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.2077739,
+"lng": 129.0726393,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "아구마을",
+"addr": "780-8 Oncheon-dong, Dongnae-gu, Busan, South Korea",
+"lat": 35.2115418,
+"lng": 129.0741038,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "파파존스 온천사직점",
+"addr": "65 Chungnyeol-daero 107beon-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.2093458,
+"lng": 129.0728361,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "Pilling-Gus",
+"addr": "South Korea, Busan, Dongnae-gu, Geumgang-ro, 4 2 층",
+"lat": 35.2121914,
+"lng": 129.07154459999998,
+"native": "필링굿(Feeliing good)",
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "모어샌드위치동래점",
+"addr": "15 Geumgang-ro 8beonga-gil, Dongnae-gu, Busan, South Korea",
+"lat": 35.211783499999996,
+"lng": 129.0724004,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "금성삼천포횟집",
+"addr": "1407-35 온천제2동 Dongnae-gu, Busan, South Korea",
+"lat": 35.2082733,
+"lng": 129.0718078,
+"native": null,
+"pt": [
+35.21,
+129.07
+]
+},
+{
+"name": "연산옥 샤브칼국수",
+"addr": "South Korea, Busan, Yeonje-gu, Jungang-daero 1043beon-gil, 50 1층 103호",
+"lat": 35.1815391,
+"lng": 129.0749992,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "Bobae Banjeom",
+"addr": "1368-4 Yeonsan-dong, Yeonje-gu, Busan, South Korea",
+"lat": 35.181311,
+"lng": 129.0751017,
+"native": "보배반점 부산시청점",
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "반할제육",
+"addr": "109-1 Dongpyeong-ro 405beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1781466,
+"lng": 129.0724571,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "진송추어탕 부산시청점",
+"addr": "12 Sicheong-ro, Yeonje-gu, Busan, South Korea",
+"lat": 35.1812229,
+"lng": 129.0759425,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "양평동 장군집 부산직영점",
+"addr": "27 Geojesijang-ro 11beon-gil, Yeonje-gu, Busan, South Korea",
+"lat": 35.1795843,
+"lng": 129.0715654,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "시청카츠",
+"addr": "101호, 시청sk뷰 상가, 34 Jungang-daero 1043beon-gil, Yeonje-gu, Busan, South Korea",
+"lat": 35.1818764,
+"lng": 129.0763346,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "하오반점 부산본점",
+"addr": "106 Dongpyeong-ro 405beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.177878899999996,
+"lng": 129.0727057,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "긴자료코 부산시청점",
+"addr": "49-1 Geojecheon-ro, Yeonje-gu, Busan, South Korea",
+"lat": 35.1789171,
+"lng": 129.0714875,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "황포냉면부산점",
+"addr": "South Korea, Busan, Busanjin District, Yangjeong-dong, 148-1 황포냉면 1층",
+"lat": 35.1773804,
+"lng": 129.0752742,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "꼬목살 부산시청점",
+"addr": "15 Jungang-daero 1038beon-gil, Yeonje-gu, Busan, South Korea",
+"lat": 35.180426,
+"lng": 129.0783601,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "명동찌개마을 양정직영2호점",
+"addr": "111 Dongpyeong-ro 405beon-gil, Busanjin District, Busan, South Korea",
+"lat": 35.1781654,
+"lng": 129.0726135,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "은행나무집",
+"addr": "1514-24 Yeonsan-dong, Yeonje-gu, Busan, South Korea",
+"lat": 35.1799576,
+"lng": 129.0725888,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "짚불관 시청본점",
+"addr": "57 Geojecheon-ro, Yeonje-gu, Busan, South Korea",
+"lat": 35.1795105,
+"lng": 129.0717213,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "부자회관 부산시청점",
+"addr": "24 Sinchon-ro 23beon-gil, Yeonje-gu, Busan, South Korea",
+"lat": 35.182099199999996,
+"lng": 129.0752236,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "미남스시 부산시청점",
+"addr": "South Korea, Busan, Yeonje-gu, Jinyeon-ro, 30-9 2 층",
+"lat": 35.1800251,
+"lng": 129.07276489999998,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "Jeil-Og",
+"addr": "South Korea, Busan, Yeonje-gu, Jinyeon-ro, 30-9 1층",
+"lat": 35.180059899999996,
+"lng": 129.072767,
+"native": "제일옥",
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "하나돈까스 부산시청점",
+"addr": "South Korea, Busan, Yeonje-gu, Jinyeon-ro, 30-15 2층",
+"lat": 35.1801467,
+"lng": 129.0728186,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "동동국밥 부산시청점",
+"addr": "82 Geojecheon-ro, Yeonje-gu, Busan, South Korea",
+"lat": 35.1818386,
+"lng": 129.07357869999998,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "소문난 가야밀면 부산시청점",
+"addr": "28 Geojesijang-ro 14beon-gil, Yeonje-gu, Busan, South Korea",
+"lat": 35.1817095,
+"lng": 129.0728164,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "가마골오골계",
+"addr": "1505-43 Yeonsan-dong, Yeonje-gu, Busan, South Korea",
+"lat": 35.1820837,
+"lng": 129.07402349999998,
+"native": null,
+"pt": [
+35.1796,
+129.0756
+]
+},
+{
+"name": "Geulangbi",
+"addr": "40 Sinsanbuk-ro 57beon-gil, Saha-gu, Busan, South Korea",
+"lat": 35.0919549,
+"lng": 128.9708632,
+"native": "그랑비",
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "가버나움",
+"addr": "282 Jangpyeong-ro, Saha-gu, Busan, South Korea",
+"lat": 35.0914143,
+"lng": 128.9734956,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "봉평메밀마당",
+"addr": "South Korea, 신평동 262-22번지 1층 사하구 부산광역시 KR",
+"lat": 35.0916582,
+"lng": 128.9733434,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "맛있는갈비",
+"addr": "262-18번지 Sinpyeong-dong, Saha-gu, Busan, South Korea",
+"lat": 35.0919065,
+"lng": 128.9732817,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "할매아구찜",
+"addr": "161-117 신평제1동 Saha-gu, Busan, South Korea",
+"lat": 35.0928963,
+"lng": 128.9741812,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "뼈다귀해장국",
+"addr": "294-3 Sinpyeong-dong, Saha-gu, Busan, South Korea",
+"lat": 35.0911464,
+"lng": 128.9706538,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "착한밥상",
+"addr": "South Korea, Busan, Saha-gu, Sinpyeong-dong, 262 20번지 1층",
+"lat": 35.0913847,
+"lng": 128.9734992,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "돈글카츠",
+"addr": "120 Dadae-ro 142beon-gil, Saha-gu, Busan, South Korea",
+"lat": 35.092138399999996,
+"lng": 128.9752024,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "썬더치킨",
+"addr": "Busan, South Korea",
+"lat": 35.0927425,
+"lng": 128.9734627,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "참어울림",
+"addr": "South Korea, 신평동 262-14번지 2층 사하구 부산광역시 KR",
+"lat": 35.0912213,
+"lng": 128.9735269,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "오가정",
+"addr": "111-556 Sinpyeong-dong, Saha-gu, Busan, South Korea",
+"lat": 35.0910618,
+"lng": 128.9754376,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "Daon",
+"addr": "Busan, South Korea",
+"lat": 35.091896399999996,
+"lng": 128.9733202,
+"native": "다온",
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "교촌치킨 신평1호점",
+"addr": "262-20 Sinpyeong-dong, Saha-gu, Busan, South Korea",
+"lat": 35.0915063,
+"lng": 128.97348399999998,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "싱싱웰버섯샤브칼국수",
+"addr": "South Korea, Busan, Saha-gu, Sinpyeong-dong, 번지 1층 79-23",
+"lat": 35.0902865,
+"lng": 128.9746519,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "총각도매회집",
+"addr": "282 Jangpyeong-ro, Saha-gu, Busan, South Korea",
+"lat": 35.0914143,
+"lng": 128.9734956,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "Daeseong-Gwan",
+"addr": "336 신평제1동 Saha-gu, Busan, South Korea",
+"lat": 35.0912575,
+"lng": 128.9698205,
+"native": "대성관",
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "일품 참숯갈비",
+"addr": "Busan, South Korea",
+"lat": 35.091999099999995,
+"lng": 128.97326479999998,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "맛숯불장어구이",
+"addr": "306 Jangpyeong-ro, Saha-gu, Busan, South Korea",
+"lat": 35.093301499999995,
+"lng": 128.9739592,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "천지관",
+"addr": "479 Sinpyeong-dong, Saha-gu, Busan, South Korea",
+"lat": 35.090702,
+"lng": 128.9711815,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "행복칼국수",
+"addr": "43 Dadae-ro 142beon-gil, 신평제1동 Saha-gu, Busan, South Korea",
+"lat": 35.0907392,
+"lng": 128.9764734,
+"native": null,
+"pt": [
+35.09,
+128.97
+]
+},
+{
+"name": "툼브로이 Turmbrau",
+"addr": "1244 Haeun-daero, Haeundae-gu, Busan, South Korea",
+"lat": 35.1957896,
+"lng": 129.2058701,
+"native": "툼브로이",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "百年土種参鶏湯 釜山店 | 백년토종삼계탕 부산점",
+"addr": "South Korea, Busan, Gijang-gun, Gijang-eup, Dongbusangwangwang 9-ro, 15 1층 109호",
+"lat": 35.1901146,
+"lng": 129.21697419999998,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "데일리크랩",
+"addr": "128 Gijanghaean-ro, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.1899771,
+"lng": 129.2135576,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "IKEA Dongbusan Swedish Restaurant",
+"addr": "South Korea, Busan, Gijang-gun, Dongbusangwangwang 3-ro, 17 이케아 동부산점 3층",
+"lat": 35.190842499999995,
+"lng": 129.2104641,
+"native": "이케아 동부산점 스웨디시 레스토랑",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "시랑대",
+"addr": "31 Dongbusangwangwang 7-ro, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.188679,
+"lng": 129.216006,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "IKEA Dongbusan",
+"addr": "17 Dongbusangwangwang 3-ro, Gijang-gun, Busan, South Korea",
+"lat": 35.1912966,
+"lng": 129.2105061,
+"native": "이케아 동부산점",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Crazy Salt BBQ",
+"addr": "718 Sirang-ri, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.190575599999995,
+"lng": 129.2170873,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "明洞豬排Katsura",
+"addr": "South Korea, Busan, Gijang-gun, 机张邑 堂社里 5243楼",
+"lat": 35.1932049,
+"lng": 129.2127901,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "루니코 L'unico",
+"addr": "South Korea, Busan, Gijang-gun, Gijang-eup, Dangsa-ro 4-gil, 4 3층",
+"lat": 35.1877178,
+"lng": 129.2108689,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "아웃백스테이크하우스 동부산롯데아울렛점",
+"addr": "3층, 롯데몰 동부산점) 프리미엄 아울렛 동부산점, 147 Dangsa-ri, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.1934597,
+"lng": 129.2126133,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Jogae View, Haeundae Main Branch",
+"addr": "South Korea, Jung-dong, 520-1 KR 부산광역시 해운대구 청사포로 153 1층 101호",
+"lat": 35.1622147,
+"lng": 129.1939172,
+"native": "조개뷰 해운대본점",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "부엌우동집 별관",
+"addr": "520-7 Dangsa-ri, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.1867331,
+"lng": 129.21065819999998,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Pungwonjang Countryside Table Restaurant",
+"addr": "108-6 Sirang-ri, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.1975274,
+"lng": 129.2231273,
+"native": "풍원장 시골밥상집",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "샤브쌈주머니 부산오시리아점",
+"addr": "South Korea, Busan, Gijang-gun, Gijang-eup, Gijanghaean-ro, 172, 스타테라스, 11층",
+"lat": 35.1915535,
+"lng": 129.21723649999998,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "송정 조개홀릭 Songjeong Grilled Clams (K-Seafood BBQ) 韩式海鲜贝类烧烤 松亭ジョゲホリック",
+"addr": "South Korea, Busan, Haeundae-gu, Songjeonghaebyeon-ro, 50 조개홀릭 2층",
+"lat": 35.179916,
+"lng": 129.2006317,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "송정해녀집",
+"addr": "South Korea, Busan, Gijang-gun, Gongsuhaean-gil, 57-2 장씨해녀집",
+"lat": 35.186022699999995,
+"lng": 129.2133218,
+"native": null,
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Godeung-Eo",
+"addr": "South Korea, Busan, Gijang-gun, Gijang-eup, Nae-ri, 768번지 휴먼시아 105동 1007호",
+"lat": 35.2069689,
+"lng": 129.20522359999998,
+"native": "고등어",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Granny Diver Restaurant",
+"addr": "126-2 Yeonhwa-ri, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.2189185,
+"lng": 129.2268295,
+"native": "해녀할매집",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Nayeoninae",
+"addr": "South Korea, Busan, Haeundae-gu, Cheongsapo-ro, 141-1 1 2층",
+"lat": 35.1612185,
+"lng": 129.1938168,
+"native": "나연이네",
+"pt": [
+35.2,
+129.2
+]
+},
+{
+"name": "Cove Night Restaurant",
+"addr": "268-31 Gijanghaean-ro, Gijang-eup, Gijang-gun, Busan, South Korea",
+"lat": 35.1976341,
+"lng": 129.228773,
+"native": "코브 夜식당",
+"pt": [
+35.2,
+129.2
+]
+}
+]
+}
