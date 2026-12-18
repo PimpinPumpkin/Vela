@@ -1047,6 +1047,10 @@ the page fills it after load, and a small stub sits beside it.
   save, Save to list, the note, the icon, the name, Set as home, Set as work; a drawn shape adds
   edit and delete), Share the share menu (open on the web, open in another app, copy the name
   or the link, send a pin, the coordinates or the address).
+- A plus code row follows the address row on every sheet, dropped pins included. `PlusCodeLabel.label`
+  encodes the point to ten digits (`PlusCode.encode`, the Open Location Code specification, no network)
+  and drops the first four characters when `townFromAddress` finds a town in a comma-separated address
+  of three or more parts: "G7V5+XR Davis". Its button copies the text shown.
 - Tabs sit under the action pills and open on Overview (info rows, popular times, a review
   summary card, About, related places). A long press on an info row (the address, the phone
   number, the website, a dropped pin's coordinates, the hours) copies it, with a tick and a
@@ -6936,6 +6940,13 @@ when the feature ids match. Two requests at most.
   numbers, each with a decimal point, separated by a comma with any spaces around it or by
   spaces alone, and in range. Every space character counts as a space (a no-break space pasted
   from mail). "1451 W Covell Blvd 95616", "route 9 12" and three numbers stay searches.
+- A typed plus code drops a pin the same way (`PlusCodeQuery.of`, after the coordinates check in
+  `runSearch`). A full code needs nothing else. A short code alone counts from the map center, else the
+  user, else the search bias; with none of them it is searched as text. A short code with text after it
+  (`NearTown`) searches that text first, online or in the downloaded places, and counts the code from the
+  first hit (`searchPlusCodeNearTown`); if no town is found the whole entry is searched as text
+  (`runSearch(plusCode = false)`). A phone number, a count such as 55+ or a word with a plus is not a code
+  (`PlusCode.find` wants at least four digits before the plus and two after).
 
 #### Without Google
 

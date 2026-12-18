@@ -67,6 +67,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A place page with name, category, rating, review count, price level, address, phone, website and
   distance. A long press on the address, phone, website, coordinates or hours copies it.
 - Open or closed status, the week's hours, holiday hours, and department hours in a large store.
+- A plus code under the address, worked out on the phone: "G7V5+XR Davis" when the address names the town,
+  the whole code otherwise. Its button copies it.
 - Tabs for Overview, Reviews, Photos, Menu, Updates (the owner's posts) and About (description and
   attributes).
 - Reviews with reviewers' photos, a star breakdown, sorting and search. "Read all reviews" opens
@@ -104,6 +106,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   postal code or an address shows alone, as on Google's site.
 - Coordinates typed or pasted in the search box drop a pin, with a comma or a space between the
   two numbers.
+- A plus code in the search box drops a pin on its spot: a full code, a short code counted from the map or
+  from you, or a short code with a town after it ("G7V5+XR Davis").
 - Suggestions as you type, your own recent and saved places first. A row's arrow fills the box.
   A typed house address suggests the house near the map first, even where Google's autocomplete
   lists only houses of that number in other towns. A chain's branches near the map come before
