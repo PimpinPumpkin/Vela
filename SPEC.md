@@ -5739,7 +5739,11 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   and stop field are 16 dp (`TURN_CARD_GLYPH_DP`, 0.84 of the pill; `turnCardGlyphDp` tries another
   size over adb) with rings in those proportions on top, so the whole sign is about 20 dp, and the
   tile is as wide as the outlined stop sign, a light standing in its middle. The pill and name are
-  the plain bubble's: `#1A66D9`, white bold 13.5 dp, at most 12 em a line, 8 dp corners. The frame
+  the plain bubble's: `#1A66D9`, white bold 13.5 dp, at most 12 em a line, 8 dp corners. The whole
+  callout, name, sign, gaps and tail, is then drawn `TURN_CARD_SCALE` (1.3) times those sizes
+  (dial `turnCardScale`), so the light's housing is about 21 dp, Google's 57 px at density 2.625.
+  At 1 the sign was too small to read at a glance. The shadow's room and the tail tip's place do
+  not scale, so the layer's offsets still put the tip on the corner. The frame
   is white on a light map and `#E8F0FE` on a dark one, with Google's faint dark rim: a shadow of
   black at 50%, blurred 3 dp and 1.5 dp down (`TURN_CARD_SHADOW_DP`). Beside Google's frame the map
   is about 12% darker at the top and sides and 37% darker under it, fading out over about 13 px
@@ -12879,6 +12883,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `turnBansOff` | 0 | switch | adb-only | `VelaApp.kt` | keeps Google's turns where both open routers find them banned (`TurnBans`); read at launch |
 | `turnBanSpliceMaxM` | 1500 (`SPLICE_MAX_EXTRA_M`) | none | adb-only | `VelaApp.kt` | meters a way round may add before it replaces a banned turn; read at launch |
 | `turnCardGlyphDp` | 16 (`TURN_CARD_GLYPH_DP`) | 10 to 18 | adb-only | `VelaMapView.kt` | the light's housing or the stop sign's red field in the turn's street callout, dp, its white ring and outline on top; read when the callout is drawn |
+| `turnCardScale` | 1.3 (`TURN_CARD_SCALE`) | 0.8 to 1.8 | remote+adb | `VelaMapView.kt` | the size of the turn's street callout with a light or stop sign, name and sign included, against the plain blue bubble (4.9, Street callouts); read when the callout is drawn |
 | `turnDeclutter` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | 0 never hides layers in turns or gestures, for A/B; read once per drive |
 | `turnZoomMin` | 12 (`ZOOM_TURN_MIN`) | 8 to 15.5 | remote+adb | `NavFraming.kt` | floor of Zoom to the next turn when the user picked none; read every frame (4.7) |
 | `ukEnglish` | 1 | switch | remote+adb | `RegionRules.kt` | on a phone whose region is GB, English says yards and "a quarter of a mile", the card and the car show yards, and a numbered exit is said as its junction (4.6); 0 says feet and exits as in the US |

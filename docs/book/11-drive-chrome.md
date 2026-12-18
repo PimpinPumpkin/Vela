@@ -272,7 +272,9 @@ That bubble copies Google's layout: a white callout carries the tail, the sign s
 white tile at the tail's end, right over the corner it marks, and the blue pill with the name sits
 beside it. The proportions are Google's, measured on its own drive frames and applied to Vela's 19
 dp pill: the light's housing or the stop sign's red field 16 dp (0.84 of the pill), 3 dp from the
-callout's edge and 2 dp from the pill, with 2 dp of white around the pill. The sign is the map's
+callout's edge and 2 dp from the pill, with 2 dp of white around the pill. The whole callout, name
+included, is then drawn 1.3 times that size (`turnCardScale`), so the light's housing is about 21
+dp, as tall as Google's. The sign is the map's
 own art with Google's rings added: a white ring 0.09 of the housing or field, inside a near-black
 line around the light and a thin dark red one around the stop sign, so it reads against the white
 and the blue. The rings make the whole sign about 20 dp. The pill and the name are the plain
