@@ -10612,6 +10612,53 @@ reuses it.
   `LaunchedEffect` also runs on first composition, and a remounted sheet would replay a stale
   tick.
 
+#### Motion kit
+
+`ui/motion/VelaMotion` holds the durations and easings of every transition, and
+`ui/place/SheetTiming` the measured sheet numbers it refers to. A transition takes its numbers
+from here and from nowhere else. `SheetTransition`, the Settings pages, `NavigationChromeTransition`
+and the step list play them; `PageTransitions` is only the in-app switch (see below). Measured
+means read off a recording of Google Maps; the rest is Material 3 standard motion.
+
+| family | in | out | source |
+| --- | --- | --- | --- |
+| sheet rise and fall | 300 ms, emphasized decelerate (0.05, 0.7, 0.1, 1) | 180 ms, (0.05, 0.85, 0.95, 1) | measured, 90 fps recording of the place sheet's close |
+| full-screen page (`VelaPage`, `VelaPageHost`, the Settings pages from the map) | 300 ms, the sheet's rise curve, 8 percent of the screen height plus a fade from 0 | 180 ms, the sheet's fall curve, same travel, fade to 0 | derived from the sheet, unmeasured for pages |
+| switch between sibling pages (`sharedAxisX`) | 300 ms, 30 dp slide plus a fade that starts after the 90 ms out | 90 ms fade | standard shared axis |
+| fade through (content swapped in place) | 210 ms, after a 90 ms out, scale 0.92 to 1 | 90 ms | standard |
+| dialog | 150 ms, scale 0.92 to 1 | 75 ms | standard |
+| menu, from the anchor corner | 100 ms, scale 0.9 to 1 | 75 ms | popup enter and exit measured |
+| map chrome (buttons, chips, small cards) | 150 ms, scale 0.9 to 1 | 100 ms | standard |
+| chrome returning after a sheet closes | 300 ms | 100 ms | rough observation |
+
+- The layer-phase rule: a page, a chrome item or a bottom panel (`VelaPage`, `ChromeVisible`,
+  `rememberSheetSlide`) runs one 0..1 progress and reads it only in a `graphicsLayer` block, so its
+  content does not recompose per frame. `VelaPage` keeps its content composed, with the last lambda
+  it was given, until the fall ends and only then calls `onExitFinished`, so a page whose caller
+  cleared its state in the same tap does not blank mid-fall; touches are swallowed during the fall.
+  `VelaPageHost` runs the fall first and clears the caller's state after it. `ChromeKept` keeps
+  chrome composed while hidden at a 0 by 0 size, so showing it composes nothing from scratch.
+  `Modifier.pressFeedback` is the press look of a surface built on `detectTapGestures`: the
+  Material 3 ripple of a `.clickable`, with no second focus target and no semantics.
+- `SheetTransition` plays `sheetRise` and `sheetFall` (300 ms up, 180 ms down; the committed
+  back swipe falls over the same 180 ms), the Settings NavHost plays the page and `sharedAxisX`
+  rows (the map to a page and back, deeper and back, mirrored for right-to-left), the navigation
+  chrome swap plays `chromeAppear` and `chromeDisappear`, and the step list's rise and fall use the
+  sheet's. `PageTransitions` (pref `page_transitions`) stays the one in-app switch: off, each of
+  these is a cut.
+- Sheet motion ignores the system animator scale (`SheetMotion.Fixed` pins Compose's duration scale
+  at 1), because Google's does. Every kit animation is instant when the system "remove animations"
+  setting is on (`VelaMotion.animationsRemoved`).
+- A place sheet that closes over the bare map slides off the bottom in 180 ms. A results list that
+  stands alone closes in 0 to 33 ms, a place closing back to its list in 1 to 2 frames, and a results
+  row opening its place shows the place at its detent on the next frame (`SheetTiming.CLOSE_MS`,
+  `closeMs`, `HANDOFF_MS`). A place opened over a full-height results list rises in 160 ms and
+  drops in 120 ms while the list sinks 1.4 percent of the screen and returns dimmed (`LIST_OPEN_MS`,
+  `LIST_CLOSE_MS`, `LIST_DRIFT_FRACTION`, `LIST_DIM_ALPHA`).
+- A throw that carries a sheet to its detent settles in the finger's own speed, 2 x distance over
+  speed, held between 100 and 357 ms (`SheetTiming.settleMs`); a release within 24 dp of the detent
+  settles in 50 ms.
+
 ### 10.2 Chrome
 
 #### Layout rules
@@ -11262,17 +11309,18 @@ one destination per `SettingsSection`. `SettingsHub` holds the category rows and
 - `PageTransitions` (pref `page_transitions` in `vela_settings`, default on, Settings >
   Appearance) switches off every animation in this list. Back still works, and dragging and
   detent settling are unaffected.
-- Settings pages slide in over 250 ms while the outgoing page moves a quarter width. Back
-  reverses it, mirrored for RTL. Navigation Compose owns predictive back progress, completion and
-  cancellation.
+- Settings pages play the motion kit's page and sharedAxisX rows (SPEC 10.1, Motion kit): the map
+  to a page rises over 300 ms and falls over 180 ms, a move between pages slides 30 dp with a fade,
+  and Back reverses it, mirrored for RTL. Navigation Compose owns predictive back progress,
+  completion and cancellation.
 - `BottomOverlay.of` maps `MapUiState` to one stable key: `ARRIVAL`, `NAV_STOPS`, `STEPS`,
   `NAV_STOP_OFFER`, `NAV_CONTROLS`, `TRIP_EDITOR`, `DIRECTIONS`, `CLASSIC_DIRECTIONS`, `PLACE`,
   `SHAPES`, `RESULTS` or `NONE`. The three directions keys need `!navigating`, as the rest of
   the screen reads `directionsOpen`. With the offline area picker open (`areaPicking`) every
   key after `NAV_CONTROLS` is `NONE`: the sheet left open stays in the state and comes back when
   the picker closes. `SheetTransition` keeps the outgoing `MapUiState` snapshot
-  (`BottomOverlayFrame`) until its exit ends. Content slides up over 250 ms and down over 200 ms,
-  by its measured height. A detail fetch or a place change under the same key does not replay
+  (`BottomOverlayFrame`) until its exit ends. Content slides up over 300 ms and down over 180 ms
+  (`sheetRise` and `sheetFall`), by its measured height. A detail fetch or a place change under the same key does not replay
   the entrance.
 - `AnimatedContent` in both transitions is given the key alone (the overlay, or `navigating`),
   and `HeldSnapshots` keeps the last snapshot per key until that key's content has left. Given
@@ -12654,6 +12702,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gyroTraceAt` | unset | none | adb-only | `GyroTurn.kt` | the `elapsedRealtime` in ms at which the played trace's `t_ms` 0 falls; MockDrive sets it at a trip's first fix |
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
+| `highRefreshRate` | 1 | switch | remote+adb | `MainActivity.kt` | votes for the display's fastest same-resolution refresh mode (120 Hz etc.); 0 clears the vote so the system decides (13) |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
 | `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
@@ -12967,6 +13016,14 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   line. Pixel 4a, demo drive in Davis, status forced with `cmd thermalservice override-status 3`:
   59 to 29 fps, and MapLibre's GL thread from about 58 to 30 percent of a core. The trip file
   notes the cap (`map: capped at 30 fps, phone hot`) beside the `heat:` notes.
+- High refresh rate (`MainActivity.applyRefreshRate`, `DisplayRefresh`): votes for the display's
+  fastest mode at the current physical resolution (`preferredDisplayModeId` and
+  `preferredRefreshRate`, avoiding a resolution-switch flash). Without a window vote, a 120 Hz
+  panel often stays at 60 Hz because SurfaceFlinger paces the map's SurfaceView from the 60 Hz
+  cadence it already receives. MapLibre is already uncapped (`HeatCap.UNCAPPED`). The vote is
+  re-applied on resume and on configuration changes (folds, external displays), and cleared
+  (mode 0, rate 0) when dial `highRefreshRate` is 0 or while `HeatCap` caps a hot drive to
+  30 fps. Log tag `VelaHz`.
 - A map nothing of which can be seen is not capped: its loops write nothing to it, and a low cap
   holds the main thread each time the map's surface changes (section 4.7b, A hidden map).
 - `:app:generateBaselineProfile` (`baseline-profile.yml`) writes

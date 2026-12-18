@@ -2,9 +2,7 @@ package app.vela.ui.settings
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.tween
+import app.vela.ui.motion.VelaMotion
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +54,7 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
             ?.let { cameFrom = it }
     }
     val animated = app.vela.ui.PageTransitions.enabled.value
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     val direction = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
         androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
     val close: () -> Unit = { navController.popBackStack(MAP_ROUTE, false) }
@@ -64,17 +63,28 @@ fun SettingsScreen(vm: MapViewModel, navController: androidx.navigation.NavHostC
         navController = navController,
         startDestination = MAP_ROUTE,
         modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+        // Motion kit (SPEC 10.1): the map to a page and back is pageForward / pageBack (a rise and a fall); one page to
+        // another is sharedAxisX, deeper (forward) or back, mirrored for right-to-left layouts. Going deeper, the page
+        // left behind holds still under the incoming one; going back, the page underneath is already opaque: either way
+        // the transparent map destination never shows through the fades.
         enterTransition = {
-            if (animated) slideInHorizontally(tween(250)) { direction * it } else EnterTransition.None
+            when {
+                !animated -> EnterTransition.None
+                initialState.destination.route == MAP_ROUTE -> VelaMotion.pageIn
+                else -> VelaMotion.sharedAxisIn(true, direction * density)
+            }
         },
-        exitTransition = {
-            if (animated) slideOutHorizontally(tween(250)) { -direction * it / 4 } else ExitTransition.None
-        },
+        exitTransition = { ExitTransition.None },
         popEnterTransition = {
-            if (animated) slideInHorizontally(tween(250)) { -direction * it / 4 } else EnterTransition.None
+            if (animated && initialState.destination.route != MAP_ROUTE) VelaMotion.sharedAxisBackIn(direction * density)
+            else EnterTransition.None
         },
         popExitTransition = {
-            if (animated) slideOutHorizontally(tween(250)) { direction * it } else ExitTransition.None
+            when {
+                !animated -> ExitTransition.None
+                targetState.destination.route == MAP_ROUTE -> VelaMotion.pageOut
+                else -> VelaMotion.sharedAxisOut
+            }
         },
     ) {
         composable(MAP_ROUTE) { /* The persistent map is underneath this transparent destination. */ }

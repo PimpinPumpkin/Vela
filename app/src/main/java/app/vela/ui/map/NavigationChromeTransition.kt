@@ -3,12 +3,7 @@ package app.vela.ui.map
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,8 +18,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.vela.ui.HeldSnapshots
 import app.vela.ui.PageTransitions
+import app.vela.ui.motion.VelaMotion
 
-/** Animate chrome only; MapView and the guidance session remain live across mode changes. */
+/** Animate chrome only; MapView and the guidance session remain live across mode changes. The fades are the motion kit's chromeAppear and chromeDisappear. */
 @Composable
 internal fun NavigationChromeTransition(state: MapUiState, content: @Composable BoxScope.(MapUiState) -> Unit) {
     val motion = PageTransitions.enabled.value
@@ -38,8 +34,8 @@ internal fun NavigationChromeTransition(state: MapUiState, content: @Composable 
         targetState = navigating,
         modifier = Modifier.fillMaxSize(),
         transitionSpec = {
-            val enter = if (motion) fadeIn(tween(220)) + slideInVertically(tween(220)) { -it / 12 } else EnterTransition.None
-            val exit = if (motion) fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 12 } else ExitTransition.None
+            val enter = if (motion) VelaMotion.chromeAppear else EnterTransition.None
+            val exit = if (motion) VelaMotion.chromeDisappear else ExitTransition.None
             (enter togetherWith exit).using(sizeTransform = null)
         },
         label = "navigation chrome",

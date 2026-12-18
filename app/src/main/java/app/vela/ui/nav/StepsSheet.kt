@@ -172,11 +172,11 @@ fun StepsSheet(
     val navForm = header != null
     LaunchedEffect(Unit) {
         if (!navForm) {
-            enter.animateTo(0f, animationSpec = tween(if (motion) 260 else 0))
+            enter.animateTo(0f, animationSpec = tween(if (motion) app.vela.ui.motion.VelaMotion.SHEET_RISE_MS else 0, easing = app.vela.ui.motion.VelaMotion.SHEET_RISE_EASING))
         } else {
             val natural = snapshotFlow { listNaturalPx }.first { it > 0 }
             enterPx.snapTo((natural - enterFromPx).coerceAtLeast(0f))
-            enterPx.animateTo(0f, animationSpec = tween(if (motion) 240 else 0))
+            enterPx.animateTo(0f, animationSpec = tween(if (motion) app.vela.ui.motion.VelaMotion.SHEET_RISE_MS else 0, easing = app.vela.ui.motion.VelaMotion.SHEET_RISE_EASING))
         }
     }
     val density = LocalDensity.current
@@ -189,7 +189,7 @@ fun StepsSheet(
             closing = true
             scope.launch {
                 val target = if (navForm) listNaturalPx.toFloat() else sheetHeightPx.toFloat()
-                drag.animateTo(target, animationSpec = tween(if (motion) 220 else 0))
+                drag.animateTo(target, animationSpec = tween(if (motion) app.vela.ui.motion.VelaMotion.SHEET_FALL_MS else 0, easing = app.vela.ui.motion.VelaMotion.SHEET_FALL_EASING))
                 latestClose()
             }
         }
