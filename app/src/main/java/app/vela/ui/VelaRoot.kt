@@ -274,6 +274,8 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
         PlaceOverlays()
         // The glance screen of a turn wake (Settings > Navigation), over everything.
         app.vela.ui.nav.TurnGlance(vm)
+        // The power saving view of a drive (Settings > Navigation), over everything.
+        app.vela.ui.nav.PowerSavingView(vm)
     }
     }
 }

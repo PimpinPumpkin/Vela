@@ -396,6 +396,12 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
 Each of these passed its unit tests and has not been seen or heard on a phone where it matters.
 Each says what a check would look at. Take one off the list when it has been seen.
 
+#### Power saving view
+
+- The power saving view (SPEC 10.2, Power saving view): the screen lighting again right after the
+  power button on Android 14 to 16, the second press leaving it dark, the route drawing turning
+  with the road on a simulated drive, and the battery drain over an hour against the screen off.
+
 #### Steps and names
 
 - A road that bends into a new name with no other road there, or eases onto one with nothing
