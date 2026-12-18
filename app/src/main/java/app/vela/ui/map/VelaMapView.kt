@@ -3670,7 +3670,7 @@ fun VelaMapView(
         // Test dial `debug.vela.tune.puckGestureSwap 1`: swap to the map's own symbol while a
         // gesture moves the camera. Off: on a 4a the car vanished for several frames at each end
         // of a pinch, because the symbol is not on screen the frame the overlay is dropped.
-        val puckGestureSwap = app.vela.ui.AppTune.local("puckGestureSwap")?.let { it != 0.0 } ?: false
+        val puckGestureSwap = app.vela.ui.AppTune.local("puckGestureSwap")?.let { it != 0.0 } ?: true
         // Test dial `debug.vela.tune.turnDeclutter 0`: never hide layers in turns or gestures (A/B).
         val turnDeclutterTune = app.vela.ui.AppTune.local("turnDeclutter")?.let { it != 0.0 } ?: true
         val gestureDeclutterTune = app.vela.ui.AppTune.local("gestureDeclutter")?.let { it != 0.0 } ?: false
@@ -4655,6 +4655,8 @@ fun VelaMapView(
                 // (degrees; 90 turns it off), lodRadius, lodScale, lodShift, each held to a narrow
                 // range because MapLibre's native code takes them as they are.
                 runCatching {
+                    map.setPrefetchZoomDelta(1)
+                    map.setTileCacheEnabled(true)
                     map.setTileLodPitchThreshold(Math.toRadians(app.vela.ui.AppTune.value("lodPitch", TILE_LOD_PITCH_DEG).coerceIn(20.0, 90.0)))
                     map.setTileLodMinRadius(app.vela.ui.AppTune.value("lodRadius", TILE_LOD_RADIUS).coerceIn(0.5, 4.0))
                     map.setTileLodScale(app.vela.ui.AppTune.value("lodScale", TILE_LOD_SCALE).coerceIn(1.0, 10.0))
@@ -4970,7 +4972,7 @@ fun VelaMapView(
                 val turnEnded = booleanArrayOf(false)
                 map.addOnRotateListener(object : MapLibreMap.OnRotateListener {
                     override fun onRotateBegin(detector: org.maplibre.android.gestures.RotateGestureDetector) {
-                        if (!navModeHolder.value) userPan.value()
+                        userPan.value()
                     }
                     override fun onRotate(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
                     // Checked once the camera rests (the idle listener below), because the
@@ -7447,7 +7449,9 @@ PropertyFactory.iconPadding(2f),
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
-            ),
+            ).apply {
+                iconOpacityTransition = org.maplibre.android.style.layers.TransitionOptions(0, 0)
+            },
         )
         // The location dot on top — Google's location blue with a white ring.
         style.addLayer(

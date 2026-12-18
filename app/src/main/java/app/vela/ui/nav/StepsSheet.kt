@@ -208,20 +208,6 @@ fun StepsSheet(
     val cur = currentStep?.coerceIn(0, (maneuvers.size - 1).coerceAtLeast(0))
     val landIndex = cur ?: 0
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = landIndex)
-    // A trailing spacer (nav form only) sized so the landing row can sit at the top even when the
-    // rows still ahead are shorter than the list cap; without it the list clamps its scroll and
-    // opens showing passed steps. The well hides the spacer (it is sized out of the natural height),
-    // so the card still hugs the rows ahead. Starts at the full cap (no clamp on the first measure),
-    // then is set to exactly viewport - rowsAhead from that measure, so the list cannot scroll down
-    // into blank space.
-    val capPx = with(LocalDensity.current) { (maxListHeight ?: (LocalConfiguration.current.screenHeightDp * 0.5f).dp).toPx() }.roundToInt()
-    var tailPx by remember { mutableIntStateOf(-1) }
-    // Last known blank below the rows ahead (px), kept while the landing row is scrolled out of view.
-    val hiddenPx = remember { intArrayOf(0) }
-    // The driver passes a turn with the sheet open: if the list was resting on the old current step,
-    // follow to the new one (one frame later, once the tail spacer has grown to allow it). A list the
-    // user scrolled elsewhere is left alone. With a stops row this is a no-op: the row keeps its key
-    // and stays the first visible item as the passed step slides in above it.
     val prevLand = remember { intArrayOf(landIndex) }
     LaunchedEffect(landIndex) {
         val was = prevLand[0]
@@ -332,28 +318,12 @@ fun StepsSheet(
                         .then(
                             if (navForm) Modifier
                                 .clipToBounds()
+                                .onSizeChanged { sz ->
+                                    if (listNaturalPx == 0 && sz.height > 0) listNaturalPx = sz.height
+                                }
                                 .layout { measurable, constraints ->
                                     val p = measurable.measure(constraints)
-                                    // How much of the list is the hidden tail spacer: the viewport past
-                                    // the last real row, measured with the landing row at the top.
-                                    val info = listState.layoutInfo
-                                    val vis = info.visibleItemsInfo
-                                    val lastReal = info.totalItemsCount - 2
-                                    val landItem = vis.firstOrNull { it.index == landIndex }
-                                    val lastItem = vis.firstOrNull { it.index == lastReal }
-                                    val viewport = info.viewportEndOffset - info.viewportStartOffset
-                                    val rowsAhead: Int? = when {
-                                        landItem != null && lastItem != null -> lastItem.offset + lastItem.size - landItem.offset
-                                        landItem != null && landItem.offset <= 0 -> Int.MAX_VALUE
-                                        else -> null
-                                    }
-                                    if (rowsAhead != null) {
-                                        val t = (viewport - rowsAhead).coerceAtLeast(0)
-                                        if (t != tailPx) tailPx = t
-                                        hiddenPx[0] = t
-                                    }
-                                    val natural = p.height - hiddenPx[0].coerceIn(0, viewport)
-                                    if (natural != listNaturalPx) listNaturalPx = natural
+                                    val natural = p.height
                                     val h = (natural - drag.value - enterPx.value).roundToInt().coerceIn(0, natural)
                                     layout(p.width, h) { p.place(0, 0) }
                                 }
@@ -393,9 +363,6 @@ fun StepsSheet(
                     // Drive options under the stops row (issue #1121); Settings closes the list first.
                     if (navForm) item(key = "options") { DriveOptions(onSettings = dismiss) }
                     steps((cur ?: 0) until maneuvers.size)
-                    if (navForm) item(key = "tail") {
-                        Spacer(Modifier.height(with(LocalDensity.current) { (if (tailPx < 0) capPx else tailPx).toDp() }))
-                    }
                 }
             }
         }

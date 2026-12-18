@@ -4822,8 +4822,8 @@ values go into `mutableFloatStateOf` holders read in the draw phase.
   detached, projected through the live camera.
 - The overlay stays up while a gesture moves a detached camera, re-projected every frame. A
   swap to the map's own flat symbol for the gesture and `PUCK_GESTURE_SETTLE_MS` (180 ms)
-  after exists behind the test dial `puckGestureSwap`; it is off because the car vanishes for
-  several frames at each end of a pinch on a Pixel 4a (San Francisco fixture).
+  after is on by default (`puckGestureSwap`, with `iconOpacityTransition(0, 0)` on `ME_ARROW_LAYER`
+  so the hand-off does not fade out); setting dial `puckGestureSwap` to 0 restores the overlay during gestures.
 - The browse map uses the GeoJSON symbol.
 - The car, UFO, ship and duck are drawn at the heading and tilt rounded to `PuckMesh.STEP_DEG`
   (0.25 degrees): a following camera moves the heading relative to it by hundredths of a degree a
@@ -12744,7 +12744,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `poorStartOffM` | 40 (`PoorStart.OFF_M`) | 10 to 300 | remote+adb | `PoorStart.kt` | a good fix farther than this plus its own accuracy from the line plans a poor start again |
 | `poorStartWaitFixes` | 30 (`PoorStart.WAIT_FIXES`) | 5 to 300 | remote+adb | `PoorStart.kt` | fixes a poor start waits for a good one before its route speaks anyway |
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
-| `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
+| `puckGestureSwap` | 1 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `puckPassByHeading` | 1 | switch | remote+adb | `VelaMapView.kt` | a fix against the nearest pass of a street the route drives both ways is drawn on the pass that runs its way (4.7, the drawn arrow); 0 frees the arrow as for a wrong turn |
 | `puckPassTieM` | 8 (`PUCK_PASS_TIE_M`) | 0 to 30 | remote+adb | `VelaMapView.kt` | how much farther than the nearest point the pass that runs the car's way may be |
 | `quickZoomDeadDp` | 20 | 0 to 80 | remote+adb | `MapZoomGestures.kt` | drag in dp before the one-finger zoom starts |
