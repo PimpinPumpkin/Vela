@@ -31,8 +31,13 @@ object GoogleUsage {
 
     fun today(): String = LocalDate.now().toString()
 
-    fun record(kind: String, day: String = today()) {
+    /** Debug only (set by the app under `debug.vela.tune.googleReqLog 1`): each counted request's
+     *  kind and URL, so a device run can break a place open down request by request. Null in the field. */
+    @Volatile var trace: ((kind: String, url: String) -> Unit)? = null
+
+    fun record(kind: String, day: String = today(), url: String? = null) {
         days.getOrPut(day) { ConcurrentHashMap() }.getOrPut(kind) { AtomicInteger() }.incrementAndGet()
+        trace?.invoke(kind, url.orEmpty())
         onChange?.invoke()
     }
 
