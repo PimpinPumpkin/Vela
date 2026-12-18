@@ -258,6 +258,13 @@ object SearchActions {
     @Volatile var openNow: ((on: Boolean) -> Unit)? = null
 }
 
+/** The Home chip at the head of the map's category row: the action that opens the routes to
+ *  Home. Set by the view model; a holder, since MapScreen cannot take another argument (the
+ *  method size limit). */
+object HomeChip {
+    @Volatile var open: (() -> Unit)? = null
+}
+
 /** Settings > Search "Open now on by default" (#1027), default off. On, a search for a kind of
  *  place ([app.vela.core.search.SearchKind.isKindQuery]) is asked the way the results list's Open
  *  now chip asks it, and the list opens with the chip on. [soon] is "Include places opening soon",
