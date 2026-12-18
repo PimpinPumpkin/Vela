@@ -242,8 +242,12 @@ The main classes by package. Parentheses name a class inside the preceding file.
   `SimLocation`, `SmoothZoom`, `SpeechPreload`, `SpeedCamWarn`, `SpeedCams`, `SpeedDisplay`,
   `SpeedingAlert`, `SpokenDetail`, `SpokenRoadNames`, `StartView`, `TollWarning`, `Topography`, `Traffic`,
   `TransitLayer`, `TurnDeclutterPref`, `UiScale`, `Units`, `VoiceSearch`, `WhatsNew`.
-- `MemoryPressure`, `PipMode`, `ConstrainedNetwork` and `DriveAlerts` hold runtime state, not a
-  pref. `DriveAlerts` starts on first use (4.7, Alerts from the fixes).
+- `MemoryPressure`, `PipMode` and `DriveAlerts` hold runtime state, not a pref. `DriveAlerts`
+  starts on first use (4.7, Alerts from the fixes). `ConstrainedNetwork` reads the OS
+  constrained-link signal (`TRANSPORT_SATELLITE` / `!NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED`)
+  gated by Settings > Performance > "Conserve data on constrained networks"
+  (`constrained_network_save`, default on) so users on a carrier or VPN that falsely flags mobile
+  data as constrained can turn it off.
 - One view model. `MapViewModel` owns `MapUiState` and delegates navigation to `NavController`
   through `NavController.Host`. Nav code never reaches into the view model. Anything an
   init-time collector touches is declared above `init`: `viewModelScope` is `Main.immediate`,

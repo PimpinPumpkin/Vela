@@ -47,6 +47,13 @@ internal fun PerformanceSettingsScreen(onBack: () -> Unit) {
             hint = stringResource(R.string.settings_turn_declutter_hint),
         )
         GroupDivider()
+        ToggleRow(
+            label = stringResource(R.string.settings_constrained_network),
+            checked = app.vela.ui.ConstrainedNetwork.follow.value,
+            onCheckedChange = { app.vela.ui.ConstrainedNetwork.set(context, it) },
+            hint = stringResource(R.string.settings_constrained_network_hint),
+        )
+        GroupDivider()
         // Compatibility (TextureView) rendering - a hardware escape hatch (port of upstream
         // PimpinPumpkin/Vela 261156e2 + df2b8570). Writes the "texture_render" pref that
         // VelaMapView reads when it creates the map; needs an app restart to apply. Also flips

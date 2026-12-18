@@ -102,6 +102,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.MemoryPressure.init(this)
         app.vela.ui.SpeechPreload.init(this) // after MemoryPressure: its default reads the RAM tier
         app.vela.ui.FullPlaceLoad.init(this)
+        app.vela.ui.ConstrainedNetwork.init(this)
         // Google-host requests over Chrome's network stack (Cronet), built lazily on the first one.
         // Calibration `useCronet` 0, or an engine that fails to build, leaves them on OkHttp.
         // Before Cronet opens its cache: a due rotation deletes it (Settings > Privacy).

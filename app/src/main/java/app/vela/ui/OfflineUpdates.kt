@@ -72,7 +72,7 @@ object RegionUpdates {
             cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         }.getOrDefault(false)
         val saver = runCatching { cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED }.getOrDefault(false)
-        return allows(mode.value, meteredWifi.value, unmetered, wifi, saver, ConstrainedNetwork.isConstrained(cm))
+        return allows(mode.value, meteredWifi.value, unmetered, wifi, saver, ConstrainedNetwork.isEffective(cm))
     }
 
     /** What the last attempt did, for the Settings row and the diagnostics export. Kept in memory
