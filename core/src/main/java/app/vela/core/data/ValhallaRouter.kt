@@ -104,6 +104,37 @@ object ValhallaRouter {
         return emptyList()
     }
 
+    /** True when a DRIVE plan ended with fewer than two routes, so the open Valhalla is
+     *  asked for driving alternates. Never for a reroute ([urgent]), a trip with stops, or an
+     *  avoid (Valhalla would not honor it, so an alternate could cross a toll the user refused). */
+    fun wantsDriveAlternates(mode: app.vela.core.model.TravelMode, offered: Int, hasStops: Boolean, avoidWanted: Boolean, urgent: Boolean): Boolean =
+        mode == app.vela.core.model.TravelMode.DRIVE && offered == 1 && !hasStops && !avoidWanted && !urgent
+
+    internal fun driveBody(origin: LatLng, destination: LatLng): String = buildJsonObject {
+        putJsonArray("locations") {
+            add(buildJsonObject { put("lat", origin.lat); put("lon", origin.lng) })
+            add(buildJsonObject { put("lat", destination.lat); put("lon", destination.lng) })
+        }
+        put("costing", "auto")
+        put("units", "kilometers")
+        put("alternates", 2)
+    }.toString()
+
+    /** Driving routes (the main trip, then up to two alternates) for a trip whose other routers
+     *  offered one route. One request, no retry, bounded by [timeoutMs], the honest Vela UA. Empty on
+     *  any failure; the caller dedupes against the routes it already has. */
+    fun driveAlternates(http: OkHttpClient, origin: LatLng, destination: LatLng, timeoutMs: Long = 3_000): List<Route> {
+        val req = Request.Builder()
+            .url(at("route"))
+            .header("User-Agent", VelaConfig.VELA_UA)
+            .post(driveBody(origin, destination).toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        val client = http.newBuilder().callTimeout(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        return try {
+            client.newCall(req).execute().use { resp -> if (resp.isSuccessful) parse(resp.body?.string().orEmpty()) else emptyList() }
+        } catch (e: Exception) { emptyList() }
+    }
+
     /**
      * A car route from this service, for the trip the open router answered with a drive through
      * a farm track ([throughTrackM]). OSRM's car profile takes an unsigned track as a slow road;
@@ -943,7 +974,9 @@ object ValhallaRouter {
         // and the summary separately, and NavEngine locates maneuvers by a prefix sum of steps,
         // so the route's length must be the one the steps tile (a few meters apart otherwise).
         val dist = maneuvers.sumOf { it.distanceMeters }
-        val dur = maneuvers.sumOf { it.durationSeconds }
+        // Summed BEFORE consolidateExits: it folds a ramp's follow-up steps into the ramp by distance
+        // only, so the folded steps' time would vanish.
+        val dur = folded.sumOf { it.durationSeconds }
         return Route(
             source = app.vela.core.model.RouteSource.VALHALLA,
             polyline = polyline,
