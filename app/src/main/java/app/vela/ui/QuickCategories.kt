@@ -43,7 +43,7 @@ object QuickCategories {
     fun catalog(): List<Chip> = listOfNotNull(
         Chip(R.string.cat_restaurants, "Restaurants", Sym.Restaurant),
         Chip(R.string.cat_coffee, "Coffee", Sym.LocalCafe),
-        Chip(R.string.cat_gas, CategoryQuery.fuel(), Sym.LocalGasStation, key = FUEL_KEY),
+        Chip(CategoryQuery.fuelLabel(), CategoryQuery.fuel(), Sym.LocalGasStation, key = FUEL_KEY),
         Chip(R.string.cat_groceries, "Grocery store", Sym.LocalGroceryStore, key = GROCERIES_KEY),
         Chip(R.string.cat_things_to_do, "Things to do", Sym.Attractions),
         Chip(R.string.cat_hotels, "Hotels", Sym.Hotel),
@@ -76,8 +76,8 @@ object QuickCategories {
     /** The same list for a drive in progress: fuel and charging lead, since those are what a
      *  driver stops for; the rest keep their order. */
     fun forDrive(): List<Chip> = all().let { list ->
-        val first = setOf(R.string.cat_gas, R.string.cat_ev)
-        list.filter { it.label in first } + list.filter { it.label !in first }
+        fun leads(c: Chip) = c.key == FUEL_KEY || c.label == R.string.cat_ev
+        list.filter(::leads) + list.filterNot(::leads)
     }
 
     /** Moves the chip [key] by [delta] rows in the user's order (the settings page's handle). */

@@ -1374,6 +1374,10 @@ class MapViewModel @Inject constructor(
                         startHold = it.startHold && !awaited,
                     )
                 }
+                // The units default follows the country the user is in, not the phone locale (a
+                // US-locale phone in a Canadian city reads metric). An explicit Settings > Units choice
+                // always wins; without one each fix moves the default. No fix yet: init's system-region default.
+                app.vela.ui.Units.applyLocation(appContext, here.lat, here.lng)
                 restartStaleTimer()
                 // Advance transit step-by-step guidance when we reach the current leg's end (no-op off transit).
                 maybeAdvanceTransitNav(here)
