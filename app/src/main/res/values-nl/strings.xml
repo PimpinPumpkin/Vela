@@ -1791,4 +1791,13 @@
     <string name="car_all_time_row_title">Altijd locatie</string>
     <string name="car_all_time_row_body">Nodig bij vergrendelde telefoon</string>
     <string name="car_all_time_row_toast">Kies \"Altijd toestaan\" op uw telefoon</string>
+    <string name="car_screen_group">Autoscherm</string>
+    <string name="car_home_unset">Stel Thuis eerst in op de telefoon</string>
+    <string name="car_work_unset">Stel Werk eerst in op de telefoon</string>
+    <string name="settings_takeout_notice">plaatsen voor %1$s</string>
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Importeren gestopt. %1$d plaats behouden in %2$s.</item>
+        <item quantity="many">import arrêté. %1$d lieux conservé en %2$s.</item>
+        <item quantity="other">Importeren gestopt. %1$d plaatsen behouden in %2$s.</item>
+    </plurals>
 </resources>
