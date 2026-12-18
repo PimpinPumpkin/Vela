@@ -26,6 +26,10 @@ source "$ROOT/scripts/bake-lib.sh"
 
 # The pinned bake tool (OsmAndMapCreator) lives on the obf-tools release - forks fall back upstream.
 bake_mapcreator "$WORK"
+# MapCreator fails to resolve a long road during HH preparation in the antimeridian extract.
+if [[ "$ID" == "new-zealand" && "${VELA_OBF_HH:-1}" == "1" ]]; then
+  python3 "$ROOT/scripts/patch-mapcreator-nz-hh.py" "$WORK/mapcreator"
+fi
 
 bash "$ROOT/scripts/fetch-pbf.sh" "$PBF_URL" "$WORK/region.osm.pbf"
 
@@ -133,6 +137,12 @@ if [[ "${VELA_OBF_HH:-1}" == "1" ]]; then
   else
     echo "::warning::$ID: highway hierarchy step failed (exit $HRC), shipping without it"; tail -20 "$WORK/hh.log"
   fi
+fi
+
+# A failed HH bake must not replace the NZ routing file with a slower one.
+if [[ "$ID" == "new-zealand" && "${VELA_OBF_HH:-1}" == "1" && "$HH" != true ]]; then
+  echo "::error::$ID: highway hierarchy preparation failed; leaving the previous asset untouched"
+  exit 1
 fi
 
 SIZE=$(bake_mib "$WORK/$ID.obf")
