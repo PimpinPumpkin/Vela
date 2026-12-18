@@ -9971,8 +9971,11 @@ OpenStreetMap's own station objects decide.
   trip's own points (start, stops, destination). With the Google-style picker on, the transit
   tab keeps the classic body under the picker's header.
 - The preview draws a ride along its real path where one is known, else straight lines through
-  its stops. Paths are looked up when a trip is expanded (at most five rides, never offline or on
-  a constrained link) and held in `ui/map/TransitShapes`. `Transitous.legShape` takes the open
+  its stops, and a walk along the open router's foot route between its two ends, else a straight
+  line. Paths are looked up when a trip is expanded (the walks first, at most four of 40 m or more,
+  then at most five rides; never offline or on a constrained link) and held in
+  `ui/map/TransitShapes`. A walk's path starts and ends at the leg's own ends (the trip's start or
+  end, or the stop), joined to where the router's line begins and ends. `Transitous.legShape` takes the open
   planner's leg geometry for a ride whose two ends are within 300 m of the stops, and sends no
   `maxTransfers`: the public instance answers nothing with `maxTransfers=0`. A path with no more
   points than the leg's stops plus one, or longer than `LEG_SHAPE_MAX_RATIO` (4) times the

@@ -43,6 +43,7 @@ station where the bike is taken. Tap one to draw it on the map, and Start guides
 | Stop list of a run | Transitous | a matching ride from transit directions |
 | Transit directions | Google's directions page | the Transitous planner |
 | Path of a ride on the map | the Transitous planner | a road route through the stops (bus), straight lines (rail) |
+| Path of a walk on the map | the open router's foot route | a straight line |
 | Colored rail lines | Transitous | the basemap's plain rail highlight |
 | Bike-share stations | Transitous, from the operators' GBFS feeds | none |
 | Bike-share trips | the Transitous planner, on the same feeds | none |
@@ -528,6 +529,12 @@ link:
    spread evenly with both ends kept, refused when it is more than 1.8 times the stops'
    straight-line chain plus 300 m, which is what a stop placed across a barrier produces.
 3. Rail with no published path keeps its straight lines.
+
+Walks are looked up first, before the rides: at most 4 (`TRANSIT_WALK_SHAPE_MAX_LEGS`) of 40 m or
+more, each the open router's foot route between the walk's two ends. The router starts on the
+nearest path, so the drawn line runs from the leg's own end (the trip's start, or the stop) to the
+router's line and back out at the other end. A walk the router has no route for keeps its straight
+line.
 
 `TransitShapes` holds the paths by step object, because swapping in a copied itinerary would
 collapse its row.

@@ -8312,21 +8312,44 @@ class MapViewModel @Inject constructor(
 
     private var transitShapeJob: Job? = null
 
-    /** Look up the real path of each ride in the previewed trip (issue #677): one request per
-     *  ride to the open transit planner, one after another, at most [TRANSIT_SHAPE_MAX_LEGS].
+    /** Look up the real path of each leg in the previewed trip: a walk's from the open router's
+     *  foot routes (issue #1200), at most [TRANSIT_WALK_SHAPE_MAX_LEGS], then each ride's from the
+     *  open transit planner (issue #677), one request per ride, at most [TRANSIT_SHAPE_MAX_LEGS].
      *  The trip is already drawn with straight lines; each path replaces its line as it lands.
-     *  Skipped on a constrained link and offline; a ride with no path found keeps its lines. */
+     *  Skipped on a constrained link and offline; a leg with no path found keeps its line. */
     private fun shapeTransitLegs(itin: TransitItinerary) {
         transitShapeJob?.cancel()
         if (offlineNow() || _state.value.lowData) return
+        val walks = itin.steps.filter {
+            val a = it.walkFrom; val b = it.walkTo
+            it.mode == app.vela.core.model.TransitMode.WALK && a != null && b != null &&
+                a.distanceTo(b) >= TRANSIT_WALK_SHAPE_MIN_M && app.vela.ui.map.TransitShapes.of(it) == null
+        }.take(TRANSIT_WALK_SHAPE_MAX_LEGS)
         // A bike-share leg comes with its own path, and the planner has no "ride" of it to look up.
         val rides = itin.steps.filter {
             it.mode != app.vela.core.model.TransitMode.WALK && it.mode != app.vela.core.model.TransitMode.BIKE_SHARE &&
                 app.vela.ui.map.TransitShapes.of(it) == null
         }
             .take(TRANSIT_SHAPE_MAX_LEGS)
-        if (rides.isEmpty()) return
+        if (walks.isEmpty() && rides.isEmpty()) return
         transitShapeJob = viewModelScope.launch {
+            var walked = 0
+            for (s in walks) {
+                val a = s.walkFrom ?: continue
+                val b = s.walkTo ?: continue
+                val path = withContext(Dispatchers.IO) {
+                    runCatching {
+                        app.vela.core.data.RouteGeometry.route(http, a, b, TravelMode.WALK, tries = 1, callTimeoutMs = 8_000L)
+                            .firstOrNull()?.polyline?.takeIf { it.size >= 2 }
+                    }.getOrNull()
+                } ?: continue
+                // The router starts and ends on the nearest path: the line still reaches the leg's
+                // own ends, the trip's start or the stop.
+                app.vela.ui.map.TransitShapes.put(s, listOf(a) + path + listOf(b))
+                walked++
+            }
+            if (walks.isNotEmpty()) android.util.Log.i("VelaTransit", "walk paths: $walked of ${walks.size}")
+            if (rides.isEmpty()) return@launch
             var found = 0
             for (s in rides) {
                 val a = s.boardStop?.location ?: continue
@@ -8496,6 +8519,10 @@ class MapViewModel @Inject constructor(
 
     private val TRANSIT_ROAD_MAX_STOPS = 20
     private val TRANSIT_SHAPE_MAX_LEGS = 5
+    private val TRANSIT_WALK_SHAPE_MAX_LEGS = 4
+    /** A walk shorter than this (a stop across the street, a transfer on one platform) keeps its
+     *  straight line. */
+    private val TRANSIT_WALK_SHAPE_MIN_M = 40.0
     private val TRANSIT_ARM_M = 90.0 // must have been at least this far from the leg end to arm
 
     /** Begin guiding through [itin] leg by leg. Speaks the first instruction; GPS auto-advances. */
