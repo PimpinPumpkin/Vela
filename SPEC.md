@@ -5666,6 +5666,11 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 
 - The pass runs once per 400 m of progress or when the upcoming turn targets change, never on a
   short timer. A quantum is marked done only once something was placed.
+- The road being driven is never called out: the pass leaves out every road and route number the
+  steps up to the current one entered, with the names each takes along its step without a turn
+  (`Maneuver.renames`), and the street of the blue turn callout (`navLabelExcludeOf`). Names are
+  compared in their short form, lowercased (`xlabelKey`, `RoadNameShort.compareForm`), so the
+  route's "5th St SE" leaves out the map's "5th Street Southeast".
 - Per crossing street: where it meets the route window (first proper crossing, else a
   T-junction end within 25 m, 60 m for a next-turn target), then `NAV_XLABEL_OFFSET_M` (35 m)
   up the street, on a ladder of offsets on both sides, the first with clearance. Points carry a

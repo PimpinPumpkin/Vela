@@ -1685,9 +1685,15 @@ fun VelaMapView(
             val out = LinkedHashMap<String, Feature>()
             val keep = keptPicks
             val picks = HashMap<String, XLabelPick>()
+            // Matched as one street however it is spelled: the route's "W Covell Blvd" is the map's
+            // "West Covell Boulevard" (xlabelKey).
+            val excludeKeys = exclude.mapTo(HashSet(), ::xlabelKey)
+            val upcomingKeys = upcoming.mapTo(HashSet(), ::xlabelKey)
             for (f in feats) {
                 val name = runCatching { f.getStringProperty("name") }.getOrNull() ?: continue
-                if (name.isBlank() || name in out || name in exclude) continue
+                if (name.isBlank() || name in out) continue
+                val key = xlabelKey(name)
+                if (key in excludeKeys) continue
                 val ref = runCatching { f.getStringProperty("ref") }.getOrNull()
                 if (ref != null && ref in exclude) continue
                 val cls = runCatching { f.getStringProperty("class") }.getOrNull() ?: continue
@@ -1705,7 +1711,7 @@ fun VelaMapView(
                 // Proper crossings OR a T-junction endpoint on the route (arterials
                 // are T-heavy); a next-turn target gets a wider touch radius because
                 // it meets the route at a shared vertex the crossing test can miss.
-                val touch = if (name in upcoming) 60.0 else 25.0
+                val touch = if (key in upcomingKeys) 60.0 else 25.0
                 val pick = lines.firstNotNullOfOrNull { pts ->
                     crossLabelPoint(pts.map { it.longitude() to it.latitude() }, window, touch, avoidHere, scale, keep[name])
                 } ?: continue
@@ -7892,6 +7898,10 @@ private val NAV_LABEL_PASS_PROBE: Boolean by lazy {
 }
 private val NAV_LABEL_MAJOR_CLASSES = arrayOf("motorway", "trunk", "primary", "secondary")
 private val NAV_LABEL_SLOW_CLASSES = arrayOf("tertiary", "minor")
+
+/** A street name folded so two spellings of one street match: street and direction words short,
+ *  lowercased (`RoadNameShort.compareForm`). */
+internal fun xlabelKey(name: String): String = app.vela.core.util.RoadNameShort.compareForm(name).lowercase()
 
 /** Where [line] meets the route [window] (the first proper crossing in route order, else a
  *  T-junction endpoint within [touchM]), moved along the street by a rung of [NAV_XLABEL_OFFSETS] x

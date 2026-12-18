@@ -251,6 +251,17 @@ private val TURN_CALLOUT_TYPES = setOf(
     app.vela.core.model.ManeuverType.EXIT_ROUNDABOUT,
 )
 
+/** The roads the white street callouts leave out: every road the steps up to [step] entered, with
+ *  the names each takes along the way without a turn (its renames, where the pill under the arrow
+ *  reads its name), their route numbers bare and whole, and [turnRoad], which has its blue bubble.
+ *  Without the renames the road being driven was called out in front of the car under the name it
+ *  took partway along a step. */
+internal fun navLabelExcludeOf(maneuvers: List<app.vela.core.model.Maneuver>?, step: Int, turnRoad: String?): List<String> =
+    (maneuvers.orEmpty().take(step.coerceAtLeast(0)).flatMap { m ->
+        fun names(road: String?, ref: String?) = listOfNotNull(road, ref, ref?.filter { it.isDigit() })
+        names(m.road, m.ref) + m.renames.flatMap { names(it.road, it.ref) }
+    } + listOfNotNull(turnRoad)).filter { it.isNotBlank() }.distinct()
+
 /** The street a turn maneuver enters, named the way the bubble shows it, or null when the
  *  maneuver is not a turn or names no street. */
 private fun turnCalloutRoadOf(m: app.vela.core.model.Maneuver?): String? =
@@ -3732,13 +3743,7 @@ private fun MapSurface(
         if (!state.navigating) null else turnCalloutRoadOf(state.activeRoute?.maneuvers?.getOrNull(state.nav.stepIndex))
     }
     val navLabelExclude = remember(state.activeRoute, state.navigating, state.nav.stepIndex) {
-        if (!state.navigating) emptyList() else (state.activeRoute?.maneuvers
-            ?.take(state.nav.stepIndex.coerceAtLeast(0))
-            ?.flatMap { m ->
-                val refDigits = m.ref?.filter { it.isDigit() }
-                listOfNotNull(m.road, m.ref, refDigits)
-            }.orEmpty() + listOfNotNull(turnCalloutRoad))
-            .filter { it.isNotBlank() }.distinct()
+        if (!state.navigating) emptyList() else navLabelExcludeOf(state.activeRoute?.maneuvers, state.nav.stepIndex, turnCalloutRoad)
     }
     // The next two maneuvers' target roads are force-INCLUDED in the label pass: a turn target
     // often meets the route at a shared junction vertex, which a proper-crossing test can miss.

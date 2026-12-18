@@ -216,7 +216,8 @@ real turn and the pill takes the new name, as Google's "Stay on CA-1 N" does.
 A pass reads the loaded road names and keeps the streets that meet the route from 200 m behind to
 2,200 m ahead: those that cross it and those that end within 25 m of it, since most side streets
 end at an arterial. A street one of the next two turns enters may end up to 60 m from the line. The road you are on is left out per step, so the road you turn onto next is
-still named.
+still named. Left out means every name the steps so far entered, the names a road takes partway
+along a step included, matched however each is spelled ("5th St SE" is "5th Street Southeast").
 
 The pass runs once per 400 m of progress, or when the next two turns change. Each run pulls every
 loaded road name onto the main thread, so it never runs on a short timer, and never below zoom
