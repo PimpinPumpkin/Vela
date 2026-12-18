@@ -158,6 +158,25 @@ With a stop ahead the figures are the stop's, a third line names it ("To Target"
 when long) and a fourth has the whole trip ("Trip 12 min · 6:12 PM"); the stops row at
 the top of the step list has the trip in full ([chapter 4](04-navigation.md)).
 
+### Media controls
+
+"Media controls during a drive" (Settings > Navigation, off by default) puts a card above the bar
+with what another app is playing: the cover, the title and the artist, and its buttons. It is the
+player the phone's own media controls show, read the same way, from the app's media session, so
+it needs no code for any one app. Android hands those sessions only to an app with notification
+access, so turning the switch on opens that page in Android's settings. Vela registers a
+notification listener for the access and reads no notification with it.
+
+The strip follows the player that is playing, else the first paused one that names a track, so
+starting a second app moves the strip to it. Play or pause is always there; previous, next and
+speed show only when the player says it takes them. Many music players take no speed change, and
+then the speed button is not shown. The speed button steps through 1, 1.25, 1.5, 1.75 and 2 times.
+A tap on the title opens the player.
+
+The card sits inside the bar's measured box, so the drive buttons, the speed box and the camera
+treat it as part of the bar. With the switch off, the listener asks Android to unbind it, so Vela
+is not kept running for it. The rules are in SPEC 10.2, Drive chrome.
+
 ### The buttons and the road name
 
 The right edge has 56 dp buttons for the route overview, mute and search along the route, in the
