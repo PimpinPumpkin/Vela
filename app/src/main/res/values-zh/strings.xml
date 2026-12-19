@@ -1393,4 +1393,13 @@
     <string name="trip_shortcut_unsupported">此主屏幕不支持固定快捷方式</string>
     <string name="trip_shortcut_themed">匹配主题图标</string>
     <string name="settings_places_source_note">无论选择哪一项，搜索或点按某个地点时，营业时间、评价和照片仍来自 Google。</string>
+    <string name="settings_directions_language">导航语言</string>
+    <string name="settings_directions_same_as_app">跟随应用语言</string>
+    <string name="settings_directions_language_hint">导航提示的显示与播报均使用此语言。请在语音库中下载匹配的语音。</string>
+    <string name="settings_lock_screen_nav">锁屏显示导航</string>
+    <string name="settings_lock_screen_nav_hint">按电源键唤醒后直接显示导航，而非锁屏界面。系统设置中仍会提示解锁。</string>
+    <string name="settings_wake_for_turns">每次转向时唤醒屏幕</string>
+    <string name="settings_wake_for_turns_hint">导航过程中若屏幕关闭，临近转向时，下一个转向提示会以黑底大字号显示。轻触屏幕或按电源键即可返回地图。</string>
+    <string name="settings_bike_share_layer">公共自行车站点</string>
+    <string name="settings_bike_share_layer_hint">从街道缩放级别开始显示公共自行车站点及可用车辆数，数据来自 Transitous 开放服务。点击站点可查看空闲车桩。Vela 打开期间，数据每分钟刷新一次。</string>
 </resources>
