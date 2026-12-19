@@ -84,6 +84,12 @@ internal fun NavigationSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
                 onCheckedChange = { app.vela.ui.LockScreenNav.setWake(context, it) },
                 hint = stringResource(R.string.settings_wake_for_turns_hint),
             )
+            ToggleRow(
+                label = stringResource(R.string.settings_power_saving_view),
+                checked = app.vela.ui.LockScreenNav.saver.value,
+                onCheckedChange = { app.vela.ui.LockScreenNav.setSaver(context, it) },
+                hint = stringResource(R.string.settings_power_saving_view_hint),
+            )
         }
 
         // Which route chooser Directions opens. The Google-style picker graduated from an

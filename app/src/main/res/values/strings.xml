@@ -90,6 +90,8 @@
     <string name="settings_lock_screen_nav">Show the drive on the lock screen</string>
     <string name="settings_lock_screen_nav_hint">The power button wakes the phone to the route instead of the lock screen. Settings still asks you to unlock.</string>
     <string name="settings_wake_for_turns">Wake the screen before each turn</string>
+    <string name="settings_power_saving_view">Power saving view</string>
+    <string name="settings_power_saving_view_hint">The power button during a drive shows the route on black with the next turn and the arrival time, which costs an OLED screen very little. Press it again to turn the screen off. A tap brings back the map.</string>
     <string name="settings_wake_for_turns_hint">With the screen off during a drive, the next turn shows in large type on black as it comes near. A tap or the power button brings back the map.</string>
     <string name="map_voice_downloading">Downloading Vela Voice · %1$d%%</string>
     <string name="map_voice_installing">Installing Vela Voice…</string>

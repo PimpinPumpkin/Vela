@@ -23,16 +23,85 @@ import androidx.compose.runtime.mutableStateOf
  * phone's own timeout, as OsmAnd's "Turn screen on" does. A screen lit that way shows the glance
  * screen ([glance], `nav/TurnGlance`) until a touch, a key or the power button brings back the
  * whole drive, as Apple Maps does. Not on foot (a phone in a pocket) or with a car screen up.
+ *
+ * "Power saving view" ([saver], off by default, shown under [on]): the power button during a drive
+ * lights the screen again at once with the power saving view ([saving], `nav/PowerSavingView`), a
+ * black screen with the turn, a line drawing of the route and the arrival time, as Google Maps
+ * does on a Pixel 10. A second press while it is up lets the screen go dark, and turn wakes go on
+ * as before. A touch or a key brings back the whole drive ([userActive]).
  */
 object LockScreenNav {
     val on = mutableStateOf(true)
     val wake = mutableStateOf(true)
     /** The screen is lit by a turn wake and nobody has touched it: `nav/TurnGlance` shows. */
     val glance = mutableStateOf(false)
+    val saver = mutableStateOf(false)
+    /** The power saving view is up: `nav/PowerSavingView` shows. */
+    val saving = mutableStateOf(false)
 
     fun init(context: Context) {
         on.value = prefs(context).getBoolean(KEY, true)
         wake.value = prefs(context).getBoolean(WAKE_KEY, true)
+        saver.value = prefs(context).getBoolean(SAVER_KEY, false)
+    }
+
+    fun setSaver(context: Context, value: Boolean) {
+        saver.value = value
+        prefs(context).edit().putBoolean(SAVER_KEY, value).apply()
+    }
+
+    private var savingSinceMs = 0L
+    private var savedRate = 0f
+
+    /**
+     * The screen went off while [driving]. With [saver] on and the view down, the screen lights
+     * again at once with the power saving view. With the view up for longer than [OWN_WAKE_MS],
+     * this was the second press: the view comes down and the screen stays dark.
+     */
+    fun screenOff(activity: Activity, driving: Boolean) {
+        if (saving.value) {
+            if (SystemClock.elapsedRealtime() - savingSinceMs > OWN_WAKE_MS) endSaving(activity)
+            return
+        }
+        if (!driving || !saver.value || !on.value || app.vela.car.CarBridge.live) return
+        val pm = activity.getSystemService(PowerManager::class.java) ?: return
+        glance.value = false
+        saving.value = true
+        savingSinceMs = SystemClock.elapsedRealtime()
+        wokeAtMs = savingSinceMs
+        wokenStep = -1
+        main.removeCallbacks(release)
+        lock?.let { if (it.isHeld) it.release() }
+        // The window's keep-awake flag holds the screen on once it is lit; the wake lock only
+        // lights it, and lets go after OWN_WAKE_MS.
+        keepOnCleared = false
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        lowestRate(activity)
+        @Suppress("DEPRECATION")
+        lock = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "vela:saving")
+            .apply { setReferenceCounted(false); acquire(OWN_WAKE_MS) }
+    }
+
+    /** The power saving view comes down: the display's own refresh rate comes back. */
+    fun endSaving(activity: Activity) {
+        if (!saving.value) return
+        saving.value = false
+        val w = activity.window
+        w.attributes = w.attributes.apply { preferredRefreshRate = savedRate }
+    }
+
+    /** The display's lowest refresh rate at its current size while the view is up: a still black
+     *  screen gains nothing from 90 or 120 Hz. */
+    private fun lowestRate(activity: Activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val display = activity.display ?: return
+        val mode = display.mode
+        val low = display.supportedModes
+            .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
+            .minOfOrNull { it.refreshRate } ?: return
+        val w = activity.window
+        savedRate = w.attributes.preferredRefreshRate
+        w.attributes = w.attributes.apply { preferredRefreshRate = low }
     }
 
     fun setWake(context: Context, value: Boolean) {
@@ -96,6 +165,7 @@ object LockScreenNav {
     fun userActive(activity: Activity, driving: Boolean, screenOn: Boolean = false) {
         if (screenOn && SystemClock.elapsedRealtime() - wokeAtMs < OWN_WAKE_MS) return
         glance.value = false
+        endSaving(activity)
         if (!keepOnCleared) return
         keepOnCleared = false
         if (driving) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -107,6 +177,7 @@ object LockScreenNav {
     /** The drive ended or paused: no flag to give back, and nothing left lit. */
     fun driveStopped() {
         glance.value = false
+        saving.value = false
         keepOnCleared = false
         wokenStep = -1
         main.removeCallbacks(release)
@@ -144,6 +215,7 @@ object LockScreenNav {
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "nav_on_lock_screen"
     private const val WAKE_KEY = "nav_wake_for_turns"
+    private const val SAVER_KEY = "nav_power_saving_view"
 
     /** The screen lights this long before a turn at the route's pace (a city turn about 300 m
      *  out, a freeway exit about 750 m), within [WAKE_MIN_M] and [WAKE_MAX_M]. */
