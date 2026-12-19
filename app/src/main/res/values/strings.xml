@@ -591,6 +591,7 @@
     <string name="place_mode_walk">Walk</string>
     <string name="place_mode_bike">Bike</string>
     <string name="place_finding_route">Finding the best route…</string>
+    <string name="place_route_none_offline">You\'re offline. The route loads when the connection is back; tap the mode to try again.</string>
     <string name="place_start">Start</string>
     <string name="place_steps">Steps</string>
     <string name="place_search_along_route">Search along route</string>
