@@ -630,6 +630,11 @@ a dial (`startJoin`, `startJoinM`, `startJoinS`, `startJoinAwayM`, `startJoinMps
 `startJoinGainM`, `startJoinFarGainM`, `startJoinAccM`, `startJoinFirstFixes`,
 `startJoinWrongFixes`, `startJoinWrongDeg`).
 
+A re-check that lands while the car is still on its way out, 40 m or more from where it started,
+brings a route from where the car really is. If it is back on the same roads within 500 m it takes
+the place of the first one without a word (`startRecheck`), so a car that leaves by another exit
+gets that exit's turn instead of the one it did not take.
+
 A route planned with no GPS, from a network fix wider than 100 m or a gray dot, starts where that
 fix put the car, and in a parking garage that can be a street away (`PoorStart`). Such a drive
 says nothing, not even its opener, until a fix of 25 m or better places the car; the card shows

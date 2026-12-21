@@ -2637,16 +2637,16 @@ object RouteGeometry {
 
     /** True when [candidate] runs on [current]'s roads all the way: every point read along it
      *  (every [STEP_M] or more, at most [SAME_ROAD_SAMPLES] of them, past its first
-     *  [SAME_ROAD_SKIP_M]) lies within [tolM] of [current]'s line. [divergent]'s five samples at
+     *  [skipM]) lies within [tolM] of [current]'s line. [divergent]'s five samples at
      *  250 m cannot tell a parallel street from the same road; this can. */
-    internal fun sameRoad(current: List<LatLng>, candidate: List<LatLng>, tolM: Double = SAME_ROAD_TOL_M): Boolean {
+    internal fun sameRoad(current: List<LatLng>, candidate: List<LatLng>, tolM: Double = SAME_ROAD_TOL_M, skipM: Double = SAME_ROAD_SKIP_M): Boolean {
         if (current.size < 2 || candidate.size < 2) return false
         val cumCur = app.vela.core.nav.RouteProjection.cumulative(current)
         val cumCand = app.vela.core.nav.RouteProjection.cumulative(candidate)
         val len = cumCand.last()
-        if (len <= SAME_ROAD_SKIP_M) return true
-        val step = maxOf(SAME_ROAD_STEP_M, (len - SAME_ROAD_SKIP_M) / SAME_ROAD_SAMPLES)
-        var m = SAME_ROAD_SKIP_M
+        if (len <= skipM) return true
+        val step = maxOf(SAME_ROAD_STEP_M, (len - skipM) / SAME_ROAD_SAMPLES)
+        var m = skipM
         while (m <= len) {
             val p = app.vela.core.nav.RouteProjection.pointAt(candidate, cumCand, m)
             if (app.vela.core.nav.RouteProjection.alongMeters(current, cumCur, p, tolM) == null) return false

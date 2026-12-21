@@ -396,6 +396,14 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
 Each of these passed its unit tests and has not been seen or heard on a phone where it matters.
 Each says what a check would look at. Take one off the list when it has been seen.
 
+#### Leaving a lot, and re-checks
+
+- A re-check that only has better street names or lanes keeps the drive on its roads, and one that
+  lands while the car is still leaving a lot by another exit replaces the route it has not reached
+  (SPEC 4.6, dials `healSameRoads`, `startRecheck`): unit tests. Not yet seen on a drive: leave a
+  lot by another exit than the route's and look for the right first turn within half a minute, with
+  no "Rerouting".
+
 #### Steps and names
 
 - A road that bends into a new name with no other road there, or eases onto one with nothing

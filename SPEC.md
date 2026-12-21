@@ -3867,9 +3867,19 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   route it gave hears "Rerouting" at the next reroute, so a car in a deep lot is not planned
   again over and over, each time with a fresh grace (`StartJoinTest`, a lot 160 m deep). On a Davis fixture, a car started 130 m from the route's start at 20 m/s, going away
   from it, was off route on its second fix and heard "Rerouting" first (`StartJoinTest`); a start
-  pressed farther than `START_REPLAN_M` plans again this way already. Once the car has been on its
+  pressed farther than `START_REPLAN_M` plans again this way already. Fixes inside the off-route
+  corridor while the drive has not joined its route do not count as having been on it: a lot's
+  aisle 28 m from the line lies inside a 5 m fix's corridor. Once the car has been on its
   route, leaving it says "Rerouting" as before. The trip notes `start: the car has not been on the
   route, planning again from here quietly`. Dial `startQuiet` (11.5).
+- A re-check that lands while the drive has not joined its route, once the car is
+  `StartJoin.LOT_MOVED_M` (40 m) from where it started and off the line by more than
+  `StartJoin.JOIN_M`, begins where the car is: its route takes the current one's place, silently,
+  when it passes the course test, takes nothing away (`RouteHeal.loses`), does not turn the car
+  round and is on the same roads from `StartJoin.LOT_JOIN_M` (500 m) on to the end
+  (`NavSession.lotRoute`). A car that left a lot by another exit than the route's was otherwise
+  shown the way out it had not taken until the grace ran out. No request is made for it. Dial
+  `startRecheck` (11.5).
 - Start on a route planned from a poor fix (`PoorStart`, DRIVE only, not a track ride): the route
   begins where the fix it was planned from put the car, and a network fix in a parking garage can
   put it a street away. `NavSession.start` takes how good that fix was (`originAccuracyM`). The
@@ -12851,6 +12861,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `startJoinWrongDeg` | 120 (`StartJoin.WRONG_WAY_DEG`) | 90 to 170 | remote+adb | `StartJoin.kt` | a course this far or more off the line's way, inside the off-route corridor at the heading term's speed, counts toward a wrong way beside the street |
 | `startJoinWrongFixes` | 2 (`StartJoin.WRONG_WAY_FIXES`) | 1 to 10 | remote+adb | `StartJoin.kt` | fixes in a row of that which end the start's wait: a wrong way, not a lot (4.6, Rerouting) |
 | `startQuiet` | 1 | switch | remote+adb | `StartJoin.kt` | a reroute asked before the car has been on its route, in the first `startJoinS` plus 10 fixes of a drive, plans again quietly, once per start: no chime, no "Rerouting" (4.6, Rerouting); 0 announces it |
+| `startRecheck` | 1 | switch | remote+adb | `StartJoin.kt` | a re-check's route from where the car is replaces one it has not reached since the start of the drive (4.6, Rerouting); 0 waits for the grace |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
 | `stationNameMatch` | 1 | switch | remote+adb | `OpenServiceDials.kt` | two stations of different transit feeds within 160 m are one icon when their names nest, and an intercity stop named for its city joins the nearest station within 200 m (8, Stops and boards); 0 joins stations on an equal station key or a shared station code only |
 | `stepsByLeg` | 1 | switch | remote+adb | `NavEngine.kt` | a route cut at its stops places each leg's steps on that leg's stretch of the line, for the drive, `StepFit` and the turn arrows (4.6, Progress and off route); 0 places them on the whole line |

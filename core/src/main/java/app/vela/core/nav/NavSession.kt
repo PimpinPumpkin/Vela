@@ -220,6 +220,8 @@ class NavSession @Inject constructor(
     /** The car has not been on its route since the drive started (or since a start's replan
      *  landed): a reroute asked meanwhile plans again quietly ([StartJoin.quietReplan]). */
     @Volatile private var startNeverOnRoute = false
+    /** Where the drive's first fix put the car ([lotRoute]). */
+    @Volatile private var startedAt: LatLng? = null
     /** The quiet replan in hand was asked by the drive, after its opener was said: a failed one
      *  says no opener again ([openQuietStart]). */
     @Volatile private var quietFromDrive = false
@@ -406,6 +408,7 @@ class NavSession @Inject constructor(
         fixesSinceStart = 0
         quietReplanned = false
         startNeverOnRoute = mode == TravelMode.DRIVE
+        startedAt = null
         openPending = false
         poorStart = mode == TravelMode.DRIVE && !replayMode && !app.vela.core.data.TrackRide.isTrack(route) && PoorStart.poor(originAccuracyM)
         poorOriginM = originAccuracyM ?: Double.NaN
@@ -867,8 +870,10 @@ class NavSession @Inject constructor(
         val (engineNext, engineEvents) = NavEngine.update(route, nav, loc, imperial, speedMps, movingFloor, offRoute, farOff, course, stopAhead, headingMinMps(),
             trackRide = shortBands(route), cornerQuiet = mode == TravelMode.DRIVE,
             headingRule = !(mode == TravelMode.WALK && WalkDials.distanceOnly()), accuracyM = accuracyM)
+        if (fixesSinceStart == 0) startedAt = loc
         fixesSinceStart++
-        if (engineNext.onRouteStreak >= 1) startNeverOnRoute = false
+        // Beside the line on its way out of a lot is not on it yet, however wide the corridor.
+        if (engineNext.onRouteStreak >= 1 && !engineNext.joinPending) startNeverOnRoute = false
         // A drive started off its line (StartJoin): when that began, and how it ended.
         if (nav.joinPending && nav.joinFixes == 0 && engineNext.joinPending) {
             note("start: off the route's line, no reroute until the car reaches it")
@@ -1562,6 +1567,19 @@ class NavSession @Inject constructor(
         }
     }
 
+    /** A drive that has not reached its route yet ([NavState.joinPending]) and has left where it
+     *  started, by another aisle or another exit than the route's: a re-check's route begins where
+     *  the car is, so it takes the route's place when it comes back to the same roads
+     *  ([StartJoin.LOT_JOIN_M]). The card named the way out the car had not taken until the grace
+     *  ran out. Dial `startRecheck`, a switch, on by default. */
+    private fun lotRoute(current: Route, candidate: Route, car: LatLng): Boolean {
+        if (mode != TravelMode.DRIVE || !_state.value.nav.joinPending || !StartJoin.recheckRoute()) return false
+        val from = startedAt ?: return false
+        return from.distanceTo(car) >= StartJoin.LOT_MOVED_M && perpendicularToRouteM(current, car) > StartJoin.joinM() &&
+            !RouteHeal.loses(current, candidate) &&
+            app.vela.core.data.RouteGeometry.sameRoad(current.polyline, candidate.polyline, skipM = StartJoin.LOT_JOIN_M)
+    }
+
     /** The track ride's status line (TrackGuide), before this fix's own prompts. */
     private fun sayTrack(say: TrackGuide.Say, startLine: String?) {
         val words = app.vela.core.i18n.NavStringsRegistry.current()
@@ -1749,6 +1767,12 @@ class NavSession @Inject constructor(
                     !app.vela.core.data.RouteGeometry.goesBack(candidate.polyline, trackTo(car, h)) &&
                     !app.vela.core.data.RouteGeometry.doublesBack(candidate.polyline, firstLegM) &&
                     !app.vela.core.data.RouteGeometry.loopsBack(candidate, firstLegM)
+            }
+            if (sameCourse && candidate.drivable && !turnsRoundHere && lotRoute(current, candidate, car)) {
+                lastSwapReason = "heal"
+                adoptRecheck(candidate, candidateEta, remainingStops)
+                note("start: the car has not reached the route, took the re-check's from where it is (${current.maneuvers.size} -> ${candidate.maneuvers.size} steps)")
+                return@launch
             }
             val gains = if (sameCourse && candidate.drivable && !turnsRoundHere) RouteHeal.gains(current, candidate, lineOk) else null
             if (gains != null) {

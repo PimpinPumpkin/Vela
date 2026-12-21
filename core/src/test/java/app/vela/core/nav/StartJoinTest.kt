@@ -382,6 +382,94 @@ class StartJoinTest {
         s.stop()
     }
 
+    @Test fun `an aisle inside the off-route corridor is not the route, so the replan stays quiet`() {
+        val asks = AtomicInteger()
+        val lines = java.util.Collections.synchronizedList(ArrayList<String>())
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        val s = session(asks, lines)
+        s.onNote = { notes += it }
+        s.start(route(), dest, "Davis Depot", from = at(60.0, 28.0))
+        NavSession::class.java.getDeclaredField("lastRerouteAdoptMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_COOLDOWN_MS * 10)
+        NavSession::class.java.getDeclaredField("lastRerouteSpokeMs").apply { isAccessible = true }.setLong(s, -NavSession.REROUTE_SPEAK_MIN_MS * 10)
+        // Moving along the aisle 28 m from the street, inside the 34 m corridor of an 8 m fix, then
+        // round the lot past the grace.
+        for (i in 0 until 10) s.onLocation(at(60.0 + i * 3.0, 28.0), speedMps = 3.0, accuracyM = 8.0, bearingDeg = 90.0)
+        assertTrue("still on its way out", s.state.value.nav.joinPending && s.state.value.nav.onRouteStreak >= 1)
+        var i = 0
+        while (asks.get() == 0 && i < 100) {
+            val a = Math.toRadians(i * 12.0)
+            s.onLocation(at(60.0 + 20.0 * Math.cos(a), 75.0 + 20.0 * Math.sin(a)), speedMps = 3.0, accuracyM = 5.0, bearingDeg = (360.0 - i * 12.0 + 720.0) % 360.0)
+            i++
+            if (i > 78) Thread.sleep(20)
+        }
+        assertEquals("$notes", 1, asks.get())
+        assertTrue("$lines", lines.none { it == "Rerouting" })
+        s.stop()
+    }
+
+    /** From [from] on along the aisle to the lot's far exit, down it, and along the route's street. */
+    private fun farExit(from: LatLng): Route {
+        val fy = (from.lat - lat) * 111_320.0
+        val x = (from.lng - lng0) * mPerDegLng
+        val out = x + 60.0
+        val poly = listOf(from, at(out, fy)) + (0..((2000.0 - out) / 10).toInt()).map { at(out + it * 10.0, 0.0) } + dest
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east", from, 60.0, 10.0),
+            Maneuver(ManeuverType.TURN_RIGHT, "Turn right at the far exit", at(out, fy), fy, 10.0),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto Covell Boulevard", at(out, 0.0), 2000.0 - out, 180.0, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", dest, 0.0, 0.0),
+        )
+        val d = ms.sumOf { it.distanceMeters }
+        return Route(poly, listOf(RouteLeg(d, 200.0, null, ms)), d, 200.0, null)
+    }
+
+    /** East along the aisle [aisleM] north of the street from x = 60, with one re-check once the car
+     *  is [recheckAt] m along, answered by [farExit]. */
+    private fun aisle(aisleM: Double, recheckAt: Double): Pair<NavSession, List<String>> {
+        val ctx = object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = NoPrefs
+            override fun getSystemService(name: String): Any? = null
+            override fun getApplicationContext(): Context = this
+        }
+        val data = java.lang.reflect.Proxy.newProxyInstance(MapDataSource::class.java.classLoader, arrayOf(MapDataSource::class.java)) { _, m, args ->
+            if (m.name != "directions") throw AssertionError("unexpected fetch: ${m.name}")
+            listOf(farExit(args[0] as LatLng))
+        } as MapDataSource
+        val s = NavSession(data, VoiceGuide(ctx).apply { muted = true }, Haptics(ctx), DiagLog(ctx)).apply { replayMode = false }
+        val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+        s.onNote = { notes += it }
+        s.start(route(), dest, "Davis Depot", from = at(60.0, aisleM))
+        val clock = NavSession::class.java.getDeclaredField("lastRecheckMs").apply { isAccessible = true }
+        clock.setLong(s, Long.MAX_VALUE / 2)
+        var m = 0.0
+        while (m < recheckAt) { m += 4.0; s.onLocation(at(60.0 + m, aisleM), speedMps = 4.0, accuracyM = 5.0, bearingDeg = 90.0) }
+        clock.setLong(s, -10_000_000L)
+        val end = System.currentTimeMillis() + 4000
+        while (notes.none { "took the re-check's" in it || "recheck: kept" in it } && System.currentTimeMillis() < end) {
+            m += 1.0; s.onLocation(at(60.0 + m, aisleM), speedMps = 4.0, accuracyM = 5.0, bearingDeg = 90.0); Thread.sleep(50)
+        }
+        return s to notes
+    }
+
+    @Test fun `a re-check on the way out of a lot by another exit brings that exit's route`() {
+        val (s, notes) = aisle(40.0, 60.0)
+        val now = s.state.value.route!!
+        s.stop()
+        assertTrue("$notes", notes.any { "start: the car has not reached the route, took the re-check's" in it })
+        assertEquals("Turn right at the far exit", now.maneuvers[1].instruction)
+        assertTrue("$notes", notes.none { "off-route" in it })
+    }
+
+    @Test fun `a car that has barely moved, or the dial at 0, keeps the route it started on`() {
+        val (parked, notes) = aisle(40.0, 8.0)
+        assertTrue("$notes", notes.none { "took the re-check's" in it } && parked.state.value.route!!.maneuvers.size == 3)
+        parked.stop()
+        TuneOverride.reader = { key -> if (key == "startRecheck") 0.0 else null }
+        val (off, offNotes) = aisle(40.0, 60.0)
+        assertTrue("$offNotes", offNotes.none { "took the re-check's" in it } && off.state.value.route!!.maneuvers.size == 3)
+        off.stop()
+    }
+
     @Test fun `a deep lot gets one quiet replan, and no new grace with it`() {
         val asks = AtomicInteger()
         val lines = java.util.Collections.synchronizedList(ArrayList<String>())
