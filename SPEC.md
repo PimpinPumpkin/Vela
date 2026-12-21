@@ -282,8 +282,8 @@ is on one of the hosts the compiled addresses use (`CalibrationStore.ALLOWED_HOS
 | Steps | FOSSGIS OSRM, `routing.openstreetmap.de/<backend>/route/v1/driving/<coords>?overview=full&geometries=polyline6&steps=true`, backend `routed-car`, `routed-bike` or `routed-foot` |
 | Map match; safety-weighted bicycle | FOSSGIS Valhalla, `valhalla1.openstreetmap.de`: `/trace_route` and `/trace_attributes`; `/route` with costing `bicycle`, `use_roads` 0.1 |
 | Photos | `POST .../batchexecute?rpcids=hspqX` (3.7); the page walk as fallback and for photo categories |
-| Reviews | hidden scrape of the place's `?cid=` page; the `qv9Egd` feed behind `nativeReviewFeed` (3.7) |
-| Place details | the search endpoint with name plus address (`placeDetails`); the details page as last resort |
+| Reviews | hidden scrape of the place's `?cid=` page; Google Search's 20-per-page feed (`searchReviewsUrl`, `searchReviewsPayload`) behind `searchReviews` and the `qv9Egd` feed behind `nativeReviewFeed`, both off (3.7) |
+| Place details | the search endpoint with name plus address (`placeDetails`); the week from Google Search's result page (`searchPopularTimesUrl`) behind `searchPopularTimes`, off (3.7); the details page as last resort |
 | Shared list | `/maps/preview/entitylist/getlist`, the request built from the list id in the share link, or lifted from the share page for a link without one (3.5) |
 | My Maps | `GET /maps/d/kml?mid=<id>&forcekml=1` (`myMapsKmlUrl`), then the viewer page (`myMapsViewerUrl`) (5.6) |
 | Transit directions | hidden WebView on `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3` (`transitPageUrl`, section 8) |
@@ -712,7 +712,9 @@ OkHttp (no GREASE, ECH or ALPS)
   (`VelaApp.IMAGE_CALL_TIMEOUT_S`), not the shared 12 s. A sheet's photos load together and share
   the link: on an emulator held to 400 kbps, over San Francisco places, none of the strip's
   photos at 1024 px loaded in 70 s, and at the tile's size (3.7) all six on screen loaded within
-  6 s.
+  6 s. `CronetTransport` stamps `sentRequestAtMillis` and `receivedResponseAtMillis` on the
+  synthetic OkHttp `Response`, and Coil sets `respectCacheHeaders(false)` so Google's place photos
+  and Street View thumbnails reuse the disk cache across opens instead of refetching every tap.
 - Redirects are followed, and the reply's `request` is the last hop's, as OkHttp reports it, so
   `GoogleRefusal` (4.1) sees a reply that landed on the sorry page or the consent wall.
 
@@ -867,8 +869,8 @@ requests per load, measured on a Pixel 9.
 | --- | --- | --- |
 | Photos | one `hspqX` request for 50 (`MapDataSource.placePhotoPage`, `PHOTO_COUNT`), each photo dated | retried while empty. After the last empty answer the sheet keeps the search's hero photo and "More photos" walks the page |
 | More photos | the next `hspqX` page, one request each | one retry, then the full page walk, which also brings the photo categories |
-| Reviews | the page scrape, capped at `FIRST_REVIEWS` (10). `requestReviews` arms it and `ensureReviews` starts it when the Reviews tab's area is on screen, never during a drive | up to 2 more scrapes when fewer than min(4, review count) came back |
-| Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing. The details page only when no try returned popular times or a count, and not during a drive or with the route chooser up |
+| Reviews | `requestReviews` arms the load and `ensureReviews` starts it when the Reviews tab's area is on screen, never during a drive. With `searchReviews` or `nativeReviewFeed` on, one feed request (`MapDataSource.reviewFeed`); else the page scrape, capped at `FIRST_REVIEWS` (10) | the page scrape when the feed came back empty or limited, or when "More reviews" got an empty page from the `qv9Egd` feed (`ReviewLoadPolicy`), with up to 2 more scrapes when fewer than min(4, review count) came back. A scraped list is kept per place for `REVIEWS_CACHE_MS` and shown again on reopen. While Google's search is held after a refusal (`SearchRefusal`, 5.2) a tab with the feed on waits instead of scraping |
+| Details | nothing when the search reply has popular times, a review count, an address and weekly hours. Else one plain request of the details search (`MapDataSource.placeDetails`, parsed by `PopularTimesParser`) | retried while popular times are missing (with `searchPopularTimes` on, only while stripped). With `searchPopularTimes` on and a reply that brought a count without popular times, `WebPopularTimesFetcher.fetch(p, popularOnly = true)` reads the week from Google Search's result page; details still missing their week then are not cached. The details page only when no try returned popular times or a count. Neither page during a drive or with the route chooser up |
 
 - A one-request load gets `placeTries()` tries (dial `placeTries`, default 3, range 1 to 5).
   The wait before retry n is `placeRetryMs` (2500) plus `placeRetryStepMs` (1000) per later
@@ -889,7 +891,18 @@ requests per load, measured on a Pixel 9.
   `photosCacheSec`, `reviewsCacheSec` and `detailsCacheSec` (`PlaceCacheDials`), each 60 to
   86,400 s.
 - Kill switches in `tuning` (1 = the one-request path, 0 = the page path): `nativePlacePhotos`
-  (default 1), `nativeDetails` (default 1), `nativeReviewFeed` (default 0).
+  (default 1), `nativeDetails` (default 1), `nativeReviewFeed` (default 0), `searchReviews`
+  (default 0), `searchPopularTimes` (default 0).
+- With `imagesOnScreen` 1 (default 0), below-the-fold place-sheet images (menu tiles, review
+  avatars and photos, the Photos tab grid, Updates thumbnails) render through
+  `OnScreenAsyncImage` (`OnScreenRule`): each slot stays idle until its bounds come within
+  `MARGIN_DP` (320 dp) of the window, and a 600-entry LRU of loaded URLs paints a slot scrolled
+  back to at once.
+- Each place tap arms a 12 s settle tally (`PlaceLoadTally`) that logs
+  `VelaPlaceLoad google requests: N (light|full) [...]` with the per-kind deltas from
+  `GoogleUsage`. Setting the adb-only dial `googleReqLog` to 1 attaches `GoogleUsage.trace` at
+  launch to log every Google request's kind and host/path under `VelaGoogleReq` (never query
+  parameters).
 - With `nativePlacePhotos` 0 the first batch is a page walk stopped at `FIRST_PHOTOS` (6).
 - The full walk also sends one `hspqX` request (`placePhotos`) and joins its dates by image id.
   `photoDatesRpc` 0 stops that request.
@@ -921,10 +934,26 @@ rows; the data row is `["wrb.fr","<id>","<payload JSON string>",...]`.
 
 The photo RPC tags no category, so the Menu tab comes only from the page walk.
 
-The feed stays off. Google limits a new anonymous session to five reviews with no paging. A
-full session answers a native request with an empty list and `[6] = [true]`: it requires the
-single-use `X-maps-bgkey` BotGuard token that Google's page script mints for each request. The
-page scrape on that session sends the token and gets the full list.
+The `qv9Egd` feed stays off (`nativeReviewFeed` 0). Google limits a new anonymous session to five
+reviews with no paging. A full session answers a native request with an empty list and `[6] =
+[true]`: it requires the single-use `X-maps-bgkey` BotGuard token that Google's page script mints
+for each request. The page scrape on that session sends the token and gets the full list.
+
+Google Search's review feed is the other one-request path (dial `searchReviews`, default 0). It is
+a GET of Search's `GetLocalBoqProxy` endpoint (`searchReviewsUrl` and `searchReviewsPayload`,
+`SearchReviewParser`) with the session's cookies. Search is not in Maps' signed-out limited view:
+it pages 20 reviews per request to the end of the list (`[1][10][2]` reviews, `[1][10][6]` next-page
+token), with `<br>` and HTML entities decoded and the translation at `[37]` taken when `[43] == 1`.
+`reviewFeed` rules:
+
+- Search's next-page token is stored with the prefix `s:` (`SearchReviewParser.TOKEN_PREFIX`) and
+  goes back to Search only. An empty page from Search is the end of the list.
+- A refused reply (`GoogleRefusal`) starts the search hold (`SearchRefusal`, 5.2) and nothing else is
+  asked. While the hold lasts, no Search review request is sent.
+- An empty or failed first page falls through to `qv9Egd` only when `nativeReviewFeed` is on too.
+- A sparse autocomplete suggestion or map label whose listing fields arrive with its details asks
+  the feed once they land, when the Reviews tab is open or "Load reviews only when I tap" waits for
+  a tap (`ReviewLoadPolicy.tryFeedFirst`).
 
 #### `HiddenWebView`
 
@@ -936,7 +965,7 @@ and its parser.
 | --- | --- | --- |
 | `WebReviewsFetcher` (`reviews`) | `/maps?cid=<cid>&hl=<reviewsHl()>&gl=us`, 1200x1000 CSS px | 45 s |
 | `WebPhotoFetcher` (`photos`) | `/maps?hl=en` to warm, then `/maps?cid=<cid>&hl=en&gl=us`, 1200x3200 px | 55 s |
-| `WebPopularTimesFetcher` (`popular`) | `google.com/?hl=en&gl=us`, then `sessionWarmUrl`, then a same-origin `fetch` of the details search URL | 22 s |
+| `WebPopularTimesFetcher` (`popular`) | `google.com/?hl=en&gl=us`, then `sessionWarmUrl`, then a same-origin `fetch` of the details search URL. With `searchPopularTimes` on: a blank `google.com` document (or `homeWarmUrl`), then a same-origin `fetch` of `searchPopularTimesUrl`, with one navigation to it after a script-required shell (`popularNav`) | 22 s, navigation 24 s |
 | `WebDirectionsFetcher` (`directions`) | `/maps/dir/<o>/<d>/data=!4m2!4m1!3e3?hl=<lang>&gl=us` | 20 s |
 | `WebStopDeparturesFetcher` (`stops`) | `/maps?cid=<cid>&hl=en&gl=us` | 20 s |
 | `WebCidResolver` | a `?cid=` link's page (`cidPageUrl`), read for the place it opens | see `WebCidResolver` |
@@ -954,8 +983,9 @@ The base class owns:
   Google page otherwise keeps its compositor and timers running, measured at about 27% of app
   CPU during a map pan. `pauseTimers()` is process-wide and is not used.
 - The reap after 120 s idle (`reapIdleMs`), and at once under severe memory pressure.
-- Blocking non-http(s) schemes. A fetcher can refuse hosts through `allowNavigation`; the photo
-  walk stays on google.com.
+- Blocking non-http(s) schemes. A fetcher can refuse hosts through `allowNavigation` (the photo
+  walk stays on google.com) and drop unneeded subresources through `skipResource` before
+  `WebProxy.intercept`.
 - Console errors logged under `VelaWeb`.
 
 Rules for a fetcher:
@@ -1032,6 +1062,28 @@ results stream whenever the set grows. Per-photo dates are read from the page's
 
 `WebPopularTimesFetcher` needs a specific query, name plus address. A bare-name search returns
 a 20-result list without `[84]`; name plus address resolves to one focused result that has it.
+
+With `searchPopularTimes` on (default 0), the fetcher reads the week from Google Search's result
+page instead (`searchPopularTimesUrl`, `SearchPopularTimesParser`):
+
+- The week is the array that starts `[[1,[[[` (Monday with hours) or `[[1,[null,1]],[2,[[[`
+  (Monday closed), Monday to Sunday hour buckets. Hours 24 to 27 are after midnight and map to 0
+  to 3. `SearchPopularTimesParser.hasWeek` is the same test on raw text.
+- `PageResourceRules.popularPageWanted` skips bare street addresses, category-less areas and
+  dropped pins before the WebView boots.
+- With session cookies already set it warms on a blank `https://www.google.com/` document instead
+  of `homeWarmUrl` (`popularBlankWarm`, default 1). A page that is not about the place is tried
+  once with the home page, and the verdict is kept for 7 days and the session
+  (`PopularWarmVerdict`, keys left out of the settings backup).
+- A same-origin `fetch` that gets a script-required shell (`enablejs?sei=`) navigates the view to
+  the Search URL once (`popularNav`, `PageResourceRules.navWanted`) and reads the rendered page.
+- `PageResourceRules.skippable` (`popularPageLean`, default 1) drops images, fonts and media in this
+  view, and during the Search fetch or navigation `navNoise` drops script bundles, gstatic assets,
+  async widgets and suggestions. Google's pings follow the telemetry setting like every hidden
+  page.
+- Results are cached per feature id in `PopularTimesCache` (`cacheDir/popularcache`, up to 400
+  files): 7 days for a week, 1 day for a place with none, never for a failed fetch.
+  `popularCacheSkip` (adb-only) bypasses the cache.
 
 #### Transit directions
 
@@ -12312,7 +12364,12 @@ WebGL embed serves a stripped shell that renders black on ANGLE. Do not retry it
 - The search response's Street View thumbnail URL carries the pano id and the camera yaw, and
   both are used as given. For an entry with no thumbnail the fallback is geometric: the nearest
   pano, and when that is not on the address's street, probes at `STREET_PROBE_RADII_M` (24 m and
-  40 m) along both perpendiculars for one that is. Geometry alone mis-picks.
+  40 m) along both perpendiculars for one that is, stopping after the 24 m ring once a matching
+  street panorama lands within `STREET_PROBE_SETTLE_M` (30 m). `GoogleMapsDataSource.streetView`
+  keeps a 24-entry process LRU (`streetViewAnswers`, keyed by the point to six decimals and the
+  preferred street) so reopening a place or opening Street View after the thumbnail asks nothing
+  again. A fallback to the nearest pano after probes that matched nothing is not kept.
+  Geometry alone mis-picks.
 - Walking fetches the neighbor by pano id, never by nearest location, or a walk lands on a
   different-year capture at the same spot. Time travel resolves the historical pano's own
   metadata, because epochs differ in pyramid shape and in heading by up to 180 degrees.
@@ -12406,9 +12463,10 @@ read is not remote, so grep `CalibrationStore` for a new field's name. The bundl
   `{CURSOR} {SPAN} {LNG} {LAT} {W} {H}`), the dropped-pin request (`revealEndpoint`, `revealPb` with
   `{SPAN} {VLNG} {VLAT} {W} {H} {LNG} {LAT}`, all but the window required) and the RPC header
   value `rpcContext`.
-- Other Google addresses: `reviewFeedEndpoint`, `streetViewSearchUrl`, `streetViewPanoUrl`
-  (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`), `streetViewThumbUrl`
-  (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
+- Other Google addresses: `reviewFeedEndpoint`, `searchReviewsUrl` (`{HL} {REQPLD}`),
+  `searchReviewsPayload` (`{FID} {TOKEN}`), `searchPopularTimesUrl` (`{QUERY} {HL} {GL}`),
+  `streetViewSearchUrl`, `streetViewPanoUrl` (`{PANOID}`), `streetViewTileUrl` (`{PANOID} {X} {Y} {ZOOM}`),
+  `streetViewThumbUrl` (`{PANOID} {YAW}`), `trafficTileUrl` and `satelliteTileUrl` (`{z} {x} {y}`, filled by
   MapLibre), `transitPageUrl` (`{ORIGIN} {DESTINATION} {DATA} {HL}`), `placePageUrl`
   (`{CID} {HL}`), `cidPageUrl` (`{CID}`), `homeWarmUrl`, `photoWarmUrl`, `myMapsKmlUrl` and
   `myMapsViewerUrl` (`{MID}`). A pushed template that lacks one of its placeholders
@@ -12725,6 +12783,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `googleLatinBeforeM` | 120 (`GoogleLatinNames.BEFORE_M`) | 20 to 300 | remote+adb | `NamingDials.kt` | meters before a step along the line that such a Google step may sit: Google puts a turn where its slip lane begins (4.2, LineNamer); also the end of the departure's stretch left out for the same reason |
 | `googleLatinDepartM` | 100 (`GoogleLatinNames.DEPART_M`) | 30 to 1000 | remote+adb | `NamingDials.kt` | meters of line the departure's street must share with a street Google names, by its departure or a step, to take that street's Latin name (4.2, LineNamer) |
 | `googleLatinNames` | 1 | switch | remote+adb | `NamingDials.kt` | a step onto a street the map names in a script other than Latin, and the departure's street, record Google's Latin name for it in `Route.roadNamesLatin`, which a reader who cannot read that script sees and hears (4.2, LineNamer; 9.2); 0 leaves the map's name |
+| `googleReqLog` | 0 | switch | adb-only | `VelaApp.kt` | logs every Google request's kind and host/path under `VelaGoogleReq` (without query parameters); read at launch |
 | `googleRingNotExit` | 1 | switch | remote+adb | `DirectionsDials.kt` | a step of Google's that takes a numbered exit of a junction (a roundabout named for its place) or leaves a parking lot is no exit (4.2, LineNamer); 0 leaves out only a step that says "roundabout" |
 | `googleStepPoints` | 1 | switch | remote+adb | `DirectionsDials.kt` | Google's own short step list is placed step by step at each step's point on the line, between a start and an arrival (3.4); 0 places them by their share of the step meters, the last at the line's end |
 | `gpsBrake` | 1 | switch | remote+adb | `VelaMapView.kt` | the drive arrow slows at the GPS speed's own trend when that brakes harder; 0 off |
@@ -12735,6 +12794,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
 | `healSameRoads` | 1 | switch | remote+adb | `RouteHeal.kt` | a re-check's route that brings only names or lanes has to run on the drive's own roads to the end (4.6, Rechecks and faster routes); 0 takes one that goes another way into the destination |
+| `imageCacheClear` | 0 | switch | adb-only | `VelaApp.kt` | clears Coil's disk image cache at launch, for A/B image-cache runs |
+| `imagesOnScreen` | 0 | switch | remote+adb | `OnScreenImage.kt` | 1 defers below-the-fold place-sheet images until their slot comes within 320 dp of the window (3.7); 0 loads every image on mount |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
 | `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
@@ -12759,7 +12820,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `modeEtaWalk` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the walk time |
 | `nativeDetails` | 1 | switch | remote+adb | `MapViewModel.kt` | reads a place's details with one request; 0 from the hidden page (3.7) |
 | `nativePlacePhotos` | 1 | switch | remote+adb | `MapViewModel.kt` | reads a place's first photos with one request; 0 from the hidden page |
-| `nativeReviewFeed` | 0 | switch | remote+adb | `MapViewModel.kt` | 1 asks the review feed for a place's first reviews |
+| `nativeReviewFeed` | 0 | switch | remote+adb | `MapViewModel.kt`, `GoogleMapsDataSource.kt` | 1 asks Maps' `qv9Egd` review feed when the Reviews tab opens, and after an empty first page from Search (3.7); 0 leaves it out |
 | `navBubblesDetached` | 0 | switch | remote+adb | `VelaMapView.kt` | 1 keeps the cross-street bubbles while the drive camera is off the car |
 | `navTraceLog` | 0 | switch | adb-only | `NavTrace.kt` | writes each nav trace row to logcat (`VelaNavTrace`); read every 5 s |
 | `netLog` | 0 | switch | adb-only | `CronetTransport.kt`, `VelaApp.kt` | Cronet's network log for 90 s and the WebView remote inspector |
@@ -12827,6 +12888,10 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `poorStartGoodM` | 25 (`PoorStart.GOOD_ACC_M`) | 5 to 50 | remote+adb | `PoorStart.kt` | a fix this good or better places the car for a poor start |
 | `poorStartOffM` | 40 (`PoorStart.OFF_M`) | 10 to 300 | remote+adb | `PoorStart.kt` | a good fix farther than this plus its own accuracy from the line plans a poor start again |
 | `poorStartWaitFixes` | 30 (`PoorStart.WAIT_FIXES`) | 5 to 300 | remote+adb | `PoorStart.kt` | fixes a poor start waits for a good one before its route speaks anyway |
+| `popularBlankWarm` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | warms the popular-times WebView with a blank google.com document when session cookies already exist instead of loading the home page (3.7) |
+| `popularCacheSkip` | 0 | switch | adb-only | `WebPopularTimesFetcher.kt` | skips reading and writing `PopularTimesCache`, for cold popular-times runs |
+| `popularNav` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | navigates the hidden WebView to the Search URL when the same-origin `fetch` returns a JavaScript-required shell (3.7); 0 stops after the shell |
+| `popularPageLean` | 1 | switch | remote+adb | `WebPopularTimesFetcher.kt` | skips images, fonts and media inside the hidden popular-times WebView (`PageResourceRules`); 0 loads every subresource |
 | `provinceHighway` | 1 | switch | remote+adb | `NavStrings.kt` | English says a Canadian province's route as "Highway 401", Quebec's as "Route 132" (9.1); 0 says "State Route" |
 | `puckGestureSwap` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | swaps to the map's own arrow symbol during gestures; read once per drive |
 | `puckPassByHeading` | 1 | switch | remote+adb | `VelaMapView.kt` | a fix against the nearest pass of a street the route drives both ways is drawn on the pass that runs its way (4.7, the drawn arrow); 0 frees the arrow as for a wrong turn |
@@ -12853,9 +12918,11 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `roadWidthScale` | 1 | 0 to 3 | remote+adb | `VelaMapView.kt` | scales road, route and alternate widths in meters; 0 leaves the base curves |
 | `routeIdDigits` | 5 (`ROUTE_ID_DIGITS`) | 0, or 5 to 12 | remote+adb | `RouteRef.kt` | a ref whose number runs to this many digits is a road's ID and no route: no shield, pill or spoken number (4.6); 0 turns the rule off |
 | `routeOutline` | 1 | switch, above 0 | remote+adb | `VelaMapView.kt` | route outlines; read at style load |
+| `searchPopularTimes` | 0 | switch | remote+adb | `MapViewModel.kt`, `WebPopularTimesFetcher.kt` | 1 reads a place's missing week of popular times from Google Search's result page (`SearchPopularTimesParser`, 3.7); 0 keeps the Maps details retries and the details page |
 | `searchRefusalHoldS` | 60 (`SearchRefusal.HOLD_S`) | 0 to 600 | remote+adb | `SearchRefusal.kt` | seconds after Google refuses a search that no search request goes to Google and the open search answers (5.6); 0 asks again at the next search |
 | `searchRefusals` | 1 | switch | remote+adb | `SearchRefusal.kt` | a search, suggestion or next page Google refuses (`GoogleRefusal`) is not asked again, starts the hold, and the open search answers (5.6); 0 reads a refusal as a failed reply |
 | `searchRefusalSim` | 0 | 1 to 3 | adb-only | `SearchRefusalSim.kt` | answers Google's search and autocomplete on the phone as a refusal and sends nothing: 1 HTTP 429, 2 the sorry page, 3 the consent wall (5.6) |
+| `searchReviews` | 0 | switch | remote+adb | `MapViewModel.kt`, `GoogleMapsDataSource.kt` | 1 asks Google Search's 20-per-page review feed when the Reviews tab opens (`SearchReviewParser`, 3.7), the hidden page only when it comes back empty; 0 scrapes the hidden page |
 | `session400Sim` | 0 | 0 to 5 | adb-only | `Session400Sim.kt` | answers the next n searches typed after it is set with HTTP 400 on the phone and sends nothing; 0, then n again, arms it again (3.6, Sessions) |
 | `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
@@ -13109,6 +13176,10 @@ from GitHub (5.8). With "Use Vela without Google" on, only the open services are
   30 days, 3.1) live in the cache folder, so Android's Clear cache empties them, and so do
   "Clear history", "Clear map cache" and "Delete all offline data". The cache folder is not
   backed up.
+- Popular times (`cache/popularcache`, `core/placedata/PopularTimesCache`: up to 400 JSON files,
+  7 days for histograms and 1 day for places without one, 3.7) live in the cache folder too, so
+  Android's Clear cache, "Clear history", "Clear map cache" and "Delete all offline data" empty
+  them, and they are not backed up.
 
 ### 14.2 Diagnostics
 

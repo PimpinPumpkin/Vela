@@ -391,6 +391,20 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
   `calibration.json` (a signed push), or a default of 1 in `OpenServiceDials.osmStations`.
   Installed regions already hold their tables (SPEC 7.1).
 
+- Reviews and popular times from Google Search (#1111, SPEC 3.7; dials `searchReviews` and
+  `searchPopularTimes`, both off, and `imagesOnScreen`, off). Search is outside Maps' signed-out
+  limited view: on the Davis Food Co-op on a Pixel 4a it gave 20 reviews in about 2 s with paging
+  to the end, against the hidden page's 9 s and about 200 requests, and the popular-times week
+  matched Google's in 2 to 3 s. Waits on:
+  - The decision to turn them on. Popular times from Search load a hidden Search page for each
+    opened listing whose details came without a week (kept 7 days), which makes a plain open
+    about 7 Google requests dearer. Reviews from Search cost one request when the Reviews tab
+    opens.
+  - A read of a session Google treats as full, and of a real refusal from Search.
+
+  Turning them on is `searchReviews` 1 and `searchPopularTimes` 1 in `calibration.json` (a signed
+  push).
+
 ### Built, not yet checked on a drive
 
 Each of these passed its unit tests and has not been seen or heard on a phone where it matters.
