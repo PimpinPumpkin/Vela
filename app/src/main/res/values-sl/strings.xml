@@ -955,7 +955,7 @@
     <string name="place_no_reviews_mention">Nobena ocena ne omenja »%1$s« (iskanje med %2$d naloženimi ocenami).</string>
     <string name="mapscreen_location_tip_body">Sam GPS v zaprtih prostorih pogosto ne more določiti položaja. V GrapheneOS vklopite omrežno določanje lokacije v Nastavitvah &gt; Lokacija &gt; Lokacijske storitve.</string>
     <string name="mapscreen_psds_tip_body">Za precej hitrejšo določitev položaja vklopite PSDS v Nastavitvah &gt; Lokacija. V GrapheneOS se povezava vzpostavi prek njihovega posredniškega strežnika.</string>
-    <string name="search_saved_tip">Shranjena mesta so pod zgornjio tipko z zaznamkom. Pripnite mesto, da ostane prikazan tukaj.</string>
+    <string name="search_saved_tip">Shranjena mesta so pod zgornjo tipko z zaznamki. Pripnite mesto, da ostane prikazan tukaj.</string>
     <string name="settings_other_locations_auto_hint">Ko iskanje po imenu najde eno mesto, Google poišče tudi njegove druge lokacije. To ob vsakem takem iskanju pomeni nekaj dodatnih zahtev Googlu. Če je izklopljeno, se iskanje izvede šele ob dotiku tipke »Prikaži druge lokacije«.</string>
     <string name="intent_eta_reply">Do cilja še približno %1$s</string>
     <string name="intent_place_not_found">Ni bilo mogoče najti »%1$s«</string>
@@ -1818,4 +1818,16 @@
     <string name="car_all_time_row_title">Neprekinjen dostop do lokacije</string>
     <string name="car_all_time_row_body">Potrebno ko je naprava zaklenjena</string>
     <string name="car_all_time_row_toast">V napravi izberite »Vedno dovoli«</string>
+    <string name="car_home_unset">Nastavite naslov Domov v napravi</string>
+    <string name="car_work_unset">Nastavite naslov Služba v napravi</string>
+    <string name="settings_takeout_notice">mesta za %1$s</string>
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Uvoz je ustavljen. Na seznamu %2$s je ostalo %1$d mesto.</item>
+        <item quantity="two">Uvoz je ustavljen. Na seznamu %2$s sta ostali %1$d mesti.</item>
+        <item quantity="few">Uvoz je ustavljen. Na seznamu %2$s so ostala %1$d mesta.</item>
+        <item quantity="many">Import wstrzymany. %1$d miejsc zachowano w %2$s.</item>
+        <item quantity="other">Uvoz je ustavljen. Na seznamu %2$s je ostalo %1$d mest.</item>
+    </plurals>
+    <string name="car_screen_group">Zaslon vozila</string>
+    <string name="settings_faster_offer_smaller">Ohrani majhen prihranek</string>
 </resources>

@@ -1791,4 +1791,14 @@
     <string name="drive_options_title">Opțiuni de conducere</string>
     <string name="drive_options_remember">Memorizează pentru data viitoare</string>
     <string name="drive_options_avoiding">Se evită: %1$s</string>
+    <string name="car_home_unset">Setează mai întâi „Acasă” pe telefonul tău</string>
+    <string name="car_work_unset">Setează mai întâi „Serviciu” pe telefonul tău</string>
+    <string name="settings_takeout_notice">locuri pentru %1$s</string>
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">Importul a fost oprit. S-a păstrat %1$d element în %2$s.</item>
+        <item quantity="few">Importul a fost oprit. S-au păstrat %1$d elemente în %2$s.</item>
+        <item quantity="many">Import wstrzymany. %1$d miejsc zachowano w %2$s.</item>
+        <item quantity="other">Importul a fost oprit. S-au păstrat %1$d de elemente în %2$s.</item>
+    </plurals>
+    <string name="car_screen_group">Ecranul mașinii</string>
 </resources>

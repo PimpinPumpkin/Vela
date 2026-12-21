@@ -90,7 +90,7 @@
     <!-- format -->
     <string name="settings_get_places">Obtention des lieux</string>
     <string name="settings_update_places">Mettre à jour les lieux</string>
-    <string name="settings_routing_update_available">Installé · mise à jour des lieux disponible</string>
+    <string name="settings_routing_update_available">Installé · mise à jour disponible</string>
     <string name="settings_routing_remove">Supprimer le routage hors ligne</string>
     <string name="settings_download">Télécharger</string>
     <string name="settings_saved_places">Lieux enregistrés</string>
@@ -1816,4 +1816,15 @@
     <string name="drive_options_title">Optons de conduite</string>
     <string name="drive_options_remember">À retenir pour la prochaine fois</string>
     <string name="drive_options_avoiding">Eviter: %1$s</string>
+    <string name="settings_region_updates_metered_wifi">Inclure le Wi-Fi mesuré</string>
+    <string name="settings_region_updates_metered_wifi_hint">Prenez aussi les réseaux Wi-Fi limités , tels que les points d’accès mobiles (partage de connexion).</string>
+    <string name="car_home_unset">Définissez en premier votre domicile sur votre téléphone</string>
+    <string name="car_work_unset">Définissez d’abord votre lieu de Travail sur votre téléphone</string>
+    <string name="settings_takeout_notice">Emplacement pour%1$s</string>
+    <plurals name="settings_takeout_stopped">
+        <item quantity="one">import arrêté. %1$d lieu conservé en %2$s.</item>
+        <item quantity="many">import arrêté. %1$d lieux conservé en %2$s.</item>
+        <item quantity="other">import arrêté. %1$d lieux conservé en %2$s.</item>
+    </plurals>
+    <string name="car_screen_group">Ecran du véhicule</string>
 </resources>
