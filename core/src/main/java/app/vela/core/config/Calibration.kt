@@ -439,6 +439,8 @@ data class Calibration(
             "category" to listOf(1, 13, 0),
             "rating" to listOf(1, 4, 7),
             "reviewCount" to listOf(1, 4, 8),
+            // The review counts by stars, 1-star first: [n1, n2, n3, n4, n5].
+            "ratingHistogram" to listOf(1, 175, 3),
             "priceText" to listOf(1, 4, 2),
             // Gas stations: the live fuel price string ("$5.34/Regular") — pinned from a live
             // "gas stations" capture 2026-07-10 ([88] also carries the station type marker +

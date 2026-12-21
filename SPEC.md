@@ -400,6 +400,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `name` | `[1][11]` | |
 | `address` | `[1][39]` | fallback: `addressComponents` `[1][2]` joined |
 | `rating`, `reviewCount` | `[1][4][7]`, `[1][4][8]` | |
+| `ratingHistogram` | `[1][175][3]` | review counts by stars, 1-star first; five counts or none (`SearchParser.histogramOf`). Fills the star bars from the first reply, before any page loads |
 | `lat`, `lng` | `[1][9][2]`, `[1][9][3]` | |
 | `category` | `[1][13][0]` | |
 | `website` | `[1][7][0]` | |

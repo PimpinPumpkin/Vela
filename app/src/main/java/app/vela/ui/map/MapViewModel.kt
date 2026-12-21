@@ -5080,6 +5080,7 @@ class MapViewModel @Inject constructor(
                     // Backfill only what the summary left blank; take the fuller hours list.
                     rating = sel.rating ?: d.rating,
                     reviewCount = sel.reviewCount ?: d.reviewCount,
+                    ratingHistogram = sel.ratingHistogram ?: d.ratingHistogram,
                     hours = if (d.hours.size > sel.hours.size) d.hours else sel.hours,
                     // Google's address wins when it has a house number and the one showing has
                     // not: the on-device fill (backfillOfflineAddress) can land first with the

@@ -201,6 +201,15 @@ object SearchParser {
         address.isNullOrBlank() && region.isNullOrBlank() && (!phone.isNullOrBlank() || !website.isNullOrBlank()) &&
             app.vela.core.config.CalibrationStore.latest.tune("unlocatedPlaces", 1.0) >= 0.5
 
+    /** The review counts by stars at `ratingHistogram` (1-star first) in [Place.ratingHistogram]'s
+     *  order, 5-star first. Null unless there are five counts and one is above 0. */
+    internal fun histogramOf(e: JsonElement?): List<Int>? {
+        val a = e as? JsonArray ?: return null
+        if (a.size != 5) return null
+        val counts = a.map { c -> c.int()?.takeIf { it >= 0 } ?: return null }
+        return counts.takeIf { it.sum() > 0 }?.reversed()
+    }
+
     private fun placeTypeOf(e: JsonElement?): String? = e.str()?.takeIf { it.startsWith("SearchResult.TYPE_") && it.length <= 64 }
 
     /** The fuel price at [88][0], for a gas station only. Other places put other text there: a
@@ -253,6 +262,7 @@ object SearchParser {
             address = address,
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
+            ratingHistogram = histogramOf(field("ratingHistogram")),
             priceText = field("priceText").str(),
             // Google's search response carries price as a dollar *range* ("$10–20" at
             // [1][4][2]), not the classic 1–4 level, so derive a comparable 1–4 from the

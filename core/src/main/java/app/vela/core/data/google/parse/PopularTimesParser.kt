@@ -61,6 +61,7 @@ object PopularTimesParser {
             // Sourced from the feature-id-matched result only (see `matched` above).
             rating = matched?.rating,
             reviewCount = matched?.reviewCount,
+            ratingHistogram = matched?.ratingHistogram,
             hours = matched?.hours.orEmpty(),
             address = matched?.address,
             phone = matched?.phone,
