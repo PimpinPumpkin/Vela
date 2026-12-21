@@ -5997,7 +5997,7 @@ fun VelaMapView(
                 // drive view the raster's tiles load at a different zoom for every distance and
                 // expire as you go, so the colored bands along a highway grew, shrank and
                 // blinked (issue 733).
-                ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
+                ensureTraffic(style, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value, darkTheme)
                 ensureTransit(style, transitOn, accentMetro, accentTrains)
                 ensureTopography(style, topographyOn)
             }
@@ -6017,7 +6017,7 @@ fun VelaMapView(
                     lastEnsureKey[0] = ensureKey
                     ensureNavRoadLabels(it, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                     ensureSatellite(it, satelliteOn)
-                    ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value)
+                    ensureTraffic(it, trafficOn && !driveLive && !app.vela.ui.GoogleFree.on.value, darkTheme)
                     ensureTransit(it, transitOn, accentMetro, accentTrains)
                     ensureTopography(it, topographyOn)
                 }
@@ -8833,41 +8833,41 @@ private fun turnArrowHeadBitmap(edge: Boolean): Bitmap {
     return bmp
 }
 
-private fun ensureTraffic(style: Style, on: Boolean) {
+private var lastTrafficUrl: String? = null
+
+private fun ensureTraffic(style: Style, on: Boolean, dark: Boolean = false) {
     val present = style.getLayer(TRAFFIC_LAYER) != null
-    if (on && !present) {
-        if (style.getSource(TRAFFIC_SRC) == null) {
-            // Tiles up to z16 only (issue #800): past that MapLibre scales the z16 tile, which
-            // Google draws with thin lines, so the close-up view reads the same everywhere. Asking
-            // for z17 and z18 tiles meant up to 16 requests per z16 tile, Google throttled them
-            // per connection, and the ones that never came left z13 tiles stretched into fat bands
-            // next to bare patches.
-            style.addSource(RasterSource(TRAFFIC_SRC, TileSet("2.2.0", app.vela.core.config.CalibrationStore.latest.trafficTileUrl).apply { maxZoom = 16f }, 256))
+    val url = TrafficOverlay.tileUrl(app.vela.core.config.CalibrationStore.latest.trafficTileUrl, dark)
+    val sourcePresent = style.getSource(TRAFFIC_SRC) != null
+    if (on) {
+        val urlChanged = sourcePresent && lastTrafficUrl != url
+        if (urlChanged) {
+            if (present) style.removeLayer(TRAFFIC_LAYER)
+            style.getSource(TRAFFIC_SRC)?.let { runCatching { style.removeSource(it) } }
         }
-        val layer = RasterLayer(TRAFFIC_LAYER, TRAFFIC_SRC).withProperties(
-            // Subdue it: it's a browse-only overlay now (nav uses the per-segment route
-            // line), and Google's baked tiles paint free-flow green everywhere — at
-            // full opacity that buries the basemap and reads as noise. ~0.6 keeps the
-            // red/amber congestion legible while the green recedes.
-            PropertyFactory.rasterOpacity(0.6f),
-            // Google's tiles expire while you drive, and a replaced tile used to pop: the old one
-            // vanished and the new one appeared on the next frame, which reads as the whole
-            // congestion layer flickering (user 2026-09-18). MapLibre cross-fades a tile over its
-            // predecessor for this long; the default 300 ms is still a blink on a full-screen
-            // overlay, and traffic has no detail that a slower fade can smear.
-            PropertyFactory.rasterFadeDuration(900f),
-        )
-        // Below the labels, above the roads and buildings (MapLayerOrder.traffic). "Below the
-        // first symbol layer" used to put it under Liberty's building fills: the first symbol is
-        // the one-way arrow, which sits before `building` / `building-3d` in the style, so at
-        // street zoom the gray footprints (and the 3D extrusions) painted over the congestion
-        // colors (issue #521). The other looks draw their buildings under their roads, so the
-        // anchor is the top road, bridge or building layer, whichever is last. With satellite on,
-        // anchor above the imagery instead - the raster otherwise buries the traffic tiles entirely.
-        style.place(layer, MapLayerOrder.traffic(StyleStack(style)))
-    } else if (!on && present) {
-        style.removeLayer(TRAFFIC_LAYER)
+        if (!present || urlChanged) {
+            if (style.getSource(TRAFFIC_SRC) == null) {
+                val tiles = TileSet("2.2.0", url).apply {
+                    minZoom = TrafficOverlay.MIN_ZOOM
+                    maxZoom = TrafficOverlay.MAX_ZOOM
+                }
+                style.addSource(RasterSource(TRAFFIC_SRC, tiles, TrafficOverlay.TILE_SIZE_DP))
+                lastTrafficUrl = url
+            }
+            val layer = RasterLayer(TRAFFIC_LAYER, TRAFFIC_SRC).withProperties(
+                PropertyFactory.rasterOpacity(TrafficOverlay.OPACITY),
+                // Google's tiles expire while the map is open, and a replaced tile used to pop.
+                // MapLibre cross-fades a tile over its predecessor so replacements stay smooth.
+                PropertyFactory.rasterFadeDuration(900f),
+            )
+            // Below the labels, above the roads and buildings (MapLayerOrder.traffic). With
+            // satellite on, anchor above the imagery instead so the raster does not bury traffic.
+            style.place(layer, MapLayerOrder.traffic(StyleStack(style)))
+        }
+    } else if (present || sourcePresent) {
+        if (present) style.removeLayer(TRAFFIC_LAYER)
         style.getSource(TRAFFIC_SRC)?.let { runCatching { style.removeSource(it) } }
+        lastTrafficUrl = null
     }
 }
 

@@ -7999,12 +7999,12 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
 
 #### Rasters
 
-- The traffic raster (`vela-traffic`, opacity 0.6) sits above the top road, bridge or building
+- The traffic raster (`vela-traffic`, opacity 0.90) sits above the top road, bridge or building
   layer (`MapLayerOrder.traffic`), so neither roads nor footprints paint over the congestion
-  colors. With satellite on it sits above the imagery. Its source stops at z16 (issue #800):
-  closer in, MapLibre scales the z16 tile, whose lines Google draws thin, so the layer reads the
-  same everywhere; z17 and z18 requests were up to 16 per z16 tile, Google throttled them, and the
-  tiles that never came left far-out tiles stretched into fat bands beside bare patches.
+  colors. With satellite on it sits above the imagery. `TrafficOverlay` requests Google's native
+  2x HiDPI (`512x512`, `!5m2!1e0!5f2`) tiles with `tileSize = 160` dp (`minZoom = 5`,
+  `maxZoom = 18`) so traffic bands match road scaling cleanly across every zoom without blurry
+  upscaling, and switches `!2sRoadmap` to `!2sRoadmapDark` in dark themes.
 - It carries a 900 ms `raster-fade-duration`. Google's tiles expire while the map is open, and
   at the default 300 ms a replaced tile reads as the whole layer flickering.
 - It is not drawn during a drive (`DriveLive`, 4.7b), whatever the setting: the route line
@@ -11551,7 +11551,8 @@ The map:
   the flat `vela-wetland` and `vela-plaza` twins over the hidden patterned originals, `vela-pitch`
   and `vela-commercial` above `park`, `vela-trails` and `vela-bikeroutes` below `road_minor`, the
   style light at `LIGHT_INTENSITY` (0.25, the phone's `B3D_LIGHT`), and Google's traffic raster
-  (`vela-traffic-src`, the phone's calibration `trafficTileUrl`, `raster-opacity` 0.6, no fade) above the
+  (`vela-traffic-src`, the phone's calibration `trafficTileUrl` scaled through `TrafficOverlay`,
+  `tileSize` 160, `raster-opacity` 0.90, no fade) above the
   top road, bridge or building layer (the phone's `MapLayerOrder.traffic`) with visibility
   `none`. The water names move under the roads, as the phone's `sinkWaterLabels` does
   (`MapLayerOrder.waterSink`). The ids are the phone's, so the palette functions

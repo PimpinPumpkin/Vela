@@ -1,6 +1,7 @@
 package app.vela.car
 
 import app.vela.ui.map.MapLayerOrder
+import app.vela.ui.map.TrafficOverlay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,7 +21,7 @@ import org.json.JSONObject
 internal object CarStyle {
     const val TRAFFIC_SRC = "vela-traffic-src"
     const val TRAFFIC_LAYER = "vela-traffic"
-    const val TRAFFIC_OPACITY = 0.6
+    const val TRAFFIC_OPACITY = TrafficOverlay.OPACITY.toDouble()
     const val LIGHT_INTENSITY = 0.25
     /** The basemap road numbers' `symbol-spacing` on the car, px; Liberty's is 200. */
     const val SHIELD_SPACING_PX = 400
@@ -110,7 +111,15 @@ internal object CarStyle {
         }
         // Google's traffic raster, where the phone puts it: under the labels, over the roads and
         // buildings.
-        sources.put(TRAFFIC_SRC, JSONObject().put("type", "raster").put("tiles", JSONArray(listOf(trafficTiles))).put("tileSize", 256))
+        sources.put(
+            TRAFFIC_SRC,
+            JSONObject()
+                .put("type", "raster")
+                .put("tiles", JSONArray(listOf(TrafficOverlay.tileUrl(trafficTiles, dark = false))))
+                .put("tileSize", TrafficOverlay.TILE_SIZE_DP)
+                .put("minzoom", TrafficOverlay.MIN_ZOOM.toInt())
+                .put("maxzoom", TrafficOverlay.MAX_ZOOM.toInt()),
+        )
         val traffic = JSONObject().apply {
             put("id", TRAFFIC_LAYER); put("type", "raster"); put("source", TRAFFIC_SRC)
             put("layout", JSONObject().put("visibility", "none"))
