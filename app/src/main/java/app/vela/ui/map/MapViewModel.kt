@@ -7186,6 +7186,13 @@ class MapViewModel @Inject constructor(
         else -> role
     }
 
+    /** A tap on a saved place's or a list's pin: the place opens, or while "Choose on map" is up it
+     *  is the end being set, with its own name and address (a plain selection closed the trip). */
+    fun onSavedPin(p: Place) {
+        val pick = _state.value.pickOnMap
+        if (pick != null) applyMapPick(pick, p) else selectPlace(p)
+    }
+
     /** Set the end the crosshair was showing, [shown], to [place]. */
     private fun applyMapPick(shown: MapPick, place: Place) = when (shownPick(shown)) {
         MapPick.ORIGIN -> setDirectionsOrigin(place)

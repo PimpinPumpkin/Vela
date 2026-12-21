@@ -10812,7 +10812,9 @@ reuses it.
   shows its results sheet over the map, and the background drawn there read as a black map
   under the results (issue 737). Its results are pinned on the map while the route chooser is
   open under the pick, which otherwise pins only its destination, and a pin tap picks the place
-  as a row does (`MapSurface`, `resultPins`).
+  as a row does (`MapSurface`, `resultPins`). Until a search has results, and under "Choose on
+  map", the saved places and the lists shown on the map keep their pins, and a tap picks one
+  (`pickFromSaved`, `MapViewModel.onSavedPin`).
 - In landscape the place card may fill the height, the search bar hides while the place panel or
   the results list is up, and "Search this area" centers in the map beside the panel.
 - The locate, parking and layers buttons share `mapButtonColor`, `mapButtonInk` and

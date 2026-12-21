@@ -3770,8 +3770,11 @@ private fun MapSurface(
                     fill = if (d.closed) (d.color and 0x00FFFFFFL) or 0x40000000L else null)
             })
     }
-    val savedPinData = remember(state.listsOnMap, state.saved, state.results, state.navigating, state.replaying, svPose, state.directionsOpen) {
-        if (state.navigating || state.replaying || svPose != null || state.directionsOpen) emptyList()
+    // Picking a stop, a start or an end from the chooser shows them too, under "Choose on map" and
+    // until a search has results: a tap picks the place (#1205).
+    val pickFromSaved = state.pickOnMap != null || ((state.pickingStop || state.pickingDest || state.pickingOrigin) && state.results.isEmpty())
+    val savedPinData = remember(state.listsOnMap, state.saved, state.results, state.navigating, state.replaying, svPose, state.directionsOpen, pickFromSaved) {
+        if (state.navigating || state.replaying || svPose != null || (state.directionsOpen && !pickFromSaved)) emptyList()
         // A custom map on screen (opened from a link or from its saved list): its markers, as it drew them.
         else if (state.results.isNotEmpty()) state.results.filter { it.pinColor != null || it.pinIconUrl != null }
             .map { SavedPin(it.location.lat, it.location.lng, "place", it.pinColor ?: 0xFF1A73E8, it.pinIconUrl, name = it.name) to it }
@@ -3978,7 +3981,7 @@ private fun MapSurface(
         onDrawTap = vm::drawAddPoint,
         onDrawMove = vm::drawMovePoint,
         onDrawRemove = vm::drawRemovePoint,
-        onSavedPinTap = { i -> savedPinData.getOrNull(i)?.second?.let(vm::selectPlace) },
+        onSavedPinTap = { i -> savedPinData.getOrNull(i)?.second?.let(vm::onSavedPin) },
         svPose = svPose,
         svTopInsetPx = (screenHeightPx * 0.55f).toInt(),
         onSvMapTap = vm::moveStreetViewTo,
