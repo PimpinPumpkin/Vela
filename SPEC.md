@@ -8243,7 +8243,10 @@ A version query on `BAKED_URL` moves the map cache off old tiles after a rebake.
   three-lane and a four-lane road; at the 32 dp cap, 43 and 54 dp. The factor covers the route
   pieces and their outlines (the outline's edge widens with it), the preview's traffic
   stretches, the alternates and their edge, and the turn arrows' shafts and heads, so each keeps
-  its share of the line. The walking and cycling dots keep their size. The car map multiplies
+  its share of the line. The walking and cycling dots keep their size. The dots behind the traveler
+  are gray (`#9AA0A6`), whatever "Road behind you" says of the driven line: they are drawn on a
+  source of their own over the blue ones (`vela-route-dash-past`, `grayPassedDots`), uploaded only
+  when another dot has been passed, and cut where the driven line would be (`drivenFraction`). The car map multiplies
   its pixel widths the same way (10.6).
 - A new pick sets the widths on the loaded style's layers (`RouteLineWidthSync`,
   `applyRouteLineWidth`), keyed on the setting and the style alone; layers made later read the

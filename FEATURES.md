@@ -180,7 +180,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   leaves the saved Avoid tolls choice alone; Continue starts the drive. A drive started from
   Android Auto does not ask.
 - Walking uses the open foot router, its sidewalks named after their streets from the map, and a
-  crossing between two sidewalks is no turn. A walk started a corner or two along says nothing of
+  crossing between two sidewalks is no turn. The dots already walked or ridden past turn gray. A walk started a corner or two along says nothing of
   the corners behind. "Bike routes prefer bike lanes and quiet streets" is on by default.
 - Ride a GPX track: open or share a `.gpx` file with Vela and the trip to its end follows the
   track with spoken turns, drawn solid with the whole track shown in purple and a green pin at

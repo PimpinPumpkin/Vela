@@ -121,6 +121,10 @@ private fun altRouteEdgeGap(f: Double = routeLineScale()): Expression = realWidt
 private const val ROUTE_DASH_LAYER = "vela-route-dash"
 private const val ROUTE_DOT_IMG = "vela-route-dot"
 private const val ROUTE_DOT_SRC = "vela-route-dot-src"
+// The dots already walked or ridden past, gray, drawn over their blue ones (grayPassedDots).
+private const val ROUTE_DASH_PAST_LAYER = "vela-route-dash-past"
+private const val ROUTE_DOT_PAST_IMG = "vela-route-dot-past"
+private const val ROUTE_DOT_PAST_SRC = "vela-route-dot-past-src"
 // Target center-to-center dot spacing in MapLibre's density-independent px (dp) — the unit
 // getMetersPerPixelAtLatitude works in. ~17dp = a ~10dp dot + a ~7dp gap, Google's dense chain.
 // Held constant at EVERY zoom by regenerating the dot POINTS ourselves (see regenRouteDots).
@@ -6783,6 +6787,18 @@ private fun ensureLayers(style: Style, painted: Boolean) {
             PropertyFactory.visibility(Property.NONE),
         )
         style.place(routeDash, routeSlot)
+        // The dots behind the traveler, on a source of their own over the blue ones: only the few
+        // passed since the last fix change, and the blue set is not uploaded again for them.
+        if (style.getImage(ROUTE_DOT_PAST_IMG) == null) style.addImage(ROUTE_DOT_PAST_IMG, routeDotBitmap(ROUTE_DRIVEN))
+        style.addSource(GeoJsonSource(ROUTE_DOT_PAST_SRC))
+        val routeDashPast = SymbolLayer(ROUTE_DASH_PAST_LAYER, ROUTE_DOT_PAST_SRC).withProperties(
+            PropertyFactory.iconImage(ROUTE_DOT_PAST_IMG),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconPadding(0f),
+            PropertyFactory.visibility(Property.NONE),
+        )
+        style.place(routeDashPast, routeSlot)
         // The nav ahead-suffix line (see ROUTE_AHEAD_SRC) — added after ROUTE_LAYER under the same
         // label anchor, so it draws ON TOP of the full (traversed-gray) line during nav.
         style.addSource(GeoJsonSource(ROUTE_AHEAD_SRC, GeoJsonOptions().withLineMetrics(true)))
@@ -10911,6 +10927,11 @@ private class NavPuck {
 // zoom change past ~0.2 regenerates them (camera-move listener) and route swaps re-dot.
 private var dashDotPoly: List<LatLng> = emptyList()
 private var dashDotZoom: Double = -1e9
+// The dots as drawn (their points, the meters between them, the route's length) and how many are gray.
+private var dashDots: List<Feature> = emptyList()
+private var dashDotStepM: Double = 0.0
+private var dashDotTotalM: Double = 0.0
+private var dashDotsPast: Int = 0
 
 /** Regenerate the walk/bike dot POINTS for the current zoom: one dot every
  *  [ROUTE_DOT_SPACING_PX] screen pixels' worth of meters along the route. */
@@ -10918,8 +10939,11 @@ private fun regenRouteDots(map: org.maplibre.android.maps.MapLibreMap, style: St
     val src = style.getSourceAs<GeoJsonSource>(ROUTE_DOT_SRC) ?: return
     dashDotPoly = poly
     dashDotZoom = map.cameraPosition.zoom
+    dashDots = emptyList(); dashDotStepM = 0.0; dashDotTotalM = 0.0
+    dashDotsPast = -1 // the gray dots sit on the old spacing: placed again on the next pass
     if (poly.size < 2) {
         src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+        grayPassedDots(style, 0f)
         return
     }
     val mpp = map.projection.getMetersPerPixelAtLatitude(poly.first().lat)
@@ -10955,6 +10979,23 @@ private fun regenRouteDots(map: org.maplibre.android.maps.MapLibreMap, style: St
         i += 1
     }
     src.setGeoJson(FeatureCollection.fromFeatures(feats))
+    dashDots = feats; dashDotStepM = spacingM; dashDotTotalM = total
+}
+
+/** How many of [dots] dots, one every [stepM] meters from the start of a line [totalM] long, are
+ *  behind a traveler [fraction] of the way along it. */
+internal fun passedDots(fraction: Float, totalM: Double, stepM: Double, dots: Int): Int =
+    if (fraction <= 0f || stepM <= 0.0 || dots <= 0) 0
+    else kotlin.math.ceil(fraction.coerceAtMost(1f) * totalM / stepM).toInt().coerceIn(0, dots)
+
+/** Draws the dots behind a traveler [fraction] of the way along the route in gray. Uploads only
+ *  when another dot has been passed. */
+private fun grayPassedDots(style: Style, fraction: Float) {
+    val n = passedDots(fraction, dashDotTotalM, dashDotStepM, dashDots.size)
+    if (n == dashDotsPast) return
+    val src = style.getSourceAs<GeoJsonSource>(ROUTE_DOT_PAST_SRC) ?: return
+    dashDotsPast = n
+    src.setGeoJson(FeatureCollection.fromFeatures(dashDots.subList(0, n)))
 }
 
 private fun cumLengths(poly: List<LatLng>): DoubleArray {
@@ -11546,6 +11587,7 @@ private fun applyData(
             style.routeSet(ROUTE_LAYER, PropertyFactory.visibility(Property.NONE))
             style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             style.getLayer(ROUTE_DASH_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
+            style.getLayer(ROUTE_DASH_PAST_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
             style.getLayer(ALT_ROUTE_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             style.getLayer(ALT_ROUTE_EDGE_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
             style.getSourceAs<GeoJsonSource>(ROUTE_AHEAD_SRC)?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
@@ -11561,12 +11603,14 @@ private fun applyData(
         if (dashDotPoly !== route || kotlin.math.abs(map.cameraPosition.zoom - dashDotZoom) > 0.2) {
             regenRouteDots(map, style, route)
         }
+        // The part already walked or ridden is gray.
+        grayPassedDots(style, p)
     } else if (!navMode) {
         if (modeChanged) {
             // Driving, not navigating (preview / route picker): the solid traffic-colored line,
             // no driven-gray. The nav ahead-suffix layer is cleared ONCE on the nav→browse
             // transition so the last drive's remnant doesn't linger under previews.
-            style.getLayer(ROUTE_DASH_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
+            hideRouteDots(style)
             if (dashDotPoly.isNotEmpty()) regenRouteDots(map, style, emptyList())
             style.getLayer(ALT_ROUTE_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
             style.getLayer(ALT_ROUTE_EDGE_LAYER)?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
@@ -11601,7 +11645,7 @@ private fun applyData(
         // gradient from recomposition here would fight it once per fix.
         if (modeChanged) {
             style.getLayer(ROUTE_TRAFFIC_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
-            style.getLayer(ROUTE_DASH_LAYER)?.setProperties(PropertyFactory.visibility(Property.NONE))
+            hideRouteDots(style)
             style.routeSet(ROUTE_LAYER, PropertyFactory.visibility(Property.VISIBLE))
         }
     }
@@ -12205,14 +12249,18 @@ private fun drawShipPuck(canvas: Canvas) {
 /** The walk/bike route dot: route-blue fill with a WHITE outline (Google's look — the ring
  *  keeps the chain readable over dark roads and the blue casing alike). Colors are baked in
  *  (not SDF-tinted): an SDF is single-color, and the walk/bike line is always route-blue. */
-private fun routeDotBitmap(): Bitmap {
+private fun hideRouteDots(style: Style) {
+    for (id in arrayOf(ROUTE_DASH_LAYER, ROUTE_DASH_PAST_LAYER)) style.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.NONE))
+}
+
+private fun routeDotBitmap(fill: Int = 0xFF1F6FEB.toInt()): Bitmap {
     val d = 26
     val bmp = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    val blue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F6FEB.toInt() }
+    val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
     canvas.drawCircle(d / 2f, d / 2f, d / 2f - 1f, white)
-    canvas.drawCircle(d / 2f, d / 2f, d / 2f - 4f, blue)
+    canvas.drawCircle(d / 2f, d / 2f, d / 2f - 4f, inner)
     return bmp
 }
 
