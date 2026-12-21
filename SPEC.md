@@ -6977,6 +6977,15 @@ when the feature ids match. Two requests at most.
   result lies that near the view, the suggest request geocodes it. Matching rows lead, by
   `AddressQuery.score` (a point per typed street word, minus one for a different direction or
   street type: "1451 W Covell Blvd" before "1451 East Covell Boulevard"), then nearest.
+- A name and a number with no street word ("Кнеза Милоша 12", "Pier 39") is no address to
+  `AddressQuery.parse`, so the online search and its geocoders are not asked about one. The search
+  from the phone's own data (offline, with Google off, and the car's) looks it up all the same
+  (`OfflineAddressStore.lookup`, `AddressQuery.numberLast`): only houses with that number on the
+  street of exactly that name, apart from its street and compass words, within 60 km, at most 3,
+  never an estimate. They lead the list, as an address's do, unless a place has that very name and
+  number (`OfflineAddressStore.leads`). In every lookup there a street typed
+  in Serbian Latin that finds nothing is tried in Cyrillic, letter for letter (`SerbianScript`); a
+  letter typed without its mark ("Milosa") does not match.
 - The on-device geocoder's estimates (ids `addr~`, `OfflineAddressStore.isApproximate`, covering
   interpolated positions, neighbor-house fallbacks and street centerlines) are dropped when a
   Google autocomplete row or another search result has the address. Bracketing house

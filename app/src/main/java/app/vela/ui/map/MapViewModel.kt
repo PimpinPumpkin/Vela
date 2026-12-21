@@ -3366,13 +3366,14 @@ class MapViewModel @Inject constructor(
                     // If it looks like a street address, geocode it too and lead with the address matches,
                     // and with the BUSINESSES standing at that address ahead of the bare house point:
                     // a typed address is usually a way of naming the shop on it.
-                    val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(q))
-                        runCatching { addressStore.geocode(q, near) }.getOrDefault(emptyList()) else emptyList()
+                    val addrs = runCatching { addressStore.lookup(q, near) }.getOrDefault(emptyList())
+                    // A name and a number that is also a house here goes after a place of that name.
+                    val leads = app.vela.core.data.OfflineAddressStore.leads(q, pois)
                     val atAddr = addrs.take(3).flatMap { a ->
                         runCatching { offlinePoiStore.near(a.location, OFFLINE_AT_ADDR_M) }.getOrDefault(emptyList())
                             .map { p -> if (p.address.isNullOrBlank()) p.copy(address = a.address ?: a.name) else p }
                     }
-                    val merged = (if (addrs.isNotEmpty()) atAddr + addrs + pois else pois + addrs).distinctBy { it.id }
+                    val merged = (if (leads) atAddr + addrs + pois else pois + addrs + atAddr).distinctBy { it.id }
                     // Counts only, never the query: which source answered an offline search.
                     android.util.Log.i("VelaOffline", "search: ${pois.size} places, ${addrs.size} addresses, ${atAddr.size} at the address")
                     val have = merged.isNotEmpty() ||
@@ -3746,10 +3747,10 @@ class MapViewModel @Inject constructor(
 
     private suspend fun offlineSearch(q: String, near: LatLng?): List<Place> = withContext(Dispatchers.IO) {
         val pois = runCatching { offlinePoiStore.search(q, near, extra = archivePlaces(q, near)) }.getOrDefault(emptyList())
-        val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(q))
-            runCatching { addressStore.geocode(q, near) }.getOrDefault(emptyList()) else emptyList()
+        val addrs = runCatching { addressStore.lookup(q, near) }.getOrDefault(emptyList())
+        val leads = app.vela.core.data.OfflineAddressStore.leads(q, pois)
         // A loose match from another downloaded region far away is left out (OfflineFar).
-        app.vela.core.search.OfflineFar.keep(q, (if (addrs.isNotEmpty()) addrs + pois else pois + addrs).distinctBy { it.id }, near, app.vela.core.search.OfflineFar.maxKm())
+        app.vela.core.search.OfflineFar.keep(q, (if (leads) addrs + pois else pois + addrs).distinctBy { it.id }, near, app.vela.core.search.OfflineFar.maxKm())
     }
 
     /** "Search along route": search [query] in windows along the route ([searchAlongWindows]),
