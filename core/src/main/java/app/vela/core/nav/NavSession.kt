@@ -1752,15 +1752,29 @@ class NavSession @Inject constructor(
             }
             val gains = if (sameCourse && candidate.drivable && !turnsRoundHere) RouteHeal.gains(current, candidate, lineOk) else null
             if (gains != null) {
-                if (keptForPart(current, candidate, car)) return@launch
-                lastSwapReason = "heal"
-                adoptRecheck(candidate, candidateEta, remainingStops)
-                note(
-                    "recheck upgraded route for $gains (steps ${current.maneuvers.size} -> ${candidate.maneuvers.size}, " +
-                        "named turns ${current.namedTurns} of ${current.turns} -> ${candidate.namedTurns} of ${candidate.turns}, " +
-                        "traffic ${current.hasLiveTraffic} -> ${candidate.hasLiveTraffic})",
-                )
-                return@launch
+                // Better names or lanes are no reason to change roads: the course test samples too
+                // few points to see another way into the destination. Google's own route on these
+                // roads, from the same reply, is named and brings them instead.
+                val healed = if (RouteHeal.keepsRoads(gains, current, candidate)) candidate else {
+                    val same = replies.firstOrNull { it !== candidate && RouteHeal.onSameRoads(current, it, car, dest) }
+                    val named = same?.let { driveable(listOf(it), loc, dest) }
+                        ?.takeIf { it.reaches(dest) && RouteHeal.gains(current, it, lineOk) != null && RouteHeal.keepsRoads(gains, current, it) }
+                    if (gen != sessionGen || _state.value.route?.polyline !== current.polyline) return@launch
+                    if (named == null) note("recheck: the route with better $gains goes another way, not taken for that")
+                    named
+                }
+                if (healed != null) {
+                    if (keptForPart(current, healed, car)) return@launch
+                    lastSwapReason = "heal"
+                    adoptRecheck(healed, healed.durationInTrafficSeconds ?: healed.durationSeconds, remainingStops)
+                    note(
+                        "recheck upgraded route for $gains (steps ${current.maneuvers.size} -> ${healed.maneuvers.size}, " +
+                            "named turns ${current.namedTurns} of ${current.turns} -> ${healed.namedTurns} of ${healed.turns}, " +
+                            "traffic ${current.hasLiveTraffic} -> ${healed.hasLiveTraffic})" +
+                            if (healed !== candidate) ", Google's route on the same roads" else "",
+                    )
+                    return@launch
+                }
             }
             // A STAND-IN gives way to Google's route on other roads too (RouteHeal.standIn), at once,
             // with the faster-route chime and a line on screen so the change is not a surprise.

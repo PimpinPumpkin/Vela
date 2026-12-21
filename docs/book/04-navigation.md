@@ -811,6 +811,10 @@ happens next depends on the candidate:
   degraded route is asked for again about every 20 seconds, six times, then on the normal
   interval. A route whose names missed the planning deadline gets them from the first answer that
   has them, and a reroute's stretches built without lane detail get it back.
+- Same course, and the candidate only has better street names or lanes: it also has to be on the
+  same roads all the way to the end. If Google's lead route goes another way into the destination,
+  Google's route on your roads from the same reply is named and used instead, or the route stays as
+  it is.
 - Same course, and you are on a route that is not Google's line (the open router's own, the
   other open service's, one snapped through points of Google's line, or the phone's own): the
   first recheck that brings Google's line without turning you round or looping takes it. With no

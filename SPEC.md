@@ -4227,6 +4227,14 @@ reroute's matched stretches built without their lane detail (`Route.lanesShort`,
   re-check that could not build the hybrid answers with the open router's own route, and the
   same-course test (five samples) cannot see a short detour. The note in the trip says which
   was gained.
+- A gain of names or lanes alone keeps the drive on its roads (`RouteHeal.keepsRoads`, dial
+  `healSameRoads`): the candidate also has to be on the same road to the end, by the test below.
+  The five samples end a sixth of the way short of the destination, so a Google route that went
+  round the block into the same parking lot passed the course test and took the place of the
+  direct one for its street names. When the candidate goes another way, Google's own route on the
+  drive's roads from the same reply (`RouteHeal.onSameRoads`) is named and brings them; with none,
+  the route stays, and the candidate can still be offered as a faster one. Gains of steps, traffic
+  or Google's line do not ask for this.
 - Same course, and the current route is not Google's line (`RouteHeal.offGoogleLine`: the open
   router's own route, one snapped through points of Google's line, the other open service's car
   route (`VALHALLA` in a car), or an on-device one) while the candidate is (`GOOGLE_HYBRID` or
@@ -12705,6 +12713,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `gyroTraceAt` | unset | none | adb-only | `GyroTurn.kt` | the `elapsedRealtime` in ms at which the played trace's `t_ms` 0 falls; MockDrive sets it at a trip's first fix |
 | `headLeadS` | 0.3 | 0 to 2 | remote+adb | `VelaMapView.kt` | seconds ahead of the arrow its heading is taken. Read every 2 s |
 | `headWinMin` | 12 | 0 to 40 | remote+adb | `VelaMapView.kt` | meters either side of the arrow its heading's chord spans at least. Read every 2 s |
+| `healSameRoads` | 1 | switch | remote+adb | `RouteHeal.kt` | a re-check's route that brings only names or lanes has to run on the drive's own roads to the end (4.6, Rechecks and faster routes); 0 takes one that goes another way into the destination |
 | `interstateEye` | 1 | switch | remote+adb | `NavStrings.kt` | an Interstate is said with a stressed I ("eye 80") everywhere, and "toward" before one gets no comma (9.1); 0 says "I 80", and "Interstate 80" after a comma following "toward" |
 | `keepUpdating` | 1 | switch | remote+adb | `KeepUpdating.kt` | the "Keep Vela updating" notice and the "The update didn't install" message on a phone with Google's verifier (15, Keep Vela updating); 0 shows neither. The guide and the About row stay |
 | `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |

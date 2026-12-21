@@ -55,15 +55,39 @@ object RouteHeal {
         val lanes = lanesHeal() && current.lanesShort && !candidate.lanesShort && candidate.hasRealSteps && googleLine
         val traffic = !current.hasLiveTraffic && candidate.hasLiveTraffic
         val line = lineOk && googleLine && offGoogleLine(current) && candidate.hasRealSteps && !candidate.namesShort
-        // Abbreviated steps are a fraction of the turns: every turn with some of them bare is
-        // still the better list, so names only count as lost against real steps.
-        val loses = (current.hasRealSteps && !candidate.hasRealSteps) ||
+        if (loses(current, candidate) || !(steps || names || lanes || traffic || line)) return null
+        return listOfNotNull("steps".takeIf { steps }, "names".takeIf { names }, "lanes".takeIf { lanes }, "traffic".takeIf { traffic }, "line".takeIf { line }).joinToString("+")
+    }
+
+    /** [candidate] would take steps, names, lanes or live traffic away from [current]. Abbreviated
+     *  steps are a fraction of the turns: every turn with some of them bare is still the better
+     *  list, so names and lanes only count as lost against real steps. */
+    fun loses(current: Route, candidate: Route): Boolean =
+        (current.hasRealSteps && !candidate.hasRealSteps) ||
             (current.hasLiveTraffic && !candidate.hasLiveTraffic) ||
             (current.hasRealSteps && !current.namesShort && candidate.namesShort) ||
             (current.hasRealSteps && !current.lanesShort && candidate.lanesShort)
-        if (loses || !(steps || names || lanes || traffic || line)) return null
-        return listOfNotNull("steps".takeIf { steps }, "names".takeIf { names }, "lanes".takeIf { lanes }, "traffic".takeIf { traffic }, "line".takeIf { line }).joinToString("+")
-    }
+
+    /**
+     * Whether [candidate], which brings [current] these [gains], may take its place quietly as far
+     * as the roads go. One that brings only names or lanes has to run on [current]'s roads to the
+     * end ([app.vela.core.data.RouteGeometry.sameRoad]): the drive's route is not traded for
+     * another way into the destination over how a turn is worded. A gain of steps, traffic or
+     * Google's line is worth the difference the course test lets through. Dial `healSameRoads`, a
+     * switch, on by default.
+     */
+    fun keepsRoads(gains: String, current: Route, candidate: Route): Boolean =
+        gains.split('+').any { it != "names" && it != "lanes" } || !sameRoadsHeal() ||
+            app.vela.core.data.RouteGeometry.sameRoad(current.polyline, candidate.polyline)
+
+    private fun sameRoadsHeal(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("healSameRoads", 1.0) >= 0.5
+
+    /** Google's own route in a re-check's reply, with live traffic, from [car] to [dest] on
+     *  [current]'s roads all the way. */
+    fun onSameRoads(current: Route, reply: Route, car: LatLng, dest: LatLng): Boolean =
+        reply.source == RouteSource.GOOGLE_PROVISIONAL && reply.hasLiveTraffic &&
+            NavSession.onCourseAlternate(listOf(reply), current, car, dest) != null &&
+            app.vela.core.data.RouteGeometry.sameRoad(current.polyline, reply.polyline)
 
     private fun googleLine(r: Route): Boolean =
         r.source == RouteSource.GOOGLE_HYBRID || r.source == RouteSource.GOOGLE_LINE_NAMED
