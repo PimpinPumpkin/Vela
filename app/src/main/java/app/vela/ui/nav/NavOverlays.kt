@@ -1263,6 +1263,31 @@ fun NavFab(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composa
     ) { content() }
 }
 
+/** The two buttons about the drive's view, for the button column: the whole route, and the 3D drive view. One call, since MapScreen has room for no more. */
+@Composable
+fun NavViewButtons(inOverview: Boolean, mode: app.vela.core.model.TravelMode, onOverview: () -> Unit) {
+    NavFab(onClick = onOverview, modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {
+        if (inOverview) Icon(Sym.ZoomInMap, contentDescription = stringResource(R.string.mapscreen_recenter))
+        else Icon(Sym.ZoomOutMap, contentDescription = stringResource(R.string.nav_overview))
+    }
+    NavView3dButton(mode)
+}
+
+/** The 3D drive view on and off (SPEC 4.7c), for a drive only: on a bike or on foot there is nothing for it to show. */
+@Composable
+private fun NavView3dButton(mode: app.vela.core.model.TravelMode) {
+    if (mode != app.vela.core.model.TravelMode.DRIVE) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val on = app.vela.ui.DriveView3d.on.value
+    NavFab(onClick = { app.vela.ui.DriveView3d.set(context, !on) }, modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {
+        Icon(
+            if (on) Sym.ViewInAr else SymOutlined.ViewInAr,
+            contentDescription = stringResource(if (on) R.string.nav_view_3d_off else R.string.nav_view_3d_on),
+            tint = if (on) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
+        )
+    }
+}
+
 /** Google's Re-center: a labeled pill at the bottom left while the camera is away from the car. */
 @Composable
 fun NavRecenterPill(onClick: () -> Unit, modifier: Modifier = Modifier) {

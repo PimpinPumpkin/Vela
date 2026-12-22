@@ -66,11 +66,12 @@ internal const val TURN_CARD_SHADOW_ROOM_DP = 7f
  * dark one ([dark]), with a soft dark shadow around it. The image keeps
  * [TURN_CARD_SHADOW_ROOM_DP] of clear room on every side for the shadow. Every size of the callout
  * itself (pill, name, sign, gaps, tail) is multiplied by [scale]; the room and the tip's place are
- * not.
+ * not. The pill is [fill] and the name [ink].
  */
 internal fun turnCardBitmap(
     label: String, control: String, side: String, rtl: Boolean, dark: Boolean, d: Float,
     textDp: Float, maxEm: Float, tailDp: Float, glyphDp: Float = TURN_CARD_GLYPH_DP, scale: Float = 1f,
+    fill: Int = 0xFF1A66D9.toInt(), ink: Int = 0xFFFFFFFF.toInt(),
 ): Bitmap {
     // The callout's body at [scale]; the shadow's room and the tail tip's place stay at [d], so the
     // layer's offsets still put the tip on the corner.
@@ -78,7 +79,7 @@ internal fun turnCardBitmap(
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.DEFAULT_BOLD
         textSize = textDp * s
-        color = 0xFFFFFFFF.toInt()
+        color = ink
     }
     val wrapW = ceil(minOf(paint.measureText(label), maxEm * textDp * s)).toInt().coerceAtLeast(1)
     val text = StaticLayout.Builder.obtain(label, 0, label.length, paint, wrapW)
@@ -129,7 +130,7 @@ internal fun turnCardBitmap(
     val tileLeft = turnTileLeft(side, rtl)
     val pillX = if (tileLeft) frame.left + tileW else frame.left + m
     val pill = RectF(pillX, frame.top + m, pillX + pillW, frame.top + m + pillH)
-    c.drawRoundRect(pill, minOf(r, pillH / 2), minOf(r, pillH / 2), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A66D9.toInt() })
+    c.drawRoundRect(pill, minOf(r, pillH / 2), minOf(r, pillH / 2), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
     c.save()
     c.translate(pill.left + TURN_CARD_PAD_DP * s + (textW - text.width) / 2f, pill.top + (pillH - text.height) / 2f)
     text.draw(c)
