@@ -14,6 +14,7 @@ import app.vela.R
 import app.vela.core.phototext.OfflinePhotoPolicy
 import app.vela.core.phototext.OfflineScript
 import app.vela.core.phototext.PhotoText
+import kotlinx.coroutines.CoroutineScope
 
 /** The country of the open place ("JP"), which helps to tell the language of its photos. */
 internal object PhotoPlace {
@@ -37,10 +38,24 @@ internal class PhotoTranslateState(val country: String?) {
     var pickedLanguage by mutableStateOf<String?>(null)
         private set
 
+    /** Photos that were read without being translated: their lines, for the prices. */
+    private val read = mutableStateMapOf<Int, PhotoText>()
+
+    /** "Convert prices" ([PhotoPriceState]), which reads the photos too. */
+    val prices = PhotoPriceState()
+
     fun toggle(page: Int, scrolling: Boolean) {
-        if (on) { on = false; failed.clear(); answered.clear() }
-        else { on = true; if (!scrolling) settledPage = page }
+        on = !on
+        failed.clear(); answered.clear()
+        if (on && !scrolling) settledPage = page
     }
+
+    fun togglePrices(context: Context, page: Int, scrolling: Boolean, scope: CoroutineScope) = prices.toggle(context, scope) {
+        if (!on) { failed.clear(); answered.clear(); if (prices.on && !scrolling) settledPage = page }
+    }
+
+    /** The lines of [page] for its prices: translated, or only read. */
+    fun lines(page: Int): PhotoText? = translated[page] ?: read[page]
 
     fun settled(page: Int) { settledPage = page }
 
@@ -51,18 +66,26 @@ internal class PhotoTranslateState(val country: String?) {
 
     fun scriptOf(text: PhotoText): OfflineScript = OfflinePhotoPolicy.photoScript(text.lines.map { it.original })
 
-    fun wants(page: Int): Boolean =
-        on && (translated.containsKey(page) || failed.containsKey(page) || photoTranslateShouldSend(on, page, settledPage, answered.containsKey(page), blocked = false))
+    fun wants(page: Int): Boolean {
+        val wanted = on || prices.on
+        return wanted && (translated.containsKey(page) || failed.containsKey(page) || photoTranslateShouldSend(wanted, page, settledPage, answered.containsKey(page), blocked = false))
+    }
 
     fun answered(page: Int): Boolean = answered.containsKey(page)
 
     fun result(page: Int, text: PhotoText) { translated[page] = text }
 
+    /** The photo has no translation: [text] is already in the reader's language, or was only read for its prices. */
+    fun untranslated(context: Context, page: Int, current: Int, text: PhotoText) {
+        read[page] = text
+        answer(context, page, current, R.string.place_photo_already_yours.takeIf { on } ?: 0)
+    }
+
     /** The page says what came of it once: no text, already in the reader's language, or a failure. */
     fun answer(context: Context, page: Int, current: Int, message: Int?) {
         if (page != current) return
         if (message == R.string.place_photo_translate_failed || message == null) failed[page] = true else answered[page] = true
-        if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        if (message != null && message != 0) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 }
 

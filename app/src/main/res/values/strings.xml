@@ -574,6 +574,17 @@
     <string name="place_photo_no_text">No text found in this photo</string>
     <string name="place_photo_translate_failed">Could not translate this photo</string>
     <string name="place_photo_already_yours">This photo is already in your language</string>
+    <string name="place_photo_currency">Convert prices</string>
+    <string name="place_photo_currency_caption">Prices converted to %1$s with ECB rates of %2$s Approximate.</string> <!-- format: a currency, "CAD", and a day, "2 Dec." -->
+    <string name="place_photo_currency_caption_fx">Prices converted to %1$s with ECB rates of %2$s and, for %3$s, currency-api rates of %4$s Approximate.</string> <!-- format: a currency, a day, currencies, a day -->
+    <string name="place_photo_currency_none">No prices to convert in this photo</string>
+    <string name="place_photo_currency_missing">Not converted: there is no rate for %1$s</string> <!-- format: currencies, "TWD" -->
+    <string name="place_photo_currency_norates">No exchange rates yet. Connect once to load them.</string>
+    <string name="place_photo_currency_nohome">Pick a home currency in Settings > Appearance</string>
+    <string name="settings_home_currency">Home currency</string>
+    <string name="settings_home_currency_follow">Follow phone region (%1$s)</string> <!-- format: a currency, "CAD" -->
+    <string name="settings_home_currency_follow_none">Follow phone region (no currency)</string>
+    <string name="settings_home_currency_hint">Prices in a photo convert to this currency with the European Central Bank\'s daily rates. The list fills in the first time you turn on Convert prices in a photo.</string>
     <string name="offline_photo_label">Translated on this phone</string>
     <string name="offline_photo_needs_reader">Vela translates photos on the phone. That needs a one-time download.</string>
     <string name="offline_photo_needs_pack">This photo needs a download: %1$s.</string> <!-- format: a language pack, "German to English" -->

@@ -44,15 +44,24 @@ internal sealed interface PhotoTranslateResult {
 internal object OfflinePhotoTranslate {
     private var store: PhotoTextStore? = null
 
+    /** Filed under this in place of a language: a photo that was only read. */
+    private const val READ_ONLY = "-"
+
     /** What the last press is missing; the viewer shows it with a way to get it. */
     val notice = mutableStateOf<PhotoNotice?>(null)
 
     @Synchronized private fun store(context: Context): PhotoTextStore =
         store ?: PhotoTextStore(java.io.File(context.cacheDir, "photo-translations.json")).also { store = it }
 
-    /** Translates the photo at [url] into [target]. [explicitLang] is the source language the user picked, [country] the place's. */
-    suspend fun translate(context: Context, url: String, target: String, explicitLang: String?, country: String?): PhotoTranslateResult = withContext(Dispatchers.IO) {
+    /**
+     * Translates the photo at [url] into [target]. [explicitLang] is the source language the user picked, [country] the
+     * place's. With [readOnly] the text is only read, which needs no language pack; it comes back as [PhotoTranslateResult.SameLanguage].
+     */
+    suspend fun translate(
+        context: Context, url: String, target: String, explicitLang: String?, country: String?, readOnly: Boolean = false,
+    ): PhotoTranslateResult = withContext(Dispatchers.IO) {
         notice.value = null
+        if (readOnly) store(context).get(url, READ_ONLY)?.let { return@withContext PhotoTranslateResult.SameLanguage(it) }
         store(context).get(url, target, explicitLang.orEmpty())?.let {
             return@withContext if (it.isSameLanguageOnly) PhotoTranslateResult.SameLanguage(it) else PhotoTranslateResult.Success(it)
         }
@@ -69,6 +78,12 @@ internal object OfflinePhotoTranslate {
                 val lines = OfflineOcrMath.readingOrder(OfflineOcrEngine.read(context, bmp))
                 val tRead = android.os.SystemClock.elapsedRealtime()
                 if (lines.isEmpty()) return@withContext PhotoTranslateResult.NoText
+                if (readOnly) {
+                    val read = PhotoText(lines.map { OfflineOcrMath.toPhotoLine(it, "", bmp.width, bmp.height) }, "", target)
+                    val done = withContext(Dispatchers.Default) { withSampledBackgrounds(read, bmp) }
+                    store(context).put(url, READ_ONLY, "", done)
+                    return@withContext PhotoTranslateResult.SameLanguage(done)
+                }
                 val script = OfflinePhotoPolicy.photoScript(lines.map { it.text })
                 val hint = LanguageHint(explicitLang, OfflineCountryLanguages.of(country), lines.map { it.text })
                 val pack = OfflinePhotoPolicy.packFor(script, target, OfflinePhotoAddon.installedTranslators(context), hint)
@@ -85,7 +100,7 @@ internal object OfflinePhotoTranslate {
                         "translated=${out.translated} already_there=${out.skippedBilingual}",
                 )
                 val done = when {
-                    out.translated == 0 && out.skippedBilingual > 0 -> out.text.asSameLanguage()
+                    out.translated == 0 && out.skippedBilingual > 0 -> withContext(Dispatchers.Default) { withSampledBackgrounds(out.text, bmp) }.asSameLanguage()
                     out.text.lines.all { it.translated.isBlank() } -> return@withContext PhotoTranslateResult.NoText
                     else -> withContext(Dispatchers.Default) { withSampledBackgrounds(out.text, bmp) }
                 }

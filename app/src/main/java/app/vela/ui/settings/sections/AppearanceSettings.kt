@@ -346,6 +346,32 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(8.dp))
+        // Home currency: what the photo viewer's Convert prices button converts to. Following the phone's region is the default;
+        // the list is the currencies the saved ECB rates carry (it fills in the first time the button is turned on).
+        val homeChoice = app.vela.ui.HomeCurrency.choice.value
+        val region = app.vela.ui.HomeCurrency.phoneRegion()
+        val listed by androidx.compose.runtime.produceState(emptyList<String>(), homeChoice) {
+            value = app.vela.ui.place.PhotoCurrencyList.codes(context, homeChoice)
+        }
+        SettingsGroup(title = stringResource(R.string.settings_home_currency)) {
+            SelectableRow(
+                label = if (region != null) stringResource(R.string.settings_home_currency_follow, region)
+                    else stringResource(R.string.settings_home_currency_follow_none),
+                selected = homeChoice.isBlank(),
+                onClick = { app.vela.ui.HomeCurrency.set(context, "") },
+            )
+            listed.forEach { code ->
+                GroupDivider()
+                SelectableRow(
+                    label = app.vela.ui.place.PhotoCurrencyList.label(code),
+                    selected = homeChoice == code,
+                    onClick = { app.vela.ui.HomeCurrency.set(context, code) },
+                )
+            }
+        }
+        Hint(stringResource(R.string.settings_home_currency_hint))
+
+        Spacer(Modifier.height(8.dp))
         // The clock: the device setting unless overridden here (discussion #637). Transit times
         // already on screen keep their format until the next fetch.
         SettingsGroup(title = stringResource(R.string.settings_clock)) {
