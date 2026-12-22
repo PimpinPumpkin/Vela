@@ -270,6 +270,13 @@ data class Review(
     /** What the reviewer answered about the visit, in Google's order and language ("Dine in", "Dinner",
      *  "$20–30"): the line under the stars. */
     val visitDetails: List<String> = emptyList(),
+    /** The visit's other answers: scores ("Food" 5) and named ones ("Group size"), in Google's order and language. */
+    val visitAnswers: List<VisitAnswer> = emptyList(),
+    /** The price per person and the meal out of [visitDetails], told apart by Google's question id. */
+    val visitPrice: String? = null,
+    val visitMeal: String? = null,
+    /** When the visit was, in Google's words ("Visited in December"). */
+    val visitedText: String? = null,
     /** Google's mark for a review of the last weeks. */
     val recent: Boolean = false,
     /** The business's reply, and when it was written. */
@@ -286,6 +293,10 @@ data class Review(
     val site: String? = null,
     val url: String? = null,
 )
+
+/** One answer about a visit under Google's own [name] for it: a [score] of 1 to 5, or the picked or typed [values]. */
+@Serializable
+data class VisitAnswer(val name: String, val score: Int? = null, val values: List<String> = emptyList())
 
 /** One thing the reviews talk about ("wait time") and how many of them do, when Google says. */
 @Serializable

@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -83,6 +84,7 @@ import app.vela.core.data.ReviewOrder
 import app.vela.core.model.Place
 import app.vela.core.model.Review
 import app.vela.core.model.ReviewTopic
+import app.vela.core.model.VisitAnswer
 import app.vela.ui.GoogleFree
 import app.vela.ui.HideExternalLinks
 import app.vela.ui.PageTransitions
@@ -110,6 +112,11 @@ internal class ReviewFilter {
     /** 0 is every rating. */
     var stars by mutableIntStateOf(0)
     var topic by mutableStateOf<String?>(null)
+    /** What was paid and eaten: the picks, and what the loaded reviews offer. */
+    var price by mutableStateOf<String?>(null)
+    var meal by mutableStateOf<String?>(null)
+    var prices by mutableStateOf<List<String>>(emptyList())
+    var meals by mutableStateOf<List<String>>(emptyList())
     var searchOpen by mutableStateOf(false)
     var query by mutableStateOf("")
     var topics by mutableStateOf<List<ReviewTopic>>(emptyList())
@@ -117,7 +124,7 @@ internal class ReviewFilter {
     /** A search field that closes takes its text along: what is not seen must not filter. */
     fun closeSearch() { searchOpen = false; query = "" }
 
-    fun matches(r: Review) = ReviewOrder.matches(r, query.trim(), stars, topic)
+    fun matches(r: Review) = ReviewOrder.matches(r, query.trim(), stars, topic, price, meal)
 }
 
 /** Where the list's own bar is on the screen, and whether there is one. */
@@ -134,6 +141,7 @@ internal object ReviewLook {
     fun line(dark: Boolean) = if (dark) Color(0xFF3C4043) else Color(0xFFDADCE0)
     val body: TextStyle @Composable get() = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp)
     val small: TextStyle @Composable get() = MaterialTheme.typography.bodySmall
+    val large: TextStyle @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp, lineHeight = 33.sp, fontWeight = FontWeight.Normal)
 
     /** The colors a person without a picture gets, by name. */
     private val AVATARS = listOf(0xFF12B5CB, 0xFF9334E6, 0xFFE8710A, 0xFF1E8E3E, 0xFFD93025, 0xFF1A73E8).map { Color(it) }
@@ -256,10 +264,26 @@ internal fun ReviewFilterBar(filter: ReviewFilter, pinned: Boolean, modifier: Mo
                     SORTS.forEach { (s, l) -> item(stringResource(l)) { filter.sort = s; sortOpen = false } }
                 }
             }
+            PickChip(stringResource(R.string.place_reviews_price), stringResource(R.string.place_reviews_any_price), filter.price, filter.prices, dark, ink) { filter.price = it }
+            PickChip(stringResource(R.string.place_reviews_meal), stringResource(R.string.place_reviews_any_meal), filter.meal, filter.meals, dark, ink) { filter.meal = it }
             filter.topics.forEach { t ->
                 val on = filter.topic == t.label
                 Chip(t.label, on, dark, ink, count = t.count) { filter.topic = if (on) null else t.label }
             }
+        }
+    }
+}
+
+/** A chip that opens its choices, there only when a loaded review offers one. */
+@Composable
+private fun PickChip(label: String, any: String, picked: String?, choices: List<String>, dark: Boolean, ink: Color, onPick: (String?) -> Unit) {
+    if (choices.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Chip(picked ?: label, picked != null, dark, ink, menu = true) { open = true }
+        VelaMenu(expanded = open, onDismissRequest = { open = false }) {
+            item(any) { onPick(null); open = false }
+            choices.forEach { c -> item(c) { onPick(c); open = false } }
         }
     }
 }
@@ -314,7 +338,9 @@ internal fun ReviewsTab(
 ) {
     val dark = isAppInDarkTheme()
     val topics = place.reviewTopics.ifEmpty { ReviewTopicsSink.scraped[place.featureId]?.let(ReviewTopic::ofChips).orEmpty() }
-    SideEffect { filter.topics = topics }
+    val prices = remember(reviews) { ReviewOrder.prices(reviews) }
+    val meals = remember(reviews) { ReviewOrder.meals(reviews) }
+    SideEffect { filter.topics = topics; filter.prices = prices; filter.meals = meals }
 
     // Other sites' reviews wait for Google's first ones, and stay below what is already on screen.
     var waited by remember(place.id) { mutableStateOf(false) }
@@ -323,7 +349,7 @@ internal fun ReviewsTab(
     val shownOthers = if (loading && reviews.isEmpty() && !waited) emptyList() else others
     var latched by remember(place.id) { mutableIntStateOf(-1) }
     val all = remember(reviews, shownOthers, latched) { ReviewOrder.merged(reviews, ReviewOrder.firstCount(latched, reviews.size), shownOthers) }
-    val list = remember(all, filter.query, filter.stars, filter.topic, filter.sort) {
+    val list = remember(all, filter.query, filter.stars, filter.topic, filter.price, filter.meal, filter.sort) {
         ReviewOrder.sorted(all.filter(filter::matches), filter.sort, System.currentTimeMillis())
     }
     val sortable = (place.reviewCount ?: 0) > 1 || all.size >= 3
@@ -356,7 +382,7 @@ internal fun ReviewsTab(
             list.isEmpty() -> Text(
                 stringResource(
                     R.string.place_no_reviews_mention,
-                    filter.query.trim().ifEmpty { filter.topic ?: pluralStringResource(R.plurals.place_reviews_stars, filter.stars, filter.stars) }, all.size,
+                    filter.query.trim().ifEmpty { filter.topic ?: filter.price ?: filter.meal ?: pluralStringResource(R.plurals.place_reviews_stars, filter.stars, filter.stars) }, all.size,
                 ),
                 style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(vertical = 8.dp),
             )
@@ -428,9 +454,13 @@ private fun ListEnd(asks: Int, busy: Boolean, button: Boolean, onAsk: (() -> Uni
     }
 }
 
-/** One review of any site: who, when, what was said, the pictures and the owner's reply. The Overview's two cards are the same. */
+/** One review of any site: who, when, what was said, the pictures and the owner's reply. The Overview's two cards are the
+ *  same, and so is the body of a review's own [page] ([ReviewPage]), which shows everything whole. */
 @Composable
-internal fun ReviewCard(review: Review, place: Place, ink: Color, dim: Color, dark: Boolean, onPhotoTap: (List<String>, Int, String?) -> Unit, query: String) {
+internal fun ReviewCard(
+    review: Review, place: Place, ink: Color, dim: Color, dark: Boolean, onPhotoTap: (List<String>, Int, String?) -> Unit, query: String,
+    page: Boolean = false, startOriginal: Boolean = false,
+) {
     val fine = ReviewLook.fine(dark)
     val age = reviewAge(review)
     Column(Modifier.fillMaxWidth()) {
@@ -442,7 +472,7 @@ internal fun ReviewCard(review: Review, place: Place, ink: Color, dim: Color, da
                 val line = review.site?.let { stringResource(R.string.place_review_on_site, it) } ?: reviewerLine(review)
                 if (line != null) Text(line, style = ReviewLook.small, color = fine, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            CardMenu(review, place, ink)
+            if (!page) CardMenu(review, place, ink)
         }
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (review.rating > 0) RatingStars(review.rating.toDouble(), starSize = 13.dp)
@@ -457,15 +487,22 @@ internal fun ReviewCard(review: Review, place: Place, ink: Color, dim: Color, da
         if (review.visitDetails.isNotEmpty()) Text(
             review.visitDetails.joinToString("  |  "), style = ReviewLook.small, color = fine, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp),
         )
-        review.text?.let { Words(it, review.originalText, review.originalLanguage, query, ink, fine, Modifier.padding(top = 6.dp)) }
+        if (review.text != null || review.visitAnswers.isNotEmpty()) Words(
+            review.text, review.originalText, review.originalLanguage, query, ink, fine, Modifier.padding(top = 6.dp),
+            answers = if (page) emptyList() else review.visitAnswers, page = page, startOriginal = startOriginal,
+            onMore = { ReviewPageOverlay.show(review, place, query, it) },
+        )
+        if (page && review.visitAnswers.isNotEmpty()) AnswersBox(review.visitAnswers, ink, fine, dark, Modifier.padding(top = 12.dp))
+        if (!page) review.visitedText?.let { Text(it, style = ReviewLook.small, color = fine, modifier = Modifier.padding(top = 4.dp)) }
         if (review.url != null && !HideExternalLinks.on.value) SiteLink(review, fine)
         if (review.photos.isNotEmpty()) {
             val caption = listOfNotNull(review.author.ifBlank { null }, age).joinToString(" · ").ifBlank { null }
-            Photos(review.photos, dim, Modifier.padding(top = 10.dp)) { onPhotoTap(review.photos, it, caption) }
+            if (page) PagePhotos(review.photos, dim, fine) { onPhotoTap(review.photos, it, caption) }
+            else Photos(review.photos, dim, Modifier.padding(top = 10.dp)) { onPhotoTap(review.photos, it, caption) }
         }
-        review.ownerResponse?.let { OwnerReply(it, review, place, query, ink, fine, dark) }
+        review.ownerResponse?.let { OwnerReply(it, review, place, query, ink, fine, dark, page) }
         Spacer(Modifier.height(14.dp))
-        Hairline(dark)
+        if (!page) Hairline(dark)
     }
 }
 
@@ -550,15 +587,46 @@ internal fun ReviewMenu(open: Boolean, review: Review, place: Place, onDismiss: 
 /** Lines a text shows before "More". */
 private const val SHORT_LINES = 3
 
-/** A text, or its translation with the way back to the original: [original] is null when nothing was translated. */
+/** A review's own page draws a text up to this long large. */
+private const val PAGE_LARGE_MAX = 500
+
+internal fun pageTextIsLarge(length: Int): Boolean = length <= PAGE_LARGE_MAX
+
+/** The words (the search in bold), then the scores on one line and each other answer on its own, their names marked. */
+internal fun reviewWords(words: String?, query: String, answers: List<VisitAnswer>, join: (List<String>) -> String): AnnotatedString = buildAnnotatedString {
+    if (words != null) append(emphasize(words, query))
+    fun answer(name: String, value: String) {
+        withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(name) }
+        append(": $value")
+    }
+    fun line() { if (length > 0) append("\n") }
+    val (scores, others) = answers.partition { it.score != null }
+    if (scores.isNotEmpty()) line()
+    scores.forEachIndexed { i, a -> if (i > 0) append(" | "); answer(a.name, a.score.toString()) }
+    others.forEach { line(); answer(it.name, join(it.values)) }
+}
+
+/** A text, or its translation with the way back to the original: [original] is null when nothing was translated. On a card
+ *  the [answers] about the visit run on after the words and are cut with them. [onMore] opens the whole review, and is told
+ *  whether the original was showing; without it "More" unfolds the text in place. */
 @Composable
-private fun Words(text: String, original: String?, language: String?, query: String, ink: Color, fine: Color, modifier: Modifier = Modifier) {
-    var showOriginal by remember(text) { mutableStateOf(false) }
+private fun Words(
+    text: String?, original: String?, language: String?, query: String, ink: Color, fine: Color, modifier: Modifier = Modifier,
+    answers: List<VisitAnswer> = emptyList(), page: Boolean = false, startOriginal: Boolean = false, startWhole: Boolean = false, onMore: ((Boolean) -> Unit)? = null,
+) {
+    var showOriginal by remember(text) { mutableStateOf(startOriginal) }
     val motion = PageTransitions.enabled.value
+    val list = remember { android.icu.text.ListFormatter.getInstance() }
+    @Composable
+    fun Shown(so: Boolean) {
+        val words = remember(text, original, so, query, answers) { reviewWords(if (so) original else text, query, answers) { list.format(it) } }
+        if (page) Text(words, style = if (pageTextIsLarge(words.length)) ReviewLook.large else ReviewLook.body, color = ink)
+        else Fold(words, ink, startWhole, onMore?.let { more -> { more(so) } })
+    }
     Column(modifier) {
-        if (original == null) Fold(text, query, ink)
+        if (original == null) Shown(false)
         else {
-            Crossfade(showOriginal, animationSpec = tween(if (motion) 200 else 0), label = "reviewText") { Fold(if (it) original else text, query, ink) }
+            Crossfade(showOriginal, animationSpec = tween(if (motion) 200 else 0), label = "reviewText") { Shown(it) }
             val action = when {
                 showOriginal -> stringResource(R.string.place_review_see_translation)
                 language != null -> stringResource(R.string.place_review_see_original_in, language)
@@ -575,23 +643,24 @@ private fun Words(text: String, original: String?, language: String?, query: Str
     }
 }
 
-/** The first lines of a text, and "More" when it is longer. */
+/** The first lines of a text, and "More" when it is longer: it runs [onMore], or unfolds the text without one. */
 @Composable
-private fun Fold(text: String, query: String, ink: Color) {
-    var open by remember(text) { mutableStateOf(false) }
+private fun Fold(text: AnnotatedString, ink: Color, whole: Boolean, onMore: (() -> Unit)?) {
+    var open by remember(text) { mutableStateOf(whole) }
     var longer by remember(text) { mutableStateOf(false) }
+    val more = rememberUpdatedState(onMore ?: { open = true })
     Column(if (PageTransitions.enabled.value) Modifier.animateContentSize() else Modifier) {
         Text(
-            emphasize(text, query), style = ReviewLook.body, color = ink,
+            text, style = ReviewLook.body, color = ink,
             maxLines = if (open) Int.MAX_VALUE else SHORT_LINES, overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!open) longer = it.hasVisualOverflow },
             // A tap on the text is for touch only; "More" is where the keys go.
-            modifier = if (longer && !open) Modifier.pointerInput(Unit) { detectTapGestures { open = true } } else Modifier,
+            modifier = if (longer && !open) Modifier.pointerInput(Unit) { detectTapGestures { more.value() } } else Modifier,
         )
         if (longer) Text(
             stringResource(if (open) R.string.place_review_less else R.string.place_review_more),
             style = ReviewLook.small, fontWeight = FontWeight.Medium, color = ink,
-            modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(6.dp)).dpadHighlight(RoundedCornerShape(6.dp)).clickable { open = !open }.padding(2.dp),
+            modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(6.dp)).dpadHighlight(RoundedCornerShape(6.dp)).clickable { if (open) open = false else more.value() }.padding(2.dp),
         )
     }
 }
@@ -613,7 +682,7 @@ private fun SiteLink(review: Review, fine: Color) {
 
 /** The business's reply, behind a bar. */
 @Composable
-private fun OwnerReply(reply: String, review: Review, place: Place, query: String, ink: Color, fine: Color, dark: Boolean) {
+private fun OwnerReply(reply: String, review: Review, place: Place, query: String, ink: Color, fine: Color, dark: Boolean, whole: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp).height(IntrinsicSize.Min)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(ReviewLook.line(dark)))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
@@ -622,7 +691,8 @@ private fun OwnerReply(reply: String, review: Review, place: Place, query: Strin
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             review.ownerResponseTime?.let { Text(it, style = ReviewLook.small, color = fine) }
-            Words(reply, review.ownerResponseOriginal, review.ownerResponseLanguage, query, ink, fine, Modifier.padding(top = 6.dp))
+            // On the review's own page the reply is whole too.
+            Words(reply, review.ownerResponseOriginal, review.ownerResponseLanguage, query, ink, fine, Modifier.padding(top = 6.dp), startWhole = whole)
         }
     }
 }

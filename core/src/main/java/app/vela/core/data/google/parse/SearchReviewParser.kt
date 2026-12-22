@@ -2,6 +2,7 @@ package app.vela.core.data.google.parse
 
 import app.vela.core.config.Calibration
 import app.vela.core.model.Review
+import app.vela.core.model.VisitAnswer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -20,7 +21,8 @@ import kotlinx.serialization.json.intOrNull
  * writer's text with `<br>` line breaks (`[37]` the translation into `hl` when `[43] == 1`, from the
  * language `[36]` names), `[3][3]` how many reviews the author wrote, `[3][5][1]` 1 for a Local Guide,
  * `[2][2]` when it was written in milliseconds, `[5]` the review's id, `[4][2]` the owner's reply and `[4][1]` its age (translated as the text is, at
- * `[4][5]`, `[4][4]` and `[4][8]`), `[30]` the guided answers ([visitDetails]), `[2][1]` 2 on a review of
+ * `[4][5]`, `[4][4]` and `[4][8]`), `[30]` the guided answers ([visitDetails],
+ * [visitAnswers]), `[32]` when the visit was, `[2][1]` 2 on a review of
  * the last weeks.
  */
 object SearchReviewParser {
@@ -77,6 +79,10 @@ object SearchReviewParser {
                 authorReviews = (r.at(3, 3) as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 },
                 localGuide = (r.at(3, 5, 1) as? JsonPrimitive)?.intOrNull == 1,
                 visitDetails = visitDetails(r.at(30)),
+                visitAnswers = visitAnswers(r.at(30)),
+                visitPrice = headline(r.at(30), PRICE_QUESTION),
+                visitMeal = headline(r.at(30), MEAL_QUESTION),
+                visitedText = r.at(32).str()?.let(::plain)?.takeIf { it.isNotEmpty() },
                 recent = (r.at(2, 1) as? JsonPrimitive)?.intOrNull == 2,
                 ownerResponse = reply.shown,
                 ownerResponseTime = r.at(4, 1).str()?.takeIf { it.isNotBlank() },
@@ -113,6 +119,32 @@ object SearchReviewParser {
         (attrs as? JsonArray)?.mapNotNull { a ->
             if ((a.at(13) as? JsonPrimitive)?.intOrNull != 1) return@mapNotNull null
             picked(a.at(2, 0)).joinToString(", ").takeIf { it.isNotEmpty() }
+        }.orEmpty()
+
+    internal const val PRICE_QUESTION = "GUIDED_DINING_PRICE_RANGE"
+    internal const val MEAL_QUESTION = "GUIDED_DINING_MEAL_TYPE"
+
+    /** The answer to the group-1 question [id] ([0][0], the same in every language), worded as on the line under the stars; null when not asked. */
+    internal fun headline(attrs: JsonElement?, id: String): String? {
+        val a = (attrs as? JsonArray)?.firstOrNull { it.at(0, 0).str() == id } ?: return null
+        return picked(a.at(2, 0)).joinToString(", ").takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * The other guided answers ([30]; the Maps feed's [2][6] has the same shape), groups 2 (scores) and 3 (the rest): [5] is Google's
+     * short name, [11][0] a score, [2][0] one picked value, [3][0] several, [10] a typed answer (own words, then the translation).
+     * Group 1 is the line under the stars and group 4 Google's prompt for more. An entry with no name or nothing answered is left out.
+     */
+    internal fun visitAnswers(attrs: JsonElement?): List<VisitAnswer> =
+        (attrs as? JsonArray)?.mapNotNull { a ->
+            val group = (a.at(13) as? JsonPrimitive)?.intOrNull
+            if (group != 2 && group != 3) return@mapNotNull null
+            val name = a.at(5).str()?.let(::plain)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val score = (a.at(11, 0) as? JsonPrimitive)?.intOrNull?.takeIf { it in 1..5 }
+            if (score != null) return@mapNotNull VisitAnswer(name, score = score)
+            val typed = (a.at(10, 1).str()?.takeIf { it.isNotBlank() } ?: a.at(10, 0).str())?.let(::plain)?.takeIf { it.isNotEmpty() }
+            val values = picked(a.at(2, 0)) + picked(a.at(3, 0)) + listOfNotNull(typed)
+            if (values.isEmpty()) null else VisitAnswer(name, values = values)
         }.orEmpty()
 
     private fun picked(values: JsonElement?): List<String> =

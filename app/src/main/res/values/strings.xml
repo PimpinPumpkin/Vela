@@ -651,6 +651,12 @@
     <string name="place_review_owner_response">Response from the owner</string>
     <string name="place_review_owner_name">%1$s (Owner)</string> <!-- format: the business -->
     <string name="place_review_local_guide">Local Guide</string>
+    <string name="place_review_page_title">Review</string>
+    <string name="place_review_photo_of">%1$d of %2$d</string> <!-- format: photo number, photos in the review -->
+    <string name="place_reviews_price">Price</string>
+    <string name="place_reviews_any_price">Any price</string>
+    <string name="place_reviews_meal">Meal</string>
+    <string name="place_reviews_any_meal">Any meal</string>
     <string name="place_review_options">More options for this review</string>
     <string name="place_review_copy">Copy text</string>
     <string name="place_review_summary">Review summary</string>

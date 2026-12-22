@@ -41,6 +41,10 @@ replaces the sheet in place. Where its photos, reviews and details come from is 
 [chapter 7](07-talking-to-google.md#a-place-tap-photos-reviews-and-details). A long press on the
 address, phone, website or hours copies it.
 
+A long review opens as a page of its own: the whole text, the scores and answers the reviewer gave
+Google about the visit, the photos at full width and the owner's reply. They come in the same reply
+as the review, so opening the page asks for nothing.
+
 The photo strip at the top of the sheet asks Google for each photo at its tile's size, about
 540 px wide on a phone, where the gallery reply's own size is 1024. A full-screen photo loads at
 1280. The image loader gives each photo 45 s, and a photo that still fails, on a slow or dropped

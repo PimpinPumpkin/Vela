@@ -1140,9 +1140,20 @@ the page fills it after load, and a small stub sits beside it.
     after the last one for the other sites' next reviews. Not while a search text is typed.
   - A card shows the author with Google's line about them or "on Yelp", the stars, the age (marked
     when Google calls the review recent), the visit's answers ("Dine in | Dinner | $20-30"), the text
-    cut to 3 lines, a switch between Google's translation and the original, the photos (up to four,
+    with the scores and other answers after it ("Food: 5 | Service: 4"), all cut to 3 lines, Google's
+    "Visited in December", a switch between Google's translation and the original, the photos (up to four,
     then "+N") and the owner's reply. Another site's date is written as an age in the phone's
     language. Its menu shares or copies the review.
+  - "More" opens the review as a page of its own (`ReviewPageUi.kt`, `ReviewPageOverlay`): the text
+    whole, large up to 500 characters (`PAGE_LARGE_MAX`), the scores and answers in a box, the photos one
+    under another at full width with their number, and the owner's reply. X and Back return to the
+    list where it was. The owner's reply still unfolds on the card.
+  - The answers are Google's guided questions, in its words and language: `[30]` of a Search review and
+    `[2][6]` of a Maps feed review, entries `[id, question, ...]` with the group at `[13]`: 1 is the line
+    under the stars, 2 a score at `[11][0]`, 3 a pick at `[2][0]` or `[3][0]` or typed words at `[10]`
+    (`SearchReviewParser.visitAnswers`). An entry that cannot be read is left out.
+  - The Price and Meal chips stand in the bar when a loaded review answers those two questions, and
+    filter the loaded reviews.
   - 5 cards are composed with the tab, 3 more per frame.
 - Overview: the rating, up to 6 topics, two quotes cut from the loaded reviews that name one
   (`ReviewSnippets`), and the first two reviews. When they come into view with nothing loaded the

@@ -72,6 +72,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Reviews with reviewers' photos, a star breakdown and the owner's replies. Search them, filter by
   stars or by what they talk about, and sort by newest, highest or lowest. The original of a
   translated review is one tap away. "All reviews" opens Google's full page.
+- "More" opens a review as a page of its own, with its scores for food, service and the like, the
+  answers about the visit and its photos in full width. Filter by the price or the meal reviewers named.
 - The Overview quotes two reviews and shows the first two.
 - Photos in a grid by category with a full-screen viewer, and popular times by day and hour.
 - Buttons for Directions, Start, Call, Website, Save and Share, plus Order or Reserve where offered.

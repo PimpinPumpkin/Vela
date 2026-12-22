@@ -64,6 +64,9 @@ object ReviewFeedParser {
                 photos = photos,
                 // [2][6] = the guided answers, shaped as the Search reply's.
                 visitDetails = SearchReviewParser.visitDetails(r.at(2, 6)),
+                visitAnswers = SearchReviewParser.visitAnswers(r.at(2, 6)),
+                visitPrice = SearchReviewParser.headline(r.at(2, 6), SearchReviewParser.PRICE_QUESTION),
+                visitMeal = SearchReviewParser.headline(r.at(2, 6), SearchReviewParser.MEAL_QUESTION),
                 // who[10][0] is the reviewer's line as Google words it (localized), who[8][0] the Local Guide flag.
                 reviewerLine = who.at(10, 0).str()?.takeIf { it.isNotBlank() },
                 localGuide = (who.at(8, 0) as? JsonPrimitive)?.booleanOrNull == true,

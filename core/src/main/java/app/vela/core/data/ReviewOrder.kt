@@ -60,13 +60,24 @@ object ReviewOrder {
         return lead + sites.keys.sortedWith(bySite).flatMap { sites.getValue(it) } + later
     }
 
-    /** The search text (in the review or its author), the stars (0: any) and the topic, for every site's reviews alike. */
-    fun matches(r: Review, query: String, stars: Int, topic: String?): Boolean =
+    /** The search text (in the review or its author), the stars (0: any), the topic and what was paid and eaten, for every site's reviews alike. */
+    fun matches(r: Review, query: String, stars: Int, topic: String?, price: String? = null, meal: String? = null): Boolean =
         (query.isEmpty() || says(r, query) || r.author.contains(query, ignoreCase = true)) &&
-            (stars == 0 || r.rating == stars) && (topic == null || says(r, topic))
+            (stars == 0 || r.rating == stars) && (topic == null || says(r, topic)) &&
+            (price == null || r.visitPrice == price) && (meal == null || r.visitMeal == meal)
 
     private fun says(r: Review, words: String) =
         r.text?.contains(words, ignoreCase = true) == true || r.originalText?.contains(words, ignoreCase = true) == true
+
+    private val AMOUNT = Regex("\\d[\\d.,]*")
+
+    /** What the loaded reviews say was paid per person, cheapest first, in Google's words. */
+    fun prices(list: List<Review>): List<String> = list.mapNotNull { it.visitPrice }.distinct()
+        .sortedBy { p -> AMOUNT.find(p)?.value?.filter(Char::isDigit)?.toLongOrNull() ?: Long.MAX_VALUE }
+
+    /** The meals the loaded reviews name, the most named first. */
+    fun meals(list: List<Review>): List<String> =
+        list.mapNotNull { it.visitMeal }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
     /** [list] in the order picked, Newest by [ReviewAge]. A review with no stars or no age that can be read goes last. */
     fun sorted(list: List<Review>, sort: Sort, now: Long): List<Review> = when (sort) {
