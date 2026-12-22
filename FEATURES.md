@@ -81,6 +81,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "People also search for" and "Also at this location" rows open related places. A saved pin or
   address reopens as itself, with the businesses at that spot under "Also at this location".
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
+- An airport's page shows the wait at each security checkpoint, the map a short line under its name, and the directions the
+  wait beside your arrival time ("Airport security wait times", Settings > Places). About 400 airports.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:

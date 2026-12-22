@@ -2807,6 +2807,13 @@ fun VelaMapView(
         runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
     }
+    // The "Security ~5 min" line under an airport's name (SPEC 5.10), while the map is on screen and no drive runs.
+    LaunchedEffect(app.vela.ui.place.AirportWaits.on.value, styleRef, mapRef, driveNavNow, darkTheme, satelliteOn) {
+        val style = styleRef ?: return@LaunchedEffect
+        val map = mapRef ?: return@LaunchedEffect
+        if (!app.vela.ui.place.AirportWaits.on.value || driveNavNow) return@LaunchedEffect
+        app.vela.ui.AppVisibility.foreground.collectLatest { seen -> if (seen) AirportWaitChip.run(context, map, style, darkTheme, satelliteOn) }
+    }
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
     LaunchedEffect(bikeStations, styleRef, darkTheme, amoled, poiIconScale, poiLabelScale) {
         val style = styleRef ?: return@LaunchedEffect
