@@ -57,7 +57,7 @@ internal object VehicleRoads {
     /** 0 road vehicle, 1 tram or light rail, 2 metro or rail, -1 none (a ferry has no lane). */
     fun sideKindOf(kind3d: Int): Int = when (kind3d) {
         VehicleKind.FERRY -> -1
-        VehicleKind.LRV,
+        VehicleKind.LRV, VehicleKind.LRV4,
         VehicleKind.TRAM -> 1
         VehicleKind.METRO, VehicleKind.RAIL -> 2
         else -> 0

@@ -4,6 +4,7 @@ import app.vela.ui.map.ensureEmptyGeoJson
 import app.vela.ui.map.emptyKeepingGeoJson
 import android.content.Context
 import app.vela.core.model.LatLng
+import app.vela.ui.map.transit3d.Transit3d
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -341,7 +342,8 @@ internal object VehicleFocus {
             if (paintedVid != null) clear(style)
             return
         }
-        lat = vLat; lng = vLng; headingDeg = hd
+        // While the 3D overlay draws the picked vehicle it writes its place itself, every display frame.
+        if (!Transit3d.pickedDrawn) { lat = vLat; lng = vLng; headingDeg = hd }
         val route = st.route
         if (paintedStyle !== style || paintedVid != route.vid || style.getSource(VehicleIds.FOCUS_LINE_SRC) == null) {
             clear(style)

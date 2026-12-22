@@ -12,17 +12,21 @@ import app.vela.ui.LiveVehicles
 import app.vela.ui.MovingTransitLayer
 import app.vela.ui.VehicleIds
 import app.vela.ui.VehicleRoads
+import app.vela.ui.map.transit3d.Transit3d
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.geojson.Point
 
 /** Runs [LiveVehicles] while its layer is on, the app is on screen and no drive is going, and shows the picked vehicle's card. */
 @Composable
-internal fun MovingTransitEffect(style: Style?, map: MapLibreMap?, navigating: Boolean, transitLines: List<Transitous.MapLine>) {
+internal fun MovingTransitEffect(style: Style?, mapView: MapView, map: MapLibreMap?, navigating: Boolean, transitLines: List<Transitous.MapLine>, darkMap: Boolean) {
     val on = MovingTransitLayer.on.value && !navigating
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    Transit3d.dark = darkMap
+    LaunchedEffect(mapView) { Transit3d.attach(mapView) }
     LaunchedEffect(transitLines) { VehicleRoads.routeSource = transitLines }
     LaunchedEffect(on, style, map) {
         if (!on || style == null || map == null) return@LaunchedEffect
@@ -36,6 +40,8 @@ internal fun tapMovingVehicle(map: MapLibreMap, at: LatLng, density: Float): Boo
     if (!MovingTransitLayer.on.value) return false
     val p = map.projection.toScreenLocation(at)
     val r = 24f * density
+    // The 3D vehicles are tested against what they drew last.
+    Transit3d.hit(p.x, p.y, r)?.let { LiveVehicles.tapVid(it); return true }
     val hit = runCatching { map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), *VehicleIds.TAP_LAYERS) }.getOrDefault(emptyList())
         .filter { it.hasProperty("vid") }
         .minByOrNull { f ->

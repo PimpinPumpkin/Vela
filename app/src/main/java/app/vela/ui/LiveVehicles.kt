@@ -9,6 +9,8 @@ import app.vela.core.data.LowDataMode
 import app.vela.core.data.OpenServiceDials
 import app.vela.core.data.transit.FeedCatalog
 import app.vela.core.model.LatLng
+import app.vela.ui.map.transit3d.IdlePass
+import app.vela.ui.map.transit3d.Transit3d
 import app.vela.core.transit.FeedClockSkew
 import app.vela.core.transit.LeftHandTraffic
 import app.vela.core.transit.LineLabel
@@ -99,6 +101,8 @@ object LiveVehicles {
         val colors: Map<String, String> = emptyMap(),
         /** Line short name to what the vehicle's label says, when the short name is a code. */
         val labels: Map<String, String> = emptyMap(),
+        /** How many cars the agency's light rail trains have. */
+        val lightRailCars: Int = 3,
     )
 
     /** Feeds the catalog lists under an address that no longer answers, or without what their lines are drawn with. */
@@ -112,6 +116,7 @@ object LiveVehicles {
                 "MG" to "#3FA535", "MO" to "#F58220", "MY" to "#F2B705", "MT" to "#00A19A", "MP" to "#7E57A5",
             ),
             labels = mapOf("201" to "Red", "202" to "Blue", "MG" to "MAX", "MO" to "MAX", "MY" to "MAX", "MT" to "MAX", "MP" to "MAX"),
+            lightRailCars = 4,
         ),
     )
 
@@ -258,6 +263,7 @@ object LiveVehicles {
     fun clearSelection() {
         _selection.value = null
         _following.value = false
+        Transit3d.kickNow() // after the state, so the woken frame sees it
     }
 
     // ---- Animation state (main thread only) ----
@@ -323,7 +329,7 @@ object LiveVehicles {
 
     /** One bit per class of vehicle a direct feed can stand in for: bus 1, tram and light rail 2, metro 4, rail 8, ferry 16. */
     internal fun classBit(kind3d: Int): Int = when (kind3d) {
-        VehicleKind.LRV,
+        VehicleKind.LRV, VehicleKind.LRV4,
         VehicleKind.TRAM -> 2
         VehicleKind.METRO -> 4
         VehicleKind.RAIL -> 8
@@ -395,6 +401,7 @@ object LiveVehicles {
         appContext = context.applicationContext
         placeOn = true
         tramOn = true
+        runCatching { Transit3d.start(context, map) }
         lastHeaders.clear() // a restart (new style, back from background) takes the current feed at once
         carrySel?.let { cs ->
             if (_selection.value == null && FollowKeep.carryValid(carryAtMs, SystemClock.elapsedRealtime())) {
@@ -421,6 +428,7 @@ object LiveVehicles {
             runCatching { map.removeOnCameraMoveStartedListener(gestureListener) }
             runCatching { map.removeOnCameraIdleListener(idleListener) }
             userGesture = false; followPauseUntilMs = 0L
+            if (gen == runGen) runCatching { Transit3d.stop() }
             // A blocking download keeps a cancelled run alive until it returns, so its cleanup can
             // land after a newer run began: only the newest run tears the shared state down.
             if (gen == runGen) {
@@ -1135,6 +1143,20 @@ object LiveVehicles {
     private var lastShapeMs = 0L
     private var lastFormKey = 0
 
+    // While the overlay draws and the camera stands still, this pass only decides who is in view: four times a second will do.
+    private var idleOk = false
+    private var idleAtMs = 0L
+    private var idleStyle = false
+    private val idleCam = DoubleArray(5)
+
+    /** True when this pass can be left out: the overlay moves every vehicle by its own clock, nothing is picked, and the camera is where the last full pass saw it. */
+    private fun idlePassSkip(cam: org.maplibre.android.camera.CameraPosition, now: Long, style: Style, vstyle: Boolean): Boolean {
+        val t = cam.target
+        val same = t != null && t.latitude == idleCam[0] && t.longitude == idleCam[1] && cam.zoom == idleCam[2] && cam.bearing == idleCam[3] && cam.tilt == idleCam[4]
+        if (t != null) { idleCam[0] = t.latitude; idleCam[1] = t.longitude; idleCam[2] = cam.zoom; idleCam[3] = cam.bearing; idleCam[4] = cam.tilt }
+        return IdlePass.skip(idleOk && same && installedStyle === style && vstyle == idleStyle && _selection.value == null && !_following.value, now - idleAtMs)
+    }
+
     private var shapePending = false // a change of form waits here when the 100 ms floor holds it back one frame
     private var camLat = Double.NaN
     private var camLng = 0.0
@@ -1242,7 +1264,7 @@ object LiveVehicles {
             rail = railType, live = true, dest = info?.headsign.orEmpty(), transit = false, delay = null,
             trip = g.tripId.orEmpty(), feed = feed.id,
             kind3d = if (type == null) VehicleKind.BUS
-            else VehicleKind.kindOfRouteType(type),
+            else VehicleKind.kindOfRouteType(type, feed.lightRailCars),
             typed = type != null,
         )
     }
@@ -1272,6 +1294,8 @@ object LiveVehicles {
         val cam = map.cameraPosition
         val zoom = cam.zoom
         surfaceRuleOn = placeOn && zoom >= SURFACE_RULE_MIN_ZOOM
+        if (idlePassSkip(cam, now, style, vstyle)) return
+        idleOk = false
         tilted = VehicleShapes.tiltGate(tilted, cam.tilt)
         val b = viewOf(map)
         if (placeOn && now - VehicleRoads.lastMs >= VehicleRoads.intervalMs()) refreshRoads(style, b, now)
@@ -1290,14 +1314,16 @@ object LiveVehicles {
         )
         camLat = centerLat; camLng = centerLng; camZoom = zoom
         // A change of form, style or pick shows at once; anything else waits for its interval.
-        val formKey = (((if (vstyle) 1 else 0) * 4 + rep) * 2 + (if (tilted) 1 else 0)) * 31 + (sel?.id?.hashCode() ?: 0)
+        // The 3D overlay draws the vehicles in its zoom band; the flat forms step aside.
+        val t3d = Transit3d.wants(zoom)
+        val formKey = ((((if (vstyle) 1 else 0) * 4 + rep) * 2 + (if (tilted) 1 else 0)) * 2 + (if (t3d) 1 else 0)) * 31 + (sel?.id?.hashCode() ?: 0)
         val force = formKey != lastFormKey
         lastFormKey = formKey
         if (force) shapePending = true
         val polysShown = sentFlat.length != VehicleJson.EMPTY.length || sentSolid.length != VehicleJson.EMPTY.length
-        val ptsDue = force || now - lastPtsMs >= VehicleCadence.pointInterval(mpp, fastCam)
-        val shapeDue = (shapePending && now - lastShapeMs >= VehicleCadence.SHAPE_MIN_MS) || ((rep == 2 || polysShown) && now - lastShapeMs >= VehicleCadence.shapeInterval(mpp, fastCam))
-        if (sel == null && !ptsDue && !shapeDue) {
+        val ptsDue = !t3d && (force || now - lastPtsMs >= VehicleCadence.pointInterval(mpp, fastCam))
+        val shapeDue = !t3d && ((shapePending && now - lastShapeMs >= VehicleCadence.SHAPE_MIN_MS) || ((rep == 2 || polysShown) && now - lastShapeMs >= VehicleCadence.shapeInterval(mpp, fastCam)))
+        if (sel == null && !ptsDue && !shapeDue && !t3d) {
             VehicleFocus.paint(style, null, 0.0, 0.0, 0.0, false, wallMs)
             return
         }
@@ -1436,7 +1462,7 @@ object LiveVehicles {
         }
         lastDrawn = candN
         // Which vehicles get a footprint: the 60 nearest the center (the picked one always), the rest stay sprites.
-        if (rep == 2 && candN > 0) {
+        if (rep == 2 && candN > 0 && !t3d) {
             if (d2buf.size < candN) { d2buf = DoubleArray(candN * 2); d2sort = DoubleArray(candN * 2); shapedBuf = BooleanArray(candN * 2) }
             val cosC = Math.cos(Math.toRadians(centerLat))
             for (i in 0 until candN) {
@@ -1478,9 +1504,14 @@ object LiveVehicles {
             }
         }
 
+        if (t3d) emptySourcesFor3d()
         VehicleFocus.paint(style, sel, selLat, selLng, selHd, selFound, wallMs)
         StopCallouts.frame(style, now, density) // the open stop's bubbles: a source of their own, once a second
-        if (_following.value && selFound) followStep(map, selLat, selLng, mpp)
+        // In the 3D band Follow moves the camera every frame ([followFrame]); a picked vehicle off screen is not in the overlay's list.
+        if (_following.value && selFound && (!t3d || selIdx < 0)) followStep(map, selLat, selLng, mpp)
+        if (t3d) Transit3d.kick()
+        idleOk = t3d && sel == null && !force && !_following.value
+        idleAtMs = now; idleStyle = vstyle
         // Pool slots past this pass hold no vehicle (no stale shapes kept alive).
         for (i in candN until cands.size) { val c = cands[i]; if (c.glide == null && c.seg == null && c.pts == null) break; c.glide = null; c.seg = null; c.pts = null; c.cum = null }
     }
@@ -1752,6 +1783,85 @@ object LiveVehicles {
         }
     }
     private val voteBuf2 = DoubleArray(2)
+
+    /** The flat vehicles' sources, emptied once when the 3D overlay takes over. */
+    private fun emptySourcesFor3d() {
+        if (sentPts.length != VehicleJson.EMPTY.length) { sentPts = VehicleJson.EMPTY; ptsSrc?.setGeoJson(sentPts) }
+        if (sentFlat.length != VehicleJson.EMPTY.length) { sentFlat = VehicleJson.EMPTY; flatSrc?.setGeoJson(sentFlat) }
+        if (sentSolid.length != VehicleJson.EMPTY.length) { sentSolid = VehicleJson.EMPTY; solidSrc?.setGeoJson(sentSolid) }
+    }
+
+    // ---- The 3D overlay's per-frame view (main thread) ----
+
+    /** One vehicle as the 3D overlay sees it at a frame's own time. */
+    internal class FrameVehicle {
+        lateinit var look: Look
+        var lat = 0.0; var lng = 0.0; var hd = 0.0
+        /** Meters along [pts] (the vehicle's center), NaN when it has no track. */
+        var d = Double.NaN
+        var pts: List<LatLng>? = null; var cum: DoubleArray? = null; var total = 0.0
+        /** The glide's [Glide.seatGen] (0 for a Transitous leg): a change means the vehicle was re-seated on its track. */
+        var seatGen = 0
+    }
+    private val fSample = DoubleArray(4)
+    private val fPos = DoubleArray(2)
+    private val fPos2 = DoubleArray(2)
+
+    /** How many vehicles the last pass found in view (the overlay walks 0 until this). */
+    internal fun frameCount(): Int = candN
+
+    /**
+     * Vehicle [i] of the last pass, its motion evaluated at [nowMs] (elapsedRealtime) and [nowS]
+     * (wall seconds, fractional): the same pure motion model the pass used, at the display's own
+     * frame time, so the overlay glides at the frame rate instead of the pass's 20 per second.
+     */
+    internal fun frameEval(i: Int, nowMs: Long, nowS: Double, out: FrameVehicle): Boolean {
+        if (i < 0 || i >= candN) return false
+        val c = cands[i]
+        out.look = c.look
+        val g = c.glide
+        val seg = c.seg
+        out.seatGen = g?.seatGen ?: 0
+        if (g != null) {
+            if (isStale(nowS, g.fixTs)) return false
+            val d = predictedAlong(g, nowMs, nowS)
+            val track = if (!d.isNaN()) drawTrackOf(g) else null
+            if (track != null) {
+                VehicleShapes.sample(track.pts, track.cumM, track.totalM, d, fSample)
+                out.lat = fSample[0]; out.lng = fSample[1]
+                out.hd = VehicleShapes.bearingDeg(fSample[2], fSample[3])
+                out.d = d; out.pts = track.pts; out.cum = track.cumM; out.total = track.totalM
+            } else {
+                positionInto(g, nowMs, nowS, fPos)
+                out.lat = fPos[0]; out.lng = fPos[1]; out.hd = glideHeading(g)
+                out.d = Double.NaN; out.pts = null; out.cum = null; out.total = 0.0
+            }
+        } else if (seg != null) {
+            if (!segPositionInto(seg, nowS, fPos)) return false
+            out.lat = fPos[0]; out.lng = fPos[1]
+            var hd = if (segPositionInto(seg, nowS + 2.0, fPos2)) headingOrNaN(fPos[0], fPos[1], fPos2[0], fPos2[1]) else Double.NaN
+            if (hd.isNaN()) hd = c.hd
+            out.hd = hd
+            out.d = segDist(seg, nowS); out.pts = seg.trk(); out.cum = seg.cumA; out.total = seg.totalM
+        } else {
+            out.lat = c.lat; out.lng = c.lng; out.hd = c.hd
+            out.d = c.d; out.pts = c.pts; out.cum = c.cum; out.total = c.total
+        }
+        return true
+    }
+
+    /** Follow, one display frame: the overlay calls this with the picked vehicle where it draws it this frame. */
+    internal fun followFrame(map: MapLibreMap, lat: Double, lng: Double, zoom: Double) {
+        if (_following.value) followStep(map, lat, lng, VehicleShapes.metersPerPixel(zoom, lat))
+    }
+
+    /** Picks vehicle [id], which the 3D overlay found under a finger. */
+    internal fun tapVid(id: String) {
+        val c = (0 until candN).firstOrNull { cands[it].look.vid == id }?.let { cands[it].look } ?: return
+        if (_selection.value?.id != id) { _following.value = false; followLat = Double.NaN }
+        _selection.value = SelectedVehicle(id, c.label, c.color, c.dest, c.transit, c.live, c.delay, c.rail, c.trip, c.feed)
+        Transit3d.kickNow()
+    }
 
     /** One vehicle's point feature. [shaped] says it is drawn as a footprint (the point is then only its tap target and label). */
     private fun emitPoint(sb: StringBuilder, c: Cand, rep: Int, sel: SelectedVehicle?, style: Style, density: Float, shaped: Boolean, q: Double) {

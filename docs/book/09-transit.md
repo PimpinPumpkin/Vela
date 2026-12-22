@@ -176,6 +176,11 @@ drives the vehicle along that path between two fixes, and lets a correction melt
 vehicle with no path is put on the nearest street or track. [SPEC 8, Moving
 vehicles](../../SPEC.md#moving-vehicles) has the numbers.
 
+Up close they are 3D models. The map's engine cannot draw a model, so Vela lays a clear sheet of its own over the
+map and draws the vehicles there, working out the map's camera from where four points of the ground land on the
+screen. The hard part is not the drawing but the resting: a bus moves less than a pixel in most frames, so a frame is
+drawn only when something would look different.
+
 ### Bike-share stations
 
 Transitous reads the GBFS feeds that bike-share operators publish, and its `rentals` call answers

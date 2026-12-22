@@ -9961,6 +9961,26 @@ OpenStreetMap's own station objects decide.
 - **Look.** Dots, then vehicles seen from above from zoom 12.5, then footprints at real size at street zoom, bent
   along their shape car by car and raised on a tilted map; "Draw them as vehicles" off keeps the dots. The
   color is the line's own, London's lines and buses in theirs, else one for the kind.
+- **3D vehicles** (`ui/map/transit3d`). From zoom 14.5, with "Draw them as vehicles" on, every live vehicle is a 3D model
+  in its line's color, with a badge of the line's name; further out, and after a graphics failure, the flat forms above.
+  - MapLibre 13 has no layer for models, so `Transit3dView` is a transparent OpenGL ES 3.0 view inside the MapView, over
+    the map and under every control, with its own thread, that never takes a touch. It is a SurfaceView over the usual
+    map, so a vehicle frame redraws nothing of the app, and a TextureView over a texture-rendered one.
+  - One callback per display frame places every vehicle at that frame's own time (`LiveVehicles.frameEval`), moves the
+    Follow camera and fits the live map's camera (`GroundCam`). A frame is drawn only when the camera moved, a vehicle
+    moved 1 dp or turned 1 degree, or a badge fades: at most 12 a second on a still map, every one while it moves. In
+    between the callback rests up to 50 ms, and the vehicle pass runs 4 times a second instead of 20.
+  - Each car rides the vehicle's path on its own two bogie points, on a path whose corners are rounded to at most 25 m
+    (`Transit3dTrack`), so a tram bends car by car. A vehicle never moves backwards on its path. Real size, but at least
+    26 dp long (at most 4 times real size).
+  - Models by kind (`Transit3dPlace.consist`): a bus; a regional train; 4 metro cars; 3 light rail cars; a tram of 3 parts; a
+    ferry. The bus, the train and the metro have a texture whose alpha says where the line's color goes. Adreno 5xx
+    graphics crash on those, so there the bus and the metro (6 cars) have plain models and the train is a locomotive with 5 coaches
+    (`Transit3dGpu`). Files, authors and format: `app/src/main/assets/transit3d/README.md`; credits in Settings > About.
+  - On the dark map windows, head lamps and tail lamps are lit; over satellite pictures it is always day.
+  - A picked vehicle stands in a thin ring of its line's color and vehicles of other lines fade. A tap is tested
+    against what was drawn last.
+  - The view is let go when the layer is off, in a drive, and when memory runs short in the background.
 - A tap wins over the stop or shop under it. The card has the line, where it goes, whether it is live and how
   late, and the next three stops with their times; the route is drawn, faded behind the vehicle
   (`VehicleFocus`; `/api/v1/trip` for a Transitous run, the schedule's shape for a feed's vehicle, which has no

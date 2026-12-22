@@ -2807,7 +2807,7 @@ fun VelaMapView(
         runCatching { ensureTransitLines(style, if (transitOn && !driveNavNow) transitLines else emptyList(), transitMetro, transitTrains, darkTheme) }
         runCatching { ensureTransit(style, transitOn, accentMetro, accentTrains) }
     }
-    MovingTransitEffect(styleRef, mapRef, navMode, transitLines) // buses, trams and trains on the move (SPEC 8)
+    MovingTransitEffect(styleRef, mapView, mapRef, navMode, transitLines, darkMap = darkTheme && !app.vela.ui.SatelliteLayer.on.value) // buses, trams and trains on the move (SPEC 8)
     // Bike-share stations (SPEC 8): their own source and layer, rebuilt on a new style or theme.
     LaunchedEffect(bikeStations, styleRef, darkTheme, amoled, poiIconScale, poiLabelScale) {
         val style = styleRef ?: return@LaunchedEffect
