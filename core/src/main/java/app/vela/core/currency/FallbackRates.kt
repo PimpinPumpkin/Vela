@@ -1,7 +1,6 @@
 package app.vela.core.currency
 
 import app.vela.core.VelaConfig
-import app.vela.core.data.CappedInputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -95,7 +94,7 @@ object FallbackRateClient {
                 client.newCall(Request.Builder().url(url).header("User-Agent", VelaConfig.VELA_UA).build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@use null
                     val body = resp.body ?: return@use null
-                    CappedInputStream(body.byteStream(), CAP_BYTES).use { it.readBytes().toString(Charsets.UTF_8) }
+                    body.source().let { if (it.request(CAP_BYTES + 1)) null else it.readUtf8() }
                 }
             }.getOrNull()
             if (text != null && FallbackRatesParser.parse(text) != null) return text
