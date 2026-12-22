@@ -11,6 +11,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
   Google, or Both. Without Google it draws Vela data and keeps the pick for when Google is back.
+- Each kind of place has its own icon and color, by day and by night: cafes, bars, groceries, banks,
+  cinemas, museums, churches, doctors, hospitals, airports and more. Places without room for a pin
+  are small dots you can tap, and landmarks and hotels come before chains and offices.
 - Vela data shows a business listed at several points once, and leaves out a business that only
   one bulk data supplier lists and no second source confirms.
 - "Show places", "Parks, schools and civic places", "Transit stops" and "Place icon size" control

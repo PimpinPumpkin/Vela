@@ -337,21 +337,27 @@ budget is per 100 m block: `openIconCapNear` (8), then `openIconCapClose` (16) f
 `openIconCapMax` (40) from z19.5. At every step a high enough prominence, between 4.5 and 6,
 passes regardless ([SPEC 5.3](../../SPEC.md#53-what-draws-by-zoom)).
 
-A landmark passes every step below z17.5. From z17.5 a non-fuel tenant stays a dot until
-z18.5, and a place in the default or health group must be in the top `openGenericBlockTop` (3)
-of its block or reach `openGenericMinProminence` (4.0), else it is a dot until
-`GENERIC_ICON_ZOOM` (20.3). This keeps a tower's office tenants from each taking a pin.
+A landmark passes every step below z17.5, with one exception. Under z17 a bank, a chain's coffee counter, a drugstore,
+a clinic, a gym, a salon or an office waits: it has a pin only as the best of its 400 m cell or among
+the first eight of its 1.6 km cell, so it does not take the place of the landmark beside it. From
+z17.5 a non-fuel tenant has no pin until z18.5, and a place in the default or health group must be
+in the top `openGenericBlockTop` (3) of its block or reach `openGenericMinProminence` (4.0), else
+it waits for `GENERIC_ICON_ZOOM` (20.3). This keeps a tower's office tenants from each taking a pin.
 
 Settings > Places > "Place names" moves every icon and label step above out by one zoom
 (More) or two (Most), and the Google layer's label steps below with them. The dots keep
 their steps. The tiles still bound it: a place baked for z16 is not in a z15 tile, so Most
 at z15 can only name what that tile holds.
 
-Dots: none below z15, `rank <= 6` at z15, `rank <= 15` at z16, all from z17. From z17 one kind
-is not drawn at all until `GENERIC_REVEAL_ZOOM` (19.5): a generic place as above that ranks
-past `openGenericHideRank` (120) in its 400 m cell. That clears the office dots from a dense
-downtown and leaves a home office on a residential street alone. The rule needs the `mark`
-property, so it never hides a named building.
+Dots: none below z15, `rank <= 15` at z15, `<= 18` at z16, `<= 50` at z17, all from z19.5. A dot
+means something to go to: food, shops, hotels, fuel, parks, culture, sport, parking, banks and
+chargers leave one. Offices, schools, clinics, churches and stations do not, which clears the gray
+dots of a dense downtown; they come with their pins as you zoom in, and in search. A dot gives way to
+every pin and name, so none lies on another place. Tap one as you would a pin.
+
+Each kind has one icon, wherever the place comes from: a cup for a cafe, a glass for a bar, a cart
+for a grocery, a coin for a bank, a red H for a hospital only. An open place's own icon steps aside for
+its red pin.
 
 Labels follow the icon steps. From z17.5 a label also needs `rank <= openLabelCap` (20),
 prominence >= 3.0 or a landmark, because each label costs glyph layout and a collision pass.
