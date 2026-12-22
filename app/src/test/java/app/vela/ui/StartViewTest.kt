@@ -1,9 +1,12 @@
 package app.vela.ui
 
 import app.vela.core.model.LatLng
+import app.vela.core.model.distanceTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Where the map opens: given the setting, whether fixes can arrive, the last known fix, the view
@@ -24,6 +27,26 @@ class StartViewTest {
         home: LatLng? = sacramento,
         place: StartCamera? = picked,
     ) = startFor(mode, taken, locationOn, fix, last, home, place)
+
+    @Test fun `a link that names a point opens the map there at its own zoom or street zoom`() {
+        assertEquals(StartCamera(sacramento, 11.0), linkStart(sacramento, davis, 11.0, navigating = false))
+        assertEquals(StartCamera(sacramento, StartView.HOME_ZOOM), linkStart(sacramento, null, null, navigating = false))
+    }
+
+    @Test fun `a link without a point leaves the start alone, and so does one during a drive`() {
+        assertNull(linkStart(davis, davis, null, navigating = false)) // the target is still the last fix
+        assertNull(linkStart(null, null, 12.0, navigating = false))
+        assertNull(linkStart(sacramento, davis, 12.0, navigating = true))
+    }
+
+    @Test fun `a second link to the same point is a new target, and so is a third`() {
+        val second = newTarget(sacramento, sacramento)
+        assertNotEquals(sacramento, second)
+        assertTrue(second.distanceTo(sacramento) < 0.2)
+        assertEquals(sacramento, newTarget(sacramento, second))
+        assertEquals(davis, newTarget(davis, sacramento))
+        assertEquals(davis, newTarget(davis, null))
+    }
 
     @Test fun `where I am with location on opens on the fix and follows it`() {
         assertEquals(Start(davis), open())

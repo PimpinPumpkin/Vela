@@ -3529,8 +3529,9 @@ fun VelaMapView(
         if (didLaunchCenter[0]) return@LaunchedEffect
         val cam = mapRef ?: return@LaunchedEffect
         val loc = myLocation ?: return@LaunchedEffect
-        // Nav owns the camera, or the user already took control → don't grab it; just retire the one-shot.
-        if (navMode || gestureMove[0] || keyMove[0] || markers.isNotEmpty() || routePolyline.isNotEmpty()) {
+        // Nav owns the camera, a place is open, or the user already took control → don't grab it; just
+        // retire the one-shot.
+        if (navMode || gestureMove[0] || keyMove[0] || markers.isNotEmpty() || routePolyline.isNotEmpty() || cameraBottomInsetPx > 0 || cameraLeftInsetPx > 0) {
             didLaunchCenter[0] = true
             return@LaunchedEffect
         }
