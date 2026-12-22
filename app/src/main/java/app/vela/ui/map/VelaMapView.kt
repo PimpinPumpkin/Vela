@@ -838,6 +838,40 @@ private const val TWIN_PASS_HIDDEN_POLL_MS = 250L
 private const val FOLLOW_JUMP_M = 1000.0
 private const val FREE_LOOKAHEAD_TAU_S = 2.5f
 
+/** The map's part of the "add this as a stop?" card of a drive: the camera frames the place with the
+ *  road near it, once per offer (the view model has let the follow go), and the way there is drawn
+ *  when it is priced. */
+@Composable
+private fun StopOfferMapEffects(
+    candidate: LatLng?,
+    route: List<LatLng>,
+    navMode: Boolean,
+    map: MapLibreMap?,
+    style: Style?,
+    altColor: String,
+    topInsetPx: Int,
+    bottomInsetPx: Int,
+    overviewLive: BooleanArray,
+) {
+    val density = LocalDensity.current.density
+    // With no card there is no line, however the card went: a drive that ends takes it along too.
+    val line = if (candidate == null) emptyList() else StopOfferPreview.line.value
+    LaunchedEffect(line, style, altColor) {
+        val st = style ?: return@LaunchedEffect
+        runCatching { StopOfferPreview.draw(st, line, altColor, altRouteWidth(), altRouteEdgeWidth(), altRouteEdgeGap(), density) }
+    }
+    LaunchedEffect(candidate, navMode) {
+        if (!navMode || candidate == null || map == null || overviewLive[0] || route.size < 2 || MapHidden.now) return@LaunchedEffect
+        val box = app.vela.core.nav.StopOffer.frameBox(candidate, route)
+        val pad = fitPadding(map, topInsetPx, bottomInsetPx, 140)
+        val bounds = MLLatLngBounds.Builder().include(MLLatLng(box.minLat, box.minLng)).include(MLLatLng(box.maxLat, box.maxLng)).build()
+        runCatching {
+            flightDepth[0]++
+            map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad.side, pad.top, pad.side, pad.bottom), 500, flightCb())
+        }
+    }
+}
+
 private fun flightCb() = object : org.maplibre.android.maps.MapLibreMap.CancelableCallback {
     override fun onFinish() { if (flightDepth[0] > 0) flightDepth[0]-- }
     override fun onCancel() { if (flightDepth[0] > 0) flightDepth[0]-- }
@@ -1470,6 +1504,10 @@ fun VelaMapView(
                     android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_MOVE -> ev.pointerCount >= 2
                     android.view.MotionEvent.ACTION_POINTER_UP -> ev.pointerCount - 1 >= 2
                     else -> false // down, up, cancel: one finger or none
+                }
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> StopOfferPreview.touched.value = navModeHolder.value
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> StopOfferPreview.touched.value = false
                 }
                 val drawTook = when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> {
@@ -2750,6 +2788,7 @@ fun VelaMapView(
     // (device-reproduced: Applebee's icon on the "5710" building vanished the moment numbers appeared; small
     // neighbors survived because the prominence-scaled big icons collide the most). Below the icons, numbers
     // place last and yield — Google's exact behavior (a house number never displaces a business icon).
+    StopOfferMapEffects(candidatePin, routePolyline, navMode, mapRef, styleRef, altColor, cameraTopInsetPx, cameraBottomInsetPx, overviewLive)
     // Numbered stop pins: one teal pin per intermediate stop, numbered in visit order. The
     // whole feature set re-uploads whenever the list (or its order) changes, so a reorder in
     // the stops editor re-numbers the map immediately. Icons register on demand per number.

@@ -78,7 +78,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +94,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1615,12 +1620,15 @@ fun ArrivalSummary(
  * ([app.vela.ui.TimedPromptButton]) and calls [onDismiss] at zero, so an offer the driver
  * ignores cannot sit over the map for the rest of the drive; the countdown restarts with
  * [offerKey], which changes on every tap. Key paths get a longer window from the caller, and the
- * countdown stops while focus is on the card.
+ * countdown stops while focus is on the card, while a finger is on the card or the map, and until
+ * the price has landed, so there are ten seconds to read it.
  */
 @Composable
 fun NavStopOffer(
     name: String,
     meta: String,
+    // The price is still being asked: a moving bar stands in for [meta], and the clock waits.
+    pricing: Boolean = false,
     onAdd: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1632,6 +1640,8 @@ fun NavStopOffer(
 ) {
     // Focus anywhere on the card stops the clock until it leaves, as on the faster-route card.
     var held by remember(offerKey) { mutableStateOf(false) }
+    var touched by remember(offerKey) { mutableStateOf(false) }
+    val waits = held || touched || pricing || app.vela.ui.map.StopOfferPreview.touched.value
     Surface(
         // Kept above a 3-button navigation bar, which otherwise covers the card's lower half and
         // its close button.
@@ -1639,7 +1649,14 @@ fun NavStopOffer(
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
             .coversMap()
             .fillMaxWidth()
-            .onFocusChanged { held = it.hasFocus },
+            .onFocusChanged { held = it.hasFocus }
+            .pointerInput(offerKey) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    touched = true
+                    try { waitForUpOrCancellation() } finally { touched = false }
+                }
+            },
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
@@ -1652,7 +1669,8 @@ fun NavStopOffer(
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
-            if (meta.isNotBlank()) {
+            if (pricing) PricingBar()
+            else if (meta.isNotBlank()) {
                 Text(
                     meta,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1664,7 +1682,7 @@ fun NavStopOffer(
             // Google Maps' timed prompt under the name: the dismiss as an X pill carrying the clock,
             // then the action pills at the same width. Restarts on a new offer only: a recomposition while the same offer is up (a
             // speedo tick, the detour figure landing) must not give the driver back their ten seconds.
-            val clock = app.vela.ui.rememberPromptCountdown(autoDismissMs, onDismiss, restartKey = offerKey, held = held)
+            val clock = app.vela.ui.rememberPromptCountdown(autoDismissMs, onDismiss, restartKey = offerKey, held = waits)
             val card = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 app.vela.ui.TimedCloseButton(
@@ -1693,6 +1711,43 @@ fun NavStopOffer(
                     card = card,
                 )
             }
+        }
+    }
+}
+
+/** The stop card's second line: the time to the stop and what it adds to the drive, the time alone
+ *  when the two routes are too close to claim a detour. When the check answered nothing, the kind
+ *  of place and how far ahead it is ([aheadM]). */
+@Composable
+internal fun stopOfferLine(etaSec: Double?, detourMin: Int?, kind: String?, aheadM: Double?): String {
+    val eta = etaSec?.let { app.vela.ui.formatDuration(it) }
+    val detour = detourMin?.let { app.vela.ui.formatDuration(it * 60.0) }
+    return when {
+        eta != null && detour != null -> stringResource(R.string.nav_stop_offer_eta_detour, eta, detour)
+        eta != null -> eta
+        else -> listOfNotNull(
+            kind,
+            aheadM?.let { stringResource(R.string.nav_stop_offer_ahead, app.vela.ui.formatDistance(it)) },
+            detour?.let { stringResource(R.string.nav_stop_offer_detour, it) },
+        ).joinToString(" \u00B7 ")
+    }
+}
+
+/** Stands in for the stop card's second line, as tall as it, while the price is being asked. The
+ *  sweep is read in the draw phase, so it never recomposes the card. */
+@Composable
+private fun PricingBar() {
+    val sweep = rememberInfiniteTransition(label = "stopPrice").animateFloat(
+        0f, 1f, infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "sweep",
+    )
+    val base = MaterialTheme.colorScheme.surfaceVariant
+    val band = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+    val line = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
+    Box(Modifier.height(line), contentAlignment = Alignment.CenterStart) {
+        androidx.compose.foundation.Canvas(Modifier.size(96.dp, 12.dp).clip(CircleShape)) {
+            drawRect(base)
+            val w = size.width * 0.45f
+            drawRect(band, topLeft = androidx.compose.ui.geometry.Offset((size.width + w) * sweep.value - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
         }
     }
 }
