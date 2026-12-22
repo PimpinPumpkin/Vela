@@ -13774,6 +13774,9 @@ ART's optimizing compiler takes no method of more than 10,000 code units, neithe
 installed nor while it runs (`HGraphBuilder::SkipCompilation`, the same in Android 9 to 16). Such a
 method stays interpreted, and a baseline profile that names it changes nothing.
 
+- `python3 scripts/check-method-size.py <release.apk>` fails on one and names it by the strings its
+  code uses. CI runs it on the APK it has just built, before anything is published. It also lists
+  the methods over 8,500 units, which fail nothing yet.
 - Three were over it: the search job in `MapViewModel.runSearch`, `VelaMapView` and `MapScreen`.
   Each is cut in place into local functions (`openShareLink`, `MapLayerEffects`, `NoticeStack` and
   others). A local composable has no recompose scope of its own, so it runs whenever the function
