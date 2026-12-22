@@ -1167,10 +1167,12 @@ fun PlaceSheet(
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
-            // this location". Tap to open one.
+            // this location". On an address or a point they are the businesses at it,
+            // under Google's "At this place" (AddressBusinesses). Tap to open one.
             if (placesHere.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.place_also_at_location), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
+                val hereTitle = if (!place.isListing() && app.vela.core.search.AddressBusinesses.on()) R.string.place_at_this_place else R.string.place_also_at_location
+                Text(stringResource(hereTitle), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink)
                 placesHere.forEach { other ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpenPlace(other) }.padding(vertical = 10.dp),

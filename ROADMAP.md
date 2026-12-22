@@ -838,7 +838,12 @@ Each says what a check would look at. Take one off the list when it has been see
   `session400Sim` on an emulator. A real 400 session on a phone, and directions and place details
   healing.
 - A rental's "Sleeps 6" no longer read as a fuel price (SPEC 3.2, `fuelPriceOf`).
-- A saved address that a shop has moved into lists it under "Also at this location".
+- A saved address that a shop has moved into lists it under "At this place".
+- The businesses at a searched address under "At this place" (#1222, SPEC 5.6,
+  `AddressBusinesses`): seen on an emulator at the fixture address from a suggestion (Enter
+  answers there with the supermarket itself). Not yet seen: an address card opened from a
+  results row, a phone, an address outside the US, a big lot whose pin stands far from the
+  address.
 - Place names More and Most (#852, `MapPoiPrefs.namesSooner`): names a zoom or two sooner, and
   the frame rate with Most in a dense city (`scripts/map-fps.sh`).
 - The Depart at picker's first day of the week from the device region (#934,

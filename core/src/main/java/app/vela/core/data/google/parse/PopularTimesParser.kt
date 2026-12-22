@@ -3,6 +3,7 @@ package app.vela.core.data.google.parse
 import app.vela.core.config.Calibration
 import app.vela.core.data.google.GoogleResponse
 import app.vela.core.data.google.at
+import app.vela.core.model.LatLng
 import app.vela.core.model.PlaceDetails
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -25,6 +26,9 @@ object PopularTimesParser {
         body: String,
         featureId: String? = null,
         paths: Map<String, List<Int>> = Calibration.DEFAULT_PATHS,
+        /** Where the place asked about stands: an address's reply lists the businesses at it
+         *  ([PlaceDetails.atThisPlace]) when its address node is that place. */
+        at: LatLng? = null,
     ): PlaceDetails? {
         val root = runCatching { GoogleResponse.parse(body) }.getOrNull() ?: return null
         // Thread the LIVE calibrated paths through so a remote paths fix reaches the WebView
@@ -77,6 +81,9 @@ object PopularTimesParser {
             svYawDeg = matched?.svYawDeg,
             category = matched?.category,
             temporarilyClosed = matched?.temporarilyClosed == true,
+            atThisPlace = if (!app.vela.core.search.AddressBusinesses.on()) emptyList() else runCatching {
+                SearchParser.atThisPlace(root, paths)?.let { app.vela.core.search.AddressBusinesses.fromReply(featureId, at, it.address, it.places) }
+            }.getOrNull().orEmpty(),
         )
         return if (details.isEmpty) null else details
     }

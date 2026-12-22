@@ -394,7 +394,7 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `results` | `root[64]` | result list |
 | `echo` | `root[0][0]` | the query as Google read it; differs from the typed one when Google corrected it (`SearchResult.corrected`) |
 | `single` | `root[0][1][0][14]` | the one place node of a focused or geocoded reply |
-| `atThisPlace` | `root[0][1][0][14][68]` | businesses at a searched address, node at `[i][0]` |
+| `atThisPlace` | `root[0][1][0][14][68]` | businesses at a searched address: lists of place nodes, `[i][j]` |
 | `similar` | `root[2][11][0]` | "People also search for": `[featureId, name, [[_,_,lat,lng], ..., rating@6]]` |
 | `alsoSearched` | `root[0][1][0][14][99][0][0][1]` | related places under a focused result, entries `[_, placeNode]` |
 | `name` | `[1][11]` | |
@@ -434,6 +434,13 @@ Shape rules:
   same schema. `singleResultEntry`, `atThisPlaceEntries` and `findResultsArray` validate
   through `paths.name`, so recalibrating `name` reaches them.
 - `similar` and `alsoSearched` exist only on a focused reply (empty `[64]`).
+- An address with businesses at it answers with the address at `single` and the businesses at
+  `atThisPlace`, in the order Google's card lists them under "At this place" (the heading is at
+  `single[204][1][0]` and is not read). The fixture address 1451 W Covell Blvd, Davis sends one
+  list of 11 nodes at `[68][0]`, its supermarket first. A search snaps to the first node of each
+  list (`atThisPlaceEntries`); `SearchParser.atThisPlace` reads them all, with the address node,
+  for the address's card (5.6, Suggestions and addresses). A listed node has no address and no
+  country, so it is never read as a business hiding its address.
 - A list reply carries no popular times. The details request (3.7) returns them.
   `PopularTimesParser` takes rating, count, hours, address and the other backfill fields only
   from the entry whose feature id matches, and `mergeDetails` fills blank fields only.
@@ -879,6 +886,9 @@ requests per load, measured on a Pixel 9.
   full.
 - Each details reply is merged as it lands (`mergeDetails`). Only popular times wait on the
   retries.
+- The details reply of a house address carries the businesses Google lists at it
+  (`PlaceDetails.atThisPlace`, 5.6, Suggestions and addresses). It is the address's own request:
+  nothing is added to list them.
 - Photos and details start a jittered 700 ms after the tap resolves.
 - Each surface asks Google for a photo at the width it draws (`atWidth`): the sheet's strip
   1.3 times its 152 dp tile in pixels (`photoWidthPx`, 200 to 1024; 543 px at 2.75x, so a 16:9
@@ -7092,6 +7102,22 @@ when the feature ids match. Two requests at most.
   interpolated positions, neighbor-house fallbacks and street centerlines) are dropped when a
   Google autocomplete row or another search result has the address. Bracketing house
   numbers over `INTERP_MAX_GAP_M` (300 m) apart are not blended; the nearer one's point is used.
+- A house address's card lists the businesses at it under "At this place", Google's heading for
+  the same list, at most `AddressBusinesses.MAX` (6), each opening its own card (`placesHere`).
+  No request is added. The card opens with the rows of the search it came from that stand at the
+  address (`AddressBusinesses.inResults`): a business carrying its house number and street
+  (`AddressQuery.matches`) within `SAME_ADDRESS_M` (300 m), or one with no house number of its own
+  within `NEAR_M` (60 m). A business with another house number never counts, however close, and
+  the address's own row never does. The address is the card's name when that is a street line
+  (an autocomplete row, whose address is the town), else the first part of its address; a town,
+  a postal code or a business lists nothing this way. The card's details reply (3.7) then brings
+  Google's own list (`SearchParser.atThisPlace`), kept when its address node has the card's
+  feature id or stands within `NEAR_M` of it (`AddressBusinesses.fromReply`). Google's rows lead
+  (`AddressBusinesses.merge`; one business is the same feature id, or the same name within 50 m),
+  and a row with no address takes the address's whole line. Every card that is not a listing (an
+  address, a saved point) heads the row "At this place"; a business's stays "Also at this
+  location". Dial `addressBusinesses` (1): 0 lists the same-spot results (`othersAt`) under "Also
+  at this location" as before.
 - A place named by a street line whose address holds only the town shows and copies the two
   joined (`Place.fullAddress`). A listing keeps its own address when the first part of that has
   a number (`hasStreetLine`); one without, an address Google files under a category, is joined
@@ -7217,7 +7243,7 @@ when the feature ids match. Two requests at most.
   that is not a listing (`Place.isListing()` false) sets `bare`; so does a contact's address.
 - A reopened point also asks what Google lists on it (`MapViewModel.listingsAtPoint`): its
   address, or its name when it has none, is searched once, and the listings within
-  `SAVED_ENRICH_SAME_SPOT_M` (30 m) go under the sheet's "Also at this location", a tap from
+  `SAVED_ENRICH_SAME_SPOT_M` (30 m) go under the sheet's "At this place", a tap from
   their pages. The point stays the place that is open. Online, with Google on, and not for a
   label that is still looking for its own listing (`awaitsListing`).
 - A star or a list entry made from a map label before its listing was known (the tap still
@@ -12753,6 +12779,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 
 | Key | Default | Clamp | Reach | Read in | What it does |
 | --- | --- | --- | --- | --- | --- |
+| `addressBusinesses` | 1 | switch | remote+adb | `AddressBusinesses.kt` | a house address's card lists the businesses at it under "At this place", from the search rows and its details reply (5.6, Suggestions and addresses); 0 lists the same-spot results under "Also at this location" |
 | `againstPassFixes` | 2 (`NavEngine.AGAINST_PASS_FIXES`) | 1 to 2: with 3 the car collects the reroute's hits first | remote+adb | `NavEngine.kt` | fixes in a row a match that rule moves more than 80 m ahead must hold for before progress takes it |
 | `againstPassM` | 20 (`NavEngine.AGAINST_PASS_M`) | 0 turns it off, else up to 100 | remote+adb | `NavEngine.kt` | on a drive at 5 m/s or more, meters added to a match on a pass of the line running more than 120 degrees against the car's course, so on a route that drives a road twice the car is placed on the pass going its way (4.6, Progress and off route) |
 | `againstPassSkip` | 1 | switch | remote+adb | `NavEngine.kt` | when progress lands on the pass back by the against-pass rule's jump, the steps it went past are skipped with nothing said and guidance goes on with the step ahead (4.6, Progress and off route); 0 leaves the steps within 75 m behind the landing point to be said |
