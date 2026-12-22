@@ -995,7 +995,7 @@ class PhotosParserTest {
         assertEquals(null, photos[0].postedText) // no [21][6][8] in this payload
     }
 
-    /** Posted date from `entry[21][6][8]` = `[year, month, day, hour]` → "May 2026". */
+    /** Posted date from `entry[21][6][8]` = `[year, month, day, hour]`. */
     @Test
     fun readsPostedDate() {
         val entry = (0..21).joinToString(",", "[", "]") { i ->
@@ -1011,7 +1011,7 @@ class PhotosParserTest {
         val body = ")]}'\n\n9\n[[\"wrb.fr\",\"hspqX\",\"$escaped\",null,null,null,\"generic\"]]\n"
         val photos = PhotosParser.parse(body)
         assertEquals(1, photos.size)
-        assertEquals("May 2026", photos[0].postedText)
+        assertEquals("2026-05-25", photos[0].postedText)
     }
 
     @Test
